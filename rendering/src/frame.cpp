@@ -275,27 +275,32 @@ private:
 
     // ---- playing
     // Strips have fixed places, so that the number of cores can't change a pixel.
+    // They are low, so that layers in them stay in a core's own memory. Without layers, two are drawn at once.
     static constexpr int kStrip = 96;
-    struct Part { sk_sp<SkDrawable> calls; SkIRect area; };
+    struct Part { sk_sp<SkDrawable> calls; SkIRect area; bool layers; };
     void finish() {
         removeAll();
         TRACE(trace, "finish the recording");
         // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
         sk_sp<SkDrawable> p = recorder_.finishRecordingAsDrawable();
         SkIRect area = drawn_.all->roundOut();
-        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area});
+        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_});
+        in_layers_ = false;
     }
     // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
     void play(int top, int bottom) {
         const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
         played_.resize((surface_->height() + kStrip - 1) / kStrip);
-        auto rows = [](int strip) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + 1) * kStrip); };
-        std::vector<int> strips;
+        auto rows = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
+        struct Strip { int first, count; bool layers; };
+        std::vector<Strip> strips;
         SkIRect all_drawn = SkIRect::MakeEmpty();
         for (int i = first; i < last; i++) {
-            bool any = false;
-            for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, all_drawn.join(waiting_[k].area);
-            if (any) strips.push_back(i); else played_[i] = waiting_.size();
+            bool any = false, layers = false;
+            for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, layers |= waiting_[k].layers, all_drawn.join(waiting_[k].area);
+            if (!any) played_[i] = waiting_.size();
+            else if (i % 2 && !strips.empty() && strips.back().first == i - 1 && !layers && !strips.back().layers && played_[i - 1] == played_[i]) strips.back().count = 2;
+            else strips.push_back({i, 1, layers});
         }
         if (strips.empty()) return;
         {
@@ -308,27 +313,18 @@ private:
         const bool in_strips = surface_->peekPixels(&all);
         const SkSurfaceProps props = surface_->props();
         TRACE(trace, "%d strips, %d x %d", (int)strips.size(), all_drawn.width(), all_drawn.height());
-        in_parallel(in_strips ? (int)strips.size() : 0, [&](int n) {
-            const int i = strips[n];
-            auto strip = SkSurfaces::WrapPixels(all, &props);
-            SkCanvas *c = strip->getCanvas();
-            for (size_t &k = played_[i]; k < waiting_.size(); k++) {
+        auto draw = [&](const Strip &strip, SkCanvas *c) {
+            for (size_t k = played_[strip.first]; k < waiting_.size(); k++) {
                 SkIRect area = waiting_[k].area;
-                if (!area.intersect(rows(i))) continue;
+                if (!area.intersect(rows(strip.first, strip.count))) continue;
                 SkAutoCanvasRestore back(c, true);
                 c->clipIRect(area);
                 waiting_[k].calls->draw(c);
             }
-        });
-        if (!in_strips) {
-            for (const int i : strips) for (size_t &k = played_[i]; k < waiting_.size(); k++) {
-                SkIRect area = waiting_[k].area;
-                if (!area.intersect(rows(i))) continue;
-                SkAutoCanvasRestore back(surface_->getCanvas(), true);
-                surface_->getCanvas()->clipIRect(area);
-                waiting_[k].calls->draw(surface_->getCanvas());
-            }
-        }
+            for (int i = 0; i < strip.count; i++) played_[strip.first + i] = waiting_.size();
+        };
+        if (in_strips) in_parallel((int)strips.size(), [&](int n) { draw(strips[n], SkSurfaces::WrapPixels(all, &props)->getCanvas()); });
+        else for (const Strip &strip : strips) draw(strip, surface_->getCanvas());
         if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) for (auto &p : waiting_) trace.list_calls(p.calls.get(), surface_->width(), surface_->height());
     }
     // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of
@@ -492,6 +488,7 @@ private:
             }
             c->setMatrix(matrix);
             SaveLayerRec rec(outer_.bounds ? &*outer_.bounds : nullptr, &outer_.paint, outer_.flags);
+            in_layers_ = true;
             c->saveLayer(rec);
             c->setMatrix(SkM44());
             if (image) c->drawImage(image.get(), (float)area.left(), (float)area.top());
@@ -622,6 +619,7 @@ private:
     std::vector<Level> levels_;
     int layers_ = 0;
     bool fresh_;
+    bool in_layers_ = false;  // the recording has layers
     bool alone_ = false;  // something in the layer reads pixels
     struct { std::optional<SkRect> bounds; SkPaint paint; uint32_t flags = 0; bool needs_all = false, backdrop = false; SkIRect clip = SkIRect::MakeEmpty(); } outer_;  // `clip`: before it began
     const Level *closing_ = nullptr;
