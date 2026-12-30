@@ -27,6 +27,13 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(scope([layer], configuration: "Release").string("Y") == "release")
     }
 
+    @Test func compilerSettingsBecomeFlags() {
+        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0")]])).isEmpty)
+        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0"), ("SWIFT_OBJC_INTEROP_MODE", "objc")]])).isEmpty)
+        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0"), ("SWIFT_OBJC_INTEROP_MODE", "objcxx"), ("SWIFT_STRICT_CONCURRENCY", "complete")]]))
+            == ["-strict-concurrency=complete", "-cxx-interoperability-mode=default"])
+    }
+
     @Test func referencesCanBeNested() {
         let settings = scope([[("ID_Debug", "dev.app"), ("CONFIGURATION", "Debug"), ("ID", "$(ID_$(CONFIGURATION))")]])
         #expect(settings.string("ID") == "dev.app")
