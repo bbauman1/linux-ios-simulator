@@ -38,7 +38,8 @@
    "body": "More of what apps need from the compiler for Objective-C, before its second release:\n\n- `XMLParserDelegate`: the start of an element was never reported to an app that takes its attributes as `[String: String]`, which is the usual way. Feeds came out empty. Services on the network and archives had the same kind of fault.\n- A drawing context can write a PDF: `CGContext(consumer:mediaBox:_:)`, pages and links.\n- Core Data builds again after its import of FoundationAdditions, and `scripts/check-objc-compiler.sh` builds it from now on. The check takes under 4 minutes.\n- GNUstep Base: saving `NSPersonNameComponents` crashed, and names never were equal. Equal attributed texts, locales, calendars and character sets have equal hashes. `NSHashTable` has Apple's properties.\n- `keyPathsForValuesAffectingValue(forKey:)` can be overridden with `Set<String>`.\n- The flow player for UIKit apps knows an iPad. `24-pad-swiftui` passes, and `24-pad-uikit` except for one scenario.\n- Casts between `UIFont` and `CTFont` are the rewriter's, so `library-names` leaves them out with this compiler.",
    "since": 1798673000.8782852,
    "ok": "19e8a31389a79424c99f6ddd86caf6fed398c61f",
-   "on": "c85b5a00fe844a22d5289dcfd950ab379eb4822a"
+   "on": "c85b5a00fe844a22d5289dcfd950ab379eb4822a",
+   "pull": 553
   },
   {
    "pr": 1000065,
@@ -465,7 +466,8 @@
   "1000054": 549,
   "1000053": 550,
   "1000055": 551,
-  "1000044": 552
+  "1000044": 552,
+  "1000061": 553
  },
  "clashed": [
   "uikit/core",
