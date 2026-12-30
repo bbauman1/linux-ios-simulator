@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import SceneKit
 import SpriteKit
+import WebKit
 
 /// Moves the simulator's clock.
 let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
@@ -76,6 +77,10 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     near(heard.tone(1300, to: 0.4), 0.25, 0.06, "SceneKit"); same(over, 1, "over"); same(node.audioPlayers.count, 0, "gone")
     source.loops = true; heard = hear(1) { node.addAudioPlayer(SCNAudioPlayer(source: source)) }; check(heard.tone(1300, from: 0.5) > 0.2, "repeats")
     heard = hear(0.3) { node.removeAllAudioPlayers() }; check(heard.tone(1300, from: 0.1) < 0.01, "removed")
+    // A web page
+    let page = WKWebView(frame: window.bounds); window.addSubview(page); page.loadHTMLString("<p>Tone</p>", baseURL: nil); _ = hear(1.5)
+    heard = hear(3) { page.evaluateJavaScript("const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.5; o.frequency.value = 600; o.connect(g); g.connect(c.destination); o.start(); 1") { _, _ in } }
+    let sounding = heard.left.firstIndex { abs($0) > 0.01 }.map { Double($0) / 48000 } ?? 3; check(sounding < 2, "a page is heard, after \(sounding) s"); near(heard.tone(600, from: sounding + 0.2, to: sounding + 0.7), 0.5, 0.03, "without gaps")
     finish("Sound")
   }
 }
