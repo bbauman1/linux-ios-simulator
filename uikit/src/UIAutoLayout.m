@@ -146,7 +146,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
   [self add:b.h rel:SIM_GE priority:1000];
   return [self store:b for:v in:_content];
 }
-- (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other {
+- (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other flipped:(BOOL)flip {
   if (a == NSLayoutAttributeNotAnAttribute || !item) return Constant(0);
   BOOL size = a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight;
   // From its own subviews, a scroll view's edges mean its content's edges.
@@ -155,6 +155,12 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
   Box b = inside && !size ? [self content:item] : [self box:item];
   if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, ((UIView *)item).simEffectiveMargins);
   UIView *v = [item isKindOfClass:[UIView class]] ? item : nil;
+  if (flip) switch (a) {
+    case NSLayoutAttributeLeading: case NSLayoutAttributeLeadingMargin: return Plus(Constant(0), Plus(b.x, b.w, 1), -1);
+    case NSLayoutAttributeTrailing: case NSLayoutAttributeTrailingMargin: return Plus(Constant(0), b.x, -1);
+    case NSLayoutAttributeCenterX: case NSLayoutAttributeCenterXWithinMargins: return Plus(Constant(0), Plus(b.x, b.w, 0.5), -1);
+    default: break;
+  }
   switch (a) {
     case NSLayoutAttributeLeft: case NSLayoutAttributeLeading: case NSLayoutAttributeLeftMargin: case NSLayoutAttributeLeadingMargin: return b.x;
     case NSLayoutAttributeRight: case NSLayoutAttributeTrailing: case NSLayoutAttributeRightMargin: case NSLayoutAttributeTrailingMargin: return Plus(b.x, b.w, 1);
@@ -170,10 +176,13 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
   }
   return Constant(0);
 }
+static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLeading || a == NSLayoutAttributeTrailing || a == NSLayoutAttributeLeadingMargin || a == NSLayoutAttributeTrailingMargin; }
 - (void)addConstraint:(NSLayoutConstraint *)c {
   if (!c.firstItem || (c.secondAttribute != NSLayoutAttributeNotAnAttribute && !c.secondItem)) return;
-  Expr e = [self attribute:c.firstAttribute of:c.firstItem other:c.secondItem];
-  e = Plus(e, [self attribute:c.secondAttribute of:c.secondItem other:c.firstItem], -c.multiplier);
+  // From right to left, places count from the right: the leading edge of one is the constant before the leading edge of the other.
+  BOOL flip = (Directional(c.firstAttribute) || Directional(c.secondAttribute)) && c->_holder.simRTL;
+  Expr e = [self attribute:c.firstAttribute of:c.firstItem other:c.secondItem flipped:flip];
+  e = Plus(e, [self attribute:c.secondAttribute of:c.secondItem other:c.firstItem flipped:flip], -c.multiplier);
   e.c -= c.constant;
   if (!SIMSolverAdd(_solver, e.t, e.n, e.c, (SIMRelation)c.relation, c.priority))
     fprintf(stderr, "[UIKit] Unable to simultaneously satisfy constraints. Ignoring %s\n", c.description.UTF8String);

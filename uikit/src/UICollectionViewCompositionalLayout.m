@@ -453,6 +453,29 @@ static CGRect PixelRect(CGRect r) {
     [_sections addObject:s];
   }
   _content = across ? CGSizeMake(y, _environment->_size.height) : CGSizeMake(w, y);
+  if (v.simRTL && self.flipsHorizontallyInOppositeLayoutDirection) [self simFlip:across];
+}
+- (BOOL)flipsHorizontallyInOppositeLayoutDirection { return YES; }
+// Everything was placed from left to right; now the first column is on the right.
+- (void)simFlip:(BOOL)across {
+  CGFloat w = _content.width;
+  NSInteger i = -1;
+  for (SIMCompositionalSection *s in _sections) {
+    i++;
+    SIMSideways *sw = _sideways[@(i)];
+    CGFloat inside = 0;
+    if (sw) {
+      sw->_flipped = YES;
+      sw->_width = MAX(sw->_width, sw->_frame.size.width);
+      // Its items are placed as if it hadn't been scrolled, so they are mirrored in its contents and moved with it.
+      inside = sw->_frame.origin.x + sw->_width;
+      sw->_frame.origin.x = w - CGRectGetMaxX(sw->_frame);
+      inside += sw->_frame.origin.x;
+    }
+    for (NSArray<UICollectionViewLayoutAttributes *> *list in @[ s->_items, s->_others, s->_pinned ])
+      for (UICollectionViewLayoutAttributes *e in list) e.center = CGPointMake((e.simScroller >= 0 ? inside : w) - e.center.x, e.center.y);
+    if (across) { CGFloat a = s->_start; s->_start = w - s->_end; s->_end = w - a; }
+  }
 }
 - (NSDictionary *)simSideways { return _sideways; }
 - (CGSize)collectionViewContentSize { return _content; }
@@ -460,7 +483,8 @@ static CGRect PixelRect(CGRect r) {
   UICollectionView *v = self.collectionView;
   CGRect f = e.frame, b = UIEdgeInsetsInsetRect(v.bounds, v.adjustedContentInset);
   if (_configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal) {
-    f.origin.x = MAX(s->_start, MIN(MAX(f.origin.x, b.origin.x), s->_end - f.size.width));
+    if (v.simRTL) f.origin.x = MIN(s->_end - f.size.width, MAX(MIN(f.origin.x, CGRectGetMaxX(b) - f.size.width), s->_start));
+    else f.origin.x = MAX(s->_start, MIN(MAX(f.origin.x, b.origin.x), s->_end - f.size.width));
     e = [e copy];
     e.frame = f;
     return e;
@@ -478,7 +502,7 @@ static CGRect PixelRect(CGRect r) {
   BOOL across = _configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal;
   for (SIMCompositionalSection *s in _sections) {
     i++;
-    if (s->_start > (across ? CGRectGetMaxX(r) : CGRectGetMaxY(r))) break;
+    if (s->_start > (across ? CGRectGetMaxX(r) : CGRectGetMaxY(r))) { if (across && v.simRTL) continue; break; }
     if (s->_end < (across ? CGRectGetMinX(r) : CGRectGetMinY(r))) continue;
     CGFloat dx = _sideways[@(i)] ? [v simSidewaysOffset:i] : 0;
     CGRect moved = CGRectOffset(r, dx, 0);
