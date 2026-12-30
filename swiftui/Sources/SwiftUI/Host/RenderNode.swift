@@ -168,6 +168,8 @@ import Foundation
         }
     }
     public var onPress: ((Bool) -> Void)?
+    /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
+    var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.

@@ -83,6 +83,8 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 /// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
 /// Call again when the traits change.
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
+/// Grows and lights up a view with interactive glass while a finger is on it.
+extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, BOOL tinted);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;

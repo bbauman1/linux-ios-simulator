@@ -1132,8 +1132,10 @@ static void TestLiquidLens(NSString *root) {
   CGFloat (^wide)(void) = ^{ return bar.layer.presentationLayer.frame.size.width; };
   SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 771)); SIMHostAdvance(0.4);
   CHECK(fabs(wide() - 374) < 0.5 && bar.frame.size.width == 360, "%g", wide());
-  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(0.5);
+  NSUInteger lit = bar.layer.sublayers.count;
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(1);
   CHECK(fabs(wide() - 360) < 0.1);
+  CHECK(bar.layer.sublayers.count == lit - 2, "%lu", (unsigned long)bar.layer.sublayers.count);  // the light is gone
   // Taken away while it moves, it still reports back.
   lift(YES, YES);
   [lens removeFromSuperview];

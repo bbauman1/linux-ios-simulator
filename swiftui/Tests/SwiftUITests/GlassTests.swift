@@ -490,6 +490,43 @@ private struct Resizing: View {
         host.touchEnded(at: CGPoint(x: 200, y: 400), time: 3); host.render(); host.render()
         #expect(host.control(label: "Search") == nil && host.element(label: "Title") != nil)
     }
+    @Test func glassLightsUpUnderAFinger() {
+        struct Pieces: View {
+            @State private var taps = 0
+            var body: some View {
+                ScrollView {
+                    VStack(spacing: 40) {
+                        Button("Taps \(taps)") { taps += 1 }.buttonStyle(.plain).padding().glassEffect(.regular.interactive()).frame(height: 100)
+                        Text("Still").padding().glassEffect().frame(height: 100)
+                        Button("Glass") {}.buttonStyle(.glass).frame(height: 100)
+                        Color.gray.frame(height: 3000)
+                    }
+                }
+            }
+        }
+        func lights(_ node: RenderNode) -> Int { (node.blendMode == .plusLighter ? 1 : 0) + node.children.map(lights).reduce(0, +) }
+        let host = glassPhone(Pieces())
+        host.render()
+        func middle(_ label: String) -> CGPoint { host.element(label: label).map { CGPoint(x: $0.frame[0] + $0.frame[2] / 2, y: $0.frame[1] + $0.frame[3] / 2) } ?? .zero }
+        let (taps, still, glass) = (middle("Taps 0"), middle("Still"), middle("Glass"))
+        #expect(lights(host.render()) == 0)
+        host.touchBegan(at: taps, time: 1); host.advance(to: 1.3)
+        #expect(lights(host.render()) == 1)
+        host.touchEnded(at: taps, time: 1.4)
+        #expect(lights(host.render()) == 0 && host.element(label: "Taps 1") != nil)
+        host.touchBegan(at: still, time: 3); host.advance(to: 3.3)
+        #expect(lights(host.render()) == 0)
+        host.touchEnded(at: still, time: 3.4)
+        host.touchBegan(at: glass, time: 5); host.advance(to: 5.3)
+        #expect(lights(host.render()) == 1)
+        host.touchEnded(at: glass, time: 5.4)
+        // Scrolling puts the light out while the finger is still down.
+        host.touchBegan(at: taps, time: 7); host.advance(to: 7.02)
+        #expect(lights(host.render()) == 1)
+        for i in 1...5 { host.touchMoved(at: CGPoint(x: taps.x, y: taps.y - 10 * Double(i)), time: 7.02 + Double(i) / 60) }
+        #expect(lights(host.render()) == 0)
+        host.touchEnded(at: CGPoint(x: taps.x, y: taps.y - 50), time: 7.3)
+    }
     @Test func rowsAreTallerInTheNewLook() {
         struct Rows: View {
             var body: some View { List { ForEach(0..<3) { Text("Row \($0)") } }.listStyle(.plain) }
