@@ -501,7 +501,7 @@ extension SecureField where Label == Text {
 
 // MARK: - Picker
 
-public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
+public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel, navigationLink, palette }
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
@@ -525,10 +525,10 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
         if let value = child.traits.tag?.base as? Selection { selection = value }
     }
     public var body: some View {
-        if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
-    private var options: some View {
+    fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content) { children in
             ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
@@ -539,14 +539,14 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
-            case .segmented where usesGlass:
+            case .segmented where usesGlass, .palette where usesGlass:
                 GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
-            case .segmented:
+            case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
                 HStack(spacing: 1) {
@@ -577,6 +577,10 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
                     .frame(maxWidth: .infinity).wheelBand().wheelPicker()
+            case .navigationLink:
+                NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
+                    LabeledRow(title: label, control: ForEach(children.filter(matches)) { $0 }.foregroundStyle(Color.secondary))
+                }
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
@@ -591,6 +595,29 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                     .menu(isPresented: $isOpen, anchor: anchor) { options })
             }
         }
+    }
+}
+/// The choices of a picker with the navigation link style.
+private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: View {
+    @Binding var selection: Selection
+    let title: Label, content: Content
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let selected = selection
+        List {
+            ChildrenReader(content) { children in
+                ForEach(children) { child in
+                    let isChosen = child.traits.tag == AnyHashable(selected) || child.traits.tag == AnyHashable(Optional(selected))
+                    Button { if let value = child.traits.tag?.base as? Selection { selection = value }; dismiss() } label: {
+                        HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { title.font(.headline) } }
     }
 }
 extension Picker where Label == Text {

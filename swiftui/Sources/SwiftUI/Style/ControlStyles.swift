@@ -30,6 +30,12 @@ extension PickerStyle where Self == MenuPickerStyle { public static var menu: Se
 extension PickerStyle where Self == SegmentedPickerStyle { public static var segmented: Self { .init() } }
 extension PickerStyle where Self == InlinePickerStyle { public static var inline: Self { .init() } }
 extension PickerStyle where Self == WheelPickerStyle { public static var wheel: Self { .init() } }
+/// The choices are on a screen of their own, or in a menu in one.
+public struct NavigationLinkPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .navigationLink } }
+extension PickerStyle where Self == NavigationLinkPickerStyle { public static var navigationLink: Self { .init() } }
+/// In a menu, the choices are side by side. Elsewhere they are segments.
+public struct PalettePickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .palette } }
+extension PickerStyle where Self == PalettePickerStyle { public static var palette: Self { .init() } }
 
 @MainActor @preconcurrency public protocol DatePickerStyle { var _kind: _DatePickerStyleKind { get } }
 public struct DefaultDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .automatic } }
@@ -47,12 +53,60 @@ extension View {
     nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
 }
 
-@MainActor @preconcurrency public protocol ScrollTargetBehavior { var _kind: _ScrollTargetBehaviorKind { get } }
-public struct PagingScrollTargetBehavior: ScrollTargetBehavior { public init() {}; public var _kind: _ScrollTargetBehaviorKind { .paging } }
+@MainActor @preconcurrency public protocol ScrollTargetBehavior {
+    typealias TargetContext = ScrollTargetBehaviorContext
+    typealias PropertiesContext = ScrollTargetBehaviorPropertiesContext
+    typealias Properties = ScrollTargetBehaviorProperties
+    /// Changes where a flick ends.
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext)
+    func properties(context: PropertiesContext) -> Properties
+    var _kind: _ScrollTargetBehaviorKind { get }
+}
+extension ScrollTargetBehavior {
+    public func properties(context: PropertiesContext) -> Properties { Properties() }
+    public var _kind: _ScrollTargetBehaviorKind { .custom(self) }
+}
+public struct ScrollTarget: Hashable, Sendable {
+    public var rect: CGRect, anchor: UnitPoint?
+    public init(rect: CGRect, anchor: UnitPoint? = nil) { (self.rect, self.anchor) = (rect, anchor) }
+    public static func == (a: Self, b: Self) -> Bool { a.rect == b.rect && a.anchor == b.anchor }
+    public func hash(into hasher: inout Hasher) { for v in [rect.minX, rect.minY, rect.width, rect.height] { hasher.combine(v) }; hasher.combine(anchor) }
+}
+@dynamicMemberLookup public struct ScrollTargetBehaviorContext {
+    /// Where the scroll view was when the finger went down.
+    public let originalTarget: ScrollTarget
+    public let velocity: CGVector, contentSize: CGSize, containerSize: CGSize, axes: Axis.Set
+    let environment: EnvironmentValues
+    public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
+}
+@dynamicMemberLookup public struct ScrollTargetBehaviorPropertiesContext {
+    let environment: EnvironmentValues
+    public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
+}
+/// Whether one flick goes no further than one screen. Not followed for behaviors of the app's own.
+public struct ScrollTargetBehaviorProperties: Sendable { public var limitsScrolls = false; public init() {} }
+public struct AnyScrollTargetBehavior: ScrollTargetBehavior {
+    let base: any ScrollTargetBehavior
+    public init<B: ScrollTargetBehavior>(_ base: B) { self.base = base }
+    public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) { base.updateTarget(&target, context: context) }
+    public var _kind: _ScrollTargetBehaviorKind { base._kind }
+}
+public struct PagingScrollTargetBehavior: ScrollTargetBehavior {
+    public init() {}
+    public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        func snap(_ value: CGFloat, _ start: CGFloat, _ page: CGFloat) -> CGFloat { page > 0 ? min(max((value / page).rounded(), (start / page).rounded() - 1), (start / page).rounded() + 1) * page : value }
+        let start = context.originalTarget.rect
+        if context.axes.contains(.horizontal) { target.rect.origin.x = snap(target.rect.minX, start.minX, context.containerSize.width) }
+        if context.axes.contains(.vertical) { target.rect.origin.y = snap(target.rect.minY, start.minY, context.containerSize.height) }
+    }
+    public var _kind: _ScrollTargetBehaviorKind { .paging }
+}
 public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
-    public struct LimitBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), never = Self(name: "never") }
+    public struct LimitBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), alwaysByOne = Self(name: "alwaysByOne"), alwaysByFew = Self(name: "alwaysByFew"), never = Self(name: "never") }
     let limit: LimitBehavior
     public init(limitBehavior: LimitBehavior = .automatic) { limit = limitBehavior }
+    /// The scroll view aligns the views itself, so called from another behavior this changes nothing.
+    public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {}
     public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited : .viewAligned }
 }
 extension ScrollTargetBehavior where Self == PagingScrollTargetBehavior { public static var paging: Self { .init() } }

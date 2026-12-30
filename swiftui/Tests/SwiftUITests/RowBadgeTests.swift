@@ -15,6 +15,11 @@ import Testing
         #expect(labels.contains { $0.contains("3") } && labels.contains { $0.contains("new") } && !labels.contains("0"))
         #expect(frame("Link") == nil || labels.filter { $0.contains("new") }.count == 1)
     }
+    @Test func aBadgeInALinkIsBeforeItsArrow() throws {
+        let h = phone(NavigationStack { List { NavigationLink(value: 1) { Text("Order").badge(24) } } })
+        let link = try #require(h.element(label: "Order, 24"))
+        #expect(link.frame[2] > 300)
+    }
     @Test func paletteColorsDoNotReferToEachOther() {
         var env = EnvironmentValues()
         env.foregroundStyle = AnyShapeStyle(LeveledStyles(styles: [AnyShapeStyle(.secondary), AnyShapeStyle(Color.clear), AnyShapeStyle(Color.red)]))

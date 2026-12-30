@@ -3,8 +3,51 @@ import Foundation
 public struct LabeledContent<Label: View, Content: View>: View {
     let label: Label, content: Content
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label) = (content(), label()) }
+    @Environment(\.labeledContentStyle) private var style
     public var body: some View {
-        LabeledRow(title: label, control: content.containerForeground(Color.secondary), stacksLargeText: true).accessible { $0.element = .combineChildren; $0.role = "staticText" }
+        style.make(LabeledContentStyleConfiguration(label: StyleContent(view: AnyView(label)), content: StyleContent(view: AnyView(content))))
+    }
+}
+public struct LabeledContentStyleConfiguration {
+    public typealias Label = StyleContent
+    public typealias Content = StyleContent
+    public let label: Label, content: Content
+}
+extension LabeledContent where Label == LabeledContentStyleConfiguration.Label, Content == LabeledContentStyleConfiguration.Content {
+    /// Inside a style, the same with the style around it.
+    public init(_ configuration: LabeledContentStyleConfiguration) { (label, content) = (configuration.label, configuration.content) }
+}
+@MainActor @preconcurrency public protocol LabeledContentStyle {
+    associatedtype Body: View
+    typealias Configuration = LabeledContentStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct AutomaticLabeledContentStyle: LabeledContentStyle {
+    nonisolated public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        LabeledRow(title: configuration.label, control: configuration.content.containerForeground(Color.secondary), stacksLargeText: true).accessible { $0.element = .combineChildren; $0.role = "staticText" }
+    }
+}
+extension LabeledContentStyle where Self == AutomaticLabeledContentStyle { public static var automatic: Self { .init() } }
+private struct LabeledContentStyleBody<S: LabeledContentStyle>: View {
+    var box: StyleBox<S>
+    let configuration: LabeledContentStyleConfiguration, outer: AnyLabeledContentStyle
+    // Labeled content in a style looks as it would without this style.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.labeledContentStyle, outer) }
+}
+struct AnyLabeledContentStyle {
+    let make: @MainActor (LabeledContentStyleConfiguration) -> AnyView
+    static let automatic = Self { AnyView(AutomaticLabeledContentStyle().makeBody(configuration: $0)) }
+}
+private struct LabeledContentStyleKey: EnvironmentKey { static var defaultValue: AnyLabeledContentStyle { .automatic } }
+extension EnvironmentValues { var labeledContentStyle: AnyLabeledContentStyle { get { self[LabeledContentStyleKey.self] } set { self[LabeledContentStyleKey.self] = newValue } } }
+extension View {
+    nonisolated public func labeledContentStyle<S: LabeledContentStyle>(_ style: S) -> some View {
+        nonisolated(unsafe) let style = style
+        return transformEnvironment(\.labeledContentStyle) { value in
+            let outer = value
+            value = AnyLabeledContentStyle { AnyView(LabeledContentStyleBody(box: StyleBox(style: style), configuration: $0, outer: outer)) }
+        }
     }
 }
 extension LabeledContent where Label == Text {

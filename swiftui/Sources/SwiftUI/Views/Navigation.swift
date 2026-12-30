@@ -33,6 +33,11 @@ struct DestinationKey: PreferenceKey {
     static func reduce(value: inout [ObjectIdentifier: NavigationDestination], nextValue: () -> [ObjectIdentifier: NavigationDestination]) { value.merge(nextValue()) { a, _ in a } }
 }
 public enum NavigationBarItemTitleDisplayMode: Hashable, Sendable { case automatic, inline, large }
+public struct ToolbarTitleDisplayMode: Sendable {
+    let kind: NavigationBarItemTitleDisplayMode
+    /// `inlineLarge`, a large title between the buttons, is drawn as a large title below them.
+    public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .large)
+}
 public struct NavigationBarItem { public typealias TitleDisplayMode = NavigationBarItemTitleDisplayMode }
 struct BarContent {
     var title: Text?
@@ -89,6 +94,7 @@ extension View {
     nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
     @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
     nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
+    nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode.kind } }
     nonisolated public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
     nonisolated public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
         PreferenceView<Self, DestinationKey>(content: self) { value, revision in
@@ -305,7 +311,7 @@ struct SearchRow: View {
     var floats = false, fold: CGFloat = 0
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        let title = title, search = search
+        let title = title, search = search, _ = title.search = search
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
                 .environment(\.focusBinding, Binding(get: { title.isSearching.get() }, set: { if $0 { title.isSearching.set(true, transaction: .current); search.isPresented?.wrappedValue = true } }))
@@ -361,6 +367,8 @@ struct SearchRow: View {
 @MainActor final class TitleCollapse {
     static let height: CGFloat = 52, searchHeight: CGFloat = 54
     let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
+    /// The search in the field of this screen, for `dismissSearch`.
+    var search: SearchContent?
     /// Where the content starts in the window. Set while placing the screen.
     var contentTop: CGFloat = 0
     /// On iOS 27.2, a list under a search field that always shows starts with its first header right below, until someone searches.
@@ -619,6 +627,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.isInList) private var isInList
     @Environment(\.pickInList) private var pickInList
     @Environment(\.rowBadge) private var rowBadge
+    @Environment(\.navigationLinkIndicatorVisibility) private var arrow
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -643,11 +652,14 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: {
             if isInList {
-                HStack {
-                    label
-                    Spacer()
-                    if let rowBadge { RowBadgeLabel(label: rowBadge) }
-                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true)
+                // The badge can be on the link or on what is in it.
+                ChildrenReader(label) { children in
+                    HStack {
+                        ForEach(children) { $0 }
+                        Spacer()
+                        if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                        if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                    }
                 }
                 .contentShape(Rectangle())
             } else { label }

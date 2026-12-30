@@ -19,8 +19,10 @@ class StateLocationBase: @unchecked Sendable {
 
     func recordRead() {
         guard MainQueue.isCurrent else { return }
-        MainActor.assumeIsolated { StateTracking.current?.addDependency(self) }
+        MainActor.assumeIsolated { StateLocationBase.reads &+= 1; StateTracking.current?.addDependency(self) }
     }
+    /// How often state was read, to notice whether something reads any.
+    @MainActor static var reads = 0
 }
 
 final class StateLocation<Value>: StateLocationBase, @unchecked Sendable {
