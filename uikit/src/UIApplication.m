@@ -119,7 +119,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
       if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simTouchDown];
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
-        if (!g.enabled) continue;
+        if (!g.enabled || ![g.allowedTouchTypes containsObject:@(t.type)]) continue;
         if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
         [gs addObject:g];
       }
@@ -193,6 +193,11 @@ BOOL SIMAppIsRightToLeft(void) {
   }
   return gRightToLeft;
 }
+@implementation UIWindowSceneWindowingControlStyle
++ (instancetype)automaticStyle { static id s; return s ?: (s = [self new]); }
++ (instancetype)unifiedStyle { static id s; return s ?: (s = [self new]); }
++ (instancetype)minimalStyle { static id s; return s ?: (s = [self new]); }
+@end
 @implementation UIApplication (UIRemoteNotifications)
 - (BOOL)isRegisteredForRemoteNotifications { return NO; }
 - (void)registerForRemoteNotifications {

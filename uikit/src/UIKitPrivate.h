@@ -494,6 +494,9 @@ extern void SIMReloadKeyboard(void);
 extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
+/// Typed text with `looks` over it, if that has the same words.
+extern NSAttributedString *SIMStyled(NSString *s, NSDictionary *typing, NSAttributedString *_Nullable looks);
+extern NSDictionary *SIMStyling(NSAttributedString *text, NSDictionary *typing, UITextPosition *p, UITextStorageDirection d);
 extern void SIMListenForBanners(void);
 extern UIWindow *_Nullable SIMQuestionWindow(void);
 extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));

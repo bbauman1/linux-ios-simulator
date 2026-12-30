@@ -4835,6 +4835,94 @@ static void TestQuestions(NSString *dir) {
   [NSNotificationCenter.defaultCenter removeObserver:a];
   [NSNotificationCenter.defaultCenter removeObserver:b];
 }
+static int gLocal;
+@interface LocalDelegate : NSObject <UIApplicationDelegate>
+@end
+@implementation LocalDelegate
+- (void)application:(UIApplication *)a didReceiveLocalNotification:(UILocalNotification *)n { gLocal++; }
+@end
+static void TestTextExtras(void) {
+  UIView *root = FreshRoot();
+  UIColor *red = UIColor.redColor;
+  for (int k = 0; k < 2; k++) {
+    UIView<UITextInput> *t = k ? (id)[UITextView new] : (id)[UITextField new];
+    t.frame = CGRectMake(20, 100, 300, 60);
+    [root addSubview:t];
+    [t becomeFirstResponder];
+    [t insertText:@"ab"];
+    NSAttributedString *mark = [[NSAttributedString alloc] initWithString:@"cde" attributes:@{ NSForegroundColorAttributeName : red }];
+    [t setAttributedMarkedText:mark selectedRange:NSMakeRange(1, 0)];
+    CHECK([[t textInRange:t.markedTextRange] isEqual:@"cde"]);
+    NSDictionary *inside = [t textStylingAtPosition:[t positionFromPosition:t.beginningOfDocument offset:3] inDirection:UITextStorageDirectionForward];
+    NSDictionary *before = [t textStylingAtPosition:[t positionFromPosition:t.beginningOfDocument offset:2] inDirection:UITextStorageDirectionBackward];
+    CHECK([inside[NSForegroundColorAttributeName] isEqual:red]);
+    CHECK(inside[NSFontAttributeName] != nil);
+    CHECK(![before[NSForegroundColorAttributeName] isEqual:red]);
+    CHECK(t.textInputView == t);
+    [t unmarkText];
+    if (!k) {
+      UITextField *f = (UITextField *)t;
+      f.typingAttributes = @{ NSForegroundColorAttributeName : red, NSFontAttributeName : f.font };
+      [f insertText:@"Z"];
+      NSUInteger z = [f.text rangeOfString:@"Z"].location;
+      CHECK([[f.attributedText attribute:NSForegroundColorAttributeName atIndex:z effectiveRange:NULL] isEqual:red]);
+      [f resignFirstResponder];
+      CHECK(f.typingAttributes == nil);
+    }
+    [t removeFromSuperview];
+  }
+  // Attributes put right.
+  NSTextAttachment *a = [NSTextAttachment new];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"x\uFFFCy\nsecond" attributes:@{ NSAttachmentAttributeName : a }];
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  p.firstLineHeadIndent = 7;
+  [s addAttribute:NSParagraphStyleAttributeName value:p range:NSMakeRange(0, 1)];
+  [s fixAttributesInRange:NSMakeRange(0, s.length)];
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:0 effectiveRange:NULL] == nil);
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:1 effectiveRange:NULL] == a);
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
+  CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
+  CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // Undo with a block.
+  NSUndoManager *u = [NSUndoManager new];
+  NSMutableArray *list = [@[ @"one" ] mutableCopy];
+  [u registerUndoWithTarget:list handler:^(NSMutableArray *l) { [l removeAllObjects]; }];
+  [u undo];
+  CHECK(list.count == 0);
+  // A gesture that hears of pencils only.
+  __block int taps = 0;
+  UIView *pad = [[UIView alloc] initWithFrame:CGRectMake(20, 300, 100, 100)];
+  UITapGestureRecognizer *g = [UITapGestureRecognizer new];
+  [pad addGestureRecognizer:g];
+  [root addSubview:pad];
+  UIButton *under = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithHandler:^(UIAction *x) { taps++; }]];
+  under.frame = pad.bounds;
+  [pad addSubview:under];
+  SIMHostAdvance(0.1);
+  g.allowedTouchTypes = @[ @(UITouchTypePencil) ];
+  SIMHostTap(CGPointMake(70, 350));
+  CHECK(taps == 1);
+  // The old notifications.
+  UIApplication *app = UIApplication.sharedApplication;
+  id<UIApplicationDelegate> was = app.delegate;
+  LocalDelegate *d = [LocalDelegate new];
+  app.delegate = d;
+  UILocalNotification *n = [UILocalNotification new];
+  n.alertBody = @"Tea";
+  n.fireDate = [NSDate dateWithTimeIntervalSinceNow:3600];
+  [app scheduleLocalNotification:n];
+  CHECK(app.scheduledLocalNotifications.count == 1);
+  CHECK([app.scheduledLocalNotifications[0] isEqual:n]);
+  [app cancelLocalNotification:n];
+  CHECK(app.scheduledLocalNotifications.count == 0);
+  n.fireDate = [NSDate dateWithTimeIntervalSinceNow:0.05];
+  [app scheduleLocalNotification:n];
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+  CHECK(gLocal == 1);
+  CHECK(app.scheduledLocalNotifications.count == 0);
+  app.delegate = was;
+  CHECK([[UIMenu menuWithTitle:@"T" subtitle:@"S" image:nil identifier:nil options:0 children:@[]].subtitle isEqual:@"S"]);
+}
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
   NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
@@ -6401,7 +6489,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

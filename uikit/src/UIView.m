@@ -657,8 +657,10 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
     UIAccessibilityTraitSelected = 1 << 3, UIAccessibilityTraitPlaysSound = 1 << 4, UIAccessibilityTraitKeyboardKey = 1 << 5, UIAccessibilityTraitStaticText = 1 << 6,
     UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
     UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
-    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16;
+    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53;
 @implementation NSObject (UIAccessibility)
+- (UIAccessibilityExpandedStatus)accessibilityExpandedStatus { return [objc_getAssociatedObject(self, @selector(accessibilityExpandedStatus)) integerValue]; }
+- (void)setAccessibilityExpandedStatus:(UIAccessibilityExpandedStatus)s { objc_setAssociatedObject(self, @selector(accessibilityExpandedStatus), @(s), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIAccessibilityTraits)accessibilityTraits { return [objc_getAssociatedObject(self, @selector(accessibilityTraits)) unsignedLongLongValue]; }
 - (void)setAccessibilityTraits:(UIAccessibilityTraits)t { objc_setAssociatedObject(self, @selector(accessibilityTraits), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 #define ASSOCIATED(type, get, set) \

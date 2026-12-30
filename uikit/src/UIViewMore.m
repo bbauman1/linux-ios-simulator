@@ -55,6 +55,8 @@ KEPT_BOOL(showsExpansionTextWhenTruncated, setShowsExpansionTextWhenTruncated)
 - (NSArray *)allowedPressTypes { return objc_getAssociatedObject(self, _cmd) ?: @[]; }
 - (void)setAllowedPressTypes:(NSArray *)a { objc_setAssociatedObject(self, @selector(allowedPressTypes), a, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 KEPT_BOOL(requiresExclusiveTouchType, setRequiresExclusiveTouchType)
+- (NSArray *)allowedTouchTypes { return objc_getAssociatedObject(self, _cmd) ?: @[ @(UITouchTypeDirect), @(UITouchTypeIndirect), @(UITouchTypePencil), @(UITouchTypeIndirectPointer) ]; }
+- (void)setAllowedTouchTypes:(NSArray *)a { objc_setAssociatedObject(self, @selector(allowedTouchTypes), a, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 
 @implementation UISceneActivationRequestOptions
