@@ -8,6 +8,7 @@ mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
+cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
