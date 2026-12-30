@@ -772,6 +772,8 @@ RESOURCE
 }
 - (void)addScheduledHandler:(MTLCommandBufferHandler)b { [_scheduled addObject:[b copy]]; }
 - (void)addCompletedHandler:(MTLCommandBufferHandler)b { [_completed addObject:[b copy]]; }
+/// For Metal Performance Shaders: work of its own, in the order of the buffer.
+- (void)simRun:(dispatch_block_t)b { [_work addObject:[b copy]]; }
 - (void)presentDrawable:(id<MTLDrawable>)d { if (d) [_work addObject:^{ [d present]; }]; }
 - (void)presentDrawable:(id<MTLDrawable>)d atTime:(CFTimeInterval)t { [self presentDrawable:d]; }
 - (void)presentDrawable:(id<MTLDrawable>)d afterMinimumDuration:(CFTimeInterval)t { [self presentDrawable:d]; }

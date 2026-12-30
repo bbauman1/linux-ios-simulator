@@ -574,11 +574,13 @@ class Generator:
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
     def late(self, d):
-        """A subclass may add an optional method of a protocol that its base class adopts. Swift doesn't find it, so the default looks in the class's table."""
-        if any("->" in p.type.swift for p in d.params): return ""
+        """In the empty version of an optional method: a class whose parent conforms may have the method, which Swift's conformance doesn't see."""
+        if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
         call = f"f(self, [{', '.join(p.name for p in d.params)}])"
-        give = f"{call}; return" if d.ret.swift == "Void" else f"return {call} as! {d.ret.swift}" if not d.ret.optional else f"return {call} as? {d.ret.swift.rstrip('?!')}"
-        return f'if let f = _action(self, "?{d.name}") {{ {give} }}; '
+        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{d.name}\")"
+        if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
+        if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
+        return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "
 
     def zero(self, t):
         if t.swift == "Void": return "return"
@@ -658,7 +660,7 @@ class Generator:
         for d in decls:
             if not d.optional: continue
             if d.kind == "var": self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ {self.zero(d.type)} }}{' set {}' if d.settable else ''} }}")
-            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.late(d)}{self.zero(d.ret)} }}")
+            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.late(d)}{'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
         entries = [x for d in decls for x in self.forwarder(name, d, True)]

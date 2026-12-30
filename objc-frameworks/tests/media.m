@@ -274,12 +274,42 @@ int main(void) {
     v.renderSize = CGSizeMake(3, 2);
     CHECK([(AVVideoComposition *)[v copy] renderSize].width == 3);
     CHECK(CGRectEqualToRect(AVMakeRectWithAspectRatioInsideRect(CGSizeMake(2, 1), CGRectMake(0, 0, 10, 10)), CGRectMake(0, 2.5, 10, 5)));
-    PHFetchResult *none = [PHAsset fetchAssetsWithOptions:nil];
-    int seen = 0;
-    for (id x in none) (void)x, seen++;
-    CHECK(!none.count && !none.firstObject && !seen);
-    [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{} completionHandler:^(BOOL ok, NSError *error) { said = ok || !error, dispatch_semaphore_signal(done); }];
-    CHECK(wait(done) && !said);
+    // The photo library: a folder, here an empty one that the app fills
+    {
+    char temporary[] = "/tmp/photos-XXXXXX";
+    setenv("SIM_PHOTOS", mkdtemp(temporary), 1);
+    CHECK(![PHAsset fetchAssetsWithOptions:nil].count && ![PHAsset fetchAssetsWithOptions:nil].firstObject);
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(80, 40), YES, 1);
+    [UIColor.redColor setFill], UIRectFill(CGRectMake(0, 0, 80, 40));
+    UIImage *red = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    PHFetchResult *empty = [PHAsset fetchAssetsWithOptions:nil];
+    __block NSString *made;
+    [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{ made = [PHAssetChangeRequest creationRequestForAssetFromImage:red].placeholderForCreatedAsset.localIdentifier; } completionHandler:^(BOOL ok, NSError *error) { said = ok && !error, dispatch_semaphore_signal(done); }];
+    CHECK(wait(done) && said);
+    [NSFileManager.defaultManager createDirectoryAtPath:[@(temporary) stringByAppendingPathComponent:@"Trip"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    [UIImagePNGRepresentation(red) writeToFile:[@(temporary) stringByAppendingPathComponent:@"Trip/a.png"] atomically:YES];
+    PHFetchResult<PHAsset *> *all = [PHAsset fetchAssetsWithMediaType:PHAssetMediaTypeImage options:nil], *trip;
+    CHECK(all.count == 2 && [PHAsset fetchAssetsWithMediaType:PHAssetMediaTypeVideo options:nil].count == 0);
+    PHAsset *first = [PHAsset fetchAssetsWithLocalIdentifiers:@[made] options:nil].firstObject;
+    CHECK([first.localIdentifier isEqual:made] && first.pixelWidth == 80 && first.pixelHeight == 40 && first.creationDate);
+    PHFetchResult<PHAssetCollection *> *albums = [PHAssetCollection fetchAssetCollectionsWithType:PHAssetCollectionTypeAlbum subtype:PHAssetCollectionSubtypeAny options:nil];
+    CHECK(albums.count == 1 && [albums[0].localizedTitle isEqual:@"Trip"] && (trip = [PHAsset fetchAssetsInAssetCollection:albums[0] options:nil]).count == 1 && [trip[0].localIdentifier isEqual:@"Trip/a.png"]);
+    CHECK([PHAssetCollection fetchAssetCollectionsWithType:PHAssetCollectionTypeSmartAlbum subtype:PHAssetCollectionSubtypeSmartAlbumUserLibrary options:nil].firstObject.estimatedAssetCount == 2);
+    PHImageRequestOptions *now = [PHImageRequestOptions new];
+    now.synchronous = YES;
+    __block CGSize small = CGSizeZero, large = CGSizeZero;
+    [PHImageManager.defaultManager requestImageForAsset:first targetSize:CGSizeMake(20, 20) contentMode:PHImageContentModeAspectFit options:now resultHandler:^(UIImage *i, NSDictionary *info) { small = i.size; }];
+    [PHImageManager.defaultManager requestImageForAsset:first targetSize:PHImageManagerMaximumSize contentMode:PHImageContentModeAspectFit options:now resultHandler:^(UIImage *i, NSDictionary *info) { large = i.size; }];
+    CHECK(CGSizeEqualToSize(small, CGSizeMake(20, 10)) && CGSizeEqualToSize(large, CGSizeMake(80, 40)));
+    __block NSString *kind;
+    [PHImageManager.defaultManager requestImageDataAndOrientationForAsset:first options:now resultHandler:^(NSData *d, NSString *t, uint32_t turn, NSDictionary *info) { kind = d.length && turn == 1 ? t : nil; }];
+    CHECK([kind isEqual:@"public.png"]);
+    PHFetchResultChangeDetails *news = [[PHChange new] changeDetailsForFetchResult:empty];
+    CHECK(news.insertedIndexes.count == 2 && !news.removedIndexes.count && news.fetchResultAfterChanges.count == 2);
+    CHECK([PHPhotoLibrary.sharedPhotoLibrary performChangesAndWait:^{ [PHAssetChangeRequest deleteAssets:(id)all]; } error:NULL] && ![PHAsset fetchAssetsWithOptions:nil].count);
+    [NSFileManager.defaultManager removeItemAtPath:@(temporary) error:NULL];
+    }
     CHECK(![CMMotionManager new].deviceMotionAvailable);
 
     // Types, and what SIMFoundation adds

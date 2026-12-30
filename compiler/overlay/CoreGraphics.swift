@@ -44,20 +44,26 @@ extension CGColor: _CGColorMaking {}
 /// Only an extension of a protocol can add an initializer to one of Core Graphics' types.
 public protocol _CGColorMaking {}
 extension _CGColorMaking where Self: CGColor {
+  public init(genericCMYKCyan c: CGFloat, magenta: CGFloat, yellow: CGFloat, black: CGFloat, alpha: CGFloat) {
+    self = unsafeDowncast(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.genericCMYK)!, components: [c, magenta, yellow, black, alpha])!, to: Self.self)
+  }
   public init(gray: CGFloat, alpha: CGFloat) { self = unsafeDowncast(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: alpha), to: Self.self) }
 }
 extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
-  public var numberOfComponents: Int { CGColorGetNumberOfComponents(self) }
-  public var components: [CGFloat]? { CGColorGetComponents(self).map { Array(UnsafeBufferPointer(start: $0, count: numberOfComponents)) } }
-  public var colorSpace: CGColorSpace? { CGColorGetColorSpace(self) }
+  public var numberOfComponents: Int { SIMColorGetSpace(self).map { $0.numberOfComponents + 1 } ?? CGColorGetNumberOfComponents(self) }
+  public var components: [CGFloat]? { (SIMColorGetOwnComponents(self) ?? CGColorGetComponents(self)).map { Array(UnsafeBufferPointer(start: $0, count: numberOfComponents)) } }
+  public var colorSpace: CGColorSpace? { SIMColorGetSpace(self) ?? CGColorGetColorSpace(self) }
   public func converted(to space: CGColorSpace, intent: CGColorRenderingIntent, options: [AnyHashable: Any]?) -> CGColor? {
-    CGColorCreateCopyByMatchingToColorSpace(space, intent, self, options)
+    _converted(to: space)
   }
-  public func copy(alpha: CGFloat) -> CGColor? { CGColorCreateCopyWithAlpha(self, alpha) }
+  public func copy(alpha: CGFloat) -> CGColor? {
+    guard let space = SIMColorGetSpace(self), let own = components else { return CGColorCreateCopyWithAlpha(self, alpha) }
+    return CGColor(colorSpace: space, components: own.dropLast() + [alpha])
+  }
 }
 extension CGColor: Equatable, Hashable {
-  public static func == (a: CGColor, b: CGColor) -> Bool { CGColorEqualToColor(a, b) }
+  public static func == (a: CGColor, b: CGColor) -> Bool { CGColorEqualToColor(a, b) && a.components == b.components && a.colorSpace == b.colorSpace }
   public func hash(into h: inout Hasher) { h.combine(components) }
 }
 extension CGColorSpace: _CGColorSpaceMaking {}
