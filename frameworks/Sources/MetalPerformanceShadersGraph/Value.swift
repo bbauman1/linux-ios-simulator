@@ -74,6 +74,21 @@ extension Value {
     func go<E>(_ v: [E]) -> [E] {
       let n = to.product; if n == 0 { return [] }
       let row = to.last ?? 1, step = steps.last ?? 1, outer = n / row
+      // Turning dimensions around: small squares of the last one and of the one that lies side by side in memory
+      if step > 1, n > 4096, let u = to.indices.dropLast().first(where: { steps[$0] == 1 && to[$0] > 1 }) {
+        let own = to.steps, rest = to.indices.dropLast().filter { $0 != u }, across = to[u], line = own[u], squares = (across + 15) / 16, all = n / row / across
+        return v.withUnsafeBufferPointer { v in made(n) { out in
+          each(all * squares, row * 16) { k in
+            var q = out, p = v.baseAddress! + from, left = k / squares; for d in rest.reversed() { let i = left % to[d]; left /= to[d]; q += i * own[d]; p += i * steps[d] }
+            let first = k % squares * 16, last = Swift.min(across, first + 16); var x = 0
+            while x < row {
+              let end = Swift.min(row, x + 16)
+              for c in first..<last { let q = q + c * line, p = p + c; for i in x..<end { (q + i).initialize(to: p[i * step]) } }
+              x = end
+            }
+          }
+        } }
+      }
       return v.withUnsafeBufferPointer { v in made(n) { out in
         let parts = outer * row < 60_000 ? 1 : Swift.min(outer, 32)
         each(parts, 100_000) { part in
@@ -157,6 +172,16 @@ private func shared(_ a: Value, _ b: Value) -> MPSDataType { a.type.isComplex ? 
     }
   } } }
 }
+/// The commonest of these in one go, without a call for each number
+enum Quick: Int { case add, subtract, multiply, divide }
+func quickly(_ q: Quick, _ a: Value, _ b: Value) -> Value? {
+  guard !a.ghost, !b.ghost, a.type.isFloat, a.type == b.type, !a.type.isComplex else { return nil }
+  let s = common(a.shape, b.shape), n = s.product, one = b.count == 1 && n != 1 ? 2 : a.count == 1 && n != 1 ? 1 : 0, x = one == 1 || a.count == n ? a.f : a.broadcast(s).f, y = one == 2 || b.count == n ? b.f : b.broadcast(s).f
+  let r: [Float] = x.withUnsafeBufferPointer { x in y.withUnsafeBufferPointer { y in made(n) { out in
+    let block = 16384; each((n + block - 1) / block, block / 4) { k in let from = k * block; _simPairs(out + from, x.baseAddress! + (one == 1 ? 0 : from), y.baseAddress! + (one == 2 ? 0 : from), q.rawValue, one, Swift.min(n - from, block)) }
+  } } }
+  return Value(s, a.type, floats: r)
+}
 @inline(__always) func mapped(_ a: Value, to t: MPSDataType? = nil, _ f: (Float) -> Float, _ i: ((Int) -> Int)? = nil) -> Value {
   let out = t ?? a.type; if a.ghost { return Value(ghost: a.shape, out) }
   if !a.type.isFloat, let i { return Value(a.shape, out, ints: a.i.map(i)) }
@@ -199,15 +224,7 @@ extension Value {
 // MARK: Products of matrices
 
 /// y += a * x, for four a at a time
-@inline(__always) func addRows(_ y: UnsafeMutablePointer<Float>, _ x: UnsafePointer<Float>, _ step: Int, _ a: UnsafePointer<Float>, _ aStep: Int, _ rows: Int, _ n: Int) {
-  var k = 0
-  while k + 4 <= rows {
-    let a0 = a[k * aStep], a1 = a[(k + 1) * aStep], a2 = a[(k + 2) * aStep], a3 = a[(k + 3) * aStep], x0 = x + k * step, x1 = x0 + step, x2 = x1 + step, x3 = x2 + step
-    if a0 != 0 || a1 != 0 || a2 != 0 || a3 != 0 { for j in 0..<n { y[j] += a0 * x0[j] + a1 * x1[j] + a2 * x2[j] + a3 * x3[j] } }
-    k += 4
-  }
-  while k < rows { let a0 = a[k * aStep], x0 = x + k * step; for j in 0..<n { y[j] += a0 * x0[j] }; k += 1 }
-}
+@inline(__always) func addRows(_ y: UnsafeMutablePointer<Float>, _ x: UnsafePointer<Float>, _ step: Int, _ a: UnsafePointer<Float>, _ aStep: Int, _ rows: Int, _ n: Int) { _simAddRows(y, x, step, a, aStep, rows, n) }
 func matrixProduct(_ a: Value, _ b: Value) -> Value {
   let a = a.shape.count == 1 ? a.reshaped([1] + a.shape) : a, b = b.shape.count == 1 ? b.reshaped(b.shape + [1]) : b, r = a.shape.count, q = b.shape.count
   let n = a.shape[r - 2], m = a.shape[r - 1], p = b.shape[q - 1], outer = common(Array(a.shape.dropLast(2)), Array(b.shape.dropLast(2))), to = outer + [n, p]

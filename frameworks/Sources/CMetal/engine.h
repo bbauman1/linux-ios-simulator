@@ -3,9 +3,19 @@
 #include "../../../objc-frameworks/src/MetalDraw.h"
 #include "../../../objc-frameworks/src/MetalBlocks.h"
 #include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 #include <math.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+void cm_rows(float *y, const float *x, ptrdiff_t step, const float *a, ptrdiff_t aStep, ptrdiff_t rows, ptrdiff_t n);  // numbers.cpp
+float cm_dot(const float *a, const float *b, ptrdiff_t n);
+void cm_pairs(float *o, const float *a, const float *b, int what, int one, ptrdiff_t n);
+#ifdef __cplusplus
+}
+#endif
 static inline void cm_level(TMTexture *t, uint32_t level, uint8_t *bytes, uint32_t width, uint32_t height, size_t stride) {
   t->bytes[level] = bytes, t->width[level] = width, t->height[level] = height, t->stride[level] = stride;
 }

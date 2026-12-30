@@ -89,8 +89,8 @@ extension MPSGraph {
   open func softMaxCrossEntropy(_ source: MPSGraphTensor, labels: MPSGraphTensor, axis: Int, reuctionType: MPSGraphLossReductionType, name: String?) -> MPSGraphTensor {
     let each = negative(with: reductionSum(with: multiplication(labels, logSoftMax(source, axis), name: nil), axis: axis, name: nil), name: reuctionType == .none ? name : nil)
     if reuctionType == .none { return each }
-    let all = one("sumAll", [each], nil, { g, x, _, dy in [g.broadcastLike(dy, x[0])] }) { $0[0].sum(nil).reshaped([1]) }
-    return reuctionType == .sum ? identity(with: all, name: name) : division(all, one("likeCount", [each], nil) { $0[0].ghost ? Value(ghost: [1], $0[0].type) : Value(Double($0[0].count), [1], $0[0].type) }, name: name)
+    let all = one("sumAll", [each], nil, { g, x, _, dy in [g.broadcastLike(dy, x[0])] }) { $0[0].sum(nil) }
+    return reuctionType == .sum ? identity(with: all, name: name) : division(all, one("likeCount", [each], nil) { let ones = [Int](repeating: 1, count: $0[0].shape.count); return $0[0].ghost ? Value(ghost: ones, $0[0].type) : Value(Double($0[0].count), ones, $0[0].type) }, name: name)
   }
   open func softMaxCrossEntropyGradient(_ gradient: MPSGraphTensor, source: MPSGraphTensor, labels: MPSGraphTensor, axis: Int, reuctionType: MPSGraphLossReductionType, name: String?) -> MPSGraphTensor {
     let y = softMaxCrossEntropy(source, labels: labels, axis: axis, reuctionType: reuctionType, name: nil); return identity(with: gradients(of: [y: broadcastLike(gradient, y)], with: [source])[source]!, name: name)
@@ -129,21 +129,21 @@ private func below(_ a: Float, _ b: Float) -> Float { let r = fmodf(a, b); retur
 private func raised(_ a: Int, _ b: Int) -> Int { if b < 0 { return a == 1 ? 1 : a == -1 ? (b & 1 == 0 ? 1 : -1) : 0 }; var r = 1, x = a, n = b; while n > 0 { if n & 1 == 1 { r = r &* x }; x = x &* x; n >>= 1 }; return r }
 
 extension MPSGraph {
-  @inline(__always) private func two(_ title: String, _ a: MPSGraphTensor, _ b: MPSGraphTensor, _ name: String?, d slopes: ((MPSGraph, MPSGraphTensor, MPSGraphTensor, MPSGraphTensor, MPSGraphTensor) -> (MPSGraphTensor?, MPSGraphTensor?))? = nil, complex: ((SIMD2<Float>, SIMD2<Float>) -> SIMD2<Float>)? = nil, _ f: @escaping (Float, Float) -> Float, _ i: @escaping (Int, Int) -> Int) -> MPSGraphTensor {
+  @inline(__always) private func two(_ title: String, _ a: MPSGraphTensor, _ b: MPSGraphTensor, _ name: String?, d slopes: ((MPSGraph, MPSGraphTensor, MPSGraphTensor, MPSGraphTensor, MPSGraphTensor) -> (MPSGraphTensor?, MPSGraphTensor?))? = nil, complex: ((SIMD2<Float>, SIMD2<Float>) -> SIMD2<Float>)? = nil, quick: Quick? = nil, _ f: @escaping (Float, Float) -> Float, _ i: @escaping (Int, Int) -> Int) -> MPSGraphTensor {
     let mixed = a.dataType.isComplex || b.dataType.isComplex
-    return one(title, [a, b], name, slopes.map { s in { g, x, y, dy in let (p, q) = s(g, x[0], x[1], y, dy); return [p.map { g.back($0, to: x[0]) }, q.map { g.back($0, to: x[1]) }] } }) { mixed && complex != nil ? complexPair($0[0], $0[1], complex!) : pairwise($0[0], $0[1], f, i) }
+    return one(title, [a, b], name, slopes.map { s in { g, x, y, dy in let (p, q) = s(g, x[0], x[1], y, dy); return [p.map { g.back($0, to: x[0]) }, q.map { g.back($0, to: x[1]) }] } }) { v in mixed && complex != nil ? complexPair(v[0], v[1], complex!) : quick.flatMap { q in quickly(q, v[0], v[1]) } ?? pairwise(v[0], v[1], f, i) }
   }
   @inline(__always) private func test(_ title: String, _ a: MPSGraphTensor, _ b: MPSGraphTensor, _ name: String?, _ f: @escaping (Float, Float) -> Bool, _ i: @escaping (Int, Int) -> Bool) -> MPSGraphTensor {
     one(title, [a, b], name, type: .bool) { pairwise($0[0], $0[1], to: .bool, { f($0, $1) ? 1 : 0 }, { i($0, $1) ? 1 : 0 }) }
   }
-  open func addition(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("addition", a, b, name, d: { _, _, _, _, dy in (dy, dy) }, complex: { $0 + $1 }, { $0 + $1 }, { $0 &+ $1 }) }
-  open func subtraction(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("subtraction", a, b, name, d: { g, _, _, _, dy in (dy, g.negative(with: dy, name: nil)) }, complex: { $0 - $1 }, { $0 - $1 }, { $0 &- $1 }) }
+  open func addition(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("addition", a, b, name, d: { _, _, _, _, dy in (dy, dy) }, complex: { $0 + $1 }, quick: .add, { $0 + $1 }, { $0 &+ $1 }) }
+  open func subtraction(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("subtraction", a, b, name, d: { g, _, _, _, dy in (dy, g.negative(with: dy, name: nil)) }, complex: { $0 - $1 }, quick: .subtract, { $0 - $1 }, { $0 &- $1 }) }
   open func multiplication(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor {
-    two("multiplication", a, b, name, d: { g, a, b, _, dy in (g.multiplication(dy, g.conjugateIfComplex(b), name: nil), g.multiplication(dy, g.conjugateIfComplex(a), name: nil)) }, complex: product, { $0 * $1 }, { $0 &* $1 })
+    two("multiplication", a, b, name, d: { g, a, b, _, dy in (g.multiplication(dy, g.conjugateIfComplex(b), name: nil), g.multiplication(dy, g.conjugateIfComplex(a), name: nil)) }, complex: product, quick: .multiply, { $0 * $1 }, { $0 &* $1 })
   }
   private func conjugateIfComplex(_ t: MPSGraphTensor) -> MPSGraphTensor { t.dataType.isComplex ? conjugate(tensor: t, name: nil) : t }
   open func division(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor {
-    two("division", a, b, name, d: { g, _, b, y, dy in let d = g.division(dy, b, name: nil); return (d, g.negative(with: g.multiplication(d, y, name: nil), name: nil)) }, complex: { product($0, SIMD2($1.x, -$1.y)) / ($1.x * $1.x + $1.y * $1.y) }, { $0 / $1 }, { quotient($0, $1) })
+    two("division", a, b, name, d: { g, _, b, y, dy in let d = g.division(dy, b, name: nil); return (d, g.negative(with: g.multiplication(d, y, name: nil), name: nil)) }, complex: { product($0, SIMD2($1.x, -$1.y)) / ($1.x * $1.x + $1.y * $1.y) }, quick: .divide, { $0 / $1 }, { quotient($0, $1) })
   }
   open func divisionNoNaN(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("divisionNoNaN", a, b, name, d: { g, _, b, y, dy in let d = g.divisionNoNaN(dy, b, name: nil); return (d, g.negative(with: g.multiplication(d, y, name: nil), name: nil)) }, { $1 == 0 ? 0 : $0 / $1 }, { quotient($0, $1) }) }
   open func modulo(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("modulo", a, b, name, d: { _, _, _, _, dy in (dy, nil) }, { fmodf($0, $1) }, { $1 == 0 ? 0 : $0.remainderReportingOverflow(dividingBy: $1).partialValue }) }

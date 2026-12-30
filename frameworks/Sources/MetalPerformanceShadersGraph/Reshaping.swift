@@ -118,7 +118,7 @@ extension MPSGraph {
   open func squeeze(_ t: MPSGraphTensor, axis: Int, name: String?) -> MPSGraphTensor { squeeze(t, axesTensor: number(axis), name: name) }
   open func squeeze(_ t: MPSGraphTensor, name: String?) -> MPSGraphTensor { reshaping("squeeze", t, [], name) { s, _ in s.filter { $0 != 1 } } }
   open func shapeOf(_ t: MPSGraphTensor, name: String?) -> MPSGraphTensor {
-    if let s = t.sizes, !s.contains(-1) { return list(s) }; return one("shapeOf", [t], name, type: .int32) { $0[0].ghost ? Value(ghost: [$0[0].shape.count], .int32) : Value([$0[0].shape.count], .int32, ints: $0[0].shape) }
+    if let s = t.sizes, !s.contains(-1) { return list(s) }; return shapeTeller(t, name) { $0[0].ghost ? Value(ghost: [$0[0].shape.count], .int32) : Value([$0[0].shape.count], .int32, ints: $0[0].shape) }
   }
   open func broadcast(_ t: MPSGraphTensor, shapeTensor: MPSGraphTensor, name: String?) -> MPSGraphTensor { one("broadcast", [t, shapeTensor], name, needs: [1], type: t.dataType, { g, x, _, dy in [g.back(dy, to: x[0]), nil] }) { $0[0].broadcast(common($0[0].shape, $0[1].ints.map { $0 < 0 ? 1 : $0 })) } }
   open func broadcast(_ t: MPSGraphTensor, shape: [NSNumber], name: String?) -> MPSGraphTensor { broadcast(t, shapeTensor: list(shape), name: name) }

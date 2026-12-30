@@ -41,6 +41,8 @@ public class MPSGraphOperation: MPSGraphObject, NSCopying, @unchecked Sendable {
   let id: Int, scope: Scope, work: Work
   /// What blocks inside need from outside
   var captured: [MPSGraphTensor] = [], gradient: Gradient?
+  /// Inputs whose numbers decide the result's shape, and whether the result only tells the input's shape
+  var needs: [Int] = [], tellsShape = false
   init(_ g: MPSGraph, _ name: String, _ x: [MPSGraphTensor], _ work: @escaping Work) { owner = g; id = g.next; self.name = name; inputTensors = x; scope = g.scope; self.work = work }
   public func copy(with zone: NSZone? = nil) -> Any { self }
 }
@@ -102,7 +104,7 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
   static let unknown = [7919, 7927]
   /// `needs` are inputs whose numbers decide the shape of the result.
   func add(_ title: String, _ x: [MPSGraphTensor], _ name: String?, needs: [Int] = [], outputs: Int = 1, types: [MPSDataType]? = nil, constant: Bool = true, gradient: Gradient? = nil, _ work: @escaping Work) -> [MPSGraphTensor] {
-    let o = MPSGraphOperation(self, name ?? title, x, work); o.gradient = gradient; o.controlDependencies = waiting
+    let o = MPSGraphOperation(self, name ?? title, x, work); o.gradient = gradient; o.controlDependencies = waiting; o.needs = needs
     var shapes = [[Int]?](repeating: nil, count: outputs), kinds = types ?? .init(repeating: x.first?.dataType ?? .float32, count: outputs)
     if constant, x.allSatisfy({ $0.known != nil }), x.reduce(0, { $0 + $1.known!.count }) < 5000 {
       let y = work(x.map { $0.known! }, nil); if y.count == outputs { o.outputTensors = y.map { v in let t = MPSGraphTensor(o, v.shape, v.type); if v.count < 5000 { t.known = v }; return t }; operations.append(o); return o.outputTensors }
@@ -113,6 +115,7 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
     }
     o.outputTensors = (0..<outputs).map { MPSGraphTensor(o, shapes[$0], kinds[$0]) }; operations.append(o); return o.outputTensors
   }
+  func shapeTeller(_ x: MPSGraphTensor, _ name: String?, _ work: @escaping ([Value]) -> Value) -> MPSGraphTensor { let t = one("shapeOf", [x], name, type: .int32, nil, work); t.operation.tellsShape = true; return t }
   func one(_ title: String, _ x: [MPSGraphTensor], _ name: String?, needs: [Int] = [], type: MPSDataType? = nil, _ gradient: ((_ g: MPSGraph, _ x: [MPSGraphTensor], _ y: MPSGraphTensor, _ dy: MPSGraphTensor) -> [MPSGraphTensor?])? = nil, _ work: @escaping ([Value]) -> Value) -> MPSGraphTensor {
     add(title, x, name, needs: needs, types: type.map { [$0] }, gradient: gradient.map { go in { g, x, y, dy in go(g, x, y[0], dy[0]!) } }) { x, _ in [work(x)] }[0]
   }
@@ -245,8 +248,24 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
   }
   /// Places for the results of a run that hasn't happened, if their shapes can be told
   func places(_ given: [MPSGraphTensor: [Int]], _ targets: [MPSGraphTensor], _ device: any MTLDevice) -> [MPSGraphTensorData]? {
-    if targets.contains(where: { $0.shape == nil || $0.sizes!.contains(-1) }) { return nil }
-    return targets.map { MPSGraphTensorData(MPSNDArray(device: device, descriptor: MPSNDArrayDescriptor(dataType: $0.dataType, shape: $0.shape!))) }
+    var shapes = targets.map(\.sizes); if shapes.contains(where: { $0 == nil || $0!.contains(-1) }) { guard let s = shapesOf(targets, given) else { return nil }; shapes = s }
+    return zip(targets, shapes).map { t, s in MPSGraphTensorData(MPSNDArray(device: device, descriptor: MPSNDArrayDescriptor(dataType: t.dataType, shape: s!.map { NSNumber(value: $0) }))) }
+  }
+  /// The shapes that results get from inputs of these shapes, unless they depend on numbers that aren't there yet
+  func shapesOf(_ targets: [MPSGraphTensor], _ given: [MPSGraphTensor: [Int]]) -> [[Int]]? {
+    lock.withLock {
+      guard let scope = targets.first?.operation.scope else { return [] }
+      var v: [ObjectIdentifier: Value] = [:]; for (t, s) in given { v[ObjectIdentifier(t)] = Value(ghost: s, t.dataType) }
+      for o in Plan(targets, [], scope, given: Array(given.keys)).ops where !o.outputTensors.allSatisfy({ v[ObjectIdentifier($0)] != nil }) {
+        if o.outputTensors.allSatisfy({ $0.known != nil }) { for t in o.outputTensors { v[ObjectIdentifier(t)] = t.known! }; continue }
+        if !o.captured.isEmpty || o is MPSGraphVariableOp || o.outputTensors.allSatisfy({ $0.sizes.map { !$0.contains(-1) } ?? false }) && !o.outputTensors.contains(where: { $0.dataType == .int32 || $0.dataType == .int64 }) {
+          for t in o.outputTensors { guard let s = t.sizes, !s.contains(-1) else { return nil }; v[ObjectIdentifier(t)] = Value(ghost: s, t.dataType) }; continue
+        }
+        let x = o.inputTensors.compactMap { v[ObjectIdentifier($0)] }; guard x.count == o.inputTensors.count, !x.isEmpty, !o.needs.contains(where: { $0 < x.count && x[$0].ghost }) else { return nil }
+        for (t, r) in zip(o.outputTensors, o.work(o.tellsShape ? x.map { Value($0.shape, .float32, floats: []) } : x, nil)) { v[ObjectIdentifier(t)] = r }
+      }
+      let r = targets.compactMap { v[ObjectIdentifier($0)]?.shape }; return r.count == targets.count ? r : nil
+    }
   }
   private func device(_ feeds: [MPSGraphTensor: MPSGraphTensorData]) -> any MTLDevice { feeds.values.first?.device.metalDevice ?? MTLCreateSystemDefaultDevice()! }
 
@@ -259,7 +278,7 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
     let targets = Array(resultsDictionary.keys); for (t, v) in zip(targets, evaluate(frame(feeds), targets, targetOperations ?? [], Array(feeds.keys))) { resultsDictionary[t]!.fill(v) }
   }
   open func runAsync(feeds: [MPSGraphTensor: MPSGraphTensorData], targetTensors: [MPSGraphTensor], targetOperations: [MPSGraphOperation]?, executionDescriptor e: MPSGraphExecutionDescriptor?) -> [MPSGraphTensor: MPSGraphTensorData] {
-    guard let e, !e.signals.waits.isEmpty, let to = places([:], targetTensors, device(feeds)) else { let r = run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations); e?.tell(r); return r }
+    guard let e, !e.signals.waits.isEmpty, let to = places(feeds.mapValues { $0.shape.map(\.intValue) }, targetTensors, device(feeds)) else { let r = run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations); e?.tell(r); return r }
     let r = Dictionary(zip(targetTensors, to)) { a, _ in a }; runAsync(feeds, targetOperations, r, e); return r
   }
   private func runAsync(_ feeds: [MPSGraphTensor: MPSGraphTensorData], _ ops: [MPSGraphOperation]?, _ results: [MPSGraphTensor: MPSGraphTensorData], _ e: MPSGraphExecutionDescriptor?) {
@@ -272,9 +291,9 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
   open func runAsync(on queue: any MTL4CommandQueue, feeds: [MPSGraphTensor: MPSGraphTensorData], targetTensors: [MPSGraphTensor], targetOperations: [MPSGraphOperation]?, executionDescriptor: MPSGraphExecutionDescriptor?) -> [MPSGraphTensor: MPSGraphTensorData] { runAsync(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations, executionDescriptor: executionDescriptor) }
   open func runAsync(on queue: any MTL4CommandQueue, feeds: [MPSGraphTensor: MPSGraphTensorData], targetOperations: [MPSGraphOperation]?, resultsDictionary: [MPSGraphTensor: MPSGraphTensorData], executionDescriptor: MPSGraphExecutionDescriptor?) { runAsync(feeds, targetOperations, resultsDictionary, executionDescriptor) }
 
-  /// Runs in its place among the buffer's commands. Only where a result's shape depends on the numbers fed does it run at once.
+  /// Runs in its place among the buffer's commands. Only where a result's shape depends on the numbers fed does it run at once, after the commands before it.
   open func encode(to commandBuffer: MPSCommandBuffer, feeds: [MPSGraphTensor: MPSGraphTensorData], targetTensors: [MPSGraphTensor], targetOperations: [MPSGraphOperation]?, executionDescriptor e: MPSGraphExecutionDescriptor?) -> [MPSGraphTensor: MPSGraphTensorData] {
-    guard let to = places([:], targetTensors, device(feeds)) else { return run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations) }
+    guard let to = places(feeds.mapValues { $0.shape.map(\.intValue) }, targetTensors, device(feeds)) else { commandBuffer.finishFirst(); return run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations) }
     let r = Dictionary(zip(targetTensors, to)) { a, _ in a }; encode(to: commandBuffer, feeds: feeds, targetOperations: targetOperations, resultsDictionary: r, executionDescriptor: e); return r
   }
   open func encode(to commandBuffer: MPSCommandBuffer, feeds: [MPSGraphTensor: MPSGraphTensorData], targetOperations: [MPSGraphOperation]?, resultsDictionary: [MPSGraphTensor: MPSGraphTensorData], executionDescriptor e: MPSGraphExecutionDescriptor?) {
@@ -319,11 +338,12 @@ public final class MPSGraphExecutable: MPSGraphObject, @unchecked Sendable {
   public func run(on queue: any MTL4CommandQueue, inputs: [MPSGraphTensorData], results: [MPSGraphTensorData]?, executionDescriptor: MPSGraphExecutableExecutionDescriptor?) -> [MPSGraphTensorData] { run(with: queue.device.makeCommandQueue()!, inputs: inputs, results: results, executionDescriptor: executionDescriptor) }
   public func runAsync(on queue: any MTL4CommandQueue, inputs: [MPSGraphTensorData], results: [MPSGraphTensorData]?, executionDescriptor: MPSGraphExecutableExecutionDescriptor?) -> [MPSGraphTensorData] { runAsync(with: queue.device.makeCommandQueue()!, inputs: inputs, results: results, executionDescriptor: executionDescriptor) }
   public func runAsync(with queue: any MTLCommandQueue, inputs: [MPSGraphTensorData], results: [MPSGraphTensorData]?, executionDescriptor e: MPSGraphExecutableExecutionDescriptor?) -> [MPSGraphTensorData] {
-    guard e?.signals.waits.isEmpty == false, let r = results ?? graph.places([:], targetTensors ?? [], queue.device) else { return run(with: queue, inputs: inputs, results: results, executionDescriptor: e) }
+    guard e?.signals.waits.isEmpty == false, let r = results ?? graph.places(shapes(inputs), targetTensors ?? [], queue.device) else { return run(with: queue, inputs: inputs, results: results, executionDescriptor: e) }
     nonisolated(unsafe) let e = e, to = r, inputs = inputs, queue = queue; DispatchQueue.global().async { _ = self.run(with: queue, inputs: inputs, results: to, executionDescriptor: e) }; return r
   }
+  private func shapes(_ x: [MPSGraphTensorData]) -> [MPSGraphTensor: [Int]] { Dictionary(zip(feedTensors ?? [], x.map { $0.shape.map(\.intValue) })) { a, _ in a } }
   public func encode(to commandBuffer: MPSCommandBuffer, inputs: [MPSGraphTensorData], results: [MPSGraphTensorData]?, executionDescriptor e: MPSGraphExecutableExecutionDescriptor?) -> [MPSGraphTensorData] {
-    let queue = commandBuffer.commandQueue; guard let r = results ?? graph.places([:], targetTensors ?? [], queue.device) else { return run(with: queue, inputs: inputs, results: nil, executionDescriptor: e) }
+    let queue = commandBuffer.commandQueue; guard let r = results ?? graph.places(shapes(inputs), targetTensors ?? [], queue.device) else { commandBuffer.finishFirst(); return run(with: queue, inputs: inputs, results: nil, executionDescriptor: e) }
     nonisolated(unsafe) let e = e, to = r, inputs = inputs, q = queue; _simRun(commandBuffer) { _ = self.run(with: q, inputs: inputs, results: to, executionDescriptor: e) }; return r
   }
 }
@@ -417,4 +437,8 @@ extension MPSImage {
     if featureChannelFormat == .unorm8 { var h = [UInt8](repeating: 0, count: n); readBytes(&h, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return h.map { Float($0) / 255 } }
     var h = [UInt16](repeating: 0, count: n); readBytes(&h, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return h.map { Float($0) / 65535 }
   }
+}
+extension MPSCommandBuffer {
+  /// Runs what the buffer holds so far, for a graph whose results get their shapes from numbers that these commands make
+  fileprivate func finishFirst() { let b = rootCommandBuffer; commitAndContinue(); b.waitUntilCompleted() }
 }

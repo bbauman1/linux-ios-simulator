@@ -45,7 +45,7 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
 
 @main struct MetalGraphTests {
   static func main() {
-    basics(); shapes(); images(); control(); layers(); transforms(); training(); finish("MPSGraph")
+    basics(); shapes(); images(); control(); layers(); transforms(); training(); inOrder(); finish("MPSGraph")
   }
 
   static func basics() {
@@ -193,3 +193,23 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
   }
 }
 extension MPSGraph { fileprivate func scaledForTest(_ t: MPSGraphTensor, _ by: Double) -> MPSGraphTensor { multiplication(t, constant(by, dataType: .float32), name: nil) } }
+/// A graph in a command buffer, fed by an image that commands before it copy into an array, with lengths the graph doesn't know
+@MainActor func inOrder() {
+  let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!, b = MPSCommandBuffer(from: queue)
+  let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 4, height: 2, mipmapped: false), from = device.makeTexture(descriptor: d)!
+  var bytes = (0..<32).map { UInt8($0 * 8) }; from.replace(region: MTLRegionMake2D(0, 0, 4, 2), mipmapLevel: 0, withBytes: &bytes, bytesPerRow: 16)
+  let image = MPSImage(texture: from, featureChannels: 3), array = MPSTemporaryNDArray(commandBuffer: b, descriptor: MPSNDArrayDescriptor(dataType: .float32, shape: [1, 2, 4, 3]))
+  array.importData(with: b, from: image.batchRepresentation(), offset: .init())
+  let g = MPSGraph(), x = g.placeholder(shape: [1, -1, -1, 3], dataType: .float32, name: nil), y = g.reductionSum(with: x, axis: 3, name: nil)
+  let whole = g.reshape(x, shape: [-1, 3], name: nil)
+  let e = g.compile(with: MPSGraphDevice(mtlDevice: device), feeds: [x: MPSGraphShapedType(shape: x.shape, dataType: .float32)], targetTensors: [y, whole], targetOperations: nil, compilationDescriptor: nil)
+  let r = e.encode(to: b, inputs: [MPSGraphTensorData(array)], results: nil, executionDescriptor: nil)
+  let shapes: [[Int]] = r.map { d in d.shape.map { $0.intValue } }; same(shapes, [[1, 2, 4, 1], [8, 3]], "shapes of results before the commands run")
+  let to = MPSImage(device: device, imageDescriptor: MPSImageDescriptor(channelFormat: .float32, width: 4, height: 2, featureChannels: 1)), small = device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .r8Unorm, width: 4, height: 2, mipmapped: false))!
+  r[0].mpsndarray().exportData(with: b, to: [to], offset: .init()); MPSImageConversion(device: device).encode(commandBuffer: b, sourceTexture: to.texture, destinationTexture: small)
+  b.commit(); b.waitUntilCompleted()
+  var out = [UInt8](repeating: 9, count: 8); small.getBytes(&out, bytesPerRow: 4, from: MTLRegionMake2D(0, 0, 4, 2), mipmapLevel: 0)
+  let sums: [UInt8] = (0..<8).map { k in let all = 3 * k * 32 + 24; return UInt8(min(255, all)) }
+  same(out, sums, "a graph runs after the commands before it")
+}
+

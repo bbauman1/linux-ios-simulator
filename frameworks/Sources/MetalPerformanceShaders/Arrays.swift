@@ -125,6 +125,23 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
   open func exportData(with b: any MTLCommandBuffer, to buffer: any MTLBuffer, destinationDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, start, strides, dataType, buffer.contents() + offset, s, t) } }
   open func importData(with b: any MTLCommandBuffer, from buffer: any MTLBuffer, sourceDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, buffer.contents() + offset, s, t, start, strides, dataType) } }
+  /// Between images and an array of [images, height, width, channels]
+  open func exportData(with b: any MTLCommandBuffer, to images: [MPSImage], offset: MPSImageCoordinate) {
+    _simRun(b) { [self] in
+      let v = numbers(), n = sizes + Array(repeating: 1, count: max(0, 4 - sizes.count)), each = n[0] * n[1] * n[2]
+      for (k, i) in images.enumerated() where (k + 1) * each <= v.count { var t = Tensor(n[1], n[2], n[0]); t.data = Array(v[k * each..<(k + 1) * each]); t.write(i, 0, offset.x, offset.y, offset.channel) }
+    }
+  }
+  open func importData(with b: any MTLCommandBuffer, from images: [MPSImage], offset: MPSImageCoordinate) {
+    _simRun(b) { [self] in
+      let n = sizes + Array(repeating: 1, count: max(0, 4 - sizes.count)); var v: [Float] = []
+      for i in images.prefix(n[3]) {
+        let t = Tensor(i, 0)
+        for y in 0..<n[2] { for x in 0..<n[1] { for c in 0..<n[0] { let a = x + offset.x, b = y + offset.y, k = c + offset.channel; v.append(a < t.width && b < t.height && k < t.channels ? t[a, b, k] : 0) } } }
+      }
+      let all = sizes.reduce(1, *); if v.count < all { v += Array(repeating: 0, count: all - v.count) }; fill(v)
+    }
+  }
   /// Copies in the order of the numbers. The shapes can differ if one of them lies packed in memory.
   func copyInto(_ d: MPSNDArray, _ b: any MTLCommandBuffer) { _simRun(b) { [self] in moveInto(d) } }
   func moveInto(_ d: MPSNDArray) {
@@ -233,7 +250,7 @@ open class MPSNDArrayMatrixMultiplication: MPSNDArrayMultiaryKernel {
         nonisolated(unsafe) let out = out.baseAddress!, l = l.baseAddress!, m = m.baseAddress!
         parallel(batches * rows, inner * columns) { k in
           let batch = k / rows, y = k % rows, p = l + first(a, batch) + y * inner, q = m + first(b, batch), to = out + k * columns
-          for i in 0..<inner { let v = alpha * p[i], line = q + i * columns; for x in 0..<columns { to[x] += v * line[x] } }
+          _simAddRows(to, q, columns, p, 1, inner, columns); if alpha != 1 { for x in 0..<columns { to[x] *= alpha } }
           if let third { let at = first(third, batch), w = third.size(0), h = third.size(1); for x in 0..<columns { to[x] += beta * add[at + (h == 1 ? 0 : y) * w + (w == 1 ? 0 : x)] } }
         }
       } } }

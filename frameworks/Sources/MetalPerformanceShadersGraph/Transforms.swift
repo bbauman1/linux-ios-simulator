@@ -133,6 +133,7 @@ extension MPSGraph {
   open func randomUniformTensor(withShapeTensor s: MPSGraphTensor, seed: Int, name: String?) -> MPSGraphTensor { random(s, even, seed: seed, name) }
   open func randomUniformTensor(withShape s: [NSNumber], stateTensor: MPSGraphTensor, name: String?) -> [MPSGraphTensor] { random(list(s), even, stateTensor, name) }
   open func randomUniformTensor(withShapeTensor s: MPSGraphTensor, stateTensor: MPSGraphTensor, name: String?) -> [MPSGraphTensor] { random(s, even, stateTensor, name) }
+  open func dropout(_ t: MPSGraphTensor, rate: Double, name: String?) -> MPSGraphTensor { dropout(t, rate: constant(rate, dataType: .float32), name: name) }
   open func dropout(_ t: MPSGraphTensor, rate: MPSGraphTensor, name: String?) -> MPSGraphTensor {
     let r = cast(rate, to: .float32, name: nil), keep = cast(greaterThanOrEqualTo(randomUniformTensor(withShapeTensor: shapeOf(t, name: nil), name: nil), r, name: nil), to: t.dataType, name: nil)
     return multiplication(multiplication(t, keep, name: nil), cast(reciprocal(with: rest(r), name: nil), to: t.dataType, name: nil), name: name)
