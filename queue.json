@@ -13,6 +13,13 @@
    "sha": "b7166936984735602f6ee9beda3a33a9179d338b",
    "title": "Handle key presses outside text fields and swiping outside lists",
    "since": 1798607854.467191
+  },
+  {
+   "pr": 261,
+   "branch": "rendering/engine",
+   "sha": "20348c41043d787f3b5e877ef9e3b2dfe6d0ed6e",
+   "title": "Draw resting pictures exactly, and keep resizable ones between frames",
+   "since": 1798607952.888596
   }
  ],
  "refused": {},
