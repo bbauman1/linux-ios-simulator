@@ -20,6 +20,13 @@
    "sha": "f9f2223c0e1b12c5bc8f1ec5940f440e6424080d",
    "title": "Sign in on web pages, and give the keyboard to UIKit views in SwiftUI",
    "since": 1798620095.915931
+  },
+  {
+   "pr": 321,
+   "branch": "viewer/menu-speed",
+   "sha": "468877fe1de5233e6a25ce76d4ad899943a70238",
+   "title": "Send and record pictures that change all over in less time",
+   "since": 1798620158.944444
   }
  ],
  "refused": {},
