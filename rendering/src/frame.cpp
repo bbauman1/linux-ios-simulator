@@ -437,9 +437,9 @@ struct Prepared final : SkDrawable {
     const char *getTypeName() const override { return "SrPrepared"; }
     SkRect onGetBounds() override { return SkRect::Make(area); }
     void onDraw(SkCanvas *c) override {
-        if (draw_prepared(c, filter.get(), area, paint)) return;
+        if (c->isClipEmpty() || draw_prepared(c, filter.get(), area, paint)) return;
         const SkRect place = c->getTotalMatrix().mapRect(SkRect::Make(area));
-        if (!with_middle(c, place.roundOut(), [&](bool middle) { if (!middle || !draw_prepared(c, filter.get(), area, paint)) slowly(c); })) slowly(c);
+        if (!with_middle(c, place.roundOut(), [&](bool) { if (!draw_prepared(c, filter.get(), area, paint)) slowly(c); })) slowly(c);
     }
     void slowly(SkCanvas *c) const {
         // The filter gives all that it has, whatever the rectangle.
