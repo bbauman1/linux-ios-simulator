@@ -6,6 +6,13 @@
    "sha": "d010e1e4bc2eeeb64f53035a62d6d2ec9ae3553e",
    "title": "Add flowchart, smiley and the skip-to-end icons",
    "since": 1798631003.5778227
+  },
+  {
+   "pr": 377,
+   "branch": "frameworks/simd-debug",
+   "sha": "34845e906f7e84538cdca54da64247d8d5a50df8",
+   "title": "Make simd's common functions fast in debug apps",
+   "since": 1798631068.6628196
   }
  ],
  "refused": {},
