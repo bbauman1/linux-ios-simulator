@@ -100,6 +100,8 @@ public struct Slider<Label: View>: View {
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
+    /// Ticks without a step are the only places for the handle.
+    var snapsToTicks = false
     @State private var edit = SliderEdit()
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
@@ -128,7 +130,7 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1), edit = edit, editing = editing
+        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? ticks.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
@@ -137,7 +139,7 @@ public struct Slider<Label: View>: View {
                     filled(to: current * proxy.size.width, of: proxy.size.width)
                     tickMarks(proxy.size.width, knob: 0)
                 }
-                .frame(height: usesGlass ? 6 : 4).frame(height: proxy.size.height)
+                .frame(height: usesGlass ? 7 : 4).frame(height: proxy.size.height)
             } else if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
@@ -147,10 +149,10 @@ public struct Slider<Label: View>: View {
                 }
                 .frame(height: proxy.size.height)
             } else { ZStack(alignment: .leading) {
-                Capsule().fill(Color.fill).frame(height: 4)
-                filled(to: x + 13.5, of: proxy.size.width).frame(height: 4)
+                Capsule().fill(Color.fill).frame(height: 4).padding(.horizontal, 1)
+                filled(to: x + 13.5, of: proxy.size.width).frame(height: 4).padding(.leading, neutral == 0 ? 1 : 0)
                 tickMarks(proxy.size.width, knob: knob)
-                Circle().fill(.white).frame(width: 27, height: 27).shadow(radius: 3, y: 1).offset(x: x)
+                Circle().fill(.white).frame(width: 27, height: 27).shadow(color: .black.opacity(0.12), radius: 2, y: 0.5).shadow(color: .black.opacity(0.12), radius: 6.5, y: 6).offset(x: x, y: -1)
             }
             .frame(height: proxy.size.height) }
         }
@@ -163,13 +165,14 @@ public struct Slider<Label: View>: View {
                 // A quick touch may move the handle without a press.
                 let isAlone = !edit.isOn
                 if isAlone { editing(true) }
-                fraction.wrappedValue = new
+                fraction.wrappedValue = snapsToTicks ? ticks.min { abs($0 - new) < abs($1 - new) } ?? new : new
                 if isAlone { editing(false) }
             }
         }
         .accessible {
             $0.element = .ignoreChildren
             $0.role = "slider"
+            $0.fieldMargins = EdgeInsets()  // the whole control, not only what is drawn
             $0.value = "\(Int((current * 100).rounded()))%"
         }
         .compactInList(isRoomy: true)
@@ -180,9 +183,9 @@ extension Slider {
         let start = neutral * width, shape = Capsule().frame(width: abs(end - start)).offset(x: min(start, end))
         if usesGlass { shape.foregroundStyle(ControlTintShapeStyle()) } else { shape.foregroundStyle(.tint) }
     }
-    /// Dots below the track. Their size and place are guesses.
+    /// Dots below the track, measured on iOS 27.2.
     @ViewBuilder fileprivate func tickMarks(_ width: CGFloat, knob: CGFloat) -> some View {
-        ForEach(ticks, id: \.self) { Circle().fill(Color.secondary).frame(width: 3, height: 3).offset(x: knob / 2 + $0 * (width - knob) - 1.5, y: 9) }
+        ForEach(ticks, id: \.self) { Circle().fill(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.29, 0.3)).frame(width: 3, height: 3).offset(x: knob / 2 + $0 * (width - knob) - 2, y: 8.5) }
     }
 }
 /// Whether a finger holds the slider.

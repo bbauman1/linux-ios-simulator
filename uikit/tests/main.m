@@ -1471,6 +1471,26 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK([typed isEqual:@"Bob"], "%@", typed);
 
+  if (SIMSystemVersion() >= 27) {
+    // The preferred action's fill isn't the plain tint. These are the colours in test app 11's prompt on iOS 27.2.
+    UIAlertController *r = [UIAlertController alertControllerWithTitle:@"New Folder" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction *save = [UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:nil];
+    [r addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [r addAction:save];
+    r.preferredAction = save;
+    [a presentViewController:r animated:YES completion:nil];
+    SIMHostAdvance(0.5);
+    UIView *button = [a.view.window hitTest:Center(@"Save") withEvent:nil];
+    const CGFloat want[2][3] = {{0, 130, 247}, {24, 169, 255}};
+    for (int dark = 0; dark < 2; dark++) {
+      CGFloat c[4] = {-1, -1, -1, -1};
+      [[button.backgroundColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight]] getRed:c green:c + 1 blue:c + 2 alpha:c + 3];
+      for (int i = 0; i < 3; i++) NEAR(c[i] * 255, want[dark][i], 1.5);
+    }
+    SIMHostTap(Center(@"Save"));
+    SIMHostAdvance(0.5);
+  }
+
   UIAlertController *s = [UIAlertController alertControllerWithTitle:nil message:@"Pick one" preferredStyle:UIAlertControllerStyleActionSheet];
   [s addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:nil]];
   __block BOOL cancelled = NO;
@@ -7447,6 +7467,9 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
   CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
   WriteOutput(dir, @"toolbar-glass-done");
+  page.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Select" style:0 target:nil action:nil] ];
+  SIMHostAdvance(1);
+  CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
