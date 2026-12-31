@@ -5,8 +5,8 @@ import Foundation
 func three(_ v: CIVector) -> SIMD3<Float> { .init(Float(v.x), Float(v.y), Float(v.z)) }
 func four(_ v: CIVector) -> SIMD4<Float> { .init(Float(v.x), Float(v.y), Float(v.z), Float(v.w)) }
 private func plain(_ v: SIMD4<Float>) -> SIMD4<Float> { v.w > 0 ? SIMD4(v.x / v.w, v.y / v.w, v.z / v.w, v.w) : .zero }
-private func seen(_ v: SIMD4<Float>) -> SIMD4<Float> { let p = plain(v); return .init(encoded(max(p.x, 0)), encoded(max(p.y, 0)), encoded(max(p.z, 0)), v.w) }
-private func unseen(_ v: SIMD4<Float>, _ alpha: Float) -> SIMD4<Float> { .init(linear(max(v.x, 0)) * alpha, linear(max(v.y, 0)) * alpha, linear(max(v.z, 0)) * alpha, alpha) }
+private func seen(_ v: SIMD4<Float>) -> SIMD4<Float> { let p = plain(v); return keepAlpha(encoded(pointwiseMax(p, .zero)), v.w) }
+private func unseen(_ v: SIMD4<Float>, _ alpha: Float) -> SIMD4<Float> { keepAlpha(linear(pointwiseMax(v, .zero)) * alpha, alpha) }
 /// A color wheel's color. The hue goes from 0 to 1.
 func hue(_ h: Float, _ s: Float, _ v: Float) -> SIMD3<Float> {
   let k = (h - h.rounded(.down)) * 6, f = k - k.rounded(.down), p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f))
@@ -63,7 +63,12 @@ private func lamp(_ v: CIVector) -> SIMD3<Float> {
 
 func addColors(_ all: inout [String: Recipe]) {
   all["CIToneCurve"] = onColor(["inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 0.25, y: 0.25), "inputPoint2": CIVector(x: 0.5, y: 0.5), "inputPoint3": CIVector(x: 0.75, y: 0.75), "inputPoint4": CIVector(x: 1, y: 1), "inputExtrapolate": false]) { f in
-    let c = curve((0..<5).map { f.spot("inputPoint\($0)") }, goesOn: f.number("inputExtrapolate") != 0); return { v in let s = seen(v); return unseen(.init(c(s.x), c(s.y), c(s.z), 1), v.w) }
+    let c = curve((0..<5).map { f.spot("inputPoint\($0)") }, goesOn: f.number("inputExtrapolate") != 0)
+    let steps = Steps { let s = encoded($0); return linear(pointwiseMax(.init(repeating: c(s.x)), .zero)) }
+    return { v in
+      let p = plain(v); if max(p.x, p.y, p.z) <= 1 { return keepAlpha(steps(p) * v.w, v.w) }
+      let s = seen(v); return unseen(.init(c(s.x), c(s.y), c(s.z), 1), v.w)
+    }
   }
   all["CIColorCurves"] = Recipe(["inputCurvesDomain": CIVector(x: 0, y: 1)], images: [kCIInputImageKey, "inputCurvesData", "inputColorSpace"]) { f in
     guard let image = f.image(), let data = f.value(forKey: "inputCurvesData") as? Data, data.count >= 24 else { return f.image() }
@@ -80,7 +85,7 @@ func addColors(_ all: inout [String: Recipe]) {
   all["CIColorMap"] = Recipe(images: [kCIInputImageKey, "inputGradientImage"]) { f in
     guard let image = f.image(), let map = f.image("inputGradientImage"), !map.extent.isInfinite, map.extent.width >= 1 else { return f.image() }
     let row = Cache { map.render(Area(x: Int(map.extent.minX), y: Int(map.extent.minY), width: Int(map.extent.width), height: 1)).data }
-    return image.mapped { v in let row = row.value, t = min(max(brightness(v), 0), 1) * Float(row.count - 1), i = min(Int(t), max(row.count - 2, 0)); return mix(row[i], row[min(i + 1, row.count - 1)], t - Float(i)) * v.w }
+    return image.mapped(later: { let row = row.value; return { v in let t = min(max(brightness(v), 0), 1) * Float(row.count - 1), i = min(Int(t), max(row.count - 2, 0)); return mix(row[i], row[min(i + 1, row.count - 1)], t - Float(i)) * v.w } })
   }
   func polynomial() -> Recipe {
     let same = CIVector(x: 0, y: 1, z: 0, w: 0)
@@ -130,12 +135,12 @@ func addColors(_ all: inout [String: Recipe]) {
     return image.blended(with: soft) { v, around in rgb(v) { c in let k = 1 / max(brightness(around), 0.05), white = min(c * k, 1); return c + (white * white * white - c) * min(amount, 1) } }
   }
   all["CIDither"] = Recipe([kCIInputIntensityKey: 0.1]) { f in
-    guard let image = f.image() else { return nil }; let k = f.number(kCIInputIntensityKey), render = image.render
-    return CIImage(image.extent) { area in let all = render(area); return Pixels(area) { x, y in let v = all.at(x, y); return v + SIMD4(noise(x, y, 0) - 0.5, noise(x, y, 1) - 0.5, noise(x, y, 2) - 0.5, 0) * (k * v.w) } }
+    guard let image = f.image() else { return nil }; let k = f.number(kCIInputIntensityKey)
+    return image.placed { x, y, v in v + SIMD4(noise(x, y, 0) - 0.5, noise(x, y, 1) - 0.5, noise(x, y, 2) - 0.5, 0) * (k * v.w) }
   }
   all["CIPalettize"] = Recipe(["inputPerceptual": false], images: [kCIInputImageKey, "inputPaletteImage"]) { f in
     guard let image = f.image(), let palette = palette(f) else { return f.image() }
-    return image.mapped { v in if v.w == 0 { return v }; let colors = palette.value; return colors.isEmpty ? v : colors[nearest(plain(v), colors)] * v.w }
+    return image.mapped(later: { let colors = palette.value; return { v in v.w == 0 || colors.isEmpty ? v : colors[nearest(plain(v), colors)] * v.w } })
   }
   all["CIPaletteCentroid"] = Recipe(["inputPerceptual": false], images: [kCIInputImageKey, "inputPaletteImage"]) { f in
     guard let image = f.image(), !image.extent.isInfinite, let palette = palette(f) else { return nil }; let count = Int(f.image("inputPaletteImage")!.extent.width)
@@ -248,7 +253,7 @@ func addMeasures(_ all: inout [String: Recipe]) {
       for i in 0..<256 { dark += bins[i]; darkSum += Double(i) * bins[i]; if dark == 0 || dark == n { continue }; let d = darkSum / dark - (sum - darkSum) / (n - dark), v = dark * (n - dark) * d * d; if v > best { (best, at) = (v, i) } }
       return (Float(at) + 0.999) / 255
     }
-    return image.mapped { v in rgb(v) { $0 > level.value ? 1 : 0 } }
+    return image.mapped(later: { let level = level.value; return { v in rgb(v) { $0 > level ? 1 : 0 } } })
   }
   all["CIKMeans"] = Recipe(part.merging(["inputCount": 8, "inputPasses": 5, "inputPerceptual": false]) { a, _ in a }, images: [kCIInputImageKey, "inputMeans"]) { f in
     guard f.image() != nil else { return nil }; let start = f.image("inputMeans"), n = min(max(start.map { Int($0.extent.width) } ?? Int(f.number("inputCount")), 1), 128), passes = min(max(Int(f.number("inputPasses")), 0), 20)

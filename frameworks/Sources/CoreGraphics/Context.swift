@@ -330,6 +330,8 @@ public final class CGContext {
     public func drawRadialGradient(_ gradient: CGGradient, startCenter: CGPoint, startRadius: CGFloat, endCenter: CGPoint, endRadius: CGFloat, options: CGGradientDrawingOptions) {
         draw(gradient, SR_GRADIENT_RADIAL, startCenter, startRadius, endCenter, endRadius, options)
     }
+    /// Colors around a point, from an angle on and all the way round
+    fileprivate func drawConic(_ gradient: CGGradient, _ center: CGPoint, _ angle: CGFloat) { draw(gradient, SR_GRADIENT_CONIC, center, angle, center, 0, []) }
     private var layers = 0
     public func beginTransparencyLayer(auxiliaryInfo: CFDictionary?) { readSharedPixels(); saveGState(); sr_context_begin_layer(ref); layers += 1 }
     public func beginTransparencyLayer(in rect: CGRect, auxiliaryInfo: CFDictionary?) { beginTransparencyLayer(auxiliaryInfo: auxiliaryInfo); clip(to: rect) }
@@ -340,6 +342,8 @@ public final class CGContext {
         if isShared && layers == 0 { writePixels() }
     }
 }
+
+public func CGContextDrawConicGradient(_ context: CGContext, _ gradient: CGGradient?, _ center: CGPoint, _ angle: CGFloat) { if let gradient { context.drawConic(gradient, center, angle) } }
 
 extension CGContext: CustomStringConvertible {
     public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }
