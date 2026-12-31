@@ -225,10 +225,9 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   func announce() {
     for observer in _observers.values { observer() }
-    // Refreshing and rolling back change the values after this.
-    if !_watchers.isEmpty { DispatchQueue.main.async { [weak self] in self?.tellWatchers() } }
   }
-  private func tellWatchers() { for watcher in _watchers.values { watcher() } }
+  /// After a change. Refreshing and rolling back call it once the values are there.
+  func tellWatchers() { for watcher in _watchers.values { watcher() } }
   func forgetEvent() { eventKeys = [] }
   /// Back to a fault.
   func empty() {
