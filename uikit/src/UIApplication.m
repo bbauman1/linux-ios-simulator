@@ -72,7 +72,11 @@ NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeK
 NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
 // Nothing here keeps a window: one that its app lets go of leaves the screen.
-- (void)dealloc { if (!self.hidden) [self.layer removeFromSuperlayer]; }
+- (void)dealloc {
+  if (self.hidden) return;
+  [self.layer removeFromSuperlayer];
+  [UIApplication.sharedApplication simFindKeyWindow];
+}
 - (UIWindowScene *)windowScene { return _windowScene; }
 // A window without a scene isn't on the screen, though it isn't hidden either. Libraries take their windows away like this.
 - (void)setWindowScene:(UIWindowScene *)s {
@@ -364,7 +368,8 @@ static void Layout(void);
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<_SIMShownWindow *> *_visible;
-  __weak UIWindow *_key;
+  __weak UIWindow *_key, *_keyBefore;
+  BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
@@ -442,9 +447,21 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(_SIMShownWindow *s, id b) { UIWindow *one = s->window; return one && one != w; }]];
-    if (_key == w) [self simMakeKey:nil];
+    if (_key == w) [self simMakeKey:[self simNextKeyAfter:w]];
   }
 }
+// When the key window goes away, the one before it is key again, or else the frontmost of the app's ordinary windows.
+- (UIWindow *)simNextKeyAfter:(UIWindow *)gone {
+  UIWindow *best = nil;
+  for (_SIMShownWindow *s in _visible) {
+    UIWindow *w = s->window;
+    if (!w || w == gone || w.hidden || !w.canBecomeKeyWindow) continue;
+    if (w == _keyBefore) return w;
+    if (w.windowLevel == UIWindowLevelNormal) best = w;
+  }
+  return best;
+}
+- (void)simFindKeyWindow { if (_hadKey && !_key) [self simMakeKey:[self simNextKeyAfter:nil]]; }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
@@ -453,7 +470,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (!w || w == self.simSetAside) self.simSetAside = nil;
   else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
-  _key = w;
+  if (old && old != w) _keyBefore = old;
+  _key = w; _hadKey |= w != nil;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
   if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];

@@ -3107,6 +3107,17 @@ static void TestLooseWindows(void) {
   SIMHostAdvance(0.1);
   CHECK(!gone && app.windows.count == before);
   CHECK(![BarNow() isEqual:@"hidden"]);
+  // A key window that goes away, by hiding or because nobody holds it, leaves the role to the one before it.
+  [gWindow makeKeyWindow];
+  @autoreleasepool {
+    UIWindow *w = [[UIWindow alloc] initWithFrame:gWindow.bounds];
+    w.rootViewController = [UIViewController new];
+    [w makeKeyAndVisible]; CHECK(w.keyWindow);
+    w.hidden = YES; CHECK(gWindow.keyWindow);
+    [w makeKeyAndVisible]; CHECK(w.keyWindow);
+  }
+  SIMHostAdvance(0.1);
+  CHECK(gWindow.keyWindow);
 }
 static void TestFirstLayout(void) {
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 0, 44)];
