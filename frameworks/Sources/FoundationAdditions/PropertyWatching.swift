@@ -82,20 +82,49 @@ public func _simWatch(_ object: AnyObject, _ path: String, _ tell: @escaping (_S
   }
 }
 
+/// Whether the property belongs to a class of the app, which simrewrite has made to tell about its changes. The classes of frameworks don't.
+func tellsItself(_ object: AnyObject, _ path: String) -> Bool {
+  let name = path.split(separator: ".").first.map(String.init) ?? ""
+  var mirror: Mirror? = Mirror(reflecting: object)
+  while let m = mirror {
+    if m.children.contains(where: { $0.label == name || $0.label == "_\(name)" }) { return (m.subjectType as? AnyClass).map(isOfApp) ?? true }
+    mirror = m.superclassMirror
+  }
+  // A property without storage, for which the class calls willChangeValue. In a class of a framework it may come from there.
+  var type: AnyClass? = Swift.type(of: object)
+  while let t = type, isOfApp(t) { type = _getSuperclass(t) }
+  return type == nil || type == NSObject.self
+}
+@_silgen_name("dladdr") private func whereIs(_ address: UnsafeRawPointer?, _ info: UnsafeMutableRawPointer?) -> Int32
+private let ownFolder = folder(of: #dsohandle)
+private func folder(of address: UnsafeRawPointer) -> String? {
+  var info: (file: UnsafePointer<CChar>?, base: UnsafeRawPointer?, name: UnsafePointer<CChar>?, place: UnsafeRawPointer?) = (nil, nil, nil, nil)
+  guard whereIs(address, &info) != 0, let file = info.file else { return nil }
+  return (String(cString: file) as NSString).deletingLastPathComponent
+}
+private func isOfApp(_ type: AnyClass) -> Bool {
+  if String(reflecting: type).hasPrefix("Foundation.") { return false }
+  let place = folder(of: unsafeBitCast(type, to: UnsafeRawPointer.self))
+  return place == nil || place != ownFolder  // a generic class has no place in a file
+}
+func watchOwn<Object: NSObject, Value>(_ object: Object, _ keyPath: KeyPath<Object, Value>, _ name: String?, _ options: NSKeyValueObservingOptions,
+                                               _ changeHandler: @escaping @Sendable (Object, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+  if options.contains(.initial) { changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? object[keyPath: keyPath] : nil, oldValue: nil)) }
+  guard let name else { return NSKeyValueObservation {} }
+  var before: Value?
+  return _simWatch(object, name) { [weak object] change in
+    guard let object else { return }
+    guard case .did(let old) = change else { if options.contains(.old) { before = object[keyPath: keyPath] }; return }
+    let was = old.flatMap { $0 as? Value } ?? before
+    before = nil
+    changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? object[keyPath: keyPath] : nil, oldValue: options.contains(.old) ? was : nil))
+  }
+}
 extension NSObjectProtocol where Self: NSObject {
   /// For the app's own classes. A property has to be `dynamic`, as on iOS, or the class announces its changes itself.
   @_disfavoredOverload
   public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
-    if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? self[keyPath: keyPath] : nil, oldValue: nil)) }
-    guard let name = _simName(of: keyPath) else { return NSKeyValueObservation {} }
-    var before: Value?
-    return _simWatch(self, name) { [weak self] change in
-      guard let self else { return }
-      guard case .did(let old) = change else { if options.contains(.old) { before = self[keyPath: keyPath] }; return }
-      let was = old.flatMap { $0 as? Value } ?? before
-      before = nil
-      changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? self[keyPath: keyPath] : nil, oldValue: options.contains(.old) ? was : nil))
-    }
+    watchOwn(self, keyPath, _simName(of: keyPath), options, changeHandler)
   }
   @_disfavoredOverload public func willChangeValue<Value>(for keyPath: KeyPath<Self, Value>) { _simName(of: keyPath).map { tell(self, $0, .will) } }
   @_disfavoredOverload public func didChangeValue<Value>(for keyPath: KeyPath<Self, Value>) { _simName(of: keyPath).map { tell(self, $0, .did(old: nil)) } }

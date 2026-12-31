@@ -82,7 +82,7 @@ extension NSObject {
         if let o = self as? UserDefaults { return watchDefaults(o, path, options, observer, context) }
         watchOwn(self, path, options, observer, context)
         // Objects of Linux Foundation don't tell anyone about their changes.
-        guard Bundle(for: type(of: self)) == Bundle(for: NSObject.self) else { return }
+        guard String(reflecting: type(of: self)).hasPrefix("Foundation.") else { return }
         let name = "\(type(of: self)).\(path)"
         tellingLock.lock(); let isNew = toldAbout.insert(name).inserted; tellingLock.unlock()
         if isNew { FileHandle.standardError.write(Data("tapsim: changes of \(name) can't be watched with addObserver on Linux. The observer won't be called.\n".utf8)) }
