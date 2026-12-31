@@ -286,7 +286,6 @@ extension Product.SubscriptionInfo.RenewalInfo { public struct CommitmentInfo: @
   init() {}
 } }
 extension Product.SubscriptionPeriod {
-  public func dateRange(referenceDate: Date) -> Range<Date> { _missing("dateRange") }
 }
 extension Product.SubscriptionInfo { public struct BundledSubscription: @unchecked Sendable {
   public var id: UUID = UUID()
