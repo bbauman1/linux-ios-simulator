@@ -157,6 +157,14 @@
    "title": "RealityKit particles and sound, and names that open source libraries need",
    "body": "Names and behaviour that open source libraries needed: FluidAudio, Euclid, CalendarKit, Defaults and SpeziContact now build unedited.\n\n**A check for names declared twice**\n- The build compares FoundationAdditions with Swift's own Foundation and stops at a name that both have. `frameworks/scripts/test.sh` does the same for all modules. An app that uses such a name can't tell which one is meant.\n\n**RealityKit**\n- `ImageBasedLightComponent` and its receiver light a scene with a picture. One light works for the whole scene, not only for the entities that have the receiver.\n- About 70 kinds of components can now be set on an entity. Most of them only keep their values.\n- `MeshResource.lowLevelMesh`, and whole numbers as material values.\n\n- `ParticleEmitterComponent` with its six ready-made emitters. Apple doesn't publish their values, so the numbers are our own.\n- Sound: spatial, ambient and channel audio, files, buffers, groups, mix groups and sound that the app computes. Distance and side follow the entity and the camera. There is no reverb.\n\n**Names that stopped the app**\n- About 300 properties and constants, in RealityKit, AVFoundation, SwiftData, PDFKit and others, now have a neutral value instead of stopping the app.\n\n**Foundation, Core ML and Accelerate**\n- `NSError.underlyingErrors`, and `enumerateMatches` with a block that isn't kept.\n- `stdout`, `stderr` and `stdin` in Swift 6.\n- `MLMultiArray(concatenating:axis:dataType:)`.\n- BLAS functions take optional pointers, as Apple's do.\n- C code finds `<mach/mach.h>` and its neighbours.\n\n**Building**\n- `import SceneKit.ModelIO` brings Model I/O along.\n- Calls such as `component.localTransform?(atTime: 0)` work for protocols that aren't delegates.\n- `UIImage(data:)` can satisfy a protocol of the app.\n\n**StoreKit**\n- `subscriptionPeriodFormatStyle`, `dateRange` and `formatted` of a subscription period, which stopped the app before: \"3 months\".",
    "since": 1798689940.2251594
+  },
+  {
+   "pr": 1000178,
+   "branch": "uikit-bridge/grdb-combine",
+   "sha": "97ec0a05c6f2861c2886600825ebadc94c35177f",
+   "title": "GRDB's publishers, private classes in generic types, and queues that override addOperation",
+   "body": "GRDB built, but without `ValueObservation.publisher` and its other publishers: it is on the list of packages that are built as for Linux, so it never saw Combine. Taking it off the list works for its newest version only.\n\n- New toolchain key `linuxPackageModulePaths` shows chosen modules to a single package of that list. GRDB gets Combine and nothing else.\n- Combine says that `DispatchWorkItemFlags` is Sendable, as Apple's Dispatch does. GRDB 7.6 needs that in Swift 6 mode.\n- The rewriter turned a private class inside a generic type into a fileprivate one, although the types next to it stayed private. GRDBQuery didn't build because of that.\n- A module may subclass `OperationQueue` and override `addOperation(_ block:)` again. simbuild notices that and leaves the replacement out of that module.\n- GRDB's and Kingfisher's demo apps are in `scripts/outside-apps.txt`, so releases build and open them, and each branch does in its check.\n\nTested: GRDB 6.29.3's Combine demo (with GRDBQuery) and 7.6.1's demo build unedited, open without a network and list the players from their databases. GRDB 7.12.1's and Kingfisher's demo apps build and open as well. New cases in `LinuxPackageTests` and `objc-calls` pass; the second one fails without the change. New: `QueueOverrideTests`.\n\nNot tested: GRDB with the compiler for apps with Objective-C, whose settings are unchanged.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798690255.021747
   }
  ],
  "refused": {
@@ -173,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690239.5822415,
-  "beat": 1798690239.5822415
+  "since": 1798690256.9622192,
+  "beat": 1798690256.9622195
  },
  "limit": 8,
  "runs": [
@@ -556,7 +564,7 @@
   1000159,
   1000163
  ],
- "last": 1000177,
+ "last": 1000178,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
