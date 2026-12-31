@@ -355,6 +355,19 @@ test("restart refuses settings that aren't any", async () => {
   await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
 });
 
+test("set_accessibility changes what is named and keeps the rest, also after a restart", async () => {
+  const told = async () => (await go("logs", {})).text!.match(/accessibility: .*/g)?.at(-1);
+  await assert.rejects(go("set_accessibility", {}), /Say what to change/);
+  await go("set_accessibility", { reduce_motion: true, increase_contrast: true });
+  assert.equal(await told(), "accessibility:  reduce_motion,increase_contrast");
+  await go("set_accessibility", { text_size: "A1", increase_contrast: false });
+  assert.equal(await told(), "accessibility: UICTContentSizeCategoryAccessibilityM reduce_motion");
+  await go("restart", {});
+  await go("set_accessibility", { voice_over: true });
+  assert.equal(await told(), "accessibility:  reduce_motion,voice_over");
+  await go("set_accessibility", { reduce_motion: false, voice_over: false });
+});
+
 test("tilt says how to get motion sensors", async () => {
   await assert.rejects(go("tilt", { left: 20 }), /restart settings="SIM_MOTION=0,-1,0"/);
   await go("restart", { settings: "SIM_MOTION=0,-1,0" });

@@ -77,7 +77,8 @@ What the app finds:
 The device. The text size is an argument of the app, as in Xcode, with XS, S, M, L (usual), XL, XXL, XXXL or AccessibilityM to AccessibilityXXXL:
   ${me} run --background -- -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
   SIM_LOCALE=fr_FR, SIM_LANGUAGES=fr,en
-A running app starts again with other ones by restart, which also takes a language and a text size:
+  SIM_ACCESSIBILITY=reduce_motion,increase_contrast   Also reduce_transparency, differentiate_without_color, button_shapes, voice_over
+set_accessibility changes those and the text size while the app runs. A running app starts again with other ones by restart, which also takes a language and a text size:
   ${me} restart language=ar text_size=A3 settings="SIM_BIOMETRY=none"
   SIM_HARDWARE_KEYBOARD=1           No keyboard on the screen
   SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
