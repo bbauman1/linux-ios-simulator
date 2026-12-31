@@ -454,6 +454,8 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
+        let platforms = package["platforms"] as? [[String: Any]] ?? []
+        layer["IPHONEOS_DEPLOYMENT_TARGET"] = platforms.first { $0["platformName"] as? String == "ios" }?["version"] as? String ?? "12.0"  // Xcode's default
         layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
