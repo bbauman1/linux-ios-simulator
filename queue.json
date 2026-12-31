@@ -1,30 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000137,
-   "branch": "viewer/apt-limits",
-   "sha": "25a536b109159d1843ff883b7c5125c05883d0e5",
-   "title": "Installing Ubuntu packages doesn't wait forever",
-   "body": "Setup could wait forever for Ubuntu packages: the release of 2026-12-31 00:34Z stood at \"Installing Ubuntu packages\" for 81 minutes, and people who install on a bare machine could meet the same.\n\n- `scripts/install-packages.sh` installs packages for setup, the Objective-C compiler and the release. A mirror that doesn't answer for 30 seconds is tried again, three times. Fetching the lists may take 5 minutes and downloading 15, then it starts over once. The limits are inside `sudo`, because a limit outside it can't end what root started, and that would leave the second try waiting for apt's lock.\n- `install.sh` has the same limits, and its downloads end when nothing arrives for a minute.\n\nTried in bare Ubuntu 24.04 containers: with the normal mirrors, with a mirror that accepts connections and never answers, and with a time limit that runs out.",
-   "since": 1798682894.744646,
-   "hurry": false,
-   "ok": "25a536b109159d1843ff883b7c5125c05883d0e5",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
-   "pull": 605
-  },
-  {
-   "pr": 1000134,
-   "branch": "uikit-bridge/compiler-2",
-   "sha": "0009f3089424ea2ac87e154b259c3157d3355d54",
-   "title": "Build and publish compiler-2",
-   "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, fields that sit far below an Objective-C class, and fixes in libobjc2 and GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nThe same patches were built on another machine: 464 language checks pass there and 249 framework modules compile. Not tested: the build on GitHub itself, which takes hours.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798682362.0340366,
-   "hurry": false,
-   "ok": "0009f3089424ea2ac87e154b259c3157d3355d54",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
-   "pull": 606
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -56,18 +32,6 @@
    "hurry": false,
    "ok": "ae857806df723e5ae6c55f83231522437ccfa631",
    "on": "aeaf84ed60516b89b29ee8700b30018c29e540b2"
-  },
-  {
-   "pr": 1000125,
-   "branch": "swiftui/merge",
-   "sha": "9d3bc9a74343240200fdbf88bd7eccdc98068dde",
-   "title": "Named pictures, covered elements, undo, several fingers, split views, bars and the share sheet",
-   "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.\n- Several fingers at once: each touch belongs to the view below it, so two pads can be held together. Two fingers on one view, or below a magnify or rotate gesture, stay a pinch.\n- A `Toggle` in a bar is a button that is filled while it is on. `ImageRenderer.render(rasterizationScale:renderer:)` draws a view into a PDF.\n- `GroupBox` takes `backgroundStyle`, \"Done\" of an `EditButton` stays on one line, and the system's questions keep the system's blue.\n\n- A split view on a phone opens the detail for a tap in a list whose selection is a set, and a column that the app asks for at the same moment wins.\n- Titles and buttons in bars stop growing at the text size xxLarge. One text alone in a bottom bar is in the middle.\n- A `Toggle` in a bar has Apple's sizes in both looks. `EditButton` shows \"Done\" in regular weight, and a round checkmark on iOS 27. A symbol on prominent glass in a bar is round.\n- `GroupBox` without a title is as wide as its content, and boxes in boxes take turns in being gray and white.\n- The red sign of a row in edit mode moves the row aside and shows the button, instead of a small red text.\n- More symbols have spoken names. The others keep their raw name on iOS 18, as Apple's do.\n- Items with the placement `status` are in the middle of the bottom bar on iOS 18, beside whatever else is there.\n- `Text` and `Image` are views through an extension, and `ObservedObject`, `StateObject` and `EnvironmentObject` belong to the main actor, as Apple declares them. Extensions of texts in apps can then be used from anywhere, and the Composable Architecture's bindings compile.",
-   "since": 1798680538.0379086,
-   "hurry": false,
-   "ok": "9d3bc9a74343240200fdbf88bd7eccdc98068dde",
-   "on": "13d8387f06b98ee165ebe8b69793f8229798280a",
-   "pull": 607
   },
   {
    "pr": 1000130,
@@ -273,9 +237,6 @@
   484,
   492,
   491,
-  484,
-  492,
-  491,
   474,
   492,
   491,
@@ -469,7 +430,10 @@
   1000127,
   1000128,
   1000131,
-  1000132
+  1000132,
+  1000137,
+  1000134,
+  1000125
  ],
  "last": 1000141,
  "pulls": {
