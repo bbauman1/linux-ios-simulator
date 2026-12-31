@@ -280,7 +280,11 @@ public enum ToolSteps {
             }
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
-            if keepConditions { return (adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers).map(keep) ?? () }
+            if keepConditions {
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
+                let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
+                return (writeKeyPaths(imports ?? text) ?? imports).map(keep) ?? ()
+            }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
@@ -624,6 +628,14 @@ public enum ToolSteps {
         guard text.contains("Foundation.") else { return nil }
         let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#.wordBoundaryKind(.simple)
         let result = text.replacing(pattern) { "FoundationNetworking.\($0.1)" }
+        return result == text ? nil : result
+    }
+
+    /// `#keyPath(AVPlayerItem.status)` needs properties that Objective-C knows. AVFoundation is written in Swift, with structures and enums
+    /// that Objective-C can't have, and answers to these names itself.
+    static func writeKeyPaths(_ text: String) -> String? {
+        guard text.contains("#keyPath(") else { return nil }
+        let result = text.replacing(#/#keyPath\(\s*AV[A-Z]\w*\.([\w.]+)\s*\)/#) { "\"\($0.1)\"" }
         return result == text ? nil : result
     }
 

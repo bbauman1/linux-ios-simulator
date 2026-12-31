@@ -82,6 +82,17 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// Ogg's headers ask for a file that Apple's copies don't have, and Linux has the library itself.
+    func testOpenLibraryAsFramework() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-ogg-\(getpid())"), root = folder.appending(path: "ogg.xcframework/ios-arm64_x86_64-simulator/ogg.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module ogg {\n  umbrella header \"ogg.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        try Files.writeIfChanged("#include <ogg/config_types.h>\n", to: root.appending(path: "Headers/ogg.h"))
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "ogg.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
+        XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
     func testMetalInHeaders() {
         let header = """
             #import <MetalKit/MetalKit.h>

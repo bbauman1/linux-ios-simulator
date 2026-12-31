@@ -460,6 +460,7 @@ final class PackageLoader {
         if let library = standIn?.library {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
+            values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
         let platforms = package["platforms"] as? [[String: Any]] ?? []
@@ -506,7 +507,7 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
-            graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
+            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.

@@ -8,13 +8,14 @@ public protocol _SIMKeyPathObserver: NSObject {
     func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?)
 }
 func _tellObserver(_ observer: NSObject, _ path: String, _ object: Any, _ change: [NSKeyValueChangeKey: Any], _ context: UnsafeMutableRawPointer?) {
-    // Swift apps ask for `as? CGSize`, and Linux can't convert an NSValue to one by itself.
+    // Swift apps ask for `as? CGSize`, and Linux can't convert an NSValue to one by itself. A player has no rectangles: four numbers are a time there.
+    let hasTimes = object is any _SIMWatched && !(object is _SIMObject)
     let change = change.mapValues { v -> Any in
         guard let v = v as? NSValue, let n = v._numbers else { return v }
         return switch n.count {
         case 2: v.cgPointValue
         case 3: v.cgSizeValue
-        case 4: v.cgRectValue
+        case 4: hasTimes ? v : v.cgRectValue
         case 6: v.cgAffineTransformValue
         default: v.caTransform3DValue
         }
