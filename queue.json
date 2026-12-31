@@ -73,6 +73,14 @@
    "title": "Read and write more kinds of image files, and faster distortion effects",
    "body": "**Image files**\n- Read: animated PNG, TIFF (all common kinds: grey, colours, tables, CMYK, 1 to 32 bits; plain, LZW, PackBits and Deflate; strips, tiles and pages), BMP with runs, and icons with all their sizes. They work in ImageIO for Swift and Objective-C, and in `UIImage`.\n- Write: animated PNG, TIFF, HEIC and AVIF, and `UIImage.heicData()`.\n- Pillow, ImageMagick and FFmpeg read 60 test files next to ours: at most one level apart. 6,000 damaged files don't crash it.\n- `setup.sh` and `install.sh` add libheif's two encoder plugins (about 60 KB each; the libraries behind them come with FFmpeg already). Without them only writing HEIC and AVIF fails, with a line that says what to install.\n\n**Text**\n- Raised and lowered text makes its line taller on its side and keeps the room on the other, as measured in SwiftUI on iOS 18.0 and 27.2.\n\n**Shaders**\n- Metal functions with an index inside an index (`a[b[0]]`) run on eight pixels at once.\n- Distortion effects: a full page takes about 6 ms on four cores, was 17.\n- Effects that twist a page (swirls) read the page ahead: about 19 ms for two pages at once, was 24.\n\n**Metal**\n- With four samples a pixel, edges on targets with 16 or 32 bits a channel could count a wrong sample since #613. `metal_shader_tests` found it.\n\nTests: renderer, ImageIO in both languages, an index inside an index in a Metal shader.",
    "since": 1798688613.0174263
+  },
+  {
+   "pr": 1000166,
+   "branch": "mixed-apps/wikipedia-opens",
+   "sha": "3540832cab3532360f4582a6d96197577f86e5b3",
+   "title": "Wikipedia opens: more of UIKit, Core Data and simbuild for apps with Objective-C",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nWikipedia's iOS app, which mixes Swift and Objective-C, builds from its unmodified project and works: the feed, articles, search, the map in Places, Saved and Activity. It was tried against a made-up server. What it needed:\n\n**simbuild**\n- Objective-C code finds the Swift classes of other libraries by their short names.\n- A package that a framework of the app contains is used from there, not linked a second time.\n- `#available` follows the simulated iOS with the compiler for Objective-C apps too, so apps don't show their iOS 26 look on iOS 18.\n- A framework's own copy of a header and the original count as one file, and a target finds its private headers.\n\n**Foundation, Core Data and other frameworks**\n- Texts with plurals from Objective-C, class properties of `NSLocale` and `NSDate`, and nullable names as Apple has them.\n- Core Data's fetched results controller, transformers and batch requests from Objective-C.\n\n**UIKit**\n- Pages hear of their safe area before they are laid out.\n- A page can hide the tab bar and still show its toolbar.\n- `layoutMargins` tells of the superview's margins that a view keeps.\n- Setting up a cell or button no longer calls an app's `setNeedsLayout` too early, and a button's `titleLabel` can be tied to the button at once.\n\n**SwiftUI**\n- A segmented picker has segments of one width, as wide as the longest title needs.\n- `List` follows `contentMargins`, and a geometry reader finds its safe area when heights don't add up exactly.\n\nTests for these are in `uikit/tests`, `swiftui/Tests`, `xcode-build/Tests` and `compiler/tests`. Articles need the next release of the compiler package because of PR 611.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798688784.7121565
   }
  ],
  "refused": {
@@ -89,8 +97,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688735.2109823,
-  "beat": 1798688735.2109823
+  "since": 1798688786.2041066,
+  "beat": 1798688786.2041066
  },
  "limit": 8,
  "runs": [
@@ -384,7 +392,7 @@
   1000156,
   1000157
  ],
- "last": 1000165,
+ "last": 1000166,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
