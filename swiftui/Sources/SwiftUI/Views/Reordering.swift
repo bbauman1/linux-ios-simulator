@@ -7,6 +7,8 @@ public struct ReorderDifference<ItemID, CollectionID> {
     public struct Destination {
         public enum Position { case before(ItemID), end }
         public var position: Position, collectionID: CollectionID
+        public init(position: Position, collectionID: CollectionID) { (self.position, self.collectionID) = (position, collectionID) }
+        public init(position: Position) where CollectionID == ReorderableSingleCollectionIdentifier { self.init(position: position, collectionID: .init()) }
     }
     public var sources: [ItemID], destination: Destination
 }
@@ -39,6 +41,7 @@ private struct ReorderableItem: ViewModifier {
             let interaction = Interaction()
             interaction.isEnabled = env.isEnabled
             if let container = env.reorderContainer, container.accepts(element, collection) {
+                interaction.reorderPlaces = (.init(next: element, collection: collection), .init(next: next, collection: collection))
                 interaction.lift = { DragPayload(values: [CarriedItem(element: element, collection: collection, index: index)]) }
                 func carried(_ payload: DragPayload) -> CarriedItem? { payload.values.first as? CarriedItem }
                 interaction.drop = DropTarget(accepts: { carried($0).map { container.accepts($0.element, collection) } ?? false }, dropped: { point in

@@ -12,7 +12,7 @@ public struct Text: Equatable, Sendable {
     }
     enum Modifier: Equatable, Sendable {
         case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(LineStyle?), strikethrough(LineStyle?)
-        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color), attribute(TextAttributes)
+        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color), attribute(TextAttributes), scale(Text.Scale)
     }
     struct AnyTextStyle: Equatable, Sendable {
         let style: AnyShapeStyle?
@@ -46,7 +46,7 @@ public struct Text: Equatable, Sendable {
     // Attributed strings can be literals too, but a literal is a key to look up.
     @_disfavoredOverload nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }
 
-    nonisolated private func with(_ modifier: Modifier) -> Text { var copy = self; copy.modifiers.append(modifier); return copy }
+    nonisolated func with(_ modifier: Modifier) -> Text { var copy = self; copy.modifiers.append(modifier); return copy }
     nonisolated public func font(_ font: Font?) -> Text { with(.font(font)) }
     nonisolated public func fontWeight(_ weight: Font.Weight?) -> Text { with(.weight(weight)) }
     nonisolated public func fontDesign(_ design: Font.Design?) -> Text { with(.design(design ?? .default)) }
@@ -109,11 +109,11 @@ public struct Text: Equatable, Sendable {
     private func run(_ string: String, _ env: EnvironmentValues, _ modifiers: [Modifier]) -> [ResolvedText.Run] {
         var font = env.font ?? .body
         var paint = ForegroundStyle().paint(in: env)
-        var weight = env.fontWeight, design = env.fontDesign
+        var weight = env.fontWeight, design = env.fontDesign, isSmall = false
         var run = ResolvedText.Run(string: "", font: font.resolve(in: env), paint: paint)
         for modifier in modifiers {
             switch modifier {
-            case .font(let value): if let value { font = value }
+            case .font(let value): if let value { font = value.over(env.font) }
             case .weight(let value): weight = value
             case .italic(let value): font.isItalic = value
             case .design(let value): design = value
@@ -131,6 +131,7 @@ public struct Text: Equatable, Sendable {
             case .kerning(let value): run.kerning = value
             case .baselineOffset(let value): run.baselineOffset = value
             case .spoken: break
+            case .scale(let value): isSmall = value == .secondary
             case .link(let url): run.link = url
             case .attribute(let value): run.attributes.merge(value)
             case .background(let color): run.background = AnyShapeStyle(color).paint(in: env)
@@ -144,6 +145,7 @@ public struct Text: Equatable, Sendable {
         case nil: run.string = string
         }
         run.font = font.resolve(in: env)
+        if isSmall { run.unscaled = run.font; run.font = run.font.secondary }
         run.paint = paint
         return font.capitals.map { Self.smallCaps(run, $0) } ?? [run]
     }
@@ -182,7 +184,13 @@ public struct Text: Equatable, Sendable {
         return ForegroundStyle().effects(in: env)
     }
     @MainActor @preconcurrency func resolve(in env: EnvironmentValues) -> ResolvedText {
-        let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty && ($0.string != "\u{FFFC}" || $0.image != nil) }, emptyFont = (env.font ?? .body).resolve(in: env)
+        var runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty && ($0.string != "\u{FFFC}" || $0.image != nil) }, emptyFont = (env.font ?? .body).resolve(in: env)
+        if let full = runs.compactMap(\.unscaled).max(by: { $0.size < $1.size }) {
+            // Takes no width and holds the line open.
+            var strut = ResolvedText.Run(string: "\u{200B}", font: full, paint: runs[0].paint)
+            strut.spoken = ""
+            runs.insert(strut, at: 0)
+        }
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.alignmentStrategy.alignment(env, runs), truncation: env.truncationMode, lineLimit: env.lineLimit,
@@ -191,7 +199,7 @@ public struct Text: Equatable, Sendable {
         return text
     }
     /// The words alone. Libraries that turn a Text back into a string call it, although Apple doesn't document it.
-    public func _resolveText(in environment: EnvironmentValues) -> String { resolve(in: environment).runs.map(\.string).joined() }
+    public func _resolveText(in environment: EnvironmentValues) -> String { resolve(in: environment).runs.filter { $0.string != "\u{200B}" }.map(\.string).joined() }
 }
 private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text.Modifier] { [] } }
 extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }
@@ -203,6 +211,7 @@ extension View {
     nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive ? .init(pattern: pattern, color: color) : nil)) }
     nonisolated public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
     nonisolated public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
+    nonisolated public func textScale(_ scale: Text.Scale, isEnabled: Bool = true) -> some View { texts(.scale(isEnabled ? scale : .default)) }
     nonisolated public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
     nonisolated public func monospacedDigit() -> some View { texts(.monospacedDigit) }
     nonisolated public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
@@ -374,6 +383,8 @@ extension View {
         public var kerning: CGFloat = 0, baselineOffset: CGFloat = 0
         /// Drawn instead of the string, which is then one character that stands for it.
         public var image: InlineImage?
+        /// The font before `textScale` made it smaller. The line stays as high as with this one.
+        var unscaled: ResolvedFont?
         /// Read out instead of the string.
         var spoken: String?
         /// Opens on a tap.
@@ -479,6 +490,7 @@ extension TextEngine {
         let em: CGFloat
         switch c {
         case " ": em = 0.27
+        case "\u{200B}": em = 0
         case "i", "l", "j", "I", ".", ",", "'", ":", ";", "!", "|": em = 0.27
         case "f", "t", "r", "(", ")", "-", "/": em = 0.36
         case "m", "w", "M", "W", "@", "%": em = 0.85
