@@ -577,6 +577,8 @@ extension Animator {
         code(&value.red); code(&value.green); code(&value.blue); code(&value.opacity)
         if !isReading { value.opacity = min(max(value.opacity, 0), 1) }
     }
+    private static func light(_ v: Float) -> Double { let v = Double(v), s = abs(v); return (v < 0 ? -1 : 1) * (s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)) }
+    private static func stored(_ v: Double) -> Float { let s = abs(v); return Float((v < 0 ? -1 : 1) * (s <= 0.0031308 ? s * 12.92 : 1.055 * pow(s, 1 / 2.4) - 0.055)) }
     private mutating func mark(_ kind: Int) { if isReading { shape.append(kind) } }
 
     private mutating func code(_ node: inout RenderNode) {
@@ -614,6 +616,29 @@ extension Animator {
         }
         mark(node.clip == nil ? 0 : 1)
         if var clip = node.clip { code(&clip); node.clip = clip }
+        // The numbers and colors that a shader gets move too, even when another shader takes over: measured on iOS 18.0.
+        // Arrays jump, and colors mix in linear light.
+        mark(node.shaders.count)
+        for i in node.shaders.indices {
+            var shader = node.shaders[i].shader
+            mark(shader.values.count)
+            for k in shader.values.indices {
+                switch shader.values[k] {
+                case .floats(var v): mark(v.count); for j in v.indices { code(&v[j]) }; shader.values[k] = .floats(v)
+                case .colors(let c) where c.count == 1:
+                    var color = c[0]
+                    for part in [\Color.Resolved.red, \.green, \.blue] {
+                        var light = Self.light(color[keyPath: part])
+                        code(&light)
+                        color[keyPath: part] = Self.stored(light)
+                    }
+                    code(&color.opacity)
+                    mark(-2); shader.values[k] = .colors([color])
+                case .boundingRect, .array, .colors, .image, .data: mark(-1)
+                }
+            }
+            if !isReading { node.shaders[i].shader = shader }
+        }
         switch node.content {
         case .group: mark(0)
         case .text: mark(1)
