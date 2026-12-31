@@ -47,9 +47,10 @@ check(logged {
     os_log("plain")
     os_log("value \(count)")
     "c".withCString { os_log("%{public}@ %d %{private}s 100%%", log: log, type: .error, name as NSString, 3, $0) }
+    os_log("%d%% %s and %{public}s", 5, name, name as NSString)
     os_log(.debug, log: log, "typed \(name)")
     os_log("%@", log: .disabled, type: .info, name)
-}, ["notice plain", "notice value 255", "error [com.example:old] Ann 3 c 100%", "debug [com.example:old] typed Ann"])
+}, ["notice plain", "notice value 255", "error [com.example:old] Ann 3 c 100%", "notice 5% Ann and Ann", "debug [com.example:old] typed Ann"])
 
 let counter = OSAllocatedUnfairLock(initialState: 0)
 nonisolated(unsafe) var raw = os_unfair_lock()
