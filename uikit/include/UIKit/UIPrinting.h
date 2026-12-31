@@ -96,7 +96,7 @@ typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintIn
 - (void)printInteractionControllerDidFinishJob:(UIPrintInteractionController *)printInteractionController;
 @end
 typedef void (^UIPrintInteractionCompletionHandler)(UIPrintInteractionController *printInteractionController, BOOL completed, NSError *_Nullable error);
-/// Printing isn't available, and showing the panel returns NO.
+/// There is no printer: the panel shows the first page, and its Print button writes a PDF file, whose place is in the log.
 @interface UIPrintInteractionController : NSObject
 @property(class, nonatomic, readonly, getter=isPrintingAvailable) BOOL printingAvailable;
 @property(class, nonatomic, readonly) UIPrintInteractionController *sharedPrintController NS_SWIFT_NAME(shared);

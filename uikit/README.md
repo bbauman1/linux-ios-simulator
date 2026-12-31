@@ -110,7 +110,8 @@ Each of these has a test in `tests/main.m`:
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
 - Printed pages: `UIPrintPageRenderer` with formatters for HTML, text and views lays out and draws pages, which is how apps turn
-  them into PDF files. There is no printer, so the print panel never opens
+  them into PDF files. There is no printer: the print panel shows the first page, and Print writes a PDF file into the folder that
+  `SIM_PRINTER` names, or into the app's temporary files. The log says where
 - Cells and headers that follow their state (`configurationState`, `configurationUpdateHandler`), and `UIBackgroundConfiguration`
 - Highlighted text (`NSTextHighlightStyle`); its colours are from memory of iOS
 - PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Text
@@ -151,7 +152,7 @@ Each of these has a test in `tests/main.m`:
   Apple's iOS 18
 - Menus on page titles, with renaming in place, and `UIDocumentProperties`. The title can't be dragged
 - `registerForPreviewing` opens on a hold, since there is no pressure
-- One window: asking for another reports an error. Nothing prints, and no program reads the tables of
+- One window: asking for another reports an error. No program reads the tables of
   `UIAccessibilityContainerDataTable`
 - The home indicator of iOS 18, as it rests; Apple's iOS 27.2 fades it out about a second after an app opens, so it isn't drawn there at all. `prefersHomeIndicatorAutoHidden` hides it.
 - The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hidden inside an animation, it fades or slides away as the page asks.

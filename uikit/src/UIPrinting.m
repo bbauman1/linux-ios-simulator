@@ -1,3 +1,4 @@
+#import <dlfcn.h>
 #import "UIKitPrivate.h"
 #import "SIMDocuments.h"
 
@@ -239,7 +240,12 @@ static void InLight(void (^block)(void)) { [[UITraitCollection traitCollectionWi
 - (void)drawFooterForPageAtIndex:(NSInteger)i inRect:(CGRect)r {}
 @end
 
-@implementation UIPrintPaper
+@interface UIPrintPaper ()
+@property(nonatomic) CGSize paperSize;
+@end
+@implementation UIPrintPaper { CGSize _paperSize; }
+- (CGSize)paperSize { return _paperSize; }
+- (void)setPaperSize:(CGSize)z { _paperSize = z; }
 - (CGRect)printableRect { return (CGRect){CGPointZero, _paperSize}; }
 + (UIPrintPaper *)bestPaperForPageSize:(CGSize)z withPapersFromArray:(NSArray<UIPrintPaper *> *)a {
   // The smallest that holds the page either way round, or else the largest.
@@ -253,13 +259,236 @@ static void InLight(void (^block)(void)) { [[UITraitCollection traitCollectionWi
   return best ?: largest;
 }
 @end
-@implementation UIPrintInteractionController
-+ (BOOL)isPrintingAvailable { return NO; }
+
+// There is no printer. The panel shows the first page, and Print writes a PDF file, whose place is in the log: the folder in
+// SIM_PRINTER, or Printed in the app's folder for temporary files.
+@interface SIMPrintPanel : UIViewController
+@property(nonatomic, strong) UIImage *preview;
+@property(nonatomic) NSInteger pages;
+@property(nonatomic, copy) void (^done)(BOOL);
+@end
+@implementation SIMPrintPanel { UIImageView *_page; UILabel *_count; }
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.title = @"Print";
+  self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+  self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
+  self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Print" style:UIBarButtonItemStyleDone target:self action:@selector(print)];
+  _page = [[UIImageView alloc] initWithImage:_preview];
+  _page.backgroundColor = UIColor.whiteColor;
+  _page.contentMode = UIViewContentModeScaleAspectFit;
+  _page.layer.shadowOpacity = 0.2; _page.layer.shadowRadius = 6; _page.layer.shadowOffset = CGSizeMake(0, 2);
+  _page.isAccessibilityElement = YES; _page.accessibilityLabel = @"Page 1"; _page.accessibilityTraits = UIAccessibilityTraitImage;
+  _count = [UILabel new];
+  _count.text = _pages == 1 ? @"1 page" : [NSString stringWithFormat:@"%ld pages", (long)_pages];
+  _count.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]; _count.textColor = UIColor.secondaryLabelColor; _count.textAlignment = NSTextAlignmentCenter;
+  [self.view addSubview:_page]; [self.view addSubview:_count];
+}
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  CGRect r = CGRectInset(UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets), 32, 24);
+  CGSize z = _preview.size;
+  r.size.height -= 32;
+  CGFloat s = z.width > 0 && z.height > 0 ? MIN(r.size.width / z.width, r.size.height / z.height) : 0;
+  _page.frame = CGRectMake(CGRectGetMidX(r) - z.width * s / 2, r.origin.y, z.width * s, z.height * s);
+  _count.frame = CGRectMake(r.origin.x, CGRectGetMaxY(_page.frame) + 12, r.size.width, 20);
+}
+- (void)cancel { [self end:NO]; }
+- (void)print { [self end:YES]; }
+- (void)end:(BOOL)yes { void (^f)(BOOL) = _done; _done = nil; if (f) f(yes); }
+// Pulled down
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [self end:NO]; }
+@end
+
+static UIImage *PrintableImage(id item) {
+  if ([item isKindOfClass:[UIImage class]]) return item;
+  NSData *d = [item isKindOfClass:[NSURL class]] ? [NSData dataWithContentsOfURL:item] : [item isKindOfClass:[NSData class]] ? item : nil;
+  return d ? [UIImage imageWithData:d] : nil;
+}
+static NSData *PrintablePDF(id item) {
+  NSData *d = [item isKindOfClass:[NSURL class]] ? [NSData dataWithContentsOfURL:item] : [item isKindOfClass:[NSData class]] ? item : nil;
+  return d.length > 4 && !memcmp(d.bytes, "%PDF", 4) ? d : nil;
+}
+// How many pages a PDF file has, and a picture of its first one. The reader is frameworks/Sources/CPDF, which UIKit alone has no
+// need of. Without it a file counts as one page with an empty picture.
+static UIImage *PDFPicture(NSData *d, BOOL draw, int *count) {
+  static void *lib;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ lib = dlopen("libCPDF.so", RTLD_LAZY); });
+  typedef struct { double a, b, c, d, tx, ty; } Matrix;
+  void *(*open)(const void *, size_t, const char *, int *) = lib ? dlsym(lib, "sim_pdf_open") : NULL;
+  void (*close)(void *) = lib ? dlsym(lib, "sim_pdf_close") : NULL, (*closePage)(void *) = lib ? dlsym(lib, "sim_pdf_page_close") : NULL;
+  int (*pages)(void *) = lib ? dlsym(lib, "sim_pdf_count") : NULL;
+  void *(*load)(void *, int) = lib ? dlsym(lib, "sim_pdf_page_load") : NULL;
+  bool (*box)(void *, int, double *) = lib ? dlsym(lib, "sim_pdf_page_box") : NULL;
+  bool (*paint)(void *, uint8_t *, int, int, int, Matrix, bool) = lib ? dlsym(lib, "sim_pdf_page_draw") : NULL;
+  CGSize size = CGSizeMake(612, 792);
+  *count = 1;
+  UIImage *m = nil;
+  int error = 0;
+  void *doc = open && close && closePage && pages && load && box && paint ? open(d.bytes, d.length, NULL, &error) : NULL;
+  if (doc) {
+    *count = pages(doc);
+    void *page = draw && *count > 0 ? load(doc, 0) : NULL;
+    double r[4];  // left, bottom, right, top
+    if (page && box(page, 5, r) && r[2] - r[0] >= 1 && r[3] - r[1] >= 1) {
+      size = CGSizeMake(r[2] - r[0], r[3] - r[1]);
+      double k = MIN(2, 3000 / MAX(size.width, size.height));
+      int w = MAX(1, (int)(size.width * k)), h = MAX(1, (int)(size.height * k));
+      NSMutableData *px = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
+      memset(px.mutableBytes, 255, px.length);
+      paint(page, px.mutableBytes, w, h, w * 4, (Matrix){k, 0, 0, -k, -r[0] * k, r[3] * k}, true);
+      CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+      CGContextRef c = CGBitmapContextCreate(px.mutableBytes, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+      CGImageRef i = c ? CGBitmapContextCreateImage(c) : NULL;
+      if (i) m = [UIImage imageWithCGImage:i scale:k orientation:UIImageOrientationUp];
+      CGImageRelease(i); CGContextRelease(c); CGColorSpaceRelease(space);
+    }
+    if (page) closePage(page);
+    close(doc);
+  }
+  if (m || !draw) return m;
+  return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+    [UIColor.whiteColor setFill]; [x fillRect:(CGRect){CGPointZero, size}];
+  }];
+}
+// Pictures on a page each, as large as they fit
+@interface SIMPicturePages : UIPrintPageRenderer
+@property(nonatomic, copy) NSArray<UIImage *> *pictures;
+@end
+@implementation SIMPicturePages
+- (NSInteger)numberOfPages { return (NSInteger)_pictures.count; }
+- (void)drawPageAtIndex:(NSInteger)i inRect:(CGRect)r {
+  UIImage *m = _pictures[(NSUInteger)i];
+  CGFloat s = MIN(r.size.width / m.size.width, r.size.height / m.size.height), w = m.size.width * s, h = m.size.height * s;
+  [m drawInRect:CGRectMake(CGRectGetMidX(r) - w / 2, CGRectGetMidY(r) - h / 2, w, h)];
+}
+@end
+
+@implementation UIPrintInteractionController { UIPrintPaper *_paper; __weak UIViewController *_panel; }
++ (BOOL)isPrintingAvailable { return YES; }
 + (UIPrintInteractionController *)sharedPrintController { static UIPrintInteractionController *c; static dispatch_once_t o; dispatch_once(&o, ^{ c = [self new]; }); return c; }
-+ (BOOL)canPrintURL:(NSURL *)u { return NO; }
-+ (BOOL)canPrintData:(NSData *)d { return NO; }
-- (UIPrintPaper *)printPaper { return nil; }
-- (BOOL)presentAnimated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c { return NO; }
-- (BOOL)presentFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c { return NO; }
-- (void)dismissAnimated:(BOOL)a {}
++ (BOOL)canPrintURL:(NSURL *)u { return u.isFileURL && (PrintablePDF(u) || PrintableImage(u)); }
++ (BOOL)canPrintData:(NSData *)d { return PrintablePDF(d) || PrintableImage(d); }
+- (UIPrintPaper *)printPaper { return _paper; }
+- (void)choosePaper {
+  NSMutableArray *all = [NSMutableArray new];
+  BOOL photo = _printInfo.outputType == UIPrintInfoOutputPhoto || _printInfo.outputType == UIPrintInfoOutputPhotoGrayscale;
+  for (NSValue *v in @[ [NSValue valueWithCGSize:CGSizeMake(612, 792)], [NSValue valueWithCGSize:CGSizeMake(595, 842)], [NSValue valueWithCGSize:CGSizeMake(288, 432)] ]) {
+    UIPrintPaper *p = [UIPrintPaper new];
+    p.paperSize = v.CGSizeValue;
+    [all addObject:p];
+  }
+  _paper = [_delegate respondsToSelector:@selector(printInteractionController:choosePaper:)] ? [_delegate printInteractionController:self choosePaper:all] : nil;
+  if (!_paper) _paper = photo ? all.lastObject : all.firstObject;
+}
+/// What draws the pages, or nil if the job is a finished PDF file or has nothing to print.
+- (UIPrintPageRenderer *)pagesOf:(NSArray *)items {
+  UIPrintPageRenderer *r = nil;
+  if (items.count) {
+    NSMutableArray *all = [NSMutableArray new];
+    for (id i in items) { UIImage *m = PrintableImage(i); if (m && m.size.width > 0 && m.size.height > 0) [all addObject:m]; }
+    if (!all.count) return nil;
+    SIMPicturePages *p = [SIMPicturePages new];
+    p.pictures = all; r = p;
+  } else if (_printPageRenderer) r = _printPageRenderer;
+  else if (_printFormatter) { r = [UIPrintPageRenderer new]; [r addPrintFormatter:_printFormatter startingAtPageAtIndex:0]; }
+  CGSize z = _paper.paperSize;
+  if (_printInfo.orientation == UIPrintInfoOrientationLandscape) z = CGSizeMake(MAX(z.width, z.height), MIN(z.width, z.height));
+  CGRect paper = {CGPointZero, z};
+  [r simSetRect:paper forKey:@"paperRect"];
+  // Printers leave a quarter of an inch free. Photos go to the edge.
+  [r simSetRect:_printInfo.outputType == UIPrintInfoOutputPhoto ? paper : CGRectInset(paper, 18, 18) forKey:@"printableRect"];
+  return r;
+}
+- (BOOL)presentAnimated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c {
+  if (_panel) return NO;
+  NSArray *items = _printingItems ?: _printingItem ? @[ _printingItem ] : @[];
+  NSMutableArray<NSData *> *files = [NSMutableArray new];
+  for (id i in items) { NSData *d = PrintablePDF(i); if (d) [files addObject:d]; }
+  [self choosePaper];
+  UIPrintPageRenderer *pages = files.count ? nil : [self pagesOf:items];
+  NSInteger count = 0;
+  UIImage *first = nil;
+  if (files.count) {
+    for (NSData *d in files) {
+      int n = 0;
+      UIImage *m = PDFPicture(d, first == nil, &n);
+      count += n;
+      if (!first) first = m;
+    }
+  } else if ((count = pages.numberOfPages) > 0) {
+    [pages prepareForDrawingPages:NSMakeRange(0, (NSUInteger)count)];
+    first = [[[UIGraphicsImageRenderer alloc] initWithSize:pages.paperRect.size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+      [UIColor.whiteColor setFill]; [x fillRect:pages.paperRect];
+      InLight(^{ [pages drawPageAtIndex:0 inRect:pages.printableRect]; });
+    }];
+  }
+  id<UIPrintInteractionControllerDelegate> d = _delegate;
+  UIViewController *parent = [d respondsToSelector:@selector(printInteractionControllerParentViewController:)] ? [d printInteractionControllerParentViewController:self] : nil;
+  if (!parent) { parent = UIApplication.sharedApplication.keyWindow.rootViewController; while (parent.presentedViewController && !parent.presentedViewController.isBeingDismissed) parent = parent.presentedViewController; }
+  if (count <= 0 || !parent) {
+    NSLog(@"[UIKit] Printing: %@", count <= 0 ? @"there is nothing to print" : @"no window to show the panel in");
+    if (c) dispatch_async(dispatch_get_main_queue(), ^{ c(self, NO, [NSError errorWithDomain:UIPrintErrorDomain code:UIPrintNoContentError userInfo:nil]); });
+    return NO;
+  }
+  SIMPrintPanel *panel = [SIMPrintPanel new];
+  panel.preview = first; panel.pages = count;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:panel];
+  n.modalPresentationStyle = UIModalPresentationFormSheet;
+  _panel = n;
+  __weak UINavigationController *shown = n;
+  panel.done = ^(BOOL yes) {
+    BOOL ok = yes;
+    NSError *e = nil;
+    if (yes) {
+      if ([d respondsToSelector:@selector(printInteractionControllerWillStartJob:)]) [d printInteractionControllerWillStartJob:self];
+      ok = [self write:pages files:files count:count error:&e];
+      if ([d respondsToSelector:@selector(printInteractionControllerDidFinishJob:)]) [d printInteractionControllerDidFinishJob:self];
+    }
+    self->_panel = nil;
+    void (^after)(void) = ^{
+      if ([d respondsToSelector:@selector(printInteractionControllerDidDismissPrinterOptions:)]) [d printInteractionControllerDidDismissPrinterOptions:self];
+      if (c) c(self, ok, e);
+    };
+    if ([d respondsToSelector:@selector(printInteractionControllerWillDismissPrinterOptions:)]) [d printInteractionControllerWillDismissPrinterOptions:self];
+    if (shown.presentingViewController) [shown.presentingViewController dismissViewControllerAnimated:YES completion:after]; else after();
+  };
+  if ([d respondsToSelector:@selector(printInteractionControllerWillPresentPrinterOptions:)]) [d printInteractionControllerWillPresentPrinterOptions:self];
+  [parent presentViewController:n animated:a completion:^{
+    if ([d respondsToSelector:@selector(printInteractionControllerDidPresentPrinterOptions:)]) [d printInteractionControllerDidPresentPrinterOptions:self];
+  }];
+  return YES;
+}
+- (BOOL)presentFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c { return [self presentAnimated:a completionHandler:c]; }
+- (void)dismissAnimated:(BOOL)a { [((UINavigationController *)_panel).viewControllers.firstObject cancel]; }
+- (BOOL)write:(UIPrintPageRenderer *)pages files:(NSArray<NSData *> *)files count:(NSInteger)count error:(NSError **)error {
+  const char *set = getenv("SIM_PRINTER");
+  NSString *folder = set && *set ? @(set) : [NSTemporaryDirectory() stringByAppendingPathComponent:@"Printed"];
+  NSString *name = [_printInfo.jobName stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+  if (!name.length) name = @"Untitled";
+  NSFileManager *m = NSFileManager.defaultManager;
+  [m createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+  __block int number = 0;
+  NSString *(^next)(void) = ^{  // never over an earlier job
+    NSString *p;
+    do { p = [folder stringByAppendingPathComponent:number ? [NSString stringWithFormat:@"%@ %d.pdf", name, number + 1] : [name stringByAppendingString:@".pdf"]]; number++; } while ([m fileExistsAtPath:p]);
+    return p;
+  };
+  BOOL ok = YES;
+  NSMutableArray *paths = [NSMutableArray new];
+  if (files.count) for (NSData *d in files) { NSString *p = next(); ok = [d writeToFile:p atomically:YES] && ok; [paths addObject:p]; }
+  else {
+    NSString *p = next();
+    ok = UIGraphicsBeginPDFContextToFile(p, pages.paperRect, @{@"Title" : name});
+    if (ok) {
+      InLight(^{ for (NSInteger i = 0; i < count; i++) { UIGraphicsBeginPDFPage(); [pages drawPageAtIndex:i inRect:pages.printableRect]; } });
+      UIGraphicsEndPDFContext();
+    }
+    [paths addObject:p];
+  }
+  if (ok) NSLog(@"[UIKit] Printed %ld page%@ to %@", (long)count, count == 1 ? @"" : @"s", [paths componentsJoinedByString:@", "]);
+  else { NSLog(@"[UIKit] Printing failed: %@ can't be written", paths.lastObject); *error = [NSError errorWithDomain:UIPrintErrorDomain code:UIPrintJobFailedError userInfo:nil]; }
+  return ok;
+}
 @end

@@ -7273,7 +7273,34 @@ static void TestPrinting(void) {
   CHECK(v.view == tall && q.numberOfPages == 2);
   UIImage *two = PrintedPage(q, 1);  // 950 to 1000 of 1000, less the first 802
   CHECK(Ink(two, CGRectMake(30, 172, 500, 40)) > 0.99 && Ink(two, CGRectMake(30, 20, 500, 140)) == 0 && Ink(two, CGRectMake(30, 222, 500, 40)) == 0);
-  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape && !UIPrintInteractionController.printingAvailable);
+  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape);
+  // The panel, and the file that Print writes
+  UIPrintInteractionController *c = [UIPrintInteractionController new];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+  setenv("SIM_PRINTER", folder.UTF8String, 1);
+  __block int yes = 0, no = 0;
+  UIPrintInteractionCompletionHandler done = ^(UIPrintInteractionController *x, BOOL ok, NSError *e) { if (ok && !e) yes++; else no++; };
+  CHECK(UIPrintInteractionController.printingAvailable && ![c presentAnimated:NO completionHandler:nil]);  // nothing to print
+  c.printInfo = [UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"Two/pages"})];
+  c.printPageRenderer = q;
+  for (int i = 0; i < 3; i++) {  // Cancel, then Print twice
+    CHECK([c presentAnimated:NO completionHandler:done]);
+    UINavigationController *n = (id)w.rootViewController.presentedViewController;
+    CHECK([n isKindOfClass:UINavigationController.class]);
+    UINavigationItem *bar = n.topViewController.navigationItem;
+    UIBarButtonItem *b = i ? bar.rightBarButtonItem : bar.leftBarButtonItem;
+    [UIApplication.sharedApplication sendAction:b.action to:b.target from:b forEvent:nil];
+    for (int k = 0; k < 90; k++) SIMHostAdvance(1 / 60.0);
+    CHECK(!w.rootViewController.presentedViewController, "%d", i);
+  }
+  CHECK(yes == 2 && no == 1, "%d %d", yes, no);
+  NSData *file = [NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:@"Two-pages.pdf"]];
+  CHECK(file.length > 500 && !memcmp(file.bytes, "%PDF", 4) && [NSFileManager.defaultManager fileExistsAtPath:[folder stringByAppendingPathComponent:@"Two-pages 2.pdf"]]);
+  CHECK([UIPrintInteractionController canPrintData:file] && ![UIPrintInteractionController canPrintData:[@"text" dataUsingEncoding:NSUTF8StringEncoding]]);
+  unsetenv("SIM_PRINTER");
 }
 static void TestDocuments(void) {
   NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
@@ -8246,7 +8273,7 @@ static void TestServices(NSString *dir) {
   for (UIView *d in many.subviews) [seen appendString:d.alpha == 0 ? @"-" : d.transform.a == 1 ? @"O" : d.transform.a > 0.6 ? @"o" : @"."];
   CHECK([seen isEqual:@"-----.oOOOOo.-------"], "%@", seen);
 
-  CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
+  CHECK(![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
   NSLayoutConstraint *c = [w.widthAnchor constraintEqualToConstant:50];
   [root.keyboardLayoutGuide setConstraints:@[ c ] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
