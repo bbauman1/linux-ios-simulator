@@ -312,9 +312,10 @@ final class GeometryNode<Content: View>: EvaluatingNode {
 extension RenderContext {
     func proxy(for rect: CGRect) -> GeometryProxy {
         let origin = origin + rect.origin, safe = safeArea
-        let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - container.minX : 0,
-                                bottom: origin.y + rect.height >= safe.maxY ? container.maxY - safe.maxY : 0,
-                                trailing: origin.x + rect.width >= safe.maxX ? container.maxX - safe.maxX : 0)
+        let near = 0.01  // sums of thirds of a point are a little off
+        let insets = EdgeInsets(top: origin.y <= safe.minY + near ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX + near ? safe.minX - container.minX : 0,
+                                bottom: origin.y + rect.height >= safe.maxY - near ? container.maxY - safe.maxY : 0,
+                                trailing: origin.x + rect.width >= safe.maxX - near ? container.maxX - safe.maxX : 0)
         return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
     }
 }

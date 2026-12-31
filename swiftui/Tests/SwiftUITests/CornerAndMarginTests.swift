@@ -26,6 +26,81 @@ import Testing
         #expect(wide[0] < usual[0] && wide[1] == usual[1])
         #expect(low[1] > usual[1] && low[0] == usual[0])
     }
+    @Test func contentMarginsMoveTheRowsOfAList() throws {
+        func top(_ margin: CGFloat, _ style: some ListStyle) throws -> Double {
+            try #require(phone(List { Button("Row") {} }.listStyle(style).contentMargins(.top, margin, for: .scrollContent), ios: 18).element(label: "Row")).frame[1]
+        }
+        #expect(try top(44, .plain) == top(0, .plain) + 44)
+    }
+    /// The first layout can come before the page has its bars.
+    @Test func aGeometryReaderTellsWhenTheSafeAreaChanges() throws {
+        struct Page: View {
+            @State private var top: CGFloat = -1
+            var body: some View {
+                GeometryReader { proxy in
+                    ZStack(alignment: .top) { Text("top \(Int(top))") }.ignoresSafeArea(.container, edges: .top)
+                        .onAppear { top = proxy.safeAreaInsets.top }
+                        .onChange(of: proxy.safeAreaInsets.top) { _, new in top = new }
+                }.ignoresSafeArea(.keyboard)
+            }
+        }
+        let h = ViewHost(size: CGSize(width: 402, height: 874), rootView: Page())
+        _ = h.render()
+        #expect(h.labels.contains("top 0"))
+        h.safeAreaInsets = EdgeInsets(top: 100, leading: 0, bottom: 34, trailing: 0)
+        _ = h.render()
+        #expect(h.labels.contains("top 100"))
+        // Heights in thirds of a point don't add up exactly.
+        let context = RenderContext(host: h, container: CGRect(x: 0, y: 0, width: 402, height: 874), safeArea: CGRect(x: 0, y: 100.66666666666666, width: 402, height: 739.3333333333334))
+        #expect(context.proxy(for: CGRect(x: 0, y: 100.66666666666669, width: 402, height: 739.3333333333333)).safeAreaInsets.top > 100)
+        // Made for its size before it is in a window, as a page of UIKit's that has constraints
+        let early = ViewHost(size: .zero, rootView: Page())
+        early.isInWindow = false
+        _ = early.accessibilityElements()
+        early.isInWindow = true
+        early.size = CGSize(width: 402, height: 874); early.safeAreaInsets = h.safeAreaInsets
+        _ = early.render()
+        #expect(early.labels.contains("top 100"))
+        early.safeAreaInsets = EdgeInsets(); early.size.height = 100_000
+        _ = early.accessibilityElements()
+        early.size.height = 874; early.safeAreaInsets = h.safeAreaInsets
+        _ = early.accessibilityElements(); _ = early.render()
+        #expect(early.labels.contains("top 100"))
+    }
+    @Test func aHeaderBelowTheSafeAreaFindsItsPlace() throws {
+        struct BottomKey: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
+        struct Page: View {
+            @State private var top: CGFloat = 0
+            @State private var bottom: CGFloat = 0
+            private var header: some View {
+                HStack { Text("Header"); Spacer() }.padding(.top, top).background(Color.white)
+                    .background { GeometryReader { proxy in Color.clear.preference(key: BottomKey.self, value: proxy.frame(in: .global).maxY) } }
+            }
+            private var main: some View {
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) { Color.clear.frame(height: max(bottom - top, 0)); Text("Feed") }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.gray)
+                    header
+                }
+                .ignoresSafeArea(.container, edges: .top)
+                .onPreferenceChange(BottomKey.self) { bottom = $0 }
+            }
+            var body: some View {
+                GeometryReader { proxy in
+                    main.onAppear { top = proxy.safeAreaInsets.top }.onChange(of: proxy.safeAreaInsets.top) { _, new in top = new }
+                }
+                .animation(.easeInOut(duration: 0.2), value: false).ignoresSafeArea(.keyboard).task {}
+            }
+        }
+        // Such heights don't add up exactly.
+        let h = ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 100.66666666666666, leading: 0, bottom: 34, trailing: 0), rootView: Page())
+        for i in 1...3 { h.advance(to: Double(i)); _ = h.render() }
+        #expect(try #require(h.element(label: "Header")).frame[1] >= h.safeAreaInsets.top)
+    }
+    @Test func segmentsOfAPickerAreEquallyWide() throws {
+        let h = phone(Picker("Feed", selection: .constant(0)) { Text("Community").tag(0); Text("You").tag(1) }.pickerStyle(.segmented).fixedSize(), ios: 18)
+        let long = try #require(h.element(label: "Community")).frame, short = try #require(h.element(label: "You")).frame
+        #expect(abs(long[2] - short[2]) < 0.01 && long[2] > 80 && long[2] < 110)
+    }
     @Test func activationPointsMoveTheTap() throws {
         let h = phone(Text("Here").frame(width: 100, height: 40).accessibilityActivationPoint(UnitPoint(x: 0.25, y: 0.5)), ios: 18)
         let e = try #require(h.element(label: "Here"))

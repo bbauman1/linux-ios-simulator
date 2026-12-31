@@ -553,7 +553,7 @@ open class ICScannerFunctionalUnit: NSObject, @unchecked Sendable {
   open var overviewImage: CGImage? = nil
   open var overviewResolution: Int = 0
   open var overviewScanInProgress: Bool = false
-  private var _physicalSize: NSSize?; open var physicalSize: NSSize { get { _physicalSize ?? _missing() } set { _physicalSize = newValue } }
+  private var _physicalSize: NSSize?; open var physicalSize: NSSize { get { _physicalSize ?? .zero } set { _physicalSize = newValue } }
   open var pixelDataType: ICScannerPixelDataType = .BW
   open var preferredResolutions: IndexSet = IndexSet()
   open var preferredScaleFactors: IndexSet = IndexSet()
@@ -576,7 +576,7 @@ open class ICScannerFunctionalUnit: NSObject, @unchecked Sendable {
 }
 open class ICScannerFunctionalUnitDocumentFeeder: NSObject, @unchecked Sendable {
   open var documentLoaded: Bool = false
-  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? _missing() } set { _documentSize = newValue } }
+  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? .zero } set { _documentSize = newValue } }
   open var documentType: ICScannerDocumentType = .type10
   open var duplexScanningEnabled: Bool = false
   open var evenPageOrientation: ICEXIFOrientationType = .orientation1
@@ -586,17 +586,17 @@ open class ICScannerFunctionalUnitDocumentFeeder: NSObject, @unchecked Sendable 
   open var supportsDuplexScanning: Bool = false
 }
 open class ICScannerFunctionalUnitFlatbed: NSObject, @unchecked Sendable {
-  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? _missing() } set { _documentSize = newValue } }
+  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? .zero } set { _documentSize = newValue } }
   open var documentType: ICScannerDocumentType = .type10
   open var supportedDocumentTypes: IndexSet = IndexSet()
 }
 open class ICScannerFunctionalUnitNegativeTransparency: NSObject, @unchecked Sendable {
-  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? _missing() } set { _documentSize = newValue } }
+  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? .zero } set { _documentSize = newValue } }
   open var documentType: ICScannerDocumentType = .type10
   open var supportedDocumentTypes: IndexSet = IndexSet()
 }
 open class ICScannerFunctionalUnitPositiveTransparency: NSObject, @unchecked Sendable {
-  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? _missing() } set { _documentSize = newValue } }
+  private var _documentSize: NSSize?; open var documentSize: NSSize { get { _documentSize ?? .zero } set { _documentSize = newValue } }
   open var documentType: ICScannerDocumentType = .type10
   open var supportedDocumentTypes: IndexSet = IndexSet()
 }
