@@ -8325,6 +8325,15 @@ static void TestMoreTabs(NSString *dir) {
   SIMHostTap(CGPointMake(40, y));
   SIMHostAdvance(0.5);
   CHECK(t.selectedIndex == 0 && pages[0].view.window && six.viewControllers.count == 1);
+  // The tab returns to that page, and a second tap leads to the list.
+  SIMHostTap(CGPointMake(353, y));
+  SIMHostAdvance(0.5);
+  CHECK(t.selectedIndex == 5 && [t.moreNavigationController.topViewController.title isEqualToString:@"Six"]);
+  SIMHostTap(CGPointMake(353, y));
+  SIMHostAdvance(1);
+  CHECK(t.selectedIndex == NSNotFound && t.moreNavigationController.viewControllers.count == 1 && six.viewControllers.count == 1);
+  SIMHostTap(CGPointMake(40, y));
+  SIMHostAdvance(0.5);
   // A new item for a page behind the list leaves the bar as it is.
   pages[6].tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Last" image:nil tag:0];
   CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"More"]);

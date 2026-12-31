@@ -186,7 +186,9 @@ private func isRightToLeft() -> Bool {
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
         if let id = step.longPress { check(host.longPress(host.element(identifier: id)), "longPress \(id)") }
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
-        if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
+        if let s = step.swipe, !host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true) {
+            step.drag = s  // for what follows a finger without scrolling
+        }
         if let d = step.drag {
             // A slow drag that rests before it lets go, so nothing coasts.
             let now = ProcessInfo.processInfo.systemUptime, a = CGPoint(x: d[0], y: d[1]), b = CGPoint(x: d[2], y: d[3])

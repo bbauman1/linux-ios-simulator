@@ -443,6 +443,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simHoldsItemAt:(CGPoint)point;
 @end
 @interface UITableView ()
+/// Whether a plain table has a line above its first row on iOS 26 too, as the list of the More tab does.
+@property(nonatomic) BOOL simStartsWithLine;
 /// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
 @property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.

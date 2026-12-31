@@ -599,7 +599,7 @@ UIColor *SIMListLine(void) {
 - (void)simStyle:(UITableViewCell *)c row:(NSInteger)r of:(SIMSection *)s {
   BOOL last = r == s->count - 1, inset = _style == UITableViewStyleInsetGrouped;
   // iOS 18 also draws a line under each header of a plain table, and above its very first row.
-  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && SIMSystemVersion() < 26;
+  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && (SIMSystemVersion() < 26 || _simStartsWithLine);
   c.simSeparatorHidden = _separatorStyle == UITableViewCellSeparatorStyleNone || (inset && last);
   if (!inset) return;
   c.layer.cornerRadius = r == 0 || last ? (SIMSystemVersion() >= 26 ? 26 : 10) : 0;

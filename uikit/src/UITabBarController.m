@@ -29,6 +29,8 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @end
 @interface UITabBarItem ()
 @property(nonatomic, weak) UITabBar *simBar;
+/// Whether symbols are drawn filled before iOS 26 too, as those of a UITab are.
+@property(nonatomic) BOOL simFills;
 @end
 
 @implementation UITabBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_badgeLooks; }
@@ -116,7 +118,7 @@ static void Appear(UIView *v, BOOL on) {
   if (Glass()) { _label.font = [UIFont systemFontOfSize:10 weight:on ? UIFontWeightSemibold : UIFontWeightMedium]; [self setNeedsLayout]; }
   SIMBlendOnGlass(_icon, Glass() && on && self.enabled, NO);
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
-  _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() ? _item.image.simFilled : _item.image;
+  _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() || _item.simFills ? _item.image.simFilled : _item.image;
   if (Low() && _item.landscapeImagePhone) _icon.image = _item.landscapeImagePhone;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
   UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
@@ -599,6 +601,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _viewController = _provider ? _provider(self) : nil;
   if (!_viewController) _viewController = [UIViewController new];
   UITabBarItem *i = [[UITabBarItem alloc] initWithTitle:_title image:_image tag:0];
+  i.simFills = YES;
   if (_selectedImage) i.selectedImage = _selectedImage;
   i.badgeValue = _badgeValue;
   i.enabled = _enabled;
@@ -717,19 +720,40 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (instancetype)initWithContentView:(UIView *)v { if ((self = [super init])) _contentView = v; return self; }
 @end
 
+// The texts start after a column as wide as the widest icon.
+@interface _UIMoreListCell : UITableViewCell
+@property(nonatomic) CGFloat column;
+@end
+@implementation _UIMoreListCell
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  if (self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) return;
+  self.imageView.center = CGPointMake(15 + _column / 2, self.imageView.center.y);
+  CGRect f = self.textLabel.frame;
+  f.origin.x = _column > 0 ? 30 + _column : 15;
+  self.textLabel.frame = f;
+}
+@end
 // The list behind the last tab.
 @interface _UIMoreListController : UITableViewController
 @property(nonatomic, copy) NSArray<UIViewController *> *pages;
 @property(nonatomic, copy) void (^chosen)(UIViewController *page);
 @end
 @implementation _UIMoreListController
+- (void)viewDidLoad { [super viewDidLoad]; self.tableView.simStartsWithLine = YES; }
 - (void)setPages:(NSArray *)p { _pages = [p copy]; [self.viewIfLoaded layoutIfNeeded]; if (self.viewIfLoaded) [self.tableView reloadData]; }
+- (UIImage *)iconOf:(UITabBarItem *)i { return Glass() || i.simFills ? i.image.simFilled : i.image; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_pages.count; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
-  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"page"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"page"];
+  _UIMoreListCell *c = [t dequeueReusableCellWithIdentifier:@"page"] ?: [[_UIMoreListCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"page"];
   UITabBarItem *i = _pages[(NSUInteger)p.row].tabBarItem;
   c.textLabel.text = i.title;
-  c.imageView.image = i.image;
+  c.imageView.image = [self iconOf:i];
+  CGFloat w = 0;
+  for (UIViewController *o in _pages) w = MAX(w, [self iconOf:o.tabBarItem].size.width);
+  c.column = w;
+  c.separatorInset = UIEdgeInsetsMake(0, w > 0 ? 30 + w : 15, 0, Glass() ? 16 : 0);
+  c.imageView.alpha = 0.8;
   c.detailTextLabel.text = i.badgeValue;
   c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
   return c;
@@ -740,7 +764,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
 @implementation UITabBarController { NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
-  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
+  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; __weak UIViewController *_lastOfMore; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -934,9 +958,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     // Tabs that are only for the sidebar are here too, as a narrow window has none. A wide one leaves them out of its bar (simShowTop).
     for (UITab *t in _tabs) if (!t.hidden && ![t isKindOfClass:[UISearchTab class]]) [a addObject:t];
     for (UITab *t in _tabs) if (!t.hidden && [t isKindOfClass:[UISearchTab class]]) [a addObject:t];  // always last
-    // If the last place is for the list of the others, pinned tabs and search keep theirs. As on iOS 27.2.
+    // If the last place is for the list of the others, pinned tabs and search keep theirs on iOS 27.2. Before, it is just the first four.
     NSUInteger places = self.simRoom - 1;
-    if (a.count > self.simRoom) {
+    if (Glass() && a.count > self.simRoom) {
       NSMutableArray *kept = [NSMutableArray new], *first = [NSMutableArray new];
       for (UITab *t in a) if (t.preferredPlacement == UITabPlacementPinned && kept.count + ([a.lastObject isKindOfClass:[UISearchTab class]] ? 1 : 0) < places) [kept addObject:t];
       if ([a.lastObject isKindOfClass:[UISearchTab class]]) [kept addObject:a.lastObject];
@@ -1069,11 +1093,13 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if (![old containsObject:c]) { [self addChildViewController:c]; [c didMoveToParentViewController:self]; }
     [items addObject:c.tabBarItem];
   }
+  _customizableViewControllers = [v copy];
   NSUInteger room = self.simRoom;
   if (_inMore || _lent) [self simLeaveMore];
   if (v.count > room) {
     (void)self.moreNavigationController;
     _moreList.pages = [v subarrayWithRange:NSMakeRange(room - 1, v.count - room + 1)];
+    [self simOfferEdit];
     [items removeObjectsInRange:NSMakeRange(room - 1, items.count - room + 1)];
     [items addObject:_moreItem];
   } else _moreList.pages = @[];
@@ -1084,6 +1110,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (NSUInteger)selectedIndex { return _index; }
 #pragma mark More
+- (void)setCustomizableViewControllers:(NSArray *)c { _customizableViewControllers = [c copy]; [self simOfferEdit]; }
+// The page for arranging the tabs isn't there yet.
+- (void)simOfferEdit { _moreList.navigationItem.rightBarButtonItem = _customizableViewControllers.count ? [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemEdit target:nil action:NULL] : nil; }
 // How many places the bar has. The last one opens the list if there are more pages.
 - (NSUInteger)simRoom { return self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular ? NSUIntegerMax : 5; }
 - (BOOL)simOverflows:(NSUInteger)i { return i != NSNotFound && _viewControllers.count > self.simRoom && i >= self.simRoom - 1; }
@@ -1105,7 +1134,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)simPushMore:(UIViewController *)c animated:(BOOL)a {
   [self simReturn];
   _index = [_viewControllers indexOfObjectIdenticalTo:c];
-  _lent = c;
+  _lent = _lastOfMore = c;
   if ([c isKindOfClass:[UINavigationController class]]) {
     _lentStack = ((UINavigationController *)c).viewControllers;
     [(UINavigationController *)c setViewControllers:@[] animated:NO];
@@ -1127,7 +1156,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _lentStack = nil;
 }
 - (void)simLeaveMore { [self simReturn]; _inMore = NO; }
-- (void)navigationController:(UINavigationController *)n didShowViewController:(UIViewController *)c animated:(BOOL)a { if (c == _moreList && _lent) { [self simReturn]; _index = NSNotFound; } }
+- (void)navigationController:(UINavigationController *)n didShowViewController:(UIViewController *)c animated:(BOOL)a { if (c == _moreList && _lent) { [self simReturn]; _index = NSNotFound; _lastOfMore = nil; } }
 - (void)setSelectedIndex:(NSUInteger)i {
   if (i >= _viewControllers.count || i == _index) return;
   if ([self simOverflows:i]) { _inMore = YES; [self simPushMore:_viewControllers[i] animated:NO]; }
@@ -1261,7 +1290,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   UITab *was = self.selectedTab;
   if (i == _moreItem) {
     if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectViewController:)] && ![_delegate tabBarController:self shouldSelectViewController:_more]) return;
-    if (_inMore) [self simAgain:_more]; else [self simShowMore];
+    NSUInteger last = _lastOfMore ? [_viewControllers indexOfObjectIdenticalTo:_lastOfMore] : NSNotFound;
+    // The tab returns to the page that was open, and a second tap leads to the list.
+    if (_inMore) [self simAgain:_more]; else if ([self simOverflows:last]) self.selectedIndex = last; else [self simShowMore];
     if ([_delegate respondsToSelector:@selector(tabBarController:didSelectViewController:)]) [_delegate tabBarController:self didSelectViewController:_more];
     return;
   }

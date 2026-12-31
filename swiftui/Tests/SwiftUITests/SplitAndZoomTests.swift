@@ -87,7 +87,12 @@ import Testing
         #expect(few.labels.contains("page 6") && few.control(label: "Inner") == nil)
         few.tap(few.control(label: "One")); few.advance(to: 3)
         #expect(few.labels.contains("page 1"))
-        // A page with a stack of its own has the way back in its bar.
+        // The tab returns to the page that was open, and a second tap leads to the list.
+        few.tap(few.control(label: "More")); few.advance(to: 4)
+        #expect(few.labels.contains("page 6") && few.control(label: "Inner") == nil)
+        few.tap(few.control(label: "More")); few.advance(to: 5)
+        #expect(!few.labels.contains("page 6") && few.control(label: "Inner") != nil)
+        // The way back is in a bar above the page's own.
         let stacks = phone(TabView { ForEach(1..<8) { n in NavigationStack { Text("page \(n)").navigationTitle("Title \(n)") }.tabItem { Label("Tab \(n)", systemImage: "circle") } } })
         #expect(stacks.control(label: "Tab 4") != nil && stacks.control(label: "Tab 5") == nil)
         stacks.tap(stacks.element(label: "More")); stacks.advance(to: 1)
@@ -96,6 +101,14 @@ import Testing
         // Its button is above the bar's.
         stacks.tap(at: CGPoint(x: 30, y: 80)); stacks.advance(to: 3)
         #expect(!stacks.labels.contains("page 6") && stacks.control(label: "Tab 7") != nil)
+    }
+    @Test func pushedPagesHaveTheTitleOfThePageBefore() {
+        func height(_ mode: NavigationBarItem.TitleDisplayMode, _ second: NavigationBarItem.TitleDisplayMode = .automatic) -> CGFloat {
+            let host = phone(NavigationStack { NavigationLink("Go") { Text("There").navigationTitle("Second").navigationBarTitleDisplayMode(second) }.navigationTitle("First").navigationBarTitleDisplayMode(mode) })
+            host.tap(host.control(label: "Go")); host.advance(to: 2)
+            return host.element(label: "Second")?.frame[3] ?? 0
+        }
+        #expect(height(.automatic) > 30 && height(.inline) < 30 && height(.automatic, .inline) < 30)
     }
     private struct Columns: View {
         @State var top = NavigationSplitViewColumn.detail
