@@ -584,6 +584,8 @@ final class PackageLoader {
                 for target in targets where graph.targets[targetID(identity, target["name"] as? String ?? "")] == nil {
                     addTarget(target, identity: identity, packageName: manifest["name"] as? String ?? identity, directory: folder, package: manifest,
                               traits: part.traits ?? enabledTraits(manifest), isPackage: part.isPackage)
+                    // The compiled library is a framework, and code that uses it may be written for one.
+                    graph.targets[targetID(identity, target["name"] as? String ?? "")]?.package?.headersAsFramework = true
                 }
             }
             let places = made.map { "github.com/\($0.part.repository.owner)/\($0.part.repository.repository) \($0.part.repository.version)" }

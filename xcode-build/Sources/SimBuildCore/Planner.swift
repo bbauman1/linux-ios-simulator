@@ -520,6 +520,13 @@ public final class Planner {
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
             result.internal = ["-I" + folder]
+            if package.headersAsFramework {
+                let entries = Dictionary(target.headers.filter { $0.visibility == .public }.map { ("\(target.moduleName)/\($0.path.lastPathComponent)", $0.path) },
+                                         uniquingKeysWith: { first, _ in first })
+                let path = layout.intermediates.appending(path: target.name + ".hmap")
+                try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+                result.exported.append("-I" + path)
+            }
             result.outputs = [map]
             return result
         }

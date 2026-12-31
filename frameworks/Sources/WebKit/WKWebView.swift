@@ -78,7 +78,11 @@ import FoundationNetworking
     super.init(coder: coder)
     setUp()
   }
-  isolated deinit { if let target { Browser.shared.send("Target.closeTarget", ["targetId": target]) }; if let page { Browser.shared.detach(page) } }
+  // Not isolated, because a subclass with a deinit of its own couldn't override that.
+  deinit {
+    if let target { Browser.shared.send("Target.closeTarget", ["targetId": target]) }
+    if let page { DispatchQueue.main.async { Browser.shared.detach(page) } }
+  }
 
   private func setUp() {
     backgroundColor = .systemBackground

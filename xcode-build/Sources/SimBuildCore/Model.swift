@@ -170,6 +170,8 @@ public struct PackageTargetInfo: Sendable {
     public var name: String
     public var directory: String
     public var publicHeaders: String?
+    /// Its headers are found as <Name/Header.h> too, as those of a framework are.
+    public var headersAsFramework = false
     public var defaultLocalization: String?
     /// SwiftPM tells the compiler which package a module belongs to only from tools version 5.9 on. Older packages may rely on that:
     /// swift-syntax 600 says `@retroactive` between its own modules.

@@ -12,7 +12,7 @@ public struct AgeRangeService: @unchecked Sendable {
   public var isEligibleForAgeFeatures: Bool = false
   public var requiredRegulatoryFeatures: Set<AgeRangeService.RegulatoryFeature> = []
   init() {}
-  public func requestAgeRange(ageGates: Int, _ b: Int?, _ c: Int?, in d: UIViewController) async throws -> AgeRangeService.Response { throw _unavailable() }
+  public func requestAgeRange(ageGates: Int, _ b: Int? = nil, _ c: Int? = nil, in d: UIViewController) async throws -> AgeRangeService.Response { throw _unavailable() }
   public func showSignificantUpdateAcknowledgment(in a: UIWindowScene, updateDescription: String) async throws { throw _unavailable() }
 }
 extension AgeRangeService { public enum AgeRangeDeclaration: Sendable {

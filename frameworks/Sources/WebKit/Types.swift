@@ -249,6 +249,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
   /// There is nothing here that suggests or rewrites text.
   open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
+  /// The browser extensions for the pages
+  open var webExtensionController: WKWebExtensionController?
   var schemes: [String: any WKURLSchemeHandler] = [:]
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any {
@@ -261,6 +263,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
       c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS
       c.supportsAdaptiveImageGlyph = supportsAdaptiveImageGlyph; c.showsSystemScreenTimeBlockingView = showsSystemScreenTimeBlockingView
+      c.webExtensionController = webExtensionController
       return c
     }
   }
