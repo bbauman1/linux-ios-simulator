@@ -101,7 +101,7 @@ open class ASDiscoveryDescriptor: NSObject, @unchecked Sendable {
   open var bluetoothServiceDataBlob: Data? = nil
   open var bluetoothServiceDataMask: Data? = nil
   open var bluetoothNameSubstring: String? = nil
-  private var _bluetoothNameSubstringCompareOptions: NSString.CompareOptions?; open var bluetoothNameSubstringCompareOptions: NSString.CompareOptions { get { _bluetoothNameSubstringCompareOptions ?? _missing() } set { _bluetoothNameSubstringCompareOptions = newValue } }
+  private var _bluetoothNameSubstringCompareOptions: NSString.CompareOptions?; open var bluetoothNameSubstringCompareOptions: NSString.CompareOptions { get { _bluetoothNameSubstringCompareOptions ?? [] } set { _bluetoothNameSubstringCompareOptions = newValue } }
   open var bluetoothRange: ASDiscoveryDescriptor.Range = .`default`
   open var ssid: String? = nil
   open var ssidPrefix: String? = nil
@@ -133,7 +133,7 @@ extension ASDiscoveryDescriptor { public enum WiFiAwareServiceRole: Int, Sendabl
 } }
 open class ASPropertyCompareString: NSObject, @unchecked Sendable {
   open var string: String = ""
-  private var _compareOptions: NSString.CompareOptions?; open var compareOptions: NSString.CompareOptions { get { _compareOptions ?? _missing() } set { _compareOptions = newValue } }
+  private var _compareOptions: NSString.CompareOptions?; open var compareOptions: NSString.CompareOptions { get { _compareOptions ?? [] } set { _compareOptions = newValue } }
   public convenience init(string: String, compareOptions: NSString.CompareOptions) { self.init(); self.string = string; self.compareOptions = compareOptions }
 }
 open class ASDiscoveredAccessory: NSObject, @unchecked Sendable {

@@ -31,7 +31,10 @@ final class Record: NSManagedObject {
 struct Page<Content> {
     private struct Part { var line: Line? }
     private final class Line { var text = "" }
-    func parts() -> Int { [Part(line: Line())].count }
+    // As in GRDBQuery: a method without a word about access takes the private type
+    private enum Source { case all, one(Content) }
+    @MainActor private class Tracker { nonisolated init() {}; func update(_ source: Source) -> Int { if case .all = source { 1 } else { 0 } } }
+    @MainActor func parts() -> Int { [Part(line: Line())].count * Tracker().update(.all) }
 }
 struct Lines {
     private struct Item<T> { var value: T }
