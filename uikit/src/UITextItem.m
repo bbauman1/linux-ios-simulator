@@ -11,6 +11,19 @@ NSAttributedStringKey const UITextItemTagAttributeName = @"UITextItemTag";
 @property(nonatomic) NSTextAttachment *textAttachment;
 @property(nonatomic) NSString *tagIdentifier;
 @end
+// What a delegate from before iOS 17 says about a tap on a link or a picture, or about holding it.
+static BOOL Allows(id<UITextViewDelegate> d, UITextView *v, UITextItem *t, UITextItemInteraction how, BOOL *asked) {
+  BOOL yes = YES, unused; if (!asked) asked = &unused;
+  *asked = YES;
+  if (t.link) {
+    if ([d respondsToSelector:@selector(textView:shouldInteractWithURL:inRange:interaction:)]) yes = [d textView:v shouldInteractWithURL:t.link inRange:t.range interaction:how];
+    else if ([d respondsToSelector:@selector(textView:shouldInteractWithURL:inRange:)]) yes = [d textView:v shouldInteractWithURL:t.link inRange:t.range];
+    else *asked = NO;
+  } else if ([d respondsToSelector:@selector(textView:shouldInteractWithTextAttachment:inRange:interaction:)]) yes = [d textView:v shouldInteractWithTextAttachment:t.textAttachment inRange:t.range interaction:how];
+  else if ([d respondsToSelector:@selector(textView:shouldInteractWithTextAttachment:inRange:)]) yes = [d textView:v shouldInteractWithTextAttachment:t.textAttachment inRange:t.range];
+  else *asked = NO;
+  return yes;
+}
 @implementation UITextItem
 @end
 @interface UITextItemMenuPreview () { @public UIView *view; }
@@ -78,12 +91,13 @@ static BOOL Open(NSURL *u) { [UIApplication.sharedApplication openURL:u options:
   }
   // The delegate methods from before iOS 17.
   if (u) {
-    if (![d respondsToSelector:@selector(textView:shouldInteractWithURL:inRange:interaction:)] || [d textView:v shouldInteractWithURL:u inRange:t.range interaction:UITextItemInteractionInvokeDefaultAction]) Open(u);
+    if (Allows(d, v, t, UITextItemInteractionInvokeDefaultAction, NULL)) Open(u);
     return YES;
   }
-  if (!t.textAttachment || ![d respondsToSelector:@selector(textView:shouldInteractWithTextAttachment:inRange:interaction:)]) return NO;
-  [d textView:v shouldInteractWithTextAttachment:t.textAttachment inRange:t.range interaction:UITextItemInteractionInvokeDefaultAction];
-  return YES;
+  BOOL asked = NO;
+  if (!t.textAttachment) return NO;
+  Allows(d, v, t, UITextItemInteractionInvokeDefaultAction, &asked);
+  return asked;
 }
 #pragma mark Menus
 - (UIMenu *)usualMenuFor:(UITextItem *)t {
@@ -109,7 +123,7 @@ static BOOL Open(NSURL *u) { [UIApplication.sharedApplication openURL:u options:
   UIMenu *usual = [self usualMenuFor:t];
   UITextItemMenuConfiguration *c;
   if ([d respondsToSelector:@selector(textView:menuConfigurationForTextItem:defaultMenu:)]) c = [d textView:v menuConfigurationForTextItem:t defaultMenu:usual];
-  else if (t.link && [d respondsToSelector:@selector(textView:shouldInteractWithURL:inRange:interaction:)] && ![d textView:v shouldInteractWithURL:t.link inRange:t.range interaction:UITextItemInteractionPresentActions]) c = nil;
+  else if (t.link && !Allows(d, v, t, UITextItemInteractionPresentActions, NULL)) c = nil;
   else if (usual.children.count) c = [UITextItemMenuConfiguration configurationWithMenu:usual];
   if (!c || !c->menu.children.count) return nil;
   _held = t; _config = c;

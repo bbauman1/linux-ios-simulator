@@ -174,6 +174,13 @@ import FoundationAdditions
         try await database.save(news); try await database.save(CKRecordZoneSubscription(zoneID: zone.zoneID, subscriptionID: "people")); try await database.save(CKDatabaseSubscription(subscriptionID: "all"))
         let gone = try await database.modifySubscriptions(saving: [], deleting: ["all"])
         check(gone.deleteResults.count == 1, "deleting subscriptions")
+        for operation in [CKFetchSubscriptionsOperation(subscriptionIDs: ["people", "none"]), .fetchAllSubscriptionsOperation()] {
+            nonisolated(unsafe) var each: [String: Bool] = [:]
+            operation.perSubscriptionResultBlock = { id, result in each[id] = result.value != nil; if let e = result.error { check((e as? CKError)?.code == .unknownItem, "which error") } }
+            let end: Result<Void, any Error> = await withCheckedContinuation { c in operation.fetchSubscriptionsResultBlock = { c.resume(returning: $0) }; database.add(operation) }
+            if operation.subscriptionIDs != nil { same(each, ["people": true, "none": false], "subscriptions by name"); check((end.error as? CKError)?.code == .partialFailure, "one is missing") }
+            else { same(each, ["people": true, "q": true], "all subscriptions"); check(end.error == nil, "without an error") }
+        }
         let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
         same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
         check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")

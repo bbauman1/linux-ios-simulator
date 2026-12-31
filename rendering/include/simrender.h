@@ -193,6 +193,21 @@ SR_API SrContext *sr_context_create_recording(SrSize size);
 // scrolled view. Drawing outside `rect` may be dropped.
 SR_API SrContext *sr_context_create_recording_rect(SrRect rect);
 SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context is then inert
+
+// PDF files. A recording becomes a page with real text, shapes and pictures. Only what a PDF can't describe, such as a blur,
+// becomes a picture, at 216 dots per inch. Links and destinations have their origin at the top left, like the
+// recording, and belong to the page that is added next.
+typedef struct SrPdf SrPdf;
+SR_API SrPdf *sr_pdf_create(const char *title, const char *author, const char *subject, const char *keywords, const char *creator);  // each can be null
+SR_API void sr_pdf_link(SrPdf *, SrRect, const char *url);
+SR_API void sr_pdf_link_to_destination(SrPdf *, SrRect, const char *name);
+SR_API void sr_pdf_destination(SrPdf *, SrPoint, const char *name);
+// A recording for a page. It differs from others only in what this answers, so that layers are drawn into it as shapes and text.
+SR_API SrContext *sr_context_create_page(SrSize);
+SR_API bool sr_context_is_page(const SrContext *);
+SR_API void sr_pdf_add_page(SrPdf *, const SrPicture *, SrSize);  // a null picture makes an empty page
+// Hands out the file and frees the SrPdf. False if it has no page.
+SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, size_t count), void *user);
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
@@ -232,6 +247,7 @@ SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *)
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);
+SR_API SrColor sr_context_fill_color(const SrContext *);  // the one in force; black in a new context
 SR_API void sr_context_set_stroke_color(SrContext *, SrColor);
 SR_API void sr_context_set_line_width(SrContext *, double);
 SR_API void sr_context_set_line_cap(SrContext *, SrLineCap);
@@ -789,6 +805,11 @@ SR_API uint64_t sr_moved_picture_count(void);
 // sr_surface_render returns false, the last frame stays where it is, so a screen with several buffers gives the next one
 // before each frame, and shows it if that returned true. NULL: memory of its own again. False: too few bytes_per_row.
 SR_API bool sr_surface_set_pixels(SrSurface *, void *pixels, int64_t bytes_per_row);
+// Promises that this memory keeps what was last drawn into it until the next drawing, except for alpha, and that it stays there
+// until another frame has been drawn. Frames that are started, by sr_surface_render_start or sr_context_draw_start, then draw
+// only the rows that changed. Say it before each frame. `life` is any number but 0 that is another one once the memory is new or has
+// been used for something else. 0 takes the promise back.
+SR_API void sr_pixels_stay(const void *pixels, uint64_t life);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

@@ -60,6 +60,10 @@ final class KeyFocusNode<Content: View>: EvaluatingNode {
             if wantsFocus == true, isFocusable { host.focusKeys(focus) } else if host.keyFocus === focus, wantsFocus != true || !isFocusable { host.focusKeys(nil) }
         }
     }
+    override func willUnmount() {
+        super.willUnmount()
+        if host.keyFocus === focus { host.focusKeys(nil) }
+    }
     override func makeItems() -> [LayoutItem] { child?.items ?? [] }
 }
 extension KeyPress {
