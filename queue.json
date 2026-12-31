@@ -93,7 +93,9 @@
    "title": "SQLite with snapshots, which GRDB needs",
    "body": "Apps that use GRDB link and run.\n\nGRDB calls `sqlite3_snapshot_get` and its siblings. Apple's SQLite has them, Ubuntu's was built without, so linking failed with \"undefined symbol: sqlite3_snapshot_open\".\n\n`frameworks/scripts/sqlite.sh` now fetches SQLite 3.54.0 at a pinned commit, from the Swift project's copy on GitHub, and builds it once with the options that Apple's has: snapshots, the preupdate hook, sessions, full-text search and others. It has the name of Ubuntu's library, so apps, Core Data and SwiftData find it first. The first setup takes about 50 seconds of one core longer.\n\nTried with a small app on GRDB 7.9.0: a `DatabasePool` with migrations, full-text search, a snapshot, and a `ValueObservation` that updates SwiftUI's list after each tap. `SQLiteTests` checks the functions; it doesn't link with Ubuntu's library.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798679767.40454,
-   "hurry": false
+   "hurry": false,
+   "ok": "0ce6e21b42c84652615aea23eb89d5410e56afa8",
+   "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
   },
   {
    "pr": 1000118,
@@ -169,23 +171,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680691.8174942,
-  "beat": 1798680691.8174946
+  "since": 1798680697.0386934,
+  "beat": 1798680697.0386937
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "4192b808",
-   "kind": "check",
-   "prs": [
-    1000116
-   ],
-   "shas": [
-    "0ce6e21b42c84652615aea23eb89d5410e56afa8"
-   ],
-   "since": 1798679807.2923584,
-   "beat": 1798680686.085247
-  },
   {
    "by": "d92f1116",
    "kind": "check",
