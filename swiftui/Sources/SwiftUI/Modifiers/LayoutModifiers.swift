@@ -202,6 +202,8 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
     var ignoredEdges: Edge.Set = []
     /// Collects the layouts of the texts in the content.
     var layouts: TextLayouts? = nil
+    /// Called with the new content before the decoration is made for the first time.
+    var prepare: ((Node) -> Void)? = nil
     func makeNode(_ context: NodeContext) -> Node { DecorationNode<Content, Decoration>(context) }
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
@@ -211,6 +213,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         super.update(view, env)
         let views: (any View, any View) = apart { let view = view as! DecorationView<Content, Decoration>; return (view.content, view.decoration) }
         content = reconcile(content, views.0, env)
+        if decoration == nil, let content { (view as! DecorationView<Content, Decoration>).prepare?(content) }
         decoration = reconcile(decoration, views.1, env)
     }
     override var readsAllItems: Bool { true }

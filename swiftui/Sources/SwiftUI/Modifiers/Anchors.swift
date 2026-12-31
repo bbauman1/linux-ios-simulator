@@ -77,7 +77,9 @@ private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: V
             let _ = revision
             let _ = layouts.onChange = { revision += 1 }
             DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind, layouts: layouts)
-        } else { DecorationView(content: content.observePreference(K.self) { [value] in value.now = $0 }, decoration: PreferenceReader(value: value, make: make), alignment: alignment, isBehind: isBehind) }
+        } else { DecorationView(content: content.observePreference(K.self) { [value] in value.now = $0 }, decoration: PreferenceReader(value: value, make: make), alignment: alignment, isBehind: isBehind,
+            // Apps count on what the content says from the start, such as with `anchor!`.
+            prepare: { [value] in if let first = $0.preference(K.self) { value.now = first } }) }
     }
 }
 private final class PreferenceValue<Value>: ObservableObject { @Published var now: Value; init(_ value: Value) { now = value } }
