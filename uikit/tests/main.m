@@ -9943,6 +9943,40 @@ static void TestTabSidebar(void) {
   [t.sidebar scrollToTab:many[11] animated:NO];
   w.hidden = YES;
 }
+// Two buttons with the same top and the same baseline, as in many storyboards: the height of one is also that of the other.
+static void TestButtonBaselines(void) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 300)];
+  UIButton *a = [UIButton buttonWithType:UIButtonTypeSystem], *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  UILabel *beside = [UILabel new];
+  beside.text = @"Beside"; beside.font = a.titleLabel.font;
+  [a setTitle:@"Change Filter" forState:UIControlStateNormal]; [b setTitle:@"Save" forState:UIControlStateNormal];
+  for (UIView *x in @[ a, b, beside ]) { x.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview:x]; }
+  [NSLayoutConstraint activateConstraints:@[
+    [a.lastBaselineAnchor constraintEqualToAnchor:b.firstBaselineAnchor], [a.topAnchor constraintEqualToAnchor:b.topAnchor], [a.heightAnchor constraintEqualToConstant:44],
+    [a.topAnchor constraintEqualToAnchor:v.topAnchor constant:20], [a.leadingAnchor constraintEqualToAnchor:v.leadingAnchor], [b.trailingAnchor constraintEqualToAnchor:v.trailingAnchor],
+    [beside.firstBaselineAnchor constraintEqualToAnchor:a.firstBaselineAnchor], [beside.centerXAnchor constraintEqualToAnchor:v.centerXAnchor],
+  ]];
+  [v layoutIfNeeded];
+  CHECK(a.frame.size.height == 44 && b.frame.size.height == 44 && a.frame.origin.y == 20);
+  CHECK(a.viewForLastBaselineLayout == a.titleLabel && fabs(CGRectGetMidY(beside.frame) - CGRectGetMidY(a.frame)) <= 0.5);
+}
+static void TestSharingOnAPad(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:page];
+  page.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:nil action:NULL];
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[ @"Hello" ] applicationActivities:nil];
+  CHECK(share.popoverPresentationController != nil);
+  share.popoverPresentationController.barButtonItem = page.navigationItem.rightBarButtonItem;
+  [page presentViewController:share animated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CGRect f = [share.view convertRect:share.view.bounds toView:nil];
+  CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && f.size.height < 300);
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.1);
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -10315,7 +10349,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestPadWindows();
+      TestSharingOnAPad(); TestPadWindows();
       TestTabSidebar();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
@@ -10457,7 +10491,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
+    TestAutoLayout(dir); TestButtonBaselines(); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestSameText();

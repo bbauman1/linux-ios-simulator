@@ -67,8 +67,9 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
 - (instancetype)initWithActivityItems:(NSArray *)i applicationActivities:(NSArray *)a {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _items = [i copy]; _own = [a copy];
-    self.modalPresentationStyle = UIModalPresentationPageSheet;
-    self.sheetPresentationController.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
+    // On an iPad it points at what the app names as its source. A narrow window has the sheet instead.
+    self.modalPresentationStyle = SIMOnPad() ? UIModalPresentationPopover : UIModalPresentationPageSheet;
+    (self.popoverPresentationController.adaptiveSheetPresentationController ?: self.sheetPresentationController).detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
   }
   return self;
 }
@@ -118,6 +119,10 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   _table.dataSource = self;
   _table.delegate = self;
   for (UIView *v in @[ _table, icon, label, close ]) [self.view addSubview:v];
+  if (!SIMOnPad() || self.preferredContentSize.height > 0) return;
+  // A popover is as high as its rows.
+  [_table layoutIfNeeded];
+  self.preferredContentSize = CGSizeMake(375, MIN(72 + _table.contentSize.height, 640));
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _shown.count; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {

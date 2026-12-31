@@ -500,6 +500,24 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (text || !_icon.superview) { if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6; s.width = MAX(30, s.width); }
   return CGSizeMake(MAX(b.width, s.width + i.left + i.right), MAX(b.height, s.height + i.top + i.bottom));
 }
+- (BOOL)simShowsText { return _label.superview == self && (_label.text.length || _label.attributedText.length); }
+- (UIView *)viewForFirstBaselineLayout { return self.simShowsText ? _label : self; }
+- (UIView *)viewForLastBaselineLayout { return self.viewForFirstBaselineLayout; }
+// The title is in the middle at any height, so its baseline doesn't keep its distance to an edge.
+- (CGFloat)simBaselineFromMiddle:(BOOL)last {
+  if (!self.simShowsText || self.contentVerticalAlignment != UIControlContentVerticalAlignmentCenter) return NAN;
+  UIButtonConfiguration *c = _configuration;
+  if (c && (_sub || (_icon.superview == self && c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom)))) {
+    CGFloat h = self.bounds.size.height;
+    return h <= 0 ? NAN : last ? CGRectGetMaxY(_label.frame) + _label.font.descender - h / 2 : _label.frame.origin.y + _label.font.ascender - h / 2;
+  }
+  CGFloat w = self.bounds.size.width, up = c ? (c.contentInsets.top - c.contentInsets.bottom) / 2 : (_contentEdgeInsets.top - _contentEdgeInsets.bottom + _titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
+  CGFloat tall = _label.numberOfLines != 1 && w > 0 && _label.frame.size.width > 0 ? [_label sizeThatFits:CGSizeMake(_label.frame.size.width, CGFLOAT_MAX)].height : _label.intrinsicContentSize.height;
+  if (!c) tall = ceil(tall);
+  // Counted from the first line, so that a title of one line has one baseline.
+  CGFloat line = _label.font.lineHeight, more = last && line > 0 ? MAX(0, round(tall / line) - 1) * line : 0;
+  return up + _label.font.ascender - tall / 2 + more;
+}
 - (CGSize)intrinsicContentSize { return [self simSizeFor:CGFLOAT_MAX]; }
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
