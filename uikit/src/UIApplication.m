@@ -1122,7 +1122,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"frame" : @[ Rounded(f.origin.x), Rounded(f.origin.y), Rounded(f.size.width), Rounded(f.size.height) ],
     @"children" : kids,
   } mutableCopy];
-  if ([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) d[@"enabled"] = @NO;
+  if ([v isKindOfClass:[UIControl class]] ? !((UIControl *)v).enabled : leaf && (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
@@ -1132,6 +1132,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   return d;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
+  [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
