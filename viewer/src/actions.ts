@@ -349,7 +349,7 @@ export const actions: Record<string, Action> = {
     description: "Swipe across an element, or the whole screen. The direction is the finger's: up shows content further down",
     input: {
       direction, ...query, ...point,
-      distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross. From x and y: of the screen's"),
+      distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross. From x and y: of the screen's. On a list row 0.6 is a full swipe, which runs its first action, such as Delete. 0.3 only shows the buttons"),
       duration: z.number().min(50).max(5000).default(250).describe("ms"),
       ...film, settle_timeout: settleTimeout,
     },
