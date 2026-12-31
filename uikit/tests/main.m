@@ -280,6 +280,24 @@ static void TestLabel(void) {
 - (void)longPress:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) _longs++; }
 @end
 
+// As image libraries use for display links, so that these don't keep a view alive.
+@interface PassingProxy : NSProxy { @public __weak id _to; } @end
+@implementation PassingProxy
+- (id)forwardingTargetForSelector:(SEL)s { return _to; }
+- (BOOL)respondsToSelector:(SEL)s { return [_to respondsToSelector:s]; }
+@end
+@interface TapCounter : NSObject @property int taps; @end
+@implementation TapCounter
+- (void)tapped:(id)sender { _taps++; }
+@end
+static void TestProxyTarget(void) {
+  TapCounter *counter = [TapCounter new];
+  PassingProxy *proxy = [PassingProxy alloc]; proxy->_to = counter;
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b addTarget:proxy action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
+  [b sendActionsForControlEvents:UIControlEventTouchUpInside];
+  CHECK(counter.taps == 1);
+}
 static void TestControlsAndGestures(void) {
   UIView *root = FreshRoot();
   Probe *p = [[Probe alloc] initWithFrame:CGRectMake(100, 300, 100, 50)];
@@ -10146,7 +10164,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures();
+    TestControlsAndGestures(); TestProxyTarget();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestLooseColumn(); TestReplicator();

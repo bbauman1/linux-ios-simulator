@@ -1,6 +1,8 @@
 // What Apple's NSBundle accepts and GNUstep's doesn't: a resource type with its dot, as in ".html", and tables of translations
-// that are property lists. simbuild makes those from string catalogs.
+// that are property lists. simbuild makes those from string catalogs. And the bundle of a class in a framework is the framework.
+#define _GNU_SOURCE
 #import <Foundation/Foundation.h>
+#import <dlfcn.h>
 #import <objc/runtime.h>
 
 static NSString *Type(NSString *type) { return type.length > 1 && [type hasPrefix:@"."] ? [type substringFromIndex:1] : type; }
@@ -26,6 +28,25 @@ static void Wrap(Class c, SEL s, id (^make)(IMP original)) {
   SEL a = @selector(pathsForResourcesOfType:inDirectory:);
   Wrap(NSBundle.class, a, ^id(IMP old) {
     return ^(NSBundle *b, NSString *type, NSString *folder) { return ((id (*)(id, SEL, id, id))old)(b, a, Type(type), folder); };
+  });
+  SEL c = @selector(bundleForClass:);
+  Wrap(object_getClass(NSBundle.class), c, ^id(IMP old) {
+    return ^id(Class meta, Class cls) {
+      Dl_info image;
+      if (cls && dladdr((__bridge void *)cls, &image) && image.dli_fname) {
+        NSString *folder = [@(image.dli_fname) stringByDeletingLastPathComponent];
+        if ([folder.pathExtension isEqual:@"framework"]) { NSBundle *b = [NSBundle bundleWithPath:folder.stringByStandardizingPath]; if (b) return b; }
+      }
+      return ((id (*)(id, SEL, Class))old)(meta, c, cls);
+    };
+  });
+  // GNUstep's bundles have a folder Resources. Those of iOS are flat.
+  SEL r = @selector(resourcePath);
+  Wrap(NSBundle.class, r, ^id(IMP old) {
+    return ^id(NSBundle *b) {
+      NSString *folder = ((id (*)(id, SEL))old)(b, r);
+      return [NSFileManager.defaultManager fileExistsAtPath:folder] ? folder : b.bundlePath;
+    };
   });
   SEL p = @selector(propertyListFromStringsFileFormat);
   Wrap(NSString.class, p, ^id(IMP old) {

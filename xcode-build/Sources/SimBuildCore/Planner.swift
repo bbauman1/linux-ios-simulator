@@ -1026,12 +1026,27 @@ public final class Planner {
                 if framework.kind == .framework { links.libraries.append(dependency) } else { links.statics.append(dependency) }
             }
         }
+        var allLibraries = links.libraries
+        // A library's own libraries have to be found at run time too.
+        for library in links.libraries {
+            for next in closure(of: library) where graph.targets[next.id]?.kind.isDynamicCode == true && !allLibraries.contains(next) {
+                allLibraries.append(next)
+            }
+        }
+        // A package that a framework of the app contains is used from there. A second copy would have classes of the same names.
+        var contained: Set<Key> = []
+        for library in allLibraries {
+            let inside = linkClosure(of: library).statics.filter { links.statics.contains($0) }
+            guard !inside.isEmpty else { continue }
+            contained.formUnion(inside)
+            if !links.libraries.contains(library) { links.libraries.append(library) }
+        }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
         var needsCxx = usesCxx, made: [String] = [], last: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
-            allObjects += product.objects
+            if !contained.contains(dependency) { allObjects += product.objects }
             flags += product.linkFlags
             made += product.linkInputs + product.lastLibraries
             last += product.lastLibraries
@@ -1052,13 +1067,6 @@ public final class Planner {
         if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         var inputs = allObjects + made
         var searched: Set<String> = []
-        var allLibraries = links.libraries
-        // A library's own libraries have to be found at run time too.
-        for library in links.libraries {
-            for next in closure(of: library) where graph.targets[next.id]?.kind.isDynamicCode == true && !allLibraries.contains(next) {
-                allLibraries.append(next)
-            }
-        }
         for dependency in allLibraries {
             guard let product = outputs[dependency], let library = product.library else { continue }
             // Through the linker flag, so that the Swift driver does not search the library for more flags.

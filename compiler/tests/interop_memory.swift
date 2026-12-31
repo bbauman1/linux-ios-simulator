@@ -55,6 +55,11 @@ nonisolated(unsafe) var key = 0
     check(bytes.length == 3 && Data(referencing: bytes) == Data([1, 2, 3]), "subclass of NSData")
     check(NSData().length == 0 && NSMutableData().length == 0, "empty NSData")
 
+    // A session keeps the queue that it was given.
+    weak var given: OperationQueue?
+    let session = { () -> URLSession in let queue = OperationQueue(); given = queue; return URLSession(configuration: .default, delegate: nil, delegateQueue: queue) }()
+    check(given != nil && session.delegateQueue === given, "queue of a session")
+
     // The storage of such arrays is a class that the compiler specialized in advance.
     var total = 0
     for i in 0..<100 { var all = [words("\(i)")]; all += [words("x"), words("y")]; all.append(words("z")); total += all.count }
