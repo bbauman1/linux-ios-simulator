@@ -167,9 +167,18 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _content.layer.mask = nil;
 }
 - (UIEdgeInsets)room { return UIEdgeInsetsMake(_arrow == UIPopoverArrowDirectionUp ? kArrow : 0, _arrow == UIPopoverArrowDirectionLeft ? kArrow : 0, _arrow == UIPopoverArrowDirectionDown ? kArrow : 0, _arrow == UIPopoverArrowDirectionRight ? kArrow : 0); }
+- (UIRectCorner)corners {
+  if (_custom || Glass() || _arrow == UIPopoverArrowDirectionUnknown) return UIRectCornerAllCorners;
+  BOOL up = _arrow == UIPopoverArrowDirectionUp, down = _arrow == UIPopoverArrowDirectionDown, left = _arrow == UIPopoverArrowDirectionLeft;
+  CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
+  CGFloat near = _tip - (up || down ? b.origin.x : b.origin.y), far = (up || down ? b.size.width : b.size.height) - near;
+  UIRectCorner first = down ? UIRectCornerBottomLeft : up || left ? UIRectCornerTopLeft : UIRectCornerTopRight, last = up ? UIRectCornerTopRight : left ? UIRectCornerBottomLeft : UIRectCornerBottomRight;
+  return UIRectCornerAllCorners & ~((near < Bubble() + 15.5 ? first : 0) | (far < Bubble() + 15.5 ? last : 0));
+}
 - (UIBezierPath *)outline:(CGFloat)overlap {
   CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
-  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:MIN(Bubble(), MIN(b.size.width, b.size.height) / 2)];
+  CGFloat round = MIN(Bubble(), MIN(b.size.width, b.size.height) / 2);
+  UIBezierPath *p = self.corners == UIRectCornerAllCorners ? [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:round] : [UIBezierPath bezierPathWithRoundedRect:b byRoundingCorners:self.corners cornerRadii:CGSizeMake(round, round)];
   if (_arrow == UIPopoverArrowDirectionUnknown) return p;
   // Drawn pointing down from the origin, then turned and moved into place.
   UIBezierPath *a = [UIBezierPath bezierPath];
@@ -206,6 +215,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _shadow.frame = _content.frame = all;
   if (_glass) _content.frame = b;  // on iOS 27 the arrow is no room for contents
   _plate.frame = b;
+  UIRectCorner c = self.corners;  // UIRectCorner and CACornerMask have the same bits
+  _plate.layer.maskedCorners = c == UIRectCornerAllCorners ? 15 : (CACornerMask)c;
   _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown || (_glass && !_fill);
   _glass.frame = b;
   [_glass pointTo:_arrow along:_tip - (_arrow == UIPopoverArrowDirectionUp || _arrow == UIPopoverArrowDirectionDown ? b.origin.x : b.origin.y) height:kArrow];
@@ -554,7 +565,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - point, z.width, z.height + point);
   else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - point, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + point, z.height);
   v.arrow = c.arrowDirection = 1 << side;
-  CGFloat edge = Bubble() + 15.5, along = tall ? z.width : z.height;
+  // On an iPad with iOS 18 the arrow may reach into a corner, which is square then.
+  CGFloat edge = 15.5 + (SIMIsPad() && !Glass() ? 0 : Bubble()), along = tall ? z.width : z.height;
   v.tip = MAX(MIN(edge, along / 2), MIN(ceil(tall ? mid.x - r.origin.x : mid.y - r.origin.y), MAX(along - edge, along / 2)));
   v.fill = c.backgroundColor;
   v.transform = CGAffineTransformIdentity;

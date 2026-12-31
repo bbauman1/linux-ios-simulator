@@ -311,14 +311,19 @@ final class BubbleItem: UnaryItem {
         let isAbove = side == .top
         let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
         let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
-        let tip = min(max(from.midX - x, radius + arrow.width / 2), size.width - radius - arrow.width / 2)
+        // On an iPad with iOS 18 the arrow may reach into a corner, which is square then.
+        let end = arrow.width / 2 + (isWide && !usesGlass ? 0 : radius), tip = min(max(from.midX - x, end), size.width - end)
         return bubble(CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size), radius, side: isAbove ? .bottom : .top, tip: tip, context)
     }
     /// `side` is the edge of the bubble that has the arrow, whatever the direction of reading.
     private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, hasArrow: Bool = true, _ context: RenderContext) -> [RenderNode] {
         let size = frame.size, arrow = Self.arrow, isFar = side == .bottom || side == .trailing, isSideways = side == .leading || side == .trailing
         var node = RenderNode(id: id, frame: frame)
-        var shape = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
+        let outline = isSideways || usesGlass ? RoundedRectangle(cornerRadius: radius).path(in: node.bounds) : {
+            let first = tip - arrow.width / 2 < radius ? 0 : radius, last = tip + arrow.width / 2 > size.width - radius ? 0 : radius
+            return UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(topLeading: isFar ? radius : first, bottomLeading: isFar ? first : radius, bottomTrailing: isFar ? last : radius, topTrailing: isFar ? radius : last)).path(in: node.bounds)
+        }()
+        var shape = outline
         let edge = !isFar ? 0 : isSideways ? size.width : size.height, out: CGFloat = isFar ? 1 : -1, point = edge + out * arrow.height, inside = edge - out
         func at(_ along: CGFloat, _ away: CGFloat) -> CGPoint { isSideways ? CGPoint(x: away, y: along) : CGPoint(x: along, y: away) }
         // Slightly hollow sides and a blunt tip.
@@ -332,7 +337,7 @@ final class BubbleItem: UnaryItem {
         var back = RenderNode(id: -id, frame: node.bounds)
         back.content = .shape(shape, fill, ShapeDrawing())
         var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
-        content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
+        content.clip = outline
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
         if usesGlass {
             back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: hasArrow ? .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1) : nil)]))
