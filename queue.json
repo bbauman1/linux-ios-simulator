@@ -91,7 +91,9 @@
    "title": "Change the text size and accessibility settings while an app runs",
    "body": "`tapsim set_accessibility` changes the text size and Settings > Accessibility while an app runs: reduce_motion, reduce_transparency, increase_contrast, differentiate_without_color, button_shapes and voice_over. Until now a new text size needed a restart, and the others couldn't be set at all, so code behind them never ran. Builders of the test apps asked for it.\n\n- Apps see it as on a phone: SwiftUI's environment values, `UIAccessibility`, its notifications, and the traits for text size and contrast.\n- What is set stays after a restart. `SIM_ACCESSIBILITY=reduce_motion,increase_contrast` sets it at launch.\n- The look of iOS's own controls only follows the text size. Nothing is read aloud with voice_over.\n- SwiftUI pages now take the text size from the traits around them, so an override by a UIKit container counts too.\n\nTried with a small app that shows the values in SwiftUI and in a UILabel, live and after a restart.",
    "since": 1798689929.1503236,
-   "hurry": false
+   "hurry": false,
+   "ok": "80d7c694e6d5c759aaa37a9b9c2f5000f438b098",
+   "on": "f0bff9ad959f40afe7c25724da295e377a94a7a1"
   },
   {
    "pr": 1000177,
@@ -151,8 +153,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690939.2019475,
-  "beat": 1798690939.2019475
+  "since": 1798690946.1519263,
+  "beat": 1798690946.1519263
  },
  "limit": 8,
  "runs": [
@@ -167,18 +169,6 @@
    ],
    "since": 1798689492.7368388,
    "beat": 1798690939.2019455
-  },
-  {
-   "by": "cbe9eabf",
-   "kind": "check",
-   "prs": [
-    1000176
-   ],
-   "shas": [
-    "80d7c694e6d5c759aaa37a9b9c2f5000f438b098"
-   ],
-   "since": 1798689959.5045543,
-   "beat": 1798690933.6262708
   },
   {
    "by": "77561fe7",
