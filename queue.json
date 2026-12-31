@@ -1,12 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000110,
+   "branch": "uikit/window-scene",
+   "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
+   "title": "Take a window off the screen when it loses its scene",
+   "body": "A window whose `windowScene` is set to nil now leaves the screen, as on iOS. Before, it stayed in front, unseen, and took every touch, for example after a paywall library closed its page.\n\nWhen the key window goes away, the window that was key before it is key again, or else the one in front, and the keyboard follows.\n\nTested in `uikit/tests/main.m`.",
+   "since": 1798679381.6193712,
+   "hurry": true
+  },
+  {
    "pr": 1000103,
    "branch": "xcode-build/field-lab",
    "sha": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
    "title": "Unit tests that use only Swift Testing build, and failed builds show the line of code",
    "body": "Fixes for what the first new test apps reported.\n\n- **Unit tests that use only Swift Testing build.** This is what Xcode's template for a new project makes. The program that runs the tests needs our additions to XCTest, but got them only if a test file imported XCTest, or on a second run, when its own file was already there. The error was \"cannot find 'XCTestHost' in scope\".\n- **A failed build shows the line of code** with each error. Unknown members of the app's own types, and unknown names in lower case, are no longer listed as \"Names that tapsim does not know\", but with the errors of the app's own code.\n- **No warning \"folder is missing\" for a test target without files.** Git keeps no empty folders, so this is common, and the app's log repeated it at each start.\n\nTests were added for the first two.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798678913.801483
+   "since": 1798678913.801483,
+   "hurry": false
   },
   {
    "pr": 1000101,
@@ -14,7 +24,8 @@
    "sha": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
    "title": "Clear help, a version command, and the app folder anywhere",
    "body": "Three agents that built apps with tapsim tripped over the same things. Now:\n\n- `tapsim run --help`, `build --help` and `test --help` print the help. They started a build.\n- `tapsim --version` and `tapsim version` say which version it is.\n- The app folder can stand anywhere before `--`. `tapsim run --background myapp` ignored the folder and built the current one.\n- `tapsim help <something unknown>` says so, an unknown command mentions that the installed version may be older than the README, and the help names `tapsim` everywhere, not `simview`.\n- `tapsim help settings` lists the settings for camera, photos, location, permissions and more, such as `SIM_CAMERA=allow`. They were only in the frameworks' README.\n\nTried with stand-in build tools: each kind of command line gets its folder, options and app arguments to the right place.",
-   "since": 1798678744.5305488
+   "since": 1798678744.5305488,
+   "hurry": false
   },
   {
    "pr": 1000098,
@@ -22,7 +33,8 @@
    "sha": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
    "title": "Updating keeps what apps saved",
    "body": "Installing a new version over an old one deleted the whole old folder, and with it the data of every app, which lies in `.sim/apps/<app>/Data`.\n\nThe installer now stops the apps that the old install runs, in sessions of any name, and gives the new install their data as hard links before the old folder goes. An install that fails or stops halfway leaves the old one as it was; before, one that failed in its last step left none.\n\nThe rescue is in `install.sh` itself, so it also works for updates from the releases before this one. Tried on a clean Ubuntu over 2026.12.30-bdeea00 with an app running: its file, its settings and what it saves when it is stopped are there after the update. A damaged download and a failure in the last step change nothing.\n\n`scripts/try-update.sh` checks this before each release.",
-   "since": 1798678513.8229213
+   "since": 1798678513.8229213,
+   "hurry": false
   },
   {
    "pr": 1000081,
@@ -32,7 +44,8 @@
    "body": "- SwiftUI in table cells (`UIHostingConfiguration`) and in Auto Layout is as high as its text needs at the width that it gets. Text over two lines was cut off. The new test `uikit-bridge/Tests/hosted-cells.swift` fails without the change.\n- Apps built with the compiler that knows Objective-C can cast between `UIFont` and `CTFont`. The source rewriter has a mode for only those casts, `--only-casts`, and simbuild uses it for targets that name `CTFont`.\n- Swift that calls `mutableArrayValue(forKey:)` and its relatives, as Eureka does, also makes simbuild pick that compiler. With it a framework's generated header for its Swift classes goes into the framework's `Headers` folder, where its module map looks for it. Eureka's framework compiles unedited.\n- Traits that SwiftUI's environment no longer sets are taken off the UIKit views inside.\n- `#available` inside a text stays as it is, and without `SIM_IOS` version checks follow the version that UIKit chose for the device.\n- `.toolbar(.hidden, for: .tabBar)` and the like on a `Group` of tabs count.\n\nTested: all of the bridge's tests, the 464 tests of SwiftUI and the 109 of the build tool pass. UIKit, Core Data and SwiftUI compile with the compiler for Objective-C apps.\n\nNot tested: the other frameworks with that compiler, and Eureka's example app, which needs MapKit from it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798675338.185945,
    "ok": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
-   "on": "458be701e6a7b438602634fef07402043ba3f435"
+   "on": "458be701e6a7b438602634fef07402043ba3f435",
+   "hurry": false
   },
   {
    "pr": 1000082,
@@ -42,7 +55,8 @@
    "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798675415.335641,
    "ok": "453c57c61e93bed12a98f0548fc748b5a12beb8f",
-   "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a"
+   "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a",
+   "hurry": false
   },
   {
    "pr": 1000085,
@@ -52,7 +66,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Inferno, an open source package of shaders for SwiftUI, needed, and what turned up on the way.\n\n- **Shaders move with animations.** A shader's numbers, vectors and colors now go from the old to the new value, also in transitions, where the view jumped before. Which ones move, and how, was measured on Apple's simulator (iOS 18.0): arrays jump, colors mix in linear light, and it goes on even when another shader takes over.\n- **Shaders can read anywhere in their view.** One that reads far from its own place, as in a swirl, came out in bands when a page was drawn in strips on several cores.\n- **Shaders with default parameters** can be used as SwiftUI effects. Inferno's Wind transition had no compiled shader.\n- **Asset names in Swift** follow Xcode's rules for all 89 names that were tried with Xcode's own tool: `IMG7587` is `.IMG_7587`, `HOMEIcon` is `.homeIcon`, `LogoImage` is `.logo`. Of two assets with the same name, the first keeps it.\n- **Metal Performance Shaders** read and write common picture formats in whole rows. All numbers stay the same.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798675732.0097532,
    "ok": "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "hurry": false
   },
   {
    "pr": 1000091,
@@ -62,7 +77,8 @@
    "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
    "since": 1798676661.8783226,
    "ok": "f2fe031a3251e7f7a3f0bec938db83fe9a113074",
-   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1"
+   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1",
+   "hurry": false
   },
   {
    "pr": 1000094,
@@ -72,7 +88,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTabs and older split views on the iPad, from what open source apps use, compared with Apple's iOS 18.0 and 27.2 simulators.\n\n**Tabs**\n- The sidebar of tabs, in SwiftUI and UIKit: sections with and without a title, sections that start closed, tabs only for the sidebar, pinned tabs, header, footer, bottom bar and actions. UIKit also has its delegate, layout and own items.\n- Tabs that don't fit at the top are on pages with an arrow at each end, as on Apple's.\n- SwiftUI apps with more than five tabs have a \"More\" tab with a list of the others, also on iPhone. Before, all of them were squeezed into the bar. Pinned tabs and search keep their places.\n\n**Older `NavigationView`**\n- On iOS 27 the list is open from the start, with the look and button that Apple's has, and shows which link is open. On iOS 18 upright, the list closes after a choice.\n\n**Also**\n- A `Canvas` no longer draws outside of its bounds.\n- Alerts stay centered when the window changes its size.\n- New test pages, and 59 pictures of Apple's.\n\nThe order of the tabs and the bars of pages from the More list still differ from Apple's in places. That comes next, with Apple's pictures.\n\n**Checked:** 511 SwiftUI tests, 2,537 UIKit checks, and iPad windows on both looks. The iPad pages are nearly all within 1.5% of Apple's pictures; the exceptions are a list that stops at another row, wide text margins (2.7%), and a title that Apple's simulator enlarged when it was tapped (3.6%). UIKit's iPhone screens are unchanged or slightly closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
    "since": 1798677528.3268223,
    "ok": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
-   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1"
+   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1",
+   "hurry": false
   },
   {
    "pr": 1000100,
@@ -80,7 +97,8 @@
    "sha": "884b2b003c475975e540962cb2b3309a5df022ea",
    "title": "Sound players are made at once and leave no files behind",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA game that makes a pool of sound players at launch froze for about 2 seconds, and left a temporary file behind for each player made from data.\n\n**Speed:** each `AVAudioPlayer` started ffprobe and waited for it. The length, channels and rate of WAV, AIFF, CAF, MP3 and AAC in M4A now come straight from the file's header. Anything unusual (Apple Lossless, fragmented files, HE-AAC) still goes to ffprobe, once per file.\n\n| In an app, debug build, four cores | Before | Now |\n| --- | --- | --- |\n| 10 players from one WAV file | about 1000 ms (reported) | 1.1 to 1.5 ms |\n| 10 players from data | about 1100 ms (reported) | 0.4 to 0.6 ms |\n| 21 players from data | about 2 s (reported) | 0.2 to 0.3 ms |\n\n**Files:** `AVAudioPlayer(data:)` keeps the sound in a nameless file in memory, which players of the same sound share. It is gone when the app ends, also after a crash or a kill.\n\n**Checks:** SoundTests passes 91 of 91, with new ones for pools, data that isn't sound, files left behind, and lengths of 11 kinds of files. An app that was started, restarted and stopped three times left no files (62 per two launches before).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798678652.7086046
+   "since": 1798678652.7086046,
+   "hurry": false
   },
   {
    "pr": 1000102,
@@ -88,7 +106,8 @@
    "sha": "679603b465b620b5e95421aa22318c318fdb676f",
    "title": "Run KiedyBus, a transit app, and show one tip at a time",
    "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived.\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
-   "since": 1798678828.010881
+   "since": 1798678828.010881,
+   "hurry": false
   },
   {
    "pr": 1000105,
@@ -96,7 +115,8 @@
    "sha": "c73e6380495884d7237ee4e8098a3bcea0aaf232",
    "title": "Optional pointers in C functions, optional delegate methods of every framework, and Swift Crypto on CryptoKit",
    "body": "Found by building open source apps with the packages that many apps share: Lottie, Supabase, Swift Crypto, Swift Sharing and OAuthSwift. All of them compile now.\n\n- **C functions with optional pointers.** `fclose`, `fread`, `fseek`, `strlen`, `memset` and 30 others take what may be nil, as they do with Apple's headers. Linux's headers refuse it. (Lottie)\n- **Swift Crypto** hands its work to CryptoKit, as on iOS. A file for Linux asked for a library that isn't built then.\n- **Optional delegate methods.** `delegate?.done?(self)` works for the delegates of all our frameworks, about 700 methods; before, it did for UIKit and MapKit. (OAuthSwift)\n- **Items of AnyObject:** `table[\"error\"]?[\"code\"]`, where the table is a `[String: AnyObject]`. (OAuthSwift)\n- `SSLCipherSuite` comes with Foundation, and a source that watches a file can go to other threads. (Supabase, Swift Sharing)\n\nTests: `FileEventsTests`, `any-items.swift`, `SettingsTests`.\n- `perror` in converted libraries prints the right error.",
-   "since": 1798678987.071845
+   "since": 1798678987.071845,
+   "hurry": false
   },
   {
    "pr": 1000106,
@@ -104,7 +124,8 @@
    "sha": "fe238ff70a77d5416cfc1249b380c565035ce868",
    "title": "SceneKit: arguments of shader modifiers, and a log line for what isn't drawn",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n- An app that set an argument of a shader modifier with `SCNMaterial.setValue(_:forKey:)` crashed. Materials now keep any value under any name, know their own properties by name, and take paths such as `diffuse.contents`. Copies of a material keep its shader modifiers.\n- What SceneKit accepts without drawing it is said once in the log: shader modifiers, a camera's depth of field, bloom, vignetting, saturation, contrast, color fringes, motion blur and ambient occlusion, and debug options.\n\nChecked with a new test, and SceneKit's own 287 checks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798679013.0071843
+   "since": 1798679013.0071843,
+   "hurry": false
   },
   {
    "pr": 1000107,
@@ -112,7 +133,8 @@
    "sha": "395e408e7df8967b049733b695e58fd2fa2c2203",
    "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, sound packets, and true constants",
    "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that still need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.\n- Vision and `CIDetector` find faces with their eyes, nose and mouth, with libfacedetection (BSD, half a megabyte of source in `frameworks/Sources/CoreImage/faces/`).\n- HomeExtensions, every Core Data error code, more `AVError` codes, keys of metadata items, channel layouts of sound descriptions, `Scanner`'s older character methods. MediaPlayer brings AVFoundation along, as on iOS.\n- `frameworks/COVERAGE.md` counts 262 frameworks now.\n- The compiler for Objective-C gets the C modules that notifications with places need.\n\n**Sound that arrives in pieces**\n- `AudioFileStream` takes MP3, AAC (ADTS), WAVE, AIFF and CAF apart as they arrive. `AudioConverter` and audio queues play MP3, AAC, AC-3 and Apple Lossless when ffmpeg's libraries are installed.\n- `AVSampleBufferAudioRenderer` and `AVSampleBufferRenderSynchronizer` play, with one clock for sound and pictures.\n\n**Contacts**: groups can be made, renamed, filled, nested and deleted.\n\n**Also in this change**\n- **`tapsim logs` names the setting** when a simulated service gives nothing for want of one: `SIM_APPLE_ID` for Sign in with Apple, and the same for passwords and passkeys, Game Center, Bluetooth, iCloud, weather, the language model, speech, NFC, location, the camera, VPN, sound classification and missing StoreKit products.\n- **Sound**: packets of AAC, ALAC, Opus and FLAC, `AVAudioConverter` with compressed buffers, and the sound thread's quick players.\n- **Core Media**: real buffer queues, attachments and format extensions.\n- **Speech**: `DictationTranscriber`, `SpeechDetector` and the results of modules.\n- **HealthKit**: attachments and queries with several descriptors.\n- **SwiftData**: undo and redo. A context with an `undoManager` registers every change, insertion and deletion.",
-   "since": 1798679040.1745563
+   "since": 1798679040.1745563,
+   "hurry": false
   },
   {
    "pr": 1000108,
@@ -120,7 +142,8 @@
    "sha": "062910c4d5e58697a5a9d6bedb6de372814447fc",
    "title": "Methods made of blocks, nil in predicates, and observed objects that go away",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nThree repairs in the Objective-C libraries, for the next compiler release. Wikipedia's feed needs them.\n\n- libobjc2: `imp_implementationWithBlock` adds a page when all pages are full. After a few hundred methods it used to return a wrong address.\n- GNUstep Base: `predicateWithFormat:` accepts nil as an argument.\n- GNUstep Base: an object may go away while it is observed, as on iOS since version 11. It used to raise an exception.\n\nTests: `compiler/tests/mixed/Legacy.m` and `compiler/tests/interop_memory.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798679105.823688
+   "since": 1798679105.823688,
+   "hurry": false
   },
   {
    "pr": 1000109,
@@ -128,15 +151,8 @@
    "sha": "de63cfd7925349322c6eb3954425419579560305",
    "title": "Named pictures, covered elements, undo, menus for chosen rows and the share sheet",
    "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.",
-   "since": 1798679307.4004493
-  },
-  {
-   "pr": 1000110,
-   "branch": "uikit/window-scene",
-   "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
-   "title": "Take a window off the screen when it loses its scene",
-   "body": "A window whose `windowScene` is set to nil now leaves the screen, as on iOS. Before, it stayed in front, unseen, and took every touch, for example after a paywall library closed its page.\n\nWhen the key window goes away, the window that was key before it is key again, or else the one in front, and the keyboard follows.\n\nTested in `uikit/tests/main.m`.",
-   "since": 1798679381.6193712
+   "since": 1798679307.4004493,
+   "hurry": false
   }
  ],
  "refused": {
