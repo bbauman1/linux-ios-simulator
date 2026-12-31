@@ -108,7 +108,10 @@ public struct TapGesture: Gesture {
     public typealias Value = Void
     public var count: Int
     nonisolated public init(count: Int = 1) { self.count = count }
+    /// False for a gesture that waits for pencils or pointers only.
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Void>) {
+        guard hearsFingers else { return }
         target.interaction.tapCount = count
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
@@ -120,7 +123,9 @@ public struct SpatialTapGesture: Gesture {
     public var count: Int, coordinateSpace: CoordinateSpace
     nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
     nonisolated public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) { self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace) }
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        guard hearsFingers else { return }
         let space = coordinateSpace
         target.interaction.tapCount = count
         target.interaction.onTap = { [weak interaction = target.interaction] in
@@ -135,7 +140,9 @@ public struct LongPressGesture: Gesture {
     public typealias Value = Bool
     public var minimumDuration: Double, maximumDistance: CGFloat
     nonisolated public init(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10) { (self.minimumDuration, self.maximumDistance) = (minimumDuration, maximumDistance) }
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Bool>) {
+        guard hearsFingers else { return }
         target.interaction.longPressDuration = minimumDuration
         target.interaction.onPress = { if $0 { actions.changed(true) } else { actions.finished() } }
         target.interaction.onLongPress = { actions.ended(true) }
@@ -153,7 +160,9 @@ public struct DragGesture: Gesture {
     public var minimumDistance: CGFloat, coordinateSpace: CoordinateSpace
     nonisolated public init(minimumDistance: CGFloat = 10, coordinateSpace: CoordinateSpace = .local) { (self.minimumDistance, self.coordinateSpace) = (minimumDistance, coordinateSpace) }
     nonisolated public init(minimumDistance: CGFloat = 10, coordinateSpace: some CoordinateSpaceProtocol) { self.init(minimumDistance: minimumDistance, coordinateSpace: coordinateSpace.coordinateSpace) }
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        guard hearsFingers else { return }
         // Weak, since the interaction holds the handler.
         weak var interaction = target.interaction
         func value(_ drag: DragPoint, _ origin: CGPoint) -> Value {

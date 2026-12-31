@@ -18,9 +18,11 @@ do {
   let list = CFArrayCreateMutable(nil, 0, &kCFTypeArrayCallBacks)!
   let words = ["pear", "apple", "fig"].map { $0 as NSString }; for word in words { CFArrayAppendValue(list, p(word)) }
   CFArraySortValues(list, CFRange(location: 0, length: 3), { a, b, _ in CFStringCompare(Unmanaged<NSString>.fromOpaque(a!).takeUnretainedValue(), Unmanaged<NSString>.fromOpaque(b!).takeUnretainedValue(), []).rawValue }, nil)
-  check(list as? [String] == ["apple", "fig", "pear"], "sorted"); check(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), p("fig" as NSString)) == 1, "index")
+  let fig = "fig" as NSString, pear = "pear" as NSString  // kept to the end, for their addresses
+  defer { withExtendedLifetime((fig, pear)) {} }
+  check(list as? [String] == ["apple", "fig", "pear"], "sorted"); check(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), p(fig)) == 1, "index")
   var new: [UnsafeRawPointer?] = [p(words[0])]; CFArrayReplaceValues(list, CFRangeMake(0, 2), &new, 1); check(list as? [String] == ["pear", "pear"], "replaced")
-  check(CFArrayContainsValue(list, CFRangeMake(0, 2), p("pear" as NSString)) && CFArrayGetCountOfValue(list, CFRangeMake(0, 2), p("pear" as NSString)) == 2, "contains")
+  check(CFArrayContainsValue(list, CFRangeMake(0, 2), p(pear)) && CFArrayGetCountOfValue(list, CFRangeMake(0, 2), p(pear)) == 2, "contains")
 }
 do {
   let data = CFDataCreateMutable(nil, 0)!, bytes: [UInt8] = [1, 2, 3, 4]; CFDataAppendBytes(data, bytes, 4); CFDataReplaceBytes(data, CFRangeMake(1, 2), [9], 1)
@@ -84,3 +86,25 @@ do { // Blocks, stopping and text in other scripts
   check("a".applyingTransform(StringTransform("No-Such"), reverse: false) == nil, "unknown transform")
 }
 exit(failed == 0 ? 0 : 1)
+do {
+  func bytes(_ e: UInt, _ external: Bool, _ size: Int) -> [UInt8] { var room = [UInt8](repeating: 0, count: size), used = 0; _ = CFStringGetBytes("ab" as NSString, CFRangeMake(0, 2), CFStringConvertNSStringEncodingToEncoding(e), 0, external, &room, size, &used); return Array(room[..<used]) }
+  check(bytes(10, false, 4) == [97, 0, 98, 0] && bytes(10, true, 6) == [255, 254, 97, 0, 98, 0], "UTF-16 has one mark at most: \(bytes(10, false, 4))")
+  let stream = CFReadStreamCreateWithBytesNoCopy(nil, Array("abcd".utf8), 4, nil)!; CFReadStreamOpen(stream); var n = 0, rest = [UInt8](repeating: 0, count: 4)
+  let first = CFReadStreamGetBuffer(stream, 2, &n); check(n == 2 && first?[0] == 97 && CFReadStreamRead(stream, &rest, 4) == 2 && rest[0] == 99, "a stream's buffer counts as read")
+  let loop = CFRunLoopGetCurrent()!; CFRunLoopStop(loop)
+  var fired = 0; let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), 0.005, 0, 0) { _ in fired += 1 }
+  CFRunLoopAddTimer(loop, timer, .commonModes); check(CFRunLoopRunInMode(.defaultMode, 0.03, false) == .timedOut && fired > 1, "stopping a loop that doesn't run does nothing")
+  let own = CFRunLoopMode("Own" as NSString); CFRunLoopAddCommonMode(loop, own); fired = 0
+  check(CFRunLoopContainsTimer(loop, timer, own) && CFRunLoopRunInMode(own, 0.03, false) == .timedOut && fired > 1, "a new common mode gets the timers"); CFRunLoopTimerInvalidate(timer)
+  var told = 0; let watch = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.entry.rawValue, true, 0) { _, _ in told += 1 }
+  CFRunLoopAddObserver(loop, watch, .defaultMode); CFRunLoopAddObserver(loop, watch, .commonModes); CFRunLoopRunInMode(.defaultMode, 0.01, false); check(told == 1, "an observer in two modes is told once: \(told)"); CFRunLoopObserverInvalidate(watch)
+}
+do {
+  var wrong = 0
+  for _ in 0..<60 {
+    let parent = Progress(totalUnitCount: 64), children = (0..<64).map { _ in Progress(totalUnitCount: 1) }; for one in children { parent.addChild(one, withPendingUnitCount: 1) }
+    DispatchQueue.concurrentPerform(iterations: 64) { children[$0].completedUnitCount = 1 }
+    if parent.completedUnitCount != 64 || !parent.isFinished || parent.fractionCompleted != 1 { wrong += 1 }
+  }
+  check(wrong == 0, "progress of children that finish at once: \(wrong)")
+}
