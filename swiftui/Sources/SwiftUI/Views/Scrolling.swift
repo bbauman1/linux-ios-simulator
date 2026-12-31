@@ -487,6 +487,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isFirstOfThree) private var isFirstOfThree
     @Environment(\.isOnPanel) private var isInInspector
     @Environment(\.sheetFloat) private var sheetFloat
+    @Environment(\.scrollMargins) private var margins
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hasWindowButtons) private var hasWindowButtons
@@ -524,7 +525,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
-        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
+        // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
+        let outer = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
+        ScrollContainer(margins: outer, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
@@ -564,7 +567,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                 }
             }
             .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
-            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? (margins.leading > 0 ? margins.leading : side) : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? (margins.trailing > 0 ? margins.trailing : side) : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(outer)
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
