@@ -279,43 +279,26 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Input
 
-    private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
-    /// The fingers on the view, first ones first. Two of them pinch and turn; from then on until all are up, none of them taps or drags.
-    private var fingers: [UITouch] = [], pinch: (center: CGPoint, distance: Double, angle: Double)?, hasPinched = false
-    private func spread() -> (center: CGPoint, distance: Double, angle: Double) {
-        let a = fingers[0].location(in: self), b = fingers[1].location(in: self)
-        return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), max(hypot(b.x - a.x, b.y - a.y), 1), atan2(b.y - a.y, b.x - a.x))
-    }
+    /// The fingers on the view, and the numbers that the host knows them by.
+    private var fingers: [(touch: UITouch, id: Int)] = [], lastFinger = 0
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        fingers += touches.filter { !fingers.contains($0) }
-        if fingers.count == 2 {
-            let s = spread()
-            pinch = s; hasPinched = true
-            host.pinchBegan(at: s.center, time: now())
-        } else if fingers.count == 1 {
-            hasPinched = false
-            host.touchBegan(at: point(touches), time: now())
+        for touch in touches where !fingers.contains(where: { $0.touch === touch }) {
+            lastFinger += 1
+            fingers.append((touch, lastFinger))
+            host.fingerBegan(lastFinger, at: touch.location(in: self), time: now())
         }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let pinch {
-            guard touches.contains(fingers[0]) || touches.contains(fingers[1]) else { return }
-            let s = spread()
-            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))),
-                              moved: CGSize(width: s.center.x - pinch.center.x, height: s.center.y - pinch.center.y), time: now())
-        } else if !hasPinched { host.touchMoved(at: point(touches), time: now()) }
+        for finger in fingers where touches.contains(finger.touch) { host.fingerMoved(finger.id, to: finger.touch.location(in: self), time: now()) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let wasPinching = lift(touches)
-        if wasPinching { host.pinchEnded(time: now()) } else if !hasPinched { host.touchEnded(at: point(touches), time: now()) }
+        lift(touches) { host.fingerEnded($0.id, at: $0.touch.location(in: self), time: now()) }
         followFocus()
     }
-    /// Whether that ended a pinch.
-    private func lift(_ touches: Set<UITouch>) -> Bool {
-        let ends = pinch != nil && fingers.prefix(2).contains(where: touches.contains)
-        fingers.removeAll(where: touches.contains)
-        if ends { pinch = nil }
-        return ends
+    private func lift(_ touches: Set<UITouch>, _ end: ((touch: UITouch, id: Int)) -> Void) {
+        let lifted = fingers.filter { touches.contains($0.touch) }
+        fingers.removeAll { touches.contains($0.touch) }
+        lifted.forEach(end)
     }
     /// The keyboard is up while a SwiftUI text field has the focus, and only then.
     private func followFocus() {
@@ -339,7 +322,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
         setNeedsLayout()
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if lift(touches) { host.pinchEnded(time: now()) } else { host.touchCancelled() } }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }

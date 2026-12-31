@@ -111,6 +111,7 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    let fingers = Fingers()
     var pinch: PinchTracker?
     /// Views that appear once the host is in a window.
     private var outOfWindow: [any DrawnNode] = []
