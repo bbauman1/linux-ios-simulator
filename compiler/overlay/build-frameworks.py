@@ -49,7 +49,9 @@ def pdf(): return cmap('CPDF')   # build-uikit.sh makes the library.
 def simd():
     os.makedirs(tmp + '/simd-float', exist_ok=True); s = open(f'{fw}/Sources/simd/Double.swift').read()
     for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
-    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd'); return ['-import-underlying-module', tmp + '/simd-float/Float.swift']
+    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd')
+    with open(tmp + '/simd-float/Make.swift', 'w') as made: subprocess.run(['python3', '-I', f'{fw}/scripts/simd-make.py'], stdout=made, check=True)
+    return ['-import-underlying-module', tmp + '/simd-float/Float.swift', tmp + '/simd-float/Make.swift']
 def coreimage():
     d = f'{fw}/Sources/CoreImage/faces'   # Core Image opens this library when an app looks for faces.
     subprocess.run(['clang++', '-std=c++17', '-O3', '-fPIC', '-shared', '-fvisibility=hidden', '-w', '-I', d, f'{d}/faces.cpp', *glob.glob(d + '/libfacedetection/*.cpp'), '-o', f'{out}/lib/libTapsimFaces.so'], check=True)
