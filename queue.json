@@ -85,6 +85,14 @@
    "title": "iPad: tab sidebar, older split views, and a More tab for SwiftUI",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTabs and older split views on the iPad, from what open source apps use, compared with Apple's iOS 18.0 and 27.2 simulators.\n\n**Tabs**\n- The sidebar of tabs, in SwiftUI and UIKit: sections with and without a title, sections that start closed, tabs only for the sidebar, pinned tabs, header, footer, bottom bar and actions. UIKit also has its delegate, layout and own items.\n- Tabs that don't fit at the top are on pages with an arrow at each end, as on Apple's.\n- SwiftUI apps with more than five tabs have a \"More\" tab with a list of the others, also on iPhone. Before, all of them were squeezed into the bar. Pinned tabs and search keep their places.\n\n**Older `NavigationView`**\n- On iOS 27 the list is open from the start, with the look and button that Apple's has, and shows which link is open. On iOS 18 upright, the list closes after a choice.\n\n**Also**\n- A `Canvas` no longer draws outside of its bounds.\n- Alerts stay centered when the window changes its size.\n- New test pages, and 59 pictures of Apple's.\n\nThe order of the tabs and the bars of pages from the More list still differ from Apple's in places. That comes next, with Apple's pictures.\n\n**Checked:** 511 SwiftUI tests, 2,537 UIKit checks, and iPad windows on both looks. The iPad pages are nearly all within 1.5% of Apple's pictures; the exceptions are a list that stops at another row, wide text margins (2.7%), and a title that Apple's simulator enlarged when it was tapped (3.6%). UIKit's iPhone screens are unchanged or slightly closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
    "since": 1798677528.3268223
+  },
+  {
+   "pr": 1000095,
+   "branch": "apps/icons",
+   "sha": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
+   "title": "More icons for symbols that open source apps use",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nAbout 60 open source apps use 1,019 symbol names. 102 of them showed as question marks here. Now only company marks and names that Apple doesn't have either are left.\n\n- 153 icons (outlined, solid and with badges), drawn for this project or put together from Phosphor's (MIT). Nothing was copied or traced from Apple's artwork.\n- Sizes and color layers of all but the newest 15 were measured on iOS 18.0 and 27.2, as numbers only.\n- Checked by eye on a sheet, in one color and in palette colors. The symbols test passes.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798678066.7438653
   }
  ],
  "refused": {
@@ -98,8 +106,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678016.2053745,
-  "beat": 1798678016.2053745
+  "since": 1798678068.3719327,
+  "beat": 1798678068.3719327
  },
  "limit": 8,
  "runs": [
@@ -388,7 +396,7 @@
   1000089,
   1000090
  ],
- "last": 1000094,
+ "last": 1000095,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
