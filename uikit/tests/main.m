@@ -5724,6 +5724,41 @@ static void TestDelayedAfterRunning(void) {
   w.hidden = YES;
   [before makeKeyWindow];
 }
+// Pushes and pops move as in Apple's recording, test-apps/03-contacts-swiftui/reference/iphone16-ios18.0/push-light.mp4.
+static void TestPushMotion(const char *pictures) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UITableViewController *list = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
+  UIViewController *page = [UIViewController new];
+  list.title = @"Contacts"; page.title = @"Ada Abbott";
+  list.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Hide Cities" style:UIBarButtonItemStylePlain target:nil action:nil];
+  list.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  list.navigationItem.hidesSearchBarWhenScrolling = NO;
+  page.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+  page.view.backgroundColor = UIColor.systemBackgroundColor;
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:list];
+  nav.navigationBar.prefersLargeTitles = YES;
+  w.rootViewController = nav;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGFloat wide = w.bounds.size.width, speed = SIMSystemVersion() < 26 ? 18 : 22;
+  for (int pop = 0; pop < 2; pop++) {
+    if (pop) [nav popViewControllerAnimated:YES]; else [nav pushViewController:page animated:YES];
+    SIMHostAdvance(0);
+    for (int i = 1; i <= 6; i++) {
+      SIMHostAdvance(0.05);
+      if (pictures) SIMHostWritePNG([NSString stringWithFormat:@"%s/push-%d-%d.png", pictures, pop, i]);
+      double t = speed * (0.05 * i + 1 / 60.0), left = (1 + t) * exp(-t);
+      double x = [page.view.superview.layer.presentationLayer affineTransform].tx;
+      NEAR(x / wide, pop ? 1 - left : left, 0.08);
+    }
+    SIMHostAdvance(0.5);
+    if (pictures) SIMHostWritePNG([NSString stringWithFormat:@"%s/push-%d-7.png", pictures, pop]);
+    CHECK(nav.topViewController == (pop ? list : page));
+  }
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 // Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
 static void TestPresentationMotion(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11374,7 +11409,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
