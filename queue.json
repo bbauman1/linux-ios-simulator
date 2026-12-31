@@ -115,7 +115,9 @@
    "title": "Free removed views, place status items, and fix faults that reviews found",
    "body": "SwiftUI and Swift Charts: smaller faults that reviews of earlier pull requests found, and places measured on Apple's simulator.\n\n- Views that were removed from the screen are freed. Before, they stayed in memory for as long as the app ran.\n- Status items are in the middle of the bottom bar, the first other item is at the start and the rest at the end, on iOS 18 and 27.\n- On iOS 27, a value that doesn't fit beside its label in a form goes below it.\n- Scrolling charts choose their date labels and number steps by the part that is visible.\n- Items in a toolbar keep their state when another item before them comes or goes.\n- Several scroll views flash their bars at once. Keys are offered to key handlers once, and a view that leaves gives up the keyboard focus.\n- A change that is taken back in the same moment without an animation stops the motion. The push transition leaves towards the opposite edge.\n- Menu styles with own state, slider ticks, color picker order, time texts, file export, document scenes, and names of exported files are corrected too.",
    "since": 1798685679.5799093,
-   "hurry": false
+   "hurry": false,
+   "ok": "f6abfe7f990f015292f9b6f02196f05f64e57e97",
+   "on": "991df756da409cab5d6325f22b9b184def145c98"
   },
   {
    "pr": 1000152,
@@ -156,8 +158,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686318.5704768,
-  "beat": 1798686318.570477
+  "since": 1798686325.309856,
+  "beat": 1798686325.309856
  },
  "limit": 8,
  "runs": [
@@ -194,18 +196,6 @@
    ],
    "since": 1798685665.2463188,
    "beat": 1798686318.5704749
-  },
-  {
-   "by": "df897843",
-   "kind": "check",
-   "prs": [
-    1000151
-   ],
-   "shas": [
-    "f6abfe7f990f015292f9b6f02196f05f64e57e97"
-   ],
-   "since": 1798685685.0349302,
-   "beat": 1798686223.4878588
   },
   {
    "by": "5b4d2874",
