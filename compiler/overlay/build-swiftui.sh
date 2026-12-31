@@ -30,7 +30,7 @@ build SwiftUI "$tmp/SwiftUI" -lUIKit
 
 host=$tmp/host; mkdir "$host"; cp "$root"/uikit-bridge/Sources/SwiftUIHosting/*.swift "$here"/SwiftUI/*.swift "$host/"
 for f in Drawing TextEngine; do
-  sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context: OpaquePointer) {/func draw(_ node: RenderNode, _ context: OpaquePointer) {/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
+  sed 's/^import Sim/@_implementationOnly import Sim/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
 done
 build _SwiftUI_UIKit "$host" -D SIM_OBJC_RUNTIME -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$RENDERING/include/module.modulemap" -Xcc -fmodule-map-file="$SYMBOLS/include/module.modulemap" \
