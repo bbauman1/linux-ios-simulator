@@ -7,7 +7,6 @@ import CoreFoundation
 import FoundationAdditions
 
 extension CMSampleBuffer {
-  public var sampleAttachments: CMSampleBuffer.SampleAttachmentsArray { get { _simKept(self, "sampleAttachments") ?? _missing() } set { _simKeep(self, "sampleAttachments", newValue) } }
   public var contentType: CMSampleBuffer.ContentType { get { _simKept(self, "contentType") ?? .dataBuffer } set { _simKeep(self, "contentType", newValue) } }
 }
 extension CMFormatDescription {

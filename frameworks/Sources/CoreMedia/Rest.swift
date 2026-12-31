@@ -19,7 +19,6 @@ extension CMSampleBuffer {
   public static var typeID: CFTypeID { _missing() }
   public static var dataBecameReady: NSNotification.Name { Notification.Name("dataBecameReady") }
   public static var dataFailed: NSNotification.Name { Notification.Name("dataFailed") }
-  public func setDataReadiness(_ a: CMSampleBuffer.DataReadiness) throws { throw _unavailable() }
   public func trackDataReadiness(_ a: CMSampleBuffer) throws { throw _unavailable() }
   public func setInvalidateHandler(_ a: @escaping (CMSampleBuffer) throws -> Void) throws { throw _unavailable() }
   public func setOutputPresentationTimeStamp(_ a: CMTime) throws { throw _unavailable() }
@@ -29,11 +28,6 @@ extension CMSampleBuffer {
   public func audioStreamPacketDescriptions() throws -> [AudioStreamPacketDescription] { Array(try packets()) }
   @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { try a(try packets()) }
 }
-extension CMSampleBuffer { public enum DataReadiness: Sendable {
-  case notReady
-  case ready
-  case failed(OSStatus)
-} }
 extension CMSampleBuffer { public struct SingleSampleBuffers: @unchecked Sendable {
   init() {}
 } }
@@ -61,29 +55,6 @@ extension CMSampleBuffer { public struct AttachmentKey: @unchecked Sendable {
   public static var transitionID: CMSampleBuffer.AttachmentKey { var it = AttachmentKey(); it._which = "transitionID"; return it }
   public static var trimDurationAtEnd: CMSampleBuffer.AttachmentKey { var it = AttachmentKey(); it._which = "trimDurationAtEnd"; return it }
   public static var trimDurationAtStart: CMSampleBuffer.AttachmentKey { var it = AttachmentKey(); it._which = "trimDurationAtStart"; return it }
-  init() {}
-} }
-extension CMSampleBuffer { public struct SampleAttachmentsArray: @unchecked Sendable {
-  init() {}
-} }
-extension CMSampleBuffer { public struct PerSampleAttachmentsDictionary: @unchecked Sendable {
-  init() {}
-} }
-extension CMSampleBuffer.PerSampleAttachmentsDictionary { public struct Key: @unchecked Sendable {
-  private var _which = ""
-  public static var audioIndependentSampleDecoderRefreshCount: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "audioIndependentSampleDecoderRefreshCount"; return it }
-  public static var dependsOnOthers: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "dependsOnOthers"; return it }
-  public static var displayImmediately: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "displayImmediately"; return it }
-  public static var doNotDisplay: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "doNotDisplay"; return it }
-  public static var earlierDisplayTimesAllowed: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "earlierDisplayTimesAllowed"; return it }
-  public static var hasRedundantCoding: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "hasRedundantCoding"; return it }
-  public static var hevcStepwiseTemporalSubLayerAccess: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "hevcStepwiseTemporalSubLayerAccess"; return it }
-  public static var hevcSyncSampleNALUnitType: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "hevcSyncSampleNALUnitType"; return it }
-  public static var hevcTemporalLevelInfo: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "hevcTemporalLevelInfo"; return it }
-  public static var hevcTemporalSubLayerAccess: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "hevcTemporalSubLayerAccess"; return it }
-  public static var isDependedOnByOthers: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "isDependedOnByOthers"; return it }
-  public static var notSync: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "notSync"; return it }
-  public static var partialSync: CMSampleBuffer.PerSampleAttachmentsDictionary.Key { var it = Key(); it._which = "partialSync"; return it }
   init() {}
 } }
 extension CMSampleBuffer { public struct Error: Swift.Error, @unchecked Sendable {
@@ -309,19 +280,13 @@ extension CMFormatDescription { public struct EqualityMask: @unchecked Sendable 
   public static var streamBasicDescription: CMFormatDescription.EqualityMask { var it = EqualityMask(); it._which = "streamBasicDescription"; return it }
   init() {}
 } }
-extension CMFormatDescription { public struct Extensions: @unchecked Sendable {
-  public init() {  }
-  public init(base: [CFString : CFPropertyList]? = nil) {  }
-} }
-extension CMFormatDescription.Extensions { public struct Key: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: CFString
-  public static let formatName = Self(rawValue: "FormatName" as! CFString)
-  public init(rawValue: CFString) { self.rawValue = rawValue }
-} }
+extension CMFormatDescription.Extensions.Key {
+  public static let formatName = Self(rawValue: kCMFormatDescriptionExtension_FormatName)
+}
 extension CMFormatDescription.Extensions { public struct Value: @unchecked Sendable {
-  private var _propertyListRepresentation: CFPropertyList?; public var propertyListRepresentation: CFPropertyList { get { _propertyListRepresentation ?? _missing() } set { _propertyListRepresentation = newValue } }
-  public init(_ a: CFPropertyList) {  }
-  init() {}
+  public var propertyListRepresentation: CFPropertyList
+  public init(_ a: CFPropertyList) { propertyListRepresentation = a }
+  init() { propertyListRepresentation = NSNull() }
   public static func alphaChannelMode(_ a: CMFormatDescription.Extensions.Value.AlphaChannelMode) -> CMFormatDescription.Extensions.Value { _idle(); return CMFormatDescription.Extensions.Value() }
   public static func chromaLocation(_ a: CMFormatDescription.Extensions.Value.ChromaLocation) -> CMFormatDescription.Extensions.Value { _idle(); return CMFormatDescription.Extensions.Value() }
   public static func cleanAperture(width: (numerator: Int, denominator: Int), height: (numerator: Int, denominator: Int), horizontalOffet: (numerator: Int, denominator: Int), verticalOffset: (numerator: Int, denominator: Int)) -> CMFormatDescription.Extensions.Value { _idle(); return CMFormatDescription.Extensions.Value() }
@@ -808,88 +773,6 @@ public enum CMPackingType: UInt64, Sendable {
   case sideBySide = 1936286821
   case overUnder = 1870030194
 }
-open class CMSimpleQueue: NSObject, @unchecked Sendable {
-  open var head: UnsafeRawPointer? = nil
-  open var capacity: Int = 0
-  open var count: Int = 0
-  open var fullness: Float = 0
-  public static var typeID: CFTypeID { _missing() }
-  public convenience init(referencing: CMSimpleQueue) { self.init() }
-  open func enqueue(_ a: UnsafeRawPointer) throws { throw _unavailable() }
-  open func dequeue() -> UnsafeRawPointer? { _idle(); return nil }
-  open func reset() throws { throw _unavailable() }
-}
-extension CMSimpleQueue { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var queueIsFull: NSError { _missing() }
-  public static var parameterOutOfRange: NSError { _missing() }
-  public static var requiredParameterMissing: NSError { _missing() }
-  init() {}
-} }
-public struct CMBufferCallbacks: @unchecked Sendable {
-  public var dataBecameReadyNotification: Unmanaged<CFString>? = nil
-  public var refcon: UnsafeMutableRawPointer? = nil
-  public var version: UInt32 = 0
-  init() {}
-}
-open class CMBufferQueue: NSObject, @unchecked Sendable {
-  open var duration: CMTime = .invalid
-  open var totalSize: Int = 0
-  open var firstDecodeTimeStamp: CMTime = .invalid
-  open var firstPresentationTimeStamp: CMTime = .invalid
-  open var endPresentationTimeStamp: CMTime = .invalid
-  open var minDecodeTimeStamp: CMTime = .invalid
-  open var minPresentationTimeStamp: CMTime = .invalid
-  open var maxPresentationTimeStamp: CMTime = .invalid
-  open var isEmpty: Bool = false
-  open var containsEndOfData: Bool = false
-  open var isAtEndOfData: Bool = false
-  private var _buffers: CMBufferQueue.Buffers?; open var buffers: CMBufferQueue.Buffers { get { if let it = _buffers { return it }; let it: CMBufferQueue.Buffers = CMBufferQueue.Buffers(); _buffers = it; return it } set { _buffers = newValue } }
-  public static var typeID: CFTypeID { _missing() }
-  public convenience init(referencing: CMBufferQueue) { self.init() }
-  open func markEndOfData() throws { throw _unavailable() }
-  open func reset() throws { throw _unavailable() }
-}
-extension CMBufferQueue { public enum TriggerCondition: Sendable {
-  case whenDataBecomesReady
-  case whenDurationBecomesGreaterThan(CMTime)
-  case whenDurationBecomesGreaterThanOrEqualTo(CMTime)
-  case whenDurationBecomesLessThan(CMTime)
-  case whenDurationBecomesLessThanOrEqualTo(CMTime)
-  case whenEndOfDataReached
-  case whenMaxPresentationTimeStampChanges
-  case whenMinPresentationTimeStampChanges
-  case whenReset
-} }
-extension CMBufferQueue { public struct Buffers: @unchecked Sendable {
-  init() {}
-} }
-extension CMBufferQueue { public struct Handlers: @unchecked Sendable {
-  private var _which = ""
-  public var dataBecameReadyNotification: String? = nil
-  public static var outputPTSSortedSampleBuffers: CMBufferQueue.Handlers { var it = Handlers(); it._which = "outputPTSSortedSampleBuffers"; return it }
-  public static var unsortedSampleBuffers: CMBufferQueue.Handlers { var it = Handlers(); it._which = "unsortedSampleBuffers"; return it }
-  public init(withHandlers: @escaping (inout CMBufferQueue.Handlers.Builder) -> Void) {  }
-  init() {}
-  @discardableResult public func withHandlers(_ a: @escaping (inout CMBufferQueue.Handlers.Builder) -> Void) -> CMBufferQueue.Handlers { _idle(); return CMBufferQueue.Handlers() }
-} }
-extension CMBufferQueue.Handlers { public struct Builder: @unchecked Sendable {
-  public var dataBecameReadyNotification: String? = nil
-  init() {}
-} }
-extension CMBufferQueue { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var badTriggerDuration: NSError { _missing() }
-  public static var cannotModifyQueueFromTriggerCallback: NSError { _missing() }
-  public static var enqueueAfterEndOfData: NSError { _missing() }
-  public static var invalidBuffer: NSError { _missing() }
-  public static var invalidCMBufferCallbacksStruct: NSError { _missing() }
-  public static var invalidTriggerCondition: NSError { _missing() }
-  public static var invalidTriggerToken: NSError { _missing() }
-  public static var queueIsFull: NSError { _missing() }
-  public static var requiredParameterMissing: NSError { _missing() }
-  init() {}
-} }
 open class CMMemoryPool: NSObject, @unchecked Sendable {
 }
 public struct CMCameraIntrinsicMatrix: @unchecked Sendable {
@@ -1450,45 +1333,11 @@ nonisolated(unsafe) public let kCMMetadataBaseDataType_PolylineF32: CFString = "
 nonisolated(unsafe) public let kCMMetadataBaseDataType_JSON: CFString = "kCMMetadataBaseDataType_JSON"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709: CFString = "kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataDirection: CFString = "kCMMetadataDataType_QuickTimeMetadataDirection"
-@discardableResult public func CMSimpleQueueCreate(allocator: CFAllocator? = nil, capacity: Int32, queueOut: UnsafeMutablePointer<CMSimpleQueue?>) -> OSStatus { _idle(); return -4 }
-public func CMSimpleQueueEnqueue(_ a: CMSimpleQueue, element: UnsafeRawPointer) -> OSStatus { _idle(); return -4 }
-public func CMSimpleQueueDequeue(_ a: CMSimpleQueue) -> UnsafeRawPointer? { _idle(); return nil }
-@discardableResult public func CMSimpleQueueReset(_ a: CMSimpleQueue) -> OSStatus { _idle(); return -4 }
-public func CMSimpleQueueGetHead(_ a: CMSimpleQueue) -> UnsafeRawPointer? { _idle(); return nil }
-public func CMSimpleQueueGetCapacity(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
-public func CMSimpleQueueGetCount(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
 public func CMSimpleQueueGetTypeID() -> CFTypeID { _missing("CMSimpleQueueGetTypeID") }
 public let kCMSimpleQueueError_AllocationFailed: OSStatus = -12770
 public let kCMSimpleQueueError_QueueIsFull: OSStatus = -12773
 public let kCMSimpleQueueError_ParameterOutOfRange: OSStatus = -12772
 public let kCMSimpleQueueError_RequiredParameterMissing: OSStatus = -12771
-@discardableResult public func CMBufferQueueMarkEndOfData(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
-public func CMBufferQueueReset(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
-// let kCMBufferQueueTrigger_WhenDurationBecomesLessThan: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenDurationBecomesLessThanOrEqualTo: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenDurationBecomesGreaterThan: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenDurationBecomesGreaterThanOrEqualTo: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenMinPresentationTimeStampChanges: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenMaxPresentationTimeStampChanges: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenDataBecomesReady: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenEndOfDataReached: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenReset: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenBufferCountBecomesLessThan: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenBufferCountBecomesGreaterThan: CMBufferQueueTriggerCondition
-// let kCMBufferQueueTrigger_WhenDurationBecomesGreaterThanOrEqualToAndBufferCountBecomesGreaterThan: CMBufferQueueTriggerCondition
-public func CMBufferQueueGetDuration(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetMinDecodeTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetFirstDecodeTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetMinPresentationTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetFirstPresentationTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetEndPresentationTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetMaxPresentationTimeStamp(_ a: CMBufferQueue) -> CMTime { _idle(); return .invalid }
-public func CMBufferQueueGetCallbacksForSampleBuffersSortedByOutputPTS() -> UnsafePointer<CMBufferCallbacks> { _missing("CMBufferQueueGetCallbacksForSampleBuffersSortedByOutputPTS") }
-public func CMBufferQueueGetCallbacksForUnsortedSampleBuffers() -> UnsafePointer<CMBufferCallbacks> { _missing("CMBufferQueueGetCallbacksForUnsortedSampleBuffers") }
-public func CMBufferQueueIsEmpty(_ a: CMBufferQueue) -> Bool { _idle(); return false }
-public func CMBufferQueueGetTotalSize(_ a: CMBufferQueue) -> Int { _idle(); return 0 }
-public func CMBufferQueueContainsEndOfData(_ a: CMBufferQueue) -> Bool { _idle(); return false }
-public func CMBufferQueueIsAtEndOfData(_ a: CMBufferQueue) -> Bool { _idle(); return false }
 public func CMBufferQueueGetTypeID() -> CFTypeID { _missing("CMBufferQueueGetTypeID") }
 public let kCMBufferQueueError_AllocationFailed: OSStatus = -12760
 public let kCMBufferQueueError_RequiredParameterMissing: OSStatus = -12761
