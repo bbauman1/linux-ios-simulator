@@ -17,7 +17,7 @@ printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$lib/SwiftUI.swiftcro
 cp "$here"/Sources/SwiftUIHosting/*.swift "$host/"
 # SwiftUI's own drawing code, which can also draw into a view
 for f in Drawing TextEngine; do
-  sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context: OpaquePointer) {/func draw(_ node: RenderNode, _ context: OpaquePointer) {/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
+  sed 's/^import Sim/@_implementationOnly import Sim/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
 done
 "$build/simrewrite" --selectors "$build/selectors.json" --module _SwiftUI_UIKit --output "$host/rewritten" "$host"/{Host,Representable}*.swift
 mapfile -t sources < <(find "$host/rewritten" -name '*.swift'; for f in "$host"/*.swift; do [ -f "$host/rewritten$f" ] || echo "$f"; done)
