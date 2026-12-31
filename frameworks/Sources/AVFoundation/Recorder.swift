@@ -57,7 +57,8 @@ open class AVAudioRecorder: NSObject, @unchecked Sendable {
     default: return nil
     }
     if arguments[1] == "aac", let bits = number(settings[AVEncoderBitRateKey]), bits > 0 { arguments += ["-b:a", String(Int(bits))] }
-    return arguments + ["-f", file]
+    // ffmpeg can't write AAC into a CAF file, so EncodedSound packs it.
+    return arguments + ["-f", file == "caf" && arguments[1] == "aac" ? "adts" : file]
   }
 
   open var isRecording: Bool { tape?.isRunning ?? false }
@@ -75,7 +76,8 @@ open class AVAudioRecorder: NSObject, @unchecked Sendable {
   @discardableResult open func record(forDuration duration: TimeInterval) -> Bool { start(0, duration) }
   @discardableResult open func record(atTime time: TimeInterval, forDuration duration: TimeInterval) -> Bool { start(time, duration) }
   private func start(_ time: TimeInterval, _ duration: TimeInterval?) -> Bool {
-    guard prepareToRecord(), let tape else { return false }
+    guard !SoundEvents.onCall, prepareToRecord(), let tape else { return false }
+    SoundEvents.join(self)
     AVCaptureDevice.listens(); tape.run(time > 0 ? max(0, time - deviceCurrentTime) : 0, duration); return true
   }
   open func pause() { tape?.rest() }
@@ -97,25 +99,16 @@ open class AVAudioRecorder: NSObject, @unchecked Sendable {
 
 /// One recording under way. The mixer's thread listens every 10 ms, and a queue hands it to ffmpeg.
 private final class Tape: @unchecked Sendable {
-  private let lock = NSLock(), writes = DispatchQueue(label: "simulator.recorder"), process = Process(), rate: Double, slice: UInt32
-  private var voice: OpaquePointer?, pipe: Int32, frames = 0, wait = 0, most = Int.max, heard: [Float], level: (average: Float, peak: Float) = (0, 0), broken = false
+  private let lock = NSLock(), writes = DispatchQueue(label: "simulator.recorder"), file: EncodedSound, rate: Double, slice: UInt32
+  private var voice: OpaquePointer?, frames = 0, wait = 0, most = Int.max, heard: [Float], level: (average: Float, peak: Float) = (0, 0)
   var isOver: () -> Void = {}
   var isRunning: Bool { lock.withLock { voice != nil } }
   var seconds: TimeInterval { lock.withLock { Double(frames) / rate } }
   var levels: (Float, Float) { lock.withLock { level } }
 
   init?(_ url: URL, _ codec: [String], _ format: AVAudioFormat) {
-    rate = format.sampleRate; slice = UInt32(rate / 100); heard = Array(repeating: 0, count: Int(slice)); pipe = -1
-    guard let tool = Media.tool("ffmpeg"), FileManager.default.createFile(atPath: url.path, contents: nil) else { return nil }
-    // A socket instead of a pipe: writing to one that ffmpeg closed gives an error, not a signal that ends the app.
-    var ends: [Int32] = [0, 0]
-    guard socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue) | Int32(SOCK_CLOEXEC.rawValue), 0, &ends) == 0 else { return nil }
-    defer { close(ends[1]) }
-    process.executableURL = URL(fileURLWithPath: tool)
-    process.arguments = ["-v", "error", "-f", "f32le", "-ar", String(Int(rate)), "-ac", "1", "-i", "pipe:0", "-ac", String(format.channelCount)] + codec + ["-y", "file:" + url.path]
-    process.standardInput = FileHandle(fileDescriptor: ends[1], closeOnDealloc: false); process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.standardError
-    do { try process.run() } catch { close(ends[0]); return nil }
-    pipe = ends[0]
+    guard let new = EncodedSound(url, input: ["-f", "f32le", "-ar", String(Int(format.sampleRate)), "-ac", "1"], output: ["-ac", String(format.channelCount)] + codec) else { return nil }
+    file = new; rate = format.sampleRate; slice = UInt32(rate / 100); heard = Array(repeating: 0, count: Int(slice))
   }
   func run(_ delay: TimeInterval, _ duration: TimeInterval?) {
     let wanted = lock.withLock { () -> Bool in
@@ -137,14 +130,8 @@ private final class Tape: @unchecked Sendable {
       level = (level.average + ((sum / Float(many)).squareRoot() - level.average) * 0.2, max(peak, level.peak * 0.95))
       return heard.withUnsafeBytes { Data($0.prefix(many * 4)) }
     }
-    if let data { writes.async { self.write(data) } }
+    if let data { writes.async { data.withUnsafeBytes { try? self.file.write($0) } } }
     if over { DispatchQueue.main.async { self.isOver() } }
-  }
-  private func write(_ data: Data) {
-    data.withUnsafeBytes { all in
-      var at = 0
-      while at < all.count, !broken { let n = send(pipe, all.baseAddress! + at, all.count - at, Int32(MSG_NOSIGNAL)); if n > 0 { at += n } else if errno != EINTR { broken = true } }
-    }
   }
   func rest() {
     guard let old = lock.withLock({ defer { voice = nil; level = (0, 0) }; return voice }) else { return }
@@ -152,7 +139,6 @@ private final class Tape: @unchecked Sendable {
   }
   /// Waits until the file is complete, and says whether it is.
   @discardableResult func end() -> Bool {
-    rest(); writes.sync { close(pipe); pipe = -1 }; process.finish()
-    return !broken && process.terminationStatus == 0
+    rest(); return writes.sync { file.end() }
   }
 }

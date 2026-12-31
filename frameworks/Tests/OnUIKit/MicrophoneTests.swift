@@ -9,7 +9,6 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     let one = Array(UnsafeBufferPointer(start: all.floatChannelData![0], count: Int(all.frameLength))); return (Ear.Heard(left: one, right: one), file.processingFormat.sampleRate)
   }
   static func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-
   @MainActor static func main() async throws {
     let ear = Ear(), spoken = Ear.file("spoken.wav", 1000, 3, rate: 48000), folder = URL(fileURLWithPath: NSTemporaryDirectory())
     setenv("SIM_MICROPHONE", spoken.path, 1)
@@ -21,7 +20,7 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     same(await AVAudioApplication.requestRecordPermission(), true, "allowed"); same(session.recordPermission, .granted, "kept"); same(AVAudioApplication.shared.recordPermission, .granted, "for both")
 
     // Files in the formats that apps ask for
-    for (name, settings, rate) in [("a.m4a", [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue], 44100.0), ("b.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000.0, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16], 16000), ("c.caf", [:], 44100), ("d.caf", [AVFormatIDKey: kAudioFormatAppleLossless, AVSampleRateKey: 48000.0], 48000)] as [(String, [String: Any], Double)] {
+    for (name, settings, rate) in [("a.m4a", [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue], 44100.0), ("b.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000.0, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16], 16000), ("c.caf", [:], 44100), ("d.caf", [AVFormatIDKey: kAudioFormatAppleLossless, AVSampleRateKey: 48000.0], 48000), ("j.caf", [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100.0, AVNumberOfChannelsKey: 1], 44100)] as [(String, [String: Any], Double)] {
       let url = folder.appendingPathComponent(name), recorder = try AVAudioRecorder(url: url, settings: settings), told = Told(); recorder.delegate = told; recorder.isMeteringEnabled = true
       check(recorder.prepareToRecord() && !recorder.isRecording, "ready"); check(FileManager.default.fileExists(atPath: url.path), "makes the file"); check(recorder.record() && recorder.isRecording, "records"); await wait(0.4)
       near(recorder.currentTime, 0.4, 0.1, "time"); recorder.updateMeters(); near(Double(recorder.averagePower(forChannel: 0)), -9, 1.5, "loudness"); near(Double(recorder.peakPower(forChannel: 0)), -6, 1, "peak")
