@@ -259,7 +259,7 @@ public struct GeometryProxy: Equatable {
 public struct GeometryReader<Content: View>: View, PrimitiveView {
     public typealias Body = Never
     public var content: (GeometryProxy) -> Content
-    public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
+    nonisolated public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
     func makeNode(_ context: NodeContext) -> Node { GeometryNode<Content>(context) }
 }
 /// Builds its content during layout, once the size is known.
