@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 @implementation UIVisualEffect
 - (id)copyWithZone:(NSZone *)z { return self; }
@@ -240,7 +241,12 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp:nil]; return self; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { if ((self = [super initWithFrame:CGRectZero])) [self simSetUp:e]; return self; }
-- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }  // by way of initWithFrame:
+- (instancetype)initWithCoder:(NSCoder *)c {  // by way of initWithFrame:
+  if (!(self = [super initWithCoder:c])) return nil;
+  NSNumber *style = SIMNibCreationValue(c, @"blurEffectStyle");
+  if (style) self.effect = [UIBlurEffect effectWithStyle:style.integerValue];
+  return self;
+}
 - (void)simSetUp:(UIVisualEffect *)e {
   // The effect sits on a view of its own, so that the content is always above it.
   _back = [[UIVisualEffectBackdropView alloc] initWithFrame:self.bounds];

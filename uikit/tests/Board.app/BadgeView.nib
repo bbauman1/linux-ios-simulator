@@ -42,6 +42,23 @@
       "translatesAutoresizingMaskIntoConstraints": false,
       "accessibilityIdentifier": "badge"
      }
+    },
+    {
+     "id": "e",
+     "class": "UIVisualEffectView",
+     "create": {
+      "blurEffectStyle": 5
+     },
+     "properties": {
+      "frame": {
+       "rect": [
+        50,
+        0,
+        70,
+        44
+       ]
+      }
+     }
     }
    ]
   }
