@@ -4,10 +4,29 @@ import Foundation
 @_spi(Host) import SwiftUI
 
 /// Draws the core's render nodes with the rendering engine.
+/// What each piece of glass keeps between frames, by node. These are pictures as large as the glass.
+final class KeptGlass {
+    private var all: [Int: (cache: OpaquePointer, unused: Int)] = [:]
+    /// Those of the views that draw the other parts of the same content. A piece can move from one to another.
+    var others: () -> [KeptGlass] = { [] }
+    func cache(for id: Int) -> OpaquePointer {
+        let cache = all[id]?.cache ?? others().lazy.compactMap { $0.all[id]?.cache }.first.map { OpaquePointer(sr_retain(UnsafeMutableRawPointer($0))) } ?? sr_glass_cache_create()!
+        all[id] = (cache, 0)
+        return cache
+    }
+    /// Call after each drawing. Lets go of what two in a row didn't ask for: after the first, another view can still take it over.
+    func dropUnused() {
+        for (id, entry) in all {
+            if entry.unused < 2 { all[id]!.unused += 1 } else { sr_release(UnsafeMutableRawPointer(entry.cache)); all[id] = nil }
+        }
+    }
+    var count: Int { all.count }
+    deinit { for entry in all.values { sr_release(UnsafeMutableRawPointer(entry.cache)) } }
+}
+
 @MainActor final class Drawing {
     let text: RenderTextEngine, assets: AssetCatalog
-    /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
-    private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
+    private var glass = KeptGlass()
     init(text: RenderTextEngine, assets: AssetCatalog) {
         (self.text, self.assets) = (text, assets)
         OffscreenDrawing.draw = { Self.pixels($0, $1, $2, isOpaque: $3, text, assets) }
@@ -43,7 +62,6 @@ import Foundation
     }
     deinit {
         for known in meshes { sr_release(UnsafeMutableRawPointer(known.image)) }
-        for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
     /// A picture of one frame, drawn the way a running app draws it.
@@ -72,11 +90,13 @@ import Foundation
         over(context)
         sr_context_draw_start(context, done, user)
     }
-    /// Draws one whole frame.
-    func draw(_ root: RenderNode, in context: OpaquePointer) {
+    /// Draws one whole frame, or the whole of a view that keeps its glass itself.
+    func draw(_ root: RenderNode, in context: OpaquePointer, keeping own: KeptGlass? = nil) {
+        let shared = glass
+        if let own { glass = own }
+        defer { glass = shared }
         draw(root, context)
-        for (id, entry) in glass where !entry.isUsed { sr_release(UnsafeMutableRawPointer(entry.cache)); glass[id] = nil }
-        for id in glass.keys { glass[id]?.isUsed = false }
+        glass.dropUnused()
     }
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) { draw(node, context, Spread()) }
@@ -339,9 +359,7 @@ import Foundation
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
         var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)))
         func fill(_ id: Int, _ opacity: Double) {
-            let cache = glass[id]?.cache ?? sr_glass_cache_create()!
-            glass[id] = (cache, true)
-            sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, cache)
+            sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, glass.cache(for: id))
         }
         // A tint fades as a layer of its own, over glass that has faded already. Some plain glass below gives the same mix.
         // Measured on iOS 27.2; in UIKit tinted glass fades as a whole.
@@ -892,6 +910,8 @@ extension SrRect {
 
 /// Reads images straight from an uncompiled asset catalog, picking the closest scale.
 @MainActor final class AssetCatalog {
+    /// Whether the screen is an iPad's, which has pictures and colors of its own. Hosts set it before they load any.
+    static var isOnPad = false
     private let folder: URL?, scale: CGFloat
     private var cache: [String: OpaquePointer?] = [:]
     /// The catalog that `simbuild` compiled into the app, described in contracts/compiled-assets.md.
@@ -919,16 +939,19 @@ extension SrRect {
             do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
         } else { compiled = nil }
     }
-    /// Nil when a trait contradicts the environment, otherwise how many match.
+    /// Nil when a trait contradicts the environment, otherwise how many match. What is only for the other kind of device ranks last,
+    /// so that an app without a picture for this one still shows something.
     private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
         var matches = 0
         for (name, value) in traits ?? [:] {
             switch name {
             case "luminosity": guard value.text == (isDark ? "dark" : "light") else { return nil }
-            case "idiom": guard value.text == "iphone" || value.text == "universal" else { return nil }
+            case "idiom":
+                guard ["iphone", "ipad", "universal"].contains(value.text) else { return nil }
+                if value.text == (Self.isOnPad ? "iphone" : "ipad") { matches -= 100 }
             case "highContrast": return nil
             case "gamut": guard value.text != "display-P3" else { continue }
-            case "widthClass": guard value.text == "compact" else { return nil }
+            case "widthClass": guard value.text == (Self.isOnPad ? "regular" : "compact") else { return nil }
             case "heightClass": guard value.text == "regular" else { return nil }
             default: continue
             }

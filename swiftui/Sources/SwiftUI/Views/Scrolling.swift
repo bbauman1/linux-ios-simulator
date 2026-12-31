@@ -257,7 +257,7 @@ final class ScrollItem: UnaryItem {
             let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
             let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }
             if veiledTop != nil || veiledBottom != nil {
-                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env), id: id)
+                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env, isGrouped: env.isGroupedPage), id: id)
             }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
@@ -562,6 +562,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
+        .environment(\.isGroupedPage, !isPlain && !isSidebar)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)

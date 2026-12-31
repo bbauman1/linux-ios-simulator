@@ -100,6 +100,7 @@ private func isRightToLeft() -> Bool {
             (size, insets) = (CGSize(width: 402, height: 874), EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         }
         text = RenderTextEngine(scale: scale)
+        AssetCatalog.isOnPad = device.hasPrefix("ipad")
         assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale, isDark: isDark)
         SwiftUI.Color.lookUp = { [assets] name, isDark in MainActor.assumeIsolated { assets.color(name, isDark: isDark) } }
         drawing = Drawing(text: text, assets: assets)

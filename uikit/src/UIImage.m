@@ -37,19 +37,23 @@ NSDictionary *SIMAssets(NSBundle *b) {
   return cache[key] = found;
 }
 NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
-  NSDictionary *env = @{@"idiom" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
-                        @"widthClass" : @"compact", @"heightClass" : @"regular"};
+  BOOL pad = SIMOnPad();
+  NSDictionary *env = @{@"idiom" : pad ? @"ipad" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
+                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular"};
   NSDictionary *best = nil;
-  NSUInteger bestTraits = 0;
+  NSInteger bestTraits = 0;
   double bestCost = 0;
   for (NSDictionary *v in variants) {
     NSDictionary *traits = v[@"traits"];
     BOOL fits = YES;
-    for (NSString *k in traits) if (![env[k] isEqual:traits[k]]) fits = NO;
+    // What is only for the other kind of device comes last, so that an app without a picture for this one still shows something.
+    BOOL other = [traits[@"idiom"] isEqual:pad ? @"iphone" : @"ipad"];
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"])) fits = NO;
     if (!fits) continue;
+    NSInteger count = (NSInteger)traits.count - (other ? 100 : 0);
     double s = [v[@"scale"] doubleValue] ?: 1;
     double cost = s >= scale ? s - scale : 100 + scale - s;  // nearest from above, else the largest
-    if (!best || traits.count > bestTraits || (traits.count == bestTraits && cost < bestCost)) { best = v; bestTraits = traits.count; bestCost = cost; }
+    if (!best || count > bestTraits || (count == bestTraits && cost < bestCost)) { best = v; bestTraits = count; bestCost = cost; }
   }
   return best;
 }
@@ -535,7 +539,8 @@ extern id objc_retainAutorelease(id);
   BOOL state = m != kCGBlendModeNormal || a != 1;
   if (state) { CGContextSaveGState(ref); CGContextSetBlendMode(ref, m); CGContextSetAlpha(ref, a); }
   UIEdgeInsets i = _capInsets;
-  if (_tint) sr_context_draw_image_tinted(c, _i, SIMRect(r), SIMColor(_tint.CGColor));
+  // iOS draws a template in the color that shapes are filled with at that moment. A symbol that wasn't made a template stays black.
+  if (_tint || _renderingMode == UIImageRenderingModeAlwaysTemplate) sr_context_draw_image_tinted(c, _i, SIMRect(r), _tint ? SIMColor(_tint.CGColor) : sr_context_fill_color(c));
   else if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero) && !_simResizable) sr_context_draw_image(c, _i, SIMRect(r));
   else if (_resizingMode == UIImageResizingModeTile) sr_context_draw_image_nine_tiled(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));
   else sr_context_draw_image_nine(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));

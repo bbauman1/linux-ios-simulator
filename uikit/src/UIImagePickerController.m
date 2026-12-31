@@ -14,6 +14,8 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
     _picture.contentMode = UIViewContentModeScaleAspectFill;
     _picture.clipsToBounds = YES;
     [self.contentView addSubview:_picture];
+    self.isAccessibilityElement = YES;
+    self.accessibilityTraits = UIAccessibilityTraitImage | UIAccessibilityTraitButton;
   }
   return self;
 }
@@ -55,6 +57,7 @@ extern NSString *SIMPhotosFolder(void);
 - (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
   SIMPhotoCell *c = [v dequeueReusableCellWithReuseIdentifier:@"photo" forIndexPath:p];
   c.picture.image = [UIImage imageWithContentsOfFile:_files[p.item]];
+  c.accessibilityLabel = [@"Photo, " stringByAppendingString:[_files[p.item] lastPathComponent]];  // as in PHPickerViewController
   return c;
 }
 - (void)collectionView:(UICollectionView *)v didSelectItemAtIndexPath:(NSIndexPath *)p { if (_picked) _picked(_files[p.item]); }

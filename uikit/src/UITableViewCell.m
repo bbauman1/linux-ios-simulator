@@ -45,13 +45,13 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 @end
 @implementation _UITableViewCellAccessory
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 @end
 static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SIMFirstText(c.contentView); return t.length ? [NSString stringWithFormat:@"%@ %@", does, t] : does; }
 @interface UITableViewCellEditControl : UIControl
 @end
 @implementation UITableViewCellEditControl
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSString *)accessibilityLabel {
   UITableViewCell *c = (id)self.superview;
@@ -66,7 +66,7 @@ static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SI
 @implementation UITableViewCellReorderControl
 - (NSString *)accessibilityLabel { return SIMNamed(@"Reorder", (id)self.superview); }
 - (CGRect)simAccessibilityRect { return CGRectMake(7.5, 0, 27, self.bounds.size.height); }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
@@ -537,7 +537,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
-- (BOOL)isAccessibilityElement { return self.accessibilityLabel != nil; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, self.accessibilityLabel != nil); }
 - (NSString *)accessibilityLabel {
   id c = _content.configuration;
   return super.accessibilityLabel ?: [c isKindOfClass:[UIListContentConfiguration class]] ? ((UIListContentConfiguration *)c).text : _label.text;

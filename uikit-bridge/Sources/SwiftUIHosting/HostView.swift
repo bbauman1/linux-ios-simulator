@@ -27,6 +27,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     static var drawings: [Bool: Drawing] = [:]
     static func drawing(isDark: Bool) -> Drawing {
         if let d = drawings[isDark] { return d }
+        AssetCatalog.isOnPad = UIDevice.current.userInterfaceIdiom == .pad
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
         _ = NamedColors.install
@@ -43,6 +44,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     let probe = SizeProbe()
     private let animator = Animator(), reference = HostReference()
     private var shown: RenderNode?
+    private(set) lazy var glass: KeptGlass = {
+        let kept = KeptGlass()
+        kept.others = { [weak self] in self.map { [$0.glass] + $0.layerViews.map(\.glass) } ?? [] }
+        return kept
+    }()
     private var isDark = false, needsRender = true, isRendering = false
     private var elements: [ElementView] = []
     var sizesContent = false
@@ -257,7 +263,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
@@ -370,11 +376,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.shadowViews.forEach { $0.removeFromSuperview() }; view.removeFromSuperview(); placeViews[id] = nil }
         above = Array(parts.dropFirst())
         while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
-        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
+        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)); layerViews.last!.glass.others = glass.others }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
+            let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
+            if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

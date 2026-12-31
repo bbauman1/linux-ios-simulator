@@ -626,6 +626,7 @@ camera soft:camera f
 camera.rotate camera-rotate f
 arrow.triangle.2.circlepath.camera camera-rotate f
 camera.metering.center.weighted own:metering
+camera.metering.none own:metering_frame
 camera.filters intersect-three
 camera.aperture aperture
 video.badge.waveform soft:video|front=-waveform@204,192,96 f
@@ -1066,6 +1067,7 @@ smiley smiley f=smiley!
 forward.end.alt soft:skip_to_end f
 backward.end.alt soft:skip_to_end|flipx f
 checklist.unchecked soft:checklist_open
+burst own:burst f
 rays soft:rays
 slowmo soft:slow_motion
 123.rectangle soft:rectangle|with=123@128,128,150 f
@@ -1104,6 +1106,7 @@ iphone.landscape device-mobile-camera|round=38|rot=-90
 laptopcomputer.and.arrow.down soft:laptop_download
 light.beacon.max siren f
 lock.square.stack soft:square_stack|with=soft:lock!@128,158,84 f
+envelope.badge.shield.half.filled soft:envelope|front=-shield^half=left@206,190,104 f=soft:envelope!|front=-shield^half=left@206,190,104
 network.badge.shield.half.filled globe-simple|front=-shield^half=left@200,196,100
 opticaldisc disc f
 plus.slash.minus plus-minus

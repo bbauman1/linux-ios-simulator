@@ -1,7 +1,7 @@
 // Runs one app process and gives it input. Everything else is built on this.
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -122,7 +122,8 @@ export class Simulator extends EventEmitter<Events> {
     });
   }
 
-  async restart(fresh = false): Promise<void> {
+  /** `environment` and `size` (the text size, two arguments) replace what an earlier restart set, and stay for later ones. */
+  async restart(fresh = false, environment: Record<string, string> = {}, size?: string[]): Promise<void> {
     if (!this.#command.length) throw new Error("This app was not started by simview, so it cannot restart it");
     const folder = fresh ? this.dataFolder() : "";
     await this.#stopApp();
@@ -131,9 +132,22 @@ export class Simulator extends EventEmitter<Events> {
       if (basename(dirname(folder)) !== "Data") throw new Error(`${folder} doesn't look like an app's own folder, so nothing was deleted`);
       rmSync(folder, { recursive: true, force: true });
     }
+    this.#chosen = { ...this.#chosen, ...environment };
+    if (size) this.#size = size;
     await this.start();
     await this.waitUntilRunning();
   }
+  /** Holds the phone differently. The numbers say which way is down, seen from the phone. */
+  tilt(x: number, y: number, z: number): void {
+    this.#requireRunning();
+    if (!this.#tilts) throw new Error('The app runs without motion sensors, as in Apple\'s simulator. Start it again with them: restart settings="SIM_MOTION=0,-1,0"');
+    writeFileSync(this.#motionFile, `${x},${y},${z}`);
+  }
+  #tilts = false;
+  get #motionFile(): string { return join(this.#directory, "motion"); }
+
+  #chosen: Record<string, string> = {};
+  #size: string[] = [];
 
   /** Ends the app that is running, if any, and starts this one in its place. Recording goes on. */
   async launch(command: string[], environment: Record<string, string>): Promise<void> {
@@ -225,6 +239,9 @@ export class Simulator extends EventEmitter<Events> {
 
   /** When the app could be heard, oldest first. */
   get heard(): readonly Heard[] { return this.#sound?.heard ?? []; }
+
+  /** What was heard lately as a WAV file, with the silence between sounds. Undefined if there was nothing. */
+  recentSound(seconds: number): Buffer | undefined { return this.#sound?.wave(seconds); }
 
   touch(touch: Touch): void {
     this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
@@ -341,8 +358,15 @@ export class Simulator extends EventEmitter<Events> {
       this.#pictures = new SharedPictures();
       this.#tellApp();
     } catch {} // all frames come through the socket then
-    const child = spawn(file, args, {
-      env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
+    // simbuild passes on what comes after a --
+    const bar = this.#size.length && args.includes("--toolchain") && !args.includes("--") ? ["--"] : [];
+    // The three numbers go through a file, which tilt() can change while the app runs.
+    const held = this.#chosen.SIM_MOTION ?? this.#environment.SIM_MOTION ?? (this.#appEnvironment ?? process.env).SIM_MOTION;
+    this.#tilts = /^[-\d., ]+$/.test(held ?? "");
+    if (this.#tilts) writeFileSync(this.#motionFile, held!);
+    const chosen = Object.fromEntries(Object.entries(this.#chosen).map(([name, value]) => [name, value || undefined])); // empty takes it back
+    const child = spawn(file, [...args, ...bar, ...this.#size], {
+      env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, ...chosen, ...(this.#tilts ? { SIM_MOTION: this.#motionFile } : {}), SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;

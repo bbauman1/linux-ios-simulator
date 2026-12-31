@@ -48,7 +48,7 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _label.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
@@ -279,7 +279,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 @end
 @implementation _UIAlertControllerView
 - (NSString *)simAccessibilityRole { return @"sheet"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _owner.title ?: _owner.message; }
 - (NSArray *)simAccessibilityChildren { return [_owner simParts]; }
 - (CGRect)simAccessibilityRect { CGRect r = CGRectNull; for (UIView *v in [_owner simParts]) r = CGRectUnion(r, v.frame); return r; }

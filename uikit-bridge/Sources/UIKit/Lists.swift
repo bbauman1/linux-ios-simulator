@@ -278,13 +278,13 @@ public struct UICellAccessory {
 // MARK: Registrations
 
 extension UICollectionView {
-    @MainActor public struct CellRegistration<Cell: UICollectionViewCell, Item> {
+    @preconcurrency @MainActor public struct CellRegistration<Cell: UICollectionViewCell, Item> {
         public typealias Handler = (_ cell: Cell, _ indexPath: IndexPath, _ itemIdentifier: Item) -> Void
         let id = "registration " + UUID().uuidString, nib: UINib?, handler: Handler
         public init(handler: @escaping Handler) { nib = nil; self.handler = handler }
         public init(cellNib: UINib, handler: @escaping Handler) { nib = cellNib; self.handler = handler }
     }
-    @MainActor public struct SupplementaryRegistration<Supplementary: UICollectionReusableView> {
+    @preconcurrency @MainActor public struct SupplementaryRegistration<Supplementary: UICollectionReusableView> {
         public typealias Handler = (_ supplementaryView: Supplementary, _ elementKind: String, _ indexPath: IndexPath) -> Void
         let id = "registration " + UUID().uuidString, kind: String, nib: UINib?, handler: Handler
         public init(elementKind: String, handler: @escaping Handler) { kind = elementKind; nib = nil; self.handler = handler }

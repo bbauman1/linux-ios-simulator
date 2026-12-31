@@ -186,6 +186,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         needsSettling = false
         let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
+        sr_pixels_stay(pixels, simlink_frame_life(link))
         started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
         startedAt = now()
         drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
@@ -249,6 +250,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         scale = CGFloat(event.scale)
         isDark = appLook(isDark: event.dark != 0)
         let text = RenderTextEngine(scale: scale)
+        AssetCatalog.isOnPad = Self.isPad(event)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
