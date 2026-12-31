@@ -495,7 +495,7 @@ import Foundation
             case .unroll(let height, let radius):
                 Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
             case .cut(let part, let radius):
-                if away > 0 { Self.show(max(size.height * (1 - part * away * away), 1), of: &node, cornerRadius: radius) }
+                if away > 0 { Self.show(max(size.height * (1 - part * away), 1), of: &node, cornerRadius: radius) }
             case .glass(let offset, let scale):
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))

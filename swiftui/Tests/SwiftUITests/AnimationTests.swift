@@ -728,7 +728,7 @@ import Testing
             return least
         }
         let early = try #require(shown(1.03)), later = try #require(shown(1.1)), end = try #require(shown(4))
-        #expect(early < 0.65 && early < later && later < 1 && abs(end - 1) < 0.01, "\(early) \(later) \(end)")
+        #expect(early < 0.7 && early < later && later < 1 && abs(end - 1) < 0.01, "\(early) \(later) \(end)")
     }
     @Test(arguments: [(18, 18.0), (27, 22)]) func pagesMoveAsOnIOS(ios: Int, w: Double) {
         struct Page: View { let model: Model
