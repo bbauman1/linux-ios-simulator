@@ -144,6 +144,14 @@
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798682335.384616
+  },
+  {
+   "pr": 1000134,
+   "branch": "uikit-bridge/compiler-2",
+   "sha": "0009f3089424ea2ac87e154b259c3157d3355d54",
+   "title": "Build and publish compiler-2",
+   "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, fields that sit far below an Objective-C class, and fixes in libobjc2 and GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nThe same patches were built on another machine: 464 language checks pass there and 249 framework modules compile. Not tested: the build on GitHub itself, which takes hours.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798682362.0340366
   }
  ],
  "refused": {
@@ -158,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682362.2603223,
-  "beat": 1798682362.2603223
+  "since": 1798682367.3892305,
+  "beat": 1798682367.389231
  },
  "limit": 8,
  "runs": [
@@ -455,7 +463,7 @@
   1000123,
   1000123
  ],
- "last": 1000133,
+ "last": 1000134,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
