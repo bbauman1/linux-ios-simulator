@@ -185,3 +185,24 @@ import Testing
         #expect(phone(form, ios: 27).frame("row") != nil)
     }
 }
+
+/// The places that Apple's simulator showed, on both systems.
+@Suite("Status in the bottom bar") @MainActor struct BottomStatusTests {
+    private struct Page: View {
+        var body: some View {
+            NavigationStack {
+                Text("Page").toolbar {
+                    ToolbarItem(placement: .status) { Text("Updated now") }
+                    ToolbarItem(placement: .bottomBar) { Button("Left") {} }
+                    ToolbarItem(placement: .bottomBar) { Button("Right") {} }
+                }
+            }
+        }
+    }
+    @Test(arguments: [18, 27]) func statusIsBetweenTheItems(ios: Int) throws {
+        let h = phone(Page(), ios: ios)
+        let left = try #require(h.element(label: "Left")).frame, status = try #require(h.element(label: "Updated now")).frame, right = try #require(h.element(label: "Right")).frame
+        #expect(left[0] < 50 && right[0] + right[2] > 350)
+        #expect(abs(status[0] + status[2] / 2 - 201) < 1)
+    }
+}
