@@ -81,7 +81,10 @@ private struct VisibilityReporter: ViewModifier {
     func body(content: Content) -> some View {
         let window = CGRect(origin: .zero, size: editing?.host.size ?? .zero)
         content.onGeometryChange(for: Bool.self) { [threshold] proxy in
-            let frame = proxy.frame(in: .global), seen = frame.intersection(window)
+            let frame = proxy.frame(in: .global)
+            var seen = frame.intersection(window)
+            // What a scroll view cuts off isn't seen, though it may lie inside the window.
+            if let shown = proxy.bounds(of: .scrollView) { seen = seen.intersection(shown.offsetBy(dx: frame.minX, dy: frame.minY)) }
             guard !seen.isNull, frame.width > 0, frame.height > 0 else { return false }
             return seen.width * seen.height >= frame.width * frame.height * threshold && seen.width * seen.height > 0
         } action: { isSeen in

@@ -113,6 +113,7 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    let fingers = Fingers()
     var pinch: PinchTracker?
     /// Views that appear once the host is in a window.
     private var outOfWindow: [any DrawnNode] = []
@@ -462,6 +463,9 @@ import Foundation
         }
         return true
     }
+    /// The undo manager, and where to find that of the window around this host. Kept as objects, because this module can be built without the class.
+    var ownUndoManager: AnyObject?
+    @_spi(Host) public var outerUndoManager: (() -> AnyObject?)?
     /// Presses a key of a hardware keyboard: "return", "delete", "tab", "escape", "space", "up", "down", "left", "right" or a
     /// character, with "command+", "shift+", "option+" or "control+" before it. The focused view comes first,
     /// then `keyboardShortcut`, and then what the key does in a text field.
@@ -470,7 +474,7 @@ import Foundation
         if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
         let isPlain = press.modifiers.isSubset(of: .shift)
         // Plain keys belong to the text field, except those that it has no use for.
-        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) { return true }
+        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) || undo(for: press) { return true }
         guard isPlain, editing.input != nil else { return false }
         switch press.key {
         case .leftArrow: return moveCaret(by: -1)
@@ -551,7 +555,9 @@ import Foundation
             }
             return nil
         }
-        return search(accessibilityElements())
+        // What can be used now comes first.
+        let all = accessibilityElements()
+        return search(all.filter { $0.covered != true }) ?? search(all.filter { $0.covered == true })
     }
     /// Taps the middle of an element, as the test scripts do.
     @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {

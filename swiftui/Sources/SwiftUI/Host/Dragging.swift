@@ -84,6 +84,7 @@ extension ViewHost {
     /// Picks up what is under the finger, if it can be. Called when the finger moves.
     func lift(_ touch: TouchTracker, at time: Double) -> Bool {
         let isHandle = touch.targets.contains { $0.interaction.liftsAtOnce }
+        guard dragSession == nil else { return false }
         guard isHandle || (touch.samples.dropLast().last?.time ?? time) - touch.startTime >= Self.liftDelay || time - touch.startTime >= Self.liftDelay && touch.samples.count <= 2,
               let (interaction, id) = touch.targets.first(where: { $0.interaction.lift != nil }), interaction.isEnabled,
               let (node, origin) = place(ofNode: id), var payload = interaction.lift?() else { return false }
