@@ -1,6 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
+    { "args": ["-page", "tabs-bars"], "steps": [{ "shot": "bars-small" }, { "tapLabel": "Middle" }, { "wait": 1.2 }, { "shot": "bars-middle" }, { "tapLabel": "Picker" }, { "wait": 1.2 }, { "shot": "bars-picker" }, { "tapLabel": "Many" }, { "wait": 1.2 }, { "shot": "bars-many" }, { "tapLabel": "Search" }, { "wait": 1.2 }, { "shot": "bars-search" }] },
     {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"record": "split-toggle"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.5}, {"tapAt": [700, 700], "tapAt27": []}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
     {"args": ["-page", "sidebar-bands"], "steps": [{"shot": "bands"}, {"tapLabel": "Show Sidebar"}, {"wait": 1.5}, {"shot": "bands-sidebar"}]},

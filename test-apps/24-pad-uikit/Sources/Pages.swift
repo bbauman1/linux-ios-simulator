@@ -13,6 +13,7 @@ import UIKit
     case "tabs-sidebar": return tabs(hasSidebar: true)
     case "tabs-sections": return SectionTabs()
     case "tabs-many": return manyTabs()
+    case "tabs-bars": return barsInTabs()
     case "tabs-split": return splitInTabs()
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
     case "margins": return UINavigationController(rootViewController: MarginsPage())
@@ -589,4 +590,43 @@ final class BandsPage: UIViewController {
     split.setViewController(UIViewController(), for: .primary)
     split.setViewController(BandsPage(), for: .secondary)
     return split
+}
+
+/// What shares the row with the tabs: small titles, something in the middle, and more buttons than there is room for.
+@MainActor func barsInTabs() -> UITabBarController {
+    func buttons(_ names: [String]) -> [UIBarButtonItem] { names.map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) } }
+    func tab(_ name: String, _ title: String, _ number: Int, _ change: @escaping @MainActor (UINavigationItem, UIViewController) -> Void) -> UITab {
+        UITab(title: name, image: UIImage(systemName: "\(number).circle"), identifier: name) { _ in
+            let page = TablePage(style: .plain)
+            page.title = title
+            page.navigationItem.largeTitleDisplayMode = .never
+            change(page.navigationItem, page)
+            return UINavigationController(rootViewController: page)
+        }
+    }
+    let tabs = UITabBarController()
+    tabs.tabs = [
+        tab("Small", "Small title", 1) { item, _ in item.rightBarButtonItems = buttons(["plus"]) },
+        tab("Middle", "Middle", 2) { item, _ in
+            let button = UIButton(type: .system)
+            button.setTitle("Dec 2026", for: .normal)
+            item.titleView = button
+            item.leftBarButtonItems = buttons(["folder"])
+            item.rightBarButtonItems = buttons(["ellipsis"])
+        },
+        tab("Picker", "Picker", 3) { item, _ in
+            let parts = UISegmentedControl(items: ["Income", "Spending"])
+            parts.selectedSegmentIndex = 0
+            item.titleView = parts
+        },
+        tab("Many", "Many buttons", 4) { item, _ in
+            item.leftBarButtonItems = buttons(["folder", "tray", "doc", "book", "bell", "tag"])
+            item.rightBarButtonItems = buttons(["plus", "trash", "pencil", "flag", "star", "heart"])
+        },
+        tab("Search", "With search", 5) { item, _ in
+            item.searchController = UISearchController(searchResultsController: nil)
+            item.rightBarButtonItems = buttons(["plus"])
+        },
+    ]
+    return tabs
 }

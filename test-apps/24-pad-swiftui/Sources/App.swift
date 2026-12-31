@@ -16,6 +16,7 @@ import SwiftUI
             case "tabs-many": ManyTabs()
             case "tabs-split": SplitInTabs()
             case "split-links": LinksInSidebar()
+            case "tabs-bars": BarsInTabs()
             case "sheets": Sheets()
             case "inspector": InspectorPage()
             case "lists": Lists(isPlain: false)
@@ -590,6 +591,55 @@ struct LinksInSidebar: View {
             .navigationTitle("Folders")
         } detail: {
             NavigationStack { Page(title: folder?.rawValue ?? "Nothing") }
+        }
+    }
+}
+
+/// What shares the row with the tabs: small titles, something in the middle, and more buttons than there is room for.
+struct BarsInTabs: View {
+    @State private var search = ""
+    @State private var part = 0
+
+    var body: some View {
+        TabView {
+            Tab("Small", systemImage: "1.circle") {
+                page("Small title") { ToolbarItem(placement: .primaryAction) { Button("Add", systemImage: "plus") {} } }
+            }
+            Tab("Middle", systemImage: "2.circle") {
+                page("Middle") {
+                    ToolbarItem(placement: .principal) { Menu("Dec 2026") { Button("January") {} } }
+                    ToolbarItem(placement: .topBarLeading) { Button("Switch", systemImage: "folder") {} }
+                    ToolbarItem(placement: .primaryAction) { Button("More", systemImage: "ellipsis") {} }
+                }
+            }
+            Tab("Picker", systemImage: "3.circle") {
+                page("Picker") {
+                    ToolbarItem(placement: .principal) {
+                        Picker("Part", selection: $part) { Text("Income").tag(0); Text("Spending").tag(1) }.pickerStyle(.segmented).frame(width: 240)
+                    }
+                }
+            }
+            Tab("Many", systemImage: "4.circle") {
+                page("Many buttons") {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        ForEach(["folder", "tray", "doc", "book", "bell", "tag"], id: \.self) { name in Button(name, systemImage: name) {} }
+                    }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        ForEach(["plus", "trash", "pencil", "flag", "star", "heart"], id: \.self) { name in Button(name, systemImage: name) {} }
+                    }
+                }
+            }
+            Tab("Search", systemImage: "5.circle") {
+                page("With search") { ToolbarItem(placement: .primaryAction) { Button("Add", systemImage: "plus") {} } }.searchable(text: $search)
+            }
+        }
+    }
+    private func page(_ title: String, @ToolbarContentBuilder bar: () -> some ToolbarContent) -> some View {
+        let items = bar()
+        return NavigationStack {
+            List(1..<31, id: \.self) { Text("\(title) \($0)") }
+                .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .toolbar { items }
         }
     }
 }
