@@ -3007,6 +3007,20 @@ static void soft_edges() {
     }
     // Nothing in it, and a scaled canvas that is turned over
     const double blur[] = {2}, one[] = {.5};
+    // Sideways: sharp at one side, and as wide as an even blur far from it.
+    for (const bool right : {true, false}) {
+        auto side = [&](SrContext *c) { white(c); sr_context_begin_side_blur_layer(c, {{0, 0}, {200, 300}}, right, 60, 8); content(c); sr_context_end_layer(c); };
+        auto even = [&](double blur) { return shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_filter_layer(c, blur, nullptr); content(c); sr_context_end_layer(c); }); };
+        const Pixels got = shot(false, 2, side), sharp = even(0), wide = even(8);
+        int most[2] = {0, 0};
+        for (int y = 0; y < 600; y++) for (int i = 0; i < 400; i++) for (int k = 0; k < 4; k++) {
+            const int x = right ? i : 399 - i, at = (y * 400 + x) * 4 + k;
+            if (i < 1) most[0] = std::max(most[0], std::abs(got.v[at] - sharp.v[at]));
+            if (i > 122) most[1] = std::max(most[1], std::abs(got.v[at] - wide.v[at]));
+        }
+        std::printf("blur sideways, right %d: %d %d\n", right, most[0], most[1]);
+        CHECK(most[0] <= 3 && most[1] <= 3);
+    }
     const Pixels empty = shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, true, 0, blur, one, nullptr, 0, 1); sr_context_end_layer(c); });
     CHECK(is(empty.at(100, 100), 255, 255, 255));
     const double glow[] = {.3};

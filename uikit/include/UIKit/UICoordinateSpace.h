@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace, fixedCoordinateSpace;
 @end
 @interface UIWindow (UIWindowConversion)
+/// The window itself
+@property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace;
 - (CGPoint)convertPoint:(CGPoint)point toWindow:(nullable UIWindow *)window;
 - (CGPoint)convertPoint:(CGPoint)point fromWindow:(nullable UIWindow *)window;
 - (CGRect)convertRect:(CGRect)rect toWindow:(nullable UIWindow *)window;

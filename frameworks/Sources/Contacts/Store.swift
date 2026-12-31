@@ -106,7 +106,7 @@ open class CNContactStore: NSObject, @unchecked Sendable {
     open class func authorizationStatus(for type: CNEntityType) -> CNAuthorizationStatus { Book.lock.withLock { Book.status } }
 
     /// The user is asked once, and the answer is kept. With SIM_CONTACTS "allow", "deny" or "limited" that is the answer, without a question.
-    open func requestAccess(for type: CNEntityType, completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+    @preconcurrency open func requestAccess(for type: CNEntityType, completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
         let finish: @Sendable (String?) -> Void = { answer in
             let status: CNAuthorizationStatus = Book.lock.withLock {
                 if let answer {
