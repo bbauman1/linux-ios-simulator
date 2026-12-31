@@ -31,14 +31,14 @@ Examples:
   ${me} shortcut name="Add Item" values='{"title":"Milk"}'`;
 
 const usage = `Usage:
-  simview run [options] -- <app> [args]   Run an app and serve its API and viewer
-  simview run [options]                   Wait for an app started elsewhere, such as in a debugger
-  simview stop                            Stop the app and its server
-  simview mcp [options] [-- <app>]        MCP server on stdio, for a running session or a new app
-  simview play <flow.json> --out <folder> [options] -- <app>
+  ${me} run [options] -- <app> [args]   Run an app and serve its API and viewer
+  ${me} run [options]                   Wait for an app started elsewhere, such as in a debugger
+  ${me} stop                            Stop the app and its server
+  ${me} mcp [options] [-- <app>]        MCP server on stdio, for a running session or a new app
+  ${me} play <flow.json> --out <folder> [options] -- <app>
                                           Play a test app's flow.json and save its screenshots and trees
-  simview uitest [options] -- <tests>     Run a program of UI tests, which starts its app by itself
-  simview <action> [name=value ...]       Do one thing in the running app
+  ${me} uitest [options] -- <tests>     Run a program of UI tests, which starts its app by itself
+  ${me} <action> [name=value ...]       Do one thing in the running app
 
 Options:
   --background       Return once the app is on screen, and keep it running until "stop". Again replaces the running one
@@ -54,11 +54,39 @@ Options:
 
 ${actionList}`;
 
+const settings = `Settings stand in for what a phone has and this computer hasn't. Put them before the command that starts the app:
+  SIM_CAMERA=allow SIM_PHOTOS=~/pictures ${me} run --background
+
+Questions the app asks its user. Without a setting the question is shown, as on a phone:
+  SIM_CAMERA, SIM_MICROPHONE, SIM_NOTIFICATIONS, SIM_CALENDAR, SIM_HEALTH, SIM_ALARMS, SIM_TRACKING   allow or deny
+  SIM_CONTACTS, SIM_PHOTOS_ACCESS   allow, deny or limited
+  SIM_LOCATION=48.86,2.35           The place, which also allows it. Or deny. set_location moves the device later
+  SIM_BIOMETRY=face                 Or touch, none, unenrolled. SIM_AUTHENTICATION=succeed, fail, cancel or fallback
+
+What the app finds:
+  SIM_PHOTOS=<folder>               The photo library
+  SIM_MUSIC=<folder>                The music library
+  SIM_FILES=<folder>                What the file importer shows. Without it, the app's own Documents
+  SIM_MICROPHONE=<sound file>       What the microphone hears. SIM_SPEECH="some words" for speech recognition
+  SIM_WEATHER=rain:12               The weather, with degrees Celsius
+  SIM_MOTION=0,-1,0                 Which way is down, seen from the phone
+  SIM_NFC=<address, words or .ndef file>
+  SIM_MIDI="60 64 67"               A keyboard that plays these notes
+  SIM_NETWORK=none                  No connection
+
+The device:
+  SIM_LOCALE=fr_FR, SIM_LANGUAGES=fr,en
+  SIM_HARDWARE_KEYBOARD=1           No keyboard on the screen
+  SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
+  SIM_STOREKIT_PURCHASE=cancel, pending or fail   How a purchase ends
+
+More, and the details: https://github.com/bbauman1/tapsim/blob/main/frameworks/README.md`;
+
 function actionHelp(name: string): string {
   const { properties = {}, required = [] } = z.toJSONSchema(z.object(actions[name]!.input), { io: "input" }) as any;
   const lines = Object.entries<any>(properties).map(([key, field]) => {
     const kind = field.enum?.join(" | ") ?? (field.type === "object" ? "JSON" : field.type);
-    const notes = [required.includes(key) ? "required" : "", field.default === undefined ? "" : `default ${field.default}`].filter(Boolean);
+    const notes = [required.includes(key) ? "required" : "", field.default === undefined || field.default === false ? "" : `default ${field.default}`].filter(Boolean);
     return `  ${`${key}=<${kind}>`.padEnd(28)} ${[field.description, ...notes].filter(Boolean).join(", ")}`;
   });
   if ("frames" in actions[name]!.input) lines.push(`  ${"out=<file>".padEnd(28)} With frames: where to save the sheet, default frames.png`);
@@ -98,7 +126,9 @@ async function main(): Promise<void> {
   if (options.help || !command || command === "help") {
     const topic = command === "help" ? rest[0] : command;
     if (topic && Object.hasOwn(actions, topic)) console.log(actionHelp(topic));
-    else console.log(topic === "actions" ? actionList : usage);
+    else if (topic === "settings") console.log(settings);
+    else if (!topic || ["actions", "run", "stop", "build", "test", "mcp", "play", "uitest", "setup"].includes(topic)) console.log(topic === "actions" ? actionList : usage);
+    else throw new Error(`There is no command ${topic}. "${me} help" lists them`);
     return;
   }
 
@@ -195,7 +225,7 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  if (!Object.hasOwn(actions, command)) throw new Error(`Unknown command ${command}. See: ${me} help`);
+  if (!Object.hasOwn(actions, command)) throw new Error(`Unknown command ${command}. "${me} help" lists them. If the README has it, your version is older: run tapsim's install line again`);
   const input: Record<string, unknown> = {};
   for (const pair of rest) {
     const at = pair.indexOf("=");

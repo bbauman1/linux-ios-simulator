@@ -340,6 +340,59 @@ import Testing
         #expect(abs((player.color(2.25).first?.frame.minX ?? 0) - end[0].frame.minX - 20) < 0.01)
         #expect(player.color(3.1).isEmpty)
     }
+    private struct Dots: ViewModifier {
+        var progress: Double
+        func body(content: Content) -> some View { content.visualEffect { [progress] view, proxy in view.layerEffect(ShaderLibrary.dots(.float2(proxy.size), .float(progress), .color(.red)), maxSampleOffset: .zero) } }
+    }
+    @Test func numbersForShadersAnimate() {
+        struct Example: View {
+            let model: Model
+            var body: some View {
+                VStack {
+                    if model.isOn { Color.red.frame(width: 10, height: 10).transition(.modifier(active: Dots(progress: 0), identity: Dots(progress: 1))) }
+                    Color.blue.frame(width: 20, height: 20).colorEffect(ShaderLibrary.wave(.float(model.other), .floatArray([Float(model.other)]), .color(model.isOn ? .white : .black)))
+                }
+            }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        func value(_ name: String, _ index: Int, _ time: Double) -> Float? {
+            func all(_ node: RenderNode) -> [ShaderEffect] { node.shaders + node.children.flatMap(all) }
+            guard case .floats(let v)? = all(player.animator.frame(at: time)).first(where: { $0.shader.name == name })?.shader.values[index] else { return nil }
+            return v[0]
+        }
+        withAnimation(.linear(duration: 1)) { model.isOn = true; model.other = 8 }
+        player.commit(at: 0)
+        #expect(abs((value("dots", 1, 0.25) ?? 0) - 0.25) < 0.01 && value("dots", 0, 0.25) == 10)
+        #expect(abs((value("wave", 0, 0.25) ?? 0) - 2) < 0.01)
+        func all(_ node: RenderNode) -> [ShaderEffect] { node.shaders + node.children.flatMap(all) }
+        let wave = all(player.animator.frame(at: 0.21)).first { $0.shader.name == "wave" }?.shader.values
+        #expect(wave?[1] == .array([8]), "arrays jump")
+        if case .colors(let c)? = wave?[2] { #expect(abs(c[0].red * 255 - 127) < 1, "colors mix in linear light") } else { Issue.record("no color") }
+        #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
+    }
+    /// As the package Inferno writes its transitions: the old view waits under the new one.
+    @Test func oneSidedShaderTransitions() {
+        struct Example: View {
+            let model: Model
+            static let dots = AnyTransition.asymmetric(insertion: .modifier(active: Dots(progress: 0), identity: Dots(progress: 1)), removal: .scale(scale: 1 + Double.ulpOfOne))
+            var body: some View {
+                VStack {
+                    if model.isOn { Color.red.frame(width: 10, height: 10).opacity(1).drawingGroup().transition(Self.dots) } else { Color.blue.frame(width: 10, height: 10).opacity(1).drawingGroup().transition(Self.dots) }
+                    Button("Toggle") {}
+                }
+            }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        func values(_ time: Double) -> [Float] {
+            func all(_ node: RenderNode) -> [Float] { node.shaders.compactMap { if case .floats(let v) = $0.shader.values[1] { v[0] } else { nil } } + node.children.flatMap(all) }
+            return all(player.animator.frame(at: time))
+        }
+        #expect(values(0) == [1])
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 0)
+        #expect(values(0.25) == [1, 0.25])
+        #expect(values(1.1) == [1])
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()

@@ -138,6 +138,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         if #available(macOS 26, *) { }
         """)
         #expect(ToolSteps.rewriteVersionChecks("if #available(iOS 16, *) { }") == nil)
+        #expect(ToolSteps.rewriteVersionChecks(##"let message = "#available(iOS 26, *)""##) == nil)
     }
 
     @Test func platformConditionsKeepTheirLength() {
