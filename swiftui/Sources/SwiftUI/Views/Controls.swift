@@ -447,12 +447,14 @@ public struct SubmitTriggers: OptionSet, Sendable {
 }
 /// Without a color the placeholder blends with the glass below it.
 private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
-private struct AutocorrectionKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct AutocorrectionKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
     var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
     /// Whether text fields leave typed words as they are and show no suggestions.
-    public var autocorrectionDisabled: Bool { get { self[AutocorrectionKey.self] } set { self[AutocorrectionKey.self] = newValue } }
+    public var autocorrectionDisabled: Bool { get { self[AutocorrectionKey.self] ?? false } set { self[AutocorrectionKey.self] = newValue } }
+    /// The older name, nil where nobody said anything
+    public var disableAutocorrection: Bool? { get { self[AutocorrectionKey.self] } set { self[AutocorrectionKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
