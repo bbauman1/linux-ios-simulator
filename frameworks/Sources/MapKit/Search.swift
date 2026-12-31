@@ -49,6 +49,33 @@ public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
   public static let includingAll = MKPointOfInterestFilter(excluding: []), excludingAll = MKPointOfInterestFilter(including: [])
 }
 
+/// Which parts of an address a search looks for: towns, but no streets, for example.
+public final class MKAddressFilter: NSObject, @unchecked Sendable {
+  public struct Options: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+    public static let country = Options(rawValue: 1), administrativeArea = Options(rawValue: 2), subAdministrativeArea = Options(rawValue: 4)
+    public static let locality = Options(rawValue: 8), subLocality = Options(rawValue: 16), postalCode = Options(rawValue: 32)
+  }
+  private static let every: Options = [.country, .administrativeArea, .subAdministrativeArea, .locality, .subLocality, .postalCode]
+  private let listed: Options, isExcluding: Bool
+  public init(including options: Options) { listed = options; isExcluding = false }
+  public init(excluding options: Options) { listed = options; isExcluding = true }
+  public func includes(_ options: Options) -> Bool { isExcluding ? listed.isDisjoint(with: options) : listed.isSuperset(of: options) }
+  public func excludes(_ options: Options) -> Bool { !includes(options) }
+  public static let includingAll = MKAddressFilter(excluding: []), excludingAll = MKAddressFilter(including: [])
+  public override func isEqual(_ object: Any?) -> Bool { (object as? MKAddressFilter).map { $0.listed == listed && $0.isExcluding == isExcluding } ?? false }
+  public override var hash: Int { listed.rawValue.hashValue ^ isExcluding.hashValue }
+  /// Streets and houses have no option of their own, so only a filter that names what to leave out lets them through.
+  func allows(_ place: Place) -> Bool {
+    switch place.sort {
+    case .point: true
+    case .address: isExcluding && listed != Self.every
+    case .area: includes(place.city.isEmpty ? place.region.isEmpty ? .country : .administrativeArea : .locality)
+    }
+  }
+}
+
 extension MKError {
   /// What went wrong with a question about the map.
   init(_ error: any Error, missing: Code) { self = error as? MKError ?? MKError(error as? MapFailure == .notFound ? missing : .serverFailure) }
@@ -82,7 +109,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
   }
   public final class Request: NSObject, NSCopying, @unchecked Sendable {
     public var naturalLanguageQuery: String?, region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest]
-    public var pointOfInterestFilter: MKPointOfInterestFilter?, regionPriority = MKLocalSearchRegionPriority.default
+    public var pointOfInterestFilter: MKPointOfInterestFilter?, addressFilter: MKAddressFilter?, regionPriority = MKLocalSearchRegionPriority.default
     var known: Place?
     public override init() {}
     public init(naturalLanguageQuery: String) { self.naturalLanguageQuery = naturalLanguageQuery }
@@ -94,7 +121,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
     }
     public func copy(with zone: NSZone? = nil) -> Any {
       let copy = Request()
-      copy.naturalLanguageQuery = naturalLanguageQuery; copy.region = region; copy.resultTypes = resultTypes; copy.pointOfInterestFilter = pointOfInterestFilter; copy.regionPriority = regionPriority; copy.known = known
+      copy.naturalLanguageQuery = naturalLanguageQuery; copy.region = region; copy.resultTypes = resultTypes; copy.pointOfInterestFilter = pointOfInterestFilter; copy.addressFilter = addressFilter; copy.regionPriority = regionPriority; copy.known = known
       return copy
     }
   }
@@ -119,7 +146,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
       guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw MapFailure.notFound }
       var question = Places.Question(text, request.region, request.pointOfInterestFilter)
       question.wantsAddresses = request.resultTypes.contains(.address); question.wantsPlaces = request.resultTypes.contains(.pointOfInterest)
-      return try Places.search(question).filter { request.regionPriority != .required || request.region.contains($0) }
+      return try Places.search(question).filter { (request.regionPriority != .required || request.region.contains($0)) && request.addressFilter?.allows($0) != false }
     }
   }
   public init(request: MKLocalPointsOfInterestRequest) {
@@ -184,7 +211,7 @@ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
   }
   @available(*, deprecated) public enum FilterType: Int, Sendable { case locationsAndQueries, locationsOnly }
   public weak var delegate: (any MKLocalSearchCompleterDelegate)?
-  public var region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest, .query], pointOfInterestFilter: MKPointOfInterestFilter?, regionPriority = MKLocalSearchRegionPriority.default
+  public var region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest, .query], pointOfInterestFilter: MKPointOfInterestFilter?, addressFilter: MKAddressFilter?, regionPriority = MKLocalSearchRegionPriority.default
   @available(*, deprecated) public var filterType: FilterType { get { resultTypes.contains(.query) ? .locationsAndQueries : .locationsOnly } set { resultTypes = newValue == .locationsOnly ? [.address, .pointOfInterest] : [.address, .pointOfInterest, .query] } }
   public private(set) var results: [MKLocalSearchCompletion] = []
   private let lookup = Lookup()
@@ -195,13 +222,13 @@ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
   public func cancel() { turn += 1; lookup.cancel() }
   private func ask() {
     cancel()
-    let text = queryFragment.trimmingCharacters(in: .whitespacesAndNewlines), now = turn, types = resultTypes, region = region, filter = pointOfInterestFilter, isRequired = regionPriority == .required
+    let text = queryFragment.trimmingCharacters(in: .whitespacesAndNewlines), now = turn, types = resultTypes, region = region, filter = pointOfInterestFilter, addresses = addressFilter, isRequired = regionPriority == .required
     guard !text.isEmpty else { results = []; return }
     // A little later, because the next letter often follows at once.
     lookup.run(after: 0.12) {
       var question = Places.Question(text, region, filter)
       question.wantsAddresses = types.contains(.address); question.wantsPlaces = types.contains(.pointOfInterest)
-      return try Places.suggestions(question, wantsQueries: types.contains(.query)).filter { !isRequired || $0.place.map { region.contains($0) } ?? true }
+      return try Places.suggestions(question, wantsQueries: types.contains(.query)).filter { $0.place.map { (!isRequired || region.contains($0)) && addresses?.allows($0) != false } ?? true }
     } _: { [weak self] result in
       guard let self, turn == now else { return }
       switch result {

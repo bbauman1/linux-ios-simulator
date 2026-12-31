@@ -32,6 +32,12 @@ func code<T>(_ work: () async throws -> T) async -> MKError.Code? { do { _ = try
     let chosen = try await MKLocalSearch(request: .init(completion: completer.results[0])).start().mapItems; same(chosen.map(\.name), ["San Francisco"], "the one that was tapped"); completer.queryFragment = ""; same(completer.results.count, 0, "nothing typed")
     let anywhere = await withCheckedContinuation { typing.next = $0; completer.queryFragment = "Paris" }; check(anywhere.contains("Paris"), "far away: \(anywhere)"); completer.queryFragment = ""; completer.regionPriority = .required
     let inside = await withCheckedContinuation { typing.next = $0; completer.queryFragment = "Paris" }; check(!inside.contains("Paris"), "only in the region: \(inside)"); completer.queryFragment = ""
+    // Only some parts of addresses
+    completer.region = .init(MKMapRect.world); completer.regionPriority = .default; completer.resultTypes = .address; completer.addressFilter = MKAddressFilter(including: .locality)
+    let towns = await withCheckedContinuation { typing.next = $0; completer.queryFragment = "Paris" }; check(towns.contains("Paris"), "towns: \(towns)"); completer.queryFragment = ""; completer.addressFilter = MKAddressFilter(excluding: [.locality, .subLocality])
+    let others = await withCheckedContinuation { typing.next = $0; completer.queryFragment = "Paris" }; check(!others.contains("Paris"), "no towns: \(others)"); completer.queryFragment = ""; completer.addressFilter = nil
+    let onlyTowns = MKAddressFilter(including: [.locality, .postalCode]); check(onlyTowns.includes(.locality) && onlyTowns.excludes(.country) && MKAddressFilter.includingAll.includes([.country, .postalCode]) && MKAddressFilter.excludingAll.excludes(.country), "what a filter lets through")
+    let filtered = MKLocalSearch.Request(naturalLanguageQuery: "Rome"); filtered.addressFilter = .excludingAll; same(await code { try await MKLocalSearch(request: filtered).start() }, .placemarkNotFound, "a search with a filter")
     // Directions
     let ask = MKDirections.Request(); ask.source = MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: 39.9, longitude: -90))); ask.destination = item; ask.requestsAlternateRoutes = true
     let routes = try await MKDirections(request: ask).calculate().routes, route = routes[0]; same(routes.map(\.name), ["Main St", "Side St"], "two ways"); same(route.distance, 1200, "how far"); same(route.expectedTravelTime, 300, "how long"); same(route.polyline.pointCount, 2, "a line")
