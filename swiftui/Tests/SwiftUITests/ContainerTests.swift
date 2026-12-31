@@ -114,7 +114,7 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         let h = phone(Page())
         #expect(h.wantedKeyboard == nil && !h.labels.contains("Finish"))
         h.tap(h.element(identifier: "amount"))
-        #expect(h.wantedKeyboard?.returnKey == "next" && h.wantedKeyboard?.isSecure == false)
+        #expect(h.wantedKeyboard?.returnKey == "next" && h.wantedKeyboard?.isSecure == false && h.wantedKeyboard?.isDark == false)
         h.outsideKeyboardHeight = 300
         h.advance(to: 100); h.advance(to: 102)
         #expect((h.element(label: "Finish")?.frame[1] ?? 0) > 500 && (h.element(label: "Finish")?.frame[1] ?? 999) < 574)

@@ -8,6 +8,8 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
 @implementation SIMAppearanceProxy
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)s { return [_class instanceMethodSignatureForSelector:s]; }
 - (BOOL)respondsToSelector:(SEL)s { return [_class instancesRespondToSelector:s]; }
+// Apps write UIButton.appearance().layer.cornerRadius = 10, which does nothing. Swift stops at a layer that isn't there.
+- (CALayer *)layer { return [CALayer layer]; }
 - (void)forwardInvocation:(NSInvocation *)i {
   NSMethodSignature *m = i.methodSignature;
   if (m.methodReturnType[0] != 'v') {  // a getter: the value set last, or nothing
