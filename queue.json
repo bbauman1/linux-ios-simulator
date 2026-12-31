@@ -16,7 +16,9 @@
    "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
    "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
    "since": 1798680083.5946126,
-   "hurry": false
+   "hurry": false,
+   "ok": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
+   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
   {
    "pr": 1000115,
@@ -222,8 +224,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680614.017467,
-  "beat": 1798680614.017467
+  "since": 1798680619.672507,
+  "beat": 1798680619.6725073
  },
  "limit": 8,
  "runs": [
@@ -301,18 +303,6 @@
    "clashing": [
     1000112
    ]
-  },
-  {
-   "by": "f253fe70",
-   "kind": "check",
-   "prs": [
-    1000117
-   ],
-   "shas": [
-    "2e8ee3b146e3d0c33557623f5d16bc883fc3a886"
-   ],
-   "since": 1798680089.8444984,
-   "beat": 1798680525.097849
   },
   {
    "by": "d92f1116",
