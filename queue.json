@@ -126,6 +126,14 @@
    "body": "Names and behaviour that open source libraries needed: FluidAudio, Euclid, CalendarKit, Defaults and SpeziContact now build unedited.\n\n**A check for names declared twice**\n- The build compares FoundationAdditions with Swift's own Foundation and stops at a name that both have. `frameworks/scripts/test.sh` does the same for all modules. An app that uses such a name can't tell which one is meant.\n\n**RealityKit**\n- `ImageBasedLightComponent` and its receiver light a scene with a picture. One light works for the whole scene, not only for the entities that have the receiver.\n- About 70 kinds of components can now be set on an entity. Most of them only keep their values.\n- `MeshResource.lowLevelMesh`, and whole numbers as material values.\n\n- `ParticleEmitterComponent` with its six ready-made emitters. Apple doesn't publish their values, so the numbers are our own.\n- Sound: spatial, ambient and channel audio, files, buffers, groups, mix groups and sound that the app computes. Distance and side follow the entity and the camera. There is no reverb.\n\n**Names that stopped the app**\n- About 300 properties and constants, in RealityKit, AVFoundation, SwiftData, PDFKit and others, now have a neutral value instead of stopping the app.\n\n**Foundation, Core ML and Accelerate**\n- `NSError.underlyingErrors`, and `enumerateMatches` with a block that isn't kept.\n- `stdout`, `stderr` and `stdin` in Swift 6.\n- `MLMultiArray(concatenating:axis:dataType:)`.\n- BLAS functions take optional pointers, as Apple's do.\n- C code finds `<mach/mach.h>` and its neighbours.\n\n**Building**\n- `import SceneKit.ModelIO` brings Model I/O along.\n- Calls such as `component.localTransform?(atTime: 0)` work for protocols that aren't delegates.\n- `UIImage(data:)` can satisfy a protocol of the app.\n\n**StoreKit**\n- `subscriptionPeriodFormatStyle`, `dateRange` and `formatted` of a subscription period, which stopped the app before: \"3 months\".",
    "since": 1798689940.2251594,
    "hurry": false
+  },
+  {
+   "pr": 1000179,
+   "branch": "viewer/date",
+   "sha": "9d247bde4e68dda7decc1c76a877f286a2737733",
+   "title": "Start an app at another date",
+   "body": "`tapsim restart date=+3d` or `date=\"2027-01-01 09:00\"` starts the app at another date, for streaks, calendars, trials and reminders. `SIM_DATE` does the same for `tapsim run`, and `date=now` takes it back. The clock runs on from there, and only the app sees it.\n\n- simbuild loads a small library into the app (viewer/clock/simdate.c), which moves the clock and also the waits that end at a date, so timers and tasks fire on time.\n- Not covered: files keep the computer's date, the status bar stays at 9:41, and servers don't know about it, so a certificate can count as expired.\n\nTried with an app that shows dates in SwiftUI and with DateFormatter, a timer, a task, a wait until a date and a DatePicker, on a leap day, 400 days ahead, and back again.",
+   "since": 1798690408.2632802
   }
  ],
  "refused": {
@@ -142,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690408.9049664,
-  "beat": 1798690408.9049664
+  "since": 1798690412.3795269,
+  "beat": 1798690412.379527
  },
  "limit": 8,
  "runs": [
@@ -491,7 +499,7 @@
   1000165,
   1000167
  ],
- "last": 1000178,
+ "last": 1000179,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
