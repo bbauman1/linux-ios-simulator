@@ -156,6 +156,14 @@
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798682335.384616,
    "hurry": false
+  },
+  {
+   "pr": 1000135,
+   "branch": "glass/speed",
+   "sha": "5c6b2eeac2a91dd7bb0a07213cc5113d802fe4fe",
+   "title": "Colors, names and builds of apps made around Liquid Glass",
+   "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798682454.9389677
   }
  ],
  "refused": {
@@ -170,8 +178,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682454.059048,
-  "beat": 1798682454.059048
+  "since": 1798682457.503123,
+  "beat": 1798682457.503123
  },
  "limit": 8,
  "runs": [
@@ -503,7 +511,7 @@
   1000123,
   1000123
  ],
- "last": 1000134,
+ "last": 1000135,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
