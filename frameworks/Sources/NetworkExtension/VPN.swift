@@ -127,7 +127,7 @@ open class NEVPNConnection: NSObject, @unchecked Sendable {
     later(0.5) { [self] in
       if let word = ProcessInfo.processInfo.environment["SIM_VPN"], ["connect", "connected", "1"].contains(word) { return become(.connected) }
       lastError = NSError(domain: NEVPNConnectionErrorDomain, code: NEVPNConnectionError.serverNotResponding.rawValue, userInfo: [NSLocalizedDescriptionKey: "The VPN server did not respond."])
-      print("NetworkExtension: there is no VPN here. SIM_VPN=connect lets the app believe that it is connected."); become(.disconnected)
+      simulatorHint("SIM_VPN", "The VPN could not connect. Start the app with SIM_VPN=connect to let it believe that it is connected."); become(.disconnected)
     }
   }
   open func stopVPNTunnel() {

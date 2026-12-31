@@ -111,6 +111,11 @@ extension HKSampleType {
     if identifier.hasPrefix("HKQuantity") { return HKQuantityType(.init(rawValue: identifier)) }
     if identifier.hasPrefix("HKCategory") { return HKCategoryType(.init(rawValue: identifier)) }
     if identifier.hasPrefix("HKCorrelation") { return HKCorrelationType(.init(rawValue: identifier)) }
+    if identifier == HKObjectType.stateOfMindType().identifier { return HKObjectType.stateOfMindType() }
+    if identifier == HKObjectType.audiogramSampleType().identifier { return HKObjectType.audiogramSampleType() }
+    if identifier == HKObjectType.visionPrescriptionType().identifier { return HKObjectType.visionPrescriptionType() }
+    if identifier.hasPrefix("HKDocument") { return HKDocumentType(.init(rawValue: identifier)) }
+    if identifier.hasPrefix("HKScoredAssessment") { return HKScoredAssessmentType(.init(rawValue: identifier)) }
     return HKObjectType.seriesType(forIdentifier: identifier) ?? HKObjectType.workoutType()
   }
 }

@@ -136,7 +136,7 @@ extension SubscriptionStoreControlStyleConfiguration.Section { public struct ID:
 extension SubscriptionStoreControlStyleConfiguration { public struct Icon: @unchecked Sendable {
   init() {}
 } }
-public protocol SubscriptionStoreControlPlacement {
+public protocol SubscriptionStoreControlPlacement: RawRepresentable {
   static var automatic: Self { get }
 }
 public struct AutomaticSubscriptionOfferViewStyle: @unchecked Sendable {
@@ -568,8 +568,8 @@ extension SKOverlay { open class AppConfiguration: SKOverlay.Configuration, @unc
   open func setAdImpression(_ a: SKAdImpression) { _idle() }
 } }
 extension SKOverlay { public enum Position: Int, Sendable {
-  case bottom
-  case bottomRaised
+  case bottom = 0
+  case bottomRaised = 1
 } }
 extension SKOverlay { open class AppClipConfiguration: SKOverlay.Configuration, @unchecked Sendable {
   open var position: SKOverlay.Position = .bottom
@@ -650,18 +650,18 @@ public struct SKANError: CustomNSError, Hashable, Sendable {
   public static var unsupported: SKANError.Code { .unsupported }
 }
 extension SKANError { public enum Code: Int, Sendable {
-  case adNetworkIdMissing
-  case impressionMissingRequiredValue
-  case impressionNotFound
-  case impressionTooShort
-  case invalidAdvertisedAppId
-  case invalidCampaignId
-  case invalidConversionValue
-  case invalidSourceAppId
-  case invalidVersion
-  case mismatchedSourceAppId
-  case unknown
-  case unsupported
+  case adNetworkIdMissing = 2
+  case impressionMissingRequiredValue = 0
+  case impressionNotFound = 4
+  case impressionTooShort = 11
+  case invalidAdvertisedAppId = 8
+  case invalidCampaignId = 5
+  case invalidConversionValue = 6
+  case invalidSourceAppId = 7
+  case invalidVersion = 9
+  case mismatchedSourceAppId = 3
+  case unknown = 10
+  case unsupported = 1
 } }
 extension ExternalPurchaseCustomLink { public struct TokenType: @unchecked Sendable {
   private var _which = ""
@@ -747,7 +747,7 @@ public struct RedeemOption: Hashable, @unchecked Sendable {
 public let SKReceiptPropertyIsExpired: String = "expired"
 public let SKReceiptPropertyIsRevoked: String = "revoked"
 public let SKReceiptPropertyIsVolumePurchase: String = "vpp"
-public let SKDownloadTimeRemainingUnknown: TimeInterval = 0
+public let SKDownloadTimeRemainingUnknown: TimeInterval = -1.0
 public func SKTerminateForInvalidReceipt() { _idle() }
 public let SKStoreProductParameterAdvertisingPartnerToken: String = "advp"
 public let SKStoreProductParameterProviderToken: String = "pt"
