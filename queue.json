@@ -115,7 +115,7 @@
   {
    "pr": 1000212,
    "branch": "compiler/interop",
-   "sha": "f34c4454967f71bc571f9589ddf84dd8b8a33488",
+   "sha": "6d8d2d1f1f0325f631637e730501fa52408b2c29",
    "title": "Decimal numbers, encodings and other gaps in Foundation for the Objective-C compiler",
    "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.",
    "since": 1798698478.4846451
@@ -136,8 +136,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798699183.0368533,
-  "beat": 1798699183.0368533
+  "since": 1798699191.8155596,
+  "beat": 1798699191.8155599
  },
  "limit": 8,
  "runs": [
