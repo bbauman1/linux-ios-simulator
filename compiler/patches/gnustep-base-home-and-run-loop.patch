@@ -2774,7 +2774,7 @@ index 1507267..653ffa6 100644
  
  + (id) JSONObjectWithData: (NSData *)data
 diff --git a/Source/NSKVOInternal.h b/Source/NSKVOInternal.h
-index 60b3dd0..04bef5b 100644
+index 60b3dd0..31b670f 100644
 --- a/Source/NSKVOInternal.h
 +++ b/Source/NSKVOInternal.h
 @@ -76,12 +76,14 @@
@@ -2804,12 +2804,12 @@ index 60b3dd0..04bef5b 100644
  @property (atomic, retain) NSMutableDictionary *pendingChange;
 +/* The observer, or nil once it's being deallocated.
 + */
-+- (id) liveObserver;
++- (id) newLiveObserver;
  @end
  
  @interface _NSKVOObservationInfo : NSObject
 diff --git a/Source/NSKVOSupport.m b/Source/NSKVOSupport.m
-index f3bbd6a..bb96cbc 100644
+index f3bbd6a..ad4016d 100644
 --- a/Source/NSKVOSupport.m
 +++ b/Source/NSKVOSupport.m
 @@ -53,6 +53,41 @@
@@ -2905,9 +2905,9 @@ index f3bbd6a..bb96cbc 100644
    return _observer;
  }
  
-+- (id) liveObserver
++- (id) newLiveObserver
 +{
-+  return objc_loadWeak(&_weakObserver);
++  return objc_loadWeakRetained(&_weakObserver);
 +}
 +
 +/* Call with the lock.
@@ -3071,16 +3071,25 @@ index f3bbd6a..bb96cbc 100644
  
    _removeKeypathObserver(self, keyPath, observer, context);
    observationInfo = (__bridge _NSKVOObservationInfo *) [self observationInfo];
-@@ -872,7 +1007,7 @@ _dispatchWillChange(id notifyingObject, NSString *key,
+@@ -872,18 +1007,27 @@ _dispatchWillChange(id notifyingObject, NSString *key,
  
                [change setObject:@(YES)
                           forKey:NSKeyValueChangeNotificationIsPriorKey];
 -              [keypathObserver.observer
-+              [[keypathObserver liveObserver]
-                 observeValueForKeyPath:keypathObserver.keypath
-                               ofObject:keypathObserver.object
-                                 change:change
-@@ -883,7 +1018,14 @@ _dispatchWillChange(id notifyingObject, NSString *key,
+-                observeValueForKeyPath:keypathObserver.keypath
+-                              ofObject:keypathObserver.object
+-                                change:change
+-                               context:keypathObserver.context];
++              id observer = [keypathObserver newLiveObserver];
++
++              [observer observeValueForKeyPath:keypathObserver.keypath
++                                      ofObject:keypathObserver.object
++                                        change:change
++                                       context:keypathObserver.context];
++              [observer release];
+               [change
+                 removeObjectForKey:NSKeyValueChangeNotificationIsPriorKey];
+             }
          }
  
        // This must happen regardless of whether we are currently notifying.
@@ -3096,7 +3105,7 @@ index f3bbd6a..bb96cbc 100644
      }
  }
  
-@@ -904,7 +1046,14 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
+@@ -904,7 +1048,14 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
          }
  
        // This must happen regardless of whether we are currently notifying.
@@ -3112,15 +3121,26 @@ index f3bbd6a..bb96cbc 100644
  
        // Skip any keypaths that are in the process of changing.
        keypathObserver = keyObserver.keypathObserver;
-@@ -920,7 +1069,7 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
+@@ -920,7 +1071,7 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
            // dictionary
            block(keyObserver);
  
 -          observer = keypathObserver.observer;
-+          observer = [keypathObserver liveObserver];
++          observer = [keypathObserver newLiveObserver];
            keypath = keypathObserver.keypath;
            rootObject = keypathObserver.object;
            change = keypathObserver.pendingChange;
+@@ -929,6 +1080,10 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
+                                   ofObject:rootObject
+                                     change:change
+                                    context:context];
++          /* At once, not with the pool, because apps stop observing by
++           * letting go of the observer.
++           */
++          [observer release];
+           keypathObserver.pendingChange = nil;
+         }
+     }
 diff --git a/Source/NSKVOSwizzling.m b/Source/NSKVOSwizzling.m
 index 2837210..8dc9979 100644
 --- a/Source/NSKVOSwizzling.m
@@ -6758,6 +6778,47 @@ index cfbe95e..170758f 100644
      }
  #endif
  }
+diff --git a/Source/NSTimer.m b/Source/NSTimer.m
+index c567546..21b5395 100644
+--- a/Source/NSTimer.m
++++ b/Source/NSTimer.m
+@@ -288,9 +288,13 @@ static Class	NSDate_class;
+     {
+       if ((id)_block != nil)
+         {
++          /* Kept until it's done, because it may invalidate this timer.
++           */
++          GSTimerBlock	block = (GSTimerBlock)RETAIN((id)_block);
++
+           NS_DURING
+             {
+-              CALL_NON_NULL_BLOCK(_block, self);
++              CALL_NON_NULL_BLOCK(block, self);
+             }
+           NS_HANDLER
+             {
+@@ -299,6 +303,7 @@ static Class	NSDate_class;
+                 [localException name], [localException reason]);
+             }
+           NS_ENDHANDLER
++          RELEASE((id)block);
+         }
+       else
+         {
+@@ -371,6 +376,13 @@ static Class	NSDate_class;
+     {
+       DESTROY(_info);
+     }
++  if ((id)_block != nil)
++    {
++      id	block = (id)_block;
++
++      _block = nil;
++      RELEASE(block);
++    }
+ }
+ 
+ /**
 diff --git a/Source/NSURL.m b/Source/NSURL.m
 index 6bbe80a..bb4964d 100644
 --- a/Source/NSURL.m

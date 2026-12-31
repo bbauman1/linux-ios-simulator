@@ -165,16 +165,19 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
   }
   /// The initializer isn't `required`, so Swift can't call it on a class that is only known now. Its place in the table of methods is the same in every subclass.
   private static func make(_ type: AUAudioUnit.Type, _ about: AudioComponentDescription, _ options: AudioComponentInstantiationOptions) throws -> AUAudioUnit {
-#if !SIM_OBJC_RUNTIME
-    let base = unsafeBitCast(AUAudioUnit.self as AnyClass, to: UnsafePointer<UInt>.self), sizes = UnsafeRawPointer(base).advanced(by: 32).assumingMemoryBound(to: UInt32.self)
-    if let own = dlsym(UnsafeMutableRawPointer(bitPattern: 0), "$s12AudioToolbox11AUAudioUnitC20componentDescription7optionsAcA0a9ComponentF0V_AA0aH20InstantiationOptionsVtKcfC"), let slot = (6..<Int(sizes[0] - sizes[1]) / 8).first(where: { base[$0] == UInt(bitPattern: own) }) {
+#if SIM_OBJC_RUNTIME
+    let first = 22, size = 152  // after what an Objective-C class has
+#else
+    let first = 6, size = 32
+#endif
+    let base = unsafeBitCast(AUAudioUnit.self as AnyClass, to: UnsafePointer<UInt>.self), sizes = UnsafeRawPointer(base).advanced(by: size).assumingMemoryBound(to: UInt32.self)
+    if let own = dlsym(UnsafeMutableRawPointer(bitPattern: 0), "$s12AudioToolbox11AUAudioUnitC20componentDescription7optionsAcA0a9ComponentF0V_AA0aH20InstantiationOptionsVtKcfC"), let slot = (first..<Int(sizes[0] - sizes[1]) / 8).first(where: { base[$0] == UInt(bitPattern: own) }) {
       let table = unsafeBitCast(type as AnyClass, to: UnsafePointer<UInt>.self); var error: UnsafeMutableRawPointer?
       let d = SimSoundUnitKind(type: about.componentType, subtype: about.componentSubType, manufacturer: about.componentManufacturer, flags: about.componentFlags, mask: about.componentFlagsMask)
       let made = simsound_make_unit(UnsafeRawPointer(bitPattern: table[slot]), table, d, options.rawValue, &error)
       if let error { throw unsafeBitCast(error, to: (any Error).self) }
       if let made { return Unmanaged<AUAudioUnit>.fromOpaque(made).takeRetainedValue() }
     }
-#endif
     throw _unavailable()
   }
 

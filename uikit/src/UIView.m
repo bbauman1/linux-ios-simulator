@@ -62,7 +62,7 @@ SIM_FOCUS(@[])
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)dealloc {
   _layer.delegate = nil;
   [_layer removeFromSuperlayer];
