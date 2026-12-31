@@ -1618,10 +1618,10 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     private func paged(_ dots: PageTabViewStyle.IndexDisplayMode) -> some View {
         let selected = selection?.wrappedValue
         return ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in
-            let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+            let current = selected.flatMap { value in children.firstIndex { $0.traits.isTagged(value) } } ?? index
             PagedTabs(children: Array(children), index: Binding(get: { current }, set: {
                 index = $0
-                if $0 < children.count, let tag = children[$0].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
+                if $0 < children.count, let tag = children[$0].traits.choice(as: SelectionValue.self) { selection?.wrappedValue = tag }
             }), dots: dots)
         }
     }
@@ -1650,7 +1650,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         let selected = selection?.wrappedValue, isPushed = isPushed.get(), _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
             ChildrenReader(ShownScreens(content: tabPages.transformEnvironment(\.self) { [more] in if isPushed { ($0.moreTab, $0.titleCollapse) = (more, more.title) } }) { [edge] in edge.current }) { children in
-                let chosen = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+                let chosen = selected.flatMap { value in children.firstIndex { $0.traits.isTagged(value) } } ?? index
                 // No page shows while the list of the others does.
                 let current = overflow != nil && showsMore ? -1 : chosen, _ = edge.current = current
                 let _ = self.isPushed.set(!showsMore && overflow?.more.contains(chosen) == true, transaction: .current)
@@ -1661,7 +1661,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     if edge.activatesSearch, offset != current, labels.indices.contains(offset), let field = edge.field.current { if labels[offset].isSearch { field.start() } else if labels.indices.contains(current), labels[current].isSearch { field.end() } }
                     index = offset
                     edge.minimize(false)
-                    if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
+                    if offset < children.count, let tag = children[offset].traits.choice(as: SelectionValue.self) { selection?.wrappedValue = tag }
                 }
                 // A page larger than the screen must not push the bar out of it.
                 let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { offset, child in

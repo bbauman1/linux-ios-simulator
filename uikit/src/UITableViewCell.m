@@ -553,6 +553,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   UIListContentConfiguration *c = _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration];
+  if (!Now()) c.directionalLayoutMargins = _simGrouped ? NSDirectionalEdgeInsetsMake(46.0 / 3, 16, 7, 16) : NSDirectionalEdgeInsetsMake(0, 20, 0, 16);  // tables have their own
   if (!_simGrouped && !Now()) c.textProperties.font = HeaderFont();
   if (_simGrouped) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; UIEdgeInsets e = HeaderExtra(c.textProperties.font); m.top += e.top; m.bottom += e.bottom; c.directionalLayoutMargins = m; }
   if (_simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
