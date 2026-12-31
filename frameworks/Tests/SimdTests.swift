@@ -53,6 +53,7 @@ import simd
     var turned = q; turned *= 2; same(turned.vector, q.vector * 2, "scaled in place"); turned /= 2; same(turned, q, "divided in place"); turned -= q; same(turned.vector, .zero, "taken away"); turned = q; turned /= q; check(near(turned.act(a), a), "divided by itself")
     var small = simd_quatf(ix: 0, iy: 0, iz: 1, r: 0); small *= 0.5; same(small.imag.z, 0.5, "float in place")
 
+    check(simd_quatd().normalized == simd_quatd(ix: 0, iy: 0, iz: 0, r: 1) && simd_quatf().normalized == simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), "an empty turn is none")
     shared()
     let f: Float = 1.75, w: Int32 = -4
     check(simd_clamp(f, 0, 1) == 1 && simd_mix(f, 2.75, 0.5) == 2.25 && simd_fract(-0.25) == 0.75 && simd_step(2, f) == 0 && simd_smoothstep(1, 2, 1.5) == 0.5 && simd_sign(-f) == -1 && simd_max(f, 3) == 3, "single numbers")
