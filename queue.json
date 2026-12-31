@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000134,
+   "branch": "uikit-bridge/compiler-2",
+   "sha": "0009f3089424ea2ac87e154b259c3157d3355d54",
+   "title": "Build and publish compiler-2",
+   "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, fields that sit far below an Objective-C class, and fixes in libobjc2 and GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nThe same patches were built on another machine: 464 language checks pass there and 249 framework modules compile. Not tested: the build on GitHub itself, which takes hours.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798682362.0340366,
+   "hurry": true
+  },
+  {
    "pr": 1000126,
    "branch": "uikit/core",
    "sha": "3674075218225a8fe1067b59b45668974e3574b5",
    "title": "One look from Info.plist, traits of window scenes, delegate methods of subclasses, and windows that go away",
    "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798680799.8049033,
-   "hurry": true,
+   "hurry": false,
    "ok": "794b7669f71181d43647db4b769ed1f64088cd42",
    "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
   },
@@ -127,7 +136,8 @@
    "sha": "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
    "title": "Closed navigation stacks and ended timers leave memory",
    "body": "Two leaks that showed in an app that was used for minutes.\n\n**Closed navigation stacks.** A stack's state has the actions that push and pop. They hold the stack, which holds the state, so every sheet with a `NavigationStack` stayed in memory after it closed, with whatever the app gave it. State that keeps such actions now lets go of them when its view leaves for good (`HoldsItsView`). Test: `aClosedStackLeavesNothingBehind`, which found all four closed pages before.\n\n**Timers.** Foundation's `Timer` on Linux holds itself and gives Core Foundation no way to let go, so every timer stayed for good, with what its block holds. Repeating effects make many a second. `CLocalized/timers.c` puts a function in Foundation's jump table for `CFRunLoopTimerCreate` that adds the missing release. Test: `TimerTests`.",
-   "since": 1798682035.969906
+   "since": 1798682035.969906,
+   "hurry": false
   },
   {
    "pr": 1000132,
@@ -135,7 +145,8 @@
    "sha": "1e75eb4d393b9361d4d0fc5c265db8765f89254c",
    "title": "Metal shaders with lists of lights run on eight pixels at once",
    "body": "Three kinds of Metal shaders ran one pixel at a time, or not at all, and now run on eight pixels at once:\n\n- A struct that holds an array of structs, such as a scene with its lights.\n- `constant bool a = !on, b = on && kind > 1;`: several constants in one line that depend on function constants. Only the first was recognized, and the file didn't compile.\n- `x * list[i].value`, where each pixel may ask for another `i`. The place was only looked up per pixel if nothing was multiplied before it.\n\nTest: a compute function with lights in a struct, indexed per thread, under six sets of function constants, against numbers worked out in the test. 170 shader files of an open source photo app compile as before.",
-   "since": 1798682257.1059406
+   "since": 1798682257.1059406,
+   "hurry": false
   },
   {
    "pr": 1000133,
@@ -143,15 +154,8 @@
    "sha": "858260117e57b86d4c9b5d2931279de68fc28e85",
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798682335.384616
-  },
-  {
-   "pr": 1000134,
-   "branch": "uikit-bridge/compiler-2",
-   "sha": "0009f3089424ea2ac87e154b259c3157d3355d54",
-   "title": "Build and publish compiler-2",
-   "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, fields that sit far below an Objective-C class, and fixes in libobjc2 and GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nThe same patches were built on another machine: 464 language checks pass there and 249 framework modules compile. Not tested: the build on GitHub itself, which takes hours.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798682362.0340366
+   "since": 1798682335.384616,
+   "hurry": false
   }
  ],
  "refused": {
