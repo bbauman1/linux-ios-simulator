@@ -27,5 +27,6 @@ g = guess("plain".data(using: .utf16LittleEndian)!); same(g.1, "plain", "UTF-16 
 g = guess(Data([0xcf, 0xf0, 0xe8]), [.suggestedEncodingsKey: [String.Encoding.windowsCP1251.rawValue], .useOnlySuggestedEncodingsKey: true]); same(g.1, "При", "as suggested")
 g = guess(Data([0xff, 0xff]), [.suggestedEncodingsKey: [String.Encoding.utf8.rawValue], .useOnlySuggestedEncodingsKey: true]); same(g.0, 0, "nothing fits")
 same(String(cString: class_getName(NSObject.self)), "NSObject", "ObjectiveC.runtime")
+same(NSStringFromSelector(#selector(NSObject.description)) + NSDate.description(), "descriptionNSDate", "a class describes itself")
 same(URLProtectionSpace(host: "h", port: 1, protocol: nil, realm: nil, authenticationMethod: nil).protocol == nil, true, "a space without a protocol")
 exit(failures == 0 ? 0 : 1)
