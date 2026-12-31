@@ -125,6 +125,22 @@ index 2b987f9..7bcdf3f 100644
  			hiddenClass = initHiddenClassForObject(object);
  			struct reference_list *list = object_getIndexedIvars(hiddenClass);
  			INIT_LOCK(list->lock);
+diff --git a/block_to_imp.c b/block_to_imp.c
+index 7bba146..cbaa1ac 100644
+--- a/block_to_imp.c
++++ b/block_to_imp.c
+@@ -324,6 +324,11 @@ IMP imp_implementationWithBlock(id block)
+ 	}
+ 	for (struct trampoline_set *set=*setptr ; set!=NULL ; set=set->next)
+ 	{
++		// All pages are full: add one.
++		if (set->first_free == -1 && set->next == NULL)
++		{
++			set->next = alloc_trampolines(start, end);
++		}
+ 		if (set->first_free != -1)
+ 		{
+ 			int i = set->first_free;
 diff --git a/builtin_classes.c b/builtin_classes.c
 index 56879ef..eab6a0d 100644
 --- a/builtin_classes.c
