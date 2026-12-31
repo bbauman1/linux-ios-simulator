@@ -34,6 +34,13 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     let short = try AVAudioRecorder(url: folder.appendingPathComponent("f.wav"), settings: [:]), told = Told(); short.delegate = told; short.record(forDuration: 0.3); await wait(0.6)
     same(told.whole, [true], "stops by itself"); check(!short.isRecording, "stopped"); near(Double(try heard(short.url).0.left.count) / 44100, 0.3, 0.001, "exactly as long")
 
+    // Replacing one that still records waits for its file, but must not run the app's timers inside the assignment
+    final class Owner { var recorder: AVAudioRecorder?, fired = 0 }
+    let owner = Owner(), left = folder.appendingPathComponent("h.m4a"); owner.recorder = try AVAudioRecorder(url: left, settings: [:]); owner.recorder?.record(); await wait(0.3)
+    let next = try AVAudioRecorder(url: folder.appendingPathComponent("i.m4a"), settings: [:]), timer = Timer(timeInterval: 0.001, repeats: true) { _ in MainActor.assumeIsolated { if owner.recorder != nil { owner.fired += 1 } } }
+    RunLoop.main.add(timer, forMode: .common); owner.recorder = next; same(owner.fired, 0, "no timer ran meanwhile"); await wait(0.1); check(owner.fired > 0, "it runs afterwards"); timer.invalidate()
+    check(try heard(left).0.left.count > 4000, "the first file is whole")
+
     // The engine: a tap, and what it hears played on
     let engine = AVAudioEngine(), lock = NSLock(); nonisolated(unsafe) var tapped: [Float] = []
     engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in lock.withLock { tapped += UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)) } }

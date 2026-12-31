@@ -47,7 +47,7 @@ test("a sound arrives whole, and is listed with its name", async () => {
     assert.ok(length > wanted && length < wanted + 0.5, `${length} s, not ${wanted}`);
     const part = (await perform(sim, "sounds", { seconds: 1, save: true })).audio!.length / 4 / 48_000;
     assert.ok(part > 0.3 && part < 1, `${part} s of the last one`);
-    assert.equal((await perform(sim, "sounds")).audio, undefined);
+    assert.equal((await perform(sim, "sounds", {})).audio, undefined);
   } finally {
     await sim.close();
   }
