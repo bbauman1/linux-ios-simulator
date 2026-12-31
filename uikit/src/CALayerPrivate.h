@@ -41,6 +41,11 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (void)end;
 @end
 
+/// What CAMetalLayer, which is written in Swift, answers to.
+@protocol SIMShowsDrawables
+- (void)simShowsDrawables;
+@end
+
 @interface CALayer ()
 @property(nonatomic, strong, nullable) SIMFilterSources *simFilterSources;
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
@@ -92,6 +97,7 @@ extern void SIMEndImplicitTransaction(void);
 
 /// What a layer shows, without its own transform and opacity. +1.
 extern SrImage *_Nullable SIMCopyLayerImage(CALayer *_Nonnull layer);
+extern void SIMDrawLayer(CALayer *_Nonnull layer, SrContext *_Nonnull c);  // the same as shapes and text
 typedef NS_ENUM(int, SIMTransitionKind) {
   SIMTransitionFade,
   SIMTransitionPushFromRight, SIMTransitionPushFromLeft, SIMTransitionPushFromTop, SIMTransitionPushFromBottom,

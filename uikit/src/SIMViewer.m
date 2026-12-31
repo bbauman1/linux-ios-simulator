@@ -13,7 +13,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
 #import "simlink.h"
 
 static void ReplyTree(simlink *link, int64_t id) {
-  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:0 error:NULL];
+  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostTreeForViewer() options:0 error:NULL];
   NSString *s = j ? [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] : nil;
   if (s) simlink_reply_tree(link, id, s.UTF8String);
   else simlink_reply_error(link, id, "could not write the accessibility tree");
@@ -50,9 +50,14 @@ __attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLIN
 
 static simlink *gLink;
 static _Atomic double gLastFrame;  // when the main thread last began one, or 0 while it hasn't
+static void *MoreMemory(int32_t width, int32_t height) {
+  void *pixels = simlink_begin_frame(gLink, width, height);
+  if (pixels) sr_pixels_stay(pixels, simlink_frame_life(gLink));
+  return pixels;
+}
 static void *Memory(int32_t width, int32_t height) {
   gLastFrame = SIMNow();
-  return simlink_begin_frame(gLink, width, height);
+  return MoreMemory(width, height);
 }
 static double gDrawStart, gDrawTime;  // of the last frame; the main thread looks after waiting for it
 static void Drawn(void *link) {
@@ -64,7 +69,6 @@ static void Drawn(void *link) {
 // While the main thread is busy for longer than a frame, animations go on from what it showed last, as Apple's render server does.
 // Touches, scrolling and what display links do still wait for it.
 static double gCarriedFrom;
-static void *MoreMemory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
 static BOOL StillBusy(void) { return gLastFrame == gCarriedFrom && !SIMDrawingFrame; }  // looked at with the surface held
 static void *CarryOn(void *link) {
   prctl(PR_SET_NAME, "animations");
@@ -140,6 +144,14 @@ static BOOL Turn(void) {
         SIMHostSetDarkMode(e.dark != 0);
         if (e.request_id) simlink_reply_ok(link, e.request_id);
         break;
+      case SIMLINK_ACCESSIBILITY: {
+        // "<text size or nothing> <settings or nothing>"
+        NSArray<NSString *> *parts = [@(e.text ?: "") componentsSeparatedByString:@" "];
+        if (SIMSizeIndex(parts[0]) >= 0) SIMHostSetContentSizeCategory(parts[0]);
+        if (parts.count > 1) SIMHostSetAccessibility(parts[1]);
+        if (e.request_id) simlink_reply_ok(link, e.request_id);
+        break;
+      }
       case SIMLINK_TEXT: case SIMLINK_KEY: {
         NSString *t = e.text ? @(e.text) : @"";
         if (started) { if (e.type == SIMLINK_TEXT) SIMHostType(t); else SIMHostKey(t); }

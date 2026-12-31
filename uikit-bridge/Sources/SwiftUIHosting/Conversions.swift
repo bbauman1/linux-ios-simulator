@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 @_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
@@ -39,6 +40,7 @@ extension UIColor {
 }
 
 extension Font {
+    public init(_ font: CTFont) { self.init(font._uiFont) }
     public init(_ font: UIFont) {
         let d = font.fontDescriptor, size = font.pointSize
         let value = sr_font_weight(OpaquePointer(font._simRef))
@@ -50,6 +52,24 @@ extension Font {
             self = Font.system(size: size, weight: weight, design: has(.default) ? .default : has(.monospaced) ? .monospaced : has(.serif) ? .serif : .rounded)
         }
         if d.symbolicTraits.contains(.traitItalic) { self = italic() }
+    }
+}
+
+extension Font.Resolved {
+    public var ctFont: CTFont {
+        let weights: [(Double, UIFont.Weight)] = [(100, .ultraLight), (200, .thin), (300, .light), (400, .regular), (500, .medium), (600, .semibold), (700, .bold), (800, .heavy), (900, .black)]
+        let weight = weights.min { abs($0.0 - font.weight) < abs($1.0 - font.weight) }!.1
+        var result: UIFont
+        if let own = font.family.flatMap({ UIFont(name: $0, size: font.size) }) {
+            result = own
+            if isBold, let bold = own.fontDescriptor.withSymbolicTraits(own.fontDescriptor.symbolicTraits.union(.traitBold)) { result = UIFont(descriptor: bold, size: font.size) }
+        } else {
+            result = font.monospacedDigits ? .monospacedDigitSystemFont(ofSize: font.size, weight: weight) : .systemFont(ofSize: font.size, weight: weight)
+            let design: UIFontDescriptor.SystemDesign = switch font.design { case .default: .default; case .serif: .serif; case .rounded: .rounded; case .monospaced: .monospaced }
+            if design != .default, let other = result.fontDescriptor.withDesign(design) { result = UIFont(descriptor: other, size: font.size) }
+        }
+        if font.isItalic, let italic = result.fontDescriptor.withSymbolicTraits(result.fontDescriptor.symbolicTraits.union(.traitItalic)) { result = UIFont(descriptor: italic, size: font.size) }
+        return result._ctFont
     }
 }
 
@@ -118,6 +138,14 @@ extension UIAccessibilityContrast {
 extension ColorSchemeContrast {
     public init?(_ contrast: UIAccessibilityContrast) {
         switch contrast { case .normal: self = .standard; case .high: self = .increased; default: return nil }
+    }
+}
+extension UILegibilityWeight {
+    public init(_ weight: LegibilityWeight?) { self = weight.map { $0 == .bold ? .bold : .regular } ?? .unspecified }
+}
+extension LegibilityWeight {
+    public init?(_ weight: UILegibilityWeight) {
+        switch weight { case .regular: self = .regular; case .bold: self = .bold; default: return nil }
     }
 }
 private let categories: [(UIContentSizeCategory, DynamicTypeSize)] = [

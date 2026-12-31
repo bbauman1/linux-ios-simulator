@@ -43,6 +43,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     let probe = SizeProbe()
     private let animator = Animator(), reference = HostReference()
     private var shown: RenderNode?
+    private(set) lazy var glass: KeptGlass = {
+        let kept = KeptGlass()
+        kept.others = { [weak self] in self.map { [$0.glass] + $0.layerViews.map(\.glass) } ?? [] }
+        return kept
+    }()
     private var isDark = false, needsRender = true, isRendering = false
     private var elements: [ElementView] = []
     var sizesContent = false
@@ -73,6 +78,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _ = takesLinks
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
+        }
+        for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
+                     UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                     UIAccessibility.voiceOverStatusDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
         }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
@@ -182,13 +192,22 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
                 values.isWideWindow = width >= 660
                 values.hasWindowButtons = (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 0) >= 26 && width < UIScreen.main.bounds.width - 0.5
             }
+            let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+            let own = traitCollection.preferredContentSizeCategory
+            let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
+            if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
-        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
-        let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
-        if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+        var settings: _AccessibilitySettings = []
+        if UIAccessibility.isReduceMotionEnabled { settings.insert(.reduceMotion) }
+        if UIAccessibility.isReduceTransparencyEnabled { settings.insert(.reduceTransparency) }
+        if UIAccessibility.shouldDifferentiateWithoutColor { settings.insert(.differentiateWithoutColor) }
+        if UIAccessibility.buttonShapesEnabled { settings.insert(.buttonShapes) }
+        if UIAccessibility.isVoiceOverRunning { settings.insert(.voiceOver) }
+        if UIAccessibility.isDarkerSystemColorsEnabled { settings.insert(.increaseContrast) }
+        if values._accessibilitySettings != settings { values._accessibilitySettings = settings }
         // What the app set with UINavigationBar.appearance()
         let bar = UINavigationBar.appearance()
         func style(_ a: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style {
@@ -257,7 +276,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
@@ -326,12 +345,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true) }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
@@ -343,6 +362,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }
+    var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
     // UIKit sends Command and a letter as these.
@@ -370,11 +390,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.shadowViews.forEach { $0.removeFromSuperview() }; view.removeFromSuperview(); placeViews[id] = nil }
         above = Array(parts.dropFirst())
         while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
-        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
+        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)); layerViews.last!.glass.others = glass.others }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
+            let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
+            if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

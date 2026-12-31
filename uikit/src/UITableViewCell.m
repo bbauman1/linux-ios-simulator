@@ -45,13 +45,13 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 @end
 @implementation _UITableViewCellAccessory
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 @end
 static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SIMFirstText(c.contentView); return t.length ? [NSString stringWithFormat:@"%@ %@", does, t] : does; }
 @interface UITableViewCellEditControl : UIControl
 @end
 @implementation UITableViewCellEditControl
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSString *)accessibilityLabel {
   UITableViewCell *c = (id)self.superview;
@@ -66,7 +66,7 @@ static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SI
 @implementation UITableViewCellReorderControl
 - (NSString *)accessibilityLabel { return SIMNamed(@"Reorder", (id)self.superview); }
 - (CGRect)simAccessibilityRect { return CGRectMake(7.5, 0, 27, self.bounds.size.height); }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
@@ -180,7 +180,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _control.userInteractionEnabled = control && !_simPicks;
   _grip.userInteractionEnabled = grip;
   [self simMakeAccessory];
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)simShowControl {
   if (!_control) return;
@@ -212,7 +212,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     _text.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
     if (_style == UITableViewCellStyleValue2) _text.textColor = self.tintColor;
     [_contentView addSubview:_text];
-    [self setNeedsLayout];
+    [self.layer setNeedsLayout];
   }
   return _text;
 }
@@ -224,12 +224,12 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     _detail.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleSubtitle ? UIFontTextStyleCaption1 : _style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
     _detail.textColor = _style == UITableViewCellStyleValue1 ? UIColor.secondaryLabelColor : UIColor.labelColor;
     [_contentView addSubview:_detail];
-    [self setNeedsLayout];
+    [self.layer setNeedsLayout];
   }
   return _detail;
 }
 - (UIImageView *)imageView {
-  if (!_image) { _image = [UIImageView new]; [_contentView addSubview:_image]; [self setNeedsLayout]; }
+  if (!_image) { _image = [UIImageView new]; [_contentView addSubview:_image]; [self.layer setNeedsLayout]; }
   return _image;
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
@@ -256,7 +256,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _content = SIMInstallContent(_content, c, _contentView);
   [_text removeFromSuperview]; [_detail removeFromSuperview]; [_image removeFromSuperview];
   _text = _detail = nil; _image = nil;
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)setAccessoryType:(UITableViewCellAccessoryType)t {
   if (t == _accessoryType) return;
@@ -288,7 +288,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     } else _accessory = v;
   }
   if (_accessory) { if (CGSizeEqualToSize(_accessory.bounds.size, CGSizeZero)) [_accessory sizeToFit]; [self addSubview:_accessory]; }
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)simDetail { [self.simTable simAccessoryTapped:self]; }
 
@@ -296,15 +296,15 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)setSimTextMargin:(CGFloat)m {
   if (m == _simTextMargin) return;
   _simTextMargin = m;
-  UIEdgeInsets i = _contentView.layoutMargins;
+  UIEdgeInsets i = _contentView.simOwnMargins;
   i.left = i.right = m;
   _contentView.layoutMargins = i;
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
-- (void)setSimEdges:(UIEdgeInsets)e { if (UIEdgeInsetsEqualToEdgeInsets(e, _simEdges)) return; _simEdges = e; [self setNeedsLayout]; }
-- (void)setSimEndRoom:(CGFloat)r { if (r == _simEndRoom) return; _simEndRoom = r; [self setNeedsLayout]; }
-- (void)setIndentationLevel:(NSInteger)l { if (l == _indentationLevel) return; _indentationLevel = l; [self setNeedsLayout]; }
-- (void)setIndentationWidth:(CGFloat)w { _indentationWidth = w; [self setNeedsLayout]; }
+- (void)setSimEdges:(UIEdgeInsets)e { if (UIEdgeInsetsEqualToEdgeInsets(e, _simEdges)) return; _simEdges = e; [self.layer setNeedsLayout]; }
+- (void)setSimEndRoom:(CGFloat)r { if (r == _simEndRoom) return; _simEndRoom = r; [self.layer setNeedsLayout]; }
+- (void)setIndentationLevel:(NSInteger)l { if (l == _indentationLevel) return; _indentationLevel = l; [self.layer setNeedsLayout]; }
+- (void)setIndentationWidth:(CGFloat)w { _indentationWidth = w; [self.layer setNeedsLayout]; }
 - (CGFloat)simContentWidth:(CGFloat)w { CGFloat g = [self simGripWidth]; w -= [self simIndent] + g + _simEndRoom + (_content ? _indentationLevel * _indentationWidth : 0); return _accessory ? w - (g > 0 ? 8 : 20) - _accessory.bounds.size.width : g > 0 ? w - 8 : w; }
 // Measured on iOS 18.0 at the second accessibility size, where it is 20.67 points above and below; the other sizes are scaled from it.
 - (CGFloat)simLargeMargin { return _text.font.pointSize * 62 / 99; }
@@ -330,7 +330,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
   return SIMCeilToPixel(MAX(least, h) + (self.simTable.separatorStyle == UITableViewCellSeparatorStyleNone ? 0 : SeparatorRoom()));
 }
-- (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; [self setNeedsLayout]; }
+- (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; [self.layer setNeedsLayout]; }
 - (void)setSimTopSeparator:(BOOL)t { _topSeparator.hidden = !t; }
 - (BOOL)simTopSeparator { return !_topSeparator.hidden; }
 - (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
@@ -410,7 +410,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
-- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self.layer setNeedsLayout]; }
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
@@ -436,11 +436,11 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
   _system.hidden = _plate != nil;
   [self simShowSelection:NO];
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 
 #pragma mark Selection
-- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self.layer setNeedsLayout]; }
 // Picking several rows can have a look of its own.
 - (UIView *)simSelectedView { return self.simPicks && _editing && _multipleSelectionBackgroundView ? _multipleSelectionBackgroundView : _selectedBackgroundView; }
 - (void)setMultipleSelectionBackgroundView:(UIView *)v { [_multipleSelectionBackgroundView removeFromSuperview]; _multipleSelectionBackgroundView = v; [self simShowSelection:NO]; }
@@ -487,7 +487,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   UITableViewCellStateMask was = self.simState;
   _simSwipe = s;
   [self simStateFrom:was];
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
   [self layoutIfNeeded];
 }
 - (BOOL)showingDeleteConfirmation { return _simSwipe > 0; }
@@ -537,7 +537,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
-- (BOOL)isAccessibilityElement { return self.accessibilityLabel != nil; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, self.accessibilityLabel != nil); }
 - (NSString *)accessibilityLabel {
   id c = _content.configuration;
   return super.accessibilityLabel ?: [c isKindOfClass:[UIListContentConfiguration class]] ? ((UIListContentConfiguration *)c).text : _label.text;
@@ -569,7 +569,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewHeaderFooterView *, UIViewConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
-- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self.layer setNeedsLayout]; }
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
@@ -582,13 +582,13 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
 }
 - (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listHeaderConfiguration]; }
-- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self.layer setNeedsLayout]; }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
   if (c && !_backgroundConfiguration) { self.backgroundColor = nil; self.backgroundView = nil; }
   if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
   _backgroundConfiguration = [c copy];
   _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
   [self simUpdateConfiguration];

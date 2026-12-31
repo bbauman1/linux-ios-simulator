@@ -65,6 +65,19 @@ import Testing
         #expect(h.labels.contains("Count 1") && !h.labels.contains("Add"))
     }
 
+    struct CountingCommands: Commands {
+        let log: Log
+        @State private var count = 0
+        var body: some Commands {
+            CommandMenu("Count") { Button("Next") { count += 1; log.events.append("\(count)") }.keyboardShortcut("k") }
+        }
+    }
+    @Test func commandsKeepTheirState() {
+        let log = Log(), h = phone(windowView(of: WindowGroup { Text("Page") }.commands { CountingCommands(log: log) }))
+        for _ in 0..<3 { #expect(h.pressKey("command+k")) }
+        #expect(log.events == ["1", "2", "3"])
+    }
+
     @Test func imagesArePaint() {
         let h = phone(Rectangle().fill(.image(Image(systemName: "star"), sourceRect: CGRect(x: 0, y: 0, width: 0.5, height: 1), scale: 2).opacity(0.5)))
         func paints(_ node: RenderNode) -> [Paint] {

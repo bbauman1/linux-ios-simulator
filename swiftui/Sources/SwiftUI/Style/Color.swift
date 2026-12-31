@@ -353,6 +353,7 @@ struct ControlTintShapeStyle: PaintableStyle {
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.isTintDimmed ? .init() : env.tint?.effects(in: env.withoutTint) ?? .init() }
     func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint).steady ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {
@@ -586,6 +587,12 @@ extension ShapeStyle where Self == Material {
 extension ShapeStyle where Self == ForegroundStyle { public static var foreground: ForegroundStyle { .init() } }
 extension ShapeStyle where Self == TintShapeStyle { public static var tint: TintShapeStyle { .init() } }
 extension ShapeStyle where Self == BackgroundStyle { public static var background: BackgroundStyle { .init() } }
+/// What is behind everything in a window. On iOS that is the system's background.
+public struct WindowBackgroundShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.systemBackground.resolve(in: env)) }
+}
+extension ShapeStyle where Self == WindowBackgroundShapeStyle { public static var windowBackground: WindowBackgroundShapeStyle { .init() } }
 extension ShapeStyle where Self == SeparatorShapeStyle { public static var separator: SeparatorShapeStyle { .init() } }
 extension ShapeStyle where Self == LinearGradient {
     public static func linearGradient(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient { .init(colors: colors, startPoint: startPoint, endPoint: endPoint) }

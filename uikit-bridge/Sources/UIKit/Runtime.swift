@@ -110,6 +110,18 @@ func _w<T>(protocol type: T.Type, _ p: _P?, _ proxy: (_P) -> T) -> T? {
     if let o = _wrap(p) as? T { return o }
     return so_is_peer(p) ? nil : proxy(p)
 }
+/// What the rewriter puts in place of `type(of:)` where an app asks for its name. UIKit's inner views have no Swift class of their own.
+public func _simType(of value: Any) -> Any {
+    let type = Swift.type(of: value)
+    guard type is AnyClass, let p = (value as? _SIMObject)?._p, !so_is_peer(p) else { return type }
+    var name = String(cString: so_class_name(so_object_class(p)))
+    if name.hasPrefix("SIMShared_") { name.removeFirst(10) }
+    if name == "_UILensHandle" { name = "_UILiquidLensView" }  // Apple's name for what moves in switches, sliders and segmented controls
+    return name == String(describing: type) ? type : _InnerClass(description: name)
+}
+struct _InnerClass: CustomStringConvertible { let description: String }
+public func NSStringFromClass(_ type: Any) -> String { (type as? _InnerClass)?.description ?? (type as? AnyClass).map { Foundation.NSStringFromClass($0) } ?? String(reflecting: type) }
+
 /// An Objective-C object whose class Swift doesn't know.
 class _Opaque: _SIMObject {
     init(_ p: _P) { _begin(); super.init(); _ = _end(); so_retain(p); _p = p }
@@ -224,6 +236,7 @@ func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P
 }
 
 extension NSObject {
+    public var superclass: AnyClass? { _getSuperclass(type(of: self)) }
     /// `init()` of the class it is called with, found by name in the library and called with any NSObject class.
     public convenience init(y: ()) { self.init() }
 }
@@ -249,7 +262,8 @@ func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 struct _Known { var type: AnyClass; var make: () -> AnyObject }
 /// A method that Objective-C calls and an app's class may implement.
 struct _Entry {
-    var name: String      // the Swift name of the method, property or initializer
+    var name: String      // the Swift name of the method, property or initializer. With `|` and a type for one of several delegate methods of that name
+    var plainName: String { name.firstIndex(of: "|").map { String(name[..<$0]) } ?? name }
     var selector: Int
     var types: String
     var imp: _P
@@ -347,10 +361,11 @@ final class _Classes: @unchecked Sendable {
             so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
             so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
         }
-        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+        addActions(own?.actions.keys.filter { !$0.hasPrefix("?") } ?? [], to: c)
     }
     /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only
-    /// a subclass has is out of reach, as on iOS, unless it is marked @objc with its Objective-C name.
+    /// a subclass has is in the subclass's table. Where a generic class is involved it is out of reach, as on iOS, unless it is marked
+    /// @objc with its Objective-C name.
     private func reached(_ p: _GeneratedProtocol, from t: AnyClass) -> [_Entry] {
         guard let mine = own(t), let parent = _getSuperclass(t), p.matches(parent) else { return p.entries }
         var names: Set<String> = [], s: AnyClass? = parent
@@ -360,7 +375,7 @@ final class _Classes: @unchecked Sendable {
             if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
         }
         if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
-        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.plainName] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

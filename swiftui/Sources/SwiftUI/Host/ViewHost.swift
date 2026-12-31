@@ -104,7 +104,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark)
     }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
@@ -121,6 +121,8 @@ import Foundation
     var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
+    /// Views that are never on the screen but keep their state, such as an app's commands.
+    var keptNodes: [Int: Node] = [:]
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
     /// The focused view, where it isn't a text field.
@@ -449,10 +451,12 @@ import Foundation
     }
     /// Types into the focused text field, as a hardware keyboard does. "\n" is the return key and "\u{8}" deletes.
     /// With `capitalizes`, sentences start with a capital.
-    @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool {
+    @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool { type(string, capitalizes: capitalizes, asksHandlers: true) }
+    /// The app's key handlers are asked once per key, so not here if they have been already.
+    private func type(_ string: String, capitalizes: Bool, asksHandlers: Bool) -> Bool {
         guard editing.input != nil || keyFocus != nil else { return false }
         for character in string {
-            if press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
+            if asksHandlers, press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
             guard let input = editing.input else { continue }
             let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
             switch character {
@@ -479,10 +483,10 @@ import Foundation
         switch press.key {
         case .leftArrow: return moveCaret(by: -1)
         case .rightArrow: return moveCaret(by: 1)
-        case .return: return type("\n")
-        case .delete: return type("\u{8}")
+        case .return: return type("\n", capitalizes: true, asksHandlers: false)
+        case .delete: return type("\u{8}", capitalizes: true, asksHandlers: false)
         case .escape, .tab, .upArrow, .downArrow, .deleteForward: return false
-        default: return type(press.characters, capitalizes: false)
+        default: return type(press.characters, capitalizes: false, asksHandlers: false)
         }
     }
     private func performShortcut(_ press: KeyPress) -> Bool {

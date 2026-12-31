@@ -103,7 +103,12 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
+        #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
+        #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
+        #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
+        #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
         #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
@@ -115,6 +120,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
+        #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
+        #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)
         #expect(ToolSteps.publishCombine("public import Dispatch\n  import Combine\nimport CombineX") == "public import Dispatch\n  public import Combine\nimport CombineX")
         #expect(ToolSteps.publishCombine("import Dispatch\nimport Combine") == nil)
     }

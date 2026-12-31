@@ -123,6 +123,17 @@ struct Curve {
   }
 };
 const Curve &Srgb() { static const Curve c; return c; }
+// The same for eight numbers at once: in each cell the curve passes one border at most. And back: 256 colors, then 256 alphas
+struct WideCurve {
+  int guess[4097];
+  float border[4097], back[512];
+  WideCurve() {
+    const Curve &c = Srgb();
+    for (int i = 0; i <= 4096; i++) guess[i] = c.guess[i], border[i] = c.next[c.guess[i]];
+    for (int i = 0; i < 256; i++) back[i] = metal::tm_from_srgb[i], back[256 + i] = i / 255.f;
+  }
+};
+const WideCurve &WideSrgb() { static const WideCurve c; return c; }
 typedef float f8 __attribute__((ext_vector_type(8)));
 typedef uint8_t b8 __attribute__((ext_vector_type(8)));
 typedef uint16_t h8 __attribute__((ext_vector_type(8)));
@@ -149,6 +160,21 @@ TM_WIDE void LoadRow(const uint8_t *p, uint32_t format, int n, float *out) {
     return;
   }
   int i = 0;
+#if defined(__x86_64__)
+  if (format == 71 || format == 81) {
+    const float *back = WideSrgb().back;
+    const i8 alphas = {0, 0, 0, 256, 0, 0, 0, 256};
+    for (; i < n; i += 2) {
+      b8 b = 0;
+      __builtin_memcpy(&b, p + i * 4, i + 2 <= n ? 8 : 4);
+      if (format == 81) b = __builtin_shufflevector(b, b, 2, 1, 0, 3, 6, 5, 4, 7);
+      const i8 at = __builtin_convertvector(b, i8) + alphas;
+      const f8 v = (f8)__builtin_ia32_gatherd_ps256((__attribute__((vector_size(32))) float){}, back, (__attribute__((vector_size(32))) int)at, (__attribute__((vector_size(32))) float)(i8)(at | -1), 4);
+      __builtin_memcpy(out + i * 4, &v, i + 2 <= n ? 32 : 16);
+    }
+    return;
+  }
+#endif
   if (format == 115) for (; i + 2 <= n; i += 2) { h8 h; __builtin_memcpy(&h, p + i * 8, 16); const f8 v = FromHalves(h); __builtin_memcpy(out + i * 4, &v, 32); }
   for (; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
 }
@@ -156,6 +182,23 @@ TM_WIDE void StoreRow(uint8_t *p, uint32_t format, int n, const float *in) {
   int i = 0;
   if (format == 125) { __builtin_memcpy(p, in, n * 16); return; }
   if (format == 71 || format == 81) {
+#if defined(__x86_64__)
+    const WideCurve &wide = WideSrgb();
+    typedef __attribute__((vector_size(32))) int g8;
+    typedef __attribute__((vector_size(32))) float w8;
+    for (; i + 2 <= n; i += 2) {
+      f8 v;
+      __builtin_memcpy(&v, in + i * 4, 32);
+      v = __builtin_elementwise_min(__builtin_elementwise_max(v, (f8)0.f), (f8)1.f);
+      const i8 at = __builtin_convertvector(v * 4096, i8), all = at | -1;
+      const i8 guess = (i8)__builtin_ia32_gatherd_d256((g8){}, wide.guess, (g8)at, (g8)all, 4);
+      const f8 border = (f8)__builtin_ia32_gatherd_ps256((w8){}, wide.border, (g8)at, (w8)all, 4);
+      const i8 colors = guess - (i8)(v >= border), plain = __builtin_convertvector(v * 255 + 0.5f, i8);
+      b8 b = __builtin_convertvector(__builtin_shufflevector(colors, plain, 0, 1, 2, 11, 4, 5, 6, 15), b8);
+      if (format == 81) b = __builtin_shufflevector(b, b, 2, 1, 0, 3, 6, 5, 4, 7);
+      __builtin_memcpy(p + i * 4, &b, 8);
+    }
+#endif
     const Curve &curve = Srgb();
     for (; i < n; i++) {
       const float *c = in + i * 4, a = c[3] > 0 ? c[3] < 1 ? c[3] : 1 : 0;
@@ -198,6 +241,29 @@ TM_WIDE void StoreRow(uint8_t *p, uint32_t format, int n, const float *in) {
   for (; i < n; i++) { float4 c; __builtin_memcpy(&c, in + i * 4, 16); metal::tm_store(p, format, i, c); }
 }
 template <class G> void PassDepth(uint8_t *pass, const uint8_t *mask, const float *z, const float *old, int n, G g) { for (int i = 0; i < n; i++) pass[i] = mask[i] & (uint8_t)g(z[i], old[i]); }
+
+typedef double d4 __attribute__((ext_vector_type(4)));
+typedef long l4 __attribute__((ext_vector_type(4)));
+// Which of the samples in `mask` pass the depth test, for a target with 32-bit depths: eight pixels at once. The depths go to z.
+template <class G> TM_WIDE inline __attribute__((always_inline)) void PassSamples(uint32_t samples, const uint8_t *mask, const float (*start), float across, const float *const *old, int n, float (*z)[128], uint8_t *pass, G g) {
+  const f8 steps = f8{0, 1, 2, 3, 4, 5, 6, 7} * across;
+  for (int i = 0; i < n; i += 8) {
+    const int left = n - i < 8 ? n - i : 8;
+    b8 b = 0;
+    __builtin_memcpy(&b, mask + i, left);
+    const i8 in = __builtin_convertvector(b, i8);
+    i8 out = 0;
+    for (uint32_t k = 0; k < samples; k++) {
+      const f8 v = __builtin_elementwise_min(__builtin_elementwise_max(start[k] + across * i + steps, (f8)0.f), (f8)1.f);
+      __builtin_memcpy(z[k] + i, &v, 32);
+      f8 under = 0;
+      if (left == 8) __builtin_memcpy(&under, old[k] + i, 32); else __builtin_memcpy(&under, old[k] + i, left * 4);
+      out |= (i8)g(v, under) & in & (int)(1u << k);
+    }
+    b = __builtin_convertvector(out, b8);
+    __builtin_memcpy(pass + i, &b, 8);
+  }
+}
 
 struct Raster {
   const TMDraw &d;
@@ -422,7 +488,27 @@ struct Raster {
       return Compare(d.depthCompare, z, *(const float *)p);
     };
     int any = 0;
-    if (simple) {
+    const bool wide = Wide && simple && !stenciled && d.depth[0] && d.depthPixel == 4 && d.samples > 1;
+    if (wide) {
+      float start[TMSamples];
+      const float *old[TMSamples];
+      for (uint32_t k = 0; k < d.samples; k++) {
+        const int16_t *p = Places[__builtin_ctz(d.samples)][k];
+        start[k] = t.z.at + t.z.x * (dx + (p[0] / 256.f - .5f)) + t.z.y * (dy + (p[1] / 256.f - .5f)) + t.bias, old[k] = (const float *)depth(k) + x;
+      }
+      auto test = [&](auto g) TM_WIDE { PassSamples(d.samples, mask, start, t.z.x, old, n, z, pass, g); };
+      switch (d.depthCompare) {
+        case 0: test([](f8 a, f8 b) TM_WIDE { return (i8)(a != a); }); break;
+        case 1: test([](f8 a, f8 b) TM_WIDE { return (i8)(a < b); }); break;
+        case 2: test([](f8 a, f8 b) TM_WIDE { return (i8)(a == b); }); break;
+        case 3: test([](f8 a, f8 b) TM_WIDE { return (i8)(a <= b); }); break;
+        case 4: test([](f8 a, f8 b) TM_WIDE { return (i8)(a > b); }); break;
+        case 5: test([](f8 a, f8 b) TM_WIDE { return (i8)(a != b); }); break;
+        case 6: test([](f8 a, f8 b) TM_WIDE { return (i8)(a >= b); }); break;
+        default: test([](f8 a, f8 b) TM_WIDE { return (i8)(a == a); });
+      }
+      for (int i = 0; i < n; i++) any |= live[i] = pass[i];
+    } else if (simple) {
       if (d.samples > 1) memset(pass, 0, n);
       for (uint32_t k = 0; k < d.samples; k++) {
         const float *old = d.depth[k] ? (const float *)(depth(k) + (size_t)x * d.depthPixel) : nullptr;
@@ -486,7 +572,10 @@ struct Raster {
       f->fragment(d.fragmentArguments, &span, colors, depths, live);
     }
     bool depthWrites = d.depth[0] && d.depthWrites;
-    if (simple) {
+    if (wide) {
+      if (depthWrites) for (int i = 0; i < n; i++) pass[i] = live[i] ? pass[i] : 0;
+      if (depthWrites) for (uint32_t k = 0; k < d.samples; k++) keep(pass, 1 << k, z[k], (float *)depth(k) + x, n);
+    } else if (simple) {
       if (depthWrites) for (uint32_t k = 0; k < d.samples; k++) {
         float *p = (float *)(depth(k) + (size_t)x * d.depthPixel);
         if (d.depthPixel == 4) for (int i = 0; i < n; i++) p[i] = live[i] && (pass[i] >> k & 1) ? z[k][i] : p[i];
@@ -531,18 +620,21 @@ struct Raster {
         const float *given = colors;
         if (f->targets != 1) { for (int i = 0; i < n; i++) __builtin_memcpy(mine + i * 4, colors + (i * f->targets + k) * 4, 16); given = mine; }
         alignas(32) float mixed[Most * 4];
+        alignas(16) uint8_t old[Most * 16];  // what the last sample had, and has now: mostly the others are the same
+        uint8_t lately[Most];
+        bool known = false;
         for (uint32_t s = 0; s < d.samples; s++) {
           uint8_t *row = g.planes[s].bytes[0] + (size_t)y * g.planes[s].stride[0] + t.layer * g.planes[s].slice + (size_t)x * bytes;
           uint8_t here[Most], all = 1, some = 0;
           for (int i = 0; i < n; i++) here[i] = (live[i] != 0) & pass[i] >> s, all &= here[i], some |= here[i];
           if (!some) continue;
           if (!g.blends && g.writes == 15 && d.samples > 1 && all) {  // the same bytes for every sample
-            if (!made) StoreRow(stored, format, n, given), made = true;
+            if (!made) StoreRow(stored, format, n, given), made = true, known = false;
             __builtin_memcpy(row, stored, n * bytes);
             continue;
           }
           if (!g.blends && g.writes == 15 && bytes == 4 && !all) {
-            if (!made) StoreRow(stored, format, n, given), made = true;
+            if (!made) StoreRow(stored, format, n, given), made = true, known = false;
             uint32_t a[Most], b[Most];
             __builtin_memcpy(a, stored, n * 4), __builtin_memcpy(b, row, n * 4);
             for (int i = 0; i < n; i++) b[i] = here[i] ? a[i] : b[i];
@@ -550,6 +642,8 @@ struct Raster {
             continue;
           }
           if (!g.blends && g.writes == 15 && all) { StoreRow(row, format, n, given); continue; }
+          if (known && !__builtin_memcmp(lately, here, n) && !__builtin_memcmp(old, row, n * bytes)) { __builtin_memcpy(row, stored, n * bytes); continue; }
+          if (d.samples > 1) __builtin_memcpy(old, row, n * bytes), __builtin_memcpy(lately, here, n);
           const float *from = given;
           LoadRow(row, format, n, under);
           if (g.blends) { blend(g, clamps, n, from, under, mixed); from = mixed; }
@@ -563,6 +657,7 @@ struct Raster {
             __builtin_memcpy(mixed + i * 4, &a, 16);
           }
           StoreRow(row, format, n, mixed);
+          if (d.samples > 1) __builtin_memcpy(stored, row, n * bytes), known = true, made = false;
         }
         continue;
       }
@@ -592,6 +687,38 @@ struct Raster {
   }
 
   static int64_t Down(int64_t a, int64_t b) { int64_t q = a / b; return a % b && (a < 0) != (b < 0) ? q - 1 : q; }
+  // The depths of pixels with that bit
+  TM_WIDE static void keep(const uint8_t *pass, int bit, const float *z, float *to, int n) {
+    int i = 0;
+    for (; i + 8 <= n; i += 8) {
+      b8 b;
+      f8 a, old;
+      __builtin_memcpy(&b, pass + i, 8), __builtin_memcpy(&a, z + i, 32), __builtin_memcpy(&old, to + i, 32);
+      const i8 m = (__builtin_convertvector(b, i8) & bit) != 0;
+      old = (f8)(((i8)a & m) | ((i8)old & ~m));
+      __builtin_memcpy(to + i, &old, 32);
+    }
+    for (; i < n; i++) if (pass[i] & bit) to[i] = z[i];
+  }
+  // `inside` for four samples at once. Doubles hold these numbers exactly, and their quotients never round up to the next whole one.
+  TM_WIDE bool four(const Triangle &t, int32_t y, const int16_t (*places)[2], int32_t *from, int32_t *to) const {
+#pragma clang fp reciprocal(off) reassociate(off)
+    d4 lo = t.x0, hi = t.x1;
+    l4 none = 0;
+    for (int k = 0; k < 3; k++) {
+      const int64_t row = t.b[k] * ((int64_t)y * 256) + t.c[k], step = t.a[k] * 256;
+      l4 v;
+      int64_t most = 0;
+      for (int s = 0; s < 4; s++) { const int64_t one = row + t.b[k] * places[s][1] + t.a[k] * places[s][0]; v[s] = one, most |= one < 0 ? -one : one; }
+      if (most >> 50) return false;
+      const d4 w = {(double)v[0], (double)v[1], (double)v[2], (double)v[3]};
+      if (step > 0) lo = __builtin_elementwise_max(lo, -__builtin_elementwise_floor(w / (double)step));
+      else if (step < 0) hi = __builtin_elementwise_min(hi, __builtin_elementwise_floor(w / (double)-step) + 1.0);
+      else none |= v < 0;
+    }
+    for (int s = 0; s < 4; s++) from[s] = none[s] ? 0 : (int32_t)Min(lo[s], (double)t.x1), to[s] = none[s] ? 0 : Max((int32_t)Max(hi[s], (double)t.x0), from[s]);
+    return true;
+  }
   // The pixels of a row whose point at (ox, oy) is inside. The set has no holes, as a triangle has none.
   void inside(const Triangle &t, int32_t y, int ox, int oy, int32_t &from, int32_t &to) const {
     int64_t lo = from, hi = to;
@@ -607,17 +734,23 @@ struct Raster {
   void row(const Triangle &t, int32_t y, int32_t skip = 0, int32_t end = 0) const {
     uint8_t mask[128];
     int32_t from[TMSamples], to[TMSamples], lo = t.x1, hi = t.x0;
+    const bool done = Wide && d.samples == 4 && four(t, y, Places[2], from, to);
     for (uint32_t s = 0; s < d.samples; s++) {
-      from[s] = t.x0, to[s] = t.x1;
-      const int16_t *p = Places[__builtin_ctz(d.samples)][s];
-      inside(t, y, p[0], p[1], from[s], to[s]);
+      if (!done) {
+        from[s] = t.x0, to[s] = t.x1;
+        const int16_t *p = Places[__builtin_ctz(d.samples)][s];
+        inside(t, y, p[0], p[1], from[s], to[s]);
+      }
       if (from[s] < to[s]) lo = Min(lo, from[s]), hi = Max(hi, to[s]);
     }
     for (int32_t x = lo; x < hi;) {
       if (skip < end && x == skip) { x = end; continue; }
       int32_t n = Min((x < skip && skip < end ? Min(skip, hi) : hi) - x, 128 - (x & 1));
       if (d.samples == 1) memset(mask, 1, n);
-      else for (int i = 0; i < n; i++) { mask[i] = 0; for (uint32_t s = 0; s < d.samples; s++) mask[i] |= (x + i >= from[s] && x + i < to[s]) << s; }
+      else {
+        __builtin_memset(mask, 0, n);
+        for (uint32_t s = 0; s < d.samples; s++) { const uint8_t bit = (uint8_t)(1 << s); for (int i = Max(from[s] - x, 0), e = Min(to[s] - x, n); i < e; i++) mask[i] |= bit; }
+      }
       shade(t, x, y, n, mask);
       x += n;
     }

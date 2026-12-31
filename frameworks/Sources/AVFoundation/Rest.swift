@@ -1698,10 +1698,6 @@ extension AVCaptureSessionDeferredStartDelegate {
   public func sessionWillRunDeferredStart(_ a: AVCaptureSession) {  }
 }
 extension AVCaptureSessionControlsDelegate {
-  public func sessionControlsDidBecomeActive(_ a: AVCaptureSession) {  }
-  public func sessionControlsWillEnterFullscreenAppearance(_ a: AVCaptureSession) {  }
-  public func sessionControlsWillExitFullscreenAppearance(_ a: AVCaptureSession) {  }
-  public func sessionControlsDidBecomeInactive(_ a: AVCaptureSession) {  }
 }
 extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
   case videoDeviceNotAvailableInBackground = 1
@@ -1872,7 +1868,7 @@ extension AVCaptureDeskViewApplication { open class LaunchConfiguration: NSObjec
 } }
 open class AVCaptureExternalDisplayConfiguration: NSObject, @unchecked Sendable {
   open var bypassColorSpaceConversion: Bool = false
-  private var _preferredResolution: CMVideoDimensions?; open var preferredResolution: CMVideoDimensions { get { _preferredResolution ?? _missing() } set { _preferredResolution = newValue } }
+  private var _preferredResolution: CMVideoDimensions?; open var preferredResolution: CMVideoDimensions { get { _preferredResolution ?? CMVideoDimensions(width: 0, height: 0) } set { _preferredResolution = newValue } }
   open var shouldMatchFrameRate: Bool = false
 }
 open class AVCaptureExternalDisplayConfigurator: NSObject, @unchecked Sendable {
@@ -2054,7 +2050,7 @@ extension AVCaptureResolvedPhotoSettings {
 }
 open class AVPortraitEffectsMatte: NSObject, @unchecked Sendable {
   private var _mattingImage: CVPixelBuffer?; open var mattingImage: CVPixelBuffer { get { _mattingImage ?? _missing() } set { _mattingImage = newValue } }
-  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   public convenience init(fromDictionaryRepresentation: [AnyHashable : Any]) throws { self.init() }
   open func applyingExifOrientation(_ a: CGImagePropertyOrientation) -> Self { _missing("applyingExifOrientation") }
   open func replacingPortraitEffectsMatte(with: CVPixelBuffer) throws -> Self { throw _unavailable() }
@@ -2063,7 +2059,7 @@ open class AVPortraitEffectsMatte: NSObject, @unchecked Sendable {
 open class AVSemanticSegmentationMatte: NSObject, @unchecked Sendable {
   private var _matteType: AVSemanticSegmentationMatte.MatteType?; open var matteType: AVSemanticSegmentationMatte.MatteType { get { _matteType ?? _missing() } set { _matteType = newValue } }
   private var _mattingImage: CVPixelBuffer?; open var mattingImage: CVPixelBuffer { get { _mattingImage ?? _missing() } set { _mattingImage = newValue } }
-  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   public convenience init(fromImageSourceAuxiliaryDataType: CFString, dictionaryRepresentation: [AnyHashable : Any]) throws { self.init() }
   open func replacingSemanticSegmentationMatte(with: CVPixelBuffer) throws -> Self { throw _unavailable() }
   open func applyingExifOrientation(_ a: CGImagePropertyOrientation) -> Self { _missing("applyingExifOrientation") }
@@ -2227,7 +2223,7 @@ open class AVMovieTrack: AVAssetTrack, @unchecked Sendable {
 }
 open class AVMutableMovie: AVMovie, @unchecked Sendable {
   open var isModified: Bool = false
-  private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
+  private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? 0 } set { _timescale = newValue } }
   open var interleavingPeriod: CMTime = .invalid
   public convenience init(url: URL, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(data: Data, options: [String : Any]? = nil, error: ()) throws { self.init() }
@@ -2251,7 +2247,7 @@ open class AVMutableMovieTrack: AVMovieTrack, @unchecked Sendable {
   open var isModified: Bool = false
   open var sampleReferenceBaseURL: URL? = nil
   open var hasProtectedContent: Bool = false
-  private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
+  private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? 0 } set { _timescale = newValue } }
   open var layer: Int = 0
   open var cleanApertureDimensions: CGSize = .zero
   open var productionApertureDimensions: CGSize = .zero
@@ -2301,9 +2297,9 @@ open class AVSampleCursor: NSObject, @unchecked Sendable {
 }
 public struct AVSampleCursorChunkInfo: @unchecked Sendable {
   public var chunkSampleCount: Int64 = 0
-  private var _chunkHasUniformSampleSizes: ObjCBool?; public var chunkHasUniformSampleSizes: ObjCBool { get { _chunkHasUniformSampleSizes ?? _missing() } set { _chunkHasUniformSampleSizes = newValue } }
-  private var _chunkHasUniformSampleDurations: ObjCBool?; public var chunkHasUniformSampleDurations: ObjCBool { get { _chunkHasUniformSampleDurations ?? _missing() } set { _chunkHasUniformSampleDurations = newValue } }
-  private var _chunkHasUniformFormatDescriptions: ObjCBool?; public var chunkHasUniformFormatDescriptions: ObjCBool { get { _chunkHasUniformFormatDescriptions ?? _missing() } set { _chunkHasUniformFormatDescriptions = newValue } }
+  private var _chunkHasUniformSampleSizes: ObjCBool?; public var chunkHasUniformSampleSizes: ObjCBool { get { _chunkHasUniformSampleSizes ?? false } set { _chunkHasUniformSampleSizes = newValue } }
+  private var _chunkHasUniformSampleDurations: ObjCBool?; public var chunkHasUniformSampleDurations: ObjCBool { get { _chunkHasUniformSampleDurations ?? false } set { _chunkHasUniformSampleDurations = newValue } }
+  private var _chunkHasUniformFormatDescriptions: ObjCBool?; public var chunkHasUniformFormatDescriptions: ObjCBool { get { _chunkHasUniformFormatDescriptions ?? false } set { _chunkHasUniformFormatDescriptions = newValue } }
   public init() {  }
   public init(chunkSampleCount: Int64, chunkHasUniformSampleSizes: ObjCBool, chunkHasUniformSampleDurations: ObjCBool, chunkHasUniformFormatDescriptions: ObjCBool) { self.chunkSampleCount = chunkSampleCount; self.chunkHasUniformSampleSizes = chunkHasUniformSampleSizes; self.chunkHasUniformSampleDurations = chunkHasUniformSampleDurations; self.chunkHasUniformFormatDescriptions = chunkHasUniformFormatDescriptions }
 }
@@ -2314,24 +2310,24 @@ public struct AVSampleCursorStorageRange: @unchecked Sendable {
   public init(offset: Int64, length: Int64) { self.offset = offset; self.length = length }
 }
 public struct AVSampleCursorDependencyInfo: @unchecked Sendable {
-  private var _sampleIndicatesWhetherItHasDependentSamples: ObjCBool?; public var sampleIndicatesWhetherItHasDependentSamples: ObjCBool { get { _sampleIndicatesWhetherItHasDependentSamples ?? _missing() } set { _sampleIndicatesWhetherItHasDependentSamples = newValue } }
-  private var _sampleHasDependentSamples: ObjCBool?; public var sampleHasDependentSamples: ObjCBool { get { _sampleHasDependentSamples ?? _missing() } set { _sampleHasDependentSamples = newValue } }
-  private var _sampleIndicatesWhetherItDependsOnOthers: ObjCBool?; public var sampleIndicatesWhetherItDependsOnOthers: ObjCBool { get { _sampleIndicatesWhetherItDependsOnOthers ?? _missing() } set { _sampleIndicatesWhetherItDependsOnOthers = newValue } }
-  private var _sampleDependsOnOthers: ObjCBool?; public var sampleDependsOnOthers: ObjCBool { get { _sampleDependsOnOthers ?? _missing() } set { _sampleDependsOnOthers = newValue } }
-  private var _sampleIndicatesWhetherItHasRedundantCoding: ObjCBool?; public var sampleIndicatesWhetherItHasRedundantCoding: ObjCBool { get { _sampleIndicatesWhetherItHasRedundantCoding ?? _missing() } set { _sampleIndicatesWhetherItHasRedundantCoding = newValue } }
-  private var _sampleHasRedundantCoding: ObjCBool?; public var sampleHasRedundantCoding: ObjCBool { get { _sampleHasRedundantCoding ?? _missing() } set { _sampleHasRedundantCoding = newValue } }
+  private var _sampleIndicatesWhetherItHasDependentSamples: ObjCBool?; public var sampleIndicatesWhetherItHasDependentSamples: ObjCBool { get { _sampleIndicatesWhetherItHasDependentSamples ?? false } set { _sampleIndicatesWhetherItHasDependentSamples = newValue } }
+  private var _sampleHasDependentSamples: ObjCBool?; public var sampleHasDependentSamples: ObjCBool { get { _sampleHasDependentSamples ?? false } set { _sampleHasDependentSamples = newValue } }
+  private var _sampleIndicatesWhetherItDependsOnOthers: ObjCBool?; public var sampleIndicatesWhetherItDependsOnOthers: ObjCBool { get { _sampleIndicatesWhetherItDependsOnOthers ?? false } set { _sampleIndicatesWhetherItDependsOnOthers = newValue } }
+  private var _sampleDependsOnOthers: ObjCBool?; public var sampleDependsOnOthers: ObjCBool { get { _sampleDependsOnOthers ?? false } set { _sampleDependsOnOthers = newValue } }
+  private var _sampleIndicatesWhetherItHasRedundantCoding: ObjCBool?; public var sampleIndicatesWhetherItHasRedundantCoding: ObjCBool { get { _sampleIndicatesWhetherItHasRedundantCoding ?? false } set { _sampleIndicatesWhetherItHasRedundantCoding = newValue } }
+  private var _sampleHasRedundantCoding: ObjCBool?; public var sampleHasRedundantCoding: ObjCBool { get { _sampleHasRedundantCoding ?? false } set { _sampleHasRedundantCoding = newValue } }
   public init() {  }
   public init(sampleIndicatesWhetherItHasDependentSamples: ObjCBool, sampleHasDependentSamples: ObjCBool, sampleIndicatesWhetherItDependsOnOthers: ObjCBool, sampleDependsOnOthers: ObjCBool, sampleIndicatesWhetherItHasRedundantCoding: ObjCBool, sampleHasRedundantCoding: ObjCBool) { self.sampleIndicatesWhetherItHasDependentSamples = sampleIndicatesWhetherItHasDependentSamples; self.sampleHasDependentSamples = sampleHasDependentSamples; self.sampleIndicatesWhetherItDependsOnOthers = sampleIndicatesWhetherItDependsOnOthers; self.sampleDependsOnOthers = sampleDependsOnOthers; self.sampleIndicatesWhetherItHasRedundantCoding = sampleIndicatesWhetherItHasRedundantCoding; self.sampleHasRedundantCoding = sampleHasRedundantCoding }
 }
 public struct AVSampleCursorSyncInfo: @unchecked Sendable {
-  private var _sampleIsFullSync: ObjCBool?; public var sampleIsFullSync: ObjCBool { get { _sampleIsFullSync ?? _missing() } set { _sampleIsFullSync = newValue } }
-  private var _sampleIsPartialSync: ObjCBool?; public var sampleIsPartialSync: ObjCBool { get { _sampleIsPartialSync ?? _missing() } set { _sampleIsPartialSync = newValue } }
-  private var _sampleIsDroppable: ObjCBool?; public var sampleIsDroppable: ObjCBool { get { _sampleIsDroppable ?? _missing() } set { _sampleIsDroppable = newValue } }
+  private var _sampleIsFullSync: ObjCBool?; public var sampleIsFullSync: ObjCBool { get { _sampleIsFullSync ?? false } set { _sampleIsFullSync = newValue } }
+  private var _sampleIsPartialSync: ObjCBool?; public var sampleIsPartialSync: ObjCBool { get { _sampleIsPartialSync ?? false } set { _sampleIsPartialSync = newValue } }
+  private var _sampleIsDroppable: ObjCBool?; public var sampleIsDroppable: ObjCBool { get { _sampleIsDroppable ?? false } set { _sampleIsDroppable = newValue } }
   public init() {  }
   public init(sampleIsFullSync: ObjCBool, sampleIsPartialSync: ObjCBool, sampleIsDroppable: ObjCBool) { self.sampleIsFullSync = sampleIsFullSync; self.sampleIsPartialSync = sampleIsPartialSync; self.sampleIsDroppable = sampleIsDroppable }
 }
 public struct AVSampleCursorAudioDependencyInfo: @unchecked Sendable {
-  private var _audioSampleIsIndependentlyDecodable: ObjCBool?; public var audioSampleIsIndependentlyDecodable: ObjCBool { get { _audioSampleIsIndependentlyDecodable ?? _missing() } set { _audioSampleIsIndependentlyDecodable = newValue } }
+  private var _audioSampleIsIndependentlyDecodable: ObjCBool?; public var audioSampleIsIndependentlyDecodable: ObjCBool { get { _audioSampleIsIndependentlyDecodable ?? false } set { _audioSampleIsIndependentlyDecodable = newValue } }
   public var audioSamplePacketRefreshCount: Int = 0
   public init() {  }
   public init(audioSampleIsIndependentlyDecodable: ObjCBool, audioSamplePacketRefreshCount: Int) { self.audioSampleIsIndependentlyDecodable = audioSampleIsIndependentlyDecodable; self.audioSamplePacketRefreshCount = audioSamplePacketRefreshCount }

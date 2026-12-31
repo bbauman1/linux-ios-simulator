@@ -64,6 +64,8 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
    Sources/Darwin/Darwin.swift "$objects/darwin.o"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
+# The headers alone, for C code that includes <mach/mach.h> and the like. Copies without a module map, so that Darwin stays hidden.
+if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" Darwin "* ]]; then rm -rf "$out/darwin/headers"; mkdir -p "$out/darwin/headers"; cp -r modules/darwin/include/{Darwin.h,mach,sys,libkern} "$out/darwin/headers/"; fi
 swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module
 for part in network tls; do clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c "Sources/CNetwork/$part.c" -o "$objects/$part.o"; done
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
@@ -84,9 +86,10 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CLocalized/
      -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
  done
  swift_module CoreData Sources/CoreData:Sources/SQLiteFile -swift-version 5 -suppress-warnings
- swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
+ after CoreLocation; swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
+python3 -I scripts/simd-make.py > "$objects/simd/Make.swift"
 swift_module simd Sources/simd:"$objects/simd" -swift-version 6 -import-underlying-module & simd=$!
 if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh "$out" & fi
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
@@ -133,6 +136,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
+   swift_module MediaToolbox Sources/MediaToolbox -swift-version 6
    after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    clang++ -std=c++17 -O3 -ffp-contract=fast -fPIC -shared -fvisibility=hidden -w -I Sources/CoreImage/faces Sources/CoreImage/faces/*.cpp Sources/CoreImage/faces/libfacedetection/*.cpp -o "$out/libTapsimFaces.so"
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
@@ -166,3 +170,5 @@ swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(sort -u "$objects/failed" | tr '\n' ' ')" >&2; exit 1; }
+# A name that Foundation has too stops every app that uses it. The tests look at all modules, this at the one where it happens.
+if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" FoundationAdditions "* ]]; then python3 scripts/check-twice-declared.py "$out" FoundationAdditions >&2; fi

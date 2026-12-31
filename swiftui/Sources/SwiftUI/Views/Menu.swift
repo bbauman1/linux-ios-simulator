@@ -123,14 +123,17 @@ final class FloatingItem: UnaryItem {
         }
         var x: CGFloat
         // On glass a menu lies over its button, with the top in the same place or as low as there is room, and in the
-        // middle as far as 16 points at the sides of the screen allow that.
+        // middle. Where that is nearer than 16 points to a side of the screen, it ends with the button.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
             x = lift < 1 ? from.minX : from.midX - size.width / 2
             if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
         } else if covers, isPad { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
-        else if covers { x = max(min(from.midX - size.width / 2, area.maxX - 8 - size.width), area.minX + 8) }
+        else if covers {
+            x = from.midX - size.width / 2
+            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else if x < area.minX + 8 { x = max(from.minX, area.minX + 8) }
+        }
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
@@ -263,6 +266,8 @@ struct MenuTraits {
     /// Whether the row shows a checkmark. Nil for rows that cannot have one.
     var isChecked: Bool?
     var isDivider = false
+    /// The picker that the row belongs to. Lines set its choices apart from the other rows.
+    var picker: FloatingAnchor?
     var staysOpen = false
     /// The row of a submenu.
     var submenuRow: FloatingAnchor?
@@ -419,7 +424,12 @@ struct MenuRows<Content: View>: View {
     private func upwards(_ rows: [ChildView]) -> [ChildView] {
         let isTitle = { (row: ChildView) in row.traits.section?.role == .header }
         var result: [ChildView] = [], title: ChildView?
-        for row in rows {
+        for (index, row) in rows.enumerated() {
+            // The choices of a picker stay in their order.
+            if let picker = row.traits.menu.picker {
+                if index == 0 || rows[index - 1].traits.menu.picker !== picker { result.insert(contentsOf: rows[index...].prefix { $0.traits.menu.picker === picker }, at: 0) }
+                continue
+            }
             if let old = title, old.traits.section?.id != row.traits.section?.id { result.insert(old, at: 0); title = nil }
             if isTitle(row) { title = row } else { result.insert(row, at: 0) }
         }
@@ -432,12 +442,12 @@ struct MenuRows<Content: View>: View {
     }
     private static func startsGroup(_ children: [ChildView], _ index: Int) -> Bool {
         let before = children[index - 1].traits, this = children[index].traits
-        return before.menu.isDivider || before.section?.id != this.section?.id || before.menu.isColumns || this.menu.isColumns
+        return before.menu.isDivider || before.section?.id != this.section?.id || before.menu.picker !== this.menu.picker || before.menu.isColumns || this.menu.isColumns
     }
     @ViewBuilder var body: some View { if usesGlass { glass } else { opaque } }
     /// Icons and check marks come before the titles, which all start at the same place. Lines separate only groups.
     private var glass: some View {
-        ChildrenReader(content.environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).environment(\.menuIndent, indent).buttonStyle(MenuRowStyle())) { all in
+        ChildrenReader(content.font(isWide ? .subheadline : .body).foregroundStyle(Color.adaptive(0x000000, 0xFFFFFF, 0.56, 0.62)).environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).environment(\.menuIndent, indent).buttonStyle(MenuRowStyle())) { all in
             let isUp = runsUp && order != .fixed, all = isUp ? upwards(Array(all)) : Array(all)
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
@@ -459,6 +469,10 @@ struct MenuRows<Content: View>: View {
                     if index > 0, dividers.contains(child.id) || Self.startsGroup(children, index) { line.padding(.top, children[index - 1].traits.menu.isColumns ? 0 : isWide ? 8 : 10).padding(.bottom, isWide ? 8 : 10) }
                     if child.traits.menu.isColumns { child } else if child.traits.section?.role == .header {
                         child.padding(.horizontal, side).padding(.vertical, isWide ? 6 : 8).frame(maxWidth: .infinity, alignment: .leading)
+                    } else if !child.traits.isButton {
+                        // Text among the rows, which does nothing.
+                        child.padding(.vertical, isWide ? 10 : 65 / 6).padding(.leading, hasIcons && !isWide ? 28 + 1 / 3 : start).padding(.trailing, side)
+                            .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padGlassRow : FloatingMetrics.glassRow, alignment: .leading)
                     } else {
                         child.padding(.leading, start)
                             .overlay(alignment: .leading) { if child.traits.menu.isChecked == true { Image(systemName: "checkmark").font(.system(size: isWide ? 10 : 12, weight: .black)).accessibilityHidden(true).frame(width: 30).padding(.leading, isWide ? 7 : 12 + 2 / 3) } }
@@ -469,11 +483,11 @@ struct MenuRows<Content: View>: View {
                 }
             }
             .padding(.top, header == nil && children.first?.traits.menu.isColumns == true ? 0 : end).padding(.bottom, end).frame(width: width)
-            ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
+            ViewThatFits(in: .vertical) { rows; ScrollView { rows }.contentMargins(.vertical, 20, for: .scrollIndicators).scrollIndicatorsFlash(onAppear: true) }
         }
     }
     private var opaque: some View {
-        ChildrenReader(content.environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
+        ChildrenReader(content.font(.body).foregroundStyle(Color.secondary).environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasMarks = header != nil || children.contains { $0.traits.menu.isChecked != nil || !isWide && $0.traits.menu.opensSubmenu }
             let room = isWide && children.contains(where: \.traits.menu.opensSubmenu) ? FloatingMetrics.arrowRoom : 0, hair: CGFloat = isWide ? 1 / 2 : 1 / 3
@@ -491,6 +505,8 @@ struct MenuRows<Content: View>: View {
                     }
                     if child.traits.menu.isColumns { child } else if child.traits.section?.role == .header {
                         child.padding(.horizontal, 16).padding(.top, isWide ? 2 : 0).frame(maxWidth: .infinity, minHeight: isWide ? 32.5 : 30, alignment: .leading).layoutValue(key: MenuPart.self, value: .title)
+                    } else if !child.traits.isButton {
+                        child.padding(.horizontal, 16).padding(.vertical, 11).padding(.leading, hasMarks ? 16 : 0).frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padRow : FloatingMetrics.rowHeight, alignment: .leading)
                     } else {
                         HStack(spacing: 0) {
                             if hasMarks { mark(child.traits.menu.opensSubmenu && !isWide ? "chevron.forward" : "checkmark", child.traits.menu.opensSubmenu && !isWide || child.traits.menu.isChecked == true) }
@@ -506,7 +522,7 @@ struct MenuRows<Content: View>: View {
                 }
             }
             .frame(width: isWide ? FloatingMetrics.menuWidth + room : nil)
-            ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
+            ViewThatFits(in: .vertical) { rows; ScrollView { rows }.contentMargins(.vertical, 8, for: .scrollIndicators).scrollIndicatorsFlash(onAppear: true) }
         }
     }
 }
@@ -598,7 +614,10 @@ private struct MenuRowLabel<Label: View>: View {
     private func title(_ texts: [ChildView]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             texts[0]
-            if texts.count > 1 { texts[1].font(.footnote).foregroundStyle(Color.secondary) }
+            // Made once more: a finished part keeps the font that it was made with.
+            if texts.count > 1 {
+                ChildrenReader(label) { parts in let texts = parts.filter(Self.isText); if texts.count > 1 { texts[1] } }.font(.footnote).foregroundStyle(Color.secondary)
+            }
         }
     }
 }
@@ -759,6 +778,11 @@ public struct BorderlessButtonMenuStyle: MenuStyle { public init() {}; public fu
 extension MenuStyle where Self == DefaultMenuStyle { public static var automatic: Self { .init() } }
 extension MenuStyle where Self == ButtonMenuStyle { public static var button: Self { .init() } }
 extension MenuStyle where Self == BorderlessButtonMenuStyle { public static var borderlessButton: Self { .init() } }
+private struct MenuStyleBody<S: MenuStyle>: View {
+    var box: StyleBox<S>
+    let configuration: MenuStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
 struct MenuStyleBox { let make: @MainActor (MenuStyleConfiguration) -> AnyView }
 private struct MenuStyleKey: EnvironmentKey { static var defaultValue: MenuStyleBox? { nil } }
 extension EnvironmentValues { var menuStyle: MenuStyleBox? { get { self[MenuStyleKey.self] } set { self[MenuStyleKey.self] = newValue } } }
@@ -766,7 +790,7 @@ extension View {
     /// A phone's menus show no indicator either way.
     nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { environment(\.menuIndicatorVisibility, visibility) }
     nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
-        changeEnvironment(\.menuStyle, by: style) { $0 = style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) } }
+        changeEnvironment(\.menuStyle, by: style) { $0 = style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(MenuStyleBody(box: StyleBox(style: style), configuration: $0)) } }
     }
 }
 private struct MenuAnchorKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue: FloatingAnchor? = nil }

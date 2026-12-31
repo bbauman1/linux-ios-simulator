@@ -240,7 +240,7 @@ final class LazyLinesItem: LayoutItem {
         var spacing = ViewSpacing()
         if layout.lineSpacing == nil {
             let traits = row[0].traits
-            (spacing.isFlexibleGap, spacing.top, spacing.bottom) = (traits.isSpacer, traits.top, traits.bottom)
+            (spacing.isFlexibleGap, spacing.spacerEdges, spacing.top, spacing.bottom) = (traits.isSpacer, traits.spacerEdges, traits.top, traits.bottom)
         }
         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()
         let hasOtherSpace = layout.lineSpacing == nil && !spacing.isSame(as: assumed)
@@ -330,8 +330,10 @@ final class LazyLinesItem: LayoutItem {
         }
         // A sideways row is asked for its size without a height, and drawn with the height that came out. Its length is the drawn one.
         if !isVertical {
-            for other in plans.values where other !== plan && other.columns == plan.columns && abs(other.height - plan.height) > 0.001 {
+            for other in plans.values where other !== plan && other.columns == plan.columns && (abs(other.height - plan.height) > 0.001 || other.offered == nil && other.fullWidth < plan.fullWidth - 0.001) {
                 (other.heights, other.spacings, other.tops, other.height) = (plan.heights, plan.spacings, plan.tops, plan.height)
+                // Taller cells further on make the whole row taller.
+                if other.offered == nil { other.fullWidth = max(other.fullWidth, plan.fullWidth) }
                 hasChanged = true
             }
         }

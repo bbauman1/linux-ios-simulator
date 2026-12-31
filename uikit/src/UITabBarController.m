@@ -12,6 +12,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 
 @interface UITabBar ()
 - (void)simReload;
+- (UIView *)simButtonOf:(UITabBarItem *)item;
 @property(nonatomic) BOOL simWide, simShrinks;      // as wide as the screen allows, for an accessory; may become small
 @property(nonatomic, readonly) BOOL simSmall;
 @property(nonatomic, weak) UITabBarItem *simSearchItem;
@@ -36,24 +37,29 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @implementation UITabBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_badgeLooks; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i tag:(NSInteger)n { if ((self = [self init])) { self.title = t; self.image = i; self.tag = n; } return self; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i selectedImage:(UIImage *)s { if ((self = [self initWithTitle:t image:i tag:0])) self.selectedImage = s; return self; }
-- (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
+- (void)simBecomeSystemItem:(UITabBarSystemItem)n {
   NSArray<NSArray<NSString *> *> *all = @[ @[ @"More", @"ellipsis" ], @[ @"Favorites", @"star.fill" ], @[ @"Featured", @"star.fill" ], @[ @"Top Rated", @"star.fill" ], @[ @"Recents", @"clock.fill" ],
     @[ @"Contacts", @"person.crop.circle.fill" ], @[ @"History", @"clock.fill" ], @[ @"Bookmarks", @"book.fill" ], @[ @"Search", @"magnifyingglass" ], @[ @"Downloads", @"square.and.arrow.down.fill" ],
     @[ @"Most Recent", @"clock.fill" ], @[ @"Most Viewed", @"list.number" ] ];
   NSArray<NSString *> *d = (NSUInteger)n < all.count ? all[(NSUInteger)n] : @[ @"", @"" ];
-  return [self initWithTitle:d[0] image:[UIImage systemImageNamed:d[1]] tag:tag];
+  self.title = d[0]; self.image = [UIImage systemImageNamed:d[1]];
 }
+- (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
+  if ((self = [self initWithTitle:nil image:nil tag:tag])) [self simBecomeSystemItem:n];
+  return self;
+}
+- (instancetype)init { return [super init]; }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   NSNumber *n = SIMNibCreationValue(coder, @"systemItem");
-  self = n ? [self initWithTabBarSystemItem:n.integerValue tag:0] : [self init];
-  if (self) SIMNibDecode(coder, self);
+  if (!(self = [super init])) return nil;
+  if (n) [self simBecomeSystemItem:n.integerValue];
+  SIMNibDecode(coder, self);
   return self;
 }
 - (void)simChanged { [_simBar simReload]; }
 - (void)setSelectedImage:(UIImage *)i { _selectedImage = i; [self simChanged]; }
 - (void)setBadgeValue:(NSString *)v { _badgeValue = [v copy]; [self simChanged]; }
 - (void)simAppearanceChanged { if ([_simBar respondsToSelector:@selector(simAppearanceChanged)]) [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
-- (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
 - (void)setBadgeTextAttributes:(NSDictionary *)a forState:(UIControlState)s { if (!_badgeLooks) _badgeLooks = [NSMutableDictionary new]; _badgeLooks[@(s)] = [a copy]; [self simChanged]; }
 - (NSDictionary *)badgeTextAttributesForState:(UIControlState)s { return _badgeLooks[@(s)]; }
 - (void)setBadgeColor:(UIColor *)c { _badgeColor = c; [self simChanged]; }
@@ -165,7 +171,7 @@ static void Appear(UIView *v, BOOL on) {
   _badge.frame = CGRectMake((w - b.width) / 2, (18 - b.height) / 2, b.width, b.height);
 }
 - (NSString *)simAccessibilityRole { return @"radioButton"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return self.selected ? @"1" : @"0"; }
 @end
 
@@ -316,6 +322,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (_UITabBarButton *b in _buttons) if (b->_item != _simSearchItem) [a addObject:b];
   return a;
 }
+- (UIView *)simButtonOf:(UITabBarItem *)i { for (_UITabBarButton *b in _buttons) if (b->_item == i) return b; return nil; }
 - (_UITabBarButton *)simSearchView { for (_UITabBarButton *b in _buttons) if (_simSearchItem && b->_item == _simSearchItem) return b; return nil; }
 - (NSInteger)simSelected { NSArray<_UITabBarButton *> *in = self.simInside; for (NSUInteger i = 0; i < in.count; i++) if (in[i]->_item == _selectedItem) return (NSInteger)i; return -1; }
 - (BOOL)simTiny { return _simSmall || _simKept; }
@@ -582,6 +589,16 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)simSetOwner:(UITabBarController *)owner;
 - (UITab *)simFind:(NSString *)identifier;
 @end
+// The button of a tab or of its item, for popovers. The row of tabs at the top of an iPad has none to give.
+UIView *SIMViewOfTab(id tab) {
+  UITabBarItem *item = [tab isKindOfClass:[UITab class]] ? [tab viewController].tabBarItem : [tab isKindOfClass:[UITabBarItem class]] ? tab : nil;
+  if (!item.simBar) return nil;
+  for (NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:item.simBar]; all.count; [all removeObjectAtIndex:0]) {
+    if ([all[0] isKindOfClass:[_UITabBarButton class]] && ((_UITabBarButton *)all[0])->_item == item) return all[0];
+    [all addObjectsFromArray:all[0].subviews];
+  }
+  return nil;
+}
 @implementation UITab { @package UITabViewControllerProvider _provider; }
 - (UITabGroup *)managingTabGroup { UITabGroup *g = _parent; while (g && !g.managingNavigationController) g = g.parent; return g; }
 - (BOOL)hasVisiblePlacement {
@@ -608,6 +625,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _viewController.tabBarItem = i;
   return _viewController;
 }
+- (UIView *)simButton { return [_tabBarController.tabBar simButtonOf:_viewController.tabBarItem]; }
+- (CGRect)simPlaceIn:(UIView *)v { UIView *b = self.simButton; return b ? [b simPlaceIn:v] : CGRectNull; }
 - (void)setTitle:(NSString *)t { _title = [t copy]; _viewController.tabBarItem.title = t; }
 - (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }
 - (void)setBadgeValue:(NSString *)b { _badgeValue = [b copy]; _viewController.tabBarItem.badgeValue = b; }
@@ -773,7 +792,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _index = NSNotFound;
     _tabBar = [UITabBar new];
     __weak UITabBarController *me = self;
-    _tabBar.simTapped = ^(UITabBarItem *i) { [me simTap:i]; };
+    _tabBar.simTapped = ^(UITabBarItem *i) { [me simEndCarrying]; [me simTap:i]; };
     _tabBar.simExpand = ^{ [me simShrink:NO]; };
     _tabs = @[];
   }
@@ -1340,6 +1359,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     [self->_tabBar layoutIfNeeded];
   }];
 }
+- (void)simEndCarrying { if (_carrier) [self.simNav simFinishNow]; }
 - (void)simSettleBar {
   if (!self.viewIfLoaded) return;
   _carrier = nil;

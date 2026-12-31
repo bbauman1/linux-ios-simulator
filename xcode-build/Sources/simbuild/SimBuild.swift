@@ -405,7 +405,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -520,6 +520,14 @@ struct Tool: ParsableCommand {
         func run() throws { try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command) }
     }
 
+    struct NameClasses: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "name-classes")
+        @Argument var header: String
+        @Argument var clang: String
+        @Argument var output: String
+        func run() throws { try ToolSteps.nameClasses(in: header, clang: clang, output: output) }
+    }
+
     struct Link: ParsableCommand {
         @Argument(parsing: .captureForPassthrough) var command: [String] = []
         func run() throws { try ToolSteps.link(command.first == "--" ? Array(command.dropFirst()) : command) }
@@ -550,15 +558,17 @@ struct Tool: ParsableCommand {
         @Option var overlay: String
         @Option var outputMap = ""
         @Flag var keepConditions = false
+        @Flag var hasDarwin = false
         @Flag var hasCamera = false
         @Flag var separateNetworking = false
         @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Flag var checksMembers = false
+        @Flag var isLenient = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, hideDarwin: hideDarwin,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }

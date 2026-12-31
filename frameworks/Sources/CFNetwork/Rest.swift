@@ -107,7 +107,7 @@ public enum CFHostInfoType: Int32, Sendable {
 }
 public struct CFHostClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
 }
 open class CFHTTPAuthentication: NSObject, @unchecked Sendable {
@@ -141,7 +141,7 @@ public enum CFNetServiceMonitorType: Int32, Sendable {
 }
 public struct CFNetServiceClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
 }
 public struct CFNetServiceRegisterFlags: RawRepresentable, Hashable, @unchecked Sendable {
@@ -250,7 +250,7 @@ nonisolated(unsafe) public let kCFHTTPAuthenticationSchemeXMobileMeAuthToken: CF
 nonisolated(unsafe) public let kCFHTTPAuthenticationUsername: CFString = "kCFHTTPAuthenticationUsername"
 public func CFHTTPMessageApplyCredentialDictionary(_ a: CFHTTPMessage, _ b: CFHTTPAuthentication, _ c: CFDictionary, _ d: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFHTTPMessageApplyCredentials(_ a: CFHTTPMessage, _ b: CFHTTPAuthentication, _ c: CFString?, _ d: CFString?, _ e: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
-nonisolated(unsafe) public let kCFHTTPVersion1_1: CFString = "kCFHTTPVersion1_1"
+nonisolated(unsafe) public let kCFHTTPVersion1_1: CFString = "HTTP/1.1"
 public func CFFTPCreateParsedResourceListing(_ a: CFAllocator?, _ b: UnsafePointer<UInt8>, _ c: CFIndex, _ d: UnsafeMutablePointer<Unmanaged<CFDictionary>?>?) -> CFIndex { _missing("CFFTPCreateParsedResourceListing") }
 nonisolated(unsafe) public let kCFFTPResourceGroup: CFString = "kCFFTPResourceGroup"
 nonisolated(unsafe) public let kCFFTPResourceLink: CFString = "kCFFTPResourceLink"

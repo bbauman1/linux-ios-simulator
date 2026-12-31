@@ -16,10 +16,17 @@ struct LabeledRow<Title: View, Control: View>: View {
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isInList) private var isInList
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
         else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else if stacksLargeText && usesGlass && !isWideWindow && isInList {
+            // On iOS 27, a value that doesn't fit beside its label goes below it.
+            ViewThatFits(in: .horizontal) {
+                HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) }
+                VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+            }
         } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
     }
 }
@@ -52,7 +59,11 @@ private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool
 /// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
 extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
-extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
+extension EnvironmentValues {
+    var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } }
+    /// What `labelsVisibility(_:)` asked for around this view
+    public var labelsVisibility: Visibility { labelsAreHidden ? .hidden : .automatic }
+}
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
 public struct Toggle<Label: View>: View {
@@ -155,6 +166,9 @@ public struct Slider<Label: View>: View {
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
+    /// The part of the track that the handle can go to.
+    var enabled = 0.0...1.0
+    private var reachable: [Double] { ticks.filter { enabled.contains($0) } }
     /// Ticks without a step are the only places for the handle.
     var snapsToTicks = false
     @State private var edit = SliderEdit()
@@ -162,7 +176,7 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.label = label()
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
@@ -174,7 +188,7 @@ public struct Slider<Label: View>: View {
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: onEditingChanged)
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
         ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
     }
     @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
@@ -185,7 +199,7 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? ticks.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
+        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? reachable.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
@@ -220,7 +234,7 @@ public struct Slider<Label: View>: View {
                 // A quick touch may move the handle without a press.
                 let isAlone = !edit.isOn
                 if isAlone { editing(true) }
-                fraction.wrappedValue = snapsToTicks ? ticks.min { abs($0 - new) < abs($1 - new) } ?? new : new
+                fraction.wrappedValue = snapsToTicks ? reachable.min { abs($0 - new) < abs($1 - new) } ?? new : new
                 if isAlone { editing(false) }
             }
         }
@@ -246,7 +260,7 @@ extension Slider {
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }
 }
@@ -517,7 +531,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -726,13 +740,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         if let value = child.traits.tag?.base as? SelectionValue { selection = value }
     }
     public var body: some View {
-        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
     fileprivate var options: some View {
         let selection = selection
-        return ChildrenReader(content) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -752,7 +766,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
-                HStack(spacing: 1) {
+                SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
@@ -834,4 +848,18 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
 extension Picker where Label == Text {
     public init(_ title: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+}
+/// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
+struct SegmentRow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
+        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + max(count - 1, 0)
+        return CGSize(width: proposal.width ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - count + 1) / count, 0)
+        for (i, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + 1), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+        }
+    }
 }

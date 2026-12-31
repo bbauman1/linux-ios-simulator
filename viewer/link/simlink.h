@@ -34,6 +34,9 @@ typedef enum {
                               if the app turned too, else with simlink_reply_error and why not */
     SIMLINK_SHORTCUTS,     /* which shortcuts the app has: leave it to simlink_serve */
     SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
+    SIMLINK_NOTIFICATIONS, /* text: what to do with one, as JSON: leave it to simlink_serve */
+    SIMLINK_SOUND,         /* text: "call_start", "call_end", "headphones_in" or "headphones_out": leave it to simlink_serve */
+    SIMLINK_ACCESSIBILITY, /* text: the name of a text size, a space, and the accessibility settings that are on, with commas. Both can be empty */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 
@@ -78,7 +81,7 @@ int simlink_ask_to_turn(simlink *link, int landscape);
  * Call it until it returns 0, because one read can bring several events. */
 int simlink_next(simlink *link, simlink_event *event);
 
-/* Hands SIMLINK_LOCATION, SIMLINK_PUSH and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
+/* Hands SIMLINK_LOCATION, SIMLINK_PUSH, SIMLINK_NOTIFICATIONS and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
  * that the app has loaded, and replies. 0 for other events, which it leaves alone. */
 int simlink_serve(simlink *link, const simlink_event *event);
 
@@ -91,6 +94,9 @@ int simlink_reply_tree(simlink *link, int64_t request_id, const char *tree_json)
  * none, so draw all of it. Then present it with simlink_end_frame. It stays readable until the simlink_begin_frame
  * after that. NULL without memory or once the link is closed. Asking again before simlink_end_frame gives the same. */
 void *simlink_begin_frame(simlink *link, int width, int height);
+/* After simlink_begin_frame: a number for this memory. As long as it gives the same number, what the app last drew there is still
+ * there, with an alpha of 255. See sr_pixels_stay. */
+uint64_t simlink_frame_life(simlink *link);
 /* Presents that frame. A thread of the link compares it with the last one and sends what changed, so the app can draw
  * the next frame meanwhile. Blocks while two frames are on their way, which paces the app. A reply arrives after the
  * frames presented before it. */

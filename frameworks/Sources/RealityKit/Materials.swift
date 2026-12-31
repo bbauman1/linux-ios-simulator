@@ -1,5 +1,6 @@
 import CoreGraphics
 import ImageIO
+import Metal
 import SceneKit
 
 public protocol Material { typealias Color = UIColor; var name: String? { get set }; func _node() -> SCNMaterial }
@@ -37,18 +38,33 @@ public class TextureResource: Hashable, @unchecked Sendable {
 }
 public enum MaterialParameters {
   public struct Texture: Hashable, @unchecked Sendable {
-    public struct Sampler: Hashable, @unchecked Sendable { public init() {} }
+    /// How a picture goes on past its edges, and how it is made larger and smaller
+    public struct Sampler: Hashable, @unchecked Sendable {
+      private var descriptor: MTLSamplerDescriptor?
+      public init() {}
+      public init(_ descriptor: MTLSamplerDescriptor) { self.descriptor = descriptor.copy() as? MTLSamplerDescriptor }
+      public func access<R>(_ body: (MTLSamplerDescriptor) throws -> R) rethrows -> R { try body(descriptor ?? Self.standard) }
+      public mutating func modify(_ body: (MTLSamplerDescriptor) throws -> Void) rethrows { let d = access { $0.copy() as? MTLSamplerDescriptor } ?? Self.standard; try body(d); descriptor = d }
+      private static var standard: MTLSamplerDescriptor { let d = MTLSamplerDescriptor(); d.sAddressMode = .repeat; d.tAddressMode = .repeat; d.magFilter = .linear; d.minFilter = .linear; d.mipFilter = .linear; return d }
+      private var key: [UInt] { access { [$0.sAddressMode.rawValue, $0.tAddressMode.rawValue, $0.magFilter.rawValue, $0.minFilter.rawValue, $0.mipFilter.rawValue] } }
+      public static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+      public func hash(into h: inout Hasher) { h.combine(key) }
+      func set(_ p: SCNMaterialProperty) {
+        func wrap(_ m: MTLSamplerAddressMode) -> SCNWrapMode { switch m { case .repeat: .repeat; case .mirrorRepeat: .mirror; case .clampToZero, .clampToBorderColor: .clampToBorder; default: .clamp } }
+        access { p.wrapS = wrap($0.sAddressMode); p.wrapT = wrap($0.tAddressMode); p.magnificationFilter = $0.magFilter == .nearest ? .nearest : .linear; p.minificationFilter = $0.minFilter == .nearest ? .nearest : .linear }
+      }
+    }
     public var resource: TextureResource, sampler: Sampler, uvIndex = 0
     public init(_ resource: TextureResource, sampler: Sampler = .init()) { self.resource = resource; self.sampler = sampler }
   }
 }
 /// The older way to give a colour or a picture
 public enum MaterialColorParameter: Hashable, @unchecked Sendable { case color(UIColor), texture(TextureResource) }
-public enum MaterialScalarParameter: Hashable, @unchecked Sendable, ExpressibleByFloatLiteral { case float(Float), texture(TextureResource); public init(floatLiteral x: Float) { self = .float(x) } }
+public enum MaterialScalarParameter: Hashable, @unchecked Sendable, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral { case float(Float), texture(TextureResource); public init(floatLiteral x: Float) { self = .float(x) }; public init(integerLiteral x: Int) { self = .float(Float(x)) } }
 
 /// A picture times a colour. A picture is multiplied into the colour once, when the material is made.
 private func paint(_ p: SCNMaterialProperty, _ color: UIColor, _ texture: MaterialParameters.Texture?, _ uv: MaterialParameterTypes.TextureCoordinateTransform) {
-  guard let texture else { p.contents = color; return }; p.contents = tinted(texture.resource.image, color); p.wrapS = .repeat; p.wrapT = .repeat; p.contentsTransform = uv.matrix
+  guard let texture else { p.contents = color; return }; p.contents = tinted(texture.resource.image, color); texture.sampler.set(p); p.contentsTransform = uv.matrix
 }
 private func tinted(_ image: CGImage, _ color: UIColor) -> CGImage {
   var (r, g, b, a) = (CGFloat(1), CGFloat(1), CGFloat(1), CGFloat(1)); color.getRed(&r, green: &g, blue: &b, alpha: &a); if r == 1, g == 1, b == 1 { return image }
@@ -62,7 +78,7 @@ private func clear(_ image: CGImage) -> CGImage {
   for i in gray.indices { for c in 0..<4 { out[4 * i + c] = gray[i] } }
   return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: CGDataProvider(data: Data(out) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent) ?? image
 }
-private func amount(_ p: SCNMaterialProperty, _ scale: Float, _ texture: MaterialParameters.Texture?, _ uv: MaterialParameterTypes.TextureCoordinateTransform) { if let texture { p.contents = texture.resource.image; p.intensity = CGFloat(scale); p.wrapS = .repeat; p.wrapT = .repeat; p.contentsTransform = uv.matrix } else { p.contents = scale } }
+private func amount(_ p: SCNMaterialProperty, _ scale: Float, _ texture: MaterialParameters.Texture?, _ uv: MaterialParameterTypes.TextureCoordinateTransform) { if let texture { p.contents = texture.resource.image; p.intensity = CGFloat(scale); texture.sampler.set(p); p.contentsTransform = uv.matrix } else { p.contents = scale } }
 
 public enum MaterialParameterTypes {
   public struct TextureCoordinateTransform: Hashable, Sendable {

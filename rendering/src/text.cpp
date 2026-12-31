@@ -288,6 +288,8 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         tl::TextStyle s;
         if (i > 0 && i < starts.size() && (starts[i] >= to || starts[i] + (int64_t)r.text.size() <= from)) { styles.push_back(s); continue; }  // not in it
         s.setFontFamilies({fonts::exact_family(r.font->face)});
+        // Our stand-in for SF Mono joins signs such as -> and != into one. Apple's has nothing of the kind.
+        if (r.font->family == "system-mono") s.addFontFeature(SkString("calt"), 0);
         s.setFontStyle(r.font->typeface->fontStyle());
         s.setFontSize((float)(r.font->size * r.font->draw_scale));
         s.setFontHinting(SkFontHinting::kNone);
@@ -553,8 +555,9 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
                 desc = std::max(desc, r.box.origin.y + r.box.size.height);
             } else {
                 auto &o = r.font->metrics;
-                asc = std::max(asc, o.ascent + r.a.baseline_offset);
-                desc = std::max(desc, o.descent - r.a.baseline_offset);
+                // Raised or lowered text makes room on its side, and keeps what it has on the other (measured in SwiftUI).
+                asc = std::max(asc, o.ascent + std::max(r.a.baseline_offset, 0.0));
+                desc = std::max(desc, o.descent - std::min(r.a.baseline_offset, 0.0));
                 lead = std::max(lead, o.leading);
             }
             any = true;

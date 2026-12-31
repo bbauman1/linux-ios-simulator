@@ -10,7 +10,9 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
   UITabBarSystemItemMore, UITabBarSystemItemFavorites, UITabBarSystemItemFeatured, UITabBarSystemItemTopRated, UITabBarSystemItemRecents, UITabBarSystemItemContacts,
   UITabBarSystemItemHistory, UITabBarSystemItemBookmarks, UITabBarSystemItemSearch, UITabBarSystemItemDownloads, UITabBarSystemItemMostRecent, UITabBarSystemItemMostViewed,
 };
-@interface UITabBarItem : UIBarItem
+@interface UITabBarItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(nullable NSString *)title image:(nullable UIImage *)image tag:(NSInteger)tag;
 - (instancetype)initWithTitle:(nullable NSString *)title image:(nullable UIImage *)image selectedImage:(nullable UIImage *)selectedImage;
 - (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)item tag:(NSInteger)tag;
@@ -19,8 +21,6 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nullable, nonatomic, copy) UIColor *badgeColor;
 - (void)setBadgeTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)textAttributes forState:(UIControlState)state;
 - (nullable NSDictionary<NSAttributedStringKey, id> *)badgeTextAttributesForState:(UIControlState)state;
-/// Moves the image: positive values move an edge inwards.
-@property(nonatomic) UIEdgeInsets imageInsets;
 /// Moves the title.
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @end
@@ -58,7 +58,8 @@ typedef NS_ENUM(NSInteger, UITabBarMinimizeBehavior) { UITabBarMinimizeBehaviorA
 typedef NS_ENUM(NSInteger, UITabPlacement) { UITabPlacementAutomatic, UITabPlacementDefault, UITabPlacementOptional, UITabPlacementMovable, UITabPlacementPinned, UITabPlacementFixed, UITabPlacementSidebarOnly };
 typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 /// One tab of a tab bar controller. Its page is made when the tab is added.
-@interface UITab : NSObject
+@interface UITab : NSObject <UIPopoverPresentationControllerSourceItem>
+- (CGRect)simPlaceIn:(UIView *)view NS_SWIFT_NAME(_place(in:));
 - (instancetype)initWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(NSString *)identifier viewControllerProvider:(nullable UITabViewControllerProvider)provider;
 @property(nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;

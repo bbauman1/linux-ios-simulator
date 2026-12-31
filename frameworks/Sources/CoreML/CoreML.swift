@@ -29,7 +29,7 @@ open class MLModelConfiguration: NSObject, NSCopying, @unchecked Sendable {
         return new
     }
 }
-open class MLPredictionOptions: NSObject, @unchecked Sendable { open var usesCPUOnly = false }
+open class MLPredictionOptions: NSObject, @unchecked Sendable { open var usesCPUOnly = false, outputBackings: [String: Any] = [:] }
 
 // MARK: Values
 public enum MLFeatureType: Int, Sendable { case invalid, int64, double, string, image, multiArray, dictionary, sequence, state }
@@ -65,6 +65,23 @@ open class MLMultiArray: NSObject, @unchecked Sendable {
     public convenience init<C: Collection>(_ data: C) throws where C.Element == Float { try self.init(shape: [NSNumber(value: data.count)], dataType: .float32); for (i, x) in data.enumerated() { put(Double(x), i) } }
     public convenience init<C: Collection>(_ data: C) throws where C.Element == Int { try self.init(shape: [NSNumber(value: data.count)], dataType: .int32); for (i, x) in data.enumerated() { put(Double(x), i) } }
     public convenience init<C: Collection>(_ data: C) throws where C.Element == Int32 { try self.init(shape: [NSNumber(value: data.count)], dataType: .int32); for (i, x) in data.enumerated() { put(Double(x), i) } }
+    /// Arrays put one behind the other along one dimension. Their other dimensions have to be the same.
+    public convenience init(concatenating arrays: [MLMultiArray], axis: Int, dataType: MLMultiArrayDataType) {
+        precondition(!arrays.isEmpty, "There are no arrays to put together")
+        let first = arrays[0].shape.map(\.intValue), axis = axis < 0 ? axis + first.count : axis
+        precondition(first.indices.contains(axis), "There is no dimension \(axis) in \(first)")
+        for a in arrays { precondition(a.shape.count == first.count && a.shape.indices.allSatisfy { $0 == axis || a.shape[$0].intValue == first[$0] }, "\(a.shape) doesn't fit \(first) along dimension \(axis)") }
+        var whole = first; whole[axis] = arrays.reduce(0) { $0 + $1.shape[axis].intValue }
+        try! self.init(shape: whole.map { NSNumber(value: $0) }, dataType: dataType)
+        // Everything after the dimension is one block, and there are as many rounds as numbers before it.
+        let rounds = first[..<axis].reduce(1, *), after = first[(axis + 1)...].reduce(1, *); var at = 0
+        for round in 0..<rounds {
+            for a in arrays {
+                let block = a.shape[axis].intValue * after
+                for i in 0..<block { put(a.number(a.offset(round * block + i)).doubleValue, at); at += 1 }
+            }
+        }
+    }
     deinit { free() }
 
     private func number(_ offset: Int) -> NSNumber {

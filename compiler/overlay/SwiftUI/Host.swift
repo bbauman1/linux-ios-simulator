@@ -31,20 +31,16 @@ import Glibc
   }
 }
 
-/// A view that stands for an element of the accessibility tree and that nobody sees.
-protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
 private func add(_ name: String, _ types: String, to view: UIView, _ block: Any) {
   _ = class_addMethod(type(of: view), Selector(name), imp_implementationWithBlock(block), types)
 }
-@MainActor func _simUseRole(_ v: any _SIMAccessibilityRole) {
-  let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
-  add("simAccessibilityRole", "@@:", to: v, role)
-}
 /// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.
-protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
+protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get }; var _wantsKeyboard: Bool { get } }
 @MainActor func _simUseTypedText(_ v: any _SIMTypedText) {
   let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
   add("simBeforeCaret", "@@:", to: v, text)
+  let wants: @convention(block) (AnyObject) -> Bool = { o in MainActor.assumeIsolated { (o as? any _SIMTypedText)?._wantsKeyboard ?? true } }
+  add("simWantsKeyboard", "C@:", to: v, wants)
 }
 /// A view whose height depends on its width, as that of a label does. Auto Layout tells it the width that it found.
 protocol _SIMFitsWidth: UIView {

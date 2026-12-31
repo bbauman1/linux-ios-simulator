@@ -202,6 +202,10 @@ extension UIMenu {
         self.preferredElementSize = preferredElementSize
     }
 }
+extension UITextDirection {
+    public static func storage(_ direction: UITextStorageDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+    public static func layout(_ direction: UITextLayoutDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+}
 extension UIFocusSystem {
     public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
 }
@@ -275,5 +279,13 @@ extension UISheetPresentationController {
     public var preferredCornerRadius: CGFloat? {
         get { _cornerRadius == UISheetPresentationControllerAutomaticDimension ? nil : _cornerRadius }
         set { _cornerRadius = newValue ?? UISheetPresentationControllerAutomaticDimension }
+    }
+}
+
+extension UIPopoverPresentationControllerSourceItem {
+    /// Where the view, bar button or tab is in another view. Nil if it isn't on the screen.
+    @MainActor public func frame(in view: UIView) -> CGRect? {
+        let place = (self as? UIView)?._place(in: view) ?? (self as? UITab)?._place(in: view) ?? (self as? UIBarButtonItem)?._place(in: view) ?? .null
+        return place.isNull ? nil : place
     }
 }

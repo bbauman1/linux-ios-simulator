@@ -41,6 +41,8 @@ private struct Sliding: View {
 
     let fixed = draw(Chart { RuleMark(y: .value("Goal", 5)); PointMark(x: .value("x", 1), y: .value("y", 2)) }.chartXScale(domain: 0...10).chartYScale(domain: [0, 10]).chartXAxis(.hidden).chartYAxis(.hidden)).proxy!
     same(fixed.position(forX: 5), 150, "own domain"); same(fixed.position(forY: 2.5), 150, "own domain, upright")
+    let ends = draw(Chart { RuleMark(x: .value("x", 5)).offset(x: 0, yStart: -5).foregroundStyle(.red) }.chartXScale(domain: 0...10).chartXAxis(.hidden).chartYAxis(.hidden)).nodes
+    same(ends.contains { $0.frame.minY == -5 && $0.frame.height == 205 }, true, "the start of a rule can be moved")
     let logs = draw(Chart { PointMark(x: .value("x", 10), y: .value("y", 2)) }.chartXScale(domain: 1...100, type: .log).chartXAxis(.hidden).chartYAxis(.hidden)).proxy!
     same(logs.position(forX: 10).map { ($0 * 100).rounded() / 100 }, 150, "logarithms")
 
@@ -101,12 +103,13 @@ private struct Sliding: View {
     same(top(dots(7.3).chartYAxis { AxisMarks(values: .automatic(desiredCount: 4, roundUpperBound: false)) }), 7.3, "unless the app says no")
     same(top(dots(7.3).chartYAxis { AxisMarks(values: [0, 9]) }), 9, "or gives the values")
     same(top(dots(2.5).chartYAxis { AxisMarks(values: .automatic(desiredCount: 12)) }), 2.6, "the scale has the steps of its axis")
+    same(words(dots(4).chartYScale(domain: 0...30).chartXAxis(.hidden)), ["0", "10", "20", "30"], "of two steps that fit equally well, the wider one")
     // Bars between two values have the height of a bar, also when marks for the hidden axis are given.
     let pyramid = draw(Chart(items) { BarMark(xStart: .value("a", 0), xEnd: .value("b", -$0.count), y: .value("Name", $0.name)) }.chartYAxis { AxisMarks { AxisValueLabel() } }.chartYAxis(.hidden).chartXAxis(.hidden))
     same(pyramid.nodes.contains { abs($0.frame.height - 70) < 0.01 }, true, "height of a lying bar")
     // Marks that show through a mask
     let masked = Chart { RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10)).mask { PointMark(x: .value("x", 5), y: .value("y", 12)).annotation { Text(verbatim: "note") } } }
-    same(words(masked.chartYScale(domain: 0...14).chartXAxis(.hidden)), Set(stride(from: 0, through: 14, by: 2).map { "\($0)" }), "values in a mask have an axis")
+    same(words(masked.chartYScale(domain: 0...20).chartXAxis(.hidden)), Set(stride(from: 0, through: 20, by: 5).map { "\($0)" }), "values in a mask have an axis")
     let hidden = draw(masked.chartYScale(domain: 0...14)).nodes.flatMap { $0.mask ?? [] }
     func strings(_ nodes: [RenderNode]) -> [String] {
       nodes.flatMap { node -> [String] in

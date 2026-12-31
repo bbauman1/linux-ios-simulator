@@ -48,6 +48,8 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
 SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
     "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
+for name in ("UIView", "UIViewController"):
+    SWIFT_MEMBERS[name] = ["/// For apps that override it. Views and view controllers themselves write nothing.", "open func encode(with coder: NSCoder) {}"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
@@ -101,7 +103,9 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
+# Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
+REQUIRED = {("UIImage", "init(data:)")}
+CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
@@ -339,7 +343,7 @@ def main():
 class Generator:
     def __init__(self, infos, stage, gnustep, out):
         self.infos, self.stage, self.gnustep, self.outdir = infos, stage, gnustep, out
-        self.w = World(); self.out = []; self.selectors = {}; self.protocol_decls = []; self.exports = []; self.functions = []; self.skipped = []; self.forwarders = 0
+        self.w = World(); self.overloads = {}; self.told_apart = {}; self.out = []; self.selectors = {}; self.protocol_decls = []; self.exports = []; self.functions = []; self.skipped = []; self.forwarders = 0
         self.order = []          # class names, superclasses first
         self.getters = {}
         for h in stage.rglob("*.h"):
@@ -581,10 +585,10 @@ class Generator:
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
     def late(self, d):
-        """In the empty version of an optional method: a class whose parent conforms may have the method under its Objective-C name, which Swift's conformance doesn't see."""
+        """In the empty version of an optional method: a class whose parent conforms may have the method, which Swift's conformance doesn't see."""
         if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
         call = f"f(self, [{', '.join(p.name for p in d.params)}])"
-        found = f"if let f = _added(self, {self.sel(d.selector)})"
+        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{d.name}\")"
         if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
         if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
         return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "
@@ -609,7 +613,7 @@ class Generator:
             iso = "@MainActor " if d.name in MAIN_METHODS else "" if owner in NONISOLATED_PROTOCOLS or not (is_protocol or self.is_main(owner)) else "@MainActor "
             self.line(f"{iso}func _f{n}(_ o: _P, _ s: _P{typed}) -> {ret.c} {{ {find}; {body} }}")
             enc = ret.enc + "@:" + "".join(t.enc for t in params)
-            entries.append(f'_Entry(name: "{d.name}", selector: {self.sel(selector)}, types: "{enc}", imp: unsafeBitCast({{ {iso}{closure_names(len(params))} in _f{n}({closure_names(len(params))}) }} as {iso}{c}, to: _P.self), isClass: {"true" if d.cls else "false"}, isOptional: {"true" if d.optional else "false"})')
+            entries.append(f'_Entry(name: "{self.told_apart.get(id(d), d.name)}", selector: {self.sel(selector)}, types: "{enc}", imp: unsafeBitCast({{ {iso}{closure_names(len(params))} in _f{n}({closure_names(len(params))}) }} as {iso}{c}, to: _P.self), isClass: {"true" if d.cls else "false"}, isOptional: {"true" if d.optional else "false"})')
         void = self.w.named("Void")
         if d.kind in ("var", "let"):
             emit(d.getter, [], d.type, f"return {returned(d.type, 'v.' + d.name)}")
@@ -670,6 +674,13 @@ class Generator:
             else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.late(d)}{'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
+        # Methods that differ only in a type, such as shouldReceive for a touch, a press or an event: the app may have just one of them.
+        for d in decls:
+            same = [x for x in decls if x.kind == "func" and x.name == d.name] if d.kind == "func" else []
+            if len(same) < 2: continue
+            at = next(i for i in range(len(d.params)) if len({x.params[i].type.swift for x in same}) == len(same))
+            self.overloads[d.name] = str(at)
+            self.told_apart[id(d)] = f"{d.name}|{d.params[at].type.swift.split('.')[-1]}"
         entries = [x for d in decls for x in self.forwarder(name, d, True)]
         self.protocol_tables.append((name, entries))
         # A stand-in for private objects of the framework
@@ -833,6 +844,7 @@ class Generator:
                 continue
             over = "override " if any(signature(p) == signature(d) for p in parent) else ""
             fail = "return nil" if d.failable else 'fatalError("%s returned nil")' % d.selector
+            over = "required " if (name, d.name) in REQUIRED else over
             self.line(f"  public {over}convenience init{'?' if d.failable else ''}({', '.join(p.declare() for p in d.params)}) {{ guard _prepare(type(of: self), alloc: {'false' if d.cls else 'true'}, {s}, {{ c, f in {call} }}) else {{ {fail} }}; self.init({a}) }}")
         # Objects that Objective-C makes of an app's class
         if designated and not getattr(self, "generics", {}).get(name) or name in CODER or name == "UIResponder" or not chain and "NSCopying" in self.conforms[name] and not getattr(self, "generics", {}).get(name):
@@ -967,6 +979,7 @@ class Generator:
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
+        table["?overloads"] = self.overloads
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v or k in self.class_decls}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")
         print(f"{len(self.w.classes)} classes, {len(self.w.protocols)} protocols, {len(names)} selectors, {len(set(self.skipped))} skipped")

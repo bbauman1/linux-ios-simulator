@@ -146,6 +146,39 @@ import Testing
         h.tap(h.element(label: "hide"))
         #expect(log.events == ["appear", "0->1", "disappear"])
     }
+    /// The older `onChange(of:perform:)` runs the closure from before the change, which packages use to find how much time went by.
+    @Test func olderOnChangeKeepsWhatItCaptured() {
+        final class Log { var events: [String] = [] }
+        struct Inner: View {
+            let log: Log, n: Int
+            var body: some View { Text("t").onChange(of: n, perform: { log.events.append("\(n), new \($0)") }).onChange(of: n) { log.events.append("\(n)") } }
+        }
+        struct Root: View { let log: Log; @State var n = 0; var body: some View { VStack { Button("add") { n += 1 }; Inner(log: log, n: n) } } }
+        let log = Log(), h = host(Root(log: log))
+        h.render()
+        h.tap(h.element(label: "add")); h.tap(h.element(label: "add"))
+        #expect(log.events.sorted() == ["0, new 1", "1", "1, new 2", "2"])
+    }
+    @Test func severalViewsInAButtonLieSideBySide() {
+        for style in [AnyView(Button {} label: { Spacer(); Text("Submit"); Spacer() }.buttonStyle(.borderedProminent)), AnyView(Button {} label: { Spacer(); Text("Submit"); Spacer() })] {
+            let h = host(style.accessibilityIdentifier("b"))
+            h.render()
+            let frame = h.element(label: "Submit")?.frame ?? [0, 0, 0, 0]
+            #expect(frame[2] > 100 && frame[3] < 60, "\(frame)")
+        }
+    }
+    /// Pow gives each particle of a canvas a number this way.
+    @Test func symbolsNumberedByAVariadicView() {
+        struct Numbered: _VariadicView.MultiViewRoot {
+            func body(children: _VariadicView.Children) -> some View { ForEach(Array(zip(0..., children)), id: \.1.id) { offset, child in child.tag(offset) } }
+        }
+        nonisolated(unsafe) var found: [CGSize?] = []
+        let h = host(Canvas { c, _ in found = (0..<3).map { c.resolveSymbol(id: $0)?.size } } symbols: {
+            _VariadicView.Tree(Numbered()) { Group { Color.red.frame(width: 5, height: 5); Color.red.frame(width: 6, height: 6) }.font(.title) }
+        })
+        h.render()
+        #expect(found == [CGSize(width: 5, height: 5), CGSize(width: 6, height: 6), nil])
+    }
     @Test func taskRunsAndIsCancelled() async throws {
         final class Log: @unchecked Sendable { var events: [String] = [] }
         struct Root: View {

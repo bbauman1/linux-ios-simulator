@@ -199,7 +199,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0 }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
@@ -241,13 +241,20 @@ public struct ToolbarSpacer: ToolbarContent {
 }
 public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
-    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
+    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList {
+        var list = content._entries.list
+        for i in list.indices where list[i].place.isEmpty { list[i].place = "\(i)" }
+        return .init(_entries: .init(list: list))
+    }
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
     public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
-    public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
-    public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }
-    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList { .init(_entries: .init(list: parts.flatMap(\._entries.list))) }
+    public static func buildEither(first: _ToolbarList) -> _ToolbarList { join([first]) }
+    public static func buildEither(second: _ToolbarList) -> _ToolbarList { join([.init(_entries: .init(list: [])), second]) }
+    /// Every entry knows its place in the source, so that it keeps its state when another one before it comes or goes.
+    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList {
+        .init(_entries: .init(list: parts.enumerated().flatMap { index, part in part._entries.list.map { var entry = $0; entry.place = "\(index).\(entry.place)"; return entry } }))
+    }
 }
 
 // MARK: - Stack
@@ -589,7 +596,25 @@ extension TupleView: ColumnsOfViews {}
 
 extension View {
     /// Reports a preference on each update of this view, for values that cannot be compared.
+    func stopsPreference<K: PreferenceKey>(_ key: K.Type, _ stops: Bool) -> some View { PreferenceStop<Self, K>(content: self, stops: stops) }
     func observePreference<K: PreferenceKey>(_ key: K.Type, _ action: @escaping @MainActor (K.Value) -> Void) -> some View { PreferenceReporter<Self, K>(content: self, action: action) }
+}
+/// Hides a preference of the content from everything around it, and its changes too.
+struct PreferenceStop<Content: View, K: PreferenceKey>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, stops: Bool
+    func makeNode(_ context: NodeContext) -> Node { PreferenceStopNode<Content, K>(context) }
+}
+final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
+    private var child: Node?, stops = false
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        stops = (view as! PreferenceStop<Content, K>).stops
+        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+    }
+    override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
+    override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
 }
 struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView {
     typealias Body = Never
@@ -983,6 +1008,8 @@ struct Presentation: Identifiable {
     enum Kind { case sheet, popover, cover, alert, dialog, floating }
     let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
     let dismiss: @MainActor () -> Void
+    /// Menus and bubbles stay beside what opened them.
+    var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
 }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
@@ -1008,9 +1035,13 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.isWideWindow) private var isWide
+    /// What a sheet below its full height, or any sheet on iOS 27, presents goes over the whole window, so the root around the sheet shows it.
+    @Environment(\.isInPartialSheet) private var isInPartialSheet
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
+        // On iOS 27 a full sheet over another one leaves the top of that visible.
+        let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
@@ -1029,20 +1060,16 @@ struct PresentationRoot<Content: View>: View {
                     $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
                 .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { new in
-                    let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
-                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
-                    else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
-                    presented = new
-                }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
-            if holdsPreview { (isPlain ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
+                .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
@@ -1054,6 +1081,14 @@ struct PresentationRoot<Content: View>: View {
             if isWindow, let editing { ShareHost(shared: editing.shared) }
             if isWindow { KeyboardHost() }
         }
+        .observePreference(PresentationKey.self) { [isInPartialSheet] all in
+            let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
+            let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
+            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
+            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+            presented = new
+        }
+        .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
@@ -1063,7 +1098,9 @@ struct PresentationRoot<Content: View>: View {
     }
 }
 struct PresentationView: View {
-    let item: Presentation, setFull: @MainActor (Bool) -> Void
+    let item: Presentation
+    var isBehind = false, isOver = false
+    let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
@@ -1073,7 +1110,7 @@ struct PresentationView: View {
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
-            SheetView(item: item, setFull: setFull)
+            SheetView(item: item, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
         case .dialog where (usesGlass || isWide) && item.anchor != nil:
@@ -1169,9 +1206,9 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
-                    let float = $0.sheetFloat, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
+                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
                     $0 = environment
-                    $0.sheetFloat = float
+                    ($0.sheetFloat, $0.isInPartialSheet) = (float, isPartial)
                     // A card or bubble is narrow, whatever it was opened from.
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
                     ($0.cardRadius, $0.cardFoot) = (radius, foot)
@@ -1195,6 +1232,24 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isInList = false
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
+        }
+    }
+}
+/// Two buttons of an alert beside each other, or one above the other, the second one first, if a title needs more than its half.
+private struct AlertPair: Layout {
+    private func isStacked(_ width: CGFloat, _ views: Subviews) -> Bool { views.contains { $0.sizeThatFits(.unspecified).width > (width - 8) / 2 } }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, isStacked = isStacked(width, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: isStacked ? width : (width - 8) / 2, height: nil)).height }
+        return CGSize(width: width, height: isStacked ? heights.reduce(0, +) + 8 * CGFloat(max(heights.count - 1, 0)) : heights.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let isStacked = isStacked(bounds.width, subviews)
+        var at = bounds.origin
+        for view in isStacked ? Array(subviews.reversed()) : Array(subviews) {
+            let size = ProposedViewSize(width: isStacked ? bounds.width : (bounds.width - 8) / 2, height: isStacked ? nil : bounds.height)
+            view.place(at: at, proposal: size)
+            if isStacked { at.y += view.sizeThatFits(size).height + 8 } else { at.x += size.width! + 8 }
         }
     }
 }
@@ -1262,7 +1317,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                         VStack(spacing: 8) { ForEach(others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                             .background { ForEach(cancel) { $0.modifyItems { [anchor] in CancelItem($0, id: $1, env: $2, anchor: anchor) } } }
                     } else if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
-                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                        AlertPair { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     } else {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }

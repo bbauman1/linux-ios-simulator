@@ -16,6 +16,7 @@ extension UIControl.State {
 extension UIImage {
   public func pngData() -> Data? { UIImagePNGRepresentation(self) }
   public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
+  public func heicData() -> Data? { UIImageHEICRepresentation(self) }
 }
 extension UISheetPresentationController {
   public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
@@ -91,8 +92,10 @@ extension UIContextMenuConfiguration {
 }
 extension UIView {
   public static func animate(springDuration duration: TimeInterval = 0.5, bounce: CGFloat = 0, initialSpringVelocity: CGFloat = 0, delay: TimeInterval = 0,
-                             options: UIView.AnimationOptions = [], animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {
-    __animate(springDuration: duration, bounce: bounce, initialSpringVelocity: initialSpringVelocity, delay: delay, options: options, animations: animations, completion: completion)
+                             options: UIView.AnimationOptions = [], animations: () -> Void, completion: ((Bool) -> Void)? = nil) {
+    withoutActuallyEscaping(animations) { animations in  // runs before the call returns
+      __animate(springDuration: duration, bounce: bounce, initialSpringVelocity: initialSpringVelocity, delay: delay, options: options, animations: animations, completion: completion)
+    }
   }
 }
 

@@ -607,6 +607,15 @@ SR_CLONES void widen_by_4(float *__restrict to, const float *__restrict from, in
             to[k] = b + (a - b) * 0.375f, to[k + 4] = b + (a - b) * 0.125f, to[k + 8] = b + (c - b) * 0.125f, to[k + 12] = b + (c - b) * 0.375f;
         }
 }
+// The same for eight cells between each two.
+SR_CLONES void widen_by_8(float *__restrict to, const float *__restrict from, int n) {
+    for (int i = 0; i < n; i++, from += 4)
+        for (int j = 0; j < 8; j++, to += 4) {
+            const float t = (j + 0.5f) / 8 - 0.5f, u = t < 0 ? -t : t;
+            const float *beside = t < 0 ? from : from + 8;
+            for (int k = 0; k < 4; k++) to[k] = from[k + 4] + (beside[k] - from[k + 4]) * u;
+        }
+}
 // The same for two cells between each two.
 SR_CLONES void widen_by_2(float *__restrict to, const float *__restrict from, int n) {
     for (int i = 0; i < n; i++, from += 4, to += 8)
@@ -739,6 +748,9 @@ private:
         }, result);
         if (!r.intersect(behind_ ? source : m.spread(source, false))) return false;
         if (behind_ && !mask_ && source == r && std::min(m.sx, m.sy) >= 24 && r.width() <= 1400 && r.height() <= 700) return blur_within(in, m.sx, m.sy, r, result);
+        // The same everywhere: also one for whole rows, which needs no copy with a mirror around it.
+        if (!mask_ && matrix.isScaleTranslate() && std::min(m.sx, m.sy) > 0 && std::max(m.sx, m.sy) <= 100)
+            return blur_rows(in, at, matrix, r, m, [&](float) { return SoftEdge::Look{sigma_, 1, 0}; }, result);
         auto mirror = [&] {  // the mirror image, as far as a blur reaches with its cells
             if (!behind_) return true;
             const int rx = m.rx + 2 * Axis(m.sx).cell, ry = m.ry + 2 * Axis(m.sy).cell;
@@ -1041,13 +1053,14 @@ private:
             return g;
         };
         const int left = (r.left() - 1) >> 1, top = (r.top() - 1) >> 1, columns = w / 2 + 3, count = h / 2 + 3;
-        // Wider blurs work on cells of 4 x 4 pixels, and wide ones on 8 x 8.
-        static constexpr float kMiddle = 11, kWide = 24;
-        const bool any_middle = std::min(m.sx, m.sy) >= kMiddle, any_wide = std::min(m.sx, m.sy) >= kWide;
+        // Wider blurs work on cells of 4 x 4 pixels, wide ones on 8 x 8, and the widest on 16 x 16.
+        static constexpr float kMiddle = 11, kWide = 24, kWidest = 48;
+        const bool any_middle = std::min(m.sx, m.sy) >= kMiddle, any_wide = std::min(m.sx, m.sy) >= kWide, any_widest = std::min(m.sx, m.sy) >= kWidest;
         int rx = (int)kernel(m.sx).size() - 1, ry = (int)kernel(m.sy).size() - 1, across = columns + 2 * rx, down = count + 2 * ry;
         if (any_middle) {
-            rx += 8, rx += (left - rx) & 3, ry += 8, ry += (top - ry) & 3;
-            across = (columns + rx + (int)kernel(m.sx).size() + 11) & ~3, down = (count + ry + (int)kernel(m.sy).size() + 11) & ~3;
+            const int whole = any_widest ? 7 : 3, more = 2 * whole + 2;  // cells begin where the largest ones do
+            rx += more, rx += (left - rx) & whole, ry += more, ry += (top - ry) & whole;
+            across = (columns + rx + (int)kernel(m.sx).size() + more + whole) & ~whole, down = (count + ry + (int)kernel(m.sy).size() + more + whole) & ~whole;
         }
         const int stride = across * 4;
         static thread_local std::vector<float> kept, kept_wide;  // new memory is slow
@@ -1056,9 +1069,9 @@ private:
         // The cells of a row that lie in the picture as a whole, and the ones at its sides
         const int x0 = (left - rx) * 2, first = std::clamp((source.left() - x0 + 1) >> 1, 0, across), last = std::clamp((source.right() - x0) >> 1, first, across);
         // How wide each row of cells is blurred, on which cells, and which rows of them that takes
-        struct Row { float blur, strength, glow, share, sx, sy, middle; int by, from, to; };  // `by`: 1, 2 or 4 cells in one
+        struct Row { float blur, strength, glow, share, sx, sy, middle; int by, from, to; };  // `by`: 1, 2, 4 or 8 cells in one
         std::vector<Row> plan((size_t)(((r.bottom() - 2) >> 1) + 2 - top));
-        struct Rows { int from = 1 << 28, to = 0; void add(int a, int b) { if (a < b) from = std::min(from, a), to = std::max(to, b); } } fine, half, quarter;
+        struct Rows { int from = 1 << 28, to = 0; void add(int a, int b) { if (a < b) from = std::min(from, a), to = std::max(to, b); } } fine, half, quarter, eighth;
         for (int j = 0; j < (int)plan.size(); j++) {
             const SoftEdge::Look here = look((top + j) * 2 + 1);
             const float ratio = here.blur / sigma_, narrow = ratio * std::min(m.sx, m.sy);
@@ -1066,18 +1079,18 @@ private:
             row = {here.blur, here.strength, here.glow, mix(ratio * std::max(m.sx, m.sy)), ratio * m.sx, ratio * m.sy, 0, 1, 0, 0};
             if (narrow >= kMiddle && any_middle) {
                 // Averaging over the cells, and blending between them sideways, has blurred a part of it already.
-                row.by = any_wide && narrow >= kWide ? 4 : 2;
+                row.by = any_widest && narrow >= kWidest ? 8 : any_wide && narrow >= kWide ? 4 : 2;
                 const float cell = row.by * 2, of = cell * cell;
                 row.sx = std::sqrt(row.sx * row.sx - of / 4 - 0.25f) / cell, row.sy = std::sqrt(row.sy * row.sy - of / 12 - 0.42f) / cell;
                 row.middle = (j + ry + 0.5f) / row.by - 0.5f;
                 row.from = std::max(0, (int)std::ceil(row.middle - 3 * row.sy)), row.to = std::min(down / row.by, (int)(row.middle + 3 * row.sy) + 1);
-                (row.by == 4 ? quarter : half).add(row.from, row.to);
+                (row.by == 8 ? eighth : row.by == 4 ? quarter : half).add(row.from, row.to);
             } else if (row.share * row.strength > 0) {
                 const int around = (int)kernel(row.sy).size() - 1;
                 fine.add(j + ry - around, j + ry + around + 1);
             }
         }
-        half.add(quarter.from * 2, quarter.to * 2), fine.add(half.from * 2, half.to * 2);
+        quarter.add(eighth.from * 2, eighth.to * 2), half.add(quarter.from * 2, quarter.to * 2), fine.add(half.from * 2, half.to * 2);
         // Where the pixels at the sides come from, if there is a mirror
         auto fold = [](int i, int n) { i %= 2 * n; if (i < 0) i += 2 * n; return i < n ? i : 2 * n - 1 - i; };
         std::vector<int> sides;
@@ -1115,13 +1128,13 @@ private:
                 }
             }
         });
-        // The larger cells: half as many each way, and half of those
-        const float *level[5] = {nullptr, cells, nullptr, nullptr, nullptr};
+        // The larger cells: half as many each way, half of those, and half of those
+        const float *level[9] = {nullptr, cells};
         if (half.from < half.to) {
-            const size_t halves = (size_t)(stride / 2) * (down / 2), size = halves + (size_t)(stride / 4) * (down / 4);
+            const size_t halves = (size_t)(stride / 2) * (down / 2), quarters = (size_t)(stride / 4) * (down / 4), size = halves + quarters + (size_t)(stride / 8) * (down / 8);
             if (kept_wide.size() < size) kept_wide.resize(size);
-            float *second = kept_wide.data(), *third = second + halves;
-            level[2] = second, level[4] = third;
+            float *second = kept_wide.data(), *third = second + halves, *fourth = third + quarters;
+            level[2] = second, level[4] = third, level[8] = fourth;
             auto join = [&](const Rows &rows, float *to, const float *from, int step) {  // `step`: floats in a row of the smaller cells
                 in_parallel((std::max(0, rows.to - rows.from) + 15) / 16, [&](int part) {
                     for (int j = rows.from + part * 16; j < std::min(rows.to, rows.from + part * 16 + 16); j++)
@@ -1130,6 +1143,7 @@ private:
             };
             join(half, second, cells, stride);
             join(quarter, third, second, stride / 2);
+            join(eighth, fourth, third, stride / 4);
         }
         const Glow glow(*this, in, source, matrix, (left - rx) * 2, across, rx);
         in_parallel((h + 31) / 32, [&](int part) {
@@ -1165,7 +1179,7 @@ private:
                     const int start = rx / by, n = (rx + columns + by - 1) / by - start;  // the larger cells in sight
                     few.resize((size_t)(n + 2) * 4), many.resize((size_t)n * by * 4);
                     blur(few.data(), &line[(size_t)(start - 1) * 4], g, 4, amount, (n + 2) * 4);
-                    if (by == 4) widen_by_4(many.data(), few.data(), n); else widen_by_2(many.data(), few.data(), n);
+                    if (by == 8) widen_by_8(many.data(), few.data(), n); else if (by == 4) widen_by_4(many.data(), few.data(), n); else widen_by_2(many.data(), few.data(), n);
                     std::copy_n(many.data() + (rx - start * by) * 4, columns * 4, to);
                 } else if (amount > 0) {
                     blur(line.data(), cells + (size_t)(j - top + ry) * stride, kernel(row.sy), stride, 1, stride);

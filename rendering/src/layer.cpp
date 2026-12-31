@@ -384,7 +384,7 @@ struct Renderer {
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha));
+            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha), nullptr, p.bounds());
             else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
@@ -415,7 +415,9 @@ struct Renderer {
             c->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
             c->restore();
         };
-        if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw); else draw(canvas);
+        uint64_t key = live_key({alpha, blur, (double)(l->blur_mask && l->blur_mask->image ? l->blur_mask->image->uniqueID() : 0)}, 2);
+        for (float x : matrices) key = live_key({x}, key);
+        if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw, key, nullptr, p.bounds()); else draw(canvas);
         canvas->restore();
     }
 
@@ -1088,6 +1090,7 @@ static void draw_frame(SrSurface *s, const SrLayer *root, double time, bool same
         s->busy = true;
         draw_later(s->surface, frame->finish_recording(), true, same ? nullptr : s->settle, done, user);
     } else {
+        if (SkPixmap p; s->surface->peekPixels(&p)) sr_pixels_stay(p.addr(), 0);
         frame->flush();
         *s->settle = !same && g_moved_pictures != moved;
     }

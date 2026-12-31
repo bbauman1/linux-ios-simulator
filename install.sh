@@ -42,8 +42,8 @@ main() {
   fi
 
   local packages=(ca-certificates curl git python3 binutils ninja-build libc6-dev libstdc++-13-dev zlib1g-dev libsqlite3-dev ffmpeg poppler-utils librsvg2-bin
-    libheif1 libheif-plugin-libde265 libheif-plugin-aomdec
-    libharfbuzz0b libicu74 libfreetype6 libpng16-16t64 libjpeg-turbo8 libwebp7 libwebpdemux2 libwebpmux3 libexpat1 libcurl4t64
+    libheif1 libheif-plugin-libde265 libheif-plugin-aomdec libheif-plugin-x265 libheif-plugin-aomenc
+    libharfbuzz0b libharfbuzz-subset0 libicu74 libfreetype6 libpng16-16t64 libjpeg-turbo8 libwebp7 libwebpdemux2 libwebpmux3 libexpat1 libcurl4t64
     libxml2 libxslt1.1 libgnutls30t64 libffi8 libncurses6 tzdata hyphen-en-us
     fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core)
   for p in "${packages[@]}"; do dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p"); done

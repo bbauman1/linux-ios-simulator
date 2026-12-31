@@ -468,6 +468,11 @@ import Testing
         }
         for isLeaving in [false, true] {
             let half = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.5, isLeaving: isLeaving)
+            // With an animation of its own, twice as long, in one half of a transition inside another one
+            let slow = AnyTransition.modifier(active: Steps(animatableData: 0).transaction { $0.animation = .linear(duration: 2) }, identity: Steps(animatableData: 1).transaction { $0.animation = .linear(duration: 2) })
+            let own = look(isLeaving ? .asymmetric(insertion: .opacity.animation(.linear(duration: 9)), removal: .asymmetric(insertion: .identity, removal: slow)) : .asymmetric(insertion: slow, removal: .opacity), 1, isLeaving: isLeaving)
+            #expect(own.hasMark && abs(own.opacity - 0.25) < 0.01, "\(own)")
+            #expect(look(.modifier(active: Steps(animatableData: 0).concat(Reveal(part: 1)), identity: Steps(animatableData: 1).concat(Reveal(part: 1))), 0.5, isLeaving: isLeaving).hasMark)
             #expect(abs(half.opacity - 0.25) < 1e-3 && abs(half.mask - 50) < 1e-3 && half.hasMark, "\(half)")
             let early = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.3, isLeaving: isLeaving)
             #expect(abs(early.mask - (isLeaving ? 70 : 30)) < 1e-3 && !early.hasMark, "\(early)")
@@ -527,6 +532,83 @@ import Testing
         player.commit(at: 0)
         #expect(values(0.25) == [1, 0.25])
         #expect(values(1.1) == [1])
+    }
+    /// As the package Pow writes its rings: they come in without withAnimation, and the modifier around them animates them.
+    @Test func ringsFromAnAnimatedModifier() {
+        struct Ring: ViewModifier, Animatable {
+            var animatableData: CGFloat
+            var done: () -> Void = {}
+            func body(content: Content) -> some View {
+                content.background { Capsule().inset(by: -animatableData * 100).fill(.pink).opacity(0.33 - asin(.pi * Double(animatableData) / 2)) }
+                    .animation(nil, value: animatableData)
+                    .onChange(of: animatableData == 1) { if $0 { done() } }
+            }
+        }
+        struct Rings: ViewModifier {
+            let model: Model
+            func body(content: Content) -> some View {
+                content.background {
+                    GeometryReader { _ in
+                        ZStack {
+                            ForEach(model.isOn ? [1] : [], id: \.self) { _ in
+                                Capsule().fill(.clear).transition(.asymmetric(insertion: .modifier(active: Ring(animatableData: 0), identity: Ring(animatableData: 1) { model.other = 9 }), removal: .identity))
+                            }
+                        }.compositingGroup()
+                    }
+                }
+            }
+        }
+        struct Erased: ViewModifier { let inside: (Content) -> AnyView; func body(content: Content) -> AnyView { inside(content) } }
+        struct Example: View {
+            let model: Model
+            var body: some View { let rings = Rings(model: model); Color.blue.frame(width: 40, height: 20).modifier(Erased { AnyView($0.modifier(rings)) }.animation(.linear(duration: 4))) }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        func pink(_ time: Double) -> [(Double, Double)] {
+            func all(_ node: RenderNode, _ opacity: Double) -> [(Double, Double)] {
+                let own = opacity * node.opacity
+                var wide: [(Double, Double)] = []
+                if case .shape(let path, _, _) = node.content, path.boundingRect.width > 41, path.boundingRect.width < 199 { wide = [(path.boundingRect.width, own)] }
+                return wide + node.children.flatMap { all($0, own) }
+            }
+            return all(player.animator.frame(at: time), 1)
+        }
+        model.isOn = true
+        player.commit(at: 0)
+        let early = pink(0.4)
+        #expect(early.contains { abs($0.0 - 60) < 1 && abs($0.1 - 0.17) < 0.02 }, "\(early)")
+        _ = player.animator.frame(at: 4.1)
+        player.commit(at: 4.1)
+        #expect(model.other == 9, "it says when it is in place")
+    }
+    /// As the package Pow writes its shine: data of its own, moved by the animation of the modifier or view around it.
+    @Test func animatableDataFollowsTheAnimationAroundIt() {
+        struct Bar: ViewModifier, Animatable {
+            var animatableData: CGFloat
+            func body(content: Content) -> some View { content.overlay { GeometryReader { _ in Color.red.frame(width: 100 * animatableData, height: 5) } }.animation(nil, value: animatableData) }
+        }
+        struct Example: View {
+            let model: Model, kind: Int
+            var body: some View {
+                let blue = Color.blue.frame(width: 100, height: 20), bar = Bar(animatableData: model.isOn ? 1 : 0)
+                switch kind {
+                case 0: blue.modifier(bar.animation(.linear(duration: 1)))
+                case 1: blue.modifier(bar).animation(.linear(duration: 1))
+                case 2: blue.modifier(bar).transaction { $0.animation = $0.animation?.speed(0.5) }
+                default: blue.animation(.linear(duration: 9)) { $0.modifier(bar) }.animation(.linear(duration: 1))
+                }
+            }
+        }
+        for (kind, wanted) in [(0, 50.0), (1, 50), (2, 25), (3, 500 / 90)] {
+            let model = Model(), host = ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, kind: kind)), animator = Animator()
+            host.playsAnimatedValues = true
+            animator.update(host.render(at: 0), animation: nil, at: 0)
+            if kind == 2 { withAnimation(.linear(duration: 1)) { model.isOn = true } } else { model.isOn = true }
+            for time in [0, 0.5] { host.advance(to: time); animator.update(host.render(at: time), animation: host.animation, at: time) }
+            func red(_ node: RenderNode) -> [Double] { var found = node.children.flatMap(red); if case .shape(_, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.5 { found.append(node.frame.width) }; return found }
+            let width = red(animator.frame(at: 0.5)).first ?? -1
+            #expect(abs(width - wanted) < 1, "kind \(kind): \(width)")
+        }
     }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }

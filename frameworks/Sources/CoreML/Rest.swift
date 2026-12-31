@@ -17,14 +17,13 @@ extension MLModel {
   public static var availableComputeDevices: [MLComputeDevice] { [] }
   public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration, completionHandler: @escaping (MLModel?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public static func compileModel(at: URL, completionHandler: @escaping (Result<URL, any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func makeState() -> MLState { _idle(); return MLState() }
   public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
   public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLModel { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModel, any Error>) in load(a, configuration: configuration, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
   open var pixelsHigh: Int = 0
-  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   private var _sizeConstraint: MLImageSizeConstraint?; open var sizeConstraint: MLImageSizeConstraint { get { if let it = _sizeConstraint { return it }; let it: MLImageSizeConstraint = MLImageSizeConstraint(); _sizeConstraint = it; return it } set { _sizeConstraint = newValue } }
 }
 open class MLImageSizeConstraint: NSObject, @unchecked Sendable {
@@ -218,8 +217,8 @@ open class MLModelAsset: NSObject, @unchecked Sendable {
   open func functionNames(completionHandler: @escaping ([String]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func modelDescription(completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func modelDescription(ofFunctionNamed: String, completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func functionNames() async throws -> [String] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func modelDescription() async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+  open var functionNames: [String] { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
+  open var modelDescription: MLModelDescription { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
   open func modelDescription(ofFunctionNamed: String) async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(ofFunctionNamed: ofFunctionNamed, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 public enum MLComputeDevice: Sendable {
@@ -326,10 +325,6 @@ public struct MLComputePolicy: @unchecked Sendable {
   private var _customMirror: Mirror?; public var customMirror: Mirror { get { _customMirror ?? _missing() } set { _customMirror = newValue } }
   public init(_ a: MLComputeUnits) {  }
   init() {}
-}
-open class MLState: NSObject, @unchecked Sendable {
-  @discardableResult open func withMultiArray<R>(for a: String, _ b: @escaping (MLMultiArray) throws -> R) rethrows -> R { _missing("withMultiArray") }
-  @discardableResult open func withMultiArray<R>(_ a: @escaping (MLMultiArray) -> R) throws -> R { throw _unavailable() }
 }
 open class MLStateConstraint: NSObject, @unchecked Sendable {
   open var bufferShape: [Int] = []

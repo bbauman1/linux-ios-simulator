@@ -42,7 +42,8 @@ struct simlink {
     pthread_mutex_t writing; /* held for each whole message, as the app writes from its thread, too */
     pthread_cond_t moved;
     int has_thread, ending, waiting, sending; /* guarded by lock */
-    struct { uint32_t *pixels; int width, height; size_t at; } drawing, next, current; /* `at` is the place in `shared`, or 0 */
+    struct { uint32_t *pixels; int width, height; size_t at; uint64_t life; } drawing, next, current; /* `at` is the place in `shared`, or 0 */
+    uint64_t lives;
     /* Memory that the server reads too: a page of words, room for three pictures, and for one of half the size. */
     uint8_t *shared;
     size_t shared_size, picture_size;
@@ -319,6 +320,9 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
+        { "notifications", SIMLINK_NOTIFICATIONS, "request" },
+        { "sound", SIMLINK_SOUND, "event" },
+        { "accessibility", SIMLINK_ACCESSIBILITY, "settings" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -845,10 +849,13 @@ void *simlink_begin_frame(simlink *l, int w, int h) {
         }
         l->drawing.width = w;
         l->drawing.height = h;
+        l->drawing.life = ++l->lives;
     }
     if (l->drawing.at) atomic_store(place(l, l->drawing.at), 0);
     return l->drawing.pixels;
 }
+
+uint64_t simlink_frame_life(simlink *l) { return l->drawing.life; }
 
 int simlink_end_frame(simlink *l) {
     if (!l->drawing.pixels || !l->has_thread) return -1;
@@ -880,16 +887,21 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
 
 typedef struct { simlink *link; int64_t id; } answer_to;
 
-/* Comes from any thread, whenever the shortcut is done. Unlike the other replies it doesn't wait for frames. */
-static void shortcut_done(void *context, const char *result) {
-    answer_to to = *(answer_to *)context;
-    free(context);
+/* Unlike the other replies this doesn't wait for frames. */
+static void reply_result(simlink *l, int64_t id, const char *result) {
     size_t cap = strlen(result) + 80;
     char *json = malloc(cap);
     if (!json) return;
-    snprintf(json, cap, "{\"type\":\"reply\",\"id\":%lld,\"result\":%s}", (long long)to.id, result);
-    write_message(to.link, json, NULL, 0);
+    snprintf(json, cap, "{\"type\":\"reply\",\"id\":%lld,\"result\":%s}", (long long)id, result);
+    write_message(l, json, NULL, 0);
     free(json);
+}
+
+/* Comes from any thread, whenever the shortcut is done. */
+static void shortcut_done(void *context, const char *result) {
+    answer_to to = *(answer_to *)context;
+    free(context);
+    reply_result(to.link, to.id, result);
 }
 
 int simlink_serve(simlink *l, const simlink_event *e) {
@@ -917,14 +929,24 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         else { set(e->latitude, e->longitude); simlink_reply_ok(l, e->request_id); }
         return 1;
     }
-    if (e->type == SIMLINK_PUSH) {
+    if (e->type == SIMLINK_PUSH || e->type == SIMLINK_SOUND) {
+        int push = e->type == SIMLINK_PUSH;
         char *(*receive)(const char *);
-        *(void **)&receive = dlsym(RTLD_DEFAULT, "tapsim_receive_push");
+        *(void **)&receive = dlsym(RTLD_DEFAULT, push ? "tapsim_receive_push" : "tapsim_sound_event");
         char *problem = receive ? receive(e->text) : NULL;
-        if (!receive) simlink_reply_error(l, e->request_id, "the app does not use UserNotifications");
+        if (!receive) simlink_reply_error(l, e->request_id, push ? "the app does not use UserNotifications" : "the app does not use AVFoundation");
         else if (problem) simlink_reply_error(l, e->request_id, problem);
         else simlink_reply_ok(l, e->request_id);
         free(problem);
+        return 1;
+    }
+    if (e->type == SIMLINK_NOTIFICATIONS) {
+        char *(*ask)(const char *);
+        *(void **)&ask = dlsym(RTLD_DEFAULT, "tapsim_notifications");
+        char *result = ask ? ask(e->text) : NULL;
+        if (result) reply_result(l, e->request_id, result);
+        else simlink_reply_error(l, e->request_id, "the app does not use UserNotifications");
+        free(result);
         return 1;
     }
     return 0;

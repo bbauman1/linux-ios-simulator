@@ -197,13 +197,49 @@ open class PHAssetCollectionChangeRequest: PHChangeRequest, @unchecked Sendable 
     later { $0.albums[id] = .init(title: title, assets: []) }
     return unsafeDowncast(r, to: Self.self)
   }
-  open class func deleteAssetCollections(_ collections: any NSFastEnumeration) { let ids = ids(collections); later { n in ids.forEach { n.albums[$0] = nil } } }
-  private static func ids(_ list: any NSFastEnumeration) -> [String] { list._items.compactMap { ($0 as? PHObject)?.localIdentifier } }
+  open class func deleteAssetCollections(_ collections: any NSFastEnumeration) { let ids = ids(collections); later { n in ids.forEach { n.albums[$0] = nil }; n.leave(ids) } }
+  fileprivate static func ids(_ list: any NSFastEnumeration) -> [String] { list._items.compactMap { ($0 as? PHObject)?.localIdentifier } }
   private func add(_ ids: [String], at place: Int? = nil) { let id = id; Self.later { n in guard var a = n.albums[id]?.assets else { return }; a.removeAll(where: ids.contains); a.insert(contentsOf: ids, at: min(place ?? a.count, a.count)); n.albums[id]!.assets = a } }
   private func remove(_ ids: [String]) { let id = id; Self.later { $0.albums[id]?.assets.removeAll(where: ids.contains) } }
   open func addAssets(_ assets: any NSFastEnumeration) { add(Self.ids(assets)) }
   open func insertAssets(_ assets: any NSFastEnumeration, at indexes: IndexSet) { add(Self.ids(assets), at: indexes.first) }
   open func removeAssets(_ assets: any NSFastEnumeration) { remove(Self.ids(assets)) }
+}
+
+extension Notes {
+  /// Takes albums and folders out of the folders they are in.
+  mutating func leave(_ ids: [String]) { for k in (folders ?? [:]).keys { folders![k]!.children.removeAll(where: ids.contains) } }
+}
+open class PHCollectionListChangeRequest: PHChangeRequest, @unchecked Sendable {
+  private let id: String
+  /// What the folder holds after the steps so far, for places given as numbers. nil without a fetch result, as then only whole collections are named.
+  private var shown: [String]?
+  private init(id: String, shown: [String]?) { self.id = id; self.shown = shown }
+  public convenience init?(for collectionList: PHCollectionList) { self.init(for: collectionList, childCollections: PHCollection.fetchCollections(in: collectionList, options: nil)) }
+  public convenience init?(for collectionList: PHCollectionList, childCollections: PHFetchResult<PHCollection>) {
+    guard collectionList.canPerform(.addContent) else { return nil }
+    self.init(id: collectionList.localIdentifier, shown: childCollections.list.map(\.localIdentifier))
+  }
+  open var placeholderForCreatedCollectionList: PHObjectPlaceholder { PHObjectPlaceholder(id) }
+  open var title = "" { didSet { let t = title, id = id; Self.later { $0.folders?[id]?.title = t } } }
+  open class func creationRequestForCollectionList(withTitle title: String) -> Self {
+    let id = UUID().uuidString
+    later { if $0.folders == nil { $0.folders = [:] }; $0.folders![id] = .init(title: title, children: []) }
+    return unsafeDowncast(PHCollectionListChangeRequest(id: id, shown: []), to: Self.self)
+  }
+  /// The albums and folders in them stay, one level higher in the list.
+  open class func deleteCollectionLists(_ collectionLists: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collectionLists); later { n in ids.forEach { n.folders?[$0] = nil }; n.leave(ids) } }
+  private func change(_ step: (inout [String]) -> Void) {
+    var list = shown ?? []; step(&list); shown = list
+    let id = id; Self.later { n in guard n.folders?[id] != nil else { return }; n.leave(list); n.folders![id]!.children = list }
+  }
+  private func add(_ ids: [String], at place: Int?) { change { l in l.removeAll(where: ids.contains); l.insert(contentsOf: ids, at: min(place ?? l.count, l.count)) } }
+  open func addChildCollections(_ collections: any NSFastEnumeration) { add(PHAssetCollectionChangeRequest.ids(collections), at: nil) }
+  open func insertChildCollections(_ collections: any NSFastEnumeration, at indexes: IndexSet) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { l in l.removeAll(where: ids.contains); for (i, id) in zip(indexes, ids) { l.insert(id, at: min(i, l.count)) } } }
+  open func removeChildCollections(_ collections: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { $0.removeAll(where: ids.contains) } }
+  open func removeChildCollections(at indexes: IndexSet) { change { l in for i in indexes.reversed() where i < l.count { l.remove(at: i) } } }
+  open func replaceChildCollections(at indexes: IndexSet, withChildCollections collections: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { l in for (i, id) in zip(indexes, ids) where i < l.count { l[i] = id } } }
+  open func moveChildCollections(at indexes: IndexSet, to toIndex: Int) { change { l in let moved = indexes.filter { $0 < l.count }.map { l[$0] }; l.removeAll(where: moved.contains); l.insert(contentsOf: moved, at: min(toIndex, l.count)) } }
 }
 
 /// Fetches again, and says what is different.
