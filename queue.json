@@ -164,6 +164,14 @@
    "title": "Colors, names and builds of apps made around Liquid Glass",
    "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798682454.9389677
+  },
+  {
+   "pr": 1000136,
+   "branch": "sound/files",
+   "sha": "161278bac0c94d4b488d6e8529971831d85ff9a5",
+   "title": "Record and export AAC, true CAF and AIFF files, phone calls, sound as a file, and taps on films",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA synth app built with tapsim couldn't record to M4A, got WAVE contents in its `.caf` and `.aiff` files, and its author had no way to listen to the sound or to try a phone call.\n\n- `AVAudioFile` writes what its name and settings say: AAC and Apple Lossless, and WAVE, AIFF, AIFC and CAF with whole numbers of 8 to 32 bits or floats, in both byte orders. Samples go to the file as they come, so a long take no longer stays in memory. AAC in a `.caf` file works for `AVAudioRecorder` too; it left an empty file before, because ffmpeg can't write that kind.\n- `tapsim sounds out=heard.wav` saves the sound of the last two minutes at most.\n- `tapsim audio_event event=call_start` (then `call_end`, `headphones_in`, `headphones_out`) does what iOS does: players and engines stop, `AVAudioSession` tells the app, and nothing plays until the call ends.\n- `MTAudioProcessingTap` works, through `audioTapProcessor` of an `AVAudioMix`: an app's own code gets a film's sound, for an equalizer or a picture of the sound. In a composition it gets all tracks at once. Readers and exports leave it out.\n\nA crash that a chat app reported (replacing a recorder that still records ran the app's timers inside the assignment) was fixed on main already and has a test now.\n\n**Checks:** SoundTests 129 of 129, UnitNodeTests 965 of 965 (21 kinds of files, each read by ffprobe and read back), EngineTests 1445 of 1445, MicrophoneTests 92 of 92, RecorderTests 3 of 3, and the viewer's sound tests. In the synth app, unedited, a recorded take and a song exported as M4A are real AAC files, a call silences the app, and starting its engine during the call is refused as on iOS.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798682577.5699768
   }
  ],
  "refused": {
@@ -178,8 +186,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682577.7485757,
-  "beat": 1798682577.748576
+  "since": 1798682580.1052084,
+  "beat": 1798682580.1052086
  },
  "limit": 8,
  "runs": [
@@ -527,7 +535,7 @@
   1000123,
   1000123
  ],
- "last": 1000135,
+ "last": 1000136,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
