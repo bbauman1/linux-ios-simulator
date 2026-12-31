@@ -110,6 +110,14 @@
    "title": "Draw only the rows of a picture that changed",
    "body": "Until now every new picture was drawn in full, also when only a small part of the page moved. Now the engine works out, for each strip of 96 rows, a number for everything a frame draws there. A strip with the same number as before keeps its pixels, or gets them from the picture before, since the viewer's link takes turns with three buffers.\n\n- `sr_pixels_stay` in `simrender.h`: the host promises that memory keeps what was drawn into it. `simlink_frame_life` tells when the link's memory is new. Both hosts, for SwiftUI and UIKit, use it for each frame.\n- Glass, materials and other things that read the page count as changed when anything they can see changed. What can't be known, such as a shader effect, is drawn each time.\n- Pictures that are drawn only near their places while they move are drawn again once they rest, as before. Rows beside them stay.\n- Working out what changed takes 0.1 to 0.2 ms.\n\nDrawing per picture on four cores, iPhone 17, debug apps:\n\n| | before | now |\n| --- | --- | --- |\n| a music app's page where a waveform moves | 5.6 ms | 0.6 ms |\n| processor time of that whole app | 147% of a core | 50% |\n| scrolling the SwiftUI store | 7 to 8 ms | 4 to 5 ms |\n| scrolling the UIKit store | 4 to 7 ms | 4 to 5 ms |\n\n**Tests:** a new one draws 720 frames of random pages with glass, materials, shadows, blurs, soft edges, clips, layers and turned gradients into three buffers in turn, and compares each with a picture drawn in full. It was also run over 12,000 frames.",
    "since": 1798685021.0971386
+  },
+  {
+   "pr": 1000151,
+   "branch": "swiftui/merge",
+   "sha": "f6abfe7f990f015292f9b6f02196f05f64e57e97",
+   "title": "Free removed views, place status items, and fix faults that reviews found",
+   "body": "SwiftUI and Swift Charts: smaller faults that reviews of earlier pull requests found, and places measured on Apple's simulator.\n\n- Views that were removed from the screen are freed. Before, they stayed in memory for as long as the app ran.\n- Status items are in the middle of the bottom bar, the first other item is at the start and the rest at the end, on iOS 18 and 27.\n- On iOS 27, a value that doesn't fit beside its label in a form goes below it.\n- Scrolling charts choose their date labels and number steps by the part that is visible.\n- Items in a toolbar keep their state when another item before them comes or goes.\n- Several scroll views flash their bars at once. Keys are offered to key handlers once, and a view that leaves gives up the keyboard focus.\n- A change that is taken back in the same moment without an animation stops the motion. The push transition leaves towards the opposite edge.\n- Menu styles with own state, slider ticks, color picker order, time texts, file export, document scenes, and names of exported files are corrected too.",
+   "since": 1798685679.5799093
   }
  ],
  "refused": {
@@ -125,8 +133,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685668.9452164,
-  "beat": 1798685668.9452167
+  "since": 1798685681.3204143,
+  "beat": 1798685681.3204145
  },
  "limit": 8,
  "runs": [
@@ -453,7 +461,7 @@
   1000130,
   1000141
  ],
- "last": 1000150,
+ "last": 1000151,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
