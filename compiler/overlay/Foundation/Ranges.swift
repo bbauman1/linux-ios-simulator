@@ -8,6 +8,16 @@ extension NSRange: @retroactive CustomStringConvertible, @retroactive CustomDebu
   public var description: String { "{\(location), \(length)}" }
   public var debugDescription: String { location == NSNotFound ? "{NSNotFound, \(length)}" : description }
 }
+extension NSRange: @retroactive Codable {  // As Apple's: the two numbers in a list
+  public init(from decoder: any Decoder) throws {
+    var list = try decoder.unkeyedContainer()
+    self.init(location: try list.decode(Int.self), length: try list.decode(Int.self))
+  }
+  public func encode(to encoder: any Encoder) throws {
+    var list = encoder.unkeyedContainer()
+    try list.encode(location); try list.encode(length)
+  }
+}
 extension NSRange {
   public var lowerBound: Int { location }
   public var upperBound: Int { location + length }

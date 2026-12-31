@@ -71,6 +71,13 @@ extension NSKeyedArchiver {
   }
 }
 extension NSKeyedUnarchiver {
+  public func decodeTopLevelObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) throws -> T? { try decodeTopLevelObject(of: [type], forKey: key) as? T }
+  public func decodeTopLevelObject(of types: [AnyClass]?, forKey key: String) throws -> Any? {
+    guard containsValue(forKey: key) else { return nil }
+    let object = try decodeTopLevelObject(forKey: key)
+    guard types?.contains(where: { (object as AnyObject).isKind(of: $0) }) ?? true else { throw CocoaError(.coderReadCorrupt) }
+    return object
+  }
   public func decodeTopLevelDecodable<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
     guard let data = decodeObject(of: NSData.self, forKey: key) else { return nil }
     return try PropertyListDecoder().decode([T].self, from: data as Data).first

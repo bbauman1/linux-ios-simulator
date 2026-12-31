@@ -781,6 +781,8 @@ NS_SWIFT_NAME(AVCaptureInput.Port)
 - (void)addConnection:(AVCaptureConnection *)connection;
 - (void)removeConnection:(AVCaptureConnection *)connection;
 @property(nonatomic, readonly) float hardwareCost;
+@property(nonatomic, readonly, getter=isMultitaskingCameraAccessSupported) BOOL multitaskingCameraAccessSupported;
+@property(nonatomic, getter=isMultitaskingCameraAccessEnabled) BOOL multitaskingCameraAccessEnabled;
 - (void)beginConfiguration;
 - (void)commitConfiguration;
 - (void)startRunning;

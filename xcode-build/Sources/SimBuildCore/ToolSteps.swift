@@ -375,6 +375,7 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
+        if let named = importNamedDarwin(text) { return named }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
@@ -382,11 +383,18 @@ public enum ToolSteps {
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 
+    /// `Darwin.ceil(x)`, in a file that only imports Foundation
+    static func importNamedDarwin(_ text: String) -> String? {
+        guard text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?:^|[^\w.\/"])Darwin\.[a-z_]/#) else { return nil }
+        return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
     static func adaptForInterop(_ text: String) -> String? {
         let linux = text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
-        let result = publishCombine(linux) ?? linux
+        let named = importNamedDarwin(linux) ?? linux
+        let result = publishCombine(named) ?? named
         return result == text ? nil : result
     }
 

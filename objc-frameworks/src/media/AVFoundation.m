@@ -728,6 +728,9 @@ static BOOL stageOn;
   return self;
 }
 - (BOOL)canSetSessionPreset:(AVCaptureSessionPreset)p { return YES; }
+- (BOOL)isMultitaskingCameraAccessSupported { return NO; }
+- (BOOL)isMultitaskingCameraAccessEnabled { return NO; }
+- (void)setMultitaskingCameraAccessEnabled:(BOOL)on {}
 - (NSArray *)inputs { return [_in copy]; }
 - (NSArray *)outputs { return [_out copy]; }
 - (BOOL)canAddInput:(AVCaptureInput *)i { return i != nil; }

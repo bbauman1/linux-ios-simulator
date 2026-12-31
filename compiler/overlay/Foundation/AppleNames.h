@@ -152,6 +152,9 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 + (NSURLCredential *)credentialForTrust:(nullable SecTrustRef)trust;
 @end
 #else
+@interface NSCoder (AppleNames)  // implemented in AppleNames.m, because Swift can't catch the exceptions
+- (nullable id)decodeTopLevelObjectForKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
+@end
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
@@ -222,10 +225,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
-#endif
