@@ -40,8 +40,14 @@ mapfile -t F < "$OV/flags"; mkdir -p "$OUT/names"
 "$SWIFTC" "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$(dirname "$APPS")/compiler/tests/uikit_names.swift" -o "$OUT/names/names" > "$OUT/names/build.log" 2>&1 ||
   { grep -m5 'error:' "$OUT/names/build.log"; exit 1; }
 LD_LIBRARY_PATH=$LIBS "$OUT/names/names"
+# Casts between UIFont and CTFont need the rewriter from setup. SIMREWRITE says where it is.
+rewriter=${SIMREWRITE:-$(dirname "$APPS")/.sim/modules/uikit/simrewrite}
 for t in library-names member-names; do
-  "$SWIFTC" -parse-as-library "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$(dirname "$APPS")/uikit-bridge/Tests/$t.swift" -o "$OUT/names/$t" > "$OUT/names/$t.log" 2>&1 ||
+  source=$(realpath "$(dirname "$APPS")/uikit-bridge/Tests/$t.swift"); defined=()
+  if grep -qsa only-casts "$rewriter"; then
+    "$rewriter" --only-casts --output "$OUT/names" "$source"; source=$OUT/names$source; defined=(-D REWRITTEN)
+  else echo "Casts between UIFont and CTFont aren't tested: no simrewrite, see SIMREWRITE"; fi
+  "$SWIFTC" "${defined[@]}" -parse-as-library "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$source" -o "$OUT/names/$t" > "$OUT/names/$t.log" 2>&1 ||
     { grep -m5 'error:' "$OUT/names/$t.log"; exit 1; }
   LD_LIBRARY_PATH=$LIBS "$OUT/names/$t"
 done

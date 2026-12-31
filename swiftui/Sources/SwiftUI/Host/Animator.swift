@@ -190,7 +190,8 @@ import Foundation
         }
         func leave(_ child: RenderNode, from node: RenderNode, after previous: Int?, movedBy shift: CGPoint) {
                 let presence = records[child.id]?.presence ?? Presence()
-                var look = present(child, time, applyingPresence: false)
+                // A spinner's spokes keep their own strength in the picture, because they go on turning.
+                var look = spun(present(child, time, applyingPresence: false), time, back: true)
                 look.frame.origin = CGPoint(x: look.frame.minX + shift.x, y: look.frame.minY + shift.y)
                 var transition = Self.transition(of: child)!
                 if transition.goesInside {
@@ -310,7 +311,12 @@ import Foundation
             for index in record.motions.indices where record.motions[index].isForever {
                 for n in delta.indices where abs(delta[n]) > 1e-9 && n < record.motions[index].delta.count { record.motions[index].delta[n] = 0 }
             }
-            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) }
+            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) } else {
+                // Changed with an animation and set back without one, all at this moment: nothing has moved.
+                for index in record.motions.indices where record.motions[index].start == time {
+                    for n in delta.indices where n < record.motions[index].delta.count && abs(delta[n]) > 1e-9 && abs(delta[n] + record.motions[index].delta[n]) < 1e-9 { record.motions[index].delta[n] = 0 }
+                }
+            }
         }
         record.numbers = numbers
         record.shape = shape
@@ -440,12 +446,12 @@ import Foundation
         return result
     }
     /// A spinner goes on turning while it fades away.
-    private func spun(_ node: RenderNode, _ time: Double) -> RenderNode {
+    private func spun(_ node: RenderNode, _ time: Double, back: Bool = false) -> RenderNode {
         func hasSpoke(_ node: RenderNode) -> Bool { node.spoke != nil || node.children.contains(where: hasSpoke) }
         guard hasSpoke(node) else { return node }
         var node = node
-        if let spoke = node.spoke { node.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
-        node.children = node.children.map { spun($0, time) }
+        if let spoke = node.spoke { let change = Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke); node.opacity *= back ? 1 / change : change }
+        node.children = node.children.map { spun($0, time, back: back) }
         return node
     }
     private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {

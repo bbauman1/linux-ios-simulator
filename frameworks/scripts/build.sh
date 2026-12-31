@@ -134,6 +134,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
+   swift_module MediaToolbox Sources/MediaToolbox -swift-version 6
    after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    clang++ -std=c++17 -O3 -ffp-contract=fast -fPIC -shared -fvisibility=hidden -w -I Sources/CoreImage/faces Sources/CoreImage/faces/*.cpp Sources/CoreImage/faces/libfacedetection/*.cpp -o "$out/libTapsimFaces.so"
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module

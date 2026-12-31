@@ -186,6 +186,51 @@ struct Registry {
     sk_sp<skia::textlayout::FontCollection> collection;
     bool scanned = false;
 
+    // The PostScript names inside a variable font, which Skia doesn't tell: that of the font, and those of its weights.
+    struct FontNames {
+        std::string postscript;
+        std::map<int, std::string> weights;
+        std::string of(int weight) const { auto it = weights.find(weight); return it == weights.end() ? "" : it->second; }
+        explicit FontNames(const SkTypeface &tf) {
+            auto names = tf.copyTableData(SkSetFourByteTag('n', 'a', 'm', 'e')), fvar = tf.copyTableData(SkSetFourByteTag('f', 'v', 'a', 'r'));
+            auto u16 = [](const sk_sp<SkData> &d, size_t at) -> unsigned { return d && at + 2 <= d->size() ? d->bytes()[at] << 8 | d->bytes()[at + 1] : 0; };
+            auto fixed = [&](size_t at) { return (int16_t)u16(fvar, at) + u16(fvar, at + 2) / 65536.0; };
+            // Only plain letters matter here.
+            auto text = [&](unsigned id) {
+                std::string s;
+                for (unsigned i = 0, n = u16(names, 2); i < n && s.empty() && id; i++) {
+                    const size_t r = 6 + 12 * i, at = u16(names, 4) + u16(names, r + 10);
+                    if (u16(names, r + 6) != id) continue;
+                    const bool wide = u16(names, r) != 1;
+                    for (size_t k = 0, len = u16(names, r + 8); k + wide < len; k += 1 + wide) {
+                        const unsigned c = wide ? u16(names, at + k) : at + k < names->size() ? names->bytes()[at + k] : 0;
+                        if (c > ' ' && c < 127) s += (char)c;
+                    }
+                }
+                return s;
+            };
+            postscript = text(6);
+            const size_t first = u16(fvar, 4), axes = u16(fvar, 8), axis = u16(fvar, 10), count = u16(fvar, 12), size = u16(fvar, 14);
+            std::string prefix = text(25);
+            if (prefix.empty()) prefix = text(16);
+            if (prefix.empty()) prefix = text(1);
+            for (size_t i = 0; i < count; i++) {
+                const size_t at = first + axes * axis + i * size;
+                int weight = 0;
+                bool plain = true;  // everything but the weight as usual
+                for (size_t a = 0; a < axes; a++) {
+                    const size_t from = first + a * axis;
+                    const double v = fixed(at + 4 + 4 * a);
+                    if (u16(fvar, from) == ('w' << 8 | 'g') && u16(fvar, from + 2) == ('h' << 8 | 't')) weight = (int)std::lround(v);
+                    else plain &= std::fabs(v - fixed(from + 8)) < 0.01;
+                }
+                if (!plain || !weight) continue;
+                std::string ps = size >= 6 + 4 * axes ? text(u16(fvar, at + 4 + 4 * axes)) : "";
+                if (ps.empty()) if (auto style = text(u16(fvar, at)); !style.empty()) ps = prefix + "-" + style;
+                if (!ps.empty()) weights.emplace(weight, ps);
+            }
+        }
+    };
     // Adds the weights of a variable font that its family doesn't have yet. False if the font has only one.
     bool add_weights(const sk_sp<SkTypeface> &tf, const char *name) {
         const auto wght = SkSetFourByteTag('w', 'g', 'h', 't');
@@ -195,9 +240,11 @@ struct Registry {
         auto axis = std::find_if(axes.begin(), axes.end(), [&](auto &a) { return a.tag == wght; });
         if (axis == axes.end()) return false;
         const std::string family = lower(name);
+        const bool italic = tf->fontStyle().slant() != SkFontStyle::kUpright_Slant;
+        const FontNames own(*tf);
         for (int weight = 100; weight <= 900; weight += 100) {
             if (weight < axis->min || weight > axis->max) continue;
-            if (std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.family == family && f.weight == weight && !f.italic; })) continue;
+            if (std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.family == family && f.weight == weight && f.italic == italic; })) continue;
             // Strokes as dark as those of iOS's own Chinese, Japanese and Korean fonts, which stop at semibold. Measured on
             // the "weights" samples of test-apps/text-probe.
             const bool cjk = family.rfind("noto sans cjk", 0) == 0;
@@ -205,7 +252,10 @@ struct Registry {
             const SkFontArguments::VariationPosition::Coordinate at{wght, (float)drawn};
             auto face = tf->makeClone(SkFontArguments().setVariationDesignPosition({&at, 1}));
             if (!face) continue;
-            faces.push_back({face, family, family + "-" + std::to_string(weight), name, weight, false, true});
+            // The font's own name belongs to its default weight. The others have names of their own in the file.
+            std::string ps = weight == (int)std::lround(axis->def) ? own.postscript : own.of(weight);
+            if (ps.empty() || std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.postscript == ps; })) ps = family + "-" + std::to_string(weight) + (italic ? "-italic" : "");
+            faces.push_back({face, family, ps, name, weight, italic, true});
         }
         return true;
     }

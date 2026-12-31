@@ -3,18 +3,19 @@ import Foundation
 
 /// A value that depends on the time.
 public struct TimeDataSource<Value>: Sendable {
-    let value: @Sendable (Date) -> Value
+    /// What it counts from, to tell it from others.
+    let anchor: [Date], value: @Sendable (Date) -> Value
 }
-extension TimeDataSource where Value == Date { public static var currentDate: Self { .init { $0 } } }
+extension TimeDataSource where Value == Date { public static var currentDate: Self { .init(anchor: []) { $0 } } }
 extension TimeDataSource where Value == Range<Date> {
-    public static func dateRange(startingAt date: Date) -> Self { .init { date..<max(date, $0) } }
-    public static func dateRange(endingAt date: Date) -> Self { .init { min(date, $0)..<date } }
+    public static func dateRange(startingAt date: Date) -> Self { .init(anchor: [date]) { date..<max(date, $0) } }
+    public static func dateRange(endingAt date: Date) -> Self { .init(anchor: [date, date]) { min(date, $0)..<date } }
 }
-extension TimeDataSource where Value == Duration { public static func durationOffset(to date: Date) -> Self { .init { .seconds($0.timeIntervalSince(date)) } } }
+extension TimeDataSource where Value == Duration { public static func durationOffset(to date: Date) -> Self { .init(anchor: [date]) { .seconds($0.timeIntervalSince(date)) } } }
 
 struct LiveValue: Equatable, Sendable {
-    let format: any Equatable & Sendable, make: @Sendable (Date) -> AttributedString, next: @Sendable (Date) -> Date?
-    static func == (a: Self, b: Self) -> Bool { valuesMatch(a.format, b.format) }
+    let anchor: [Date], format: any Equatable & Sendable, make: @Sendable (Date) -> AttributedString, next: @Sendable (Date) -> Date?
+    static func == (a: Self, b: Self) -> Bool { a.anchor == b.anchor && valuesMatch(a.format, b.format) }
     func text(at now: Date) -> AttributedString { make(now) }
     func nextChange(after now: Date) -> Date? { next(now) }
 }
@@ -25,10 +26,12 @@ extension Text {
     nonisolated public init<V, F: FormatStyle>(_ source: TimeDataSource<V>, format: F) where V == F.FormatInput, F.FormatOutput == String { self.init(source, format) { AttributedString($0) } }
     nonisolated private init<V, F: FormatStyle>(_ source: TimeDataSource<V>, _ format: F, _ text: @escaping @Sendable (F.FormatOutput) -> AttributedString) where V == F.FormatInput {
         nonisolated(unsafe) let format = format
-        self.init(storage: .live(LiveValue(format: Unchecked(format), make: { text(format.format(source.value($0))) }, next: { now in
+        self.init(storage: .live(LiveValue(anchor: source.anchor, format: Unchecked(format), make: { text(format.format(source.value($0))) }, next: { now in
             if let own = format as? any ChangingFormat { return own.nextChange(after: now) }
-            // The app's own formats don't say when they change, and no format shows less than a second by itself.
-            return Date(timeIntervalSinceReferenceDate: now.timeIntervalSinceReferenceDate.rounded(.down) + 1)
+            // Other formats don't say when they change. Most show whole seconds. One that shows less has another text within a second.
+            let second = now.timeIntervalSinceReferenceDate.rounded(.down)
+            let texts = Set([0.05, 0.2, 0.35, 0.5].map { text(format.format(source.value(Date(timeIntervalSinceReferenceDate: second + $0)))) })
+            return texts.count > 2 ? now.addingTimeInterval(1 / 30) : Date(timeIntervalSinceReferenceDate: second + 1)
         })))
     }
     @_disfavoredOverload nonisolated public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatInput: Equatable, F.FormatOutput == AttributedString { self.init(storage: .attributed(format.format(input))) }

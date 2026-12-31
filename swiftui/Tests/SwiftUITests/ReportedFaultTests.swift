@@ -124,6 +124,23 @@ import Testing
     #expect(phone(Image("flavors/box", bundle: Bundle(path: folder.path), label: Text("A box"))).labels == ["A box"])
 }
 
+@MainActor @Test func assetCatalogsSayWhichImagesAreTemplates() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("templates-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
+    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"version": 1, "images": {"logo": {"rendering": "template", "renditions": []}, "photo": {"renditions": []}, "badge": {"rendering": "original", "renditions": []}}}"#.utf8)
+        .write(to: assets.appendingPathComponent("index.json"))
+    let bundle = Bundle(path: folder.path)
+    func isTinted(_ image: Image) -> Bool {
+        func look(_ n: RenderNode) -> Bool { if case .image(_, let d) = n.content { d.tint != nil } else { n.children.contains(where: look) } }
+        return look(phone(image.resizable().frame(width: 40, height: 40).foregroundStyle(.red)).render())
+    }
+    #expect(isTinted(Image("logo", bundle: bundle)))
+    #expect(!isTinted(Image("logo", bundle: bundle).renderingMode(.original)))
+    #expect(!isTinted(Image("photo", bundle: bundle)) && !isTinted(Image("badge", bundle: bundle)))
+    #expect(isTinted(Image("photo", bundle: bundle).renderingMode(.template)))
+}
+
 @MainActor @Suite struct SampleAppTests {
     @Test func proxiesKnowTheScrollViewAroundThem() {
         var seen: CGRect?, named: CGRect?, none: CGRect? = .zero
