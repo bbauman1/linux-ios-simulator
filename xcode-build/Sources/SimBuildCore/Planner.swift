@@ -109,6 +109,7 @@ public final class Planner {
         let roots = roots.filter { !foreign.contains($0) }
         plan.roots = roots
         let targets = try graph.closure(of: roots)
+        orderByImports(targets)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
         // Each brings along what it depends on. Programs that only run during the build are not made for the simulator.
         for id in roots {
@@ -129,6 +130,29 @@ public final class Planner {
             graph.targets[id]?.dependencies.removeAll { dependency in
                 guard !roots.contains(dependency.id), let kind = graph.targets[dependency.id]?.kind else { return false }
                 return kind == .unsupported || (kind == .appExtension && !options.extensions)
+            }
+        }
+    }
+
+    /// A target can import a module of another package without saying that it depends on it. Xcode finds it in the folder of all products,
+    /// if that was built before. Here it always is. Linking stays with the targets that name the module.
+    private func orderByImports(_ targets: [BuildTarget]) {
+        let owners = Dictionary(grouping: targets.filter { [.packageModule, .framework, .staticFramework, .staticLibrary].contains($0.kind) }, by: \.moduleName)
+        func leads(_ from: String, _ to: String) -> Bool {
+            var seen: Set = [from], next = [from]
+            while let id = next.popLast() {
+                if id == to { return true }
+                next += (graph.targets[id]?.dependencies ?? []).map(\.id).filter { seen.insert($0).inserted }
+            }
+            return false
+        }
+        for target in targets where target.kind != .macro && target.kind != .unsupported {
+            var imports: [String: String] = [:]
+            for file in target.sources where file.path.hasSuffix(".swift") { for name in importedModules(file.path) where imports[name] == nil { imports[name] = file.path } }
+            for (name, file) in imports.sorted(by: { $0.key < $1.key }) where name != target.moduleName {
+                guard let found = owners[name], found.count == 1, let owner = found.first, !leads(target.id, owner.id), !leads(owner.id, target.id),
+                      readText(file)?.contains("canImport(\(name))") == false else { continue }
+                target.addDependency(owner.id, link: false)
             }
         }
     }
@@ -372,6 +396,11 @@ public final class Planner {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
             for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } }) {
                 output.extraModules.insert(name)
+            }
+            // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
+            if toolchain.nativePlatformConditions, toolchain.modulePathsWhenImported["Darwin"] != nil, !isLinuxPackage(target), !output.extraModules.contains("Darwin"),
+               swift.contains(where: { importedModules($0).contains("UIKit") }), swift.contains(where: { notes.isTrue("chooses a C library", about: $0) { $0.contains("import Darwin") && $0.contains("import Glibc") } }) {
+                output.extraModules.insert("Darwin")
             }
         }
         let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
@@ -708,10 +737,10 @@ public final class Planner {
         ]
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
-        // The compiler that knows Objective-C leaves it only the casts to and from CTFont.
+        // The compiler that knows Objective-C leaves it only little, such as casts to and from CTFont.
         let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("names CTFont", about: $0) { $0.contains("CTFont") } : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.

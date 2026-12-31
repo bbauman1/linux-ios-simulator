@@ -2675,6 +2675,10 @@ static void TestTextMembers(void) {
   else CHECK([f.text isEqual:@"abno"] && d.many == 0 && d.one == 2, "one range: %d %d", d.many, d.one);
   t.text = @"Hello world";
   [t becomeFirstResponder];
+  [t beginFloatingCursorAtPoint:[t caretRectForPosition:[t positionFromPosition:t.beginningOfDocument offset:3]].origin];
+  NSUInteger near = t.selectedRange.location;
+  [t updateFloatingCursorAtPoint:CGPointMake(290, 18)]; [t endFloatingCursor];
+  CHECK(near == 3 && t.selectedRange.location == 11 && !t.selectedRange.length, "a floating cursor takes the caret along: %lu %lu", (unsigned long)near, (unsigned long)t.selectedRange.location);
   t.selectedRange = NSMakeRange(6, 5);
   UITextRange *r = t.selectedTextRange;
   id state = t.interactionState;

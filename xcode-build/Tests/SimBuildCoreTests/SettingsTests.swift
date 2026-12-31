@@ -120,6 +120,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        // Foundation brings Darwin's C library along.
+        #expect(ToolSteps.adaptForInterop("import Foundation\n#if canImport(Glibc)\n#endif") == "import Foundation\n#if false           \n#endif")
+        #expect(ToolSteps.needsRewriterWithInterop("self.init()\nself.init(size: a)") && !ToolSteps.needsRewriterWithInterop("self.init()"))
         #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
         #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
         #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)

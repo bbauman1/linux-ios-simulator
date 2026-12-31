@@ -230,6 +230,11 @@ public enum ToolSteps {
 
     // MARK: Platform conditions
 
+    /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
+    static func needsRewriterWithInterop(_ text: String) -> Bool {
+        ["CTFont", "mode_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1
+    }
+
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     ///
@@ -455,9 +460,9 @@ public enum ToolSteps {
     }
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
-    /// dependencies, needs Darwin, while code expects only one of them.
+    /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
-        let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
         let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         return result == text ? nil : result

@@ -30,6 +30,21 @@
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
+/// GNUstep can't take a property away again. So a marker takes its place, which reads as nothing.
+static id SIMRemovedProperty(void) { static id one; static dispatch_once_t once; dispatch_once(&once, ^{ one = [NSObject new]; }); return one; }
+@implementation NSURLProtocol (AppleNames)
++ (void)load {
+  Class meta = object_getClass([NSURLProtocol class]);
+  method_exchangeImplementations(class_getInstanceMethod(meta, @selector(propertyForKey:inRequest:)), class_getInstanceMethod(meta, @selector(sim_propertyForKey:inRequest:)));
+}
++ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request {
+  id value = [self sim_propertyForKey:key inRequest:request];
+  return value == SIMRemovedProperty() ? nil : value;
+}
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  if ([self propertyForKey:key inRequest:request]) [self setProperty:SIMRemovedProperty() forKey:key inRequest:request];
+}
+@end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }
 - (BOOL)allowsExpensiveNetworkAccess { return YES; }

@@ -19,6 +19,8 @@ extension stat {
   @_disfavoredOverload public var st_dev: Int32 { Int32(truncatingIfNeeded: field(sim_st_dev)) }
   @_disfavoredOverload public var st_ino: UInt64 { field(sim_st_ino) }
   @_disfavoredOverload public var st_mode: UInt16 { get { UInt16(truncatingIfNeeded: _mode) } set { sim_set_st_mode(&self, UInt32(newValue)) } }
+  /// The source rewriter names this one, because Linux's wins next to modules that bring Dispatch along.
+  public var _appleMode: UInt16 { get { UInt16(truncatingIfNeeded: _mode) } set { sim_set_st_mode(&self, UInt32(newValue)) } }
 }
 
 // Swift 6 allows these with Apple's headers, although they are variables there too.
@@ -43,6 +45,7 @@ public var stderr: UnsafeMutablePointer<FILE> { errors }
 }
 @_disfavoredOverload public func open(_ path: UnsafePointer<CChar>, _ flags: Int32, _ mode: UInt16) -> Int32 { Glibc.open(path, flags, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func mkdir(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.mkdir(path, Glibc.mode_t(mode)) }
+@_disfavoredOverload @discardableResult public func lchmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.lchmod(path, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func chmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.chmod(path, Glibc.mode_t(mode)) }
 
 @_disfavoredOverload @discardableResult public func fchmod(_ fd: Int32, _ mode: UInt16) -> Int32 { Glibc.fchmod(fd, Glibc.mode_t(mode)) }

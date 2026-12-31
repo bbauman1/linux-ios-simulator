@@ -582,28 +582,6 @@ final class Rewriter: SyntaxVisitor {
         if argument(of: n.attributes, "objc") != nil, n.inheritanceClause == nil { edits.append((range(n.name), n.name.text + ": AnyObject")) }
         return .visitChildren
     }
-    /// Swift passes a UIFont where a function takes a CTFont, since they are one class at Apple. So the app's own functions take either.
-    private func takeBothFonts(_ name: String, _ s: FunctionSignatureSyntax, _ body: CodeBlockSyntax?) {
-        guard let body, let first = body.statements.first, takesFont(s), !fontRequirements.contains(name) else { return }
-        var start = ""
-        for p in s.parameterClause.parameters where p.type.trimmedDescription == "CTFont" {
-            let own = (p.secondName ?? p.firstName).text
-            guard own != "_" else { continue }
-            edits.append((range(p.type), "any _CTFontConvertible"))
-            start += "let \(own) = \(own)._ctFont; "
-        }
-        // With one expression, a function returns it without saying so
-        let result = s.returnClause?.type.trimmedDescription ?? "Void"
-        if body.statements.count == 1, name != "init", result != "Void", result != "()" {
-            switch first.item {
-            case .expr(let e): if !(e.is(IfExprSyntax.self) || e.is(SwitchExprSyntax.self)) || !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
-            case .stmt(let e): if e.is(ExpressionStmtSyntax.self), !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
-            default: break
-            }
-        }
-        let at = first.positionAfterSkippingLeadingTrivia.utf8Offset
-        if !start.isEmpty { edits.append((at..<at, start)) }
-    }
     // Swift lets `some View` be another type for each version of iOS, but only where it knows the platform's versions, which isn't on Linux.
     private func eraseByVersion(_ type: TypeSyntax?, _ body: CodeBlockItemListSyntax?) {
         guard let type = type?.trimmedDescription, type == "some View" || type == "some SwiftUI.View", let body else { return }
@@ -634,7 +612,7 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
-        if extensionAround(n) == nil || !isOverride(n.modifiers) { takeBothFonts(n.name.text, n.signature, n.body) }
+        if extensionAround(n) == nil || !isOverride(n.modifiers) { edits += bothFonts(n.name.text, n.signature, n.body) }
         rename(n.name, n.modifiers, n)
         // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
         if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
@@ -1198,6 +1176,28 @@ func comesFromGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
     return false
 }
 func range(_ n: some SyntaxProtocol) -> Range<Int> { n.positionAfterSkippingLeadingTrivia.utf8Offset..<n.endPositionBeforeTrailingTrivia.utf8Offset }
+/// Swift passes a UIFont where a function takes a CTFont, since they are one class at Apple. So the app's own functions take either.
+func bothFonts(_ name: String, _ s: FunctionSignatureSyntax, _ body: CodeBlockSyntax?) -> [(Range<Int>, String)] {
+    guard let body, let first = body.statements.first, takesFont(s), !fontRequirements.contains(name) else { return [] }
+    var start = "", edits: [(Range<Int>, String)] = []
+    for p in s.parameterClause.parameters where p.type.trimmedDescription == "CTFont" {
+        let own = (p.secondName ?? p.firstName).text
+        guard own != "_" else { continue }
+        edits.append((range(p.type), "any _CTFontConvertible"))
+        start += "let \(own) = \(own)._ctFont; "
+    }
+    // With one expression, a function returns it without saying so
+    let result = s.returnClause?.type.trimmedDescription ?? "Void"
+    if body.statements.count == 1, name != "init", result != "Void", result != "()" {
+        switch first.item {
+        case .expr(let e): if !(e.is(IfExprSyntax.self) || e.is(SwitchExprSyntax.self)) || !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
+        case .stmt(let e): if e.is(ExpressionStmtSyntax.self), !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
+        default: break
+        }
+    }
+    let at = first.positionAfterSkippingLeadingTrivia.utf8Offset
+    return start.isEmpty ? [] : edits + [(at..<at, start)]
+}
 /// UIFont and CTFont are one class at Apple. The edits for a cast between them at `i`, if it is one.
 func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<Int>, String)]? {
     guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
@@ -1212,16 +1212,72 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
 /// All that the compiler that knows Objective-C needs
+let modeBits: Set = ["S_IFMT", "S_IFIFO", "S_IFCHR", "S_IFDIR", "S_IFBLK", "S_IFREG", "S_IFLNK", "S_IFSOCK"]
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
     var edits: [(Range<Int>, String)] = []
     init(_ tree: SourceFileSyntax) {
-        imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.first?.name.text })
+        // Also in a file that stands in an `#if` as a whole
+        func names(_ items: CodeBlockItemListSyntax) -> [String] {
+            items.flatMap { one -> [String] in
+                if let name = one.item.as(ImportDeclSyntax.self)?.path.first?.name.text { return [name] }
+                return one.item.as(IfConfigDeclSyntax.self)?.clauses.flatMap { $0.elements?.as(CodeBlockItemListSyntax.self).map(names) ?? [] } ?? []
+            }
+        }
+        imports = Set(names(tree.statements))
         super.init(viewMode: .sourceAccurate)
+    }
+    override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        // The bits of a file's mode have the type of `mode_t`, see below.
+        if n.parent?.is(MemberAccessExprSyntax.self) != true, imports.contains("Foundation"), modeBits.contains(n.baseName.text) { edits.append((range(n), "Foundation." + n.baseName.text)) }
+        if n.baseName.text == "st_mode", n.parent?.as(MemberAccessExprSyntax.self)?.declName.id == n.id, imports.contains("Foundation") { edits.append((range(n), "_appleMode")) }
+        return .visitChildren
     }
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        return .visitChildren
+    }
+    override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
+        return .visitChildren
+    }
+    /// The delegate of a watch's session is a protocol of Swift here, whose optional methods all exist.
+    override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
+           ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
+        return .visitChildren
+    }
+    /// A table of textures: a protocol of Metal counts as a class in Objective-C, but is one of Swift here.
+    override func visit(_ n: GenericSpecializationExprSyntax) -> SyntaxVisitorContinueKind {
+        if n.expression.trimmedDescription == "NSMapTable", let last = n.genericArgumentClause.arguments.last?.trimmedDescription, last.hasPrefix("MTL") || last.hasPrefix("any MTL") { edits.append((range(n.expression), "_MTLMapTable")) }
+        return .visitChildren
+    }
+    override func visit(_ n: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+        if n.name.text == "NSMapTable", let last = n.genericArgumentClause?.arguments.last?.trimmedDescription, last.hasPrefix("MTL") || last.hasPrefix("any MTL") { edits.append((range(n.name), "_MTLMapTable")) }
+        // Dispatch and others bring Linux's along, next to Darwin's from Foundation
+        if n.name.text == "mode_t", imports.contains("Foundation") { edits.append((range(n.name), "Foundation.mode_t")) }
+        return .visitChildren
+    }
+    /// `self.init(); self.init(radius: size)`: the compiler for Objective-C stops at a member that the second one reads, because `self` is about to be
+    /// replaced. A constant before it holds the value.
+    override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        var isSecond = false
+        for one in n.body?.statements ?? [] {
+            guard let call = one.item.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "self.init" else { continue }
+            if isSecond {
+                var held = ""
+                for (i, argument) in call.arguments.enumerated() {
+                    let e = argument.expression, isMember = e.as(MemberAccessExprSyntax.self)?.base?.trimmedDescription == "self"
+                    guard isMember || e.is(DeclReferenceExprSyntax.self) else { continue }
+                    held += "let _sim\(i) = \(e.trimmedDescription); "
+                    edits.append((e.positionAfterSkippingLeadingTrivia.utf8Offset..<e.endPositionBeforeTrailingTrivia.utf8Offset, "_sim\(i)"))
+                }
+                let at = call.positionAfterSkippingLeadingTrivia.utf8Offset
+                if !held.isEmpty { edits.append((at..<at, held)) }
+            }
+            isSecond = true
+        }
         return .visitChildren
     }
 }

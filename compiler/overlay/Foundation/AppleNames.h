@@ -159,6 +159,9 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @interface NSURLRequest (AppleNames)
 @property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
 @end
+@interface NSURLProtocol (AppleNames)
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request;
+@end
 FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
 typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
   tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
