@@ -36,6 +36,9 @@ private final class StorageText: NSMutableString {
     private var storage: NSTextStorage!, text = NSString()
     init(_ storage: NSTextStorage) { super.init(capacity: 0); self.storage = storage; read() }
     required init?(coder: NSCoder) { super.init(capacity: 0) }
+    required init(capacity: Int) { super.init(capacity: capacity) }
+    required init(string: String) { super.init(capacity: 0) }
+    required init(characters: UnsafePointer<unichar>, length: Int) { super.init(capacity: 0) }
     required init(unicodeScalarLiteral value: StaticString) { super.init(capacity: 0) }
     required init(extendedGraphemeClusterLiteral value: StaticString) { super.init(capacity: 0) }
     required init(stringLiteral value: StaticString) { super.init(capacity: 0) }
