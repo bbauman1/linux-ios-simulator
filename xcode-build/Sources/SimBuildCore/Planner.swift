@@ -652,6 +652,8 @@ public final class Planner {
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
         arguments += SwiftFeatures.flags(settings)
+        // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
+        if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
         arguments += otherSwiftFlags(settings)
         arguments += ["-I", layout.modules]
         // The compiler's shared cache confuses modules of the same name from other builds.
@@ -692,6 +694,13 @@ public final class Planner {
                     let brought = Set(used.flatMap { other in headerImports(other).filter { other !== target || $0 != "UIKit" } }).subtracting([target.moduleName])
                     arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
+                // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
+                // either import can use these.
+                if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                   sources.contains(where: { notes.isTrue("uses UIKit's members only", about: $0) { $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType/#) && !ImportReport.imports("UIKit", $0) } }),
+                   sources.contains(where: { notes.isTrue("imports SwiftUI", about: $0) { ImportReport.imports("SwiftUI", $0) } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if sources.contains(where: { notes.isTrue("names Metal", about: $0) { $0.contains("MTL") || $0.contains("CAMetal") } }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = sources.contains { notes.isTrue("names CAMetal", about: $0) { $0.contains("CAMetal") } }
@@ -727,6 +736,7 @@ public final class Planner {
                                              "--overlay", overlay, "--output-map", outputMap]
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
+                                            + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),

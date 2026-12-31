@@ -174,7 +174,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             // An iPad's columns, bubbles and cards
             values.horizontalSizeClass = traitCollection.horizontalSizeClass == .regular ? .regular : .compact
             values.verticalSizeClass = traitCollection.verticalSizeClass == .compact ? .compact : .regular
-            if UIDevice.current.userInterfaceIdiom == .pad { values.isWideWindow = (window?.bounds.width ?? UIScreen.main.bounds.width) >= 660 }
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                let width = window?.bounds.width ?? UIScreen.main.bounds.width
+                values.isWideWindow = width >= 660
+                values.hasWindowButtons = (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 0) >= 26 && width < UIScreen.main.bounds.width - 0.5
+            }
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
@@ -216,6 +220,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Frames
 
+    /// What the views want of the status bar and the bar for swiping home
+    private(set) var statusBar = StatusBarWish()
+    var onStatusBar: (() -> Void)?
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -233,6 +240,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             showElements()
+            if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }

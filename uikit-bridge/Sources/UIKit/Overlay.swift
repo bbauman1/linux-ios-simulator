@@ -121,6 +121,17 @@ public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows
 
 // MARK: Geometry in NSValue
 
+/// Any object has NSValue's members at Apple, so simrewrite puts this around an AnyObject that they are called on.
+public func _simValue(_ object: Any?) -> NSValue? {
+    switch object {
+    case let value as NSValue: value
+    case let rect as CGRect: NSValue(cgRect: rect)
+    case let point as CGPoint: NSValue(cgPoint: point)
+    case let size as CGSize: NSValue(cgSize: size)
+    default: nil
+    }
+}
+
 extension NSValue {
     public convenience init(cgRect: CGRect) { self.init(rect: cgRect) }
     public convenience init(cgPoint: CGPoint) { self.init(point: cgPoint) }
@@ -197,6 +208,7 @@ extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRu
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
 extension UIPointerStyle { public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) } }
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
 // An enum at Apple. Made the same way, but `switch` can't take it apart.
 extension UIPointerShape {
     public static let defaultCornerRadius: CGFloat = 8
@@ -207,6 +219,7 @@ extension UIPointerShape {
 }
 extension UIPointerEffect {
     public typealias TintMode = UIPointerEffectTintMode
+    public static func automatic(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerEffect(preview: preview) }
     public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
     public static func lift(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerLiftEffect(preview: preview) }
     public static func hover(_ preview: UITargetedPreview, preferredTintMode: UIPointerEffect.TintMode = .overlay, prefersShadow: Bool = false, prefersScaledContent: Bool = true) -> UIPointerEffect {

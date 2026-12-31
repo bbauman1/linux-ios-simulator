@@ -111,7 +111,7 @@ enum Translations {
       if let variants = entry as? [String: Any] { return PluralFormat(variants, value.arguments, locale).text }
       if let text = entry as? String { return fill(text, value.arguments, locale) }
     }
-    return fill(bundle.localizedString(forKey: key, value: value.format, table: table), value.arguments, locale)
+    return fill(lookUp(key, value.format, table, bundle), value.arguments, locale)
   }
   // MARK: For FoundationShadow.swift
   private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: [String: Any]] = [:] }
@@ -124,7 +124,7 @@ enum Translations {
       plurals.lock.withLock { plurals.byText[text] = entry }
       return text
     case let text as String: return text
-    default: return bundle.localizedString(forKey: key, value: value, table: table)
+    default: return lookUp(key, value, table, bundle)
     }
   }
   static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
@@ -148,19 +148,83 @@ enum Translations {
     })
   }
 
-  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
+  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [String: [String: Any]?] = [:] }
   private static let cache = Cache()
-  static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
-    // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
-    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
-    guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
+  static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? { read(table, bundle, ["plurals", "stringsdict"]) }
+  /// The texts of a table in the language that the app runs in, or nil if the bundle isn't divided into languages.
+  private static func strings(_ table: String?, _ bundle: Bundle) -> [String: Any]? { bundle.localizations.isEmpty ? nil : read(table, bundle, ["strings"]) }
+  static func lookUp(_ key: String, _ value: String, _ table: String?, _ bundle: Bundle) -> String {
+    guard let strings = strings(table, bundle) else { return bundle.localizedString(forKey: key, value: value, table: table) }
+    return strings[key] as? String ?? (value.isEmpty ? key : value)
+  }
+  // simbuild names the files with plurals .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
+  private static func read(_ table: String?, _ bundle: Bundle, _ endings: [String]) -> [String: Any]? {
+    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable", place = bundle.bundlePath + "|" + name + "|" + endings[0]
     return cache.lock.withLock {
-      if let known = cache.tables[url] { return known }
-      let read = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
-      cache.tables[url] = read ?? [:]
+      if let known = cache.tables[place] { return known }
+      var url: URL?
+      if let folder = bundle.resourceURL {
+        let languages = Languages.chosen(bundle) + [Languages.own(bundle), "Base"].compactMap { $0 }
+        url = languages.lazy.flatMap { language in endings.lazy.map { folder.appendingPathComponent("\(language).lproj/\(name).\($0)") } }.first { FileManager.default.fileExists(atPath: $0.path) }
+      }
+      url = url ?? endings.lazy.compactMap { bundle.url(forResource: name, withExtension: $0) }.first
+      let read = url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
+      cache.tables[place] = .some(read)
       return read
     }
   }
+}
+
+/// Which of its languages an app runs in. Linux's Foundation always takes the first one that it finds.
+enum Languages {
+  static var wanted: [String] {
+    let defaults = UserDefaults.standard
+    if let list = defaults.stringArray(forKey: "AppleLanguages"), !list.isEmpty { return list }
+    // As a scheme passes it: -AppleLanguages "(fr, en)"
+    if let text = defaults.string(forKey: "AppleLanguages") {
+      let list = text.split(whereSeparator: { "(), \"\n".contains($0) }).map(String.init)
+      if !list.isEmpty { return list }
+    }
+    return Locale.preferredLanguages
+  }
+  private static let names = ["english": "en", "french": "fr", "german": "de", "italian": "it", "japanese": "ja", "spanish": "es", "dutch": "nl"]
+  /// Language, script and region in one spelling. Chinese has two scripts, which the region implies.
+  private static func parts(_ code: String) -> [String] {
+    var parts = (names[code.lowercased()] ?? code).lowercased().split(whereSeparator: { "-_".contains($0) }).map(String.init)
+    if parts.first == "zh", !parts.contains("hans"), !parts.contains("hant") {
+      parts.insert(parts.contains(where: ["tw", "hk", "mo"].contains) ? "hant" : "hans", at: 1)
+    }
+    if parts.first == "nb" { parts[0] = "no" }
+    if parts.first == "iw" { parts[0] = "he" }
+    if parts.first == "in" { parts[0] = "id" }
+    return parts
+  }
+  /// The first wanted language that there is, in its closest form, or none.
+  static func match(_ available: [String], _ wanted: [String]) -> String? {
+    let known = available.filter { $0 != "Base" }.map { ($0, parts($0)) }
+    for language in wanted {
+      let all = parts(language)
+      guard let first = all.first else { continue }
+      for count in stride(from: all.count, to: 0, by: -1) {
+        if count == 1, first == "zh" { break }
+        if let found = known.first(where: { $0.1 == Array(all.prefix(count)) }) { return found.0 }
+      }
+      if let found = known.first(where: { first == "zh" ? $0.1.starts(with: all.prefix(2)) : $0.1.first == first }) { return found.0 }
+    }
+    return nil
+  }
+  /// The language that the app was made in. Foundation's developmentLocalization crashes when the bundle doesn't say.
+  static func own(_ bundle: Bundle) -> String? { bundle.infoDictionary?["CFBundleDevelopmentRegion"] as? String }
+  static func chosen(_ bundle: Bundle) -> [String] {
+    let available = bundle.localizations
+    if let found = match(available, wanted) { return [found] }
+    return [own(bundle).flatMap { available.contains($0) ? $0 : nil } ?? available.first].compactMap { $0 }
+  }
+}
+/// For FoundationShadow.swift.
+public func simulatorLanguages(of bundle: Bundle) -> [String] { Languages.chosen(bundle) }
+public func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] {
+  [Languages.match(available, wanted ?? Languages.wanted) ?? available.first].compactMap { $0 }
 }
 
 /// One entry of a .stringsdict: a format with variables such as `%#@items@`, each with a text for every plural category.
@@ -215,7 +279,7 @@ struct PluralFormat {
     }
     if number == 0, let zero = rule["zero"] as? String { return zero }
     // The language of the translation decides, not the region the user is in.
-    let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+    let language = Locale(identifier: Languages.chosen(.main).first ?? "en")
     return rule[language.plural(number)] as? String ?? rule["other"] as? String ?? ""
   }
 }
@@ -240,7 +304,7 @@ public func simulatorTemplate(_ key: String, _ table: String?, _ bundle: Bundle,
     return plural.text
   case let text as String: return text
   default:
-    let missing = "\u{F0000}", text = bundle.localizedString(forKey: key, value: missing, table: table)
+    let missing = "\u{F0000}", text = Translations.lookUp(key, missing, table, bundle)
     return text == missing ? nil : text
   }
 }
