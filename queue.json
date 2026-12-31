@@ -32,18 +32,6 @@
    "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
-   "pr": 1000172,
-   "branch": "apps/more-package-gaps",
-   "sha": "46b9b8d511d0b9a49685b4ec152199647b7a1b8a",
-   "title": "CoreText fonts in SwiftUI, caches made with Self(), and empty string catalogs",
-   "body": "Gaps that stopped open source apps and packages (a Pixelfed client, an AniList client, the Markdown package `textual`) from building:\n\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n- `Font(_: CTFont)` and `CTFont(_: UIFontDescriptor, size:)`.\n- `AttributedString(markdown:including:)` for Data.\n- The source rewriter: a struct with a `CTFont` property can be made with a `UIFont`, and `Self()` works in an extension of `NSCache`, `DateFormatter` and `NumberFormatter`.\n\nEach new rule has a test.",
-   "since": 1798689164.5615268,
-   "hurry": false,
-   "ok": "46b9b8d511d0b9a49685b4ec152199647b7a1b8a",
-   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a",
-   "pull": 647
-  },
-  {
    "pr": 1000174,
    "branch": "xcode-build/libraries",
    "sha": "5e7fd03feb775dfb627d45b494386c00377d020a",
@@ -302,7 +290,6 @@
  ],
  "failed": [],
  "landed": [
-  1000026,
   1000029,
   1000028,
   1000030,
@@ -501,7 +488,8 @@
   1000180,
   1000185,
   1000186,
-  1000187
+  1000187,
+  1000172
  ],
  "last": 1000197,
  "pulls": {
