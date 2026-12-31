@@ -592,7 +592,7 @@ void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
 BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevice); }
 
-static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+static void Layout(void) { SIMUpdateStaleProperties(); for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
 static UIInterfaceOrientationMask FromInfo(void) {
   NSDictionary *info = NSBundle.mainBundle.infoDictionary;

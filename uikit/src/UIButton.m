@@ -190,8 +190,10 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (_updating) return;
   if (_configuration || _configurationUpdateHandler) {
     _updating = YES;
-    [self updateConfiguration];
-    if (_configurationUpdateHandler) _configurationUpdateHandler(self);
+    // The model has its new value only after this call, and a button updates at once.
+    __weak UIButton *weak = self;
+    SIMTrackModelAlways(self, @selector(updateConfiguration), ^{ [self updateConfiguration]; if (self->_configurationUpdateHandler) self->_configurationUpdateHandler(self); },
+                   ^{ dispatch_async(dispatch_get_main_queue(), ^{ [weak setNeedsUpdateConfiguration]; }); });
     _updating = NO;
   }
   [self simNew];

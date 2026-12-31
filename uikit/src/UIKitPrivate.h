@@ -79,6 +79,12 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Does the work of an object's method, and calls `changed` on the main thread when an @Observable model that it read is about to
+/// change, once for each time that it ran. SIMTrackModel skips methods that are UIKit's own. See SIMModels.m.
+extern void SIMTrackModel(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+extern void SIMTrackModelAlways(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+/// Runs `updateProperties` where it was asked for, without a layout.
+extern void SIMUpdateStaleProperties(void);
 /// Whether a popover knows what it belongs to.
 extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
@@ -254,6 +260,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
+- (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
 @property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
