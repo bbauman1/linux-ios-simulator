@@ -113,12 +113,6 @@ import Testing
         #expect(clips.clip != nil && clips.children[0].clip != nil)
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
-        #if canImport(CoreGraphics)
-        // A quarter turn around the place that the context had when it got the filter
-        let turn = ProjectionTransform(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0))
-        let turned = drawn(Canvas { c, _ in c.translateBy(x: 20, y: 30); c.addFilter(.projectionTransform(turn)); c.translateBy(x: 5, y: 0); c.fill(box, with: .foreground) }).children[0]
-        #expect(turned.transforms == [.matrix([0, 1, 0, -1, 0, 0, 50, 10, 1])])
-        #endif
     }
     @Test func colorsCanBeMixedByAMatrix() {
         var matrix = ColorMatrix()

@@ -5,6 +5,10 @@ import FoundationAdditions
 import Testing
 import UniformTypeIdentifiers
 
+/// Tests that say with `SIM_FILES` which folder the app sees. That holds for the whole process, so they run one after another.
+@Suite(.serialized) enum FolderTests {}
+
+extension FolderTests {
 @MainActor @Suite(.serialized) struct FilePickerTests {
     private struct Note: FileDocument {
         static var readableContentTypes: [UTType] { [.plainText] }
@@ -82,5 +86,6 @@ import UniformTypeIdentifiers
         for _ in 0..<100 where log.urls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         #expect(log.urls.map(\.lastPathComponent) == ["One.txt", "Two.txt"])
     }
+}
 }
 #endif

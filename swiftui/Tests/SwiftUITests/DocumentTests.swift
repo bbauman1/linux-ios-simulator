@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 import FoundationAdditions
 @_spi(Host) @testable import SwiftUI
 
+extension FolderTests {
 @MainActor @Suite(.serialized) struct DocumentTests {
     struct Note: FileDocument {
         static let readableContentTypes = [UTType.plainText]
@@ -138,5 +139,6 @@ import FoundationAdditions
         part.complete(count: 5)
         #expect(whole.completedCount == 3 && part.isFinished && !whole.isFinished)
     }
+}
 }
 #endif
