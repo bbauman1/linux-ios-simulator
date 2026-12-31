@@ -163,6 +163,7 @@ SR_API bool sr_apng_encode(const SrImage *const *images, const double *seconds, 
 // One page for each image. `orientation` as in Exif: how the pixels lie.
 SR_API bool sr_tiff_encode(const SrImage *const *images, int32_t count, int32_t orientation, SrDataWriter write, void *user);
 // HEIC, or AVIF. False if libheif or its encoder isn't installed. quality is 0 to 1.
+// An AVIF is turned upright, a HEIC keeps the orientation beside the pixels.
 SR_API bool sr_heif_encode(const SrImage *, bool avif, double quality, int32_t orientation, SrDataWriter write, void *user);
 
 // ---------------------------------------------------------------- drawing

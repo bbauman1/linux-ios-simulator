@@ -210,6 +210,12 @@ bool sr_heif_encode(const SrImage *image, bool avif, double quality, int32_t ori
     };
     static const Writing w;
     if (!w.loaded) return false;
+    if (avif && orientation > 1 && orientation <= 8) {  // libheif 1.17 notes an orientation in HEIC only
+        SrImage *up = sr_image_copy_upright(image, orientation);
+        const bool ok = sr_heif_encode(up, avif, quality, 1, write, user);
+        sr_release(up);
+        return ok;
+    }
     const Library &h = heif();
     const int width = image->image->width(), height = image->image->height();
     const bool alpha = !image->image->isOpaque();
