@@ -146,6 +146,96 @@ import UniformTypeIdentifiers
         for _ in 0..<100 where log.events.count == 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(log.events == ["Ann at 20", "Ann"])
     }
+    /// One finger on a selected item carries all that are selected, and on another one only that.
+    @Test func containersCarryTheSelection() {
+        let log = Log()
+        let host = host(100, 200, VStack(spacing: 0) {
+            VStack(spacing: 0) { ForEach(["a", "b", "c"], id: \.self) { Box($0, 100, 50).draggable(containerItemID: $0) } }
+                .dragContainer(for: Card.self) { (ids: [String]) in ids.map { Card(name: $0.uppercased()) } }
+                .dragContainerSelection(["a", "c"])
+            Box("cards", 100, 50).dropDestination(for: Card.self) { items, _ in log.events.append(items.map(\.name).joined()); return true }
+        })
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 175))
+        drag(host, CGPoint(x: 50, y: 75), CGPoint(x: 50, y: 175))
+        #expect(log.events == ["AC", "B"])
+    }
+    private struct Book: Codable, Identifiable, Transferable {
+        var id: Int
+        static var transferRepresentation: some TransferRepresentation { CodableRepresentation(contentType: .json) }
+    }
+    /// Both ends hear how a drag goes, and a drop that the source doesn't allow is refused.
+    @Test(arguments: [true, false]) func sessionsAreFollowed(allowsMove: Bool) {
+        let log = Log(), drops = Log(), taken = Log()
+        let host = host(100, 150, VStack(spacing: 0) {
+            Box("book", 100, 50).draggable(Book(id: 7))
+                .dragConfiguration(DragConfiguration(allowMove: allowsMove))
+                .onDragSessionUpdated { session in
+                    let name = "\(session.phase)"
+                    if log.events.last != name { log.events.append(name) }
+                    #expect(session.draggedItemIDs(for: Int.self) == [7] && session.draggedItemIDs(for: String.self).isEmpty && session.draggedItemIndex == 0)
+                }
+            Box("space", 100, 50)
+            Box("books", 100, 50)
+                .dropDestination(for: Book.self) { items, session in taken.events.append("\(items.map(\.id)) \(Int(session.location.y)) \(Int(session.size.width))") }
+                .dropConfiguration { _ in DropConfiguration(operation: .move) }
+                .onDropSessionUpdated { session in
+                    let name = "\(session.phase)"
+                    if drops.events.last != name { drops.events.append(name) }
+                    #expect(session.itemsCount == 1 && session.suggestedOperations.contains(.move) == allowsMove && session.localSession?.draggedItemIDs(for: Int.self) == [7])
+                }
+        })
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 120))
+        let operation = allowsMove ? "SwiftUI.DropOperation.move" : "SwiftUI.DropOperation.forbidden"
+        #expect(log.events == ["initial", "active", "ending(\(operation))", "ended(\(operation))"] + (allowsMove ? ["dataTransferCompleted"] : []))
+        #expect(drops.events == ["entering", "active", "ended(\(operation))"] + (allowsMove ? ["dataTransferCompleted"] : []))
+        #expect(taken.events == (allowsMove ? ["[7] 20 100"] : []))
+        // Away again, and let go over nothing.
+        log.events = []; drops.events = []
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 120), drops: false)
+        host.touchMoved(at: CGPoint(x: 50, y: 75), time: 1); host.touchEnded(at: CGPoint(x: 50, y: 75), time: 1.1)
+        #expect(drops.events == ["entering", "active", "exiting"] && log.events.last == "ended(SwiftUI.DropOperation.cancel)")
+    }
+    /// A named thing takes the others of its container along, and a source without a thing isn't lifted.
+    @Test func namedThingsUseTheirContainer() {
+        let log = Log()
+        let host = host(100, 200, VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach([1, 2], id: \.self) { Box("\($0)", 100, 50).draggable(Book.self, item: Book(id: $0)) }
+                Box("none", 100, 50).draggable(Book.self) { nil }
+            }
+            .dragContainer(for: Book.self) { ids in ids.map { Book(id: $0 * 10) } }
+            .dragContainerSelection([2, 1])
+            .onDragSessionUpdated { if $0.phase == .initial { log.events.append("\($0.draggedItemIDs(for: Int.self)) \($0.draggedItemIndex)") } }
+            Box("books", 100, 50).dropDestination(for: Book.self, isEnabled: true) { items, _ in log.events.append("\(items.map(\.id))") }
+        })
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 175))
+        #expect(log.events == ["[2, 1] 1", "[20, 10]"])
+        drag(host, CGPoint(x: 50, y: 125), CGPoint(x: 50, y: 175))
+        #expect(log.events.count == 2)
+    }
+    /// A container of items that can be moved also takes things from elsewhere, and says where the finger was.
+    @Test func thingsFromElsewhereGetAPlace() {
+        let log = Log()
+        let host = host(100, 200, VStack(spacing: 0) {
+            Box("book", 100, 50).draggable(Book(id: 7))
+            VStack(spacing: 0) {
+                ForEach([Token(id: 1, name: "Ann"), Token(id: 2, name: "Bob")]) { Box($0.name, 100, 50) }.reorderable()
+                Color.red.frame(height: 50)
+            }
+            .reorderContainer(for: Token.self) { _ in }
+            .dropDestination(for: Book.self) { _, session in
+                switch session.reorderDestination(for: Token.self)?.position {
+                case .before(let id): log.events.append("before \(id)")
+                case .end: log.events.append("end")
+                case nil: log.events.append("nowhere")
+                }
+            }
+        })
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 60))
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 95))
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 145))
+        #expect(log.events == ["before 1", "before 2", "end"])
+    }
     private struct Inserting: View {
         @State var names = ["Ann", "Bob"]
         var body: some View {

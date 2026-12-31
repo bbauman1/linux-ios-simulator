@@ -81,7 +81,6 @@ public struct GraphicsContext {
             for row in 0..<3 { (plain.values[row * 5 + 3], plain.values[row * 5 + 4]) = (0, matrix.values[row * 5 + 3] + matrix.values[row * 5 + 4]) }
             return colors(plain)
         }
-        public static func projectionTransform(_ matrix: ProjectionTransform) -> Filter { .init { node, _ in node.transforms.append(.matrix(matrix.values)) } }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
         public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.

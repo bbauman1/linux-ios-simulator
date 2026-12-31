@@ -40,13 +40,6 @@ public struct ScaledShape<Content: Shape>: Shape {
         set { (shape.animatableData, scale) = (newValue.first, CGSize(width: newValue.second.first, height: newValue.second.second)) }
     }
 }
-public struct TransformedShape<Content: Shape>: Shape {
-    public var shape: Content, transform: CGAffineTransform
-    nonisolated public init(shape: Content, transform: CGAffineTransform) { (self.shape, self.transform) = (shape, transform) }
-    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).applying(transform) }
-    nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
-    nonisolated public var animatableData: Content.AnimatableData { get { shape.animatableData } set { shape.animatableData = newValue } }
-}
 public struct RotatedShape<Content: Shape>: Shape {
     public var shape: Content, angle: Angle, anchor: UnitPoint
     nonisolated public init(shape: Content, angle: Angle, anchor: UnitPoint = .center) { (self.shape, self.angle, self.anchor) = (shape, angle, anchor) }
@@ -84,7 +77,6 @@ extension Shape {
     nonisolated public func stroke(style: StrokeStyle) -> some Shape { _StrokedShape(shape: self, style: style) }
     nonisolated public func size(_ size: CGSize, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: size, anchor: anchor) }
     nonisolated public func size(width: CGFloat, height: CGFloat, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height), anchor: anchor) }
-    nonisolated public func transform(_ transform: CGAffineTransform) -> TransformedShape<Self> { .init(shape: self, transform: transform) }
     nonisolated public func size(_ size: CGSize) -> some Shape { _SizedShape(shape: self, size: size) }
     nonisolated public func size(width: CGFloat, height: CGFloat) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height)) }
     nonisolated public func scale(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> ScaledShape<Self> { .init(shape: self, scale: CGSize(width: x, height: y), anchor: anchor) }

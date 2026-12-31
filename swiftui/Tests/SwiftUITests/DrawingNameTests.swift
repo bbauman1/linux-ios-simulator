@@ -16,7 +16,9 @@ import Testing
         let rect = CGRect(x: 0, y: 0, width: 100, height: 60)
         #expect(Rectangle().size(width: 20, height: 10, anchor: .bottomTrailing).path(in: rect).boundingRect == CGRect(x: 80, y: 50, width: 20, height: 10))
         #expect(Rectangle().size(width: 20, height: 10).path(in: rect).boundingRect == CGRect(x: 0, y: 0, width: 20, height: 10))
+        #if canImport(CoreGraphics)
         #expect(Rectangle().transform(CGAffineTransform(translationX: 5, y: 6)).path(in: rect).boundingRect == rect.offsetBy(dx: 5, dy: 6))
+        #endif
     }
     @Test func cornersFollowTheContainer() throws {
         final class Log { var radii: RectangleCornerRadii?, outside: RectangleCornerRadii? }

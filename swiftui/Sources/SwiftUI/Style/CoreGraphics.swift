@@ -173,6 +173,19 @@ extension GraphicsContext {
         whole.add(.image(.pixels(pixels, label: nil), ImageDrawing()), frame: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
     }
 }
+public struct TransformedShape<Content: Shape>: Shape {
+    public var shape: Content, transform: CGAffineTransform
+    nonisolated public init(shape: Content, transform: CGAffineTransform) { (self.shape, self.transform) = (shape, transform) }
+    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).applying(transform) }
+    nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
+    nonisolated public var animatableData: Content.AnimatableData { get { shape.animatableData } set { shape.animatableData = newValue } }
+}
+extension Shape {
+    nonisolated public func transform(_ transform: CGAffineTransform) -> TransformedShape<Self> { .init(shape: self, transform: transform) }
+}
+extension VisualEffect {
+    public func transformEffect(_ transform: CGAffineTransform) -> some VisualEffect { addingInEnvironment { node, _ in node.transforms.append(.matrix(ProjectionTransform(transform).values)) } }
+}
 #else
 public enum CGLineCap: Int32, Sendable { case butt, round, square }
 public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }

@@ -120,7 +120,7 @@ import Foundation
     /// The taps so far on gestures that need several and work next to others.
     var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
-    var dragSession: DragSession?
+    var dragSession: Carrying?
     /// Views that are never on the screen but keep their state, such as an app's commands.
     var keptNodes: [Int: Node] = [:]
     /// The list row that has moved aside to show its buttons.

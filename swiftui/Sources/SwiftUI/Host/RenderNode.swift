@@ -418,6 +418,12 @@ struct DrawingStep {
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?
+    /// What modifiers around a source or a target say about it.
+    var dragConfiguration: DragConfiguration?, dropConfiguration: ((DropSession) -> DropConfiguration)?
+    var dragUpdated: ((DragSession) -> Void)?, dropUpdated: ((DropSession) -> Void)?
+    var dragContainer: DragContainer?, dragSelection: (() -> [AnyHashable])?
+    /// The place of an item in a `reorderContainer`, and the one after it.
+    var reorderPlaces: (own: ReorderPlace, next: ReorderPlace)?
     /// Whether a list row passes taps anywhere in the row to this.
     var fillsRow = false
     public struct TextInput {
