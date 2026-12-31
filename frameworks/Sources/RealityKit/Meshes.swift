@@ -88,8 +88,10 @@ public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
 
 // MARK: Meshes
 public class MeshResource: Hashable, @unchecked Sendable {
-  private(set) var geometry: SCNGeometry
-  public private(set) var bounds: BoundingBox, expectedMaterialCount: Int
+  var geometry: SCNGeometry
+  /// Entities that show this mesh, for one whose bytes the app changes later
+  var shownOn: [ObjectIdentifier: () -> Bool] = [:], source: LowLevelMesh?
+  public internal(set) var bounds: BoundingBox, expectedMaterialCount: Int
   private var given: Contents?
   init(_ g: SCNGeometry, materials: Int = 1) { geometry = g; let b = g.boundingBox; bounds = BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)); expectedMaterialCount = materials }
   public static func == (a: MeshResource, b: MeshResource) -> Bool { a === b }
@@ -120,7 +122,7 @@ public class MeshResource: Hashable, @unchecked Sendable {
     part.positions = MeshBuffer(points); part.normals = MeshBuffer(normals); part.textureCoordinates = MeshBuffer(uv); part.triangleIndices = MeshBuffer(geometry.elements.flatMap(numbers))
     var all = Contents(); all.models = [Model(id: "MeshModel", parts: [part])]; all.instances = [Instance(id: "MeshModel-0", model: "MeshModel")]; return all
   }
-  private static func build(_ all: Contents) throws -> (SCNGeometry, Int) {
+  static func build(_ all: Contents) throws -> (SCNGeometry, Int) {
     var points: [SCNVector3] = [], normals: [SCNVector3] = [], uv: [CGPoint] = [], faces: [Int: [UInt32]] = [:]
     let instances = all.instances.isEmpty ? all.models.map { Instance(id: $0.id, model: $0.id) } : Array(all.instances)
     for one in instances { guard let model = all.models[one.model] else { throw MeshError("no model named \(one.model)") }

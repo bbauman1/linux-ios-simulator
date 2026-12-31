@@ -246,7 +246,12 @@ public final class LoadRequest<Output>: Publisher, @unchecked Sendable {
 public struct ModelComponent: Component, Visible, @unchecked Sendable {
   public var mesh: MeshResource, materials: [any Material], boundsMargin: Float = 0
   public init(mesh: MeshResource, materials: [any Material]) { self.mesh = mesh; self.materials = materials }
-  func show(on entity: Entity) { let g = mesh.geometry.copy() as! SCNGeometry; g.materials = materials.isEmpty ? [missing()] : materials.map { $0._node() }; entity.node.geometry = g }
+  func show(on entity: Entity) { let g = mesh.geometry.copy() as! SCNGeometry; g.materials = materials.isEmpty ? [missing()] : materials.map { $0._node() }; entity.node.geometry = g
+    guard mesh.source != nil else { return }
+    mesh.shownOn[ObjectIdentifier(entity)] = { [weak entity, weak mesh] in
+      guard let entity, let mesh, let now = entity.components[ModelComponent.self], now.mesh === mesh else { return false }; now.show(on: entity); return true
+    }
+  }
   static func hide(on entity: Entity) { entity.node.geometry = nil }
   /// A model without a material is striped in Apple's RealityKit too, in pink.
   private func missing() -> SCNMaterial { let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = UIColor.magenta; return m }

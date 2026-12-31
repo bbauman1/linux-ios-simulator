@@ -1534,77 +1534,6 @@ extension MeshInstancesComponent { public struct Part: @unchecked Sendable {
   public init(data: LowLevelInstanceData, bounds: BoundingBox?) { self.data = data; self.bounds = bounds }
   init() {}
 } }
-open class LowLevelMesh: NSObject, @unchecked Sendable {
-  private var _descriptor: LowLevelMesh.Descriptor?; open var descriptor: LowLevelMesh.Descriptor { get { _descriptor ?? _missing() } set { _descriptor = newValue } }
-  private var _parts: LowLevelMesh.PartsCollection?; open var parts: LowLevelMesh.PartsCollection { get { _parts ?? _missing() } set { _parts = newValue } }
-  open var indexCapacity: Int = 0
-  open var vertexCapacity: Int = 0
-  public convenience init(descriptor: LowLevelMesh.Descriptor) throws { self.init(); self.descriptor = descriptor }
-  open func withUnsafeBytes(bufferIndex: Int, _ b: (UnsafeRawBufferPointer) -> Void) {  }
-  open func withUnsafeMutableBytes(bufferIndex: Int, _ b: (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func withUnsafeIndices(_ a: (UnsafeRawBufferPointer) -> Void) {  }
-  open func withUnsafeMutableIndices(_ a: (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func replaceUnsafeMutableBytes(bufferIndex: Int, _ b: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func replaceUnsafeMutableIndices(_ a: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func read(bufferIndex: Int, using: any MTLCommandBuffer) -> any MTLBuffer { _missing("read") }
-  open func readIndices(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("readIndices") }
-  open func replace(bufferIndex: Int, using: any MTLCommandBuffer) -> any MTLBuffer { _missing("replace") }
-  open func replaceIndices(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("replaceIndices") }
-}
-extension LowLevelMesh { public struct Attribute: @unchecked Sendable {
-  public var offset: Int = 0
-  public var layoutIndex: Int = 0
-  public var semantic: LowLevelMesh.VertexSemantic = .bitangent
-  init() {}
-} }
-extension LowLevelMesh { public struct Descriptor: @unchecked Sendable {
-  public var vertexAttributes: [LowLevelMesh.Attribute] = []
-  public var vertexLayouts: [LowLevelMesh.Layout] = []
-  public var vertexBufferCount: Int = 0
-  public var vertexCapacity: Int = 0
-  public var indexCapacity: Int = 0
-  public static var maxVertexBufferCount: Int { 0 }
-  public var instanceCapacity: Int = 0
-  public var allowsPrimitiveRestart: Bool = false
-  init() {}
-} }
-extension LowLevelMesh { public struct Layout: @unchecked Sendable {
-  public var bufferIndex: Int = 0
-  public var bufferOffset: Int = 0
-  public var bufferStride: Int = 0
-  public var stepRate: Int = 0
-  public init(bufferIndex: Int, bufferOffset: Int, bufferStride: Int) { self.bufferIndex = bufferIndex; self.bufferOffset = bufferOffset; self.bufferStride = bufferStride }
-  init() {}
-} }
-extension LowLevelMesh { public struct Part: @unchecked Sendable {
-  public var indexOffset: Int = 0
-  public var indexCount: Int = 0
-  public var materialIndex: Int = 0
-  private var _bounds: BoundingBox?; public var bounds: BoundingBox { get { _bounds ?? _missing() } set { _bounds = newValue } }
-  init() {}
-} }
-extension LowLevelMesh { public struct PartsCollection: @unchecked Sendable {
-  init() {}
-  public func append<S>(contentsOf: S) {  }
-  public func replaceAll<S>(_ a: S) {  }
-  public func removeAll() {  }
-} }
-extension LowLevelMesh { public enum VertexSemantic: Sendable {
-  case bitangent
-  case color
-  case normal
-  case position
-  case tangent
-  case unspecified
-  case uv0
-  case uv1
-  case uv2
-  case uv3
-  case uv4
-  case uv5
-  case uv6
-  case uv7
-} }
 open class LowLevelBuffer: NSObject, @unchecked Sendable {
   open var bytesUsed: Int = 0
   private var _descriptor: LowLevelBuffer.Descriptor?; open var descriptor: LowLevelBuffer.Descriptor { get { _descriptor ?? _missing() } set { _descriptor = newValue } }
@@ -1826,7 +1755,8 @@ extension PhysicallyBasedMaterial { public struct BentNormal: @unchecked Sendabl
   public static var textureSemantic: TextureResource.Semantic { .raw }
   init() {}
 } }
-public struct PortalMaterial: @unchecked Sendable {
+public struct PortalMaterial: Material, @unchecked Sendable {
+  public var faceCulling = MaterialParameterTypes.FaceCulling.back, triangleFillMode = MaterialParameterTypes.TriangleFillMode.fill
   private var _program: PortalMaterial.Program?; public var program: PortalMaterial.Program { get { _program ?? _missing() } set { _program = newValue } }
   public init() {  }
   public init(program: PortalMaterial.Program) { self.program = program }
@@ -2050,7 +1980,8 @@ extension LowLevelTexture { public struct Descriptor: @unchecked Sendable {
   public init(_ a: MTLTextureDescriptor) {  }
   init() {}
 } }
-public struct ShaderGraphMaterial: @unchecked Sendable {
+public struct ShaderGraphMaterial: Material, @unchecked Sendable {
+  public var faceCulling = MaterialParameterTypes.FaceCulling.back, triangleFillMode = MaterialParameterTypes.TriangleFillMode.fill
   private var _program: ShaderGraphMaterial.Program?; public var program: ShaderGraphMaterial.Program { get { _program ?? _missing() } set { _program = newValue } }
   public var readsDepth: Bool = false
   public var writesDepth: Bool = false
@@ -2399,7 +2330,8 @@ public enum CustomShaderStage: Sendable {
   case geometryModifier
   case surfaceShader
 }
-public struct VideoMaterial: @unchecked Sendable {
+public struct VideoMaterial: Material, @unchecked Sendable {
+  public var faceCulling = MaterialParameterTypes.FaceCulling.back, triangleFillMode = MaterialParameterTypes.TriangleFillMode.fill
   public var avPlayer: AVPlayer? = nil
   private var _controller: VideoPlaybackController?; public var controller: VideoPlaybackController { get { _controller ?? _missing() } set { _controller = newValue } }
   public var readsDepth: Bool = false
