@@ -399,7 +399,8 @@ extension Canvas where Symbols == EmptyView {
         self.init(opaque: opaque, colorMode: colorMode, rendersAsynchronously: rendersAsynchronously, renderer: renderer) { EmptyView() }
     }
 }
-private final class CanvasNode<Symbols: View>: Node {
+/// What the drawing code reads belongs to this node: a change draws again, without looking at the view around the canvas.
+private final class CanvasNode<Symbols: View>: EvaluatingNode {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -411,13 +412,17 @@ private final class CanvasNode<Symbols: View>: Node {
         let canvas = view as! Canvas<Symbols>
         var symbols: [AnyHashable: LayoutItem] = [:]
         for item in super.makeItems() { if let tag = item.traits.tag, symbols[tag] == nil { symbols[tag] = item } }
-        return [CanvasItem(id: host.itemID(id, 0), env: env, renderer: canvas.renderer, symbols: symbols, isOpaque: canvas.isOpaque)]
+        return [CanvasItem(id: host.itemID(id, 0), env: env, renderer: canvas.renderer, symbols: symbols, isOpaque: canvas.isOpaque, node: self)]
     }
+    // The new item draws.
+    override func reevaluate() {}
 }
 final class CanvasItem: LayoutItem {
     let env: EnvironmentValues, renderer: (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool
-    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool) {
+    private weak var node: EvaluatingNode?
+    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool, node: EvaluatingNode? = nil) {
         (self.env, self.renderer, self.symbols, self.isOpaque) = (env, renderer, symbols, isOpaque)
+        self.node = node
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
@@ -425,7 +430,10 @@ final class CanvasItem: LayoutItem {
         var node = RenderNode(id: id, frame: rect)
         let recording = GraphicsContext.Recording()
         var graphics = GraphicsContext(bounds: node.bounds, recording: recording, environment: env, symbols: symbols, place: context.moved(by: rect.origin))
-        renderer(&graphics, rect.size)
+        if let owner = self.node {
+            owner.evaluate { renderer(&graphics, rect.size) }
+            owner.leaveForNextFrame()
+        } else { renderer(&graphics, rect.size) }
         node.children = recording.nodes
         // Drawings end at the canvas's edges.
         node.clip = Path(node.bounds)
@@ -435,6 +443,7 @@ final class CanvasItem: LayoutItem {
             var count = 0
             GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
         }
+        node.contentShape = Path(node.bounds)  // takes touches where nothing is drawn too
         node.animation = .use(nil)
         // Blend modes see only what the canvas has drawn itself.
         if recording.blends { node.compositing = .group }

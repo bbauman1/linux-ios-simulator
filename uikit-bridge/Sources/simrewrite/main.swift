@@ -360,7 +360,19 @@ final class Rewriter: SyntaxVisitor {
             edits.append((end..<end, " { get { UIKit._simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit._simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
         } else if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
+        // Apple's newest SwiftUI has a macro of this name, which a view's own type of the same name doesn't hide
+        if name == "State", hasOwnState(n) { edits.append((range(n.attributeName), "SwiftUI.State")) }
         return .visitChildren
+    }
+    private func hasOwnState(_ n: AttributeSyntax) -> Bool {
+        var around = n.parent
+        while let p = around {
+            if let members = p.as(MemberBlockItemListSyntax.self), members.contains(where: { m in
+                (m.decl.as(EnumDeclSyntax.self)?.name ?? m.decl.as(StructDeclSyntax.self)?.name ?? m.decl.as(ClassDeclSyntax.self)?.name ?? m.decl.as(TypeAliasDeclSyntax.self)?.name)?.text == "State"
+            }) { return true }
+            around = p.parent
+        }
+        return false
     }
     /// Swift 6.4 leaves private variables that have a value out of the initializer that a structure gets by itself. Before, one of them made
     /// that initializer private. So such a variable loses the word, or becomes fileprivate when its type is private to the file.
@@ -667,9 +679,7 @@ final class Rewriter: SyntaxVisitor {
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         // `let window = delegate?.window`, which the code after it takes as optional twice
-        if let value = b.initializer?.value, isDelegatesWindow(value), ["??", "!!", "?!"].contains(where: { n.root.description.contains(id.text + $0) }) {
-            let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
-        }
+        if let value = b.initializer?.value { keepOptionalTwice(value, id.text, ["??", "!!", "?!"], n) }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == "get" }?.body?.statements)
@@ -730,6 +740,11 @@ final class Rewriter: SyntaxVisitor {
            [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\]\??$/#) }) { objectTables.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
+    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
+        // `guard let window = delegate?.window` leaves one of the two.
+        if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
+    }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
@@ -740,8 +755,11 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
     private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
+    private func keepOptionalTwice(_ value: ExprSyntax, _ name: String, _ marks: [String], _ n: some SyntaxProtocol) {
+        guard isDelegatesWindow(value), marks.contains(where: { n.root.description.contains(name + $0) }) else { return }
+        let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+    }
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
@@ -1023,6 +1041,8 @@ final class Rewriter: SyntaxVisitor {
             let closure = n.trailingClosure ?? n.arguments.first?.expression.as(ClosureExprSyntax.self)
             if closure.map({ $0.signature?.attributes.trimmedDescription.contains("@MainActor") == true }) ?? true { edits.append((range(n.calledExpression), "FoundationAdditions._simObserved")) }
         }
+        // Foundation for Linux gives an optional here
+        if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Foundation for Linux answers with NSURL

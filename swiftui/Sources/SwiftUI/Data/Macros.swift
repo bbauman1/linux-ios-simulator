@@ -52,3 +52,5 @@ public func withTransaction<R, V>(_ keyPath: WritableKeyPath<Transaction, V>, _ 
     transaction[keyPath: keyPath] = value
     return try withTransaction(transaction, body)
 }
+/// Makes the default of an `@Entry`. In an app whose code is on the main actor by default, so is the value, though anyone may ask for it.
+public func _entryDefault<T>(_ make: @MainActor () -> T) -> T { withoutActuallyEscaping(make) { unsafeBitCast($0, to: (() -> T).self)() } }
