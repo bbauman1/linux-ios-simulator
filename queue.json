@@ -281,16 +281,17 @@
    "kind": "train",
    "prs": [
     1000073,
-    1000077,
-    1000075
+    1000077
    ],
    "shas": [
     "80382b7cac6da5cffaa71719a42769f9cedcfb04",
-    "e47c7f4caac39a59792cef78c2d86c8d9dfc71d9",
-    "31b0c0c657ffe54f10e4c98035f46b3bc9dfed6c"
+    "e47c7f4caac39a59792cef78c2d86c8d9dfc71d9"
    ],
    "since": 1798675690.6857107,
-   "beat": 1798675690.685711
+   "beat": 1798675690.685711,
+   "clashing": [
+    1000075
+   ]
   }
  ],
  "failed": [],
