@@ -166,7 +166,7 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
   /// The initializer isn't `required`, so Swift can't call it on a class that is only known now. Its place in the table of methods is the same in every subclass.
   private static func make(_ type: AUAudioUnit.Type, _ about: AudioComponentDescription, _ options: AudioComponentInstantiationOptions) throws -> AUAudioUnit {
 #if SIM_OBJC_RUNTIME
-    let first = 22, size = 152  // after what an Objective-C class has
+    let first = 22, size = 160  // after what an Objective-C class has
 #else
     let first = 6, size = 32
 #endif
