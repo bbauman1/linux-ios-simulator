@@ -184,6 +184,9 @@ simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o bu
 In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
 
+`action == @selector(copy:)` in `.m` and `.mm` files is compiled as `sel_isEqual(action, @selector(copy:))`, because Linux's runtime can
+hold several records for one name (`SelectorComparison.swift`). Comparisons of two variables, and those in headers, are left as they are.
+
 Stock Swift knows no Objective-C. When something that goes into the app has `.m` files with Objective-C in them, simbuild takes the
 toolchain that `objcToolchain` names instead, and says which file made it do so. `fetchObjcToolchain` is a command that makes that
 file; it runs before each such build and should be quick when there is nothing to do. `./tapsim setup` points both at

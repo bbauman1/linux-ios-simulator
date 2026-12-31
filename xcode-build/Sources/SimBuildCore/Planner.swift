@@ -415,7 +415,7 @@ public final class Planner {
             }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -916,7 +916,7 @@ public final class Planner {
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
-                           flags: [String], inputs: [String]) -> String {
+                           flags: [String], inputs: [String]) throws -> String {
         let settings = target.settings
         let type = source.path.pathExtension
         let isObjC = type == "m" || type == "mm"
@@ -935,6 +935,12 @@ public final class Planner {
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
+            // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
+            if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
+                let copy = try write(changed, base + "." + type)
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
+                arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
+            }
         }
         // As with Apple's compiler, C++ has modules only when it is told so.
         if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
