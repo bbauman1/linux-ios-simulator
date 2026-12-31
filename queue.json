@@ -91,7 +91,9 @@
    "sha": "18bc179769892b5c3d552e46e11da5dbf9ec20f9",
    "title": "Shaders of 3D engines run eight pixels at once",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nShaders of 3D engines ran one pixel at a time, because each used something that the version for eight pixels didn't know. Found with Satin, an open source 3D engine, whose shaders now all compile for eight pixels:\n\n- Texture offsets, sizes and counts of levels, reading and writing a side or level of a texture\n- Textures, arrays of them and pointers in a struct (argument buffers), as shadows use them\n- `sincos` and `modf` where only some pixels take part, enum values that differ by pixel, `typedef struct {} Name;`, functions with several versions, and fields with names such as `xyz`\n- Rows of one or two pixels, where the shader needs its neighbours: models made of small triangles\n\nFour cores, debug build of the app, iPhone 16 size:\n\n| | before | now |\n| --- | --- | --- |\n| Environment light worked out when a material page opens | over 35 s | about 12 s |\n| FXAA page, a picture | 300 to 450 ms | 130 ms |\n| 132 spheres of tiny triangles, a picture | not measured (2.1 s with the rest of this change) | 1.1 s |\n| 500,000 small triangles with a simple texture | 442 ms | 285 ms |\n\nTests: a new one compares eight pixels at once with one at a time (12 checks) and makes sure that the first really runs. All other Metal tests and the 89 shader checks of the Objective-C side pass.\n\n`TAPSIM_METAL_ONE=1` makes all shaders run one pixel at a time, to compare results.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798693577.242139
+   "since": 1798693577.242139,
+   "ok": "18bc179769892b5c3d552e46e11da5dbf9ec20f9",
+   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412"
   },
   {
    "pr": 1000197,
@@ -133,23 +135,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694743.452629,
-  "beat": 1798694743.452629
+  "since": 1798694750.8176816,
+  "beat": 1798694750.8176816
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "f4484098",
-   "kind": "check",
-   "prs": [
-    1000196
-   ],
-   "shas": [
-    "18bc179769892b5c3d552e46e11da5dbf9ec20f9"
-   ],
-   "since": 1798693582.2734408,
-   "beat": 1798694684.5548964
-  },
   {
    "by": "ace5a6e0",
    "kind": "check",
