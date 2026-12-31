@@ -181,7 +181,7 @@ open class MKOverlayRenderer: NSObject {
   /// Measured on iOS 18.0 and 27.2: the screen's scale once the renderer is on a map, and 1 before.
   open private(set) var contentScaleFactor: CGFloat = 1
   weak var map: MKMapView?
-  @MainActor func add(to map: MKMapView) { self.map = map; let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
+  @MainActor func attach(to map: MKMapView) { self.map = map; let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
   public init(overlay: any MKOverlay) { self.overlay = overlay }
   /// Draws nothing. Apps return it where they have no other answer.
   public convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
