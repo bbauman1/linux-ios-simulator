@@ -166,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690983.7912152,
-  "beat": 1798690983.7912152
+  "since": 1798690986.6133904,
+  "beat": 1798690986.6133907
  },
  "limit": 8,
  "runs": [
@@ -298,10 +298,10 @@
    ],
    "since": 1798690917.877974,
    "beat": 1798690917.877974
-  },
+  }
+ ],
+ "failed": [
   {
-   "by": "0c6846a8",
-   "kind": "train",
    "prs": [
     1000166,
     1000175,
@@ -316,14 +316,10 @@
     "4e09ec0a9481a5581c763ab99daf6e71b04c6e83",
     "80d7c694e6d5c759aaa37a9b9c2f5000f438b098"
    ],
-   "since": 1798690954.7658393,
-   "beat": 1798690954.7658393,
-   "clashing": [
-    1000168
-   ]
+   "onto": "2ef22bbd9590796cc7256392bd35b48d55b835eb",
+   "error": "Installing Ubuntu packages\nReading package lists...\nE: Could not get lock /var/lib/apt/lists/lock. It is held by process 19186 (apt-get)\nE: Unable to lock directory /var/lib/apt/lists/\napt-get update failed, or took over 5 minutes\nTrying again\nReading package lists...\nE: Could not get lock /var/lib/apt/lists/lock. It is held by process 19186 (apt-get)\nE: Unable to lock directory /var/lib/apt/lists/\napt-get update failed, or took over 5 minutes"
   }
  ],
- "failed": [],
  "landed": [
   1000015,
   1000018,
