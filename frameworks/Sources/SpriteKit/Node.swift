@@ -2,7 +2,7 @@
 @_exported import UIKit
 
 /// The point of everything in SpriteKit: a place in the scene with children, actions and maybe a physics body.
-open class SKNode: UIResponder, NSCopying, _SKFileLoading {
+@preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading {
   open var position = CGPoint.zero { didSet { if position != oldValue { moved = true } } }
   open var zPosition: CGFloat = 0
   open var zRotation: CGFloat = 0 { didSet { if zRotation != oldValue { moved = true } } }
@@ -246,7 +246,7 @@ extension UITouch {
   }
 }
 
-open class SKCameraNode: SKNode {
+@preconcurrency @MainActor open class SKCameraNode: SKNode {
   override func blank() -> SKNode { SKCameraNode() }
   open func contains(_ node: SKNode) -> Bool {
     guard let scene, node.scene === scene else { return false }
@@ -262,20 +262,20 @@ open class SKCameraNode: SKNode {
 }
 
 /// Draws its children as one picture.
-open class SKEffectNode: SKNode {
+@preconcurrency @MainActor open class SKEffectNode: SKNode {
   open var shouldEnableEffects = true, shouldRasterize = false, shouldCenterFilter = true, blendMode = SKBlendMode.alpha
   open var shader: SKShader?
   override func blank() -> SKNode { let node = SKEffectNode(); node.shouldEnableEffects = shouldEnableEffects; node.blendMode = blendMode; return node }
 }
 
 /// Shows its children only where the mask is.
-open class SKCropNode: SKNode {
+@preconcurrency @MainActor open class SKCropNode: SKNode {
   open var maskNode: SKNode?
   override func blank() -> SKNode { let node = SKCropNode(); node.maskNode = maskNode?.copy() as? SKNode; return node }
 }
 
 /// A node that is heard while its scene runs. Its place in the scene makes no difference yet.
-open class SKAudioNode: SKNode {
+@preconcurrency @MainActor open class SKAudioNode: SKNode {
   open var autoplayLooped = true, isPositional = true
   var sound: GameSound?
   /// `asked`: an action has taken over from `autoplayLooped`. `held`: the scene stands still, and the sound with it.
@@ -306,7 +306,7 @@ open class SKAudioNode: SKNode {
 }
 
 /// Another scene file inside this one.
-open class SKReferenceNode: SKNode {
+@preconcurrency @MainActor open class SKReferenceNode: SKNode {
   @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public init(fileNamed name: String?) { super.init(); load(name) }

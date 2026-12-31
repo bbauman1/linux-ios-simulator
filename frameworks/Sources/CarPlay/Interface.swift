@@ -208,7 +208,7 @@ open class CPNowPlayingImageButton: CPNowPlayingButton {
 
 // MARK: The stack
 
-open class CPTemplateApplicationScene: UIScene {
+@preconcurrency @MainActor open class CPTemplateApplicationScene: UIScene {
   public let interfaceController = CPInterfaceController()
   open internal(set) lazy var carWindow = CPWindow()
   open var contentStyle: UIUserInterfaceStyle { interfaceController.carTraitCollection.userInterfaceStyle }

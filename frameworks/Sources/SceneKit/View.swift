@@ -156,7 +156,7 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
   }
 }
 
-open class SCNView: UIView, SCNSceneRenderer {
+@preconcurrency @MainActor open class SCNView: UIView, SCNSceneRenderer {
   public struct Option: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }

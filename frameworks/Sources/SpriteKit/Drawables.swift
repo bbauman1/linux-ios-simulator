@@ -1,7 +1,7 @@
 import CoreGraphics
 import UIKit
 
-open class SKSpriteNode: SKNode {
+@preconcurrency @MainActor open class SKSpriteNode: SKNode {
   open var texture: SKTexture?
   open var color = UIColor.white, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   open var anchorPoint = CGPoint(x: 0.5, y: 0.5), centerRect = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -78,7 +78,7 @@ open class SKSpriteNode: SKNode {
   }
 }
 
-open class SKShapeNode: SKNode {
+@preconcurrency @MainActor open class SKShapeNode: SKNode {
   open var path: CGPath?
   open var fillColor = UIColor.clear, strokeColor = UIColor.white, lineWidth: CGFloat = 1, glowWidth: CGFloat = 0
   open var lineCap = CGLineCap.butt, lineJoin = CGLineJoin.miter, miterLimit: CGFloat = 10, isAntialiased = true, blendMode = SKBlendMode.alpha
@@ -145,7 +145,7 @@ open class SKShapeNode: SKNode {
   }
 }
 
-open class SKLabelNode: SKNode {
+@preconcurrency @MainActor open class SKLabelNode: SKNode {
   open var text: String? { didSet { picture = nil } }
   open var attributedText: NSAttributedString? { didSet { picture = nil } }
   open var fontName: String? = "HelveticaNeue-UltraLight" { didSet { picture = nil } }
@@ -222,7 +222,7 @@ open class SKLabelNode: SKNode {
 }
 
 /// Kept, but it lights nothing.
-open class SKLightNode: SKNode {
+@preconcurrency @MainActor open class SKLightNode: SKNode {
   open var isEnabled = true, lightColor = UIColor.white, ambientColor = UIColor.black, shadowColor = UIColor(white: 0, alpha: 0.5), falloff: CGFloat = 1, categoryBitMask: UInt32 = 1
   override func blank() -> SKNode { SKLightNode() }
 }

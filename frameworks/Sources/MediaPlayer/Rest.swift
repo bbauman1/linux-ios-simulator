@@ -291,7 +291,7 @@ public enum MPMovieSourceType: Int, Sendable {
   case file = 1
   case streaming = 2
 }
-open class MPMoviePlayerViewController: UIViewController {
+@preconcurrency @MainActor open class MPMoviePlayerViewController: UIViewController {
   open var moviePlayer: MPMoviePlayerController! = nil
   public convenience init!(contentURL: URL!) { self.init() }
 }

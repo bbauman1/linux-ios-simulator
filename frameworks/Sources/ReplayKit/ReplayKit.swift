@@ -57,7 +57,7 @@ public enum RPSampleBufferType: Int, Sendable {
   case audioMic = 3
   case video = 1
 }
-open class RPPreviewViewController: UIViewController {
+@preconcurrency @MainActor open class RPPreviewViewController: UIViewController {
   open var mode: RPPreviewViewControllerMode = .preview
   open var previewControllerDelegate: (any RPPreviewViewControllerDelegate)? = nil
 }
@@ -114,7 +114,7 @@ open class RPBroadcastMP4ClipHandler: RPBroadcastHandler, @unchecked Sendable {
   open func finishedProcessingMP4Clip(withUpdatedBroadcastConfiguration: RPBroadcastConfiguration? = nil, error: (any Error)? = nil) {  }
   open func processMP4Clip(with: URL? = nil, setupInfo: [String : NSObject]? = nil, finished: Bool) {  }
 }
-open class RPBroadcastActivityViewController: UIViewController {
+@preconcurrency @MainActor open class RPBroadcastActivityViewController: UIViewController {
   open weak var delegate: (any RPBroadcastActivityViewControllerDelegate)? = nil
   public static func load(handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
   public static func load(withPreferredExtension: String? = nil, handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
@@ -127,7 +127,7 @@ public protocol RPBroadcastActivityViewControllerDelegate: NSObjectProtocol {
 extension RPBroadcastActivityViewControllerDelegate {
   public func broadcastActivityViewController(_ a: RPBroadcastActivityViewController, didFinishWith: RPBroadcastController?, error: (any Error)?) {  }
 }
-open class RPSystemBroadcastPickerView: UIView {
+@preconcurrency @MainActor open class RPSystemBroadcastPickerView: UIView {
   open var preferredExtension: String? = nil
   open var showsMicrophoneButton: Bool = false
 }

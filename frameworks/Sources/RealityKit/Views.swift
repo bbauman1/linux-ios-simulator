@@ -4,7 +4,7 @@ import SwiftUI
 import _SwiftUI_UIKit
 
 /// Shows a scene. There is no camera to look through, as in Apple's simulator, so the scene has a camera of its own.
-open class ARView: UIView, SCNSceneRendererDelegate {
+@preconcurrency @MainActor open class ARView: UIView, SCNSceneRendererDelegate {
   public enum CameraMode: Hashable, Sendable { case ar, nonAR }
   public struct DebugOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let none: Self = [], showPhysics = Self(rawValue: 1), showStatistics = Self(rawValue: 2), showAnchorOrigins = Self(rawValue: 4), showAnchorGeometry = Self(rawValue: 8), showWorldOrigin = Self(rawValue: 16), showFeaturePoints = Self(rawValue: 32), showSceneUnderstanding = Self(rawValue: 64) }
   public struct RenderOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let disableAREnvironmentLighting = Self(rawValue: 1), disableHDR = Self(rawValue: 2), disableMotionBlur = Self(rawValue: 4), disableDepthOfField = Self(rawValue: 8), disableCameraGrain = Self(rawValue: 16), disableGroundingShadows = Self(rawValue: 32), disablePersonOcclusion = Self(rawValue: 64), disableFaceMesh = Self(rawValue: 128) }

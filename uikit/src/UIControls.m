@@ -333,9 +333,22 @@ NSString *SIMFirstText(UIView *v) {
   self.backgroundColor = self.highlighted ? UIColor.tertiarySystemFillColor : nil;
 }
 @end
-@implementation UIStepper { _UIStepperButton *_minus, *_plus; UIView *_line; NSTimer *_repeat; NSMutableDictionary<NSNumber *, UIImage *> *_ups, *_downs; }
+@implementation UIStepper { _UIStepperButton *_minus, *_plus; UIView *_line; NSTimer *_repeat; NSMutableDictionary<NSNumber *, UIImage *> *_ups, *_downs, *_behinds, *_dividers; UIImageView *_behind, *_divider; UIColor *_usual; }
 - (void)setIncrementImage:(UIImage *)i forState:(UIControlState)s { if (!_ups) _ups = [NSMutableDictionary new]; _ups[@(s)] = i; [self simUpdate]; }
 - (void)setDecrementImage:(UIImage *)i forState:(UIControlState)s { if (!_downs) _downs = [NSMutableDictionary new]; _downs[@(s)] = i; [self simUpdate]; }
+- (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s { if (!_behinds) _behinds = [NSMutableDictionary new]; _behinds[@(s)] = i; [self simUpdate]; }
+- (UIImage *)backgroundImageForState:(UIControlState)s { return _behinds[@(s)] ?: s ? _behinds[@0] : nil; }
+- (void)setDividerImage:(UIImage *)i forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r { if (!_dividers) _dividers = [NSMutableDictionary new]; _dividers[@(l << 32 | r)] = i; [self simUpdate]; }
+- (UIImage *)dividerImageForLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r { return _dividers[@(l << 32 | r)] ?: _dividers[@0]; }
+- (void)simShowPictures {
+  UIImage *behind = [self backgroundImageForState:self.state], *divider = _dividers[@0];
+  if (behind && !_behind) { _behind = [UIImageView new]; [self insertSubview:_behind atIndex:0]; _usual = self.backgroundColor; self.backgroundColor = nil; }
+  if (!behind && _behind) { [_behind removeFromSuperview]; _behind = nil; self.backgroundColor = _usual; }
+  _behind.image = behind; _behind.frame = CGRectMake(0, 0, 94, 32);
+  if (divider && !_divider) { _divider = [UIImageView new]; [self addSubview:_divider]; }
+  _divider.image = divider; _divider.frame = CGRectMake(47 - divider.size.width / 2, 0, divider.size.width, 32);
+  _line.hidden = divider != nil;
+}
 - (UIImage *)incrementImageForState:(UIControlState)s { return _ups[@(s)] ?: s ? _ups[@0] : nil; }
 - (UIImage *)decrementImageForState:(UIControlState)s { return _downs[@(s)] ?: s ? _downs[@0] : nil; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -371,6 +384,7 @@ NSString *SIMFirstText(UIView *v) {
 // All of it fades when it is off, and the sides keep the looks of their limits.
 - (void)simUpdate { self.alpha = self.enabled ? 1 : 0.5; _minus.enabled = (_wraps || _value > _minimumValue); _plus.enabled = (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged];
   if (_ups) _plus.glyph.image = [self incrementImageForState:_plus.state] ?: [UIImage systemImageNamed:@"plus"];
+  if (_behinds || _dividers) [self simShowPictures];
   if (_downs) _minus.glyph.image = [self decrementImageForState:_minus.state] ?: [UIImage systemImageNamed:@"minus"];
 }
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }

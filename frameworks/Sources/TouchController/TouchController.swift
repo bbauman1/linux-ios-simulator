@@ -201,7 +201,7 @@ extension TCControlLabel { public enum Role: Int, Sendable {
   case button
   case directionPad
 } }
-open class TCButton: UIView {
+@preconcurrency @MainActor open class TCButton: UIView {
   open var contents: TCControlContents? = nil
   open var highlightDuration: TimeInterval = 0
   open var colliderShape: TCColliderShape = .circle

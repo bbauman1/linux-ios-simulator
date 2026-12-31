@@ -1048,7 +1048,7 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var planeDetection: ARWorldTrackingConfiguration.PlaneDetection = []
   open var isAutoFocusEnabled: Bool = false
 }
-open class ARSCNView: SCNView {
+@preconcurrency @MainActor open class ARSCNView: SCNView {
   public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
   public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
   public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }
@@ -1078,7 +1078,7 @@ extension ARSCNViewDelegate {
 }
 public typealias ARSCNDebugOptions = SCNDebugOptions
 extension SCNDebugOptions { public static let showWorldOrigin = Self(rawValue: 1 << 32), showFeaturePoints = Self(rawValue: 1 << 30) }
-open class ARSKView: SKView {
+@preconcurrency @MainActor open class ARSKView: SKView {
   private var _session: ARSession?; open var session: ARSession { get { if let it = _session { return it }; let it: ARSession = ARSession(); _session = it; return it } set { _session = newValue } }
   open func hitTest(_ a: CGPoint, types: ARHitTestResult.ResultType) -> [ARHitTestResult] { [] }
   open func anchor(for a: SKNode) -> ARAnchor? { nil }
@@ -1098,7 +1098,7 @@ extension ARSKViewDelegate {
   public func view(_ a: ARSKView, didUpdate: SKNode, for c: ARAnchor) {  }
   public func view(_ a: ARSKView, didRemove: SKNode, for c: ARAnchor) {  }
 }
-open class ARCoachingOverlayView: UIView {
+@preconcurrency @MainActor open class ARCoachingOverlayView: UIView {
   open weak var delegate: (any ARCoachingOverlayViewDelegate)? = nil
   open var goal: ARCoachingOverlayView.Goal = .anyPlane
   open var activatesAutomatically: Bool = false

@@ -44,7 +44,7 @@ extension MKLookAroundViewControllerDelegate {
   public func lookAroundViewControllerDidDismissFullScreen(_ viewController: MKLookAroundViewController) {}
 }
 /// Says that there is nothing to see here.
-open class MKLookAroundViewController: UIViewController {
+@preconcurrency @MainActor open class MKLookAroundViewController: UIViewController {
   open weak var delegate: (any MKLookAroundViewControllerDelegate)?
   open var scene: MKLookAroundScene?
   open var isNavigationEnabled = true, showsRoadLabels = true, pointOfInterestFilter: MKPointOfInterestFilter?, badgePosition = MKLookAroundBadgePosition.topLeading

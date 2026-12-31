@@ -15,7 +15,7 @@ extension PHLivePhotoViewDelegate {
   public func livePhotoView(_ livePhotoView: PHLivePhotoView, didEndPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle) {}
 }
 /// Shows the still picture. Playing starts and ends at once.
-open class PHLivePhotoView: UIView, @unchecked Sendable {
+@preconcurrency @MainActor open class PHLivePhotoView: UIView, @unchecked Sendable {
   private let still = UIImageView()
   open weak var delegate: (any PHLivePhotoViewDelegate)?
   open var livePhoto: PHLivePhoto? { didSet { still.image = livePhoto?._still; if still.superview == nil { still.clipsToBounds = true; addSubview(still) }; place() } }
