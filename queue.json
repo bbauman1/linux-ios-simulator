@@ -15,7 +15,9 @@
    "title": "Apps can have their own types called Notification, Timer or Bundle",
    "body": "An app or package with a type of its own called `Notification` no longer built: `FoundationShadow.swift`, which is compiled into every module that uses Foundation, wrote Foundation's types without the module's name. Since the version of `addObserver` for blocks was added there, Ice Cubes failed in its first module, and that stopped the release of 02:37 UTC.\n\nAll of Foundation's types in that file now have the module's name in front. A new test, `OwnNamesTests`, compiles the file next to an app's own `Notification`, `Timer`, `Bundle`, `Date`, `URL` and nine others, then uses the replaced functions. It fails without the change.\n\nTested: the new test, and Ice Cubes builds again, unedited, all 117 steps. That was with libraries slightly older than main; the merge check builds the newest.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798684899.3753324,
-   "hurry": true
+   "hurry": true,
+   "ok": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000144,
@@ -133,8 +135,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685702.815891,
-  "beat": 1798685702.815891
+  "since": 1798685718.1162522,
+  "beat": 1798685718.1162522
  },
  "limit": 8,
  "runs": [
@@ -149,18 +151,6 @@
    ],
    "since": 1798684796.5522916,
    "beat": 1798685691.587423
-  },
-  {
-   "by": "ae17a524",
-   "kind": "check",
-   "prs": [
-    1000148
-   ],
-   "shas": [
-    "2a09252f4794c4dcfc3e566afd909967e387b3d5"
-   ],
-   "since": 1798684904.6459546,
-   "beat": 1798685668.9452147
   },
   {
    "by": "fe90f09b",
