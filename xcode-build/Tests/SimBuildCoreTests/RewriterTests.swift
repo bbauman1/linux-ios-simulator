@@ -74,7 +74,8 @@ import Testing
 
 @Suite struct LinuxPackageTests {
     /// The simulator answers `#if os(iOS)` with yes, except in packages that the toolchain file lists.
-    @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux")])
+    @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux"),
+                      (#""linuxPackages": ["plain"], "linuxPackageModulePaths": { "plain": ["extra"] }"#, "linux with-linux extra")])
     func platform(keys: String, expected: String) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("linux-\(UUID().uuidString)/Plain").path
         defer { try? FileManager.default.removeItem(atPath: folder.deletingLastPathComponent) }
@@ -94,9 +95,14 @@ import Testing
         #if WITH_IOS
         print(system, "with-ios")
         #elseif WITH_LINUX
+        #if canImport(Extra)
+        print(system, "with-linux", "extra")
+        #else
         print(system, "with-linux")
         #endif
+        #endif
         """, to: folder + "/Sources/Tool/main.swift")
+        try Files.writeIfChanged("module Extra {}\n", to: folder + "/extra/module.modulemap")
         let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         #expect(try runProcess([folder + "/out/Products/Debug-iphonesimulator/Tool"]).output.trimmed == expected)
