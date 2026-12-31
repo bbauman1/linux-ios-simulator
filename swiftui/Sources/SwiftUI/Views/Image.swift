@@ -1,6 +1,7 @@
 import Foundation
 
-public struct Image: View, Equatable, Sendable {
+extension Image: View {}  // apart, so that the initializers aren't bound to the main actor, nor those that an app adds
+public struct Image: Equatable, Sendable {
     public typealias Body = Never
     public enum Scale: Hashable, Sendable { case small, medium, large }
     public enum ResizingMode: Hashable, Sendable { case tile, stretch }
