@@ -89,6 +89,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |
+| `sound` | yes | `event`: `call_start`, `call_end`, `headphones_in` or `headphones_out`. A call stops the app's sound until it ends. |
 | `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
 | `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 

@@ -77,6 +77,9 @@ void simsound_stretch_reset(simsound_stretch *stretch);
 uint32_t simsound_stretch_needs(const simsound_stretch *stretch, double speed, uint32_t frames);
 void simsound_stretch_run(simsound_stretch *stretch, double speed, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
 
+/// While `on`, nothing is heard, though every voice goes on. For a phone call.
+void simsound_hush(int on);
+
 /// A new file with these bytes that lies in memory and has no name. It's gone once it's closed. -1 if that fails.
 int simsound_memory_file(const void *bytes, size_t count);
 
