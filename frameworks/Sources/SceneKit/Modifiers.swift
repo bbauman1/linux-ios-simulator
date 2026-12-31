@@ -110,7 +110,7 @@ struct Modifiers: Hashable {
     for (i, (name, value)) in [("kModel", look.model), ("kPictures", look.pictures), ("kFlags", look.flags), ("kAround", look.around), ("kMirror", look.mirror)].enumerated() { s = s.replacingOccurrences(of: "constant int \(name) [[function_constant(\(i))]];", with: "constant int \(name) = \(value);") }
     s = s.replacingOccurrences(of: ", function_constant\\(k\\w+\\)", with: "", options: .regularExpression)
     let locals = p.locals
-    func body(_ i: Int) -> String { p.bodies[i].isEmpty ? "" : "{ \(locals)\n#line 1 \"shader modifier\"\n\(p.bodies[i])}\n" }
+    func body(_ i: Int) -> String { p.bodies[i].isEmpty ? "" : "{ \(locals)\n#line 1 \"shader modifier\"\n\(p.bodies[i])}\n#line 1 \"SceneKit\"\n" }
     let pictures = p.pictures.enumerated().map { ", \($1.type) \($1.name) [[texture(\(20 + $0))]]" }.joined()
     for (mark, text) in [("globals", p.globals), ("varyings", p.varyings), ("pictures", pictures), ("geometry", body(0)), ("surface", body(1)), ("lighting", body(2)), ("fragment", body(3))] { s = s.replacingOccurrences(of: "/*@\(mark)@*/", with: text) }
     return "#define SCN_MODIFIED\n" + (p.bodies[2].isEmpty ? "" : "#define SCN_LIGHTING\n") + s

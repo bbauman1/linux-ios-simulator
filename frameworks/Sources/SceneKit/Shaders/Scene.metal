@@ -126,6 +126,14 @@ vertex scn_fragment_in scn_corners(uint i [[vertex_id]], const device scn_corner
   return out;
 }
 
+#ifdef SCN_MODIFIED   // OpenGL's functions, for older modifiers
+static float scn_mod(float a, float b) { return a - b * floor(a / b); }
+static float2 scn_mod(float2 a, float2 b) { return a - b * floor(a / b); }
+static float3 scn_mod(float3 a, float3 b) { return a - b * floor(a / b); }
+static float4 scn_mod(float4 a, float4 b) { return a - b * floor(a / b); }
+static float4 scn_texture(texture2d<float> t, float2 at) { constexpr sampler s(filter::linear, mip_filter::linear, address::repeat); return t.sample(s, at); }
+static float4 scn_texture(texturecube<float> t, float3 at) { constexpr sampler s(filter::linear, mip_filter::linear); return t.sample(s, at); }
+#endif
 static float2 scn_moved(scn_property p, float2 at) { float3 h = float3(at, 1); return float2(dot(p.x.xyz, h), dot(p.y.xyz, h)); }
 
 // What is around, in a direction of the world

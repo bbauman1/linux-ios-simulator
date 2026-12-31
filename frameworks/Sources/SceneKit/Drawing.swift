@@ -63,7 +63,7 @@ enum Drawing {
       let text = modifiers.source(way.look), made = lock.withLock { libraries[text] } ?? { let r = Result { try device.makeLibrary(source: text, options: nil) }; lock.withLock { libraries[text] = r }; return r }()
       switch made {
       case .success(let l): from = l
-      case .failure(let error): Missing.tell("a shader modifier can't be built: \(error.localizedDescription)\n\((error as NSError).userInfo.values.compactMap { $0 as? String }.first ?? "")"); return nil
+      case .failure(let error): Missing.tell("a shader modifier can't be built: \(error.localizedDescription)"); return nil
       }
     }
     var numbers = [way.look.model, way.look.pictures, way.look.flags, way.look.around, way.look.mirror]; values.setConstantValues(&numbers, type: .int, range: 0..<5)
