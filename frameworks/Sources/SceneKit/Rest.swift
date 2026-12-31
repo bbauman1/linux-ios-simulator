@@ -83,7 +83,6 @@ extension SCNSceneRenderer {
   public var device: (any MTLDevice)? { nil }
   public var commandQueue: (any MTLCommandQueue)? { nil }
   public var context: UnsafeMutableRawPointer? { nil }
-  public var overlaySKScene: SKScene? { nil }
   public var audioListener: SCNNode? { nil }
   public var currentTime: TimeInterval { 0 }
   public var isTemporalAntialiasingEnabled: Bool { false }

@@ -1,7 +1,7 @@
 import CoreGraphics
 import UIKit
 
-open class SKSpriteNode: SKNode {
+@preconcurrency @MainActor open class SKSpriteNode: SKNode {
   open var texture: SKTexture?
   open var color = UIColor.white, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   open var anchorPoint = CGPoint(x: 0.5, y: 0.5), centerRect = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -21,7 +21,7 @@ open class SKSpriteNode: SKNode {
   public convenience init(texture: SKTexture?, size: CGSize) { self.init(texture: texture, color: .white, size: size) }
   public convenience init(imageNamed name: String) { self.init(texture: SKTexture(imageNamed: name)) }
   public convenience init(color: UIColor, size: CGSize) { self.init(texture: nil, color: color, size: size) }
-  @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
+  @preconcurrency @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   open func scale(to size: CGSize) { if base.width > 0, base.height > 0 { xScale = size.width / base.width; yScale = size.height / base.height } }
 
@@ -78,14 +78,14 @@ open class SKSpriteNode: SKNode {
   }
 }
 
-open class SKShapeNode: SKNode {
+@preconcurrency @MainActor open class SKShapeNode: SKNode {
   open var path: CGPath?
   open var fillColor = UIColor.clear, strokeColor = UIColor.white, lineWidth: CGFloat = 1, glowWidth: CGFloat = 0
   open var lineCap = CGLineCap.butt, lineJoin = CGLineJoin.miter, miterLimit: CGFloat = 10, isAntialiased = true, blendMode = SKBlendMode.alpha
   open var fillTexture: SKTexture?, strokeTexture: SKTexture?, fillShader: SKShader?, strokeShader: SKShader?
   open var lineLength: CGFloat { path.map { Track($0).length } ?? 0 }
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(path: CGPath) { self.init(); self.path = path }
   public convenience init(path: CGPath, centered: Bool) {
@@ -145,7 +145,7 @@ open class SKShapeNode: SKNode {
   }
 }
 
-open class SKLabelNode: SKNode {
+@preconcurrency @MainActor open class SKLabelNode: SKNode {
   open var text: String? { didSet { picture = nil } }
   open var attributedText: NSAttributedString? { didSet { picture = nil } }
   open var fontName: String? = "HelveticaNeue-UltraLight" { didSet { picture = nil } }
@@ -159,7 +159,7 @@ open class SKLabelNode: SKNode {
   open var color: UIColor?, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   private var picture: (image: CGImage?, size: CGSize, baseline: CGFloat)?
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(text: String?) { self.init(); self.text = text }
   public convenience init(fontNamed name: String?) { self.init(); fontName = name }
@@ -222,7 +222,7 @@ open class SKLabelNode: SKNode {
 }
 
 /// Kept, but it lights nothing.
-open class SKLightNode: SKNode {
+@preconcurrency @MainActor open class SKLightNode: SKNode {
   open var isEnabled = true, lightColor = UIColor.white, ambientColor = UIColor.black, shadowColor = UIColor(white: 0, alpha: 0.5), falloff: CGFloat = 1, categoryBitMask: UInt32 = 1
   override func blank() -> SKNode { SKLightNode() }
 }
