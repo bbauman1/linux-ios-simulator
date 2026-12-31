@@ -1781,7 +1781,8 @@ public:
         hold.lock();
         b = std::find_if(all_.begin(), all_.end(), [&](const Buffer &b) { return b.pixels == to.addr() && b.life == life; });
         // Pictures that are only near their places are drawn again, though nothing changes.
-        if (b != all_.end() && g_moved_pictures == moved) b->sums = std::move(sums), b->size = to.dimensions(), b->stride = to.rowBytes(), last_ = b->frame = ++count_;
+        if (g_moved_pictures != moved) for (size_t i = 0; i < sums.size(); i++) if (kept.empty() || !kept[i]) sums[i] = 0;
+        if (b != all_.end()) b->sums = std::move(sums), b->size = to.dimensions(), b->stride = to.rowBytes(), last_ = b->frame = ++count_;
         return true;
     }
 
