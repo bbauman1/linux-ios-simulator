@@ -316,11 +316,35 @@ static void texts() {
         st.max_width = 80 + i * 7.3;
         l = text(lorem, st);
         CHECK(sr_text_layout_line(l, 0, &a));
-        std::string next(lorem, (size_t)a.range.length + 1);
+        std::string next(lorem, (size_t)a.range.length + (lorem[a.range.length] == ' ' ? 2 : 1));  // a space goes with the cut
         next += "\xE2\x80\xA6";
         SrTextLayout *more = text(next.c_str(), sr_paragraph_style_default());
         CHECK(sr_text_layout_size(l).width <= st.max_width + 0.02 && sr_text_layout_size(more).width > st.max_width);
         sr_release(more); sr_release(l);
+    }
+    // No space beside the dots, wherever the text is cut.
+    {
+        const std::string fox = "The quick brown fox jumps over the lazy dog", dots = "\xE2\x80\xA6";
+        auto width = [&](const std::string &t) { SrTextLayout *x = text(t.c_str(), sr_paragraph_style_default()); double w = sr_text_layout_size(x).width; sr_release(x); return w; };
+        std::vector<double> heads, tails, middles;
+        for (size_t i = 1; i < fox.size(); i++) {
+            if (fox[i] != ' ') heads.push_back(width(dots + fox.substr(i)));
+            if (fox[i - 1] != ' ') tails.push_back(width(fox.substr(0, i) + dots));
+            for (size_t k = i + 1; k < fox.size(); k++) if (fox[i - 1] != ' ' && fox[k] != ' ') middles.push_back(width(fox.substr(0, i) + dots + fox.substr(k)));
+        }
+        for (int i = 0; i < 60; i++) for (SrLineBreak mode : {SR_BREAK_TRUNCATE_HEAD, SR_BREAK_TRUNCATE_TAIL, SR_BREAK_TRUNCATE_MIDDLE}) {
+            st.max_width = 60 + i * 4.1; st.line_break = mode;
+            l = text(fox.c_str(), st);
+            const double w = sr_text_layout_size(l).width;
+            if (mode == SR_BREAK_TRUNCATE_MIDDLE) CHECK(w <= st.max_width + .02 && std::any_of(middles.begin(), middles.end(), [&](double m) { return std::fabs(m - w) < .01; }));
+            else {
+                double best = 0;
+                for (double m : mode == SR_BREAK_TRUNCATE_HEAD ? heads : tails) if (m <= st.max_width) best = std::max(best, m);
+                NEAR(w, best, .02);
+            }
+            sr_release(l);
+        }
+        st.line_break = SR_BREAK_TRUNCATE_TAIL;
     }
     st.max_width = 300;
     l = text("first\nsecond", st);
@@ -1348,6 +1372,31 @@ static void repeated_images() {
 }
 
 // Another font's letters keep their own width: Inter's spacing is not added.
+// An app's own font, which can also come after texts were laid out in its name
+static void own_fonts() {
+    std::ifstream file(FONTS "/TapsimRounded-Black.ttf", std::ios::binary);
+    std::string data{std::istreambuf_iterator<char>(file), {}};
+    CHECK(!data.empty());
+    const std::string old("\0T\0a\0p\0s\0i\0m", 12), name("\0T\0e\0s\0t\0e\0r", 12);
+    for (size_t at = 0; (at = data.find(old, at)) != std::string::npos; at += name.size()) data.replace(at, name.size(), name);
+    auto width = [] {
+        SrFont *f = sr_font_create("Tester Rounded", 40, 900, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "Willow", 6, &a);
+        SrTextLayout *l = sr_text_layout_create(t, nullptr);
+        const double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(t); sr_release(f);
+        return w;
+    };
+    CHECK(!sr_font_family_exists("Tester Rounded"));
+    const double before = width();
+    CHECK(sr_fonts_register_data(data.data(), data.size()) == 1);
+    CHECK(sr_font_family_exists("Tester Rounded") && std::fabs(width() - before) > 1);
+    CHECK(sr_fonts_register_data("no font", 7) == 0);
+}
+
 static void other_scripts() {
     if (!sr_font_family_exists("noto sans cjk jp")) return;
     auto width = [](const char *t, double size) {
@@ -1887,6 +1936,26 @@ static void shaders() {
     CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
     sr_release(s);
 
+    // Between the pixels of a layer, and beyond its edges
+    auto patches = [](SrContext *c) { for (int i = 0; i < 40; i++) { sr_context_set_fill_color(c, sr_rgba(i % 3 / 2.0, i % 5 / 4.0, i % 7 / 6.0, i % 4 ? 1 : .5)); sr_context_fill_rect(c, {{i * 7 % 35 + .3, i * 5 % 16 + .4}, {4, 3}}); } };
+    const Pixels plain = draw(3, patches);
+    for (const std::array<float, 4> &m : {std::array<float, 4>{1, 0, 0, 0}, {.8f, .5f, -3, 2}, {-1.3f, .2f, 41, 3}, {.31f, -.4f, 9, 14}, {1, 0, .25f, -.4f}, {1, 0, 300, 0}, {0, 0, 7.1f, 6.3f}}) {
+        s = make("turned", {{SR_SHADER_FLOATS, m.data(), 4}});
+        p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {400, 400}); patches(c); sr_context_end_layer(c); });
+        int wrong = 0;
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 120; x++) {
+            const float u = (x + .5f) / 3, v = (y + .5f) / 3, px = (u * m[0] - v * m[1] + m[2]) * 3 - .5f, py = (u * m[1] + v * m[0] + m[3]) * 3 - .5f, fx = px - std::floor(px), fy = py - std::floor(py);
+            for (int k = 0; k < 4; k++) {
+                auto one = [&](int a, int b) { a += (int)std::floor(px), b += (int)std::floor(py); return a < 0 || b < 0 || a >= 120 || b >= 60 ? 0.f : (float)plain.at(a, b)[k]; };
+                const float want = (one(0, 0) * (1 - fx) + one(1, 0) * fx) * (1 - fy) + (one(0, 1) * (1 - fx) + one(1, 1) * fx) * fy;
+                wrong += std::fabs(want - p.at(x, y)[k]) > 1.2f;
+            }
+        }
+        CHECK(wrong == 0);
+        if (wrong) std::printf("  %d of 28800 values of a layer turned by %g, %g\n", wrong, m[0], m[1]);
+        sr_release(s);
+    }
+
     // What the clip hides can still be moved into it.
     s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
     p = draw(1, [&](SrContext *c) {
@@ -1957,6 +2026,33 @@ static void soft_effects() {
         CHECK(worst <= 1);
         if (worst > 1) std::printf("%s, edge %d: %d apart\n", name, edge, worst);
         sr_release(s);
+    }
+}
+
+// A shader may read anywhere in the view, however little it says that it reads around itself. That holds for a page in strips too.
+static void far_effects() {
+    const float size[2] = {600, 700};
+    const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+    for (const bool layer : {true, false}) for (int around = 0; around < 4; around++) {
+        SrShader *s = sr_shader_create(EFFECTS, layer ? "opposite" : "opposite_place", &a, 1);
+        SrContext *c = sr_context_create_bitmap(600, 700, 1);
+        if (around == 1) sr_context_set_blend_mode(c, SR_BLEND_PLUS_LIGHTER);
+        if (around == 2) sr_context_clip_rect(c, {{0, 0}, {600, 100}});
+        if (around == 3) { sr_context_set_alpha(c, .5); sr_context_begin_layer(c); }
+        sr_context_begin_shader_layer(c, s, layer ? SR_SHADER_LAYER : SR_SHADER_DISTORTION, {{0, 0}, {600, 700}}, {0, 0});
+        for (int y = 0; y < 700; y += 10) { sr_context_set_fill_color(c, sr_rgba(y / 700., 1 - y / 700., 0, 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 10}}); }
+        sr_context_end_layer(c);
+        if (around == 3) sr_context_end_layer(c);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        int wrong = 0;
+        for (int y = 5; y < (around == 2 ? 100 : 700); y += 10) {
+            const double from = (690 - (y - 5)) / 700., part = around == 3 ? .5 : 1;
+            if (!is(p.at(300, y), (int)std::lround(from * part * 255), (int)std::lround((1 - from) * part * 255), 0, (int)std::lround(part * 255))) wrong++;
+        }
+        CHECK(!wrong);
+        if (wrong) std::printf("reading from the other end, layer %d, around %d: %d rows wrong\n", layer, around, wrong);
+        sr_release(i); sr_release(c); sr_release(s);
     }
 }
 
@@ -2963,6 +3059,20 @@ static void soft_edges() {
     }
     // Nothing in it, and a scaled canvas that is turned over
     const double blur[] = {2}, one[] = {.5};
+    // Sideways: sharp at one side, and as wide as an even blur far from it.
+    for (const bool right : {true, false}) {
+        auto side = [&](SrContext *c) { white(c); sr_context_begin_side_blur_layer(c, {{0, 0}, {200, 300}}, right, 60, 8); content(c); sr_context_end_layer(c); };
+        auto even = [&](double blur) { return shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_filter_layer(c, blur, nullptr); content(c); sr_context_end_layer(c); }); };
+        const Pixels got = shot(false, 2, side), sharp = even(0), wide = even(8);
+        int most[2] = {0, 0};
+        for (int y = 0; y < 600; y++) for (int i = 0; i < 400; i++) for (int k = 0; k < 4; k++) {
+            const int x = right ? i : 399 - i, at = (y * 400 + x) * 4 + k;
+            if (i < 1) most[0] = std::max(most[0], std::abs(got.v[at] - sharp.v[at]));
+            if (i > 122) most[1] = std::max(most[1], std::abs(got.v[at] - wide.v[at]));
+        }
+        std::printf("blur sideways, right %d: %d %d\n", right, most[0], most[1]);
+        CHECK(most[0] <= 3 && most[1] <= 3);
+    }
     const Pixels empty = shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, true, 0, blur, one, nullptr, 0, 1); sr_context_end_layer(c); });
     CHECK(is(empty.at(100, 100), 255, 255, 255));
     const double glow[] = {.3};
@@ -3091,7 +3201,7 @@ static void long_texts() {
     auto paragraph = [&] { Paragraph p; if (next(6)) for (int k = next(5); k >= 0; k--) p.push_back(part()); return p; };
     std::vector<Paragraph> all;
     for (int i = 0; i < 60; i++) all.push_back(paragraph());
-    auto lay = [&](size_t from, size_t to) {
+    auto lay = [&](size_t from, size_t to, int limit = 0) {
         SrText *t = sr_text_create();
         for (size_t i = from; i < to; i++) {
             for (auto &p : all[i]) sr_text_append(t, p.s.data(), p.s.size(), &p.a);
@@ -3101,12 +3211,21 @@ static void long_texts() {
         }
         SrParagraphStyle style = sr_paragraph_style_default();
         style.max_width = 300;
+        style.max_lines = limit;
         SrTextLayout *l = sr_text_layout_create(t, &style);
         sr_release(t);
         return l;
     };
     for (int round = 0; round < 6; round++) {
         SrTextLayout *whole = lay(0, all.size());
+        {   // a limit that the text just keeps to changes nothing, and one line less cuts it off
+            const int lines = sr_text_layout_line_count(whole);
+            SrTextLayout *fits = lay(0, all.size(), lines), *cut = lay(0, all.size(), lines - 1);
+            const SrSize a = sr_text_layout_size(whole), b = sr_text_layout_size(fits);
+            CHECK(sr_text_layout_line_count(fits) == lines && !sr_text_layout_is_truncated(fits) && a.width == b.width && a.height == b.height);
+            CHECK(sr_text_layout_line_count(cut) == lines - 1 && sr_text_layout_is_truncated(cut));
+            sr_release(fits), sr_release(cut);
+        }
         std::vector<SrTextLayout *> alone;
         std::vector<double> tops;
         int line = 0, wrong = 0;
@@ -4282,6 +4401,31 @@ static void backdrop_in_a_fade() {
         sr_release(i); sr_release(c); sr_release(root);
     }
 }
+// The same behind a mask: it says how much of the blurred or recolored page shows.
+static void backdrop_in_a_mask() {
+    const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0}, half[8] = {0, 0, 0, .5, 0, 0, 0, .5};
+    for (const bool blurs : {false, true}) for (const bool gradient : {false, true}) for (const bool inside : {false, true}) {
+        SrLayer *root = box({{0, 0}, {300, 400}}, red), *outer = box({{20, 20}, {260, 360}}, none, root), *l = inside ? box({{0, 0}, {260, 360}}, none, outer) : outer;
+        SrLayer *mask = sr_layer_create(gradient ? SR_LAYER_GRADIENT : SR_LAYER_PLAIN);
+        sr_layer_set_frame(mask, {{0, 0}, {260, 180}});
+        if (gradient) sr_layer_set(mask, SR_GRADIENT_COLORS, half, 8); else sr_layer_set_color(mask, SR_BACKGROUND_COLOR, {0, 0, 0, .5});
+        sr_layer_set_mask(outer, mask);
+        sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, grey, 20);
+        if (blurs) sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 10);
+        SrContext *c = sr_context_create_bitmap(600, 800, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        auto near = [&](int x, int y, double r, double g) {
+            const uint8_t *q = &p.v[(y * 600 + x) * 4];
+            CHECK(std::abs(q[0] - r) < 3 && std::abs(q[1] - g) < 3 && std::abs(q[2] - g) < 3 && q[3] == 255);
+        };
+        near(300, 200, 191, 64);
+        near(300, 600, 255, 0);  // where the mask ends
+        near(10, 10, 255, 0);
+        sr_release(i); sr_release(c); sr_release(mask); sr_release(root);
+    }
+}
 // A recording of a layer in perspective knows where it draws, on both sides of the screen's middle.
 static void tilted_layers() {
     const int w = 1200;
@@ -4399,6 +4543,7 @@ int main() {
     contexts();
     groups();
     other_scripts();
+    own_fonts();
     hyphenation();
     glyph_runs();
     menu_shadow();
@@ -4423,6 +4568,7 @@ int main() {
     repeated_images();
     shaders();
     soft_effects();
+    far_effects();
     strips();
     wide_clips();
     erasing();
@@ -4461,6 +4607,7 @@ int main() {
     covered();
     pictures_by_rows();
     backdrop_in_a_fade();
+    backdrop_in_a_mask();
     drawn_later();
     reading_together();
     reading_in_round_clips();

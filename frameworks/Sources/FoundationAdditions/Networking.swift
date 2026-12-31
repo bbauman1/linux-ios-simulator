@@ -1,6 +1,9 @@
 import Foundation
 import FoundationNetworking
 
+/// Part of Security, which Apple's Foundation brings along.
+public typealias SSLCipherSuite = UInt16
+
 #if !SIM_OBJC_RUNTIME // GNUstep has no metrics
 /// Numbers on Apple's systems, text in the Foundation for Linux
 extension URLSessionTaskTransactionMetrics {

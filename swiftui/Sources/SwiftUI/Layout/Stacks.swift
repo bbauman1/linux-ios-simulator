@@ -365,7 +365,8 @@ public struct ViewThatFits<Content: View>: View {
         let axes: Axis.Set
         func pick(_ proposal: ProposedViewSize, _ subviews: Subviews) -> LayoutSubview? {
             subviews.first {
-                let ideal = $0.sizeThatFits(.unspecified)
+                // Along the other axis there is as much room as there will be.
+                let ideal = $0.sizeThatFits(ProposedViewSize(width: axes.contains(.horizontal) ? nil : proposal.width, height: axes.contains(.vertical) ? nil : proposal.height))
                 return (!axes.contains(.horizontal) || ideal.width <= proposal.width ?? .infinity)
                     && (!axes.contains(.vertical) || ideal.height <= proposal.height ?? .infinity)
             } ?? subviews.last

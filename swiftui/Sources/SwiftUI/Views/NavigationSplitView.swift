@@ -115,6 +115,4 @@ extension View {
     nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { InspectorView(content: self, isPresented: isPresented, panel: content) }
     nonisolated public func inspectorColumnWidth(_ width: CGFloat) -> some View { navigationSplitViewColumnWidth(width) }
     nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { navigationSplitViewColumnWidth(min: min, ideal: ideal, max: max) }
-    /// Leaves out a button that the system adds by itself.
-    nonisolated public func toolbar(removing kind: ToolbarDefaultItemKind?) -> some View { transformPreference(BarKey.self) { if kind == .sidebarToggle { $0.hidesSplitToggle = true } } }
 }

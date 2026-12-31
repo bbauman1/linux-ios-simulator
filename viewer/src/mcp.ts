@@ -28,12 +28,13 @@ export async function serveMcp(getSession: () => Session): Promise<void> {
         const { image, video, json, settled } = await call(session, name, input);
         const content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[] = [];
         if (image) content.push({ type: "image", data: image.toString("base64"), mimeType: "image/png" });
-        else if (video) {
+        if (image && json?.text) content.push({ type: "text", text: json.text });
+        if (video) {
           const file = join(mkdtempSync(join(tmpdir(), "simview-recording-")), "recording.mp4");
           writeFileSync(file, video);
           content.push({ type: "text", text: `Saved ${file}` });
         } else if (name === "status") content.push({ type: "text", text: JSON.stringify({ ...json.data, viewer: session.viewerUrl }) });
-        else content.push({ type: "text", text: json.text });
+        else if (!image) content.push({ type: "text", text: json.text });
         if (!settled) content.push({ type: "text", text: "Note: the app was still animating when this was read." });
         return { content };
       },

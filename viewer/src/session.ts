@@ -58,5 +58,6 @@ export async function call(session: Session, action: string, input: unknown): Pr
   }
   const json = await response.json() as any;
   if (!response.ok) throw new Error(json.error);
-  return { json, settled: json.settled !== false };
+  const { image, ...rest } = json;
+  return { ...(image && { image: Buffer.from(image, "base64") }), json: rest, settled: json.settled !== false };
 }

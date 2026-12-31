@@ -53,11 +53,13 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [PDFium](https://pdfium.googlesource.com/pdfium/) 8244, as built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDF in Core Graphics and PDFKit | BSD-3-Clause and Apache 2.0; its libraries (FreeType, libjpeg-turbo, OpenJPEG, Little CMS and others) have licenses of their own |
 | [QuickJS](https://github.com/quickjs-ng/quickjs) 0.19.0 (quickjs-ng) | JavaScriptCore | MIT |
 | [swift-system](https://github.com/apple/swift-system) 1.9.1 | System | Apache 2.0 with Runtime Library Exception |
+| [SQLite](https://sqlite.org) 3.54.0, from [swift-toolchain-sqlite](https://github.com/swiftlang/swift-toolchain-sqlite), built with the options that Apple's has | Databases of apps, Core Data, SwiftData | Public domain |
 | [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | SceneKit's physics | zlib |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
 | [Inter](https://github.com/rsms/inter) 4.0, changed: `rendering/fonts/` holds it with rounded stroke ends, made by `rendering/scripts/make-rounded-fonts.py` | Text in the rounded system font | SIL Open Font License 1.1, in `rendering/fonts/OFL.txt` |
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese and Korean text | SIL Open Font License 1.1 |
+| [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 with the packages it is built from, only when an app needs it | Writing the project of apps that come with a `project.yml` | MIT, BSD and Apache 2.0, [texts](licenses/xcodegen.txt) |
 | The viewer's npm packages, listed in `viewer/package-lock.json` | Viewer and agent API | MIT, ISC, BSD and Apache 2.0 |
 
 ## Downloaded when an app needs it
@@ -91,6 +93,7 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | Tapsim Rounded fonts (changed Inter) | `inter-OFL-1.1.txt` |
 | `libobjc`, `libgnustep-base`, `libdispatch` | `libobjc2.txt`, `gnustep-base-LGPL-2.1.txt`, `libdispatch-and-swift-argument-parser.txt` |
 | CryptoKit, CommonCrypto, Security | `swift-crypto.txt`, `swift-crypto-NOTICE.txt`, `boringssl.txt`, `xkcp.txt` |
+| `xcodegen` | `xcodegen.txt` |
 | `libpdfium` | `pdfium.txt`, and `pdfium-rust.html.gz`, which `scripts/package.sh` adds |
 | JavaScriptCore (QuickJS is built in) | `quickjs.txt` |
 | SpriteKit (Box2D is built in) | `box2d.txt` |
