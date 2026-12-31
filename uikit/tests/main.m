@@ -4944,6 +4944,43 @@ static void TestTableEditing(NSString *root) {
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 - (id)interactionControllerForDismissal:(id)a { return _hand; }
 @end
+// A side menu: the page behind goes into the stage as well, and slides away without being covered.
+@interface SideMenu : Slider
+@end
+@implementation SideMenu
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  BOOL back = self.back;
+  UIView *page = [c viewControllerForKey:back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey].view;
+  UIView *menu = [c viewControllerForKey:back ? UITransitionContextFromViewControllerKey : UITransitionContextToViewControllerKey].view;
+  if (!back) { [c.containerView addSubview:page]; [c.containerView addSubview:menu]; menu.frame = CGRectMake(0, 0, 250, c.containerView.bounds.size.height); menu.layer.zPosition = -1; }
+  [UIView animateWithDuration:0.4 animations:^{ page.transform = back ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(250, 0); }
+                   completion:^(BOOL f) { [c completeTransition:!c.transitionWasCancelled]; }];
+}
+@end
+static void TestSideMenu(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  UIView *home = a.view.superview;
+  SideMenu *d = [SideMenu new];
+  b.modalPresentationStyle = UIModalPresentationOverFullScreen;
+  b.transitioningDelegate = d;
+  [a presentViewController:b animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(d.ended == 1 && a.view.superview == b.view.superview && a.view.superview != home);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  // A swipe that is given up leaves both where they are.
+  d.hand = [UIPercentDrivenInteractiveTransition new];
+  [a dismissViewControllerAnimated:YES completion:nil];
+  [d.hand updateInteractiveTransition:0.3]; SIMHostAdvance(0.1);
+  [d.hand cancelInteractiveTransition]; SIMHostAdvance(1);
+  CHECK(d.ended == -1 && a.presentedViewController == b && a.view.superview == b.view.superview);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  d.hand = nil;
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && a.view.superview == home && !b.view.superview);
+  NEAR(a.view.frame.origin.x, 0, 0.01);
+}
 @interface Page : UIViewController
 @property(nonatomic) NSMutableString *log;
 @end
@@ -10297,7 +10334,7 @@ int main(int argc, char **argv) {
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow();
     TestCollectionMembers(dir);
@@ -10375,7 +10412,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir); TestLiquidLens(dir);
-    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();
