@@ -8,6 +8,9 @@ import _WebKit_SwiftUI
 @MainActor private struct Refusing: WebPage.NavigationDeciding {
   mutating func decidePolicy(for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences) async -> WKNavigationActionPolicy { action.request.url?.path == "/no" ? .cancel : .allow }
 }
+/// What the viewer calls for `tapsim tree`.
+@_silgen_name("SIMHostAccessibilityTree") private func readTree() -> UnsafeRawPointer?
+
 @main struct WebPageTests {
   @MainActor static func main() async throws {
     let page = WebPage(navigationDecider: Refusing())
@@ -71,7 +74,7 @@ import _WebKit_SwiftUI
       """, baseURL: nil)
     func parts(_ view: UIView) -> [UIView] { view.accessibilityLabel != nil && view.isAccessibilityElement ? [view] : view.subviews.flatMap(parts) }
     func read() -> [String] {
-      NotificationCenter.default.post(name: Notification.Name("SIMWillReadAccessibilityTree"), object: nil)
+      _ = readTree()
       return parts(named).map { "\(($0 as? any _SIMAccessibilityRole)?._role ?? "") \($0.accessibilityLabel ?? "")\($0.accessibilityValue.map { "=" + $0 } ?? "")\($0.accessibilityTraits.contains(.notEnabled) ? " off" : "")" }
     }
     let wanted = ["heading Plans", "link Terms", "button Start now off", "switch Yearly=1", "textField Mail=Mail", "button Weekly"]

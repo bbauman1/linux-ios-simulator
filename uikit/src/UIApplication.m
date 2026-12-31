@@ -1116,7 +1116,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   return d;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
-  [NSNotificationCenter.defaultCenter postNotificationName:@"SIMWillReadAccessibilityTree" object:nil];  // web views then ask their pages
+  [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],

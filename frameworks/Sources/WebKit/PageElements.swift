@@ -3,7 +3,7 @@ import Glibc
 import UIKit
 
 /// Asks UIKit for a last word before the tree of elements is read.
-private let willRead = Notification.Name("SIMWillReadAccessibilityTree")
+private let willRead = Notification.Name("UISimWillReadAccessibilityTree")
 
 /// Stands for something in a page in UIKit's accessibility tree, so that it can be read and tapped by name. It draws nothing and takes no touches.
 final class PagePart: UIView, _SIMAccessibilityRole {
