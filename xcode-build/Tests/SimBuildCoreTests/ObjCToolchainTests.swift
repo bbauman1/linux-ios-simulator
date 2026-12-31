@@ -34,12 +34,13 @@ import Testing
     @Test func swiftAndCDoNot() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        for (name, text) in [("a.swift", "@objc class A {}"), ("b.c", "int b;"), ("empty.m", "// Makes Xcode link this\nint c;\n")] {
+        for (name, text) in [("a.swift", "@objc class A {}"), ("b.c", "int b;"), ("empty.m", "// Makes Xcode link this\nint c;\n"),
+                             ("mesh.mm", "#include <vector>\n#import \"Mesh.h\"\nstd::vector<int> d;\n")] {
             try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8)
         }
         let (loaded, roots) = try self.graph("HelloObjC")
         let target = try #require(loaded.targets[roots[0]])
-        target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
+        target.sources = ["a.swift", "b.c", "empty.m", "mesh.mm"].map { SourceFile(path: folder + "/" + $0) }
         target.dependencies = []
         #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
         // Swift that needs Objective-C's messages
