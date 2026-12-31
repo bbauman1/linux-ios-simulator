@@ -137,6 +137,17 @@ export class Simulator extends EventEmitter<Events> {
     await this.start();
     await this.waitUntilRunning();
   }
+  /** Settings > Accessibility, while the app runs. What isn't named stays as it is, also after a restart. */
+  async setAccessibility(size: string | undefined, change: Record<string, boolean>): Promise<void> {
+    const now = this.#chosen.SIM_ACCESSIBILITY ?? this.#environment.SIM_ACCESSIBILITY ?? (this.#appEnvironment ?? process.env).SIM_ACCESSIBILITY ?? "";
+    const on = new Set(now.split(",").filter(Boolean));
+    for (const [name, value] of Object.entries(change)) value ? on.add(name) : on.delete(name);
+    const settings = [...on].join(",");
+    await this.request("accessibility", { settings: `${size ?? ""} ${settings}` });
+    this.#chosen.SIM_ACCESSIBILITY = settings;
+    if (size) this.#size = ["-UIPreferredContentSizeCategoryName", size];
+  }
+
   /** Holds the phone differently. The numbers say which way is down, seen from the phone. */
   tilt(x: number, y: number, z: number): void {
     this.#requireRunning();

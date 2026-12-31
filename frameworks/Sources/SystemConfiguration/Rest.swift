@@ -17,7 +17,7 @@ public struct SCDynamicStoreContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
   public var release: ((UnsafeRawPointer) -> Void)? = nil
   public var retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
   public init(version: CFIndex, info: UnsafeMutableRawPointer? = nil, retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil, release: ((UnsafeRawPointer) -> Void)? = nil, copyDescription: ((UnsafeRawPointer) -> Unmanaged<CFString>)? = nil) { self.version = version; self.info = info; self.retain = retain; self.release = release; self.copyDescription = copyDescription }
 }
@@ -40,7 +40,7 @@ public struct SCNetworkConnectionContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
   public var release: ((UnsafeRawPointer) -> Void)? = nil
   public var retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
   public init(version: CFIndex, info: UnsafeMutableRawPointer? = nil, retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil, release: ((UnsafeRawPointer) -> Void)? = nil, copyDescription: ((UnsafeRawPointer) -> Unmanaged<CFString>)? = nil) { self.version = version; self.info = info; self.retain = retain; self.release = release; self.copyDescription = copyDescription }
 }
@@ -74,7 +74,7 @@ public struct SCPreferencesContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
   public var release: ((UnsafeRawPointer) -> Void)? = nil
   public var retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
   public init(version: CFIndex, info: UnsafeMutableRawPointer? = nil, retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil, release: ((UnsafeRawPointer) -> Void)? = nil, copyDescription: ((UnsafeRawPointer) -> Unmanaged<CFString>)? = nil) { self.version = version; self.info = info; self.retain = retain; self.release = release; self.copyDescription = copyDescription }
 }

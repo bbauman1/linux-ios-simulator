@@ -16,7 +16,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CMSampleBuffer {
-  public static var typeID: CFTypeID { _missing() }
+  public static var typeID: CFTypeID { CMSampleBufferGetTypeID() }
   public static var dataBecameReady: NSNotification.Name { Notification.Name("dataBecameReady") }
   public static var dataFailed: NSNotification.Name { Notification.Name("dataFailed") }
   public func trackDataReadiness(_ a: CMSampleBuffer) throws { throw _unavailable() }
@@ -58,23 +58,23 @@ extension CMSampleBuffer { public struct AttachmentKey: @unchecked Sendable {
   init() {}
 } }
 extension CMSampleBuffer { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var alreadyHasDataBuffer: NSError { _missing() }
-  public static var arrayTooSmall: NSError { _missing() }
-  public static var bufferHasNoSampleSizes: NSError { _missing() }
-  public static var bufferHasNoSampleTimingInfo: NSError { _missing() }
-  public static var bufferNotReady: NSError { _missing() }
-  public static var cannotSubdivide: NSError { _missing() }
-  public static var dataCanceled: NSError { _missing() }
-  public static var dataFailed: NSError { _missing() }
-  public static var invalidEntryCount: NSError { _missing() }
-  public static var invalidMediaFormat: NSError { _missing() }
-  public static var invalidMediaTypeForOperation: NSError { _missing() }
-  public static var invalidSampleData: NSError { _missing() }
-  public static var invalidated: NSError { _missing() }
-  public static var requiredParameterMissing: NSError { _missing() }
-  public static var sampleIndexOutOfRange: NSError { _missing() }
-  public static var sampleTimingInfoInvalid: NSError { _missing() }
+  public static var allocationFailed: NSError { _status(kCMSampleBufferError_AllocationFailed) }
+  public static var alreadyHasDataBuffer: NSError { _status(kCMSampleBufferError_AlreadyHasDataBuffer) }
+  public static var arrayTooSmall: NSError { _status(kCMSampleBufferError_ArrayTooSmall) }
+  public static var bufferHasNoSampleSizes: NSError { _status(kCMSampleBufferError_BufferHasNoSampleSizes) }
+  public static var bufferHasNoSampleTimingInfo: NSError { _status(kCMSampleBufferError_BufferHasNoSampleTimingInfo) }
+  public static var bufferNotReady: NSError { _status(kCMSampleBufferError_BufferNotReady) }
+  public static var cannotSubdivide: NSError { _status(kCMSampleBufferError_CannotSubdivide) }
+  public static var dataCanceled: NSError { _status(kCMSampleBufferError_DataCanceled) }
+  public static var dataFailed: NSError { _status(kCMSampleBufferError_DataFailed) }
+  public static var invalidEntryCount: NSError { _status(kCMSampleBufferError_InvalidEntryCount) }
+  public static var invalidMediaFormat: NSError { _status(kCMSampleBufferError_InvalidMediaFormat) }
+  public static var invalidMediaTypeForOperation: NSError { _status(kCMSampleBufferError_InvalidMediaTypeForOperation) }
+  public static var invalidSampleData: NSError { _status(kCMSampleBufferError_InvalidSampleData) }
+  public static var invalidated: NSError { _status(kCMSampleBufferError_Invalidated) }
+  public static var requiredParameterMissing: NSError { _status(kCMSampleBufferError_RequiredParameterMissing) }
+  public static var sampleIndexOutOfRange: NSError { _status(kCMSampleBufferError_SampleIndexOutOfRange) }
+  public static var sampleTimingInfoInvalid: NSError { _status(kCMSampleBufferError_SampleTimingInfoInvalid) }
   init() {}
 } }
 extension CMSampleBuffer { public struct Flags: @unchecked Sendable {
@@ -169,20 +169,20 @@ extension CMBlockBufferCustomBlockSource {
   public init(version: UInt32, AllocateBlock: ((UnsafeMutableRawPointer?, Int) -> UnsafeMutableRawPointer?)? = nil, FreeBlock: ((UnsafeMutableRawPointer?, UnsafeMutableRawPointer, Int) -> Void)? = nil, refCon: UnsafeMutableRawPointer? = nil) { self.version = version; self.AllocateBlock = AllocateBlock; self.FreeBlock = FreeBlock; self.refCon = refCon }
 }
 extension CMBlockBuffer {
-  public static var typeID: CFTypeID { _missing() }
+  public static var typeID: CFTypeID { CMBlockBufferGetTypeID() }
   public convenience init(referencing: CMBlockBuffer) { self.init() }
   public func assureBlockMemory() throws { throw _unavailable() }
 }
 extension CMBlockBuffer { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var badCustomBlockSource: NSError { _missing() }
-  public static var badLengthParameter: NSError { _missing() }
-  public static var badOffsetParameter: NSError { _missing() }
-  public static var badPointerParameter: NSError { _missing() }
-  public static var blockAllocationFailed: NSError { _missing() }
-  public static var emptyBlockBuffer: NSError { _missing() }
-  public static var insufficientSpace: NSError { _missing() }
-  public static var structureAllocationFailed: NSError { _missing() }
-  public static var unallocatedBlock: NSError { _missing() }
+  public static var badCustomBlockSource: NSError { _status(-12702) }
+  public static var badLengthParameter: NSError { _status(-12704) }
+  public static var badOffsetParameter: NSError { _status(-12703) }
+  public static var badPointerParameter: NSError { _status(-12705) }
+  public static var blockAllocationFailed: NSError { _status(-12701) }
+  public static var emptyBlockBuffer: NSError { _status(-12706) }
+  public static var insufficientSpace: NSError { _status(-12708) }
+  public static var structureAllocationFailed: NSError { _status(-12700) }
+  public static var unallocatedBlock: NSError { _status(-12707) }
   init() {}
 } }
 extension CMBlockBuffer { public struct Slice: @unchecked Sendable {
@@ -243,7 +243,7 @@ public struct CMClosedCaptionDescriptionFlavor: RawRepresentable, Hashable, @unc
 }
 extension CMFormatDescription {
   public static var extensionKeysCommonWithImageBuffers: [CMFormatDescription.Extensions.Key] { [] }
-  public static var typeID: CFTypeID { _missing() }
+  public static var typeID: CFTypeID { CMFormatDescriptionGetTypeID() }
   public func matchesTaggedBufferGroup(_ a: [CMTaggedBuffer]) -> Bool { _idle(); return false }
   @discardableResult public func withMagicCookie<R>(_ a: (UnsafeRawBufferPointer?) throws -> R) rethrows -> R { if let cookie { try cookie.withUnsafeBytes { try a($0) } } else { try a(nil) } }
   public func cleanAperture(originIsAtTopLeft: Bool) -> CGRect { _idle(); return .zero }
@@ -256,9 +256,9 @@ extension CMFormatDescription {
   public func equalTo(_ a: CMFormatDescription, extensionKeysToIgnore: [CMFormatDescription.Extensions.Key], sampleDescriptionExtensionAtomKeysToIgnore: [String]) -> Bool { _idle(); return false }
 }
 extension CMFormatDescription { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var invalidParameter: NSError { _missing() }
-  public static var valueNotAvailable: NSError { _missing() }
+  public static var allocationFailed: NSError { _status(kCMFormatDescriptionError_AllocationFailed) }
+  public static var invalidParameter: NSError { _status(kCMFormatDescriptionError_InvalidParameter) }
+  public static var valueNotAvailable: NSError { _status(kCMFormatDescriptionError_ValueNotAvailable) }
   init() {}
 } }
 extension CMFormatDescription { public struct TimeCode: @unchecked Sendable {
@@ -692,11 +692,11 @@ public struct CMTaggedDynamicBuffer: @unchecked Sendable {
 extension CMTaggedDynamicBuffer { public enum Content: Sendable {
 } }
 extension CMClock { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var invalidParameter: NSError { _missing() }
-  public static var missingRequiredParameter: NSError { _missing() }
-  public static var unsupportedOperation: NSError { _missing() }
-  public static var preferredStartTimeNotAvailable: NSError { _missing() }
+  public static var allocationFailed: NSError { _status(kCMClockError_AllocationFailed) }
+  public static var invalidParameter: NSError { _status(kCMClockError_InvalidParameter) }
+  public static var missingRequiredParameter: NSError { _status(kCMClockError_MissingRequiredParameter) }
+  public static var unsupportedOperation: NSError { _status(kCMClockError_UnsupportedOperation) }
+  public static var preferredStartTimeNotAvailable: NSError { _status(kCMClockError_PreferredStartTimeNotAvailable) }
   init() {}
 } }
 extension CMClock { public struct DisplayGenlockModeChangedMessage: @unchecked Sendable {
@@ -711,11 +711,11 @@ extension CMClock { public struct StartTimePattern: @unchecked Sendable {
   init() {}
 } }
 extension CMTimebase { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var invalidParameter: NSError { _missing() }
-  public static var missingRequiredParameter: NSError { _missing() }
-  public static var readOnly: NSError { _missing() }
-  public static var timerIntervalTooShort: NSError { _missing() }
+  public static var allocationFailed: NSError { _status(kCMTimebaseError_AllocationFailed) }
+  public static var invalidParameter: NSError { _status(kCMTimebaseError_InvalidParameter) }
+  public static var missingRequiredParameter: NSError { _status(kCMTimebaseError_MissingRequiredParameter) }
+  public static var readOnly: NSError { _status(kCMTimebaseError_ReadOnly) }
+  public static var timerIntervalTooShort: NSError { _status(kCMTimebaseError_TimerIntervalTooShort) }
   init() {}
 } }
 extension CMTimebase { public struct NotificationKey: @unchecked Sendable {
@@ -727,10 +727,10 @@ public struct CMSync: @unchecked Sendable {
   init() {}
 }
 extension CMSync { public struct Error: Swift.Error, @unchecked Sendable {
-  public static var allocationFailed: NSError { _missing() }
-  public static var invalidParameter: NSError { _missing() }
-  public static var missingRequiredParameter: NSError { _missing() }
-  public static var rateMustBeNonZero: NSError { _missing() }
+  public static var allocationFailed: NSError { _status(kCMSyncError_AllocationFailed) }
+  public static var invalidParameter: NSError { _status(kCMSyncError_InvalidParameter) }
+  public static var missingRequiredParameter: NSError { _status(kCMSyncError_MissingRequiredParameter) }
+  public static var rateMustBeNonZero: NSError { _status(kCMSyncError_RateMustBeNonZero) }
   init() {}
 } }
 extension CMSyncProtocol {
@@ -1194,7 +1194,7 @@ public func CMTimeMappingShow(_ a: CMTimeMapping) { _idle() }
 nonisolated(unsafe) public let kCMTimeMappingSourceKey: CFString = "kCMTimeMappingSourceKey"
 nonisolated(unsafe) public let kCMTimeMappingTargetKey: CFString = "kCMTimeMappingTargetKey"
 @discardableResult public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
-public func CMClockGetTypeID() -> CFTypeID { _missing("CMClockGetTypeID") }
+public func CMClockGetTypeID() -> CFTypeID { 0x434D60 }
 public let kCMClockError_MissingRequiredParameter: OSStatus = -12745
 public let kCMClockError_InvalidParameter: OSStatus = -12746
 public let kCMClockError_AllocationFailed: OSStatus = -12747
@@ -1214,7 +1214,7 @@ public func CMTimebaseRemoveTimer(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSS
 @discardableResult public func CMTimebaseSetTimerNextFireTime(_ a: CMTimebase, timer: CFRunLoopTimer, fireTime: CMTime, flags: UInt32) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetTimerToFireImmediately(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
 @discardableResult public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { 0 }
-public func CMTimebaseGetTypeID() -> CFTypeID { _missing("CMTimebaseGetTypeID") }
+public func CMTimebaseGetTypeID() -> CFTypeID { 0x434D61 }
 nonisolated(unsafe) public let kCMTimebaseNotificationKey_EventTime: CFString = "kCMTimebaseNotificationKey_EventTime"
 public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Double, anchorTime: CMTime, immediateMasterTime: CMTime) { try? a.setRate(rate, anchorTime: anchorTime, immediateSourceTime: immediateMasterTime) }
 public func CMTimebaseGetMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
@@ -1333,12 +1333,12 @@ nonisolated(unsafe) public let kCMMetadataBaseDataType_PolylineF32: CFString = "
 nonisolated(unsafe) public let kCMMetadataBaseDataType_JSON: CFString = "kCMMetadataBaseDataType_JSON"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709: CFString = "kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataDirection: CFString = "kCMMetadataDataType_QuickTimeMetadataDirection"
-public func CMSimpleQueueGetTypeID() -> CFTypeID { _missing("CMSimpleQueueGetTypeID") }
+public func CMSimpleQueueGetTypeID() -> CFTypeID { 0x434D62 }
 public let kCMSimpleQueueError_AllocationFailed: OSStatus = -12770
 public let kCMSimpleQueueError_QueueIsFull: OSStatus = -12773
 public let kCMSimpleQueueError_ParameterOutOfRange: OSStatus = -12772
 public let kCMSimpleQueueError_RequiredParameterMissing: OSStatus = -12771
-public func CMBufferQueueGetTypeID() -> CFTypeID { _missing("CMBufferQueueGetTypeID") }
+public func CMBufferQueueGetTypeID() -> CFTypeID { 0x434D63 }
 public let kCMBufferQueueError_AllocationFailed: OSStatus = -12760
 public let kCMBufferQueueError_RequiredParameterMissing: OSStatus = -12761
 public let kCMBufferQueueError_InvalidCMBufferCallbacksStruct: OSStatus = -12762
@@ -1354,7 +1354,7 @@ nonisolated(unsafe) public let kCMMemoryPoolOption_AgeOutPeriod: CFString = "kCM
 public func CMMemoryPoolGetAllocator(_ a: CMMemoryPool) -> CFAllocator { _missing("CMMemoryPoolGetAllocator") }
 public func CMMemoryPoolFlush(_ a: CMMemoryPool) { _idle() }
 public func CMMemoryPoolInvalidate(_ a: CMMemoryPool) { _idle() }
-public func CMMemoryPoolGetTypeID() -> CFTypeID { _missing("CMMemoryPoolGetTypeID") }
+public func CMMemoryPoolGetTypeID() -> CFTypeID { 0x434D64 }
 public let kCMMemoryPoolError_AllocationFailed: OSStatus = -15490
 public let kCMMemoryPoolError_InvalidParameter: OSStatus = -15491
 public let COREMEDIA_DECLARE_BRIDGED_TYPES: Bool = false
@@ -1428,3 +1428,5 @@ nonisolated(unsafe) public let kCMMetadataFormatDescriptionKey_HumanReadableStri
 nonisolated(unsafe) public let kCMMetadataFormatDescriptionMetadataSpecificationKey_HumanReadableString: CFString = "kCMMetadataFormatDescriptionMetadataSpecificationKey_HumanReadableString"
 nonisolated(unsafe) public let kCMMetadataIdentifier_ITUT_T35MetadataSMPTE2094_50: CFString = "kCMMetadataIdentifier_ITUT_T35MetadataSMPTE2094_50"
 nonisolated(unsafe) public let kCMSampleAttachmentKey_SMPTE_ST_2094_50Data: CFString = "kCMSampleAttachmentKey_SMPTE_ST_2094_50Data"
+/// What Core Media throws for a status
+func _status(_ code: OSStatus) -> NSError { NSError(domain: NSOSStatusErrorDomain, code: Int(code)) }

@@ -142,7 +142,7 @@ extension WASharedSecret { public struct ProtocolName: @unchecked Sendable {
 public struct WAPath: @unchecked Sendable {
   private var _endpoint: WAEndpoint?; public var endpoint: WAEndpoint { get { _endpoint ?? WAEndpoint() } set { _endpoint = newValue } }
   private var _performance: WAPerformanceReport?; public var performance: WAPerformanceReport { get { _performance ?? WAPerformanceReport() } set { _performance = newValue } }
-  private var _durationActive: Duration?; public var durationActive: Duration { get { _durationActive ?? _missing() } set { _durationActive = newValue } }
+  private var _durationActive: Duration?; public var durationActive: Duration { get { _durationActive ?? .zero } set { _durationActive = newValue } }
   init() {}
 }
 public enum WAPerformanceMode: Sendable {

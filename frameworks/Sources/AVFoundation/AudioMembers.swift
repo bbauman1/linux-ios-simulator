@@ -115,7 +115,7 @@ extension AVAudioConverter {
   public var sampleRateConverterAlgorithm: String? { get { _simKept(self, "sampleRateConverterAlgorithm") ?? nil } set { _simKeep(self, "sampleRateConverterAlgorithm", newValue) } }
   public var applicableEncodeSampleRates: [NSNumber]? { get { _simKept(self, "applicableEncodeSampleRates") ?? nil } set { _simKeep(self, "applicableEncodeSampleRates", newValue) } }
   public var availableEncodeSampleRates: [NSNumber]? { get { _simKept(self, "availableEncodeSampleRates") ?? nil } set { _simKeep(self, "availableEncodeSampleRates", newValue) } }
-  public var primeInfo: AVAudioConverterPrimeInfo { get { _simKept(self, "primeInfo") ?? _missing() } set { _simKeep(self, "primeInfo", newValue) } }
+  public var primeInfo: AVAudioConverterPrimeInfo { get { _simKept(self, "primeInfo") ?? AVAudioConverterPrimeInfo() } set { _simKeep(self, "primeInfo", newValue) } }
   public var audioSyncPacketFrequency: Int { get { _simKept(self, "audioSyncPacketFrequency") ?? 0 } set { _simKeep(self, "audioSyncPacketFrequency", newValue) } }
   public var contentSource: AVAudioContentSource { get { _simKept(self, "contentSource") ?? .appleAV_Spatial_Live } set { _simKeep(self, "contentSource", newValue) } }
   public var dynamicRangeControlConfiguration: AVAudioDynamicRangeControlConfiguration { get { _simKept(self, "dynamicRangeControlConfiguration") ?? .none } set { _simKeep(self, "dynamicRangeControlConfiguration", newValue) } }
@@ -145,7 +145,7 @@ extension AVAudioEngine {
   public func withMusicSequence<R, E>(_ a: (MusicSequence?) throws(E) -> R) throws(E) -> R { _missing("withMusicSequence") }
 }
 extension AVAudioInputNode {
-  public var voiceProcessingOtherAudioDuckingConfiguration: AVAudioVoiceProcessingOtherAudioDuckingConfiguration { get { _simKept(self, "voiceProcessingOtherAudioDuckingConfiguration") ?? _missing() } set { _simKeep(self, "voiceProcessingOtherAudioDuckingConfiguration", newValue) } }
+  public var voiceProcessingOtherAudioDuckingConfiguration: AVAudioVoiceProcessingOtherAudioDuckingConfiguration { get { _simKept(self, "voiceProcessingOtherAudioDuckingConfiguration") ?? .init() } set { _simKeep(self, "voiceProcessingOtherAudioDuckingConfiguration", newValue) } }
   public func setMutedSpeechActivityEventListener(_ a: ((AVAudioVoiceProcessingSpeechActivityEvent) -> Void)?) -> Bool { a?(.started); return false }
 }
 extension AVAudioOutputNode {
