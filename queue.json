@@ -41,17 +41,6 @@
    "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
-   "pr": 1000082,
-   "branch": "apps/untried-swiftui-2",
-   "sha": "99ae6aa96901e9dc2d6a0310c75357cef6697cb7",
-   "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
-   "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798675415.335641,
-   "ok": "453c57c61e93bed12a98f0548fc748b5a12beb8f",
-   "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a",
-   "hurry": false
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -158,13 +147,14 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000112": "it conflicts with main in rendering/tests/effects.metal. Merge origin/main into your branch, commit, and run this again"
+  "1000112": "it conflicts with main in rendering/tests/effects.metal. Merge origin/main into your branch, commit, and run this again",
+  "1000082": "setup or the test apps fail on your branch together with main at 44d0409. If main alone fails too, tell the thread that owns the part. The end of the output:\nutable '/tmp/tmp.1D9r41wG17/test'\ntraits: all passed\nversions: all passed\ntapsim: changes of NSObject.nothing can't be watched with addObserver, because Swift on Linux has no key-value observing. The observer won't be called.\nwatching: all passed\npassed\n2026-12-31 01:20:26.447 test[19357:19357] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.ItPMdZDOaj/test'\nweak: all passed\nAgain: library-names\n/tmp/tmp.HlDFPn1E3N/home/claude/sym/.sim/merge/.sim/merge/uikit-bridge/Tests/library-names.swift:90:95: error: value of optional type 'UIWindow?' must be unwrapped to refer to member 'isHidden' of wrapped base type 'UIWindow'\n 88 |     let turn = CAKeyframeAnimation(keyPath: \"position\"); turn.rotationMode = .rotateAuto; check(turn.rotationMode == .rotateAuto && Bubble().lineWidth == 3 && UIDatePicker().roundsToMinuteInterval, \"layers with a coder, rotation\")\n 89 |     check(Plain.other(Swipe()) && Plain.double(1) == 2, \"calls without labels stay as they are\")\n 90 |     let window = Optional(Optional.some(UIApplication.shared.delegate?.window)); check(window??.isHidden != true, \"a delegate's window in a constant\")\n    |                                                                                               |- error: value of optional type 'UIWindow?' must be unwrapped to refer to member 'isHidden' of wrapped base type 'UIWindow'\n    |                                                                                               `- note: chain the optional using '?' to access member 'isHidden' only for non-'nil' base values\n 91 |     let session = UIApplication.shared.openSessions.first; session?.stateRestorationActivity = NSUserActivity(activityType: \"a\"); check(session == nil || session!.stateRestorationActivity?.activityType == \"a\", \"a session's activity\")\n 92 |     check(List().index(ofAccessibilityElement: 1) == 5, \"index\")\ntimeout: failed to run command \u2018/tmp/tmp.HlDFPn1E3N/test\u2019: No such file or directory\nFAILED library-names.swift, exit 127\nAgain: oldstyle\n/tmp/tmp.QrNA5owYez/home/claude/sym/.sim/merge/.sim/merge/uikit-bridge/Tests/oldstyle.swift:63:103: error: value of optional type 'UIWindow?' must be unwrapped to refer to member 'bounds' of wrapped base type 'UIWindow'\n 61 |         let windows = UIApplication.shared.delegate?.window? .bounds == window!.bounds && UIApplication.shared.delegate!.window! .isKeyWindow && !a.openURL(URL(string: \"nothing-opens-this:x\")!)\n 62 |         let kept = Optional(Optional.some(UIApplication.shared.delegate?.window))\n 63 |         guard let twice = Optional.some(UIApplication.shared.delegate?.window), twice?.bounds == kept??.bounds else { fatalError(\"The delegate's window is optional twice\") }\n    |                                                                                                       |- error: value of optional type 'UIWindow?' must be unwrapped to refer to member 'bounds' of wrapped base type 'UIWindow'\n    |                                                                                                       `- note: chain the optional using '?' to access member 'bounds' only for non-'nil' base values\n 64 |         // Text that shrinks to fit has all its letters: three dots would leave the top right empty.\n 65 |         let whole = [\"245\", \"196\", \"30\", \"12:34\"].allSatisfy { text in\ntimeout: failed to run command \u2018/tmp/tmp.QrNA5owYez/test\u2019: No such file or directory\nFAILED oldstyle.swift, exit 127"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680027.1462467,
-  "beat": 1798680027.1462467
+  "since": 1798680032.4932394,
+  "beat": 1798680032.4932394
  },
  "limit": 8,
  "runs": [
@@ -203,18 +193,6 @@
    ],
    "since": 1798679479.3162403,
    "beat": 1798679931.7062075
-  },
-  {
-   "by": "76392ca1",
-   "kind": "check",
-   "prs": [
-    1000082
-   ],
-   "shas": [
-    "99ae6aa96901e9dc2d6a0310c75357cef6697cb7"
-   ],
-   "since": 1798679539.8255236,
-   "beat": 1798679978.9780269
   },
   {
    "by": "d8275b3d",
