@@ -129,6 +129,14 @@
    "title": "Named pictures, covered elements, undo, menus for chosen rows and the share sheet",
    "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.",
    "since": 1798679307.4004493
+  },
+  {
+   "pr": 1000110,
+   "branch": "uikit/window-scene",
+   "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
+   "title": "Take a window off the screen when it loses its scene",
+   "body": "A window whose `windowScene` is set to nil now leaves the screen, as on iOS. Before, it stayed in front, unseen, and took every touch, for example after a paywall library closed its page.\n\nWhen the key window goes away, the window that was key before it is key again, or else the one in front, and the keyboard follows.\n\nTested in `uikit/tests/main.m`.",
+   "since": 1798679381.6193712
   }
  ],
  "refused": {
@@ -143,8 +151,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679382.7506156,
-  "beat": 1798679382.7506158
+  "since": 1798679387.8368466,
+  "beat": 1798679387.8368468
  },
  "limit": 8,
  "runs": [
@@ -530,7 +538,7 @@
   1000093,
   1000095
  ],
- "last": 1000109,
+ "last": 1000110,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
