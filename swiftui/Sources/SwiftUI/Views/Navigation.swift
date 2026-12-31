@@ -590,7 +590,25 @@ extension TupleView: ColumnsOfViews {}
 
 extension View {
     /// Reports a preference on each update of this view, for values that cannot be compared.
+    func stopsPreference<K: PreferenceKey>(_ key: K.Type, _ stops: Bool) -> some View { PreferenceStop<Self, K>(content: self, stops: stops) }
     func observePreference<K: PreferenceKey>(_ key: K.Type, _ action: @escaping @MainActor (K.Value) -> Void) -> some View { PreferenceReporter<Self, K>(content: self, action: action) }
+}
+/// Hides a preference of the content from everything around it, and its changes too.
+struct PreferenceStop<Content: View, K: PreferenceKey>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, stops: Bool
+    func makeNode(_ context: NodeContext) -> Node { PreferenceStopNode<Content, K>(context) }
+}
+final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
+    private var child: Node?, stops = false
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        stops = (view as! PreferenceStop<Content, K>).stops
+        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+    }
+    override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
+    override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
 }
 struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView {
     typealias Body = Never
@@ -1039,6 +1057,8 @@ struct PresentationRoot<Content: View>: View {
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
+                .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }

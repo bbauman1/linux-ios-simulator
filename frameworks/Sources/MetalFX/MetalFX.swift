@@ -19,16 +19,16 @@ open class MTLFXTemporalScalerDescriptor: NSObject, @unchecked Sendable {
   open var isInputContentPropertiesEnabled: Bool = false
   open var inputContentMinScale: Float = 0
   open var inputContentMaxScale: Float = 0
-  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? _missing() } set { _colorTextureFormat = newValue } }
-  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? _missing() } set { _motionTextureFormat = newValue } }
-  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? _missing() } set { _depthTextureFormat = newValue } }
+  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? .invalid } set { _colorTextureFormat = newValue } }
+  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? .invalid } set { _motionTextureFormat = newValue } }
+  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? .invalid } set { _depthTextureFormat = newValue } }
   open var isAutoExposureEnabled: Bool = false
   open var requiresSynchronousInitialization: Bool = false
   open var isReactiveMaskTextureEnabled: Bool = false
-  private var _reactiveMaskTextureFormat: MTLPixelFormat?; open var reactiveMaskTextureFormat: MTLPixelFormat { get { _reactiveMaskTextureFormat ?? _missing() } set { _reactiveMaskTextureFormat = newValue } }
+  private var _reactiveMaskTextureFormat: MTLPixelFormat?; open var reactiveMaskTextureFormat: MTLPixelFormat { get { _reactiveMaskTextureFormat ?? .invalid } set { _reactiveMaskTextureFormat = newValue } }
   open var outputWidth: Int = 0
   open var outputHeight: Int = 0
-  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? _missing() } set { _outputTextureFormat = newValue } }
+  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? .invalid } set { _outputTextureFormat = newValue } }
   open var isJitteredMotionVectorsEnabled: Bool = false
   open var isOutputResolutionMotionVectorsEnabled: Bool = false
   public static func supportsDevice(_ a: any MTLDevice) -> Bool { false }
@@ -46,11 +46,11 @@ extension MTLFXSpatialScaler {
 open class MTLFXSpatialScalerDescriptor: NSObject, @unchecked Sendable {
   open var inputWidth: Int = 0
   open var inputHeight: Int = 0
-  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? _missing() } set { _colorTextureFormat = newValue } }
+  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? .invalid } set { _colorTextureFormat = newValue } }
   open var colorProcessingMode: MTLFXSpatialScalerColorProcessingMode = .linear
   open var outputWidth: Int = 0
   open var outputHeight: Int = 0
-  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? _missing() } set { _outputTextureFormat = newValue } }
+  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? .invalid } set { _outputTextureFormat = newValue } }
   public static func supportsDevice(_ a: any MTLDevice) -> Bool { false }
   open func makeSpatialScaler(device: any MTLDevice) -> (any MTLFXSpatialScaler)? { nil }
   public static func supportsMetal4FX(_ a: any MTLDevice) -> Bool { false }
@@ -61,27 +61,27 @@ public enum MTLFXSpatialScalerColorProcessingMode: Int, Sendable {
   case hdr
 }
 open class MTLFXFrameInterpolatorDescriptor: NSObject, @unchecked Sendable {
-  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? _missing() } set { _colorTextureFormat = newValue } }
-  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? _missing() } set { _depthTextureFormat = newValue } }
+  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? .invalid } set { _colorTextureFormat = newValue } }
+  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? .invalid } set { _depthTextureFormat = newValue } }
   open var inputHeight: Int = 0
   open var inputWidth: Int = 0
   open var isDistortionTextureEnabled: Bool = false
-  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? _missing() } set { _motionTextureFormat = newValue } }
+  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? .invalid } set { _motionTextureFormat = newValue } }
   open var outputHeight: Int = 0
-  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? _missing() } set { _outputTextureFormat = newValue } }
+  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? .invalid } set { _outputTextureFormat = newValue } }
   open var outputWidth: Int = 0
   open var requiresPrevColorTexture: Bool = false
   open var scaler: (any MTLFXFrameInterpolatableScaler)? = nil
-  private var _uiTextureFormat: MTLPixelFormat?; open var uiTextureFormat: MTLPixelFormat { get { _uiTextureFormat ?? _missing() } set { _uiTextureFormat = newValue } }
+  private var _uiTextureFormat: MTLPixelFormat?; open var uiTextureFormat: MTLPixelFormat { get { _uiTextureFormat ?? .invalid } set { _uiTextureFormat = newValue } }
   open func makeFrameInterpolator(device: any MTLDevice) -> (any MTLFXFrameInterpolator)? { nil }
   public static func supportsDevice(_ a: any MTLDevice) -> Bool { false }
   public static func supportsMetal4FX(_ a: any MTLDevice) -> Bool { false }
 }
 open class MTLFXTemporalDenoisedScalerDescriptor: NSObject, @unchecked Sendable {
-  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? _missing() } set { _colorTextureFormat = newValue } }
-  private var _denoiseStrengthMaskTextureFormat: MTLPixelFormat?; open var denoiseStrengthMaskTextureFormat: MTLPixelFormat { get { _denoiseStrengthMaskTextureFormat ?? _missing() } set { _denoiseStrengthMaskTextureFormat = newValue } }
-  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? _missing() } set { _depthTextureFormat = newValue } }
-  private var _diffuseAlbedoTextureFormat: MTLPixelFormat?; open var diffuseAlbedoTextureFormat: MTLPixelFormat { get { _diffuseAlbedoTextureFormat ?? _missing() } set { _diffuseAlbedoTextureFormat = newValue } }
+  private var _colorTextureFormat: MTLPixelFormat?; open var colorTextureFormat: MTLPixelFormat { get { _colorTextureFormat ?? .invalid } set { _colorTextureFormat = newValue } }
+  private var _denoiseStrengthMaskTextureFormat: MTLPixelFormat?; open var denoiseStrengthMaskTextureFormat: MTLPixelFormat { get { _denoiseStrengthMaskTextureFormat ?? .invalid } set { _denoiseStrengthMaskTextureFormat = newValue } }
+  private var _depthTextureFormat: MTLPixelFormat?; open var depthTextureFormat: MTLPixelFormat { get { _depthTextureFormat ?? .invalid } set { _depthTextureFormat = newValue } }
+  private var _diffuseAlbedoTextureFormat: MTLPixelFormat?; open var diffuseAlbedoTextureFormat: MTLPixelFormat { get { _diffuseAlbedoTextureFormat ?? .invalid } set { _diffuseAlbedoTextureFormat = newValue } }
   open var inputHeight: Int = 0
   open var inputWidth: Int = 0
   open var isAutoExposureEnabled: Bool = false
@@ -89,17 +89,17 @@ open class MTLFXTemporalDenoisedScalerDescriptor: NSObject, @unchecked Sendable 
   open var isReactiveMaskTextureEnabled: Bool = false
   open var isSpecularHitDistanceTextureEnabled: Bool = false
   open var isTransparencyOverlayTextureEnabled: Bool = false
-  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? _missing() } set { _motionTextureFormat = newValue } }
-  private var _normalTextureFormat: MTLPixelFormat?; open var normalTextureFormat: MTLPixelFormat { get { _normalTextureFormat ?? _missing() } set { _normalTextureFormat = newValue } }
+  private var _motionTextureFormat: MTLPixelFormat?; open var motionTextureFormat: MTLPixelFormat { get { _motionTextureFormat ?? .invalid } set { _motionTextureFormat = newValue } }
+  private var _normalTextureFormat: MTLPixelFormat?; open var normalTextureFormat: MTLPixelFormat { get { _normalTextureFormat ?? .invalid } set { _normalTextureFormat = newValue } }
   open var outputHeight: Int = 0
-  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? _missing() } set { _outputTextureFormat = newValue } }
+  private var _outputTextureFormat: MTLPixelFormat?; open var outputTextureFormat: MTLPixelFormat { get { _outputTextureFormat ?? .invalid } set { _outputTextureFormat = newValue } }
   open var outputWidth: Int = 0
-  private var _reactiveMaskTextureFormat: MTLPixelFormat?; open var reactiveMaskTextureFormat: MTLPixelFormat { get { _reactiveMaskTextureFormat ?? _missing() } set { _reactiveMaskTextureFormat = newValue } }
+  private var _reactiveMaskTextureFormat: MTLPixelFormat?; open var reactiveMaskTextureFormat: MTLPixelFormat { get { _reactiveMaskTextureFormat ?? .invalid } set { _reactiveMaskTextureFormat = newValue } }
   open var requiresSynchronousInitialization: Bool = false
-  private var _roughnessTextureFormat: MTLPixelFormat?; open var roughnessTextureFormat: MTLPixelFormat { get { _roughnessTextureFormat ?? _missing() } set { _roughnessTextureFormat = newValue } }
-  private var _specularAlbedoTextureFormat: MTLPixelFormat?; open var specularAlbedoTextureFormat: MTLPixelFormat { get { _specularAlbedoTextureFormat ?? _missing() } set { _specularAlbedoTextureFormat = newValue } }
-  private var _specularHitDistanceTextureFormat: MTLPixelFormat?; open var specularHitDistanceTextureFormat: MTLPixelFormat { get { _specularHitDistanceTextureFormat ?? _missing() } set { _specularHitDistanceTextureFormat = newValue } }
-  private var _transparencyOverlayTextureFormat: MTLPixelFormat?; open var transparencyOverlayTextureFormat: MTLPixelFormat { get { _transparencyOverlayTextureFormat ?? _missing() } set { _transparencyOverlayTextureFormat = newValue } }
+  private var _roughnessTextureFormat: MTLPixelFormat?; open var roughnessTextureFormat: MTLPixelFormat { get { _roughnessTextureFormat ?? .invalid } set { _roughnessTextureFormat = newValue } }
+  private var _specularAlbedoTextureFormat: MTLPixelFormat?; open var specularAlbedoTextureFormat: MTLPixelFormat { get { _specularAlbedoTextureFormat ?? .invalid } set { _specularAlbedoTextureFormat = newValue } }
+  private var _specularHitDistanceTextureFormat: MTLPixelFormat?; open var specularHitDistanceTextureFormat: MTLPixelFormat { get { _specularHitDistanceTextureFormat ?? .invalid } set { _specularHitDistanceTextureFormat = newValue } }
+  private var _transparencyOverlayTextureFormat: MTLPixelFormat?; open var transparencyOverlayTextureFormat: MTLPixelFormat { get { _transparencyOverlayTextureFormat ?? .invalid } set { _transparencyOverlayTextureFormat = newValue } }
   open func makeTemporalDenoisedScaler(device: any MTLDevice) -> (any MTLFXTemporalDenoisedScaler)? { nil }
   public static func supportedInputContentMaxScale(device: any MTLDevice) -> Float { 0 }
   public static func supportedInputContentMinScale(device: any MTLDevice) -> Float { 0 }

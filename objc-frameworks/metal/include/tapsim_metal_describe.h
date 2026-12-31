@@ -5,7 +5,7 @@ template <class T> struct tm_kind { enum { type = __is_enum(T) ? 29 : 1 }; };  /
 #define TM_KIND(T, n) template <> struct tm_kind<T> { enum { type = n }; };
 #define TM_KINDS(T, n) TM_KIND(T, n) TM_KIND(T##2, n + 1) TM_KIND(T##3, n + 2) TM_KIND(T##4, n + 3) TM_KIND(packed_##T##2, n + 1) TM_KIND(packed_##T##3, n + 2) TM_KIND(packed_##T##4, n + 3)
 TM_KINDS(float, 3) TM_KINDS(int, 29) TM_KINDS(uint, 33) TM_KINDS(short, 37) TM_KINDS(ushort, 41) TM_KINDS(char, 45) TM_KINDS(uchar, 49)
-TM_KIND(bool, 53) TM_KIND(tm_half, 16) TM_KIND(tm_half2, 17) TM_KIND(tm_half3, 18) TM_KIND(tm_half4, 19) TM_KIND(tm_packed_half2, 17) TM_KIND(tm_packed_half3, 18) TM_KIND(tm_packed_half4, 19)
+TM_KIND(bool, 53) TM_KIND(tm_bool2, 54) TM_KIND(tm_bool3, 55) TM_KIND(tm_bool4, 56) TM_KIND(tm_packed_bool2, 54) TM_KIND(tm_packed_bool3, 55) TM_KIND(tm_packed_bool4, 56) TM_KIND(tm_half, 16) TM_KIND(tm_half2, 17) TM_KIND(tm_half3, 18) TM_KIND(tm_half4, 19) TM_KIND(tm_packed_half2, 17) TM_KIND(tm_packed_half3, 18) TM_KIND(tm_packed_half4, 19)
 TM_KIND(float2x2, 7) TM_KIND(float2x3, 8) TM_KIND(float2x4, 9) TM_KIND(float3x2, 10) TM_KIND(float3x3, 11) TM_KIND(float3x4, 12) TM_KIND(float4x2, 13) TM_KIND(float4x3, 14) TM_KIND(float4x4, 15)
 TM_KIND(tm_half2x2, 20) TM_KIND(tm_half3x3, 24) TM_KIND(tm_half3x4, 25) TM_KIND(tm_half4x3, 27) TM_KIND(tm_half4x4, 28)
 TM_KIND(long, 81) TM_KIND(unsigned long, 85) TM_KIND(metal::sampler, 59)

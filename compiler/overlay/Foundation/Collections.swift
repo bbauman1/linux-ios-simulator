@@ -72,3 +72,12 @@ extension _SetFromLiteral where Self: NSSet { public init(arrayLiteral elements:
 extension _SetFromLiteral where Self: NSOrderedSet { public init(arrayLiteral elements: Any...) { self = unsafeDowncast(anOrderedSet(elements), to: Self.self) } }
 private func aSet(_ elements: [Any]) -> NSMutableSet { NSMutableSet(array: elements) }
 private func anOrderedSet(_ elements: [Any]) -> NSMutableOrderedSet { NSMutableOrderedSet(array: elements) }
+
+// The bytes of an NSData, as in Apple's Foundation
+extension NSData: @retroactive DataProtocol {
+  @nonobjc public var startIndex: Int { 0 }
+  @nonobjc public var endIndex: Int { length }
+  @nonobjc public subscript(position: Int) -> UInt8 { bytes.load(fromByteOffset: position, as: UInt8.self) }
+  @nonobjc public subscript(range: Range<Int>) -> Slice<NSData> { Slice(base: self, bounds: range) }
+  @nonobjc public var regions: CollectionOfOne<Data> { CollectionOfOne(self as Data) }
+}
