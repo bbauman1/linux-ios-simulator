@@ -79,6 +79,8 @@ import Foundation
     private var records: [Int: Record] = [:]
     private var ghosts: [Int: [Ghost]] = [:]
     private var tree: RenderNode?
+    /// How many pages of navigation stacks are drawn. More than one means that a finger moves one.
+    private var pages = 0
     public init() {}
 
     /// Takes the next drawing. `animation` is the host's animation for the changes in it.
@@ -91,11 +93,13 @@ import Foundation
         guard let old = tree else {
             tree = new
             add(new, time)
+            pages = 1
             return
         }
         var ids = Set<Int>()
         var removals: [Int: [TransitionPart]] = [:], glassRemovals: [Int: [TransitionPart]] = [:]
-        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; if node.isDrawing { return }; node.children.forEach(collect); node.mask?.forEach(collect) }
+        pages = 0
+        func collect(_ node: RenderNode) { ids.insert(node.id); if node.barElement == .page, !node.children.isEmpty { pages += 1 }; if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; if node.isDrawing { return }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
         let twins = Twins(old: old, new: new, ids: ids, known: known)
@@ -222,7 +226,9 @@ import Foundation
     public func frame(at time: Double) -> RenderNode {
         guard let tree else { return RenderNode(id: 0, frame: .zero) }
         prune(time)
-        return isAnimating ? present(tree, time) : tree
+        var result = isAnimating ? present(tree, time) : tree
+        if pages > (isAnimating ? 0 : 1) { BarMotion.apply(to: &result) }
+        return result
     }
     /// Whether the drawing will still change by itself, as of the last call with a time.
     public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty || $0.symbolMoves || $0.isSpoke } }

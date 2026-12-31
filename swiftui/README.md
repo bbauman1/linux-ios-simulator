@@ -148,7 +148,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
-  each step can start a frame late. Still missing: bar titles that move separately from their screen. Pushes, sheets, covers,
+  each step can start a frame late. On iOS 18 the parts of a bar
+  move on their own while a page comes or goes; on iOS 27 the whole bar still moves with its page. Pushes, sheets, covers,
   alerts, choices, menus and the keyboard are timed after recordings of iOS.
 - Symbols without a label have the names that Apple's simulator gives them only where that was measured (`Host/SpokenSymbols.swift`). Others go by their symbol name.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.

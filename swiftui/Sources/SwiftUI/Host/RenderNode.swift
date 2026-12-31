@@ -157,6 +157,7 @@ struct DrawingStep {
         var cameFrom: CGPoint?
         var morph: ShapeMorph?
         var spoke: Int?
+        var barElement: BarElement?
     }
     private final class Shared {
         var values: Rare
@@ -336,6 +337,11 @@ struct DrawingStep {
     var cameFrom: CGPoint? {
         get { rare.cameFrom }
         set { if newValue == nil && rare.cameFrom == nil { return }; rare.cameFrom = newValue }
+    }
+    /// What it is in a navigation bar whose parts move on their own.
+    var barElement: BarElement? {
+        get { rare.barElement }
+        set { if newValue == nil && rare.barElement == nil { return }; rare.barElement = newValue }
     }
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph? {

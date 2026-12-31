@@ -682,4 +682,39 @@ import Testing
         #expect(abs(way - 402) < 1)
         for (t, x) in zip(times, places) where t > 0 && t < 1 { #expect(abs((x - end) / way - (1 + w * t) * exp(-w * t)) < 0.01, "\(t): \(places)") }
     }
+    /// Buttons fade in place, the title comes part of the way, and the large title turns into the back button's label. Fitted to a recording.
+    @Test func barsStayWhilePagesMove() {
+        struct Page: View { let model: Model
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }.navigationTitle("Contacts").toolbar { Button("Hide") {} }
+                        .navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here").navigationTitle("Ada").navigationBarTitleDisplayMode(.inline) }
+                }
+            }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: 18))
+        /// Middle, height and strength of each drawing of a text.
+        func find(_ string: String, _ time: Double) -> [(x: CGFloat, y: CGFloat, strength: Double, scale: CGFloat)] {
+            var found: [(x: CGFloat, y: CGFloat, strength: Double, scale: CGFloat)] = []
+            func walk(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ scale: CGFloat) {
+                let origin = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY), opacity = opacity * node.opacity
+                var scale = scale
+                for case .scale(let x, _, _) in node.transforms { scale *= x }
+                if case .text(let text) = node.content, text.string == string { found.append((origin.x + node.frame.width / 2, origin.y + node.frame.height / 2, opacity, scale)) }
+                node.children.forEach { walk($0, origin, opacity, scale) }
+            }
+            walk(player.animator.frame(at: time), .zero, 1, 1)
+            return found
+        }
+        let hide = find("Hide", 0)[0], large = find("Contacts", 0)[0]
+        model.isOn = true
+        player.commit(at: 1)
+        let way = (1 + 18 * 0.1) * exp(-1.8), titles = find("Contacts", 1.1), title = find("Ada", 1.1)[0], fading = find("Hide", 1.1)[0]
+        #expect(abs(fading.x - hide.x) < 0.1 && abs(fading.strength - way) < 0.01)
+        #expect(titles.count == 2 && abs(titles[0].strength + titles[1].strength - 1) < 0.01 && titles[0].scale < 1 && titles[1].scale > 1, "\(titles)")
+        let end = find("Contacts", 4)[0], ada = find("Ada", 4)[0]
+        #expect(end.y < large.y - 30 && end.strength == 1 && end.scale == 1)
+        #expect(abs(titles[0].y - (large.y * way + end.y * (1 - way))) < 1, "\(titles) \(large) \(end)")
+        #expect(abs(title.x - ada.x - 402 * 0.65 * way) < 1)
+    }
 }

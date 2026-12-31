@@ -383,6 +383,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
         .environment(\.previousBar, previous.map(store.bar(for:)))
+        .barElement(.page)
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.
     private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer && !(isWide && sizeClass == .regular) }
@@ -766,26 +767,26 @@ struct NavigationBar: View {
                     if !isRoot, !bar.hidesBack {
                         Button(action: back) {
                             HStack(spacing: 5) {
-                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
-                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
+                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true).barElement(.chevron)
+                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }.barElement(.backTitle)
                             }
                             .contentShape(Rectangle().inset(by: -10))  // also between the two and around them
                         }
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    if !items(.leading).isEmpty { BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content }) }
+                    if !items(.leading).isEmpty { BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content }).barElement(.item) }
                     if isEditor { titleView(isTitle: true).environment(\.labelStyle, AnyLabelStyle()) }
                 }
                 .modifier(BarButtonLook())
                 HStack(spacing: 16) {
-                    BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) })
+                    BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).barElement(.item)
                     if hasInlineSearch, let content = bar.search {
                         SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 238).environment(\.isInBar, false).imageScale(.medium).padding(.trailing, 1)
                     }
                 }
                 .modifier(BarButtonLook())
-                ZStack { titleView }
+                ZStack { titleView }.barElement(.title)
             }
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
@@ -800,7 +801,7 @@ struct NavigationBar: View {
                 let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
                 VStack(alignment: .leading, spacing: -2 - 1 / 3) {
                     if usesGlass, let own = items(.largeTitle).first { own.element.content } else {
-                        title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                        title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader).barElement(.largeTitle)
                     }
                     if hasSubtitle {
                         Group { if let own { own.element.content.imageScale(.large).frame(maxWidth: .infinity) } else { bar.subtitle.font(.caption2.weight(.medium)).foregroundStyle(Color.secondary).lineLimit(1) } }
@@ -815,9 +816,11 @@ struct NavigationBar: View {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
+        .barElement(usesGlass ? nil : .bar)
     }
 }
 
