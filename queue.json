@@ -159,7 +159,9 @@
    "title": "A window without a scene isn't hidden, only off the screen",
    "body": "Follows the measurement on iOS 18.0 and 27.2: a window whose `windowScene` becomes nil leaves the screen and the window before it is key again, but `isHidden` stays false and no notification says that it was hidden. With a scene again, it is back.\n\nTested in `uikit/tests/main.m` (`uikit_tests <folder> iphone16`), which now gives its window a scene.",
    "since": 1798681011.8448777,
-   "hurry": false
+   "hurry": false,
+   "ok": "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c",
+   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
   },
   {
    "pr": 1000129,
@@ -192,23 +194,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798681903.7597768,
-  "beat": 1798681903.759777
+  "since": 1798681908.371526,
+  "beat": 1798681908.371526
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a4d5904e",
-   "kind": "check",
-   "prs": [
-    1000128
-   ],
-   "shas": [
-    "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c"
-   ],
-   "since": 1798681036.751345,
-   "beat": 1798681803.4074628
-  },
   {
    "by": "91aa6ca7",
    "kind": "train",
