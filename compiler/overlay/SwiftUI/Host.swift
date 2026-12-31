@@ -41,10 +41,12 @@ private func add(_ name: String, _ types: String, to view: UIView, _ block: Any)
   add("simAccessibilityRole", "@@:", to: v, role)
 }
 /// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.
-protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
+protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get }; var _wantsKeyboard: Bool { get } }
 @MainActor func _simUseTypedText(_ v: any _SIMTypedText) {
   let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
   add("simBeforeCaret", "@@:", to: v, text)
+  let wants: @convention(block) (AnyObject) -> Bool = { o in MainActor.assumeIsolated { (o as? any _SIMTypedText)?._wantsKeyboard ?? true } }
+  add("simWantsKeyboard", "C@:", to: v, wants)
 }
 /// A view whose height depends on its width, as that of a label does. Auto Layout tells it the width that it found.
 protocol _SIMFitsWidth: UIView {

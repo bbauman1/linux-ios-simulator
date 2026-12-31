@@ -67,8 +67,10 @@ jobs:
       - run: curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz
         if: steps.new.outputs.yes
       - name: Try it on a clean Ubuntu, with test apps and open source apps
+        id: trial
         if: steps.new.outputs.yes
         run: |
+          set -o pipefail; exec > >(tee trial.log) 2>&1
           node=$(dirname "$(dirname "$(which node)")")
           docker run -d --name clean -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst -e OUTSIDE_APPS=/tmp/apps ubuntu:24.04 sleep infinity
           clean() { docker exec clean bash -ec "export PATH=/node/bin:\$PATH; $1"; }
@@ -76,6 +78,11 @@ jobs:
           clean '/repo/scripts/try-update.sh'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
+      - name: Say what did not work
+        if: failure() && steps.trial.outcome == 'failure'
+        run: |
+          { grep -E '^Broken:|no longer does|error: ' trial.log | sort -u | head -n 12; tail -n 25 trial.log; } | cut -c1-250 | tail -c 3500 > end.txt
+          echo "::warning::Not published, because it failed on a clean Ubuntu:%0A$(sed 's/%/%25/g' end.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
       # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.
       - name: Compile everything for apps with Objective-C
         id: objc

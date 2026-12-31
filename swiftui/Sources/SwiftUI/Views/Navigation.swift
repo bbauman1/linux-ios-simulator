@@ -979,6 +979,8 @@ struct Presentation: Identifiable {
     enum Kind { case sheet, popover, cover, alert, dialog, floating }
     let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
     let dismiss: @MainActor () -> Void
+    /// Menus and bubbles stay beside what opened them.
+    var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
 }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
@@ -1004,6 +1006,8 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.isWideWindow) private var isWide
+    /// What a sheet below its full height presents goes over the whole window, so the root around the sheet shows it.
+    @Environment(\.isInPartialSheet) private var isInPartialSheet
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
@@ -1025,12 +1029,6 @@ struct PresentationRoot<Content: View>: View {
                     $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
                 .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { new in
-                    let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
-                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
-                    else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
-                    presented = new
-                }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
@@ -1050,6 +1048,14 @@ struct PresentationRoot<Content: View>: View {
             if isWindow, let editing { ShareHost(shared: editing.shared) }
             if isWindow { KeyboardHost() }
         }
+        .observePreference(PresentationKey.self) { [isInPartialSheet] all in
+            let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
+            let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
+            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
+            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+            presented = new
+        }
+        .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
@@ -1165,9 +1171,9 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
-                    let float = $0.sheetFloat, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
+                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
                     $0 = environment
-                    $0.sheetFloat = float
+                    ($0.sheetFloat, $0.isInPartialSheet) = (float, isPartial)
                     // A card or bubble is narrow, whatever it was opened from.
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
                     ($0.cardRadius, $0.cardFoot) = (radius, foot)

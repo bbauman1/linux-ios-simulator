@@ -163,7 +163,7 @@ struct SheetView: View {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
             Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).environment(\.isInPartialSheet, !isFull).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
                     // A tap goes on to the next height, and from the last one to the first.
@@ -233,9 +233,11 @@ struct SheetShape: Shape {
         UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, topTrailingRadius: radius).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + extra))
     }
 }
+private struct PartialSheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SheetFloatKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
 extension EnvironmentValues {
     /// 1 on a sheet of glass, where the system background gives way to it.
+    var isInPartialSheet: Bool { get { self[PartialSheetKey.self] } set { self[PartialSheetKey.self] = newValue } }
     var sheetFloat: CGFloat { get { self[SheetFloatKey.self] } set { self[SheetFloatKey.self] = newValue } }
 }
 

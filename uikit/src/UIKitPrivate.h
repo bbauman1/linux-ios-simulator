@@ -555,6 +555,10 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @interface UIWindow ()
 - (void)endEditingForPresentation;
 @end
+@interface UITab ()
+/// Its button in the bar, for popovers.
+- (UIView *)simButton;
+@end
 @interface UITextField ()
 @property(nonatomic) BOOL simInAlert;
 @end
