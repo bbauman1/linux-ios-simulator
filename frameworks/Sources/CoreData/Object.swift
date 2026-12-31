@@ -77,7 +77,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   public required convenience init(context: NSManagedObjectContext) { self.init(entity: type(of: self).entity(for: context), insertInto: context) }
   public convenience override init() { self.init(entity: type(of: self).entity(), insertInto: nil) }
-  open class func description() -> String { NSStringFromClass(self) }
+  /*override*/ open class func description() -> String { NSStringFromClass(self) }
   private class func entity(for context: NSManagedObjectContext) -> NSEntityDescription {
     guard let entity = context.persistentStoreCoordinator?.managedObjectModel.find(self) ?? NSManagedObjectModel.anyEntity(self) else { fatalError("An NSManagedObject of class '\(self)' must have a valid NSEntityDescription.") }
     return entity
