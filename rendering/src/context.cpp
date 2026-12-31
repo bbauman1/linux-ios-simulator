@@ -1023,6 +1023,7 @@ private:
     void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += kMany; }
+    void onDrawTextBlob(const SkTextBlob *, SkScalar, SkScalar, const SkPaint &) override { count_ += kMany; }
     void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += kMany; }
     void onDrawPicture(const SkPicture *, const SkMatrix *, const SkPaint *) override { count_ += kMany; }
     void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += kMany; }

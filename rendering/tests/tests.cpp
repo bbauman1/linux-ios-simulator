@@ -3334,6 +3334,31 @@ static void soft_edges() {
     });
     CHECK(is(far.at(200, 100), 128, 128, 255)); CHECK(is(far.at(200, 300), 191, 191, 255, 255, 4)); CHECK(is(far.at(200, 500), 255, 255, 255));
 }
+// A faint layer with one shape and one text: both fade.
+static void faint_text() {
+    for (const bool with_line : {false, true}) {
+        SrFont *f = sr_font_create("system", 80, 700, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f; a.color = {0, 0, 0, 1};
+        SrText *t = sr_text_create();
+        sr_text_append(t, "II", 2, &a);
+        SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(120, 120, 1);
+        sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {120, 120}});
+        sr_context_set_alpha(c, .25);
+        sr_context_begin_layer(c);
+        if (with_line) sr_context_set_fill_color(c, {.2, .2, .2, .12}), sr_context_fill_rect(c, {{110, 0}, {2, 120}});
+        sr_context_draw_text(c, l, {5, 5});
+        sr_context_end_layer(c);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        int darkest = 255;
+        for (int y = 0; y < 120; y++) for (int x = 0; x < 105; x++) darkest = std::min<int>(darkest, p.at(x, y)[0]);
+        NEAR(darkest, 191, 2);
+        sr_release(i), sr_release(c), sr_release(l), sr_release(t), sr_release(f);
+    }
+}
 static void outlined_text() {
     auto shot = [](double width, SrSize *size) {
         SrFont *f = sr_font_create("system", 80, 700, false);
@@ -5056,6 +5081,7 @@ int main() {
     faded_blur();
     shadow_around_solid();
     soft_edges();
+    faint_text();
     outlined_text();
     long_texts();
     far_corners();
