@@ -104,3 +104,15 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
+
+// Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter at first.
+@implementation NSLengthFormatter (AppleNames)
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self stringFromMeters:[value doubleValue]] : nil; }
+@end
+@implementation NSEnergyFormatter (AppleNames)
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self stringFromJoules:[value doubleValue]] : nil; }
+@end
+@implementation NSMassFormatter (AppleNames)
++ (void)load { class_setSuperclass(self, [NSFormatter class]); }
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self stringFromKilograms:[value doubleValue]] : nil; }
+@end
