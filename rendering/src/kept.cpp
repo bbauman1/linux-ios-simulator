@@ -32,7 +32,8 @@ SkSerialProcs by_id() {
 
 class Fingerprint final : public SkNWayCanvas {
 public:
-    Fingerprint(SkPoint from, const SkIRect *seen) : SkNWayCanvas(1, 1), from_(from), partly_(seen) {
+    // `scale`: a number for any scale, if this is the one now. 0: only for this one.
+    Fingerprint(SkPoint from, const SkIRect *seen, float scale = 0) : SkNWayCanvas(1, 1), from_(from), partly_(seen), scale_(scale) {
         this->resetCanvas(seen ? *seen : SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000));
         if (seen) add(*seen);
     }
@@ -65,6 +66,13 @@ private:
         if (strip_) { add(op, m); return; }
         const SkMatrix flat = m.asM33();
         if (flat.hasPerspective()) { known = false; return; }
+        if (scale_ > 0) {
+            const auto part = [&](float v) { return (int)std::lround(std::clamp(v / scale_, -1e5f, 1e5f) * 4096); };
+            const int turn[4] = {part(flat.getScaleX()), part(flat.getSkewX()), part(flat.getSkewY()), part(flat.getScaleY())};
+            const int at[2] = {near((flat.getTranslateX() - from_.x()) / scale_), near((flat.getTranslateY() - from_.y()) / scale_)};
+            add(op, turn, at);
+            return;
+        }
         const float turn[4] = {flat.getScaleX(), flat.getSkewX(), flat.getSkewY(), flat.getScaleY()};
         const int at[2] = {near(flat.getTranslateX() - from_.x()), near(flat.getTranslateY() - from_.y())};
         add(op, turn, at);
@@ -304,6 +312,7 @@ private:
     }
     void unknown() { Each e(this); known = false; }
     void drawable(SkDrawable *d, const char *name) {
+        if (scale_ > 0) { known = false; return; }  // made for this scale
         if (name && !std::strcmp(name, "SrLive")) {
             // Its place is in its bounds, since some have a matrix and some don't. Where the clip cuts it, only roughly.
             auto *live = static_cast<LiveDrawable *>(d);
@@ -351,6 +360,7 @@ private:
     void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { unknown(); }
     SkPoint from_;
     const bool partly_;
+    const float scale_ = 0;
     std::vector<Group> groups_;
     // Only for strips
     const SkISize size_ = {0, 0};
@@ -367,6 +377,12 @@ std::list<KeptLayer> &layers() { static thread_local auto &l = *new std::list<Ke
 
 std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen) {
     Fingerprint f(from, seen);
+    draw(&f);
+    if (!f.known) return {};
+    return f.sum;
+}
+std::optional<uint64_t> fingerprint_at_any_scale(const std::function<void(SkCanvas *)> &draw, SkPoint from, float scale) {
+    Fingerprint f(from, nullptr, scale);
     draw(&f);
     if (!f.known) return {};
     return f.sum;

@@ -1218,6 +1218,57 @@ private:
         draw_clipped(c, shaded.get(), where, &paint);
         g_reading = before;
     }
+    // A card with a shadow that grows or shrinks a little in every frame, as at the edge of a list: its finished picture is drawn at
+    // these sizes, as a graphics chip would. It is drawn anew once it rests. False if there is no such picture.
+    bool scaled(SkDrawable *content, const SkMatrix &flat, const SkIRect &area) {
+        const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
+        const float scale = flat.getScaleX();
+        const SkPaint &paint = outer_.paint;
+        if (g_exact_pictures || !flat.isScaleTranslate() || !(scale > 0) || std::fabs(flat.getScaleY() - scale) > 1e-5f * scale || (int64_t)area.width() * area.height() < 40000) return false;
+        if (!paint.isSrcOver() || paint.getColorFilter() || outer_.flags || layers_) return false;
+        SkIRect all = contents_.all->roundOut();
+        if (outer_.bounds && !all.intersect(flat.mapRect(*outer_.bounds).roundOut())) return false;
+        if (all.isEmpty() || (int64_t)all.width() * all.height() > (int64_t)surface_->width() * surface_->height()) return false;
+        const auto what = fingerprint_at_any_scale([&](SkCanvas *c) { content->draw(c); }, from, scale);
+        if (!what) return false;
+        uint64_t key = live_key({2}, *what);
+        for (float n : soft_numbers(paint.getImageFilter())) key = live_key({n}, key);
+        KeptLayer &k = kept_layer(key);
+        const uint64_t now = frames_begun();
+        const bool again = k.frame && k.frame + 3 >= now, changes = again && k.last_scale != scale;
+        k.last = from, k.last_scale = scale, k.frame = now;
+        if (!changes) return false;
+        const float by = k.image ? scale / k.scale : 0;
+        if (by < 0.8f || by > 1.06f) {
+            TRACE(trace, "picture for several scales, %d x %d", all.width(), all.height());
+            const SkIRect whole = paint.getImageFilter()->filterBounds(all, flat, SkImageFilter::kForward_MapDirection, nullptr).makeOutset(1, 1);
+            auto draw = [&](const SkIRect &r, auto work) {
+                auto [own, old] = uncleared_surface(r.size());
+                if (!own) return sk_sp<SkImage>();
+                FrameCanvas inside(own, false, true, old);
+                inside.translate(-(float)r.left(), -(float)r.top());
+                work(&inside);
+                inside.flush();
+                return inside.surface()->makeImageSnapshot();
+            };
+            const auto image = draw(all, [&](SkCanvas *c) { content->draw(c); });
+            const auto done = image ? soft_prepared(paint.getImageFilter(), flat, image, all.topLeft(), whole) : nullptr;
+            const auto finished = done ? draw(whole, [&](SkCanvas *c) { draw_done(c, done, {0, 0}, SkIRect::MakeEmpty(), nullptr, SkPaint()); }) : nullptr;
+            if (!finished) return false;
+            k.image = finished, k.area = whole, k.from = from, k.scale = scale;
+        }
+        g_moved_pictures++;
+        const float size = scale / k.scale;
+        SkCanvas *main = recorder_.getRecordingCanvas();
+        SkPaint with;
+        with.setAlphaf(paint.getAlphaf());
+        main->save();
+        main->setMatrix(SkM44());
+        main->drawImageRect(k.image, SkRect::MakeXYWH(from.x() + ((float)k.area.left() - k.from.x()) * size, from.y() + ((float)k.area.top() - k.from.y()) * size,
+                                                     (float)k.area.width() * size, (float)k.area.height() * size), SkSamplingOptions(SkFilterMode::kLinear), &with);
+        main->restore();
+        return true;
+    }
     std::array<float, 11> soft_key(const SkMatrix &m) const {
         std::array<float, 11> key = {m.getScaleX(), m.getScaleY()};
         const auto numbers = soft_numbers(outer_.paint.getImageFilter());
@@ -1272,6 +1323,7 @@ private:
                     }
                 }
             }
+            if (soft && !(kept && kept->image) && scaled(content.get(), flat, area)) return;
             // Something small whose blur changes from frame to frame, such as a digit that rolls away, is worked out beside the others.
             const bool small = !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height();
             if (kept && soft && small && !alone_) if (const auto now = soft_key(flat); kept->made != now || kept->made_in == frames_begun()) kept->made = now, kept->made_in = kept->frame = frames_begun(), kept->last = from, kept->soft = nullptr, kept = nullptr;

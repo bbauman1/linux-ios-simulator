@@ -1104,6 +1104,7 @@ struct SrContext : SrObject {
         bool aa = true;
         SrSize shadow_offset{};
         double shadow_blur = 0;
+        bool shadow_turns = false;  // with the matrix
         SkColor4f shadow = SkColors::kTransparent;
     };
     std::unique_ptr<SkPictureRecorder> recorder;
@@ -1119,6 +1120,7 @@ struct SrContext : SrObject {
     sk_sp<SkImageFilter> shadow() {
         State &st = s();
         if (st.shadow.fA <= 0) return nullptr;
+        if (st.shadow_turns) return soft_shadow({(float)st.shadow_offset.width, (float)st.shadow_offset.height}, (float)st.shadow_blur / 2, st.shadow, turns());
         // Core Graphics keeps shadows in base space, whatever the transform.
         SkMatrix m = canvas->getLocalToDeviceAs3x3();
         m.postScale((float)(1 / scale), (float)(1 / scale));
@@ -1544,6 +1546,12 @@ void sr_context_set_shadow(SrContext *c, SrSize off, double blur, SrColor color)
     c->s().shadow_offset = off;
     c->s().shadow_blur = std::max(0.0, blur);
     c->s().shadow = sk(color);
+    c->s().shadow_turns = false;
+}
+void sr_context_set_view_shadow(SrContext *c, SrSize off, double blur, SrColor color) {
+    if (!c) return;
+    sr_context_set_shadow(c, off, blur, color);
+    c->s().shadow_turns = true;
 }
 
 void sr_context_fill_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->drawRect(sk(r), c->paint()); }

@@ -193,7 +193,7 @@ final class KeptGlass {
             layers += 1
         }
         for shadow in spread.shadows.reversed() {
-            sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+            sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             sr_context_begin_layer(context)
             layers += 1
         }
@@ -206,7 +206,7 @@ final class KeptGlass {
         outside.addPath(path)
         sr_context_save(context)
         withPath(outside) { sr_context_clip_path(context, $0, true) }
-        sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
         sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
@@ -245,7 +245,7 @@ final class KeptGlass {
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
             if let shadow = node.shadow {
-                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+                sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             }
             sr_context_begin_layer(context)
             layers += 1
