@@ -76,10 +76,12 @@ nonisolated final class Hearing: MKPolylineRenderer {
     let square = MKPolygon(coordinates: [.init(latitude: 41, longitude: 12), .init(latitude: 41, longitude: 13), .init(latitude: 42, longitude: 13), .init(latitude: 42, longitude: 12)])
     map.addOverlay(square, level: .aboveRoads); map.layoutIfNeeded(); check(map.renderer(for: square) is MKPolygonRenderer, "a renderer"); same(map.overlays(in: .aboveRoads).count, 1, "its level"); map.removeOverlay(square); same(map.overlays.count, 0, "removed")
     let line = MKGeodesicPolyline(coordinates: [.init(latitude: 40.6, longitude: -73.8), .init(latitude: 51.5, longitude: -0.5)], count: 2); check(MKMapPoint(x: line.boundingMapRect.midX, y: line.boundingMapRect.minY).coordinate.latitude > 52.5, "a flight goes north")
-    // What a renderer of an app's own hears, as measured: the nearest power of two, and the screen's scale once it is on a map
+    // What a renderer of an app's own hears, as measured: the next power of two, and the screen's scale once it is on a map
     let hearing = Hearing(polyline: MKPolyline(coordinates: [.init(latitude: 41, longitude: 12), .init(latitude: 42, longitude: 13)], count: 2)); same(hearing.contentScaleFactor, 1, "not on a map yet"); watcher.own = hearing
     map.addOverlay(hearing.polyline); map.layoutIfNeeded(); _ = UIGraphicsImageRenderer(size: map.bounds.size).image { map.layer.render(in: $0.cgContext) }; let exact = log2(map.bounds.width / map.visibleMapRect.width)
-    same(hearing.contentScaleFactor, map.traitCollection.displayScale, "on a map"); same(hearing.zoom.map { log2($0) }, exact.rounded(), "a power of two"); same(MKRoadWidthAtZoomScale(1.0 / 32), 288, "a road"); map.removeOverlay(hearing.polyline); watcher.own = nil
+    same(hearing.contentScaleFactor, map.traitCollection.displayScale, "on a map"); same(hearing.zoom.map { log2($0) }, exact.rounded(.up), "a power of two"); same(MKRoadWidthAtZoomScale(1.0 / 32), 288, "a road"); hearing.lineWidth = 10; hearing.strokeColor = .red
+    let bits = CGContext(data: nil, width: 9, height: 9, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    hearing.applyStrokeProperties(to: bits, atZoomScale: 2); bits.move(to: CGPoint(x: 0, y: 4.5)); bits.addLine(to: CGPoint(x: 9, y: 4.5)); bits.replacePathWithStrokedPath(); same(bits.boundingBoxOfPath.height, 5 * hearing.contentScaleFactor, "three times as thick on a screen of 3x"); map.removeOverlay(hearing.polyline); watcher.own = nil
     // What Apple's simulator reports for a map of this size
     let plaza = CLLocationCoordinate2D(latitude: 37.788, longitude: -122.4075), sized = MKMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 600)); window.addSubview(sized)
     func like(_ what: String, _ latitude: Double, _ longitude: Double, _ distance: Double, _ width: Double, _ height: Double, line: Int = #line) {

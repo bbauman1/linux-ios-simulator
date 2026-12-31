@@ -206,8 +206,8 @@ open class MKOverlayRenderer: NSObject {
   /// Whether the app may have changed how this draws.
   var isOwn: Bool { String(reflecting: type(of: self)).hasPrefix("MapKit.") }
   func paint(_ context: CGContext, _ projection: Projection) {
-    // Apps hear the nearest power of two, as measured. Apple draws tiles of that scale and then fits them to the map, so widths come out a little off.
-    let zoom = 1 / projection.scale, told = exp2(log2(zoom).rounded()), shown = projection.bounds
+    // Apps hear the next power of two, as measured. Apple draws tiles of that scale and then fits them to the map, so widths come out a little off.
+    let zoom = 1 / projection.scale, told = exp2((log2(zoom) - 1e-9).rounded(.up)), shown = projection.bounds
     guard canDraw(shown, zoomScale: told) else { return }
     let zero = projection.point(origin)
     context.saveGState()
@@ -236,7 +236,8 @@ open class MKOverlayPathRenderer: MKOverlayRenderer {
     made = path(Projection(center: .init(x: bounds.minX, y: bounds.minY), scale: 1, size: .zero))
   }
   open func invalidatePath() { made = nil; setNeedsDisplay() }
-  open func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { stroke(context, 1 / zoomScale) }
+  /// With the screen's scale, as measured: a subclass that calls super.draw gets lines three times as thick as a plain renderer's on a 3x screen.
+  open func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { stroke(context, contentScaleFactor / zoomScale) }
   open func applyFillProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { if let fillColor { context.setFillColor(fillColor.cgColor) } }
   open func strokePath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.strokePath() }
   open func fillPath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.fillPath(using: .evenOdd) }
