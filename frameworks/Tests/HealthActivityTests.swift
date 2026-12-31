@@ -43,6 +43,12 @@ func near(_ a: Double?, _ b: Double, _ what: String, line: Int = #line) { check(
 
     let plan = HKWorkoutConfiguration(); plan.activityType = .running; let builder = HKWorkoutBuilder(healthStore: store, configuration: plan, device: nil)
     try await builder.beginCollection(at: at(1, 7)); try await builder.endCollection(at: at(1, 8)); let run = try await builder.finishWorkout()!
+    let session = try HKWorkoutSession(healthStore: store, configuration: plan), live = session.associatedWorkoutBuilder(), start = Date(timeIntervalSinceNow: -60)
+    check(live === session.associatedWorkoutBuilder() && live.workoutSession === session, "one builder")
+    session.prepare(); session.startActivity(with: start); try await live.beginCollection(at: start); same(session.state, .running, "running"); near(live.elapsedTime(at: start + 40), 40, "elapsed")
+    session.pause(); let pausedAt = live.elapsedTime(at: Date() + 100); check(pausedAt < 70, "stands still"); session.resume(); session.stopActivity(with: Date()); session.end(); same(session.state, .ended, "ended")
+    try await live.endCollection(at: Date()); same(try await live.finishWorkout()?.workoutActivityType, .running, "workout of a session")
+
     let route = HKWorkoutRouteBuilder(healthStore: store, device: nil)
     try await route.insertRouteData((0..<250).map { CLLocation(coordinate: .init(latitude: 40 + Double($0) / 1e4, longitude: -73), altitude: 11 + Double($0), horizontalAccuracy: 5, verticalAccuracy: 5, course: 0, speed: 3, timestamp: at(1, 7) + Double($0)) })
     let made = try await route.finishRoute(with: run, metadata: nil); same(made.count, 250, "places"); same(made.endDate, at(1, 7) + 249, "until the last")

@@ -648,8 +648,17 @@ final class Rewriter: SyntaxVisitor {
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
     }
+    /// A stored property for a timer or another source of Dispatch. Apple's are Sendable, so also a `deinit` may cancel one; those of Swift for Linux are not.
+    private func isDispatchSource(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
+        guard let type = b.typeAnnotation?.type.trimmedDescription, type.contains("DispatchSource"), !type.contains("["), !type.contains("->"), b.accessorBlock == nil, n.bindings.count == 1,
+              n.attributes.isEmpty, n.parent?.is(MemberBlockItemSyntax.self) == true,
+              !n.modifiers.contains(where: { ["nonisolated", "lazy", "weak", "override"].contains($0.name.text) }) else { return false }
+        let owner = n.parent?.parent?.parent?.parent
+        return owner?.as(ClassDeclSyntax.self)?.attributes.isEmpty ?? owner?.as(ActorDeclSyntax.self)?.attributes.isEmpty ?? false
+    }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
         // `let window = delegate?.window`, which the code after it takes as optional twice
         if let value = b.initializer?.value, isDelegatesWindow(value), ["??", "!!", "?!"].contains(where: { n.root.description.contains(id.text + $0) }) {
             let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))

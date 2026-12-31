@@ -806,6 +806,7 @@ ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 @implementation UIViewReservedRegion
 @end
 @implementation UIView (UIReservedRegions)
+- (CGRect)simPlaceIn:(UIView *)v { return self.window ? [self convertRect:self.bounds toView:v] : CGRectNull; }
 - (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
 @end
 

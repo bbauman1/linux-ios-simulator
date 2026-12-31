@@ -257,3 +257,8 @@ extension UISheetPresentationController {
         set { _cornerRadius = newValue ?? UISheetPresentationControllerAutomaticDimension }
     }
 }
+
+extension UIPopoverPresentationControllerSourceItem {
+    /// Where the view, bar button or tab is in another view. Nil if it isn't on the screen.
+    @MainActor public func frame(in view: UIView) -> CGRect? { _place?(in: view).flatMap { $0.isNull ? nil : $0 } }
+}

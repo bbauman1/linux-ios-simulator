@@ -214,6 +214,7 @@ extension AXFeatureOverrideSessionError { public enum Code: Int, Sendable {
   case undefined
 } }
 public let AXFeatureOverrideSessionErrorDomain: String = "AXFeatureOverrideSessionErrorDomain"
+extension NSNotification.Name { public static let AXAnimatedImagesEnabledDidChange = NSNotification.Name("AXAnimatedImagesEnabledDidChangeNotification") }
 public func AXAnimatedImagesEnabled() -> Bool { false }
 public func AXPrefersHeadAnchorAlternative() -> Bool { false }
 public func AXPrefersHorizontalTextLayout() -> Bool { false }

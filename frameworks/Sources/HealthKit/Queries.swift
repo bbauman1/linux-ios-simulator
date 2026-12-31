@@ -299,6 +299,7 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
   open func addMetadata(_ new: [String: Any]) async throws { try active(); metadata.merge(new) { $1 } }
   open func endCollection(at end: Date) async throws { try active(); endDate = end }
   open func discardWorkout() { done = true; samples = [] }
+  open func elapsedTime(at date: Date) -> TimeInterval { startDate.map { max(0, (endDate ?? date).timeIntervalSince($0)) } ?? 0 }
   open func statistics(for type: HKQuantityType) -> HKStatistics? {
     let own = samples.filter { $0.sampleType == type }.compactMap { $0 as? HKQuantitySample }
     guard !own.isEmpty else { return nil }

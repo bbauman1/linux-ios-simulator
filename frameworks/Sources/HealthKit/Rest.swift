@@ -795,7 +795,6 @@ open class HKWorkoutActivity: NSObject, @unchecked Sendable {
   open func zoneGroup(for a: HKQuantityType) -> HKWorkoutZoneGroup? { _idle(); return nil }
 }
 extension HKWorkoutBuilder {
-  public func elapsedTime(at: Date) -> TimeInterval { _idle(); return 0 }
   public func seriesBuilder(for a: HKSeriesType) -> HKSeriesBuilder? { _idle(); return nil }
   public func addMetadata(_ a: [String : Any], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func addWorkoutEvents(_ a: [HKWorkoutEvent], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
@@ -816,26 +815,42 @@ public enum HKWorkoutSessionType: Int, Sendable {
   case mirrored = 1
   case primary = 0
 }
+/// Keeps the time of a workout. There is no watch here, so nothing measures anything by itself.
 open class HKWorkoutSession: NSObject, @unchecked Sendable {
   open weak var delegate: (any HKWorkoutSessionDelegate)? = nil
-  private var _workoutConfiguration: HKWorkoutConfiguration?; open var workoutConfiguration: HKWorkoutConfiguration { get { if let it = _workoutConfiguration { return it }; let it: HKWorkoutConfiguration = HKWorkoutConfiguration(); _workoutConfiguration = it; return it } set { _workoutConfiguration = newValue } }
-  open var endDate: Date? = nil
-  open var startDate: Date? = nil
-  open var state: HKWorkoutSessionState = .notStarted
-  open var type: HKWorkoutSessionType = .mirrored
-  open var activityType: HKWorkoutActivityType = .archery
-  open var locationType: HKWorkoutSessionLocationType = .unknown
+  open private(set) var workoutConfiguration = HKWorkoutConfiguration()
+  open private(set) var startDate: Date?, endDate: Date?, state: HKWorkoutSessionState = .notStarted
+  open private(set) var type: HKWorkoutSessionType = .primary
+  open var activityType: HKWorkoutActivityType { workoutConfiguration.activityType }
+  open var locationType: HKWorkoutSessionLocationType { workoutConfiguration.locationType }
   private var _currentActivity: HKWorkoutActivity?; open var currentActivity: HKWorkoutActivity { get { if let it = _currentActivity { return it }; let it: HKWorkoutActivity = HKWorkoutActivity(); _currentActivity = it; return it } set { _currentActivity = newValue } }
-  public convenience init(healthStore: HKHealthStore, configuration: HKWorkoutConfiguration) throws { self.init() }
-  public convenience init(activityType: HKWorkoutActivityType, locationType: HKWorkoutSessionLocationType) { self.init(); self.activityType = activityType; self.locationType = locationType }
-  public convenience init(configuration: HKWorkoutConfiguration) throws { self.init() }
-  open func associatedWorkoutBuilder() -> HKLiveWorkoutBuilder { _idle(); return HKLiveWorkoutBuilder() }
-  open func prepare() { _idle() }
-  open func startActivity(with: Date? = nil) { _idle() }
-  open func pause() { _idle() }
-  open func resume() { _idle() }
-  open func stopActivity(with: Date? = nil) { _idle() }
-  open func end() { _idle() }
+  private var store = HKHealthStore(), builder: HKLiveWorkoutBuilder?
+  private var pausedSince: Date?, paused: TimeInterval = 0
+  public convenience init(healthStore: HKHealthStore, configuration: HKWorkoutConfiguration) throws { self.init(); store = healthStore; workoutConfiguration = configuration }
+  public convenience init(activityType: HKWorkoutActivityType, locationType: HKWorkoutSessionLocationType) { self.init(); workoutConfiguration.activityType = activityType; workoutConfiguration.locationType = locationType }
+  public convenience init(configuration: HKWorkoutConfiguration) throws { self.init(); workoutConfiguration = configuration }
+  /// Always the same one.
+  open func associatedWorkoutBuilder() -> HKLiveWorkoutBuilder {
+    if let builder { return builder }
+    let new = HKLiveWorkoutBuilder(healthStore: store, configuration: workoutConfiguration, device: nil)
+    new.workoutSession = self; builder = new
+    return new
+  }
+  private func go(to new: HKWorkoutSessionState, from allowed: Set<HKWorkoutSessionState>, at date: Date = Date()) {
+    guard allowed.contains(state) else { return }
+    let old = state
+    if new == .paused { pausedSince = date } else if let since = pausedSince { paused += date.timeIntervalSince(since); pausedSince = nil }
+    state = new
+    DispatchQueue.global().async { [self] in delegate?.workoutSession(self, didChangeTo: new, from: old, date: date) }
+  }
+  /// Without the breaks.
+  func activeTime(since start: Date, at date: Date) -> TimeInterval { max(0, (endDate ?? pausedSince ?? date).timeIntervalSince(start) - paused) }
+  open func prepare() { go(to: .prepared, from: [.notStarted]) }
+  open func startActivity(with date: Date? = nil) { if startDate == nil { startDate = date ?? Date() }; go(to: .running, from: [.notStarted, .prepared], at: date ?? Date()) }
+  open func pause() { go(to: .paused, from: [.running]) }
+  open func resume() { go(to: .running, from: [.paused]) }
+  open func stopActivity(with date: Date? = nil) { guard state == .running || state == .paused else { return }; endDate = date ?? Date(); go(to: .stopped, from: [.running, .paused], at: endDate!) }
+  open func end() { if endDate == nil, startDate != nil { endDate = Date() }; go(to: .ended, from: [.notStarted, .prepared, .running, .paused, .stopped]) }
   open func startMirroringToCompanionDevice(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   open func stopMirroringToCompanionDevice(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   open func sendToRemoteWorkoutSession(data: Data, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
@@ -871,13 +886,18 @@ public enum HKWorkoutSessionState: Int, Sendable {
   case stopped = 6
   case ended = 3
 }
-open class HKLiveWorkoutBuilder: NSObject, @unchecked Sendable {
-  open weak var dataSource: HKLiveWorkoutDataSource? = nil
-  open var workoutSession: HKWorkoutSession? = nil
+open class HKLiveWorkoutBuilder: HKWorkoutBuilder, @unchecked Sendable {
+  /// Kept for the app: nothing here measures a heart rate or steps.
+  open var dataSource: HKLiveWorkoutDataSource? = nil
+  open internal(set) weak var workoutSession: HKWorkoutSession? = nil
   open weak var delegate: (any HKLiveWorkoutBuilderDelegate)? = nil
-  open var currentWorkoutActivity: HKWorkoutActivity? = nil
-  open var shouldCollectWorkoutEvents: Bool = false
-  open var elapsedTime: TimeInterval = 0
+  open var currentWorkoutActivity: HKWorkoutActivity? { workoutSession?.currentActivity }
+  open var shouldCollectWorkoutEvents: Bool = true
+  open var elapsedTime: TimeInterval { elapsedTime(at: Date()) }
+  open override func elapsedTime(at date: Date) -> TimeInterval {
+    guard let startDate, let workoutSession else { return super.elapsedTime(at: date) }
+    return workoutSession.activeTime(since: startDate, at: date)
+  }
 }
 open class HKLiveWorkoutZoneUpdate: NSObject, @unchecked Sendable {
   open var lastSampleProcessedDate: Date? = nil
