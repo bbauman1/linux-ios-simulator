@@ -397,8 +397,8 @@ public enum ToolSteps {
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
             return text.replacing("import AVFoundation", with: "import AVFoundation; import os", maxReplacements: 1)
         }
-        // The same goes for the parts of swift-crypto that stand in for CryptoKit: the package only builds what they need for Linux.
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") else { return nil }
+        // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file

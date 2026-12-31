@@ -698,7 +698,7 @@ final class Rewriter: SyntaxVisitor {
     }
 
     // Objective-C finds methods of AnyClass and AnyObject by their name
-    var classes: Set<String> = [], objects: Set<String> = [], metatypes: Set<String> = []
+    var classes: Set<String> = [], objects: Set<String> = [], objectTables: Set<String> = [], metatypes: Set<String> = []
     /// The type of a function's parameter that is used inside it.
     private func parameter(_ name: String, of n: some SyntaxProtocol) -> String? {
         var p = n.parent
@@ -726,7 +726,19 @@ final class Rewriter: SyntaxVisitor {
         if value?.value.trimmedDescription.hasSuffix(" NSObject.Type") == true { metatypes.insert(name) }
         if let v = viewType(t) ?? value.flatMap({ $0.value.is(FunctionCallExprSyntax.self) || $0.value.is(ClosureExprSyntax.self) ? nil : viewType($0.value.trimmedDescription) }) { viewTypes[name] = v }
         if let v = viewType(t, list: true) { viewTypes[name + "["] = v }
+        if t.contains("AnyObject]") || value?.value.trimmedDescription.contains("AnyObject]") == true,
+           [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\]\??$/#) }) { objectTables.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
+    }
+    /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
+    override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
+           objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
+            let at = range(inner)
+            edits.append((at.lowerBound..<at.lowerBound, "("))
+            edits.append((at.upperBound..<at.upperBound, " as? \(key.is(IntegerLiteralExprSyntax.self) ? "[Any]" : "[String: Any]"))"))
+        }
+        return .visitChildren
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
     private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
