@@ -1271,6 +1271,12 @@ static void TestTextSizes(NSString *root) {
   SIMHostSetAccessibility(@"");
   CHECK(page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal && !UIAccessibilityIsReduceMotionEnabled());
   CHECK([changes isEqual:(@[ @"motion", @"contrast", @"motion", @"contrast" ])], "%@", changes);
+  id bold = [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityBoldTextStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [changes addObject:@"bold"]; }];
+  SIMHostSetAccessibility(@"bold_text");
+  CHECK(page.traitCollection.legibilityWeight == UILegibilityWeightBold && UIAccessibilityIsBoldTextEnabled() && page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal);
+  SIMHostSetAccessibility(@"");
+  CHECK(page.traitCollection.legibilityWeight == UILegibilityWeightRegular && [changes.lastObject isEqual:@"bold"] && changes.count == 6, "%@", changes);
+  [NSNotificationCenter.defaultCenter removeObserver:bold];
   [NSNotificationCenter.defaultCenter removeObserver:motion]; [NSNotificationCenter.defaultCenter removeObserver:contrast];
 }
 
@@ -2421,7 +2427,7 @@ static void TestMissedMembers(void) {
   int first = page->margins;
   page.view.layoutMargins = UIEdgeInsetsMake(5, 0, 0, 40);
   UIEdgeInsets m = page.view.layoutMargins;
-  CHECK(m.left == 16 && m.right == 40 && m.top == 5 && page->margins == first + 1, "least margins: %g %g %d", m.left, m.right, page->margins - first);
+  CHECK(m.left == 16 && m.right == 40 && fabs(m.top - page.view.safeAreaInsets.top - 5) < 0.001 && page->margins == first + 1, "least margins: %g %g %d", m.left, m.right, page->margins - first);
   page.viewRespectsSystemMinimumLayoutMargins = NO;
   page.view.layoutMargins = UIEdgeInsetsZero;
   CHECK(page.view.layoutMargins.left == 0, "own margins");
@@ -5647,6 +5653,145 @@ static void TestLabelSecondPass(void) {
 @implementation PushesOnce
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; UIViewController *n = _next; _next = nil; if (n) [self.navigationController pushViewController:n animated:YES]; }
 @end
+// layoutMargins tells of the safe area, and setting adds it again: the numbers of Apple's simulator, uikit/margins-probe.
+@interface MarginTeller : UIView
+@property(nonatomic) int told;
+@end
+@implementation MarginTeller
+- (void)layoutMarginsDidChange { [super layoutMarginsDidChange]; self.told++; }
+@end
+static void TestMarginsWithSafeArea(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UIViewController *page = [UIViewController new];
+  MarginTeller *full = [[MarginTeller alloc] initWithFrame:w.bounds];
+  full.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [page.view addSubview:full];
+  CHECK(full.layoutMargins.top == 8 && full.layoutMargins.left == 8 && full.told == 0);
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0);
+  UIEdgeInsets s = page.view.safeAreaInsets, m = full.layoutMargins;
+  CHECK(s.top > 0 && full.told >= 1);
+  NEAR(m.top, s.top + 8, 0.001); NEAR(m.bottom, s.bottom + 8, 0.001);
+  NEAR(page.view.layoutMargins.top, s.top, 0.001); NEAR(page.view.directionalLayoutMargins.leading, 16, 0.001);
+  int told = full.told;
+  m.left = 30;
+  full.layoutMargins = m;
+  CHECK(full.told == told + 1);
+  NEAR(full.layoutMargins.top, 2 * s.top + 8, 0.001); NEAR(full.layoutMargins.left, 30, 0.001);
+  full.layoutMargins = UIEdgeInsetsMake(1, 2, 3, 4);
+  NEAR(full.layoutMargins.top, s.top + 1, 0.001); NEAR(full.layoutMargins.bottom, s.bottom + 3, 0.001);
+  full.insetsLayoutMarginsFromSafeArea = NO;
+  CHECK(full.layoutMargins.top == 1 && full.layoutMargins.bottom == 3);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
+// In an app that goes from right to left, an empty field that was typed in with the on-screen keyboard keeps its side.
+@interface UITextField (Side)
+- (NSTextAlignment)simAlign;
+@end
+BOOL SIMHardwareKeyboard(void);
+static void TestEmptyFieldKeepsSide(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 30)];
+  f.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+  [w.rootViewController.view addSubview:f];
+  const BOOL had = SIMHardwareKeyboard();
+  for (int hard = 1; hard >= 0; hard--) {
+    SIMHostSetHardwareKeyboard(hard);
+    CHECK(f.simAlign == NSTextAlignmentRight);
+    [f becomeFirstResponder];
+    CHECK(f.simAlign == NSTextAlignmentNatural);
+    [f resignFirstResponder];
+    CHECK(f.simAlign == (hard ? NSTextAlignmentRight : NSTextAlignmentNatural));
+  }
+  SIMHostSetHardwareKeyboard(had);
+  SIMHostAdvance(1);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
+// A message that slides in, stays and leaves: the second animation waits and leaves the first alone.
+static void TestDelayedAfterRunning(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *toast = [[UIView alloc] initWithFrame:CGRectMake(20, 60, 300, 50)];
+  [w.rootViewController.view addSubview:toast];
+  toast.transform = CGAffineTransformMakeTranslation(0, -140);
+  toast.alpha = 0;
+  SIMHostAdvance(0);
+  __block int came = -1, left = -1;
+  [UIView animateWithDuration:0.6 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0 options:0 animations:^{ toast.transform = CGAffineTransformIdentity; toast.alpha = 1; } completion:^(BOOL f) { came = f; }];
+  [UIView animateWithDuration:0.3 delay:3.2 options:0 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, -140); toast.alpha = 0; } completion:^(BOOL f) { left = f; }];
+  double (^y)(void) = ^{ return [toast.layer.presentationLayer affineTransform].ty; };
+  CHECK(toast.alpha == 0 && toast.transform.ty == -140);
+  NEAR(y(), -140, 1);
+  SIMHostAdvance(0.15);
+  CHECK(y() > -130 && y() < -5);
+  SIMHostAdvance(0.85);
+  NEAR(y(), 0, 0.01); NEAR(toast.layer.presentationLayer.opacity, 1, 0.01);
+  CHECK(came == 1 && left == -1);
+  SIMHostAdvance(1.8);
+  NEAR(y(), 0, 0.01);
+  SIMHostAdvance(0.6);
+  CHECK(y() < -10 && y() > -139);
+  SIMHostAdvance(0.4);
+  NEAR(y(), -140, 0.01);
+  CHECK(left == 1);
+  // A change in between takes over from what is on screen.
+  [UIView animateWithDuration:0.2 animations:^{ toast.transform = CGAffineTransformIdentity; }];
+  [UIView animateWithDuration:0.2 delay:1 options:0 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, -140); } completion:^(BOOL f) { left = 10 + f; }];
+  SIMHostAdvance(0.5);
+  NEAR(y(), 0, 0.01);
+  [UIView animateWithDuration:0.2 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, 50); }];
+  CHECK(left == 10);
+  SIMHostAdvance(0.05);
+  CHECK(y() >= 0 && y() < 40);
+  SIMHostAdvance(1.5);
+  NEAR(y(), 50, 0.01);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
+// Pushes and pops move as in Apple's recording, test-apps/03-contacts-swiftui/reference/iphone16-ios18.0/push-light.mp4.
+static void TestPushMotion(const char *pictures) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UITableViewController *list = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
+  UIViewController *page = [UIViewController new];
+  list.title = @"Contacts"; page.title = @"Ada Abbott";
+  list.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Hide Cities" style:UIBarButtonItemStylePlain target:nil action:nil];
+  list.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  list.navigationItem.hidesSearchBarWhenScrolling = NO;
+  page.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+  page.view.backgroundColor = UIColor.systemBackgroundColor;
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:list];
+  nav.navigationBar.prefersLargeTitles = YES;
+  w.rootViewController = nav;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGFloat wide = w.bounds.size.width, speed = SIMSystemVersion() < 26 ? 18 : 22;
+  for (int pop = 0; pop < 2; pop++) {
+    if (pop) [nav popViewControllerAnimated:YES]; else [nav pushViewController:page animated:YES];
+    SIMHostAdvance(0);
+    for (int i = 1; i <= 6; i++) {
+      SIMHostAdvance(0.05);
+      if (pictures) SIMHostWritePNG([NSString stringWithFormat:@"%s/push-%d-%d.png", pictures, pop, i]);
+      double t = speed * (0.05 * i + 1 / 60.0), left = (1 + t) * exp(-t);
+      double x = [page.view.superview.layer.presentationLayer affineTransform].tx;
+      NEAR(x / wide, pop ? 1 - left : left, 0.08);
+    }
+    SIMHostAdvance(0.5);
+    if (pictures) SIMHostWritePNG([NSString stringWithFormat:@"%s/push-%d-7.png", pictures, pop]);
+    CHECK(nav.topViewController == (pop ? list : page));
+  }
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 // Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
 static void TestPresentationMotion(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11327,7 +11472,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
