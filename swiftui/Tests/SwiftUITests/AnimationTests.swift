@@ -370,6 +370,37 @@ import Testing
         if case .colors(let c)? = wave?[2] { #expect(abs(c[0].red * 255 - 127) < 1, "colors mix in linear light") } else { Issue.record("no color") }
         #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
     }
+    /// The numbers were read on iOS 18.0, a third of the way.
+    @Test func colorsMixInOklab() {
+        let pairs: [(Color, Color, [Int])] = [
+            (.black, .white, [54, 54, 54]), (Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0), [229, 135, 0]),
+            (Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 0, blue: 1), [179, 79, 128]), (Color(white: 0.2), Color(white: 0.8), [98, 98, 98]),
+            (Color(.displayP3, red: 1, green: 0, blue: 0), Color(.displayP3, red: 0, green: 1, blue: 0), [237, 134, 0]),
+        ]
+        struct Example: View {
+            let model: Model, from: Color, to: Color
+            var body: some View { Rectangle().fill(model.isOn ? to : from).frame(width: 20, height: 20) }
+        }
+        func third(_ from: Color, _ to: Color) -> Color.Resolved? {
+            let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, from: from, to: to)))
+            withAnimation(.linear(duration: 1)) { model.isOn = true }
+            player.commit(at: 0)
+            func all(_ node: RenderNode) -> [Color.Resolved] {
+                var found = node.children.flatMap(all)
+                if case .shape(_, .color(let c), _) = node.content, node.frame.width == 20 { found.append(c) }
+                return found
+            }
+            return all(player.animator.frame(at: 85 / 255)).first
+        }
+        for (from, to, wanted) in pairs {
+            let c = third(from, to), read = [c?.red, c?.green, c?.blue].map { Int((min(max($0 ?? -1, 0), 1) * 255).rounded()) }
+            #expect(zip(read, wanted).allSatisfy { abs($0 - $1) <= 2 }, "\(read), not \(wanted)")
+        }
+        for clear in [Color.clear, .black.opacity(0)] {
+            let c = third(clear, .white)
+            #expect(abs((c?.opacity ?? 0) - 1 / 3) < 0.01 && (c?.red ?? 0) > 0.99, "a color fades in from clear as itself")
+        }
+    }
     /// As the package Inferno writes its transitions: the old view waits under the new one.
     @Test func oneSidedShaderTransitions() {
         struct Example: View {
