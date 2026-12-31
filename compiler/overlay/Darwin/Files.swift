@@ -42,6 +42,7 @@ public var stderr: UnsafeMutablePointer<FILE> { errors }
 @_disfavoredOverload public func open(_ path: UnsafePointer<CChar>, _ flags: Int32, _ mode: UInt16) -> Int32 { Glibc.open(path, flags, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func mkdir(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.mkdir(path, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func chmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.chmod(path, Glibc.mode_t(mode)) }
+@_disfavoredOverload @discardableResult public func lchmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.lchmod(path, Glibc.mode_t(mode)) }
 
 @_disfavoredOverload @discardableResult public func fchmod(_ fd: Int32, _ mode: UInt16) -> Int32 { Glibc.fchmod(fd, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func umask(_ mode: UInt16) -> UInt16 { UInt16(Glibc.umask(Glibc.mode_t(mode))) }
@@ -126,6 +127,8 @@ public func copyfile(_ from: UnsafePointer<CChar>!, _ to: UnsafePointer<CChar>!,
   defer { close(b) }
   return fcopyfile(a, b, state, flags & copyfile_flags_t(COPYFILE_CLONE | COPYFILE_CLONE_FORCE) != 0 ? copyfile_flags_t(COPYFILE_ALL) : flags)
 }
+/// Apple's offsets are Int64 on every machine.
+@_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int64, _ origin: Int32) -> Int32 { Glibc.fseeko(file, Int(offset), origin) }
 /// A clone is a full copy here, and only of a file.
 public func clonefile(_ from: UnsafePointer<CChar>!, _ to: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 { copyfile(from, to, nil, copyfile_flags_t(COPYFILE_CLONE)) }
 public func fclonefileat(_ from: Int32, _ folder: Int32, _ to: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 {

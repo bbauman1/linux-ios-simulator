@@ -22,6 +22,7 @@ private func unsigned(_ json: Data) -> String {
   func part(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
   return part(Data(#"{"alg":"none"}"#.utf8)) + "." + part(json) + "."
 }
+extension VerificationResult: CustomDebugStringConvertible where SignedType: CustomDebugStringConvertible { public var debugDescription: String { unsafePayloadValue.debugDescription } }
 extension VerificationResult where SignedType == Transaction { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }
 extension VerificationResult where SignedType == Product.SubscriptionInfo.RenewalInfo { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }
 extension VerificationResult where SignedType == AppTransaction { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }

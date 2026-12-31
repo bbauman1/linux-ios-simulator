@@ -17,6 +17,8 @@ import Glibc
 @_disfavoredOverload public func ftello(_ file: UnsafeMutablePointer<FILE>!) -> off_t { Glibc.ftello(file!) }
 @_disfavoredOverload @discardableResult public func fseek(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int, _ origin: Int32) -> Int32 { Glibc.fseek(file!, offset, origin) }
 @_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: off_t, _ origin: Int32) -> Int32 { Glibc.fseeko(file!, offset, origin) }
+/// Apple's offsets are Int64.
+@_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int64, _ origin: Int32) -> Int32 { Glibc.fseeko(file!, off_t(offset), origin) }
 @_disfavoredOverload @discardableResult public func fread(_ to: UnsafeMutableRawPointer!, _ size: Int, _ count: Int, _ file: UnsafeMutablePointer<FILE>!) -> Int { Glibc.fread(to!, size, count, file!) }
 @_disfavoredOverload @discardableResult public func fwrite(_ from: UnsafeRawPointer!, _ size: Int, _ count: Int, _ file: UnsafeMutablePointer<FILE>!) -> Int { Glibc.fwrite(from!, size, count, file!) }
 @_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ count: Int32, _ file: UnsafeMutablePointer<FILE>!) -> UnsafeMutablePointer<CChar>! { Glibc.fgets(to!, count, file!) }

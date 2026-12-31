@@ -17,6 +17,7 @@ extern "C" {
 
 // MARK: Mach types and errors
 typedef int kern_return_t;
+typedef int errno_t;
 typedef int integer_t;
 typedef unsigned int natural_t;
 typedef natural_t mach_port_t;
@@ -75,6 +76,24 @@ uint64_t clock_gettime_nsec_np(clockid_t clock);
 extern vm_size_t vm_page_size;
 extern vm_size_t vm_kernel_page_size;
 kern_return_t host_page_size(host_t host, vm_size_t *size);
+#define VM_REGION_BASIC_INFO_64 9
+typedef int vm_prot_t;
+typedef natural_t vm_region_flavor_t;
+typedef integer_t *vm_region_info_t;
+#pragma pack(push, 4)
+struct vm_region_basic_info_64 {
+  vm_prot_t protection, max_protection;
+  natural_t inheritance;
+  unsigned int shared, reserved;
+  uint64_t offset;
+  int behavior;
+  unsigned short user_wired_count;
+};
+#pragma pack(pop)
+typedef struct vm_region_basic_info_64 vm_region_basic_info_data_64_t;
+#define VM_REGION_BASIC_INFO_COUNT_64 ((mach_msg_type_number_t)(sizeof(vm_region_basic_info_data_64_t) / sizeof(int)))
+// The memory at the address or the next one after it. Only this kind, and only for this process.
+kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
 

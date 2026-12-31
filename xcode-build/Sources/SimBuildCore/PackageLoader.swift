@@ -417,8 +417,9 @@ final class PackageLoader {
     }
 
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
-                           package: [String: Any], traits: Set<String>) {
+                           package: [String: Any], traits: Set<String>, isPackage: Bool = true) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", addPublicSource(of: name, json, identity: identity, directory: directory) { return }
         var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
@@ -446,8 +447,8 @@ final class PackageLoader {
             return
         }
         var values: [String: [String]] = [
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": ["SWIFT_PACKAGE"] + traits.sorted(),
-            "GCC_PREPROCESSOR_DEFINITIONS": ["SWIFT_PACKAGE=1"],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": (isPackage ? ["SWIFT_PACKAGE"] : []) + traits.sorted(),
+            "GCC_PREPROCESSOR_DEFINITIONS": isPackage ? ["SWIFT_PACKAGE=1"] : [],
         ]
         if buildConfiguration == "debug" {
             values["SWIFT_ACTIVE_COMPILATION_CONDITIONS"]?.append("DEBUG")
@@ -550,9 +551,43 @@ final class PackageLoader {
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
-        // SwiftPM puts what it downloads beside the folder with the packages.
-        let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
+        // SwiftPM puts what it downloads beside the folder with the packages. Those of the project's own packages are there too.
+        let folders = [directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)"),
+                       options.locations.packages.appending(path: ".build/artifacts/\(packageIdentity(directory))/\(name)")]
+        for folder in folders {
+            let files = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+            if let file = files.first(where: { ["xcframework", "artifactbundle"].contains($0.pathExtension) }) { return folder.appending(path: file) }
+        }
+        return nil
+    }
+
+    /// Takes a library's public source when its compiled form can't be converted. False if there is none.
+    private func addPublicSource(of name: String, _ json: [String: Any], identity: String, directory: String) -> Bool {
+        guard options.toolchain.modulePathsWhenImported[name] == nil, OwnLibrary.path(for: name) == nil, let address = json["url"] as? String,
+              let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return false }
+        let reason: String
+        do { try BinaryLibrary.find(in: path).check(); return false } catch { reason = "\(error)" }
+        do {
+            var made: [(targets: [[String: Any]], folder: String, manifest: [String: Any], part: PublicSource)] = []
+            for part in PublicSource.parts(of: name, address: address) {
+                let folder = try part.repository.download(), manifest = try manifest(at: folder)
+                guard let targets = part.targets(in: manifest) else { return false }
+                made.append((targets, folder, manifest, part))
+            }
+            guard !made.isEmpty else { return false }
+            for (targets, folder, manifest, part) in made {
+                for target in targets where graph.targets[targetID(identity, target["name"] as? String ?? "")] == nil {
+                    addTarget(target, identity: identity, packageName: manifest["name"] as? String ?? identity, directory: folder, package: manifest,
+                              traits: part.traits ?? enabledTraits(manifest), isPackage: part.isPackage)
+                }
+            }
+            let places = made.map { "github.com/\($0.part.repository.owner)/\($0.part.repository.repository) \($0.part.repository.version)" }
+            FileHandle.standardError.write(Data(("note: package target '\(name)' is only available compiled (\(reason)), so it is built from \(places.joined(separator: " and "))" + "\n").utf8))
+            return true
+        } catch {
+            graph.diagnostics.warn("the source of '\(name)' could not be used: \(error)", path: directory)
+            return false
+        }
     }
 
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.

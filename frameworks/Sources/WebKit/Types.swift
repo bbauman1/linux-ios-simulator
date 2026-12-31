@@ -5,7 +5,7 @@ import FoundationNetworking
 // MARK: Errors
 
 public let WKErrorDomain = "WKErrorDomain"
-public struct WKError: CustomNSError, Hashable, Sendable {
+public struct WKError: CustomNSError, Hashable, @unchecked Sendable {
   public enum Code: Int, Sendable {
     case unknown = 1, webContentProcessTerminated, webViewInvalidated, javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported, contentRuleListStoreCompileFailed, contentRuleListStoreLookUpFailed,
          contentRuleListStoreRemoveFailed, contentRuleListStoreVersionMismatch, attributedStringContentFailedToLoad, attributedStringContentLoadTimedOut, javaScriptInvalidFrameTarget, navigationAppBoundDomain,
@@ -15,11 +15,17 @@ public struct WKError: CustomNSError, Hashable, Sendable {
   public let code: Code
   let message: String
   init(_ code: Code, _ message: String) { self.code = code; self.message = message }
-  public init(_ code: Code) { self.init(code, "") }
+  /// What the app gave, or an error from elsewhere that it wants to handle as this type
+  private var given: NSError?
+  public init(_ code: Code, userInfo: [String: Any] = [:]) { self.init(code, userInfo[NSLocalizedDescriptionKey] as? String ?? ""); if !userInfo.isEmpty { given = NSError(domain: WKErrorDomain, code: code.rawValue, userInfo: userInfo) } }
+  public init(_nsError error: NSError) { self.init(Code(rawValue: error.code) ?? .unknown, error.localizedDescription); given = error }
+  public var _nsError: NSError { given ?? NSError(domain: WKErrorDomain, code: code.rawValue, userInfo: errorUserInfo) }
+  public var userInfo: [String: Any] { errorUserInfo }
   public static var errorDomain: String { WKErrorDomain }
-  public var errorCode: Int { code.rawValue }
+  public var errorCode: Int { given?.code ?? code.rawValue }
   public var errorUserInfo: [String: Any] {
-    [NSLocalizedDescriptionKey: code == .javaScriptExceptionOccurred ? "A JavaScript exception occurred" : code == .javaScriptResultTypeIsUnsupported ? "JavaScript execution returned a result of an unsupported type" : message, "WKJavaScriptExceptionMessage": message]
+    if let given { return given.userInfo }
+    return [NSLocalizedDescriptionKey: code == .javaScriptExceptionOccurred ? "A JavaScript exception occurred" : code == .javaScriptResultTypeIsUnsupported ? "JavaScript execution returned a result of an unsupported type" : message, "WKJavaScriptExceptionMessage": message]
   }
   public static let javaScriptExceptionOccurred = Code.javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported = Code.javaScriptResultTypeIsUnsupported, unknown = Code.unknown
 }
@@ -32,18 +38,22 @@ public enum WKNavigationActionPolicy: Int, Sendable { case cancel = 0, allow, do
 public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, download }
 #endif
 /*@objc(WKPermissionDecision)*/ public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
+/*@objc(WKMediaCaptureState)*/ public enum WKMediaCaptureState: Int, Sendable { case none = 0, active, muted }
 /*@objc(WKMediaCaptureType)*/ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
 
-/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency public final class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
+/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
 /*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject {
   public let isMainFrame: Bool, request: URLRequest
   public private(set) weak var webView: WKWebView?
   init(isMainFrame: Bool, request: URLRequest, webView: WKWebView?) { self.isMainFrame = isMainFrame; self.request = request; self.webView = webView }
   public var securityOrigin: WKSecurityOrigin { WKSecurityOrigin(request.url) }
 }
-/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency public final class WKSecurityOrigin: NSObject {
-  public let `protocol`: String, host: String, port: Int
-  init(_ url: URL?) { `protocol` = url?.scheme ?? ""; host = url?.host ?? ""; port = url?.port ?? 0 }
+/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSecurityOrigin: NSObject {
+  private var url: URL?
+  open var `protocol`: String { url?.scheme ?? "" }
+  open var host: String { url?.host ?? "" }
+  open var port: Int { url?.port ?? 0 }
+  convenience init(_ url: URL?) { self.init(); self.url = url }
 }
 /*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject {
   public let sourceFrame: WKFrameInfo, targetFrame: WKFrameInfo?, navigationType: WKNavigationType, request: URLRequest
@@ -126,6 +136,7 @@ extension WKNavigationDelegate {
   init(_ r: URLRequest?) { originalRequest = r }
   @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
 }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
   func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void)
   func downloadDidFinish(_ download: WKDownload)
@@ -135,6 +146,7 @@ extension WKDownloadDelegate {
   public func downloadDidFinish(_ download: WKDownload) {}
   public func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {}
 }
+#endif
 
 // MARK: What a page asks the app to show
 
@@ -343,6 +355,8 @@ extension WKScriptMessageHandlerWithReply {
   /*@nonobjc*/ open func contentRuleList(forIdentifier identifier: String!) async throws -> WKContentRuleList? {
     try await withCheckedThrowingContinuation { c in lookUpContentRuleList(forIdentifier: identifier) { list, error in if let error { c.resume(throwing: error) } else { c.resume(returning: list) } } }
   }
+  @preconcurrency open func getAvailableContentRuleListIdentifiers(_ completionHandler: (@MainActor @Sendable ([String]?) -> Void)!) { completionHandler(lists.keys.sorted()) }
+  /*@nonobjc*/ open func availableIdentifiers() async -> [String]? { lists.keys.sorted() }
   /*@nonobjc*/ open func removeContentRuleList(forIdentifier identifier: String!) async throws { lists[identifier] = nil }
   @preconcurrency open func lookUpContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) { let l = lists[identifier]; completionHandler(l, l == nil ? WKError(.contentRuleListStoreLookUpFailed, "Not found") : nil) }
   @preconcurrency open func removeContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable ((any Error)?) -> Void)!) { lists[identifier] = nil; completionHandler(nil) }
@@ -353,7 +367,8 @@ extension WKScriptMessageHandlerWithReply {
 public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataTypeDiskCache = "WKWebsiteDataTypeDiskCache", WKWebsiteDataTypeMemoryCache = "WKWebsiteDataTypeMemoryCache",
            WKWebsiteDataTypeLocalStorage = "WKWebsiteDataTypeLocalStorage", WKWebsiteDataTypeSessionStorage = "WKWebsiteDataTypeSessionStorage", WKWebsiteDataTypeIndexedDBDatabases = "WKWebsiteDataTypeIndexedDBDatabases",
            WKWebsiteDataTypeWebSQLDatabases = "WKWebsiteDataTypeWebSQLDatabases", WKWebsiteDataTypeOfflineWebApplicationCache = "WKWebsiteDataTypeOfflineWebApplicationCache",
-           WKWebsiteDataTypeFetchCache = "WKWebsiteDataTypeFetchCache", WKWebsiteDataTypeServiceWorkerRegistrations = "WKWebsiteDataTypeServiceWorkerRegistrations"
+           WKWebsiteDataTypeFetchCache = "WKWebsiteDataTypeFetchCache", WKWebsiteDataTypeServiceWorkerRegistrations = "WKWebsiteDataTypeServiceWorkerRegistrations",
+           WKWebsiteDataTypeScreenTime = "WKWebsiteDataTypeScreenTime"  // nothing is ever kept for it
 /*@objc(WKWebsiteDataRecord)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataRecord: NSObject { public let displayName: String, dataTypes: Set<String>; init(_ n: String, _ t: Set<String>) { displayName = n; dataTypes = t } }
 /*@objc(WKWebsiteDataStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataStore: NSObject {
   private static let shared = WKWebsiteDataStore(persistent: true)

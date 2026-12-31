@@ -324,6 +324,39 @@ public func CFUUIDGetUUIDBytes(_ uuid: CFUUID!) -> CFUUIDBytes { unsafeBitCast((
 // MARK: Addresses
 private func text(_ s: String?) -> CFString! { s.map { $0 as NSString } }
 public func CFURLGetString(_ url: CFURL!) -> CFString! { text((url as URL).relativeString) }
+/// Where a part is in the bytes of the URL, and where it is with the signs around it. An absent part has only a place where it would be.
+public func CFURLGetByteRangeForComponent(_ url: CFURL!, _ component: CFURLComponentType, _ withSeparators: UnsafeMutablePointer<CFRange>?) -> CFRange {
+  let bytes = Array((url as URL).relativeString.utf8), end = bytes.count
+  func first(_ signs: String, from: Int, to: Int) -> Int? { bytes[from..<to].firstIndex { signs.utf8.contains($0) } }
+  func answer(_ part: Range<Int>?, _ outer: Range<Int>) -> CFRange {
+    withSeparators?.pointee = CFRange(location: outer.lowerBound, length: outer.count)
+    return part.map { CFRange(location: $0.lowerBound, length: $0.count) } ?? CFRange(location: kCFNotFound, length: 0)
+  }
+  var start = 0, scheme: Range<Int>?
+  if let colon = first(":/?#", from: 0, to: end), bytes[colon] == UInt8(ascii: ":"), colon > 0 { scheme = 0..<colon; start = colon + 1 }
+  let hash = first("#", from: start, to: end), question = first("?", from: start, to: hash ?? end), pathEnd = question ?? hash ?? end
+  let hasNet = bytes[start...].starts(with: "//".utf8), netStart = hasNet ? start + 2 : start
+  let netEnd = hasNet ? first("/", from: netStart, to: pathEnd) ?? pathEnd : start
+  let at = hasNet ? bytes[netStart..<netEnd].lastIndex(of: UInt8(ascii: "@")) : nil
+  let hostStart = at.map { $0 + 1 } ?? netStart
+  let bracket = hasNet ? bytes[hostStart..<netEnd].lastIndex(of: UInt8(ascii: "]")) : nil
+  let portSign = hasNet ? first(":", from: bracket ?? hostStart, to: netEnd) : nil
+  let secret = at.flatMap { first(":", from: netStart, to: $0) }
+  switch component {
+  case .scheme: return answer(scheme, 0..<(scheme == nil ? 0 : hasNet ? netStart : start))
+  case .netLocation: return answer(hasNet ? netStart..<netEnd : nil, start..<netEnd)
+  case .path: return answer(netEnd..<pathEnd, netEnd..<(question.map { $0 + 1 } ?? pathEnd))
+  case .resourceSpecifier: return answer(pathEnd < end ? pathEnd..<end : nil, pathEnd..<end)
+  case .user: return answer(at.map { netStart..<(secret ?? $0) }, start..<(at.map { (secret ?? $0) + 1 } ?? netStart))
+  case .password: return answer(secret.map { $0 + 1..<at! }, (secret ?? hostStart)..<hostStart)
+  case .userInfo: return answer(at.map { netStart..<$0 }, start..<hostStart)
+  case .host: return answer(hasNet ? hostStart..<(portSign ?? netEnd) : nil, (at ?? start)..<(portSign.map { $0 + 1 } ?? netEnd))
+  case .port: return answer(portSign.map { $0 + 1..<netEnd }, (portSign ?? netEnd)..<netEnd)
+  case .parameterString: return answer(nil, pathEnd..<pathEnd)
+  case .query: return answer(question.map { $0 + 1..<(hash ?? end) }, pathEnd..<(question == nil ? pathEnd : hash.map { $0 + 1 } ?? end))
+  case .fragment: return answer(hash.map { $0 + 1..<end }, (hash ?? end)..<end)
+  }
+}
 public func CFURLGetBaseURL(_ url: CFURL!) -> CFURL! { (url as URL).baseURL.map { $0 as NSURL } }
 public func CFURLCopyAbsoluteURL(_ url: CFURL!) -> CFURL! { (url as URL).absoluteURL as NSURL }
 public func CFURLCopyScheme(_ url: CFURL!) -> CFString! { text((url as URL).scheme) }

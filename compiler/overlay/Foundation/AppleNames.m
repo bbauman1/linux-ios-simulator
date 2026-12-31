@@ -52,6 +52,7 @@ static NSError *Unreadable(NSString *why) {
   return [NSError errorWithDomain:NSCocoaErrorDomain code:4864 userInfo:@{NSLocalizedDescriptionKey: why ?: @"The data couldn’t be read because it isn’t in the correct format."}];
 }
 NSString *const NSKeyedArchiveRootObjectKey = @"root";
+NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
 @implementation NSKeyedUnarchiver (AppleNames)
 - (instancetype)initForReadingFromData:(NSData *)data error:(NSError **)error {
   @try { self = [self initForReadingWithData:data]; }

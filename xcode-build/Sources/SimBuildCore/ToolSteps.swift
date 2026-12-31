@@ -406,9 +406,10 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "renamex_np(", "backtrace_symbols(", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
+        if namesDarwin(text) { return text.replacing(#/(?m)^import (?=Foundation|Network|UIKit)/#, with: "import Darwin; import ", maxReplacements: 1) }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
             return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
         }
@@ -446,11 +447,43 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
-    static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true) -> String? {
+        // Swift Crypto uses CryptoKit here, as on iOS: see `showDarwin`.
+        let text = original.contains("CCryptoBoringSSL") ? original.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : original
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
-        return result == text ? nil : result
+        // Apple's Foundation and Network bring Darwin, also by its name. Longer files would move, so the line stays one line.
+        let named = hasDarwin && namesDarwin(combine) ? combine.replacing(#/(?m)^import (?=Foundation|Network|UIKit)/#, with: "import Darwin; import ", maxReplacements: 1) : combine
+        let versions = rewriteVersionChecks(named, keepOpaque: true) ?? named
+        let result = nameHiddenProperties(versions) ?? versions
+        return result == original ? nil : result
+    }
+
+    static func namesDarwin(_ text: String) -> Bool {
+        text.contains("Darwin.") && !text.contains(#/import (?:\w+ )?Darwin\b/#) && text.contains(#/(?m)^[^\/\n]*[ :(<]Darwin\.[a-z]/#)
+    }
+
+    /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows
+    /// that, and Swift 6.3 takes the constant below and complains.
+    static func nameHiddenProperties(_ text: String) -> String? {
+        guard text.contains("guard "), text.contains("({ ") else { return nil }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
+        for index in lines.indices {
+            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            var inside = String(match.3)
+            for next in lines[(index + 1)...].prefix(40) {
+                let text = next.drop { $0 == " " || $0 == "\t" }
+                if text.isEmpty { continue }
+                let indent = next.count - text.count
+                if indent < match.1.count { break }
+                guard indent == match.1.count, let name = text.prefixMatch(of: #/(?:let|var) (\w+)\b/#)?.1 else { continue }
+                inside = inside.replacing(try! Regex("(^|[^.\\w])\(name)\\b(?!:)", as: (Substring, Substring).self)) { "\($0.output.1)self.\(name)" }
+            }
+            guard inside != match.3 else { continue }
+            lines[index] = "\(match.1)\(match.2)\(inside)\(match.4)"
+            changed = true
+        }
+        return changed ? lines.joined(separator: "\n") : nil
     }
 
     /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only

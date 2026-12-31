@@ -10,3 +10,4 @@ extension UIImage {
   }
   public var ciImage: CIImage? { nil }
 }
+extension CIColor { public convenience init(color: UIColor) { self.init(cgColor: color.cgColor) } }

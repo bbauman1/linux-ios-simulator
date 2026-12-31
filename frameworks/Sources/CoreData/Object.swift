@@ -243,6 +243,13 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   open /*override*/ func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet(self, key) }
   open func mutableOrderedSetValue(forKey key: String) -> NSMutableOrderedSet { ManagedOrderedSet(self, key) }
+  open /*override*/ func mutableSetValue(forKeyPath path: String) -> NSMutableSet { let (owner, key) = last(path); return owner.mutableSetValue(forKey: key) }
+  open func mutableOrderedSetValue(forKeyPath path: String) -> NSMutableOrderedSet { let (owner, key) = last(path); return owner.mutableOrderedSetValue(forKey: key) }
+  private func last(_ path: String) -> (NSManagedObject, String) {
+    var names = path.split(separator: ".").map(String.init), owner = self; let key = names.popLast() ?? path
+    for name in names { guard let next = owner.value(forKey: name) as? NSManagedObject else { fatalError("There is no object at \(name) of \(path)") }; owner = next }
+    return (owner, key)
+  }
 
   // MARK: @NSManaged
   public func _managedValue<Value>(_ key: String) -> Value {

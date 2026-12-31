@@ -261,7 +261,8 @@ FIXES = {
     'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
-    'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
+    'NSPort.h': [(r'components: \(NSMutableArray ?\*\)', 'components: (nullable NSMutableArray *)')],
+    'NSException.h': [(r'NSUncaughtExceptionHandler\(NSException \*exception\)', 'NSUncaughtExceptionHandler(NSException *_Nonnull exception)'), (r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
                       (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
@@ -272,9 +273,10 @@ FIXES = {
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
-    'NSURL.h': [(r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
+    # Old GNUstep methods of every object, one of them named url.
+    'NSURL.h': [(r'^@interface NSObject \(NSURLClient\)[\s\S]*?^@end$', r'#ifndef __swift__\n\g<0>\n#endif'), (r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
-                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
+                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;'), (r'nonnull\) NSString ?\* absoluteString;', 'nullable) NSString *absoluteString;')],
     'NSHashTable.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;'),
                       (r'^- \((GS_GENERIC_TYPE\(ElementT\))\) anyObject;', r'@property (readonly, nonatomic, nullable) \1 anyObject;'),
                       (r'^- \((GS_GENERIC_CLASS\(NSSet, ElementT\)\*)\) setRepresentation;', r'@property (readonly, nonatomic, copy) \1 setRepresentation;')],
@@ -321,7 +323,8 @@ FIXES = {
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'\(id\) forwardingTargetForSelector:', '(nullable id) forwardingTargetForSelector:'), (r'^- \(BOOL\) beginContentAccess;', '- (BOOL) beginContentAccess __attribute__((swift_name("beginContentAccess()")));'), (r'^- \(void\) endContentAccess;', '- (void) endContentAccess __attribute__((swift_name("endContentAccess()")));'),
+                   (r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -448,7 +451,7 @@ def main(src, dst):
         s = open(p, encoding='utf-8', errors='replace').read()
         t = elements(enums(convert(s)))
         # C functions that return a string or array never return nil.
-        t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
+        t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)(?:<NSString \*> )?\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
         # A method that can fail returns nil, which is what lets Swift import it as throwing.
         t = re.sub(r'^([-+]\s*)\((?!nullable|BOOL|void)((?:id|instancetype|[A-Z]\w*\s*(?:<[^>()]*>\s*)?\*)\s*)\)(?=[^;{}()]*(?:\([^()]*\)[^;{}()]*)*[eE]rror\w*\s*:\s*\(\s*(?:nullable\s+)?(?:out\s+)?NSError\s*\*\s*(?:_\w+\s*)?\*[^;]*;)', r'\1(nullable \2)', t, flags=re.M)
         for header, ty, start in LOOSE:

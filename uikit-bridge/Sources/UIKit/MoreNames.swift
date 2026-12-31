@@ -289,3 +289,20 @@ extension UIPopoverPresentationControllerSourceItem {
         return place.isNull ? nil : place
     }
 }
+
+/// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
+extension UIApplication {
+    public struct Category: Hashable, Sendable {
+        private let name: String
+        public static let webBrowser = Category(name: "webBrowser")
+    }
+    public struct CategoryDefaultError: CustomNSError {
+        public enum Code: Int, Sendable { case rateLimited = 1 }
+        public static let errorDomain = "UIApplicationCategoryDefaultErrorDomain"
+        public static let statusLastProvidedDateErrorKey = "UIApplicationCategoryDefaultStatusLastProvidedDateErrorKey"
+        public static let retryAvailableDateErrorKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
+        public let code: Code
+        public var errorCode: Int { code.rawValue }
+    }
+    public func isDefault(_ category: Category) throws -> Bool { false }
+}

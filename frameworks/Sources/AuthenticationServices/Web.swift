@@ -142,6 +142,10 @@ public final class ASCredentialIdentityStore: NSObject, @unchecked Sendable {
   @discardableResult public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
+  // The same for apps that know only passwords
+  @discardableResult public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
+  @discardableResult public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
+  @discardableResult public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func removeAllCredentialIdentities() async throws -> Bool { false }
   @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
 }

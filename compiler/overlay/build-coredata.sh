@@ -8,7 +8,7 @@ mapfile -t F < "$out/flags"
 rm -rf "$out/include/SQLite3"; cp -r "$S/modules/SQLite3" "$out/include/"
 for f in "$S"/Sources/{CoreData,SQLiteFile}/*.swift; do
   n=$(basename "$f"); [ "$n" != Macros.swift ] || continue
-  sed -E -e 's/^(@_exported )?import FoundationAdditions$/\1import Foundation/' -e 's#/\*override\*/#override#' -e 's/^(open class NS\w+<ResultType)>/\1: NSFetchRequestResult>/' -e 's/(func (fetch|start)<T)>/\1: NSFetchRequestResult>/' "$f" > "$tmp/$n"
+  sed -E -e 's/^(@_exported )?import FoundationAdditions$/\1import Foundation/' -e 's#/\*override\*/#override#' -e 's/^(open class NS\w+<ResultType)>/\1: NSFetchRequestResult>/' -e 's/public required (init\(entity|convenience init\(context)/public \1/' -e 's/objectClass\.init\(/objectClass._make(/' -e 's/(func (fetch|start)<T)>/\1: NSFetchRequestResult>/' "$f" > "$tmp/$n"
   case $f in */CoreData/*) python3 -I "$here/coredata-names.py" "$tmp/$n" "$tmp/$n";; esac
 done
 inc=$out/include/CoreData; rm -rf "$inc"; mkdir -p "$inc"

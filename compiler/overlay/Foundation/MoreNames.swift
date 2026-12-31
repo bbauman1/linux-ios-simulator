@@ -69,10 +69,41 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingError: NSError? { nil }
   public var ubiquitousItemUploadingError: NSError? { nil }
 }
+/// The compiler doesn't show Swift the one in AppleNames.h.
+public let NSLocalizedFailureErrorKey = "NSLocalizedFailure"
+extension Scanner {
+  @available(*, deprecated) @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let value = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = value; return true
+  }
+  @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool {
+    guard let value = scanInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = UInt32(clamping: value); return true
+  }
+}
+extension UnitDuration {
+  private static func part(_ symbol: String, _ seconds: Double) -> UnitDuration { UnitDuration(symbol: symbol, converter: UnitConverterLinear(coefficient: seconds)) }
+  public class var milliseconds: UnitDuration { part("ms", 1e-3) }
+  public class var microseconds: UnitDuration { part("µs", 1e-6) }
+  public class var nanoseconds: UnitDuration { part("ns", 1e-9) }
+  public class var picoseconds: UnitDuration { part("ps", 1e-12) }
+}
+// Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
+extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
+extension Dictionary { public init(_immutableCocoaDictionary dictionary: __owned AnyObject) { self = dictionary as! [Key: Value] } }
 extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
+  public convenience init(value: Int8) { self.init(string: "\(value)") }
+  public convenience init(value: Int16) { self.init(string: "\(value)") }
+  public convenience init(value: Int32) { self.init(string: "\(value)") }
+  public convenience init(value: Int64) { self.init(string: "\(value)") }
+  public convenience init(value: UInt) { self.init(string: "\(value)") }
+  public convenience init(value: UInt8) { self.init(string: "\(value)") }
+  public convenience init(value: UInt16) { self.init(string: "\(value)") }
+  public convenience init(value: UInt32) { self.init(string: "\(value)") }
+  public convenience init(value: UInt64) { self.init(string: "\(value)") }
 }
 
 // MARK: Numbers out of NSNumber

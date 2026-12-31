@@ -378,6 +378,8 @@ extension CGContext: CustomStringConvertible {
 
 extension CGImage {
   public var shouldInterpolate: Bool { true }
+  /// Colors are never changed while they are read.
+  public var decode: UnsafePointer<CGFloat>? { nil }
 }
 
 // Lists of numbers, as Apple writes them

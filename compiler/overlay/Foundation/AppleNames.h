@@ -139,6 +139,8 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+/// What failed, as one sentence
+FOUNDATION_EXPORT NSString *const NSLocalizedFailureErrorKey;
 typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
 @interface NSProcessInfo (AppleNames)
 /// The iOS version that UIKit shows apps, or 18.0 without UIKit.

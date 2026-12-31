@@ -386,3 +386,27 @@ FILE *funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)
   if (!file) free(f);
   return file;
 }
+
+kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object) {
+  if (task != mach_task_self_ || flavor != VM_REGION_BASIC_INFO_64 || *count < VM_REGION_BASIC_INFO_COUNT_64) return KERN_INVALID_ARGUMENT;
+  FILE *maps = fopen("/proc/self/maps", "re");
+  if (!maps) return KERN_FAILURE;
+  char line[4400], rights[5];
+  unsigned long start, end, offset;
+  kern_return_t result = KERN_INVALID_ADDRESS;
+  while (fgets(line, sizeof line, maps)) {
+    if (sscanf(line, "%lx-%lx %4s %lx", &start, &end, rights, &offset) != 4 || end <= *address) continue;
+    struct vm_region_basic_info_64 found = {0};
+    found.protection = (rights[0] == 'r' ? 1 : 0) | (rights[1] == 'w' ? 2 : 0) | (rights[2] == 'x' ? 4 : 0);
+    found.max_protection = 7;
+    found.shared = rights[3] == 's';
+    found.offset = offset;
+    memcpy(info, &found, sizeof found);
+    *address = start; *size = end - start; *count = VM_REGION_BASIC_INFO_COUNT_64;
+    if (object) *object = MACH_PORT_NULL;
+    result = KERN_SUCCESS;
+    break;
+  }
+  fclose(maps);
+  return result;
+}

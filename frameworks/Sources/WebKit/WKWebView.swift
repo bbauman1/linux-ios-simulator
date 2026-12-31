@@ -8,6 +8,10 @@ import FoundationNetworking
   open weak var navigationDelegate: (any WKNavigationDelegate)?
   open weak var uiDelegate: (any WKUIDelegate)?
   open var scrollView: UIScrollView { scroller }
+  /// Pages can't use a camera or microphone here.
+  /*@objc*/ open private(set) var cameraCaptureState = WKMediaCaptureState.none, microphoneCaptureState = WKMediaCaptureState.none
+  @preconcurrency open func setCameraCaptureState(_ state: WKMediaCaptureState, completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
+  @preconcurrency open func setMicrophoneCaptureState(_ state: WKMediaCaptureState, completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
   public let backForwardList = WKBackForwardList()
   public nonisolated(unsafe) let _watchers = _SIMWatchers()
 

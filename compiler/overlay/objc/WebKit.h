@@ -24,4 +24,12 @@ __attribute__((swift_attr("@MainActor"))) @protocol WKNavigationDelegate <NSObje
 - (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)navigationAction didBecomeDownload:(WKDownload *)download NS_SWIFT_NAME(webView(_:navigationAction:didBecome:));
 - (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download NS_SWIFT_NAME(webView(_:navigationResponse:didBecome:));
 @end
+
+__attribute__((swift_attr("@MainActor"))) @protocol WKDownloadDelegate <NSObject>
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)suggestedFilename completionHandler:(SIM_ANSWER void (^)(NSURL *_Nullable destination))completionHandler NS_SWIFT_NAME(download(_:decideDestinationUsing:suggestedFilename:completionHandler:));
+@optional
+- (void)download:(WKDownload *)download didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge completionHandler:(SIM_ANSWER void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *_Nullable))completionHandler NS_SWIFT_NAME(download(_:didReceive:completionHandler:)) __attribute__((swift_async_name("download(_:respondTo:)")));
+- (void)downloadDidFinish:(WKDownload *)download;
+- (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(nullable NSData *)resumeData NS_SWIFT_NAME(download(_:didFailWithError:resumeData:));
+@end
 NS_ASSUME_NONNULL_END

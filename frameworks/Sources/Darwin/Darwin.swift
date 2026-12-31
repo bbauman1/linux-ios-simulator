@@ -39,7 +39,7 @@ public func flistxattr(_ fd: Int32, _ names: UnsafeMutablePointer<CChar>!, _ siz
 public func pthread_setname_np(_ name: UnsafePointer<CChar>) -> Int32 { sim_setthreadname(name) }
 /// What `dladdr` finds out about an address. Glibc's module leaves it out.
 public struct Dl_info {
-  public var dli_fname: UnsafePointer<CChar>?, dli_fbase: UnsafeMutableRawPointer?, dli_sname: UnsafePointer<CChar>?, dli_saddr: UnsafeMutableRawPointer?
+  public var dli_fname: UnsafePointer<CChar>!, dli_fbase: UnsafeMutableRawPointer!, dli_sname: UnsafePointer<CChar>!, dli_saddr: UnsafeMutableRawPointer!
   public init() {}
 }
 public func dladdr(_ address: UnsafeRawPointer!, _ info: UnsafeMutablePointer<Dl_info>!) -> Int32 { _dladdr(address, info) }
@@ -78,3 +78,24 @@ public func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm
 public func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.gmtime(time) }
 @discardableResult public func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Glibc.strftime(text, size, format, time) }
 @discardableResult public func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Glibc.mktime(time) }
+
+// MARK: Renaming
+public let RENAME_SWAP: UInt32 = 2, RENAME_EXCL: UInt32 = 4, RENAME_NOFOLLOW_ANY: UInt32 = 16
+@_silgen_name("renameat2") private func renameat2(_ from: Int32, _ old: UnsafePointer<CChar>?, _ to: Int32, _ new: UnsafePointer<CChar>?, _ flags: UInt32) -> Int32
+/// Linux can also swap two files and refuse to replace one, with other numbers.
+public func renameatx_np(_ from: Int32, _ old: UnsafePointer<CChar>!, _ to: Int32, _ new: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 {
+  let swap = flags & RENAME_SWAP != 0, alone = flags & RENAME_EXCL != 0
+  guard flags & ~(RENAME_SWAP | RENAME_EXCL | RENAME_NOFOLLOW_ANY) == 0, !(swap && alone) else { errno = EINVAL; return -1 }
+  return renameat2(from, old, to, new, (alone ? 1 : 0) | (swap ? 2 : 0))
+}
+public func renamex_np(_ old: UnsafePointer<CChar>!, _ new: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 { renameatx_np(AT_FDCWD, old, AT_FDCWD, new, flags) }
+
+/// The header of an IP packet, with the names that BSD gives its fields
+public struct ip {
+  private var first: UInt8 = 0
+  public var ip_tos: UInt8 = 0, ip_len: UInt16 = 0, ip_id: UInt16 = 0, ip_off: UInt16 = 0, ip_ttl: UInt8 = 0, ip_p: UInt8 = 0, ip_sum: UInt16 = 0
+  public var ip_src = in_addr(), ip_dst = in_addr()
+  public var ip_hl: UInt32 { get { UInt32(first & 15) } set { first = first & 0xf0 | UInt8(newValue & 15) } }
+  public var ip_v: UInt32 { get { UInt32(first >> 4) } set { first = first & 15 | UInt8(newValue & 15) << 4 } }
+  public init() {}
+}

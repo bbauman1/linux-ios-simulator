@@ -57,7 +57,7 @@ sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_expo
 build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
-"$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
+"$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift" "$D/Sources/Darwin/Sockets.swift"
 "$SWIFTC" "${F[@]}" -parse-as-library -module-name MachO -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" -I "$out/darwin/include" "$D/Sources/MachO/MachO.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.

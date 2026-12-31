@@ -12,11 +12,39 @@ public struct segment_command_64 {
   public var vmaddr: UInt64 = 0, vmsize: UInt64 = 0, fileoff: UInt64 = 0, filesize: UInt64 = 0, maxprot: Int32 = 0, initprot: Int32 = 0, nsects: UInt32 = 0, flags: UInt32 = 0
   public init() {}
 }
-public var LC_SEGMENT: UInt32 { 1 }
-public var LC_SEGMENT_64: UInt32 { 0x19 }
-public var LC_UUID: UInt32 { 0x1b }
+public struct section_64 {
+  public var sectname: segment_command_64.Name = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), segname: segment_command_64.Name = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  public var addr: UInt64 = 0, size: UInt64 = 0, offset: UInt32 = 0, align: UInt32 = 0, reloff: UInt32 = 0, nreloc: UInt32 = 0, flags: UInt32 = 0, reserved1: UInt32 = 0, reserved2: UInt32 = 0, reserved3: UInt32 = 0
+  public init() {}
+}
+public struct symtab_command { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, symoff: UInt32 = 0, nsyms: UInt32 = 0, stroff: UInt32 = 0, strsize: UInt32 = 0; public init() {} }
+public struct dysymtab_command {
+  public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, ilocalsym: UInt32 = 0, nlocalsym: UInt32 = 0, iextdefsym: UInt32 = 0, nextdefsym: UInt32 = 0, iundefsym: UInt32 = 0, nundefsym: UInt32 = 0
+  public var tocoff: UInt32 = 0, ntoc: UInt32 = 0, modtaboff: UInt32 = 0, nmodtab: UInt32 = 0, extrefsymoff: UInt32 = 0, nextrefsyms: UInt32 = 0, indirectsymoff: UInt32 = 0, nindirectsyms: UInt32 = 0
+  public var extreloff: UInt32 = 0, nextrel: UInt32 = 0, locreloff: UInt32 = 0, nlocrel: UInt32 = 0
+  public init() {}
+}
+public struct nlist_64 {
+  public struct Name { public var n_strx: UInt32 = 0; public init() {}; public init(n_strx: UInt32) { self.n_strx = n_strx } }
+  public var n_un = Name(), n_type: UInt8 = 0, n_sect: UInt8 = 0, n_desc: UInt16 = 0, n_value: UInt64 = 0
+  public init() {}
+}
+public var LC_SYMTAB: Int32 { 2 }
+public var LC_DYSYMTAB: Int32 { 0xb }
+public var SECTION_TYPE: Int32 { 0xff }
+public var S_NON_LAZY_SYMBOL_POINTERS: Int32 { 6 }
+public var S_LAZY_SYMBOL_POINTERS: Int32 { 7 }
+public var INDIRECT_SYMBOL_LOCAL: UInt32 { 0x8000_0000 }
+public var INDIRECT_SYMBOL_ABS: Int32 { 0x4000_0000 }
+public var SEG_LINKEDIT: String { "__LINKEDIT" }
+public var LC_SEGMENT: Int32 { 1 }
+public var LC_SEGMENT_64: Int32 { 0x19 }
+public var LC_UUID: Int32 { 0x1b }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
 public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
+/// Apple calls these for each image with such a header.
+public func _dyld_register_func_for_add_image(_ function: ((UnsafePointer<mach_header>?, Int) -> Void)?) {}
+public func _dyld_register_func_for_remove_image(_ function: ((UnsafePointer<mach_header>?, Int) -> Void)?) {}
 public var SEG_TEXT: String { "__TEXT" }
 public var SEG_DATA: String { "__DATA" }
 /// No image here has such a header, so there is no section to find.
