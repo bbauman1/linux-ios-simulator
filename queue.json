@@ -58,8 +58,8 @@
    "title": "Hidden status bars in mixed apps, grids like Apple's, faster charts",
    "body": "SwiftUI pages in apps that also use UIKit can hide the status bar, grids share out their room as Apple's do, and charts with many dots are faster.\n\n- `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` had no effect where SwiftUI runs inside a `UIHostingController`. The controller now tells UIKit. New test: uikit-bridge/Tests/status-bar.swift.\n- `Grid`: a flexible cell over several columns makes its columns flexible, columns are as wide as their cells became, and what a wide cell lacks goes to its columns evenly. `ViewThatFits(in: .vertical)` measures at the width it has. All frames of the pages `layout-stacks`, `layout-guides`, `layout-grids` and `layout-fits` now match iOS 18.0 and 27.2 to within a point.\n- Charts: 100 or more plain dots of one opaque color are drawn as one shape. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots still move one by one, also when some leave a sliding chart.",
    "since": 1798675055.8827164,
-   "ok": "090dd5e6202e4b9d17699239a5348385abdd4356",
-   "on": "b0bf7eee3224c293cee3ec99fc9f4baf621c64d4"
+   "ok": "5c71d6ba7de1484778d98b02560dadccb7173909",
+   "on": "458be701e6a7b438602634fef07402043ba3f435"
   },
   {
    "pr": 1000079,
@@ -187,8 +187,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677593.9527316,
-  "beat": 1798677593.9527316
+  "since": 1798677604.6830564,
+  "beat": 1798677604.6830564
  },
  "limit": 8,
  "runs": [
@@ -229,18 +229,6 @@
    ],
    "since": 1798677112.3068697,
    "beat": 1798677558.3152306
-  },
-  {
-   "by": "d63b653d",
-   "kind": "check",
-   "prs": [
-    1000078
-   ],
-   "shas": [
-    "5c71d6ba7de1484778d98b02560dadccb7173909"
-   ],
-   "since": 1798677115.0104668,
-   "beat": 1798677551.3048816
   },
   {
    "by": "e62a0a04",
