@@ -113,6 +113,14 @@
    "title": "Animations inside modifiers, blend modes with opacity, and C++ in Swift frameworks",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound by building two open source projects unmodified: Pow, a library of SwiftUI effects, and Satin, a 3D engine on Metal.\n\nSwiftUI:\n- An animation set inside a view modifier reaches the animatable data of the views it changes. Such values used to jump to their end.\n- A view with a blend mode and an opacity or shadow mixes with the page behind it. It used to mix with an empty layer, so the blend mode had no effect.\n\nBuilding:\n- A framework of Swift and C++ builds with the normal compiler when its `.mm` files hold no Objective-C.\n- `<CoreText/CoreText.h>`, `<CoreGraphics/CoreGraphics.h>` and `<CoreFoundation/CoreFoundation.h>` can be included from C++.\n\nFrameworks:\n- simd: every `simd_make_\u2026` function, `simd_equal` and `simd_matrix`, written by a script for all vector types.\n- ARKit: the camera's matrices for an orientation and a view size, and points projected on the screen. There is still no AR camera.\n- MetalKit: async loading of several textures at once. Also `Thread.main` and an empty `NSRegularExpression`.\n\nNot solved here: Satin's example builds, but its pages stay black. The size of its Metal layer is the reason, and Apple's rule for it is being measured first.\n\nTests: all 555 SwiftUI tests, 63 simd checks, the compiler choice, and a new check for blend modes pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798689112.964704
+  },
+  {
+   "pr": 1000172,
+   "branch": "apps/more-package-gaps",
+   "sha": "c2dc1083b9cec57ae929fd419e042f863acfad47",
+   "title": "Make empty attributed strings, and bundles of empty string catalogs",
+   "body": "Two gaps that stopped open source apps from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, which Foundation on Linux doesn't have.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n\nEach has a test.",
+   "since": 1798689164.5615268
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689161.4089344,
-  "beat": 1798689161.4089344
+  "since": 1798689166.88355,
+  "beat": 1798689166.8835502
  },
  "limit": 8,
  "runs": [
@@ -462,7 +470,7 @@
   1000156,
   1000157
  ],
- "last": 1000171,
+ "last": 1000172,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
