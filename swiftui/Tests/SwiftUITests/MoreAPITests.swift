@@ -204,4 +204,18 @@ import Testing
         #expect(drawings(host, animator, [25, 25.2, 25.4]).count == 1)
     }
     #endif
+
+    private struct ChosenKey: PreferenceKey { static let defaultValue: Anchor<CGRect>? = nil; static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() } }
+    @Test func overlaysNeverSeeTheDefaultValueFirst() {
+        final class Record { var missing = 0 }
+        let record = Record()
+        _ = host(200, 100, HStack { ForEach(0..<3) { i in Color.red.anchorPreference(key: ChosenKey.self, value: .bounds) { i == 1 ? $0 : nil } } }
+            .overlayPreferenceValue(ChosenKey.self) { anchor in GeometryReader { _ in let _ = anchor == nil ? record.missing += 1 : (); Color.clear } })
+        #expect(record.missing == 0)
+    }
+    @Test func scaledFonts() {
+        let env = EnvironmentValues()
+        #expect(Font.body.scaled(by: 2).resolve(in: env).size == 34)
+        #expect(Font.system(size: 10).scaled(by: 0.5).scaled(by: 3).bold().resolve(in: env).size == 15)
+    }
 }

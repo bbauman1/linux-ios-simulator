@@ -193,7 +193,17 @@ SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) 
         return out;
     }
     auto codec = open_codec(data, length);
-    if (!codec) return nullptr;
+    if (!codec) {
+        // TIFF, BMP, or the largest of an icon's pictures
+        SrImageFile *f = sr_image_file_open(data, length);
+        int best = 0;
+        SrImage *i = nullptr, *out = nullptr;
+        if (f && sr_image_file_format(f) == SR_IMAGE_ICO)
+            for (int k = 1; k < sr_image_file_frame_count(f); k++) if (sr_image_file_frame_width(f, k) > sr_image_file_frame_width(f, best)) best = k;
+        if (f && sr_image_file_format(f) != SR_IMAGE_GIF) i = sr_image_file_copy_frame(f, best, 0), out = sr_image_copy_with_scale(i, scale);
+        sr_release(i), sr_release(f);
+        return out;
+    }
     // Decode now, so that errors show here and drawing is cheap.
     // getPixels, unlike getImage, leaves the Exif orientation alone.
     SkBitmap b;
@@ -205,8 +215,11 @@ SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) 
 }
 int32_t sr_image_encoded_orientation(const void *data, size_t length) {
     if (auto f = HeifFile::open(data, length)) return f->orientation;
-    auto codec = open_codec(data, length);
-    return codec ? (int32_t)codec->getOrigin() : 0;
+    if (auto codec = open_codec(data, length)) return (int32_t)codec->getOrigin();
+    SrImageFile *f = sr_image_file_open(data, length);
+    const int32_t o = f && sr_image_file_format(f) != SR_IMAGE_GIF ? sr_image_file_orientation(f) : 0;
+    sr_release(f);
+    return o;
 }
 SrImage *sr_image_create_subimage(const SrImage *i, SrRect r) {
     if (!i) return nullptr;
@@ -1098,6 +1111,7 @@ struct SrContext : SrObject {
     std::unique_ptr<Frame> frame;  // for large pictures: draws on several cores, once somebody looks
     SkCanvas *canvas = nullptr;
     double scale = 1;
+    bool is_page = false;  // of a PDF
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
@@ -1373,6 +1387,12 @@ SrContext *sr_context_create_recording_rect(SrRect rect) {
     c->canvas = c->recorder->beginRecording(sk(rect));
     return c;
 }
+SrContext *sr_context_create_page(SrSize size) {
+    SrContext *c = sr_context_create_recording(size);
+    if (c) c->is_page = true;
+    return c;
+}
+bool sr_context_is_page(const SrContext *c) { return c && c->is_page; }
 SrPicture *sr_context_finish_recording(SrContext *c) {
     NEED_CANVAS(nullptr);
     if (!c->recorder) return nullptr;

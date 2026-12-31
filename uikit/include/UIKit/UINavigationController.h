@@ -27,6 +27,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @end
 @class UIBarButtonItemGroup;
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
+- (CGRect)simPlaceIn:(UIView *)view NS_SWIFT_NAME(_place(in:));
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;

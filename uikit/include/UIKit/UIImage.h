@@ -129,6 +129,7 @@ UIKIT_EXTERN NSData *_Nullable UIImagePNGRepresentation(UIImage *image);
 // Nothing here writes HEIC. The data is a JPEG, or a PNG for a picture with see-through parts, which UIImage and browsers read.
 UIKIT_EXTERN NSData *_Nullable UIImageHEICRepresentation(UIImage *image);
 UIKIT_EXTERN NSData *_Nullable UIImageJPEGRepresentation(UIImage *image, CGFloat quality);
+UIKIT_EXTERN NSData *_Nullable UIImageHEICRepresentation(UIImage *image);
 UIKIT_EXTERN void UIGraphicsBeginImageContext(CGSize size);
 UIKIT_EXTERN void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale);
 UIKIT_EXTERN UIImage *_Nullable UIGraphicsGetImageFromCurrentImageContext(void);
