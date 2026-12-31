@@ -309,7 +309,7 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     service.delegate = watcher; browser.delegate = watcher
     service.publish(); browser.searchForServices(ofType: "_a._tcp.", inDomain: ""); browser.stop()
     waitAMoment()
-    check(watcher.log == ["not published", "searching", "stopped"], "services are neither announced nor found")
+    check(watcher.log == ["published", "searching", "stopped"], "services are announced within the app")
 // Measurement.FormatStyle. The units per region are ICU's.
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
 same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")
@@ -370,6 +370,7 @@ final class Slow: @unchecked Sendable {
 private final class Changes: @unchecked Sendable { var count = 0 }
 private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrowserDelegate, @unchecked Sendable {
   var log: [String] = []
+  func netServiceDidPublish(_ sender: NetService) { log.append("published") }
   func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) { log.append("not published") }
   func netServiceBrowserWillSearch(_ browser: NetServiceBrowser) { log.append("searching") }
   func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }
