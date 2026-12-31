@@ -67,11 +67,11 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     let backing = model.persistentBackingData
     if let context = backing.context {
       precondition(context === self, "\(backing.entity.name) already belongs to another ModelContext.")
-      if deleted.removeValue(forKey: backing.id) != nil { backing.isDeleted = false; changed[backing.id] = model; touched() }
+      if deleted[backing.id] != nil { willChange(model, .belongs(false)); deleted[backing.id] = nil; backing.isDeleted = false; changed[backing.id] = model; touched() }
       return
     }
     let store = container.store(backing.entity.name)
-    backing.context = self; backing.isDeleted = false; backing.id = PersistentIdentifier(storeIdentifier: store.identifier, entityName: backing.id.entityName, key: backing.id.key)
+    willChange(model, .belongs(false)); backing.context = self; backing.isDeleted = false; backing.id = PersistentIdentifier(storeIdentifier: store.identifier, entityName: backing.id.entityName, key: backing.id.key)
     inserted[backing.id] = model; register(model); backing.settle(model)
     for property in backing.entity.properties where property.target != nil { for other in backing.models(property) { insert(any: other) } }
     touched()
@@ -81,7 +81,7 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
   private func delete(any model: any PersistentModel) {
     let backing = model.persistentBackingData, id = backing.id
     guard backing.context === self, !backing.isDeleted else { return }
-    backing.isDeleted = true
+    willChange(model, .belongs(true)); backing.isDeleted = true
     let related = backing.entity.properties.filter { $0.target != nil }.map { ($0, backing.models($0)) }
     if inserted.removeValue(forKey: id) == nil { changed[id] = nil; deleted[id] = model } else { registered[id] = nil }
     for (property, others) in related {
@@ -93,9 +93,20 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     }
     touched()
   }
+  /// For undo: only this object, because everything that changed with it has a step of its own.
+  func setBelongs(_ model: any PersistentModel, _ belongs: Bool) {
+    let backing = model.persistentBackingData, id = backing.id
+    if belongs {
+      backing.context = self; backing.isDeleted = false
+      if deleted.removeValue(forKey: id) != nil { changed[id] = model } else { inserted[id] = model }
+      register(model)
+    } else if inserted.removeValue(forKey: id) != nil { backing.context = nil; registered[id] = nil } else { backing.isDeleted = true; changed[id] = nil; deleted[id] = model }
+    touched()
+  }
   public func delete<T: PersistentModel>(model: T.Type, where predicate: Predicate<T>? = nil, includeSubclasses: Bool = true) throws { for item in try fetch(FetchDescriptor(predicate: predicate)) { delete(item) } }
 
   public func rollback() {
+    forgetUndo()
     for model in inserted.values { model.persistentBackingData.context = nil; registered[model.persistentModelID] = nil }
     let others = Array(changed.values) + Array(deleted.values); inserted = [:]; changed = [:]; deleted = [:]
     for model in others {
