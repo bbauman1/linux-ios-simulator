@@ -283,7 +283,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
   /// Apple's class gets it from NSObject, so subclasses override it.
   public override init() { source = ""; injectionTime = .atDocumentStart; isForMainFrameOnly = false }
-  public convenience init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool, in contentWorld: WKContentWorld) { self.init(source: source, injectionTime: injectionTime, forMainFrameOnly: forMainFrameOnly) }
+  public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool, in contentWorld: WKContentWorld) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
 }
 /*@objc(WKScriptMessage)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKScriptMessage: NSObject {

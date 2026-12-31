@@ -186,18 +186,26 @@ final class KeptGlass {
         }
         if spread.shadows.isEmpty, hasMaterial(node) { node.opacity *= opacity; return nil }
         // A layer with a shadow ignores the opacity, so that gets one of its own.
-        var layers = 0
+        var layers = beginBlend(&node, context)
         if opacity < 1 {
             sr_context_set_alpha(context, opacity)
             sr_context_begin_layer(context)
             layers += 1
         }
         for shadow in spread.shadows.reversed() {
-            sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+            sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             sr_context_begin_layer(context)
             layers += 1
         }
         return layers
+    }
+    /// Mixes with what is behind it outside of all other layers, since inside of one for opacity or a shadow there is nothing to mix with.
+    private func beginBlend(_ node: inout RenderNode, _ context: OpaquePointer) -> Int {
+        guard let mode = node.blendMode, mode != .normal else { return 0 }
+        node.blendMode = nil
+        sr_context_set_blend_mode(context, Self.blend(mode))
+        sr_context_begin_layer(context)
+        return 1
     }
     /// The part of the shadow outside the shape.
     private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer) {
@@ -206,7 +214,7 @@ final class KeptGlass {
         outside.addPath(path)
         sr_context_save(context)
         withPath(outside) { sr_context_clip_path(context, $0, true) }
-        sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
         sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
@@ -241,22 +249,17 @@ final class KeptGlass {
             if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
         }
-        var layers = 0
+        var layers = beginBlend(&node, context)
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
             if let shadow = node.shadow {
-                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+                sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             }
             sr_context_begin_layer(context)
             layers += 1
         }
         if let blend = node.glassBlend {
             sr_context_set_blend_mode(context, blend.isPanelShadow ? SR_BLEND_MENU_SHADOW : blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isLabel ? (blend.isDark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT) : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
-            sr_context_begin_layer(context)
-            layers += 1
-        }
-        if let mode = node.blendMode, mode != .normal {
-            sr_context_set_blend_mode(context, Self.blend(mode))
             sr_context_begin_layer(context)
             layers += 1
         }

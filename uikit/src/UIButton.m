@@ -141,7 +141,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   }
   [super simPrimary:a];
 }
-- (UILabel *)titleLabel { return _label; }
+// Whoever asks for it may tie constraints to it, so it is in the button from then on, also without a title.
+- (UILabel *)titleLabel {
+  if (_label && !_label.superview) [UIView performWithoutAnimation:^{ [self addSubview:self->_label]; }];
+  return _label;
+}
 - (UIImageView *)imageView {
   if (!_icon) { _icon = [UIImageView new]; _icon.isAccessibilityElement = NO; }
   return _icon;
@@ -507,7 +511,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     CGSize s = [self simArrange:CGRectMake(0, 0, MAX(0, w - e.leading - e.trailing), 0) apply:NO];
     return CGSizeMake(SIMCeilToPixel(s.width + e.leading + e.trailing), SIMCeilToPixel(s.height + e.top + e.bottom));
   }
-  BOOL text = _label.superview == self;
+  BOOL text = _label.superview == self && _label.attributedText.length;
   CGSize s = [self simArrange:CGRectMake(0, 0, CGFLOAT_MAX, 0) apply:NO], b = self.currentBackgroundImage.size;
   UIEdgeInsets i = _contentEdgeInsets;
   // With no insets of its own, a titled button keeps 6 points above and below.

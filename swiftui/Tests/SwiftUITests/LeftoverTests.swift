@@ -206,3 +206,31 @@ import Testing
         #expect(abs(status[0] + status[2] / 2 - 201) < 1)
     }
 }
+
+@MainActor @Suite struct TallerCellsTests {
+    private struct Page: View {
+        var body: some View {
+            VStack(spacing: 0) {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 0) { ForEach(0..<60, id: \.self) { i in Text("cell \(i)").frame(width: 60, height: i < 25 ? 40 : 200) } }
+                }.fixedSize(horizontal: false, vertical: true)
+                Text("below")
+                Spacer(minLength: 0)
+            }
+        }
+    }
+    @Test func aRowGrowsWithCellsFurtherOn() throws {
+        let h = host(300, 400, Page())
+        h.render()
+        #expect(try #require(h.element(label: "below")).frame[1] == 40)
+        for i in 0..<12 {
+            let t = Double(i)
+            h.touchBegan(at: CGPoint(x: 290, y: 20), time: t)
+            h.touchMoved(at: CGPoint(x: 150, y: 20), time: t + 0.1); h.touchMoved(at: CGPoint(x: 10, y: 20), time: t + 0.3)
+            h.touchMoved(at: CGPoint(x: 10, y: 20), time: t + 0.6)
+            h.touchEnded(at: CGPoint(x: 10, y: 20), time: t + 0.6); h.advance(to: t + 0.9); h.render()
+        }
+        #expect(h.labels.contains("cell 55"))
+        #expect(try #require(h.element(label: "below")).frame[1] == 200)
+    }
+}

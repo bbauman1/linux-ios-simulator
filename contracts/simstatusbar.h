@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <simrender.h>
@@ -270,6 +271,24 @@ static inline void sim_pad_handle_draw(SrContext *c, double width, double height
 /// The bar at the bottom for swiping home, on iOS 18 as it rests: it is fainter than right after a new page comes up, when
 /// Apple's is black or white. iOS 27.2 shows none on iPhones in the captures, and on an iPad also a handle for the window's size. Draw it above everything, like the status bar.
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
+/// The Dynamic Island, black over everything. Apple's simulator leaves it out of screenshots and shows it in recordings, so
+/// hosts draw it only with SIM_ISLAND=1. Measured on iOS 27.2 (iPhone 17); on other phones it is a guess.
+static inline bool sim_island_shows(double width, double height, double safe_top) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("SIM_ISLAND"); on = e && atoi(e) != 0; }
+    return on && safe_top >= 59 && height > width;
+}
+static inline SrRect sim_island_place(double width, double safe_top) { return sr_rect((width - 376 / 3.0) / 2, safe_top - 48, 376 / 3.0, 110 / 3.0); }
+static inline void sim_island_draw(SrContext *c, double width, double height, double safe_top) {
+    if (!sim_island_shows(width, height, safe_top)) return;
+    SrRect r = sim_island_place(width, safe_top);
+    SrPath *p = sr_path_create();
+    sr_path_add_corner_rect(p, r, r.size.height / 2, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
+    sr_context_save(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+    sim__fill(c, p);
+    sr_context_restore(c);
+}
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
     bool pad = height >= 700 && safe_bottom < 30;  // also in a narrow window; phones have 34 upright, and are lower on their side
     if ((ios >= 27 && !pad) || safe_bottom <= 0) return;

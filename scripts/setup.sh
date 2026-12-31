@@ -9,7 +9,7 @@ mkdir -p "$logs" "$stamps"
 [ "${VERSION_ID:-}" = 24.04 ] || echo "Warning: this is only tested on Ubuntu 24.04"
 
 packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate-ninja pkg-config git curl python3 binutils
-  libheif1 libheif-plugin-libde265 libheif-plugin-aomdec
+  libheif1 libheif-plugin-libde265 libheif-plugin-aomdec libheif-plugin-x265 libheif-plugin-aomenc
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
   hyphen-en-us autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
@@ -69,7 +69,11 @@ icons() {
   cp -r symbols/include "$sim/symbols/include"
   install -m 755 "$sim/build/symbols/libsimsymbols.so" "$sim/symbols/lib/"
 }
-viewer() { cd viewer && npm ci --no-audit --no-fund; }
+viewer() {
+  mkdir -p "$sim/render/lib"
+  /usr/bin/clang -O2 -Wall -fPIC -shared -o "$sim/render/lib/libsimdate.so" viewer/clock/simdate.c
+  cd viewer && npm ci --no-audit --no-fund
+}
 swift_toolchain() { python3 -I scripts/fetch-swift.py "$sim/swift" && "$sim/swift/usr/bin/swift" --version; }
 simbuild() {
   swift build --package-path xcode-build --scratch-path "$sim/build/simbuild" -c release --product simbuild
@@ -109,7 +113,7 @@ uikit() {
 part swift scripts/fetch-swift.py swift_toolchain
 part renderer "rendering objc-frameworks/metal" renderer & a=$!
 part icons symbols icons & b=$!
-part viewer "viewer/package.json viewer/package-lock.json" viewer & c=$!
+part viewer "viewer/package.json viewer/package-lock.json viewer/clock" viewer & c=$!
 part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
 finish $a $b $c $d
 export PATH=$sim/swift/usr/bin:$PATH

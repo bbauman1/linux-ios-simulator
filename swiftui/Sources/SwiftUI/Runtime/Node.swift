@@ -41,12 +41,18 @@ class Node {
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
     final var currentAnimation: Animation? {
-        var node: Node? = self
-        while let current = node {
-            if case .use(let animation) = current.scopedAnimation { return animation }
+        var node: Node? = self, changes: [(Animation?) -> Animation?] = [], animation = host.currentAnimation
+        search: while let current = node {
+            switch current.scopedAnimation {
+            case .use(let own): animation = own; break search
+            case .transform(let change): changes.append(change)
+            case .inherited: break
+            }
             node = current.parent
         }
-        return host.currentAnimation
+        // From the outside in, as when it is drawn.
+        for change in changes.reversed() { animation = change(animation) }
+        return animation
     }
 
     /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.

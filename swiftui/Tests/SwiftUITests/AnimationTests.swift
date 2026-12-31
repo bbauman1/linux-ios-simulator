@@ -581,6 +581,35 @@ import Testing
         player.commit(at: 4.1)
         #expect(model.other == 9, "it says when it is in place")
     }
+    /// As the package Pow writes its shine: data of its own, moved by the animation of the modifier or view around it.
+    @Test func animatableDataFollowsTheAnimationAroundIt() {
+        struct Bar: ViewModifier, Animatable {
+            var animatableData: CGFloat
+            func body(content: Content) -> some View { content.overlay { GeometryReader { _ in Color.red.frame(width: 100 * animatableData, height: 5) } }.animation(nil, value: animatableData) }
+        }
+        struct Example: View {
+            let model: Model, kind: Int
+            var body: some View {
+                let blue = Color.blue.frame(width: 100, height: 20), bar = Bar(animatableData: model.isOn ? 1 : 0)
+                switch kind {
+                case 0: blue.modifier(bar.animation(.linear(duration: 1)))
+                case 1: blue.modifier(bar).animation(.linear(duration: 1))
+                case 2: blue.modifier(bar).transaction { $0.animation = $0.animation?.speed(0.5) }
+                default: blue.animation(.linear(duration: 9)) { $0.modifier(bar) }.animation(.linear(duration: 1))
+                }
+            }
+        }
+        for (kind, wanted) in [(0, 50.0), (1, 50), (2, 25), (3, 500 / 90)] {
+            let model = Model(), host = ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, kind: kind)), animator = Animator()
+            host.playsAnimatedValues = true
+            animator.update(host.render(at: 0), animation: nil, at: 0)
+            if kind == 2 { withAnimation(.linear(duration: 1)) { model.isOn = true } } else { model.isOn = true }
+            for time in [0, 0.5] { host.advance(to: time); animator.update(host.render(at: time), animation: host.animation, at: time) }
+            func red(_ node: RenderNode) -> [Double] { var found = node.children.flatMap(red); if case .shape(_, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.5 { found.append(node.frame.width) }; return found }
+            let width = red(animator.frame(at: 0.5)).first ?? -1
+            #expect(abs(width - wanted) < 1, "kind \(kind): \(width)")
+        }
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()

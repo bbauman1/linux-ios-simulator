@@ -25,6 +25,8 @@ import FoundationAdditions
     @Test func menuGetsTheHeldOrChosenRows() {
         let h = phone(Rows(isEditing: false))
         hold("row 3", h)
+        // The preview has the row's menu in it, which must not open once more.
+        #expect(h.unsettledUpdates == 0)
         h.tap(h.element(label: "One"))
         #expect(h.labels.contains("log one [3]"))
         hold("row 2", h)

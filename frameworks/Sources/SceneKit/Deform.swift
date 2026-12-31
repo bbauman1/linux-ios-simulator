@@ -113,7 +113,11 @@ extension _SCNPaths where Self: SCNNode {
     if rest.hasPrefix("/"), let dot = rest.firstIndex(of: "."), let other = node.childNode(withName: String(rest[rest.index(after: rest.startIndex)..<dot]), recursively: true) { node = other; rest = rest[rest.index(after: dot)...] }
     return (node, String(rest))
   }
-  public func setValue(_ value: Any?, forKeyPath keyPath: String) {
+#if !SIM_OBJC_RUNTIME
+  public func setValue(_ value: Any?, forKeyPath keyPath: String) { setByPath(value, keyPath) }
+  public func value(forKeyPath keyPath: String) -> Any? { byPath(keyPath) }
+#endif
+  func setByPath(_ value: Any?, _ keyPath: String) {
     let (node, path) = find(keyPath)
     if path.hasPrefix("morpher."), let m = node.morpher, let i = m.index(path.dropFirst(8)), let w = Playing.number(value) { return m.setWeight(CGFloat(w.x), forTargetAt: i) }
     var pose = node.pose
@@ -127,7 +131,7 @@ extension _SCNPaths where Self: SCNNode {
       }
     } else { node.setValue(value, forKey: path) }
   }
-  public func value(forKeyPath keyPath: String) -> Any? {
+  func byPath(_ keyPath: String) -> Any? {
     let (node, path) = find(keyPath)
     if path.hasPrefix("morpher."), let m = node.morpher, let i = m.index(path.dropFirst(8)) { return NSNumber(value: Double(m.weight(forTargetAt: i))) }
     if let v = node.pose.value(path) { return path.contains(".") || path == "opacity" ? NSNumber(value: v.x) : path == "rotation" || path == "orientation" ? SCNVector4(v) as Any : SCNVector3(v.xyz) as Any }

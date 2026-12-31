@@ -8,7 +8,11 @@ extension UIFont: _CTFontConvertible {
     /// What the rewriter puts in place of `as UIFont`.
     public var _uiFont: UIFont { self }
 }
-extension CTFont { public var _uiFont: UIFont { UIFont._sim(_simRef) } }
+extension CTFont {
+    public var _uiFont: UIFont { UIFont._sim(_simRef) }
+    /// A UIFontDescriptor and a CTFontDescriptor are one class at Apple.
+    public convenience init(_ descriptor: UIFontDescriptor, size: CGFloat) { self.init(_same: UIFont(descriptor: descriptor, size: size)._ctFont) }
+}
 /// What the rewriter puts in place of `as? UIFont`.
 public func _readFont(_ value: Any?) -> UIFont? { value as? UIFont ?? (value as? CTFont)?._uiFont }
 extension UIColor: _CGColorConvertible { public var _cgColor: CGColor { cgColor } }

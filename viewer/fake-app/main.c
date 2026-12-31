@@ -455,6 +455,15 @@ void tapsim_shortcuts_run(const char *request, void *context, void (*done)(void 
     else done(context, "{\"error\":\"AddItem needs a value for \\\"title\\\" (String)\"}");
 }
 
+/* What UserNotifications has in real apps. */
+char *tapsim_notifications(const char *request) {
+    static int shown;
+    if (strstr(request, "nope")) return strdup("{\"error\":\"no waiting notification has the identifier nope\"}");
+    if (strstr(request, "\"deliver\":\"tea\"")) { shown = 1; show_push("{\"alert\":{\"body\":\"Tea is ready\"}}"); }
+    return strdup(shown ? "{\"waiting\":[],\"shown\":[{\"id\":\"tea\",\"title\":\"Tea\",\"subtitle\":\"\",\"body\":\"Tea is ready\",\"actions\":[\"Stop\"]}]}"
+                        : "{\"waiting\":[{\"id\":\"tea\",\"title\":\"Tea\",\"subtitle\":\"\",\"body\":\"Tea is ready\",\"when\":\"2030-01-01T09:00:00Z\",\"repeats\":true}],\"shown\":[]}");
+}
+
 int main(void) {
     static const char *names[] = {
         "Apples", "Bananas", "Bread", "Butter", "Carrots", "Cheddar", "Coffee", "Eggs",
@@ -518,6 +527,7 @@ int main(void) {
                 if (idle_count < 64) idle_requests[idle_count++] = e.request_id;
                 break;
             case SIMLINK_APPEARANCE: dark = e.dark; simlink_reply_ok(sim, e.request_id); break;
+            case SIMLINK_ACCESSIBILITY: printf("accessibility: %s\n", e.text); fflush(stdout); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_LOCATION:
                 snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
                 simlink_reply_ok(sim, e.request_id);
@@ -527,7 +537,7 @@ int main(void) {
                 snprintf(last_url, sizeof last_url, "%s", e.text);
                 simlink_reply_ok(sim, e.request_id);
                 break;
-            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: simlink_serve(sim, &e); break;
+            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOTIFICATIONS: simlink_serve(sim, &e); break;
             default: simlink_reply_error(sim, e.request_id, "not supported by this app");
             }
         }
