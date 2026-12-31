@@ -247,5 +247,48 @@ extension Main {
             } else { sure(await pinnedLog.wait(for: "sent false"), "nothing sent"); check(pinnedLog.all.contains { $0.contains("-9807") }, "why: \(pinnedLog.all)") }
             pinned.cancel()
         }
+
+        // An app's own server, with a key of each kind
+        try make("req -x509 -newkey rsa:2048 -nodes -keyout rsa.key -out rsa.pem -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost")
+        func identity(_ name: String) throws -> SecIdentity {
+            try make("pkcs12 -export -in \(name).pem -inkey \(name).key -out \(name).p12 -passout pass:x")
+            var items: CFArray?; same(SecPKCS12Import(try Data(contentsOf: folder.appendingPathComponent("\(name).p12")) as NSData, ["passphrase": "x"] as NSDictionary, &items), errSecSuccess, "identity \(name)")
+            return ((items as? [[String: Any]])?.first?["identity"] as? SecIdentity)!
+        }
+        func serve(_ change: (sec_protocol_options_t) -> Void) async -> (NWListener, Log) {
+            let options = NWProtocolTLS.Options(), log = Log(); change(options.securityProtocolOptions)
+            let listener = try! NWListener(using: NWParameters(tls: options)); listener.stateUpdateHandler = { log.add("listener \($0)") }
+            listener.newConnectionHandler = { c in
+                c.stateUpdateHandler = { log.add("\($0)") }; c.start(queue: queue)
+                @Sendable func echo() { c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { data, _, isOver, error in if let data { c.send(content: data, completion: .contentProcessed { _ in }) }; if !isOver && error == nil { echo() } } }
+                echo()
+            }
+            listener.start(queue: queue); _ = await log.wait { $0.all.contains { $0.hasPrefix("listener") } }; return (listener, log)
+        }
+        let own = try identity("good"), rsa = try identity("rsa")
+        let (bare, bareLog) = await serve { _ in }; check(bareLog.all.contains { $0.contains("-9800") }, "a server needs a certificate: \(bareLog.all)"); bare.cancel()
+        for (one, trusts) in [(own, true), (rsa, false)] {
+            let (listener, _) = await serve { sec_protocol_options_set_local_identity($0, sec_identity_create(one)!); sec_protocol_options_add_tls_application_protocol($0, "echo") }
+            let (c, log) = await attempt("localhost", listener.port!.rawValue) { sec_protocol_options_add_tls_application_protocol($0.securityProtocolOptions, "h2"); sec_protocol_options_add_tls_application_protocol($0.securityProtocolOptions, "echo"); sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, trusts) }
+            check(log.all.contains("ready"), "own server: \(log.all)")
+            let big = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+            c.send(content: big, completion: .contentProcessed { _ in }); c.receive(minimumIncompleteLength: big.count + 6, maximumLength: 1 << 20) { data, _, _, _ in log.add(data ?? Data()); log.add("got") }
+            sure(await log.wait(for: "got"), "answer of the own server"); same(log.data, Data("hello\n".utf8) + big, "all of it, in order")
+            same((c.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata)?.securityProtocolMetadata.negotiated, "echo", "protocol of both"); c.cancel(); listener.cancel()
+        }
+        // A server that wants to know who comes
+        for (who, answer) in [(own as SecIdentity?, true), (rsa, false), (nil, false)] {
+            let seen = Log(), (listener, serverLog) = await serve {
+                sec_protocol_options_set_local_identity($0, sec_identity_create_with_certificates(own, [] as NSArray)!); sec_protocol_options_set_peer_authentication_required($0, true)
+                sec_protocol_options_set_verify_block($0, { _, trust, done in
+                    let name = (SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate])?.first.map { SecCertificateCopyData($0) as Data }
+                    var mine: SecCertificate?; SecIdentityCopyCertificate(own, &mine); seen.add("asked"); done(name == mine.map { SecCertificateCopyData($0) as Data })
+                }, queue)
+            }
+            let (c, log) = await attempt("localhost", listener.port!.rawValue) { if let who { sec_protocol_options_set_local_identity($0.securityProtocolOptions, sec_identity_create(who)!) } }
+            c.receive(minimumIncompleteLength: 6, maximumLength: 100) { data, _, _, _ in log.add(data ?? Data()); log.add("got") }
+            _ = await log.wait(for: "got"); same(log.data.count, answer ? 6 : 0, "client's certificate: \(serverLog.all)"); same(seen.all, who == nil ? [] : ["asked"], "asked about the client"); c.cancel(); listener.cancel()
+        }
     }
 }
+extension SecProtocolMetadata { var negotiated: String? { sec_protocol_metadata_get_negotiated_protocol(self).map { String(cString: $0) } } }

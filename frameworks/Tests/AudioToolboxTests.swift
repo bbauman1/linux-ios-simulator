@@ -9,7 +9,7 @@ private func format(_ rate: Double, _ channels: UInt32, _ bits: UInt32, float: B
 nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven = 0
 
 @main struct AudioToolboxTests {
-  static func main() { files(); converted(); extended(); queues(); units(); graph(); finish("AudioToolbox") }
+  static func main() { files(); converted(); extended(); queues(); units(); effects(); graph(); finish("AudioToolbox") }
   static func at(_ name: String) -> NSURL { NSURL(fileURLWithPath: NSTemporaryDirectory() + "/at-\(getpid())-" + name) }
 
   static func property<T>(_ file: AudioFileID, _ id: AudioFilePropertyID, _ start: T) -> T { var value = start, size = UInt32(MemoryLayout<T>.size); same(AudioFileGetProperty(file, id, &size, &value), 0, "property \(id)"); return value }
@@ -56,7 +56,7 @@ nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven =
     let ulaw = AudioStreamBasicDescription(mSampleRate: 8000, mFormatID: kAudioFormatULaw, mFormatFlags: 0, mBytesPerPacket: 1, mFramesPerPacket: 1, mBytesPerFrame: 1, mChannelsPerFrame: 1, mBitsPerChannel: 8, mReserved: 0); var alaw = ulaw; alaw.mFormatID = kAudioFormatALaw
     same(convert(format(8000, 1, 16), ulaw, [Int16(0), 1000, -1000, 32000], UInt8(0), 8), [0xFF, 0xCE, 0x4E, 0x80], "µ-law"); same(convert(ulaw, format(8000, 1, 16), [UInt8(0xFF), 0xCE, 0x4E, 0x80], Int16(0), 8), [0, 988, -988, 32124], "from µ-law")
     for one in stride(from: -32000, through: 32000, by: 777) { let back = convert(alaw, format(8000, 1, 16), convert(format(8000, 1, 16), alaw, [Int16(one)], UInt8(0), 1), Int16(0), 1)[0]; check(abs(Int(back) - one) <= max(8, abs(one) / 30), "A-law of \(one) is \(back)") }
-    var from = ulaw, to = format(8000, 1, 16), none: AudioConverterRef?; from.mFormatID = kAudioFormatMPEG4AAC; same(AudioConverterNew(&from, &to, &none), kAudioConverterErr_FormatNotSupported, "AAC isn't decoded")
+    var from = ulaw, to = format(8000, 1, 16), none: AudioConverterRef?; from.mFormatID = kAudioFormatMIDIStream; same(AudioConverterNew(&from, &to, &none), kAudioConverterErr_FormatNotSupported, "MIDI isn't sound")
   }
 
   static func extended() {
@@ -106,6 +106,48 @@ nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven =
     let output = unit(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO); rendered = 0; set(output, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, AURenderCallbackStruct(inputProc: steady, inputProcRefCon: .init(bitPattern: 8)))
     same(AudioOutputUnitStart(output), kAudioUnitErr_Uninitialized, "not initialized"); AudioUnitInitialize(output); same(AudioOutputUnitStart(output), 0, "started"); usleep(300_000); same(AudioOutputUnitStop(output), 0, "stopped"); check(rendered > 6000 && rendered < 20000, "asked for \(rendered) frames in 0.3 seconds"); usleep(30000); let then = rendered; usleep(50000); same(rendered, then, "silent after stopping"); AudioComponentInstanceDispose(output)
     var any = AudioComponentDescription(); any.componentType = kAudioUnitType_Effect; check(AudioComponentCount(&any) > 5, "effects")
+  }
+  /// A tone of 0.5. The number in its context counts the frames.
+  nonisolated(unsafe) static let whistle: AURenderCallback = { user, _, _, _, frames, list in
+    let state = user.assumingMemoryBound(to: Double.self); for one in UnsafeMutableAudioBufferListPointer(list!) { for i in 0..<Int(frames) { let t = state[1] + Double(i); one.mData!.assumingMemoryBound(to: Float.self)[i] = t < state[2] ? Float(0.5 * sin(2 * .pi * state[0] * t / 44100)) : 0 } }; state[1] += Double(frames); return noErr
+  }
+  static func through(_ kind: OSType, type: OSType = kAudioUnitType_Effect, _ hertz: Double, seconds: Double = 0.5, lasting: Double = 9, _ parameters: [UInt32: Float]) -> [Float] {
+    let state = UnsafeMutablePointer<Double>.allocate(capacity: 3); state[0] = hertz; state[1] = 0; state[2] = lasting * 44100; defer { state.deallocate() }
+    let one = unit(type, kind); defer { AudioComponentInstanceDispose(one) }; set(one, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, AURenderCallbackStruct(inputProc: whistle, inputProcRefCon: state)); AudioUnitInitialize(one)
+    for (id, value) in parameters { same(AudioUnitSetParameter(one, id, kAudioUnitScope_Global, 0, value, 0), 0, "set") }
+    var heard: [Float] = []; while heard.count < Int(seconds * 44100) { let next = render(one, 512); heard += next[..<512] }; return heard
+  }
+  static func loud(_ sound: [Float], _ hertz: Double, from: Double = 0.2, to: Double = 0.5) -> Double {
+    let part = sound[Int(from * 44100)..<min(Int(to * 44100), sound.count)]; var a = 0.0, b = 0.0; for (i, x) in part.enumerated() { let w = 2 * .pi * hertz * Double(i) / 44100; a += Double(x) * cos(w); b += Double(x) * sin(w) }; return 2 * (a * a + b * b).squareRoot() / Double(part.count)
+  }
+  static func near(_ a: Double, _ b: Double, _ by: Double, _ what: String, line: Int = #line) { check(abs(a - b) <= by, "\(what): \(a), not \(b)", line: line) }
+  static func effects() {
+    // Equalizers
+    near(loud(through(kAudioUnitSubType_LowPassFilter, 1000, [0: 1000]), 1000), 0.3536, 0.005, "3 dB down where it starts"); near(loud(through(kAudioUnitSubType_LowPassFilter, 1000, [0: 1000, 1: 6]), 1000), 0.7055, 0.01, "6 dB of resonance"); check(loud(through(kAudioUnitSubType_LowPassFilter, 8000, [0: 1000]), 8000) < 0.02, "high tones go")
+    near(loud(through(kAudioUnitSubType_HighPassFilter, 8000, [0: 1000]), 8000), 0.5, 0.005, "high tones stay"); near(loud(through(kAudioUnitSubType_BandPassFilter, 5000, [:]), 5000), 0.5, 0.005, "the middle of the band"); check(loud(through(kAudioUnitSubType_BandPassFilter, 500, [:]), 500) < 0.05, "outside of it")
+    near(loud(through(kAudioUnitSubType_ParametricEQ, 2000, [2: 6]), 2000), 0.5 * 1.995, 0.01, "6 dB up"); near(loud(through(kAudioUnitSubType_LowShelfFilter, 30, [0: 200, 1: -12]), 30, to: 0.4), 0.5 * 0.2512, 0.02, "12 dB down below"); near(loud(through(kAudioUnitSubType_HighShelfFilter, 18000, [1: -6]), 18000), 0.5 * 0.501, 0.03, "6 dB down above")
+    near(loud(through(kAudioUnitSubType_NBandEQ, 1000, [4000: 12]), 1000), 0.5, 0.001, "bands are off at first"); near(loud(through(kAudioUnitSubType_NBandEQ, 3000, [1001: 0, 3001: 3000, 4001: -12]), 3000), 0.5 * 0.2512, 0.01, "the second band")
+    // Loudness
+    let limited = through(kAudioUnitSubType_PeakLimiter, 1000, [2: 20]); check(limited.allSatisfy { abs($0) <= 1 } && loud(limited, 1000) > 0.9, "loud, but not over 1")
+    near(loud(through(kAudioUnitSubType_PeakLimiter, 1000, [:]), 1000), 0.5, 0.01, "as it was"); near(loud(through(kAudioUnitSubType_DynamicsProcessor, 1000, [0: -30, 1: 5]), 1000), 0.056, 0.01, "compressed"); near(loud(through(kAudioUnitSubType_DynamicsProcessor, 1000, [0: 20]), 1000), 0.5, 0.01, "under the threshold")
+    // Echoes
+    let echo = through(kAudioUnitSubType_Delay, 1000, seconds: 0.6, lasting: 0.1, [0: 50, 1: 0.2, 3: 22050]); near(loud(echo, 1000, from: 0.02, to: 0.1), 0.25, 0.01, "half is dry"); near(loud(echo, 1000, from: 0.12, to: 0.19), 0, 0.005, "a gap"); near(loud(echo, 1000, from: 0.22, to: 0.3), 0.25, 0.03, "echo"); near(loud(echo, 1000, from: 0.42, to: 0.5), 0.125, 0.03, "and again")
+    let room = through(kAudioUnitSubType_Reverb2, 1000, seconds: 1.5, lasting: 0.1, [4: 1]); func size(_ a: Double, _ b: Double) -> Float { room[Int(a * 44100)..<Int(b * 44100)].map(abs).max()! }
+    check(size(0.15, 0.3) > 0.01, "goes on"); check(size(1.2, 1.4) < size(0.15, 0.3) / 50 && size(1.2, 1.4) > 0, "a thousandth after a second: \(size(0.15, 0.3)), \(size(1.2, 1.4))")
+    // Overtones, two tones that multiply, speed
+    check(loud(through(kAudioUnitSubType_Distortion, 1000, [2: 0, 5: 0, 8: 10, 9: 100, 14: 0, 15: 100]), 3000) > 0.05, "a cubic curve has the third overtone"); let ring = through(kAudioUnitSubType_Distortion, 1000, [2: 0, 5: 0, 9: 0, 10: 200, 12: 0, 13: 100, 14: -20, 15: 100]); check(loud(ring, 1200) > 0.01 && loud(ring, 1000) < 0.002, "sums and differences")
+    let up = through(kAudioUnitSubType_NewTimePitch, type: kAudioUnitType_FormatConverter, 500, [1: 1200]); near(loud(up, 1000), 0.5, 0.05, "an octave up"); near(loud(through(kAudioUnitSubType_Varispeed, type: kAudioUnitType_FormatConverter, 500, [0: 1.5]), 750), 0.5, 0.01, "faster and higher"); near(loud(through(kAudioUnitSubType_NewTimePitch, type: kAudioUnitType_FormatConverter, 500, [0: 2]), 500), 0.5, 0.05, "faster only")
+
+    // What a unit says about its parameters
+    let limiter = unit(kAudioUnitType_Effect, kAudioUnitSubType_PeakLimiter); var size: UInt32 = 0, value: Float = 0; same(AudioUnitGetPropertyInfo(limiter, kAudioUnitProperty_ParameterList, 0, 0, &size, nil), 0, "list"); same(size, 12, "three"); var ids = [UInt32](repeating: 9, count: 3); same(AudioUnitGetProperty(limiter, kAudioUnitProperty_ParameterList, 0, 0, &ids, &size), 0, "list"); same(ids, [0, 1, 2], "their numbers")
+    var info = AudioUnitParameterInfo(); size = UInt32(MemoryLayout<AudioUnitParameterInfo>.size); same(AudioUnitGetProperty(limiter, kAudioUnitProperty_ParameterInfo, 0, 2, &info, &size), 0, "info"); same(info.minValue, -40, "least"); same(info.maxValue, 40, "most"); same(info.unit, .decibels, "unit"); same(info.cfNameString!.takeRetainedValue() as String, "pre-gain", "name")
+    same(AudioUnitGetParameter(limiter, kLimiterParam_AttackTime, 0, 0, &value), 0, "get"); same(value, 0.012, "at first"); var off = UInt32(1); same(AudioUnitSetProperty(limiter, kAudioUnitProperty_BypassEffect, 0, 0, &off, 4), 0, "bypass"); AudioComponentInstanceDispose(limiter)
+
+    // A matrix: silent until its volumes are set
+    let matrix = unit(kAudioUnitType_Mixer, kAudioUnitSubType_MatrixMixer); set(matrix, kAudioUnitProperty_ElementCount, kAudioUnitScope_Input, 0, UInt32(2)); for i in 0..<2 { set(matrix, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, UInt32(i), AURenderCallbackStruct(inputProc: steady, inputProcRefCon: .init(bitPattern: 4 + 4 * i))) }; AudioUnitInitialize(matrix); same(render(matrix, 1), [0, 0], "silent")
+    AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Global, .max, 1, 0); for i in 0..<4 as Range<UInt32> { AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Input, i, 1, 0) }; for i in 0..<2 as Range<UInt32> { AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Output, i, 1, 0) }
+    AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Global, 0 << 16 | 1, 1, 0); AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Global, 3 << 16 | 0, 0.5, 0); same(render(matrix, 1), [0.25, 0.25], "crossed"); AudioUnitSetParameter(matrix, kMatrixMixerParam_Volume, kAudioUnitScope_Global, 3 << 16 | 0, 1, 0); same(render(matrix, 1), [0.5, 0.25], "louder")
+    var levels = [Float](repeating: 9, count: 15); size = 60; same(AudioUnitGetProperty(matrix, kAudioUnitProperty_MatrixLevels, 0, 0, &levels, &size), 0, "levels"); same(levels, [0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1], "all levels"); AudioComponentInstanceDispose(matrix)
   }
   static func graph() {
     var graph: AUGraph?, output = AudioComponentDescription(componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_GenericOutput, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0), mixer = output, end: AUNode = 0, middle: AUNode = 0, unit: AudioUnit?

@@ -316,11 +316,35 @@ static void texts() {
         st.max_width = 80 + i * 7.3;
         l = text(lorem, st);
         CHECK(sr_text_layout_line(l, 0, &a));
-        std::string next(lorem, (size_t)a.range.length + 1);
+        std::string next(lorem, (size_t)a.range.length + (lorem[a.range.length] == ' ' ? 2 : 1));  // a space goes with the cut
         next += "\xE2\x80\xA6";
         SrTextLayout *more = text(next.c_str(), sr_paragraph_style_default());
         CHECK(sr_text_layout_size(l).width <= st.max_width + 0.02 && sr_text_layout_size(more).width > st.max_width);
         sr_release(more); sr_release(l);
+    }
+    // No space beside the dots, wherever the text is cut.
+    {
+        const std::string fox = "The quick brown fox jumps over the lazy dog", dots = "\xE2\x80\xA6";
+        auto width = [&](const std::string &t) { SrTextLayout *x = text(t.c_str(), sr_paragraph_style_default()); double w = sr_text_layout_size(x).width; sr_release(x); return w; };
+        std::vector<double> heads, tails, middles;
+        for (size_t i = 1; i < fox.size(); i++) {
+            if (fox[i] != ' ') heads.push_back(width(dots + fox.substr(i)));
+            if (fox[i - 1] != ' ') tails.push_back(width(fox.substr(0, i) + dots));
+            for (size_t k = i + 1; k < fox.size(); k++) if (fox[i - 1] != ' ' && fox[k] != ' ') middles.push_back(width(fox.substr(0, i) + dots + fox.substr(k)));
+        }
+        for (int i = 0; i < 60; i++) for (SrLineBreak mode : {SR_BREAK_TRUNCATE_HEAD, SR_BREAK_TRUNCATE_TAIL, SR_BREAK_TRUNCATE_MIDDLE}) {
+            st.max_width = 60 + i * 4.1; st.line_break = mode;
+            l = text(fox.c_str(), st);
+            const double w = sr_text_layout_size(l).width;
+            if (mode == SR_BREAK_TRUNCATE_MIDDLE) CHECK(w <= st.max_width + .02 && std::any_of(middles.begin(), middles.end(), [&](double m) { return std::fabs(m - w) < .01; }));
+            else {
+                double best = 0;
+                for (double m : mode == SR_BREAK_TRUNCATE_HEAD ? heads : tails) if (m <= st.max_width) best = std::max(best, m);
+                NEAR(w, best, .02);
+            }
+            sr_release(l);
+        }
+        st.line_break = SR_BREAK_TRUNCATE_TAIL;
     }
     st.max_width = 300;
     l = text("first\nsecond", st);
@@ -1348,6 +1372,31 @@ static void repeated_images() {
 }
 
 // Another font's letters keep their own width: Inter's spacing is not added.
+// An app's own font, which can also come after texts were laid out in its name
+static void own_fonts() {
+    std::ifstream file(FONTS "/TapsimRounded-Black.ttf", std::ios::binary);
+    std::string data{std::istreambuf_iterator<char>(file), {}};
+    CHECK(!data.empty());
+    const std::string old("\0T\0a\0p\0s\0i\0m", 12), name("\0T\0e\0s\0t\0e\0r", 12);
+    for (size_t at = 0; (at = data.find(old, at)) != std::string::npos; at += name.size()) data.replace(at, name.size(), name);
+    auto width = [] {
+        SrFont *f = sr_font_create("Tester Rounded", 40, 900, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "Willow", 6, &a);
+        SrTextLayout *l = sr_text_layout_create(t, nullptr);
+        const double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(t); sr_release(f);
+        return w;
+    };
+    CHECK(!sr_font_family_exists("Tester Rounded"));
+    const double before = width();
+    CHECK(sr_fonts_register_data(data.data(), data.size()) == 1);
+    CHECK(sr_font_family_exists("Tester Rounded") && std::fabs(width() - before) > 1);
+    CHECK(sr_fonts_register_data("no font", 7) == 0);
+}
+
 static void other_scripts() {
     if (!sr_font_family_exists("noto sans cjk jp")) return;
     auto width = [](const char *t, double size) {
@@ -1886,6 +1935,26 @@ static void shaders() {
     p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{10, 5}, {10, 10}}, {2, 2}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
     CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
     sr_release(s);
+
+    // Between the pixels of a layer, and beyond its edges
+    auto patches = [](SrContext *c) { for (int i = 0; i < 40; i++) { sr_context_set_fill_color(c, sr_rgba(i % 3 / 2.0, i % 5 / 4.0, i % 7 / 6.0, i % 4 ? 1 : .5)); sr_context_fill_rect(c, {{i * 7 % 35 + .3, i * 5 % 16 + .4}, {4, 3}}); } };
+    const Pixels plain = draw(3, patches);
+    for (const std::array<float, 4> &m : {std::array<float, 4>{1, 0, 0, 0}, {.8f, .5f, -3, 2}, {-1.3f, .2f, 41, 3}, {.31f, -.4f, 9, 14}, {1, 0, .25f, -.4f}, {1, 0, 300, 0}, {0, 0, 7.1f, 6.3f}}) {
+        s = make("turned", {{SR_SHADER_FLOATS, m.data(), 4}});
+        p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {400, 400}); patches(c); sr_context_end_layer(c); });
+        int wrong = 0;
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 120; x++) {
+            const float u = (x + .5f) / 3, v = (y + .5f) / 3, px = (u * m[0] - v * m[1] + m[2]) * 3 - .5f, py = (u * m[1] + v * m[0] + m[3]) * 3 - .5f, fx = px - std::floor(px), fy = py - std::floor(py);
+            for (int k = 0; k < 4; k++) {
+                auto one = [&](int a, int b) { a += (int)std::floor(px), b += (int)std::floor(py); return a < 0 || b < 0 || a >= 120 || b >= 60 ? 0.f : (float)plain.at(a, b)[k]; };
+                const float want = (one(0, 0) * (1 - fx) + one(1, 0) * fx) * (1 - fy) + (one(0, 1) * (1 - fx) + one(1, 1) * fx) * fy;
+                wrong += std::fabs(want - p.at(x, y)[k]) > 1.2f;
+            }
+        }
+        CHECK(wrong == 0);
+        if (wrong) std::printf("  %d of 28800 values of a layer turned by %g, %g\n", wrong, m[0], m[1]);
+        sr_release(s);
+    }
 
     // What the clip hides can still be moved into it.
     s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
@@ -4474,6 +4543,7 @@ int main() {
     contexts();
     groups();
     other_scripts();
+    own_fonts();
     hyphenation();
     glyph_runs();
     menu_shadow();

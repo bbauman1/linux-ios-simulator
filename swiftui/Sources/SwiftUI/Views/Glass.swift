@@ -566,7 +566,7 @@ struct GlassTabBar: View {
         let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
         let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
         let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != searchButton }
-        let tabs = shown.filter { !$0.element.isSearch } + shown.filter(\.element.isSearch)  // the search tab is always last
+        let tabs = shown.filter { !$0.element.isSearch && !$0.element.isMore } + shown.filter(\.element.isSearch) + shown.filter(\.element.isMore)  // the search tab is always last
         let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
             let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap

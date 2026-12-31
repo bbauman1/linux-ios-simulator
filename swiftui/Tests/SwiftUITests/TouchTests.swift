@@ -105,6 +105,24 @@ import Testing
         #expect(record.ended?.translation == CGSize(width: 40, height: 20) && record.ended?.startLocation == CGPoint(x: 25, y: 25))
     }
 
+    @Test func gestureStateTellsItsLastValueWhenItGoesBack() {
+        final class Record { var last: [CGFloat] = [] }
+        struct Content: View {
+            @GestureState var width: CGFloat
+            init(record: Record) { _width = GestureState(initialValue: 0) { value, _ in record.last.append(value) } }
+            var body: some View {
+                Color.red.frame(width: 50, height: 50).accessibilityElement().accessibilityIdentifier("at \(Int(width))")
+                    .gesture(DragGesture().updating($width) { value, state, _ in state = value.translation.width })
+            }
+        }
+        let record = Record(), host = host(300, 300, Content(record: record))
+        host.touchBegan(at: CGPoint(x: 150, y: 150), time: 0)
+        host.touchMoved(at: CGPoint(x: 190, y: 150), time: 0.2)
+        #expect(host.frame("at 40") != nil && record.last.isEmpty)
+        host.touchEnded(at: CGPoint(x: 190, y: 150), time: 1)
+        #expect(host.frame("at 0") != nil && record.last == [40])
+    }
+
     @Test func sliderAndSwipeToDelete() {
         struct Content: View {
             @State var volume = 0.0

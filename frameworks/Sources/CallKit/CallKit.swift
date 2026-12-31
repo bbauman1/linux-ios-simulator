@@ -118,14 +118,14 @@ open class CXCallController: NSObject, @unchecked Sendable {
   private let queue: DispatchQueue
   public override init() { queue = .main }
   public init(queue: DispatchQueue) { self.queue = queue }
-  open func request(_ transaction: CXTransaction, completion: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func request(_ transaction: CXTransaction, completion: @escaping @Sendable ((any Error)?) -> Void) {
     let problem = check(transaction)
     if problem == nil { Calls.shared.provider?.run(transaction) }
     queue.async { completion(problem.map { CXErrorCodeRequestTransactionError($0) }) }
   }
   open func request(_ transaction: CXTransaction) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in request(transaction) { $0.map { done.resume(throwing: $0) } ?? done.resume() } } }
-  open func requestTransaction(with actions: [CXAction], completion: @escaping @Sendable ((any Error)?) -> Void) { request(CXTransaction(actions: actions), completion: completion) }
-  open func requestTransaction(with action: CXAction, completion: @escaping @Sendable ((any Error)?) -> Void) { request(CXTransaction(action: action), completion: completion) }
+  @preconcurrency open func requestTransaction(with actions: [CXAction], completion: @escaping @Sendable ((any Error)?) -> Void) { request(CXTransaction(actions: actions), completion: completion) }
+  @preconcurrency open func requestTransaction(with action: CXAction, completion: @escaping @Sendable ((any Error)?) -> Void) { request(CXTransaction(action: action), completion: completion) }
   private func check(_ transaction: CXTransaction) -> CXErrorCodeRequestTransactionError.Code? {
     guard Calls.shared.provider != nil else { return .unknownCallProvider }
     if transaction.actions.isEmpty { return .emptyTransaction }
@@ -178,7 +178,7 @@ open class CXProvider: NSObject, @unchecked Sendable {
     self.delegate = delegate; self.queue = queue ?? .main
     self.queue.async { [self] in self.delegate?.providerDidBegin(self) }
   }
-  open func reportNewIncomingCall(with UUID: UUID, update: CXCallUpdate, completion: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func reportNewIncomingCall(with UUID: UUID, update: CXCallUpdate, completion: @escaping @Sendable ((any Error)?) -> Void) {
     let known = Calls.shared.find(UUID) != nil
     if !known { Calls.shared.add(CXCall(UUID, false)) }
     queue.async { completion(known ? CXErrorCodeIncomingCallError(.callUUIDAlreadyExists) : nil) }
@@ -189,7 +189,7 @@ open class CXProvider: NSObject, @unchecked Sendable {
   open func reportOutgoingCall(with UUID: UUID, startedConnectingAt dateStartedConnecting: Date?) {}
   open func reportOutgoingCall(with UUID: UUID, connectedAt dateConnected: Date?) { Calls.shared.change(UUID) { $0.hasConnected = true } }
   /// Only a notification extension calls this, and those don't run here.
-  open class func reportNewIncomingVoIPPushPayload(_ dictionaryPayload: [AnyHashable: Any], completion: (@Sendable ((any Error)?) -> Void)? = nil) { DispatchQueue.global().async { completion?(CXErrorCodeIncomingCallError(.unentitled)) } }
+  @preconcurrency open class func reportNewIncomingVoIPPushPayload(_ dictionaryPayload: [AnyHashable: Any], completion: (@Sendable ((any Error)?) -> Void)? = nil) { DispatchQueue.global().async { completion?(CXErrorCodeIncomingCallError(.unentitled)) } }
   open func invalidate() { for call in Calls.shared.lock.withLock({ Calls.shared.calls }) { Calls.shared.change(call.uuid) { $0.hasEnded = true } }; queue.async { [self] in delegate?.providerDidReset(self) }; if Calls.shared.provider === self { Calls.shared.provider = nil } }
 
   /// The audio session is the app's while there is a call that was answered or placed.

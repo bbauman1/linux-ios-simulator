@@ -108,6 +108,7 @@ extension View {
     nonisolated public func findDisabled(_ isDisabled: Bool = true) -> some View { self }
     nonisolated public func replaceDisabled(_ isDisabled: Bool = true) -> some View { self }
     nonisolated public func typeSelectEquivalent(_ text: LocalizedStringKey) -> some View { self }
+    @_disfavoredOverload nonisolated public func typeSelectEquivalent<S: StringProtocol>(_ text: S) -> some View { self }
     nonisolated public func defaultHoverEffect(_ effect: HoverEffect?) -> some View { self }
 }
 extension Alignment {

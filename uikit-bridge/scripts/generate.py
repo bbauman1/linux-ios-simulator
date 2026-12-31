@@ -7,7 +7,7 @@ Swift's own importer supplies every name, so they follow the rules that Apple's 
 Swift one that calls the Objective-C method, and for methods that an app can implement, a C function that Objective-C can call.
 Writes Generated0.swift and so on, Exports.m and skipped.txt (declarations that have no Swift counterpart yet).
 """
-import json, pathlib, re, subprocess, sys
+import copy, json, pathlib, re, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sourcekit import module_info
 from optional_methods import optional_methods
@@ -310,6 +310,12 @@ class Param:
         # Methods lend a closure that Apple doesn't mark as escaping. Elsewhere it does escape, into a block, but `self` stays optional in it.
         self.escaping = getattr(self.type, "function", None) and not self.type.optional
         self.quiet = self.escaping and "@escaping" not in self.text
+        # A header can say that a block runs on the main actor. The declaration says so too. Below it the closure is a plain one, as blocks don't know actors.
+        if "@MainActor" in self.text and "->" in self.text:
+            t = copy.copy(self.type); plain, to = t.swift, t.to
+            t.swift = plain.replace("((", "(@MainActor (", 1) if t.optional else f"@MainActor {plain}"
+            t.to = lambda e: to(f"unsafeBitCast({e}, to: ({plain}).self)")
+            self.type = t
     def declare(self, defaults=True, lent=False):
         label = f"{self.label} {self.name}" if self.label != self.name else self.name
         lent = lent and self.quiet
