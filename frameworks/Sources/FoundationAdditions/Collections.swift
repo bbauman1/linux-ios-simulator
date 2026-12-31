@@ -143,5 +143,4 @@ private func asObject(_ key: Any) -> NSObject { key as? NSObject ?? (key as! Any
 #if !SIM_OBJC_RUNTIME
 // Lists of values that aren't objects, which Apple's compilers wrap by themselves
 extension NSArray { @_disfavoredOverload public convenience init(objects elements: Any...) { self.init(array: elements) } }
-extension NSSet { @_disfavoredOverload public convenience init(objects elements: Any...) { self.init(array: elements) } }
 #endif
