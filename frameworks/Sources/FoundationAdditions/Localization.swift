@@ -128,7 +128,7 @@ enum Translations {
     }
   }
   /// The entry that a format from `plain` came from.
-  static func plural(_ format: String) -> [String: Any]? { plurals.lock.withLock { plurals.byText[format] } }
+  static func plural(_ format: String) -> (entry: [String: Any], language: String?)? { plurals.lock.withLock { plurals.byText[format] } }
   static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
     guard !arguments.isEmpty, let (entry, language) = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
     var plural = PluralFormat(entry, arguments.map { argument in

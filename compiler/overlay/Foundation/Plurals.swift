@@ -10,8 +10,8 @@ func pluralText(_ key: NSString, _ table: NSString?, _ bundle: Bundle) -> Unmana
 /// The format with the forms that fit the numbers. Its placeholders have positions. `count` arguments are known.
 @_cdecl("SIMPluralFormat")
 func pluralFormat(_ format: NSString, _ numbers: UnsafePointer<Double>, _ count: Int) -> Unmanaged<NSString>? {
-  guard let entry = Translations.plural(format as String) else { return nil }
+  guard let (entry, language) = Translations.plural(format as String) else { return nil }
   var plural = PluralFormat(entry, (0..<count).map { .double(numbers[$0]) }, .current)
-  plural.keepsPlaceholders = true
+  plural.keepsPlaceholders = true; plural.language = language
   return .passRetained(plural.text as NSString)
 }
