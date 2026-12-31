@@ -56,6 +56,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(name.formatted(), "Anna Smith", "name"); same(name.formatted(.name(style: .abbreviated)), "AS", "initials")
   }
 
+  /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
+  static func names() {
+    same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
+    same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
+  }
   static func localization() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
     try FileManager.default.createDirectory(at: en, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
@@ -221,7 +226,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
