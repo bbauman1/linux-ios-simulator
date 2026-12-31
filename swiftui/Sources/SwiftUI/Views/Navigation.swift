@@ -637,8 +637,9 @@ struct NavigationBar: View {
     @Environment(\.columnKind) private var column
     private var toggle: SplitToggle? { bar.hidesSplitToggle ? nil : splitToggle }
     /// The measures of an iPad's bar on iOS 18.
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isPad: Bool { isWide && !usesGlass }
-    private var margin: CGFloat { isWide && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
+    private var margin: CGFloat { (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
     private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
     private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: isWide && !isInSheet, usesGlass: usesGlass) }
     /// In a wide window the buttons that a view gets from the outside come before its own.
@@ -654,6 +655,7 @@ struct NavigationBar: View {
     private var glassButtons: some View {
         GlassBarLayout {
             HStack(spacing: 12) {
+                if hasWindowButtons, !isInSheet { Color.clear.frame(width: 56, height: 0) }
                 if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
                 if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
@@ -743,7 +745,7 @@ struct NavigationBar: View {
                 ZStack { titleView }
             }
             } }
-            .padding(.horizontal, usesGlass && isWide ? 10 : margin)
+            .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
@@ -762,7 +764,7 @@ struct NavigationBar: View {
                     }
                 }
                     .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
-                    .frame(height: collapsed > 0 ? titleHeight - collapsed : isWide && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
+                    .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.

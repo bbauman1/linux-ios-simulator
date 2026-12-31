@@ -1191,7 +1191,7 @@ private:
             }
             // Something small whose blur changes from frame to frame, such as a digit that rolls away, is worked out beside the others.
             const bool small = !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height();
-            if (kept && soft && small && !alone_) if (const auto now = soft_key(flat); kept->made != now || kept->made_in == frames_begun()) kept->made = now, kept->made_in = frames_begun(), kept->soft = nullptr, kept = nullptr;
+            if (kept && soft && small && !alone_) if (const auto now = soft_key(flat); kept->made != now || kept->made_in == frames_begun()) kept->made = now, kept->made_in = kept->frame = frames_begun(), kept->last = from, kept->soft = nullptr, kept = nullptr;
             if (kept) {
                 const uint64_t now = frames_begun();
                 const bool again = kept->frame && kept->frame + 3 >= now;  // some screens draw a few pictures of their own per frame
@@ -1557,7 +1557,11 @@ private:
     }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
         if (is_whole(d)) {
-            if (layers_) alone_ |= Search::in(((Whole *)d)->picture.get());
+            const SkPicture *p = ((Whole *)d)->picture.get();
+            const bool found = Search::in(p);
+            // It comes from a layer that now has a picture of its own, so what is soft in it can be worked out apart here.
+            if (found && !layers_) { SkCanvas::onDrawPicture(p, m, nullptr); return; }
+            alone_ |= layers_ && found;
             Base::onDrawDrawable(d, m);
         } else if (is_prepared(d)) {
             Base::onDrawDrawable(d, m);
