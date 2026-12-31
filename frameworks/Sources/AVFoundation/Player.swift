@@ -34,8 +34,10 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   open var videoComposition: AVVideoComposition? { didSet { composer = nil; jumps += 1; let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.shows() } } }
   open var audioMix: AVAudioMix? { didSet {
     if sounds != nil { DispatchQueue.global().async { self.mixSound(); DispatchQueue.main.async { (self.owner as? AVPlayer)?.sounds() } } }
-    else { let p = _Sent(owner), taps = [oldValue, audioMix].contains { $0?.tap(nil) != nil }; DispatchQueue.main.async { taps ? (p.value as? AVPlayer)?.sounds() : (p.value as? AVPlayer)?.mix() } }
+    else { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mixed() } }
   } }
+  /// Of a composition, the tap gets all tracks at once.
+  var tap: MTAudioProcessingTap? { audioMix?.tap(sounds == nil ? asset.info?.tracks.first { $0.kind == .audio }?.id : nil) }
   open var customVideoCompositor: (any AVVideoCompositing)? { compose()?.custom }
   private var composer: Composer?
   /// All sound tracks of a composition in one file. Then the volumes are already in it.
@@ -235,6 +237,8 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     let own = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
     simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
   }
+  /// Another mix. A tap needs a new start, but only if the sound doesn't have it yet.
+  func mixed() { if sound != nil, currentItem?.tap !== tap { sounds() } else { mix() } }
   /// Another file with sound
   func sounds() { quiet(); sound = nil; soundFor = nil; if timeControlStatus == .playing { sing() } }
   /// Another composition: the picture is made again.
@@ -245,8 +249,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     if sound == nil {
       guard let url = item.sounds ?? item.asset.source.location() else { return }
       sound = simsound_player_open(url.isFileURL ? url.path : url.absoluteString); mix()
-      // Of a composition, the tap gets all tracks at once.
-      if let tap = item.audioMix?.tap(item.sounds == nil ? item.asset.info?.tracks.first { $0.kind == .audio }?.id : nil) {
+      if let tap = item.tap {
         self.tap = tap; tap._prepare(4096)
         simsound_player_set_filter(sound, { Unmanaged<MTAudioProcessingTap>.fromOpaque($0!).takeUnretainedValue()._process($1!, Int($2), at: $3, begins: $4 & Int32(SIMSOUND_BEGINS) != 0, ends: $4 & Int32(SIMSOUND_ENDS) != 0) }, Unmanaged.passUnretained(tap).toOpaque())
       }

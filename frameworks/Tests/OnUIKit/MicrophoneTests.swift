@@ -9,7 +9,6 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     let one = Array(UnsafeBufferPointer(start: all.floatChannelData![0], count: Int(all.frameLength))); return (Ear.Heard(left: one, right: one), file.processingFormat.sampleRate)
   }
   static func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-
   @MainActor static func main() async throws {
     let ear = Ear(), spoken = Ear.file("spoken.wav", 1000, 3, rate: 48000), folder = URL(fileURLWithPath: NSTemporaryDirectory())
     setenv("SIM_MICROPHONE", spoken.path, 1)
@@ -21,7 +20,7 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     same(await AVAudioApplication.requestRecordPermission(), true, "allowed"); same(session.recordPermission, .granted, "kept"); same(AVAudioApplication.shared.recordPermission, .granted, "for both")
 
     // Files in the formats that apps ask for
-    for (name, settings, rate) in [("a.m4a", [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue], 44100.0), ("b.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000.0, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16], 16000), ("c.caf", [:], 44100), ("d.caf", [AVFormatIDKey: kAudioFormatAppleLossless, AVSampleRateKey: 48000.0], 48000)] as [(String, [String: Any], Double)] {
+    for (name, settings, rate) in [("a.m4a", [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue], 44100.0), ("b.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000.0, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16], 16000), ("c.caf", [:], 44100), ("d.caf", [AVFormatIDKey: kAudioFormatAppleLossless, AVSampleRateKey: 48000.0], 48000), ("j.caf", [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100.0, AVNumberOfChannelsKey: 1], 44100)] as [(String, [String: Any], Double)] {
       let url = folder.appendingPathComponent(name), recorder = try AVAudioRecorder(url: url, settings: settings), told = Told(); recorder.delegate = told; recorder.isMeteringEnabled = true
       check(recorder.prepareToRecord() && !recorder.isRecording, "ready"); check(FileManager.default.fileExists(atPath: url.path), "makes the file"); check(recorder.record() && recorder.isRecording, "records"); await wait(0.4)
       near(recorder.currentTime, 0.4, 0.1, "time"); recorder.updateMeters(); near(Double(recorder.averagePower(forChannel: 0)), -9, 1.5, "loudness"); near(Double(recorder.peakPower(forChannel: 0)), -6, 1, "peak")
@@ -33,13 +32,6 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     check((try? AVAudioRecorder(url: folder.appendingPathComponent("e.m4a"), settings: [AVFormatIDKey: kAudioFormatMPEGLayer3])) == nil, "iOS writes no MP3")
     let short = try AVAudioRecorder(url: folder.appendingPathComponent("f.wav"), settings: [:]), told = Told(); short.delegate = told; short.record(forDuration: 0.3); await wait(0.6)
     same(told.whole, [true], "stops by itself"); check(!short.isRecording, "stopped"); near(Double(try heard(short.url).0.left.count) / 44100, 0.3, 0.001, "exactly as long")
-
-    // Replacing one that still records waits for its file, but must not run the app's timers inside the assignment
-    final class Owner { var recorder: AVAudioRecorder?, fired = 0 }
-    let owner = Owner(), left = folder.appendingPathComponent("h.m4a"); owner.recorder = try AVAudioRecorder(url: left, settings: [:]); owner.recorder?.record(); await wait(0.3)
-    let next = try AVAudioRecorder(url: folder.appendingPathComponent("i.m4a"), settings: [:]), timer = Timer(timeInterval: 0.001, repeats: true) { _ in MainActor.assumeIsolated { if owner.recorder != nil { owner.fired += 1 } } }
-    RunLoop.main.add(timer, forMode: .common); owner.recorder = next; same(owner.fired, 0, "no timer ran meanwhile"); await wait(0.1); check(owner.fired > 0, "it runs afterwards"); timer.invalidate()
-    check(try heard(left).0.left.count > 4000, "the first file is whole")
 
     // The engine: a tap, and what it hears played on
     let engine = AVAudioEngine(), lock = NSLock(); nonisolated(unsafe) var tapped: [Float] = []

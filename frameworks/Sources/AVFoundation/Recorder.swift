@@ -57,7 +57,8 @@ open class AVAudioRecorder: NSObject, @unchecked Sendable {
     default: return nil
     }
     if arguments[1] == "aac", let bits = number(settings[AVEncoderBitRateKey]), bits > 0 { arguments += ["-b:a", String(Int(bits))] }
-    return arguments + ["-f", file]
+    // ffmpeg can't write AAC into a CAF file, so EncodedSound packs it.
+    return arguments + ["-f", file == "caf" && arguments[1] == "aac" ? "adts" : file]
   }
 
   open var isRecording: Bool { tape?.isRunning ?? false }

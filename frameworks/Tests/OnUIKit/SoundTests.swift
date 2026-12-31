@@ -102,10 +102,10 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
 
     // A phone call, and headphones
     let event = unsafeBitCast(dlsym(nil, "tapsim_sound_event"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self), session = AVAudioSession.sharedInstance()
-    func happen(_ name: String) -> String? { event(name).map { defer { free($0) }; return String(cString: $0) } }
-    var types: [UInt] = [], resume = false, reasons: [UInt] = [], before: [AVAudioSession.Port] = []; let engine = AVAudioEngine(), tone = AVAudioPlayerNode()
+    func happen(_ name: String) -> String? { event(name).map { text in defer { free(text) }; return String(cString: text) } }
+    var types: [UInt] = [], resume = false, reasons: [UInt] = [], routes: [AVAudioSession.Port] = []; let engine = AVAudioEngine(), tone = AVAudioPlayerNode()
     let tokens = [NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) { types.append($0.userInfo![AVAudioSessionInterruptionTypeKey] as! UInt); resume = ($0.userInfo![AVAudioSessionInterruptionOptionKey] as? UInt).map { AVAudioSession.InterruptionOptions(rawValue: $0).contains(.shouldResume) } ?? false; check(Thread.isMainThread, "on the main thread") },
-                  NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { reasons.append($0.userInfo![AVAudioSessionRouteChangeReasonKey] as! UInt); before.append(($0.userInfo![AVAudioSessionRouteChangePreviousRouteKey] as! AVAudioSessionRouteDescription).outputs[0].portType) }]
+                  NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { reasons.append($0.userInfo![AVAudioSessionRouteChangeReasonKey] as! UInt); routes.append(($0.userInfo![AVAudioSessionRouteChangePreviousRouteKey] as! AVAudioSessionRouteDescription).outputs[0].portType) }]
     engine.attach(tone); engine.connect(tone, to: engine.mainMixerNode, format: nil); try! engine.start(); long.currentTime = 0; long.volume = 1; long.play(); film.seek(to: .zero); film.isMuted = false; film.volume = 1; film.play(); _ = hear(0.3)
     heard = hear(0.5) { same(happen("call_start"), nil, "somebody calls") }; check(heard.tone(800, from: 0.1) < 0.001, "silence")
     check(!long.isPlaying && film.rate == 0 && !engine.isRunning, "all paused"); same(types, [1], "began"); check(!resume, "not yet"); let place = long.currentTime; check(place > 0.2, "where it was")
@@ -114,7 +114,7 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     check((try? session.setActive(true)) != nil && (try? engine.start()) != nil, "active again"); near(long.currentTime, place, 0.001, "from where it was"); heard = hear(0.4) { long.play() }; check(heard.tone(800, from: 0.1) > 0.4, "heard again"); check(happen("call_end") != nil, "no call")
     film.play(); same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker"); check(happen("headphones_out") != nil, "none in")
     _ = hear(0.2) { same(happen("headphones_in"), nil, "in") }; same(session.currentRoute.outputs[0].portType, .headphones, "headphones"); check(film.rate == 1 && long.isPlaying, "all go on")
-    _ = hear(0.2) { same(happen("headphones_out"), nil, "out") }; same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker again"); check(film.rate == 0 && long.isPlaying, "the film stops"); same(reasons, [1, 2], "reasons"); same(before, [.builtInSpeaker, .headphones], "before")
+    _ = hear(0.2) { same(happen("headphones_out"), nil, "out") }; same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker again"); check(film.rate == 0 && long.isPlaying, "the film stops"); same(reasons, [1, 2], "reasons"); same(routes, [.builtInSpeaker, .headphones], "before")
     check(happen("earthquake") != nil, "no such thing"); tokens.forEach(NotificationCenter.default.removeObserver); engine.stop(); long.stop()
 
     // SpriteKit

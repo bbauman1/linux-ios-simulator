@@ -13,9 +13,12 @@ protocol SoundWriter: AnyObject {
 /// ffmpeg writes the file from the samples that it's given.
 final class EncodedSound: SoundWriter, @unchecked Sendable {
   private let process = Process()
-  private var pipe: Int32 = -1, broken = false
+  private var pipe: Int32 = -1, broken = false, written = 0
+  private let packs: URL?, wide: Int
   /// `input` tells how the samples lie in memory, `output` what to make of them.
   init?(_ url: URL, input: [String], output: [String]) {
+    packs = output.last == "adts" && url.pathExtension.lowercased() != "aac" ? url : nil
+    wide = 4 * (input.firstIndex(of: "-ac").flatMap { Int(input[$0 + 1]) } ?? 1)
     guard let tool = Media.tool("ffmpeg"), FileManager.default.createFile(atPath: url.path, contents: nil) else { return nil }
     // A socket instead of a pipe: writing to one that ffmpeg closed gives an error, not a signal that ends the app.
     var ends: [Int32] = [0, 0]
@@ -30,12 +33,40 @@ final class EncodedSound: SoundWriter, @unchecked Sendable {
     var at = 0
     while at < samples.count, !broken { let n = send(pipe, samples.baseAddress! + at, samples.count - at, Int32(MSG_NOSIGNAL)); if n > 0 { at += n } else if errno != EINTR { broken = true } }
     if broken { throw NSError(domain: NSPOSIXErrorDomain, code: Int(EPIPE)) }
+    written += samples.count
   }
   func end() -> Bool {
     guard pipe >= 0 else { return !broken && process.terminationStatus == 0 }
-    close(pipe); pipe = -1; process.finish(); return !broken && process.terminationStatus == 0
+    close(pipe); pipe = -1; process.finish()
+    if let packs, process.terminationStatus == 0 { do { try Self.caf(Data(contentsOf: packs), written / wide).write(to: packs) } catch { broken = true } }
+    return !broken && process.terminationStatus == 0
   }
   deinit { end() }
+
+  /// A CAF file with the AAC packets of an ADTS stream, which has a header of 7 bytes before each. `frames` is how many samples went in.
+  private static func caf(_ stream: Data, _ frames: Int) throws -> Data {
+    let all = [UInt8](stream); var at = 0, sizes: [UInt8] = [], packets = 0, sound = Data(), kind = 1, speed = 4, channels = 2
+    while at + 7 <= all.count, all[at] == 0xFF, all[at + 1] & 0xF6 == 0xF0 {
+      let head = all[at + 1] & 1 == 1 ? 7 : 9, size = Int(all[at + 3] & 3) << 11 | Int(all[at + 4]) << 3 | Int(all[at + 5]) >> 5
+      guard size > head, at + size <= all.count else { break }
+      kind = Int(all[at + 2]) >> 6 + 1; speed = Int(all[at + 2]) >> 2 & 15; channels = Int(all[at + 2] & 1) << 2 | Int(all[at + 3]) >> 6
+      sound += all[(at + head)..<(at + size)]; packets += 1; at += size
+      if size - head > 127 { sizes.append(UInt8((size - head) >> 7) | 0x80) }; sizes.append(UInt8((size - head) & 127))
+    }
+    let rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+    guard packets > 0, speed < rates.count else { throw CocoaError(.fileWriteUnknown) }
+    var file = Data("caff".utf8) + [0, 1, 0, 0]
+    func put<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.bigEndian) { Data($0) } }
+    func chunk(_ name: String, _ body: Data) { file += Data(name.utf8) + put(Int64(body.count)) + body }
+    chunk("desc", put(Double(rates[speed]).bitPattern) + Data("aac ".utf8) + put(UInt32(0)) + put(UInt32(0)) + put(UInt32(1024)) + put(UInt32(channels == 7 ? 8 : channels)) + put(UInt32(0)))
+    // The decoder's settings, as MPEG-4 wraps them
+    let settings = Data([UInt8(kind << 3 | speed >> 1), UInt8((speed & 1) << 7 | channels << 3)])
+    func part(_ tag: UInt8, _ body: Data) -> Data { Data([tag, 0x80, 0x80, 0x80, UInt8(body.count)]) + body }
+    chunk("kuki", part(3, Data([0, 0, 0]) + part(4, Data([0x40, 0x15]) + Data(count: 11) + part(5, settings)) + part(6, Data([2]))))
+    let first = 1024, valid = min(frames, packets * 1024 - first)  // the encoder starts with one packet of silence
+    chunk("pakt", put(Int64(packets)) + put(Int64(valid)) + put(Int32(first)) + put(Int32(packets * 1024 - first - valid)) + Data(sizes))
+    chunk("data", put(UInt32(0)) + sound); return file
+  }
 }
 
 /// Samples that aren't compressed, in a WAVE, AIFF or CAF file. The file can be read after each write.
