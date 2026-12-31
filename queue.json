@@ -89,7 +89,9 @@
    "title": "Menus, stacked sheets and scroll bar margins as on iOS 27, and a faster blur of the page",
    "body": "More of what apps built around Liquid Glass show, compared page by page with Apple's simulator on iOS 27, and a faster blur.\n\n**Faster**\n- A blur of the whole page behind a layer, such as one that grows while a menu opens, works row by row and on larger cells: about half the time per frame, with pictures within 4 of 255 levels of the ones before. In a large UIKit app, a message's menu opens at 44 new pictures a second, before 38.\n\n**SwiftUI**\n- Menus: every picker is a group with lines around it, texts are gray rows, pickers with the menu style become submenus, and menus sit where Apple puts them. Long menus show their scroll bar for a moment.\n- Alerts: two buttons go one above the other when a title is too long for its half.\n- A full sheet over another one begins lower, and the one below gets narrower and darker.\n- Web addresses in the text of a `Text(\"\u2026\")` are links.\n- Fields in dark surroundings get a dark keyboard.\n- `contentMargins(_:for: .scrollIndicators)` moves the scroll bars, and no longer takes away the content's margins.\n- `Font(CTFont)`.\n\n**UIKit**\n- A full sheet over another one, as above.\n\nThis branch contains `apps/third`.\n\nTests: new ones for each of these; the SwiftUI, UIKit, bridge and renderer tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798689104.9966915,
-   "hurry": false
+   "hurry": false,
+   "ok": "73d193ae700c90eb79b3cd3617fe75b93e722077",
+   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
    "pr": 1000171,
@@ -171,8 +173,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690077.0127585,
-  "beat": 1798690077.0127585
+  "since": 1798690080.785555,
+  "beat": 1798690080.785555
  },
  "limit": 8,
  "runs": [
@@ -199,18 +201,6 @@
    ],
    "since": 1798689081.2975452,
    "beat": 1798690065.2350152
-  },
-  {
-   "by": "77561fe7",
-   "kind": "check",
-   "prs": [
-    1000170
-   ],
-   "shas": [
-    "73d193ae700c90eb79b3cd3617fe75b93e722077"
-   ],
-   "since": 1798689110.7907345,
-   "beat": 1798689988.8901513
   },
   {
    "by": "7f9ded1d",
