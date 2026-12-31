@@ -34,7 +34,7 @@ extension CMTaggedDynamicBuffer {
 extension CMTimeMapping {
 }
 extension CMClock {
-  public static var typeID: CFTypeID { _missing() }
+  public static var typeID: CFTypeID { CMClockGetTypeID() }
   public var implementsPreferredStartTimePattern: Bool { get { _simKept(self, "implementsPreferredStartTimePattern") ?? false } set { _simKeep(self, "implementsPreferredStartTimePattern", newValue) } }
   public static var genlockClock: CMClock? { nil }
   public func anchorTime() throws -> (anchorTime: CMTime, referenceTime: CMTime) { throw _unavailable() }
@@ -47,7 +47,7 @@ extension CMTimebase {
   public static var veryLongTimeInterval: CFTimeInterval { 0 }
   public static var effectiveRateChanged: NSNotification.Name { Notification.Name("effectiveRateChanged") }
   public static var timeJumped: NSNotification.Name { Notification.Name("timeJumped") }
-  public static var typeID: CFTypeID { _missing() }
+  public static var typeID: CFTypeID { CMTimebaseGetTypeID() }
   public var master: any CMSyncProtocol { get { _simKept(self, "master") ?? _missing() } set { _simKeep(self, "master", newValue) } }
   public func addTimer(_ a: Timer, on: RunLoop) throws { throw _unavailable() }
   public func addTimer<T>(_ a: T) throws { throw _unavailable() }

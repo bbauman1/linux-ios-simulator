@@ -138,6 +138,8 @@ extension MeshResource {
     if all.models.first?.parts.isEmpty ?? true { self.init(SCNGeometry(sources: [SCNGeometrySource(vertices: [])], elements: [])) } else { let (g, n) = try Self.build(all); self.init(g, materials: n) }
     source = mesh; mesh.follow(self); bounds = mesh.box
   }
+  /// The mesh that this one shows, if it was made from one
+  public var lowLevelMesh: LowLevelMesh? { source }
   public func replace(with mesh: LowLevelMesh) throws { source = mesh; mesh.follow(self); readAgain() }
   fileprivate func readAgain() {
     guard let source else { return }

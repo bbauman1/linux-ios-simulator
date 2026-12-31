@@ -33,3 +33,8 @@ public let INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG
 
 // Apple's take a handle that may be nil, as dlopen gives one.
 @_disfavoredOverload @discardableResult public func dlclose(_ handle: UnsafeMutableRawPointer?) -> Int32 { if let handle { Glibc.dlclose(handle) } else { -1 } }
+
+/// C's streams for FoundationShadow.swift: 0 is the input, 1 the output, 2 the errors. Swift 6 refuses Glibc's variables, and Apple's module gives them out through functions.
+public func simulatorStream(_ number: Int32) -> UnsafeMutablePointer<FILE> {
+  dlsym(nil, number == 0 ? "stdin" : number == 1 ? "stdout" : "stderr")!.load(as: UnsafeMutablePointer<FILE>.self)
+}

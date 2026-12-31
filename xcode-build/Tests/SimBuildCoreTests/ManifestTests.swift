@@ -118,6 +118,7 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.rewriteSubmoduleImports("import CoreData.NSFetchRequest") == "import CoreData               ")
         #expect(ToolSteps.qualifyNetworking("let a: Foundation.URLRequest, b: Foundation.URL") == "let a: FoundationNetworking.URLRequest, b: Foundation.URL")
         #expect(ToolSteps.qualifyNetworking("import Foundation") == nil)

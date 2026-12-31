@@ -64,7 +64,8 @@ extension Foundation.Timer {
     self.init(fire: Foundation.Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
   }
 }
-#if !SIM_OWN_OPERATION_QUEUE  // simbuild sets it for modules that give OperationQueue a public protocol
+// simbuild sets these for modules that give OperationQueue a public protocol, or have a queue of their own that overrides this.
+#if !SIM_OWN_OPERATION_QUEUE && !OVERRIDES_ADD_OPERATION
 extension Foundation.OperationQueue {
   @preconcurrency
   public nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(Foundation.BlockOperation(block: block)) }
@@ -81,3 +82,8 @@ extension NSNumber {
   @_disfavoredOverload public nonisolated convenience init(floatLiteral value: Double) { self.init(value: value) }
   @_disfavoredOverload public nonisolated convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 }
+
+// Swift 6 refuses Glibc's variables. Apple's module has them like this.
+@usableFromInline nonisolated var stdin: UnsafeMutablePointer<FILE> { simulatorStream(0) }
+@usableFromInline nonisolated var stdout: UnsafeMutablePointer<FILE> { simulatorStream(1) }
+@usableFromInline nonisolated var stderr: UnsafeMutablePointer<FILE> { simulatorStream(2) }
