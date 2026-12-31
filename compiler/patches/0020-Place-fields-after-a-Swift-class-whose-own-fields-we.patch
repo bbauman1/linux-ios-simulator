@@ -1,0 +1,33 @@
+From 5345cf7c86209823ac1c1d24ef62455a7ceca750 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 01:09:28 +0000
+Subject: [PATCH] Place fields after a Swift class whose own fields were moved
+ behind an Objective-C class's
+
+---
+ stdlib/public/runtime/Metadata.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/stdlib/public/runtime/Metadata.cpp b/stdlib/public/runtime/Metadata.cpp
+index 718043e6..21ea64dc 100644
+--- a/stdlib/public/runtime/Metadata.cpp
++++ b/stdlib/public/runtime/Metadata.cpp
+@@ -3802,6 +3802,15 @@ static void initClassFieldOffsetVector(ClassMetadata *self,
+ #endif
+       size = super->getInstanceSize();
+       alignMask = super->getInstanceAlignMask();
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++      // Its own fields were moved behind those of an Objective-C class when it
++      // was registered, and only libobjc2 knows its size since then.
++      auto registered = static_cast<ptrdiff_t>(class_getInstanceSize(
++          reinterpret_cast<Class>(const_cast<ClassMetadata *>(
++              static_cast<const ClassMetadata *>(super)))));
++      if (registered > static_cast<ptrdiff_t>(size))
++        size = registered;
++#endif
+ 
+ #if SWIFT_OBJC_INTEROP
+     // If it's Objective-C, start layout from our static notion of
+-- 
+2.43.0
+
