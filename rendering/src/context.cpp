@@ -1625,7 +1625,11 @@ void sr_context_draw_gradient(SrContext *c, SrGradientType type, const SrColor *
     // Recorded, a paint counts as covering everything, and so would a shadow or blur around it.
     const SkRect area = c->canvas->getLocalClipBounds();
     if (p.getImageFilter() || c->canvas->getTotalMatrix().hasPerspective()) c->canvas->drawPaint(p);
-    else if (SkRect r = area.makeOutset(1, 1); !area.isEmpty()) {
+    else if (!area.isEmpty()) {
+        // The clip's bounds are whole pixels, so they change a little while something moves. The rectangle doesn't, or a picture of
+        // it could never be used again.
+        SkRect r = area.makeOutset(1, 1);
+        r = SkRect::MakeLTRB(std::floor(r.fLeft / 8) * 8, std::floor(r.fTop / 8) * 8, std::ceil(r.fRight / 8) * 8, std::ceil(r.fBottom / 8) * 8);
         // Glows often end clear, long before the screen does.
         const bool ends = n > 0 && (colors[n - 1].a <= 0 || !(options & SR_GRADIENT_DRAW_AFTER)) && (n < 2 || !loc || loc[n - 1] >= loc[0]);
         const SkPoint middle = sk(p0);

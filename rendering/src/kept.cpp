@@ -212,7 +212,9 @@ private:
         // Where a layer begins says nothing about its pixels, unless it has edges or a filter.
         if (partly_ && !rec.fBounds && !(rec.fPaint && rec.fPaint->getImageFilter())) add('L'); else place('L');
         if (rec.fBackdrop) known = false;
-        if (rec.fBounds) add(*rec.fBounds);
+        // Often whole pixels around the contents, so they change a little while a layer moves. Their contents say the rest.
+        if (rec.fBounds && strip_) add(*rec.fBounds);
+        else if (rec.fBounds) for (float v : {rec.fBounds->fLeft, rec.fBounds->fTop, rec.fBounds->fRight, rec.fBounds->fBottom}) add(std::floor(v / 8));
         paint(rec.fPaint);
         add(rec.fSaveLayerFlags);
         // An empty layer can change pixels too, unless it is only put on top.
