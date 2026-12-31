@@ -9,6 +9,18 @@ extension _SIMAppMessage {
     @MainActor public static func makeMessage(_ notification: Notification) -> Self? { Self() }
     @MainActor public static func makeNotification(_ message: Self) -> Notification { Notification(name: _note, object: UIApplication.shared) }
 }
+/// Swift's Foundation for Linux doesn't tell those who listen for a message about the notification of the same name.
+@MainActor func _postMessages() {
+    func post<M: _SIMAppMessage>(_: M.Type) {
+        _ = NotificationCenter.default.addObserver(forName: M._note, object: nil, queue: nil) { _ in
+            if Thread.isMainThread { MainActor.assumeIsolated { NotificationCenter.default.post(M(), subject: UIApplication.shared) } }
+        }
+    }
+    let all: [any _SIMAppMessage.Type] = [
+        UIApplication.DidFinishLaunchingMessage.self, UIApplication.DidBecomeActiveMessage.self, UIApplication.WillResignActiveMessage.self, UIApplication.DidEnterBackgroundMessage.self, UIApplication.WillEnterForegroundMessage.self,
+        UIApplication.WillTerminateMessage.self, UIApplication.DidReceiveMemoryWarningMessage.self, UIApplication.SignificantTimeChangeMessage.self, UIApplication.UserDidTakeScreenshotMessage.self]
+    for one in all { post(one) }
+}
 extension UIApplication {
     public struct DidFinishLaunchingMessage: _SIMAppMessage { public static var _note: Notification.Name { UIApplication.didFinishLaunchingNotification }; public init() {} }
     public struct DidBecomeActiveMessage: _SIMAppMessage { public static var _note: Notification.Name { UIApplication.didBecomeActiveNotification }; public init() {} }
