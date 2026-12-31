@@ -57,6 +57,14 @@ struct PresentationSettings {
     var indicator = Visibility.automatic, cornerRadius: CGFloat?, background: LatestBackground?
     var interaction = PresentationBackgroundInteraction.automatic, content = PresentationContentInteraction.automatic
     var adaptation = PresentationAdaptation.automatic, isLocked = false, sizing = PresentationSizingKind.automatic
+    /// Asked instead of closing, when someone wants to close the sheet.
+    var asks: (@MainActor () -> Void)?
+    /// What a swipe down or a tap beside the sheet does. False if it stays.
+    @MainActor func leaves(_ dismiss: () -> Void) -> Bool {
+        if let asks { asks(); return false }
+        if !isLocked { dismiss() }
+        return !isLocked
+    }
 }
 enum PresentationSizingKind { case automatic, page, form, fitted }
 struct PresentationSettingsKey: PreferenceKey {
@@ -71,6 +79,7 @@ struct PresentationSettingsKey: PreferenceKey {
         if value.content == .automatic { value.content = next.content }
         if value.adaptation == .automatic { value.adaptation = next.adaptation }
         value.isLocked = value.isLocked || next.isLocked
+        value.asks = value.asks ?? next.asks
         if value.sizing == .automatic { value.sizing = next.sizing }
     }
 }
@@ -94,9 +103,36 @@ extension View {
     nonisolated public func presentationSizing<S: PresentationSizing>(_ sizing: S) -> some View {
         settings { $0.sizing = sizing is PagePresentationSizing ? .page : sizing is FormPresentationSizing ? .form : sizing is FittedPresentationSizing ? .fitted : .automatic }
     }
+    nonisolated public func dismissalConfirmationDialog<A: View>(_ title: Text, shouldPresent: Bool, @ViewBuilder actions: () -> A) -> some View { modifier(DismissalDialog(title: title, isNeeded: shouldPresent, actions: actions(), message: EmptyView())) }
+    nonisolated public func dismissalConfirmationDialog<A: View, M: View>(_ title: Text, shouldPresent: Bool, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { modifier(DismissalDialog(title: title, isNeeded: shouldPresent, actions: actions(), message: message())) }
+    nonisolated public func dismissalConfirmationDialog<A: View>(_ titleKey: LocalizedStringKey, shouldPresent: Bool, @ViewBuilder actions: () -> A) -> some View { dismissalConfirmationDialog(Text(titleKey), shouldPresent: shouldPresent, actions: actions) }
+    nonisolated public func dismissalConfirmationDialog<A: View, M: View>(_ titleKey: LocalizedStringKey, shouldPresent: Bool, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { dismissalConfirmationDialog(Text(titleKey), shouldPresent: shouldPresent, actions: actions, message: message) }
+    @_disfavoredOverload nonisolated public func dismissalConfirmationDialog<S: StringProtocol, A: View>(_ title: S, shouldPresent: Bool, @ViewBuilder actions: () -> A) -> some View { dismissalConfirmationDialog(Text(title), shouldPresent: shouldPresent, actions: actions) }
+    @_disfavoredOverload nonisolated public func dismissalConfirmationDialog<S: StringProtocol, A: View, M: View>(_ title: S, shouldPresent: Bool, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { dismissalConfirmationDialog(Text(title), shouldPresent: shouldPresent, actions: actions, message: message) }
     nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
 }
 
+/// The question before a sheet closes. Cancel keeps it open, and every other choice closes it.
+private struct DismissalDialog<Actions: View, Message: View>: ViewModifier {
+    let title: Text, isNeeded: Bool, actions: Actions, message: Message
+    @State private var isShown = false
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        let dismiss = dismiss, isNeeded = isNeeded, shows = $isShown
+        content.transformPreference(PresentationSettingsKey.self) { if isNeeded { $0.asks = { shows.wrappedValue = true } } }
+            .confirmationDialog(title, isPresented: $isShown, titleVisibility: .visible) {
+                ChildrenReader(actions) { children in
+                    ForEach(children) { child in
+                        let stays = child.traits.buttonRole == .cancel
+                        child.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: DismissAction { if !stays { dismiss() } }) }
+                    }
+                    // The choices that the system adds.
+                    if !children.contains(where: { $0.traits.buttonRole == .destructive }) { Button("Close", role: .destructive) { dismiss() } }
+                    if !children.contains(where: { $0.traits.buttonRole == .cancel }) { Button("Cancel", role: .cancel) {} }
+                }
+            } message: { message }
+    }
+}
 /// The background that the content asks for now. The sheet compares its settings, and two views can't be compared: handing over
 /// the background itself would count as a new setting on each update of the content, which updates the sheet and its content again.
 @MainActor final class LatestBackground {
@@ -163,7 +199,7 @@ struct SheetView: View {
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
@@ -188,7 +224,7 @@ struct SheetView: View {
                     $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
                     $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in distance = drag.location.y - drag.start.y }, ended: { drag, _ in
                         let moved = drag.location.y - drag.start.y, end = rest - moved - drag.velocity.height * 0.1
-                        if !isLocked, end < lowest * 0.6 { return item.dismiss() }
+                        if end < lowest * 0.6, settings.leaves(item.dismiss) { return }
                         let target = heights.min { abs($0.height - end) < abs($1.height - end) }!.detent
                         withAnimation(.present) {
                             distance = 0

@@ -1,7 +1,7 @@
 import Foundation
 
 public struct ScrollView<Content: View>: View {
-    let axes: Axis.Set, showsIndicators: Bool, content: Content
+    public var axes: Axis.Set, showsIndicators: Bool, content: Content
     @Environment(\.scrollMargins) private var margins
     @Environment(\.scrollBehavior) private var behavior
     @State private var targets = ScrollTargets()
@@ -207,9 +207,11 @@ final class ScrollItem: UnaryItem {
                     let anchor = target.anchor ?? .topLeading
                     (x, y) = (target.rect.minX + (target.rect.width - pageSize.width) * anchor.x, target.rect.minY + (target.rect.height - pageSize.height) * anchor.y)
                 } else {
-                let frames = targets?.frames ?? []
-                x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, pageSize.width, from: start.x)
-                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, pageSize.height, from: start.y)
+                let frames = targets?.frames ?? [], anchor: UnitPoint = switch behavior { case .viewAligned(let anchor), .viewAlignedUnlimited(let anchor): anchor ?? .topLeading; default: .topLeading }
+                // The room beside a view that is smaller than the scroll view, by the anchor.
+                let roomX = pageSize.width - margins.leading - margins.trailing, roomY = pageSize.height - margins.top - margins.bottom
+                x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing - (roomX - $0.width) * anchor.x : $0.minX - origin.x + position.x - margins.leading - (roomX - $0.width) * anchor.x }, pageSize.width, from: start.x)
+                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top - (roomY - $0.height) * anchor.y }, pageSize.height, from: start.y)
                 }
                 if let page, pageSize.width > 0 {
                     let index = Int((min(max(x, 0), limit.x) / pageSize.width).rounded())
@@ -373,7 +375,7 @@ extension View {
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
-public enum _ScrollTargetBehaviorKind { case viewAligned, viewAlignedUnlimited, paging, custom(any ScrollTargetBehavior) }
+public enum _ScrollTargetBehaviorKind { case viewAligned(UnitPoint?), viewAlignedUnlimited(UnitPoint?), paging, custom(any ScrollTargetBehavior) }
 public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
 /// The page that a paged scroll view last moved to, and where the current drag began.
 final class PageState { nonisolated(unsafe) var shown = 0, start: CGPoint?; nonisolated init() {} }

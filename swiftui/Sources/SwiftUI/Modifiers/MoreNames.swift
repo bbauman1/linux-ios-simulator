@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Hardware that an iPhone doesn't have, and settings that change nothing here
 
 public enum PencilPreferredAction: Hashable, Sendable { case ignore, switchEraser, switchPrevious, showColorPalette, showInkAttributes, showContextualPalette, runSystemShortcut }
-public struct PencilHoverPose: Hashable, Sendable { public let location: CGPoint, anchor: UnitPoint, zDistance: CGFloat }
+public struct PencilHoverPose: Hashable, Sendable { public let location: CGPoint, anchor: UnitPoint, zDistance: CGFloat, altitude: Angle, azimuth: Angle, roll: Angle }
 public struct PencilDoubleTapGestureValue: Hashable, Sendable { public let hoverPose: PencilHoverPose? }
 public struct PencilSqueezeGestureValue: Hashable, Sendable { public let hoverPose: PencilHoverPose? }
 public enum PencilSqueezeGesturePhase: Hashable, Sendable { case active(PencilSqueezeGestureValue), ended(PencilSqueezeGestureValue), failed }
@@ -23,10 +23,10 @@ extension View {
     nonisolated public func onPencilDoubleTap(perform action: @escaping (PencilDoubleTapGestureValue) -> Void) -> some View { self }
     nonisolated public func onPencilSqueeze(perform action: @escaping (PencilSqueezeGesturePhase) -> Void) -> some View { self }
     nonisolated public func searchDictationBehavior(_ behavior: TextInputDictationBehavior) -> some View { self }
-    nonisolated public func symbolColorRenderingMode(_ mode: SymbolColorRenderingMode?) -> some View { self }
-    nonisolated public func symbolVariableValueMode(_ mode: SymbolVariableValueMode?) -> some View { self }
+    nonisolated public func symbolColorRenderingMode(_ mode: SymbolColorRenderingMode?) -> some View { environment(\.symbolColorRenderingMode, mode) }
+    nonisolated public func symbolVariableValueMode(_ mode: SymbolVariableValueMode?) -> some View { environment(\.symbolVariableValueMode, mode) }
     /// Whether a button takes all the width it gets.
-    nonisolated public func buttonSizing(_ sizing: ButtonSizing) -> some View { transformEnvironment(\.buttonIsFlexible) { if sizing != .automatic { $0 = sizing == .flexible } } }
+    nonisolated public func buttonSizing(_ sizing: ButtonSizing) -> some View { transformEnvironment(\.buttonIsFlexible) { if sizing != .automatic { $0 = sizing == .flexible } }.environment(\.buttonSizing, sizing) }
     nonisolated public func navigationDocument(_ url: URL) -> some View { self }
     nonisolated public func toolbarForegroundStyle<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View { self }
     nonisolated public func navigationLinkIndicatorVisibility(_ visibility: Visibility) -> some View { environment(\.navigationLinkIndicatorVisibility, visibility) }

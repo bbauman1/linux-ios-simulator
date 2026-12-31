@@ -73,7 +73,7 @@ extension EnvironmentValues {
 
 public struct ScrollGestureAxisLock: Hashable, Sendable {
     let name: String
-    public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled")
+    public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled"), directional = Self(name: "directional")
 }
 public enum LayoutDirectionBehavior: Hashable, Sendable {
     case fixed, mirrors(in: LayoutDirection)

@@ -108,6 +108,7 @@ public struct WindowResizability: Sendable { public static var automatic: Self {
     public func callAsFunction() {}
     public func callAsFunction(id: String) {}
     public func callAsFunction<D: Codable & Hashable>(value: D) {}
+    public func callAsFunction<D: Codable & Hashable>(id: String, value: D) {}
 }
 extension EnvironmentValues {
     @MainActor public var openWindow: OpenWindowAction { OpenWindowAction() }

@@ -234,8 +234,8 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
 // MARK: - Geometry
 
 public struct NamedCoordinateSpace: Hashable { let name: AnyHashable }
-public struct LocalCoordinateSpace: Hashable { }
-public struct GlobalCoordinateSpace: Hashable { }
+public struct LocalCoordinateSpace: Hashable { public init() {} }
+public struct GlobalCoordinateSpace: Hashable { public init() {} }
 public enum CoordinateSpace: Hashable {
     case global, local, named(AnyHashable)
     public var isGlobal: Bool { self == .global }

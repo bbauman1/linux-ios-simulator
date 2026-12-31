@@ -1376,7 +1376,7 @@ private final class CancelItem: UnaryItem {
         return []
     }
 }
-private final class AlertActionItem: UnaryItem {
+final class AlertActionItem: UnaryItem {
     let dismiss: DismissAction
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, dismiss: DismissAction) { self.dismiss = dismiss; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {

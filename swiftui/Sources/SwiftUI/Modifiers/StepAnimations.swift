@@ -101,7 +101,9 @@ public struct MoveKeyframe<Value: Animatable>: KeyframeTrackContent {
 public struct _KeyframeSegments<Value: Animatable>: KeyframeTrackContent { public let _segments: [_KeyframeSegment<Value.AnimatableData>] }
 @resultBuilder public enum KeyframeTrackContentBuilder<Value: Animatable> {
     public static func buildExpression<K: KeyframeTrackContent>(_ content: K) -> _KeyframeSegments<Value> where K.Value == Value { .init(_segments: content._segments) }
-    public static func buildBlock(_ parts: _KeyframeSegments<Value>...) -> _KeyframeSegments<Value> { buildArray(parts) }
+    public static func buildBlock() -> _KeyframeSegments<Value> { .init(_segments: []) }
+    public static func buildPartialBlock(first: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { first }
+    public static func buildPartialBlock(accumulated: _KeyframeSegments<Value>, next: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { .init(_segments: accumulated._segments + next._segments) }
     public static func buildArray(_ parts: [_KeyframeSegments<Value>]) -> _KeyframeSegments<Value> { .init(_segments: parts.flatMap(\._segments)) }
     public static func buildOptional(_ part: _KeyframeSegments<Value>?) -> _KeyframeSegments<Value> { part ?? .init(_segments: []) }
     public static func buildEither(first part: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { part }

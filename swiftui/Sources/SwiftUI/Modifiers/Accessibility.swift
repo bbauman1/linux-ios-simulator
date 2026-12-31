@@ -15,6 +15,9 @@ public enum AccessibilityAdjustmentDirection: Hashable, Sendable { case incremen
     private var state: FocusState<Value>
     public init() where Value == Bool { state = FocusState() }
     public init<T: Hashable>() where Value == T? { state = FocusState<T?>() }
+    /// The technologies are not told apart.
+    public init(for technologies: AccessibilityTechnologies) where Value == Bool { state = FocusState() }
+    public init<T: Hashable>(for technologies: AccessibilityTechnologies) where Value == T? { state = FocusState<T?>() }
     public var wrappedValue: Value { get { state.wrappedValue } nonmutating set { state.wrappedValue = newValue } }
     public var projectedValue: Binding { Binding(base: state.projectedValue) }
     @propertyWrapper public struct Binding {

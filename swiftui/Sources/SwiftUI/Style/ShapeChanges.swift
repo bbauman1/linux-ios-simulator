@@ -97,14 +97,17 @@ extension Shape {
 extension _ShapeView: ShapeView {}
 public struct FillShapeView<Content: Shape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, fillStyle: FillStyle, background: Background
+    nonisolated public init(shape: Content, style: Style, fillStyle: FillStyle, background: Background) { (self.shape, self.style, self.fillStyle, self.background) = (shape, style, fillStyle, background) }
     public var body: some View { background.overlay(shape.fill(style, style: fillStyle)) }
 }
 public struct StrokeShapeView<Content: Shape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background
+    nonisolated public init(shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background) { (self.shape, self.style, self.strokeStyle, self.isAntialiased, self.background) = (shape, style, strokeStyle, isAntialiased, background) }
     public var body: some View { background.overlay(shape.stroke(style, style: strokeStyle)) }
 }
 public struct StrokeBorderShapeView<Content: InsettableShape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background
+    nonisolated public init(shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background) { (self.shape, self.style, self.strokeStyle, self.isAntialiased, self.background) = (shape, style, strokeStyle, isAntialiased, background) }
     public var body: some View {
         let line = shape.inset(by: strokeStyle.lineWidth / 2).stroke(style, style: strokeStyle)
         if Background.self == EmptyView.self { line } else { background.overlay(line) }

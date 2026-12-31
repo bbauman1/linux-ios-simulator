@@ -213,6 +213,7 @@ public struct Bindable<Value> {
     public init(wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
     public init(_ wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
     public var projectedValue: Bindable<Value> { self }
+    public init(projectedValue: Bindable<Value>) { self = projectedValue }
     public subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<Value, Subject>) -> Binding<Subject> where Value: AnyObject {
         objectBinding(wrappedValue, keyPath)
     }

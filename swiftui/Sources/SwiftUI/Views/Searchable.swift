@@ -8,7 +8,7 @@ public struct SearchFieldPlacement: Sendable {
     public static var toolbarPrincipal: Self { Self(isPrincipal: true) }
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens? }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -161,6 +161,8 @@ extension View {
     }
     /// The text that a suggestion puts into the search field.
     nonisolated public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion)) }
+    /// What is marked in the search field.
+    nonisolated public func searchSelection(_ selection: Binding<TextSelection?>) -> some View { transformPreference(BarKey.self) { $0.search?.selection = selection } }
     nonisolated public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View { modifier(SearchFocus(isFocused: { binding.wrappedValue }, set: { binding.wrappedValue = $0 })) }
     nonisolated public func searchFocused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
         modifier(SearchFocus(isFocused: { binding.wrappedValue == value }, set: { if $0 { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset } }))
@@ -236,7 +238,7 @@ struct SearchField: View {
     var look = Look.bar
     private var hasTokens: Bool { search.tokens?.isEmpty() == false }
     @Environment(\.usesGlass) private var usesGlass
-    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } }.environment(\.submitNeedsText, true) }
+    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } }.environment(\.submitNeedsText, true).environment(\.fieldSelection, search.selection) }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
         let floats = look == .floating || look == .tabBar

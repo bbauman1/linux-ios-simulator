@@ -13,6 +13,8 @@ public struct EmptyCommands: Commands { nonisolated public init() {}; public var
 @resultBuilder public struct CommandsBuilder {
     public static func buildExpression<C: Commands>(_ content: C) -> C { content }
     public static func buildBlock() -> EmptyCommands { EmptyCommands() }
+    public static func buildIf<C: Commands>(_ content: C?) -> C? { content }
+    @MainActor public static func buildLimitedAvailability<C: Commands>(_ content: C) -> _CommandList { _CommandList(views: [commandView(content)]) }
     public static func buildPartialBlock<C: Commands>(first: C) -> C { first }
     @MainActor public static func buildPartialBlock<A: Commands, B: Commands>(accumulated: A, next: B) -> _CommandList { _CommandList(views: [commandView(accumulated), commandView(next)]) }
     // The result has to name C, or an `if` without `else` has no way to tell it.
@@ -40,6 +42,8 @@ private struct CommandsView<C: Commands>: View {
 final class KeyExtras {
     var menu: (@MainActor (ViewHost, FocusedValues) -> [RenderNode])?
     var value: ((inout FocusedValues) -> Void)?, isForScene = false
+    /// What Command and X, C or V do here. It says whether there was anything to do.
+    var edit: (command: TextEditing.Command, run: @MainActor () -> Bool)?
     init(menu: (@MainActor (ViewHost, FocusedValues) -> [RenderNode])? = nil) { self.menu = menu }
     /// The buttons of a menu that is closed.
     /// With `keptAs` they keep their state from one key press to the next, as an app's commands do.
@@ -124,6 +128,11 @@ public struct FocusedValues {
         get { values[ObjectIdentifier(key)] as? Key.Value }
         set { values[ObjectIdentifier(key)] = newValue }
     }
+    /// An object by its type, for `focusedValue(object)`.
+    subscript<T: AnyObject>(object type: T.Type) -> T? {
+        get { values[ObjectIdentifier(type)] as? T }
+        set { values[ObjectIdentifier(type)] = newValue }
+    }
 }
 private struct FocusedValuesKey: EnvironmentKey { static var defaultValue: FocusedValues { .init() } }
 extension EnvironmentValues { var focusedValues: FocusedValues { get { self[FocusedValuesKey.self] } set { self[FocusedValuesKey.self] = newValue } } }
@@ -132,8 +141,12 @@ extension EnvironmentValues { var focusedValues: FocusedValues { get { self[Focu
     private let keyPath: KeyPath<FocusedValues, Value?>
     @Environment(\.focusedValues) private var values
     nonisolated public init(_ keyPath: KeyPath<FocusedValues, Value?>) { self.keyPath = keyPath }
+    nonisolated public init(_ objectType: Value.Type) where Value: AnyObject, Value: Observable { keyPath = \.[object: ObjectName<Value>()] }
     public var wrappedValue: Value? { values[keyPath: keyPath] }
 }
+/// Names a type in a key path, which needs something that can be compared.
+struct ObjectName<T>: Hashable {}
+extension FocusedValues { subscript<T: AnyObject>(object name: ObjectName<T>) -> T? { self[object: T.self] } }
 @propertyWrapper public struct FocusedBinding<Value>: DynamicProperty {
     private let keyPath: KeyPath<FocusedValues, Binding<Value>?>
     @Environment(\.focusedValues) private var values
@@ -147,6 +160,8 @@ extension View {
     }
     nonisolated public func focusedValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value) -> some View { provides(isForScene: false) { $0[keyPath: keyPath] = value } }
     nonisolated public func focusedValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value?) -> some View { provides(isForScene: false) { if let value { $0[keyPath: keyPath] = value } } }
+    nonisolated public func focusedValue<T: AnyObject & Observable>(_ object: T?) -> some View { provides(isForScene: false) { if let object { $0[object: T.self] = object } } }
+    nonisolated public func focusedSceneValue<T: AnyObject & Observable>(_ object: T?) -> some View { provides(isForScene: true) { if let object { $0[object: T.self] = object } } }
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value) -> some View { provides(isForScene: true) { $0[keyPath: keyPath] = value } }
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value?) -> some View { provides(isForScene: true) { if let value { $0[keyPath: keyPath] = value } } }
 }

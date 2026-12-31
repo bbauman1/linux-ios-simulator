@@ -35,6 +35,9 @@ public struct NavigationLinkPickerStyle: PickerStyle { public init() {}; public 
 extension PickerStyle where Self == NavigationLinkPickerStyle { public static var navigationLink: Self { .init() } }
 /// In a menu, the choices are side by side. Elsewhere they are segments.
 public struct PalettePickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .palette } }
+/// On iOS these look like segments.
+public struct TabsPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .segmented } }
+extension PickerStyle where Self == TabsPickerStyle { public static var tabs: Self { .init() } }
 extension PickerStyle where Self == PalettePickerStyle { public static var palette: Self { .init() } }
 
 @MainActor @preconcurrency public protocol DatePickerStyle {
@@ -134,16 +137,21 @@ public struct PagingScrollTargetBehavior: ScrollTargetBehavior {
 }
 public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
     public struct LimitBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), alwaysByOne = Self(name: "alwaysByOne"), alwaysByFew = Self(name: "alwaysByFew"), never = Self(name: "never") }
-    let limit: LimitBehavior
-    public init(limitBehavior: LimitBehavior = .automatic) { limit = limitBehavior }
+    let limit: LimitBehavior, anchor: UnitPoint?
+    public init(limitBehavior: LimitBehavior = .automatic) { (limit, anchor) = (limitBehavior, nil) }
+    /// Which part of a view lines up with the same part of the scroll view. Without one it is the start.
+    public init(anchor: UnitPoint?) { (limit, self.anchor) = (.automatic, anchor) }
+    public init(limitBehavior: LimitBehavior, anchor: UnitPoint?) { (limit, self.anchor) = (limitBehavior, anchor) }
     /// The scroll view aligns the views itself, so called from another behavior this changes nothing.
     public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {}
-    public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited : .viewAligned }
+    public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited(anchor) : .viewAligned(anchor) }
 }
 extension ScrollTargetBehavior where Self == PagingScrollTargetBehavior { public static var paging: Self { .init() } }
 extension ScrollTargetBehavior where Self == ViewAlignedScrollTargetBehavior {
     public static var viewAligned: Self { .init() }
     public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior) -> Self { .init(limitBehavior: limitBehavior) }
+    public static func viewAligned(anchor: UnitPoint?) -> Self { .init(anchor: anchor) }
+    public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior, anchor: UnitPoint?) -> Self { .init(limitBehavior: limitBehavior, anchor: anchor) }
 }
 extension View { nonisolated public func scrollTargetBehavior<B: ScrollTargetBehavior>(_ behavior: B) -> some View { environment(\.scrollBehavior, behavior._kind) } }
 
@@ -426,7 +434,7 @@ struct AnyGroupBoxStyle { let make: @MainActor (GroupBoxStyleConfiguration) -> A
 private struct GroupBoxStyleKey: EnvironmentKey { static var defaultValue: AnyGroupBoxStyle? { nil } }
 extension EnvironmentValues { var groupBoxStyle: AnyGroupBoxStyle? { get { self[GroupBoxStyleKey.self] } set { self[GroupBoxStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { changeEnvironment(\.groupBoxStyle, by: style) { $0 = AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
+    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { changeEnvironment(\.groupBoxStyle, by: style) { $0 = AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0).environment(\.groupBoxStyle, nil)) } } }
 }
 public struct GroupBox<Label: View, Content: View>: View {
     let label: Label, content: Content

@@ -11,6 +11,20 @@ public struct SceneBuilder {
     public static func buildPartialBlock<Content: Scene>(first: Content) -> Content { first }
     public static func buildPartialBlock<First: Scene, Next: Scene>(accumulated: First, next: Next) -> _SceneList<First, Next> { _SceneList(first: accumulated, next: next) }
     public static func buildExpression<Content: Scene>(_ content: Content) -> Content { content }
+    public static func buildOptional<Content: Scene>(_ content: Content?) -> _OptionalScene<Content> { _OptionalScene(scene: content) }
+    public static func buildLimitedAvailability<Content: Scene>(_ content: Content) -> _OptionalScene<Content> { _OptionalScene(scene: content) }
+}
+/// A scene that is only there under a condition.
+public struct _OptionalScene<Base: Scene>: Scene, WindowScene, DocumentScene {
+    let scene: Base?
+    public var body: Never { fatalError() }
+    var rootView: AnyView { scene.map { windowView(of: $0) } ?? AnyView(EmptyView()) }
+    var parts: [DocumentPart] { scene.map { documentParts(of: $0) } ?? [] }
+}
+/// The interface for Assistive Access, a setting that no device here has switched on. So it never opens.
+public struct AssistiveAccess<Content: View>: Scene {
+    nonisolated public init(@ViewBuilder content: () -> Content) {}
+    public var body: Never { fatalError() }
 }
 /// An app opens the window of its first scene. The others are for apps with several windows.
 public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
@@ -19,7 +33,7 @@ public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
     var rootView: AnyView {
         // The scenes of an app for documents share one start screen.
         if let documents = self as? any DocumentScene, documentParts(of: first).isEmpty == false { return documentStart(documents.parts) }
-        return windowView(of: first)
+        return SwiftUI.isEmpty(first) ? windowView(of: next) : windowView(of: first)
     }
 }
 extension _SceneList: DocumentScene { var parts: [DocumentPart] { documentParts(of: first) + documentParts(of: next) } }
@@ -74,6 +88,18 @@ extension Scene {
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.onChange(of: value, initial: initial, action)) } }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene { onChange(of: value, initial: initial) { _, _ in action() } }
     public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene { onChange(of: value) { _, new in action(new) } }
+}
+/// Whether a scene is only for something that isn't there, so that the next one opens.
+@MainActor private func isEmpty<S: Scene>(_ scene: S) -> Bool { (scene as? any MaybeEmptyScene)?.isEmpty == true }
+@MainActor private protocol MaybeEmptyScene { var isEmpty: Bool { get } }
+extension _OptionalScene: MaybeEmptyScene { fileprivate var isEmpty: Bool { scene.map { SwiftUI.isEmpty($0) } ?? true } }
+extension AssistiveAccess: MaybeEmptyScene { fileprivate var isEmpty: Bool { true } }
+extension _SceneList: MaybeEmptyScene { fileprivate var isEmpty: Bool { SwiftUI.isEmpty(first) && SwiftUI.isEmpty(next) } }
+extension EnvironmentScene: MaybeEmptyScene { fileprivate var isEmpty: Bool { SwiftUI.isEmpty(base) } }
+extension Scene {
+    public func defaultAppStorage(_ store: UserDefaults) -> some Scene { EnvironmentScene(base: self) { AnyView($0.defaultAppStorage(store)) } }
+    public func persistentSystemOverlays(_ preferredVisibility: Visibility) -> some Scene { EnvironmentScene(base: self) { AnyView($0.persistentSystemOverlays(preferredVisibility)) } }
+    public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.transformEnvironment(keyPath, transform: transform)) } }
 }
 @MainActor func windowView<S: Scene>(of scene: S) -> AnyView {
     (scene as? any WindowScene)?.rootView ?? windowView(of: scene.body)

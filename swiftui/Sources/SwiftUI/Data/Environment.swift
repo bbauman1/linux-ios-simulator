@@ -127,6 +127,8 @@ public struct OpenURLAction {
         FileHandle.standardError.write(Data("[SwiftUI] The app opens \(url.absoluteString)\n".utf8))
         return true
     }
+    /// There is no browser to show inside the app, so the link leads out of it either way.
+    @MainActor public func callAsFunction(_ url: URL, prefersInApp: Bool) { callAsFunction(url) }
     let handler: (URL) -> Result
     public init(handler: @escaping (URL) -> Result) { self.handler = handler }
     public func callAsFunction(_ url: URL) { callAsFunction(url) { _ in } }

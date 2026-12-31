@@ -24,8 +24,8 @@ extension View {
     /// A menu that opens from the small title of a screen.
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
-    nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { self }
-    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { self }
+    nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { environment(\.springLoadingBehavior, behavior) }
+    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { environment(\.writingToolsBehavior, behavior) }
     nonisolated public func allowsTightening(_ flag: Bool) -> some View { self }
     nonisolated public func invalidatableContent(_ invalidatable: Bool = true) -> some View { self }
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
@@ -250,9 +250,9 @@ extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any
 public struct PasteButton: View {
     let read: @MainActor () -> Void
     #if canImport(CoreTransferable)
-    /// Only text can be on the clipboard.
+    /// The clipboard has text, and what `copyable` put there.
     public init<T: Transferable>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
-        read = { if let text = TextEditing.clipboard.read() as? T { onPaste([text]) } }
+        read = { let items = CopiedItems.read(T.self); if !items.isEmpty { onPaste(items) } }
     }
     #endif
     public var body: some View { Button { read() } label: { Label("Paste", systemImage: "doc.on.clipboard") }.buttonStyle(.borderedProminent) }
@@ -267,8 +267,8 @@ extension View {
     nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View { transformEnvironment(\.isFocusEffectEnabled) { $0 = $0 && !disabled } }
     nonisolated public func prefersDefaultFocus(_ prefersDefaultFocus: Bool = true, in namespace: Namespace.ID) -> some View { self }
     /// Colors brighter than white are not shown.
-    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
-    nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { self }
+    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { environment(\.allowedDynamicRange, range) }
+    nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { environment(\.materialActiveAppearance, appearance) }
     /// A phone has no sidebar that would show them.
     nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { let actions = AnyView(content()); return transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } } }
 }

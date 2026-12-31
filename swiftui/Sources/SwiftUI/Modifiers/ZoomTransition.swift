@@ -9,6 +9,12 @@ public struct ZoomNavigationTransition: NavigationTransition, Sendable {
     let id: UncheckedID, namespace: Namespace.ID
     public var _source: _TransitionSource? { _TransitionSource(key: MatchKey(id: id.value, namespace: namespace)) }
 }
+/// Any transition, chosen while the app runs.
+public struct AnyNavigationTransition: NavigationTransition {
+    let source: @MainActor () -> _TransitionSource?
+    public init(_ transition: some NavigationTransition) { nonisolated(unsafe) let transition = transition; source = { transition._source } }
+    public var _source: _TransitionSource? { source() }
+}
 extension NavigationTransition where Self == AutomaticNavigationTransition { public static var automatic: Self { .init() } }
 extension NavigationTransition where Self == CrossFadeNavigationTransition { public static var crossFade: Self { .init() } }
 extension NavigationTransition where Self == ZoomNavigationTransition {

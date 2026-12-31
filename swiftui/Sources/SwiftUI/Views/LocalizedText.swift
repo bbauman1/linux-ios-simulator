@@ -43,6 +43,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public mutating func appendInterpolation<T: BinaryInteger>(_ value: T, specifier: String) { add(T.isSigned ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value)), specifier) }
         public mutating func appendInterpolation(_ value: String, specifier: String) { add(.string(value), specifier) }
         public mutating func appendInterpolation<T>(_ value: T, formatter: Formatter) { add(.string(formatter.string(for: value) ?? String(describing: value))) }
+        public mutating func appendInterpolation(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) { add(.text(Text(timerInterval: timerInterval, pauseTime: pauseTime, countsDown: countsDown, showsHours: showsHours))) }
         public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) { add(.text(Text(date, style: style))) }
         @_disfavoredOverload
         public mutating func appendInterpolation<T>(_ value: T) { add(.string(String(describing: value))) }

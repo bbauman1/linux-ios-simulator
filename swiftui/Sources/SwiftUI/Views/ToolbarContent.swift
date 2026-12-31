@@ -119,7 +119,7 @@ public struct ToolbarTitleAlignment: Hashable, Sendable {
 }
 extension View {
     /// Where the small title of a bar is.
-    nonisolated public func toolbarTitleAlignment(_ alignment: ToolbarTitleAlignment) -> some View { transformPreference(BarKey.self) { $0.titleAlignment = alignment } }
+    nonisolated public func toolbarTitleAlignment(_ alignment: ToolbarTitleAlignment) -> some View { transformPreference(BarKey.self) { $0.titleAlignment = alignment }.environment(\.toolbarTitleAlignment, alignment) }
 }
 public struct ToolbarContainerBehavior: Hashable, Sendable {
     let name: String
@@ -130,8 +130,12 @@ extension View {
     nonisolated public func toolbarContainerBehavior(_ behavior: ToolbarContainerBehavior) -> some View { self }
 }
 public struct ToolbarItemVisibilityPriority: Hashable, Sendable {
-    let name: String
-    public static let automatic = Self(name: "automatic"), low = Self(name: "low"), high = Self(name: "high")
+    /// Three steps for each of the system's own: just below it, itself, and just above it.
+    let step: Int
+    init(step: Int) { self.step = step }
+    public static let low = Self(step: 0), automatic = Self(step: 3), high = Self(step: 6)
+    public init(higherThan other: Self) { step = other.step % 3 == 0 ? other.step + 1 : other.step }
+    public init(lowerThan other: Self) { step = other.step % 3 == 0 ? other.step - 1 : other.step }
 }
 /// Actions behind the button with three dots, at the end of the bar.
 public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
@@ -141,6 +145,10 @@ public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableTo
     public var _entries: _ToolbarEntries {
         ToolbarItem(placement: .topBarTrailing) { Menu { content } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) } }._entries
     }
+}
+extension View {
+    /// Actions behind the button with three dots, at the end of the bar.
+    public func toolbarOverflowMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let content = content(); return toolbar { ToolbarItemGroup(placement: .secondaryAction) { content } } }
 }
 /// Whether a device with a bar on its side uses it. No device here has one.
 public struct ToolbarVerticalBehavior: Hashable, Sendable {

@@ -507,7 +507,7 @@ import Foundation
             return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
         }
         let tree = update()
-        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return editsText(press) }
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return editsText(press) || editsItems(press, in: tree) }
         found.onTap?()
         update()
         return true
