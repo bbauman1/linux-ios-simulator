@@ -184,8 +184,7 @@ open class SCNGeometry: NSObject, NSCopying {
   open func replaceMaterial(at index: Int, with material: SCNMaterial) { materials[index] = material }
   open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
   open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, tessellator: Any?
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { if shaderModifiers?.isEmpty == false { Missing.tell("shader modifiers aren't drawn yet. The geometry looks as if it had none.") } } }
-  open var program: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
   private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
   private var made: Mesh?, madeFrom = 0
 
