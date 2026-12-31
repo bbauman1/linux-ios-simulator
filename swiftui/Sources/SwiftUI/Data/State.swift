@@ -72,7 +72,7 @@ public struct State<Value>: DynamicProperty {
 }
 /// An identity that lasts as long as the view that declares it.
 @propertyWrapper
-public struct Namespace: DynamicProperty {
+public struct Namespace: DynamicProperty, @unchecked Sendable {  // button styles that are Sendable may have one
     public struct ID: Hashable, Sendable { let value = UUID() }
     @State private var id = ID()
     public init() {}
