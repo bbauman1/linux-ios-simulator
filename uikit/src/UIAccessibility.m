@@ -131,6 +131,8 @@ KEPT_NUMBER(UIAccessibilityContainerType, accessibilityContainerType, setAccessi
 - (void)accessibilityIncrement {}
 - (void)accessibilityDecrement {}
 - (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)d { return NO; }
+- (BOOL)accessibilityZoomInAtPoint:(CGPoint)p { return NO; }
+- (BOOL)accessibilityZoomOutAtPoint:(CGPoint)p { return NO; }
 - (BOOL)accessibilityPerformEscape { return NO; }
 - (BOOL)accessibilityPerformMagicTap { return NO; }
 - (void)accessibilityElementDidBecomeFocused {}

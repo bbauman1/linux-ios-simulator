@@ -82,6 +82,12 @@ test("simulated services reach the app", async () => {
   await go("tap", { label: "Settings" });
   await go("set_location", { latitude: 51.5, longitude: -0.12 });
   assert.match(await go("open_url", { url: "groceries://item/1" }), /value="51\.5000, -0\.1200"[^]*groceries:\/\/item\/1/);
+  assert.match(await go("set_location", { heading: 90 }), /facing 90/);
+  assert.match(await go("follow_route", { points: "1,2 1.5, -2" }), /1,2 1\.5,-2 at 1\.4/);
+  await assert.rejects(go("set_location", { latitude: 1 }), /together/);
+  await assert.rejects(go("follow_route", { points: "1,2" }), /two or more places/);
+  await assert.rejects(go("follow_route", {}), /either points or gpx/);
+  assert.equal((await sim.request("busy")).result, "");
   await go("set_appearance", { style: "dark" });
   assert.equal(sim.state.dark, true);
   await go("set_appearance", { style: "light" });

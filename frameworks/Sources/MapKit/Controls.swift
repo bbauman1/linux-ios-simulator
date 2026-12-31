@@ -76,8 +76,15 @@ private final class Watcher {
     if !isReady { isReady = true; addTarget(self, action: #selector(pressed), for: .touchUpInside); accessibilityLabel = "Tracking"; }
     update()
   }
-  @objc private func pressed() { if let mapView { mapView.setUserTrackingMode(mapView.userTrackingMode == .none ? .follow : .none, animated: true); update() } }
-  func update() { setImage(UIImage(systemName: (mapView?.userTrackingMode ?? MKUserTrackingMode.none) == MKUserTrackingMode.none ? "location" : "location.fill"), for: .normal) }
+  @objc private func pressed() { 
+    guard let mapView else { return }
+    let next: MKUserTrackingMode = switch mapView.userTrackingMode { case .none: .follow; case .follow: CLLocationManager.headingAvailable() ? .followWithHeading : .none; case .followWithHeading: .none }
+    mapView.setUserTrackingMode(next, animated: true); update()
+  }
+  func update() { 
+    let mode = mapView?.userTrackingMode ?? MKUserTrackingMode.none
+    setImage(UIImage(systemName: mode == MKUserTrackingMode.none ? "location" : mode == .follow ? "location.fill" : "location.north.line.fill"), for: .normal)
+  }
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
 }
 @preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {

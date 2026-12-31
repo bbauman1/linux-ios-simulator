@@ -155,6 +155,8 @@ enum Translations {
   static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? { read(table, bundle, ["plurals", "stringsdict"]) }
   /// The texts of a table in the language that the app runs in, or nil if the bundle isn't divided into languages.
   private static func strings(_ table: String?, _ bundle: Bundle) -> [String: Any]? { bundle.localizations.isEmpty ? nil : read(table, bundle, ["strings"]) }
+  /// What InfoPlist.strings says in the language that the app runs in. Foundation reads the file of the app's own language.
+  static func info(_ bundle: Bundle) -> [String: Any]? { strings("InfoPlist", bundle) }
   static func lookUp(_ key: String, _ value: String, _ table: String?, _ bundle: Bundle) -> String {
     guard let strings = strings(table, bundle) else { return bundle.localizedString(forKey: key, value: value, table: table) }
     return strings[key] as? String ?? (value.isEmpty ? key : value)

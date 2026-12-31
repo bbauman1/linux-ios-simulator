@@ -63,6 +63,14 @@ final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
     try! FileManager.default.createDirectory(at: words, withIntermediateDirectories: true); try! Data("NSCameraUsageDescription = \"Photos\";".utf8).write(to: words.appendingPathComponent("InfoPlist.strings"))
     try! PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "a.b", "NSCameraUsageDescription": "x", "CFBundleDevelopmentRegion": "en"], format: .xml, options: 0).write(to: app.appendingPathComponent("Info.plist"))
     let bundle = Bundle(url: app)!; same(bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String, "a.b", "not translated"); same(bundle.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String, "Photos", "translated"); check(bundle.object(forInfoDictionaryKey: "none") == nil, "neither")
+    // The app runs in English, although it was made in Chinese
+    let other = FileManager.default.temporaryDirectory.appendingPathComponent("U.app")
+    for (language, name) in [("zh-Hans", "漫迹"), ("en", "Trace")] {
+      let folder = other.appendingPathComponent(language + ".lproj"); try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try! Data("CFBundleDisplayName = \"\(name)\";".utf8).write(to: folder.appendingPathComponent("InfoPlist.strings"))
+    }
+    try! PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "a.c", "CFBundleDisplayName": "漫迹", "CFBundleDevelopmentRegion": "zh-Hans"], format: .xml, options: 0).write(to: other.appendingPathComponent("Info.plist"))
+    let traced = Bundle(url: other)!; same(traced.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "Trace", "the app's language"); same(traced.localizedInfoDictionary?["CFBundleDisplayName"] as? String, "Trace", "localizedInfoDictionary")
 
     let memory = InputStream(data: Data([1])); memory.open(); check(memory.streamError == nil && (memory as Stream).streamError == nil, "no error")
     let missing = InputStream(fileAtPath: "/missing")!; missing.open(); same((missing.streamError as NSError?)?.code, 2, "an input stream's error")

@@ -210,6 +210,10 @@ import Testing
         #expect(source.contains("static func birds(_ arg1: Int)") && !source.contains("sameKey") && !source.contains("fromCode"))
         let texts = try StringCatalog.compile(file.path)["en.lproj/Discover.strings"].map { try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
         #expect(texts??["SUBTITLE"] == "%2$lld of 100%% by %1$@")
+        // Keys of Info.plist aren't texts
+        let info = folder.appending(path: "InfoPlist.xcstrings")
+        try Data(#"{"sourceLanguage": "en", "strings": {"CFBundleName": {"localizations": {"fr": {"stringUnit": {"value": "Trajet"}}}}}}"#.utf8).write(to: info)
+        #expect(try StringCatalog.compile(info.path).keys.sorted() == ["fr.lproj/InfoPlist.strings"])
     }
 
     @Test func requiredModules() {

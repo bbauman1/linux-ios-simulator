@@ -92,7 +92,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
                 }
                 guest()
             }
-            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
+            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : quietPasses > 2 ? 0.02 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
     }
@@ -164,7 +164,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         // Animations without an end draw in every pass.
         let hasDrawn = started == nil || animator.isAnimating && time >= end
         if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
-        if quietPasses > 2 {
+        // Asked only while someone waits, since a map can take a while.
+        if quietPasses > 2, waitingForIdle.isEmpty || simlink_app_waits_for() == nil {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
         }

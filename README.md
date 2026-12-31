@@ -86,7 +86,8 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim tap label="Sign in"` | Taps something |
 | `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video with the app's sound. Touches show as dots |
-| `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
+| `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device. `speed`, `course` and `heading` are optional |
+| `tapsim follow_route gpx=walk.gpx speed=1.4` | Moves the device along a GPX file, or along `points` |
 | `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
 | `tapsim background`, then `tapsim foreground` | Leaves the app and comes back to it |
 | `tapsim resize_window width=504` | Gives the app a narrower window on an iPad. Without a width it gets the whole screen again |

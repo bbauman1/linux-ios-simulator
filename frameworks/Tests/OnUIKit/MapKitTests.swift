@@ -155,6 +155,11 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []
     let manager = CLLocationManager(); manager.requestWhenInUseAuthorization(); map.setUserTrackingMode(.follow, animated: false)
     soon("follows the device") { map.userLocation.location != nil && near(map.centerCoordinate, 41.9, 12.5) }; check(watcher.heard.contains("mode 1"), "tracking"); check(map.view(for: map.userLocation) != nil, "the blue dot")
+    typealias Turn = @convention(c) (Double) -> Void; typealias Loading = @convention(c) () -> UnsafePointer<CChar>?
+    let turn = unsafeBitCast(dlsym(nil, "tapsim_set_heading")!, to: Turn.self), loading = unsafeBitCast(dlsym(nil, "tapsim_is_loading")!, to: Loading.self)
+    map.setUserTrackingMode(.followWithHeading, animated: false); turn(90); soon("turns with the compass") { abs(map.camera.heading - 90) < 1 && map.userLocation.heading?.trueHeading == 90 }
+    map.setUserTrackingMode(.none, animated: false); turn(180); RunLoop.main.run(until: Date().addingTimeInterval(0.3)); check(abs(map.camera.heading - 90) < 1, "and no longer when told not to")
+    map.camera.heading = 0; soon("nothing left to load") { loading() == nil }
     // Places of the map itself
     let own = MKMapView(frame: window.bounds), ear = Watcher(); own.delegate = ear; own.setRegion(.init(center: .init(latitude: 41.9, longitude: 12.5), span: .init(latitudeDelta: 4, longitudeDelta: 4)), animated: false); window.addSubview(own); own.layoutIfNeeded()
     soon("drawn") { ear.heard.contains("loaded") }
