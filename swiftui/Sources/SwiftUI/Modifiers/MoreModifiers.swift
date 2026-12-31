@@ -33,8 +33,6 @@ extension View {
     nonisolated public func userActivity(_ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void) -> some View { self }
     nonisolated public func userActivity<P>(_ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void) -> some View { self }
     #endif
-    nonisolated public func accessibilityZoomAction(_ handler: @escaping (AccessibilityZoomGestureAction) -> Void) -> some View { self }
-    nonisolated public func accessibilityActions<C: View>(category: AccessibilityActionCategory, @ViewBuilder _ content: () -> C) -> some View { self }
     /// Under the title, from iOS 26 on.
     nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { transformPreference(BarKey.self) { $0.subtitle = subtitle } }
     nonisolated public func navigationSubtitle(_ subtitle: LocalizedStringKey) -> some View { navigationSubtitle(Text(subtitle)) }

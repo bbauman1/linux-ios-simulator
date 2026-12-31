@@ -535,7 +535,7 @@ import Foundation
     }
 
     public func accessibilityElements() -> [AccessibilityElement] {
-        let all = update().accessibilityElements()
+        let all = AccessibilityElement.sorted(update().accessibilityElements())
         return AccessibilityElement.isTested ? AccessibilityElement.forTests(all) : all
     }
     /// The whole screen as the project's shared accessibility JSON describes it.
@@ -567,6 +567,13 @@ import Foundation
     @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {
         guard let frame = element?.frame else { return false }
         return longPress(at: CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
+    }
+    /// Does one of the element's `actions`, as an assistive app would.
+    @discardableResult public func perform(_ action: String, on element: AccessibilityElement?) -> Bool {
+        guard let action = element?.actions.first(where: { $0.name == action }) else { return false }
+        action.perform()
+        update()
+        return true
     }
     @discardableResult public func tap(_ element: AccessibilityElement?) -> Bool {
         guard let element else { return false }

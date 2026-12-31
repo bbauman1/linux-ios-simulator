@@ -44,24 +44,14 @@ extension View {
     nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { accessible {
         for (trait, role) in [(AccessibilityTraits.isButton, "button"), (.isHeader, "heading"), (.isImage, "image")] where traits.contains(trait) { $0.removedRoles.insert(role) }
     } }
-    nonisolated public func accessibilitySortPriority(_ priority: Double) -> some View { self }
-    nonisolated public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
-    nonisolated public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityInputLabels<S: StringProtocol>(_ labels: [S]) -> some View { self }
-    nonisolated public func accessibilityRespondsToUserInteraction(_ responds: Bool = true) -> some View { self }
-    nonisolated public func accessibilityHint(_ hint: Text) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S) -> some View { self }
 
     // The older forms.
     nonisolated public func accessibility(label: Text) -> some View { accessibilityLabel(label) }
     nonisolated public func accessibility(value: Text) -> some View { accessibilityValue(value) }
-    nonisolated public func accessibility(hint: Text) -> some View { self }
     nonisolated public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
     nonisolated public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
     nonisolated public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
     nonisolated public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { accessibilityRemoveTraits(traits) }
-    nonisolated public func accessibility(sortPriority: Double) -> some View { self }
-    nonisolated public func accessibility(inputLabels: [Text]) -> some View { self }
 }
 extension AccessibilityTraits {
     public static let updatesFrequently = Self(rawValue: 64), playsSound = Self(rawValue: 128), isKeyboardKey = Self(rawValue: 256), isSummaryElement = Self(rawValue: 512), isSearchField = Self(rawValue: 1024)

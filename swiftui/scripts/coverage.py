@@ -11,6 +11,7 @@ their types are one name. A name counts as here if the compiled modules show it.
  - names Apple shows under SwiftUI which another module of ours brings, such as widgets and UIHostingController
  - builders that take any number of parts with one function, and calls whose extra parameters have defaults
  - what UIHostingController inherits
+ - what a modified view can do again: Apple lists accessibility modifiers under View and under ModifiedContent
 It says that code compiles, not that it works.
 """
 import argparse, collections, concurrent.futures, glob, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.parse, urllib.request
@@ -116,6 +117,7 @@ def written_differently(name, here, siblings):
     parent, _, last = name.rpartition('/')
     base, _, labels = last.partition('(')
     if parent.endswith('builder') and base == 'buildblock' and (siblings[parent, 'buildblock'] or siblings[parent, 'buildpartialblock']): return True
+    if parent == 'modifiedcontent' and 'view/' + last in here: return True
     if not labels: return False
     labels = labels.rstrip(')').split(':')[:-1]
     for other in siblings[parent, base]:

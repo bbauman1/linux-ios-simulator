@@ -123,7 +123,6 @@ extension View {
     } }
     nonisolated public func accessibilityValue(_ key: LocalizedStringKey) -> some View { accessibilityValue(Text(key)) }
     @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ value: S) -> some View { accessibilityValue(Text(value)) }
-    nonisolated public func accessibilityHint(_ key: LocalizedStringKey) -> some View { self }
     nonisolated public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
     nonisolated public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
     nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
