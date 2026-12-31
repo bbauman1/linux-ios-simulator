@@ -514,7 +514,10 @@ struct SearchRow: View {
 }
 private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
 private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct FloatingKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    /// In a menu or a calendar next to its button.
+    var isFloating: Bool { get { self[FloatingKey.self] } set { self[FloatingKey.self] = newValue } }
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
     @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
 }
@@ -1145,7 +1148,7 @@ private final class WindowColorItem: UnaryItem {
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
     let isCard: Bool, isDark: Bool, isRoot: Bool, depth: @MainActor () -> CGFloat?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
         let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
@@ -1221,6 +1224,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     $0.outerSearch = nil
                     ($0.splitToggle, $0.columnKind, $0.columnFloats, $0.topTabsHeight, $0.tabRow, $0.tabPlacement, $0.hasTabsInSidebar) = (nil, .none, false, 0, 0, .init(), false)
+                    $0.isFloating = kind == .floating
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     // The color of a button's label is not for what is presented from inside it. An app's own color stays.
                     if $0.foregroundStyle?.isButtons == true { $0.foregroundStyle = nil }
