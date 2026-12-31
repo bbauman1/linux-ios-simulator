@@ -69,6 +69,14 @@
    "title": "Sheets over half-height sheets, and more names that open source apps need",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nSwiftUI\n- Sheets, alerts and covers opened from a half-height sheet go over the whole window instead of staying inside it\n- Preference overlays know their value the first time they are drawn\n- No keyboard for views that take the focus only for keys\n- `Font.scaled(by:)`, `windowBackground`, a slider's step of its value's stride, `Namespace` as Sendable\n\nUIKit and the bridge\n- `frame(in:)` for views, bar buttons and tabs; popovers can point at a tab\n- `UITextDirection.storage` and `.layout`, `UICornerConfiguration` with uniform corners, behavioral style of sliders, `superclass` and `accessibilityActivate()` of any object, legibility weights between the two frameworks\n- The source rewriter lets a `deinit` cancel a stored dispatch source\n\nFrameworks\n- Charts: marks whose ends are moved, `offset(x:yStart:yEnd:)` and the like\n- SwiftData models with `let` properties, Markdown with an app's own attributes, `NSAttributedString()` without UIKit\n\nIcons for routes, shoe prints, walking and a heart rate, with measured sizes.\n\nEach has a check in the tests of its part where it does something visible.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798687464.9370008
+  },
+  {
+   "pr": 1000160,
+   "branch": "swiftui/merge",
+   "sha": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
+   "title": "Heights of empty texts, dots in shortened texts, and commands that keep their state",
+   "body": "SwiftUI: the last findings of earlier reviews, and text heights measured on Apple's simulator.\n\n- An empty text has no width but is 14 points high, as on iOS 18 and 27.\n- Texts shortened at the start or in the middle show their dots when a text renderer draws them.\n- A sideways lazy row grows when taller cells further on come into view.\n- A background given to a subscription store itself is drawn.\n- An app's commands keep their state between keyboard shortcuts.\n- Small capitals are read aloud as they were written.",
+   "since": 1798687778.9866338
   }
  ],
  "refused": {
@@ -84,8 +92,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687781.377455,
-  "beat": 1798687781.3774555
+  "since": 1798687785.2290623,
+  "beat": 1798687785.2290626
  },
  "limit": 8,
  "runs": [
@@ -365,7 +373,7 @@
   1000154,
   1000155
  ],
- "last": 1000159,
+ "last": 1000160,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
