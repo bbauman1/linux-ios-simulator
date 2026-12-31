@@ -147,7 +147,7 @@ import Foundation
                 record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
                 let goesInside = isInPlace && isAllNew && Self.transition(of: node)?.goesInside == true
-                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
+                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation(leaving: false, in: current), !transition.insertion.isEmpty {
                     record.presence.parts = transition.insertion
                     // A view that comes back while it is leaving starts where it is.
                     let from = removeGhost(node.id, time) ?? 1
@@ -208,7 +208,7 @@ import Foundation
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
         for (parent, ghost, transition) in leaving {
-            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
+            guard let inherited = childAnimations[parent], let animation = transition.animation(leaving: true, in: inherited), !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
             var ghost = ghost
             ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
             ghost.presence.parts = transition.removal

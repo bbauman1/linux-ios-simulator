@@ -468,6 +468,11 @@ import Testing
         }
         for isLeaving in [false, true] {
             let half = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.5, isLeaving: isLeaving)
+            // With an animation of its own, twice as long, in one half of a transition inside another one
+            let slow = AnyTransition.modifier(active: Steps(animatableData: 0).transaction { $0.animation = .linear(duration: 2) }, identity: Steps(animatableData: 1).transaction { $0.animation = .linear(duration: 2) })
+            let own = look(isLeaving ? .asymmetric(insertion: .opacity.animation(.linear(duration: 9)), removal: .asymmetric(insertion: .identity, removal: slow)) : .asymmetric(insertion: slow, removal: .opacity), 1, isLeaving: isLeaving)
+            #expect(own.hasMark && abs(own.opacity - 0.25) < 0.01, "\(own)")
+            #expect(look(.modifier(active: Steps(animatableData: 0).concat(Reveal(part: 1)), identity: Steps(animatableData: 1).concat(Reveal(part: 1))), 0.5, isLeaving: isLeaving).hasMark)
             #expect(abs(half.opacity - 0.25) < 1e-3 && abs(half.mask - 50) < 1e-3 && half.hasMark, "\(half)")
             let early = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.3, isLeaving: isLeaving)
             #expect(abs(early.mask - (isLeaving ? 70 : 30)) < 1e-3 && !early.hasMark, "\(early)")
