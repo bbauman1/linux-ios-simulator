@@ -58,8 +58,14 @@ extension UNUserNotificationCenterDelegate {
   private weak var watcher: (any UNUserNotificationCenterDelegate)?
   private static let key = "simulator.UNAuthorizationOptions"
 
+  /// Whether the app was left. UIKit says so.
+  private var isAway = false
+  private var leaving: [any NSObjectProtocol] = []
   private override init() {
     super.init()
+    leaving = [("UIApplicationDidEnterBackgroundNotification", true), ("UIApplicationWillEnterForegroundNotification", false)].map { name, away in
+      NotificationCenter.default.addObserver(forName: .init(name), object: nil, queue: nil) { [weak self] _ in guard let self else { return }; self.lock.withLock { self.isAway = away } }
+    }
     NotificationCenter.default.addObserver(forName: .init("SimulatorNotificationTapped"), object: nil, queue: nil) { [weak self] note in
       guard let self, let id = note.userInfo?["identifier"] as? String else { return }
       self.tap(id, note.userInfo?["action"] as? String ?? UNNotificationDefaultActionIdentifier, note.userInfo?["text"] as? String)
@@ -143,6 +149,8 @@ extension UNUserNotificationCenterDelegate {
       if options.contains(.badge), let badge = request.content.badge { UserDefaults.standard.set(badge.intValue, forKey: "simulator.badge") }
       if !options.isDisjoint(with: [.banner, .alert]) { self.lock.withLock { self.banner = notification }; NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification); Banner.show(notification) }
     }
+    // Only an app on the screen is asked. Otherwise the system shows it.
+    if lock.withLock({ isAway }) { return show([.banner, .list, .badge, .sound]) }
     DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
   }
   /// A push from the viewer. Returns why it can't be shown.

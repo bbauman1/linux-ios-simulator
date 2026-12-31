@@ -309,6 +309,7 @@ static void Show(const char *identifier, const char *title, const char *subtitle
   NSDictionary *details = more ? [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:more length:strlen(more)] options:0 error:NULL] : nil;
   free(more);
   SIMShowBanner(@(identifier), @(title), @(subtitle), @(body), details, ^(NSString *i, NSString *action, NSString *text) {
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground && (!action || [action hasSuffix:@"DefaultActionIdentifier"])) SIMHostSetInBackground(NO);  // a tap opens the app
     if (text && gAnswerText) gAnswerText(i.UTF8String, action.UTF8String, text.UTF8String);
     else if (gAnswer) gAnswer(i.UTF8String, action.UTF8String);
   });
