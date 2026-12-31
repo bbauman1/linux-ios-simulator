@@ -1,6 +1,7 @@
 // Notification banners. The system draws them, not the app, so they have their own window above everything.
 // Measured on iOS 18.0; the iOS 27 look is a guess.
 #import <dlfcn.h>
+#import "SIMHost.h"
 #import "UIKitPrivate.h"
 
 static const CGFloat kIcon = 38, kPad = 14, kAbove = 37.0 / 3, kGap = 12.5, kEnd = 16, kSide = 8, kPicture = 35;
