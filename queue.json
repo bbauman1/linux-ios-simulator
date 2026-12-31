@@ -109,6 +109,14 @@
    "title": "Sound players are made at once and leave no files behind",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA game that makes a pool of sound players at launch froze for about 2 seconds, and left a temporary file behind for each player made from data.\n\n**Speed:** each `AVAudioPlayer` started ffprobe and waited for it. The length, channels and rate of WAV, AIFF, CAF, MP3 and AAC in M4A now come straight from the file's header. Anything unusual (Apple Lossless, fragmented files, HE-AAC) still goes to ffprobe, once per file.\n\n| In an app, debug build, four cores | Before | Now |\n| --- | --- | --- |\n| 10 players from one WAV file | about 1000 ms (reported) | 1.1 to 1.5 ms |\n| 10 players from data | about 1100 ms (reported) | 0.4 to 0.6 ms |\n| 21 players from data | about 2 s (reported) | 0.2 to 0.3 ms |\n\n**Files:** `AVAudioPlayer(data:)` keeps the sound in a nameless file in memory, which players of the same sound share. It is gone when the app ends, also after a crash or a kill.\n\n**Checks:** SoundTests passes 91 of 91, with new ones for pools, data that isn't sound, files left behind, and lengths of 11 kinds of files. An app that was started, restarted and stopped three times left no files (62 per two launches before).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798678652.7086046
+  },
+  {
+   "pr": 1000102,
+   "branch": "mapkit/kiedybus",
+   "sha": "679603b465b620b5e95421aa22318c318fdb676f",
+   "title": "Run KiedyBus, a transit app, and show one tip at a time",
+   "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived.\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
+   "since": 1798678828.010881
   }
  ],
  "refused": {
@@ -123,8 +131,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678829.2715182,
-  "beat": 1798678829.2715185
+  "since": 1798678833.9940798,
+  "beat": 1798678833.9940798
  },
  "limit": 8,
  "runs": [
@@ -444,7 +452,7 @@
   1000078,
   1000092
  ],
- "last": 1000101,
+ "last": 1000102,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
