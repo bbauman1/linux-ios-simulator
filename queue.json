@@ -142,7 +142,7 @@
   {
    "pr": 1000091,
    "branch": "compiler/interop",
-   "sha": "7a24167aeb58647b79ace2af227aeda7d48a880d",
+   "sha": "f2fe031a3251e7f7a3f0bec938db83fe9a113074",
    "title": "Objective-C compiler: what Wikipedia needs, and Core Data observers after a rollback",
    "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
    "since": 1798676661.8783226,
@@ -185,8 +185,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677571.0149074,
-  "beat": 1798677571.0149076
+  "since": 1798677574.847903,
+  "beat": 1798677574.8479033
  },
  "limit": 8,
  "runs": [
