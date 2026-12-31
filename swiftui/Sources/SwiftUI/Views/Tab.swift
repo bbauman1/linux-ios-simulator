@@ -127,7 +127,8 @@ struct TabPlaces {
     func apply(to items: inout [TabItemKey.Item]) {
         for i in items.indices {
             if let placement { items[i].isPinned = placement == .pinned; items[i].isInBar = placement != .sidebarOnly }
-            if let isInBar { items[i].isInBar = isInBar }
+            if let isInBar { items[i].isHiddenInBar = !isInBar }
+            if isInSidebar == false { items[i].isInBar = false }  // as on iOS 18.0 and 27.2
             if let isInSidebar { items[i].isInSidebar = isInSidebar }
         }
     }
@@ -258,8 +259,8 @@ public struct TabSection<Header: View, Content: View>: View {
     @State private var id = Int.random(in: 1...Int.max)
     nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
     nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
-    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), title != "") }
-    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), !title.isEmpty) }
+    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), true) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), true) }
     public var body: some View {
         let section = TabItemKey.Section(id: id, title: hasTitle ? AnyView(header) : nil)
         content.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section = section }; places.apply(to: &$0) }

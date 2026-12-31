@@ -4,17 +4,18 @@
 
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kInset = 4, kToggle = 56;
-static const CGFloat kBeside = 84;  // for the bar buttons at both sides; a guess
+static const CGFloat kBeside = 146;  // at both sides. On an 11-inch iPad held upright, 513 points still fit and 565 don't.
+static const CGFloat kArrow = 26.5;
 #define kHeight (Glass() ? 44.0 : 40.5)
 #define kSidebar (Glass() ? 280.0 : 320.0)
 #define kBar (Glass() ? 54.0 : 50.0)  // of a navigation bar, which has its buttons beside the tabs
 CGFloat SIMTopRow(void) { return Glass() ? 54 : 64; }  // under the status bar; the buttons of a navigation bar share it
 
 static UIColor *Pair(UIColor *light, UIColor *dark) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light; }]; }
-// The symbols beside the names are smaller on iOS 27.
+// The symbol beside the names is smaller than in other bars.
 static UIImage *Medium(NSString *n, UIImageSymbolWeight w) {
   UIImage *i = [UIImage systemImageNamed:n];
-  return Glass() ? [i imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:w scale:UIImageSymbolScaleMedium]] : i;
+  return [i imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:w scale:UIImageSymbolScaleMedium]];
 }
 static UIButton *SidebarButton(dispatch_block_t tapped) {
   UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -66,7 +67,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   [self setNeedsLayout];
 }
 // As wide as its bold name, so that choosing it moves nothing.
-- (CGFloat)simWidth { return _icon ? (Glass() ? 48.5 : 48) : (Glass() ? SIMCeilToPixel : ceil)([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold] }].width) + 32; }
+- (CGFloat)simWidth { return _icon ? (Glass() ? 48.5 : 48) : MAX(48, (Glass() ? SIMCeilToPixel : ceil)([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold] }].width) + 32); }
 - (void)layoutSubviews {
   [super layoutSubviews];
   _pill.frame = self.bounds;
@@ -77,14 +78,54 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 }
 @end
 
-@implementation SIMTopTabs { UIScrollView *_strip; UIView *_plate; SIMGlassView *_glass; BOOL _look; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
+// Names that don't fit are on pages, with an arrow at each end that has more. The button and the icons are always there.
+@implementation SIMTopTabs { UIButton *_back, *_next; NSUInteger _anchor; BOOL _fromEnd; NSRange _shown; UIView *_plate; SIMGlassView *_glass; BOOL _look; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     [self addSubview:_plate = [UIView new]];
     _plate.layer.cornerRadius = kHeight / 2;
     if (Glass()) { _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; _glass.radius = kHeight / 2; [_plate addSubview:_glass]; }
+    __weak SIMTopTabs *me = self;
+    UIButton *(^arrow)(NSString *, NSString *, dispatch_block_t) = ^(NSString *n, NSString *label, dispatch_block_t turn) {
+      UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+      [b setImage:[[UIImage systemImageNamed:n] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+      b.accessibilityLabel = label; b.tintColor = UIColor.labelColor; b.hidden = YES;
+      [b addAction:[UIAction actionWithHandler:^(UIAction *a) { turn(); }] forControlEvents:UIControlEventTouchUpInside];
+      [self addSubview:b];
+      return b;
+    };
+    _back = arrow(@"chevron.backward", @"Previous Page", ^{ [me simTurn:NO]; });
+    _next = arrow(@"chevron.forward", @"Next Page", ^{ [me simTurn:YES]; });
+    for (NSNumber *d in @[ @(UISwipeGestureRecognizerDirectionLeft), @(UISwipeGestureRecognizerDirectionRight) ]) {
+      UISwipeGestureRecognizer *s = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(simSwiped:)];
+      s.direction = d.unsignedIntegerValue;
+      [self addGestureRecognizer:s];
+    }
   }
   return self;
+}
+- (void)simSwiped:(UISwipeGestureRecognizer *)s { [self simTurn:(s.direction == UISwipeGestureRecognizerDirectionLeft) != self.simRTL]; }
+- (void)simTurn:(BOOL)forwards {
+  if ((forwards ? _next : _back).hidden) return;
+  _anchor = forwards ? NSMaxRange(_shown) : _shown.location - 1;
+  _fromEnd = !forwards;
+  [self setNeedsLayout];
+}
+// The names on the page that begins or ends with the anchor. A page with room left takes more from the other side.
+- (NSRange)simPage:(NSArray<_UITopTab *> *)names room:(CGFloat)room {
+  NSUInteger n = names.count;
+  BOOL (^fits)(NSUInteger, NSUInteger) = ^BOOL(NSUInteger from, NSUInteger to) {
+    CGFloat w = (from > 0 ? kArrow : 0) + (to < n ? kArrow : 0);
+    for (NSUInteger i = from; i < to; i++) w += names[i].simWidth;
+    return w <= room;
+  };
+  if (!n || fits(0, n)) return NSMakeRange(0, n);
+  NSUInteger from = MIN(_anchor, n - 1), to = from + 1;
+  for (int side = 0; side < 2; side++) {
+    if ((side == 0) == _fromEnd) while (from > 0 && fits(from - 1, to)) from--;
+    else while (to < n && fits(from, to + 1)) to++;
+  }
+  return NSMakeRange(from, to - from);
 }
 - (NSString *)accessibilityLabel { return @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
@@ -117,32 +158,29 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGFloat w = 2 * kInset + (_button ? kToggle : 0), W = self.bounds.size.width, y = Glass() ? 0 : 5;
-  CGFloat names = 0, icons = 0, most = MAX(200, W - 2 * kBeside);
-  for (_UITopTab *t in _tabs) { w += t.simWidth; if (t.icon) icons += t.simWidth; else names += t.simWidth; }
-  // Names that don't fit scroll between the button and the icons.
-  CGFloat room = w > most ? names - (w - most) : 0;
-  if (room > 0) w = most;
-  if (room > 0 && !_strip) { [self addSubview:_strip = [UIScrollView new]]; _strip.showsHorizontalScrollIndicator = NO; _strip.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever; _strip.layer.cornerRadius = kHeight / 2 - kInset; }
-  if (room <= 0) { [_strip removeFromSuperview]; _strip = nil; }
-  for (_UITopTab *t in _tabs) { UIView *in = _strip && !t.icon ? _strip : self; if (t.superview != in) [in addSubview:t]; }
+  NSMutableArray<_UITopTab *> *names = [NSMutableArray new];
+  for (_UITopTab *t in _tabs) { if (t.icon) w += t.simWidth; else [names addObject:t]; }
+  CGFloat room = MAX(200, W - 2 * kBeside) - w;
+  _shown = [self simPage:names room:room];
+  NSUInteger chosen = [names indexOfObjectPassingTest:^BOOL(_UITopTab *t, NSUInteger i, BOOL *stop) { return t.selected; }];
+  if (_look && chosen != NSNotFound && !NSLocationInRange(chosen, _shown)) { _anchor = chosen; _fromEnd = NO; _shown = [self simPage:names room:room]; }
+  _look = NO;
+  _back.hidden = _shown.location == 0;
+  _next.hidden = NSMaxRange(_shown) == names.count;
+  [names enumerateObjectsUsingBlock:^(_UITopTab *t, NSUInteger i, BOOL *stop) { t.hidden = !NSLocationInRange(i, self->_shown); }];
+  for (_UITopTab *t in names) if (!t.hidden) w += t.simWidth;
+  w += (_back.hidden ? 0 : kArrow) + (_next.hidden ? 0 : kArrow);
   CGFloat k = Glass() ? UIScreen.mainScreen.scale : 1, x = round((W - w) / 2 * k) / k;
   _plate.frame = CGRectMake(x, y, w, kHeight);
   _glass.frame = _plate.bounds;
-  x += kInset;
   [self simMirrored:^{
-    CGFloat at = x;
-    if (self->_button) { self->_button.frame = CGRectMake(at, y + kInset, kToggle, kHeight - 2 * kInset); at += kToggle; }
-    CGFloat inside = 0, h = kHeight - 2 * kInset;
-    if (self->_strip) { self->_strip.frame = CGRectMake(at, y + kInset, room, h); at += room; }
-    for (_UITopTab *t in self->_tabs) {
-      if (t.superview == self) { t.frame = CGRectMake(at, y + kInset, t.simWidth, h); at += t.simWidth; continue; }
-      t.frame = CGRectMake(self.simRTL ? names - inside - t.simWidth : inside, 0, t.simWidth, h);
-      inside += t.simWidth;
-    }
+    __block CGFloat at = x + kInset;
+    void (^put)(UIView *, CGFloat) = ^(UIView *v, CGFloat width) { if (v && !v.hidden) { v.frame = CGRectMake(at, y + kInset, width, kHeight - 2 * kInset); at += width; } };
+    put(self->_back, kArrow);
+    put(self->_button, kToggle);
+    for (_UITopTab *t in self->_tabs) put(t, t.simWidth);
+    put(self->_next, kArrow);
   }];
-  _strip.contentSize = CGSizeMake(names, kHeight - 2 * kInset);
-  if (_look && _strip) for (_UITopTab *t in _tabs) if (t.selected && t.superview == _strip) [_strip scrollRectToVisible:CGRectInset(t.frame, -24, 0) animated:NO];
-  _look = NO;
 }
 // The bar of the page below gets the touches beside the tabs.
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return CGRectContainsPoint(_plate.frame, p); }

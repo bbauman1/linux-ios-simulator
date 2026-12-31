@@ -540,7 +540,7 @@ public struct NavigationView<Content: View>: View {
     public var body: some View {
         let views = (content as? any ColumnsOfViews)?.views.map { AnyView($0) } ?? [AnyView(content)]
         if sizeClass == .regular, !isStack {
-            SplitColumns(sidebar: views[0], content: views.count > 2 ? views[1] : nil, detail: views.count > 1 ? views[min(views.count, 3) - 1] : AnyView(EmptyView()), visibility: nil)
+            SplitColumns(sidebar: views[0], content: views.count > 2 ? views[1] : nil, detail: views.count > 1 ? views[min(views.count, 3) - 1] : AnyView(EmptyView()), visibility: nil, isOlder: true, isAlone: views.count == 1)
         } else { NavigationStack { views.first } }
     }
 }
@@ -826,6 +826,10 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     /// Opens and closes the screen from the app's state, for the older initializers.
     var isActive: Binding<Bool>?
     @State private var opened: Int?
+    /// The one that a tap opened last.
+    @State private var tapped: Int?
+    @Environment(\.openedInColumn) private var openedInColumn
+    @Environment(\.isFirstOfThree) private var isFirstOfThree
     @State private var latest = LatestScreen()
     @Environment(\.navigator) private var navigator
     @Environment(\.isInList) private var isInList
@@ -859,11 +863,13 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: { row }
+            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } } label: { row.transformEnvironment(\.self) { if isShown, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(target == nil || navigator == nil && pickInList == nil)
-            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
+            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown } } else { button }
         }
     }
+    /// Whether its view is in the next column of an older split view.
+    private var isShown: Bool { openedInColumn != nil && openedInColumn == (tapped ?? opened) }
     @ViewBuilder private var row: some View {
         if isInList {
             // The badge can be on the link or on what is in it.
@@ -1369,7 +1375,10 @@ struct TabItemKey: PreferenceKey {
     /// Without a title its tabs stand in the row at the top by themselves.
     struct Section { let id: Int, title: AnyView?; var startsClosed = false, actions: AnyView? }
     /// The last three are for wide windows. A phone shows all its tabs in one bar.
-    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true }
+    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
+        /// Asked for by the app. iOS 27.2 shows the tab in the bar of a wide window all the same.
+        var isHiddenInBar = false, isMore = false
+    }
     static var defaultValue: [Item] { [] }
     static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
 }
@@ -1379,10 +1388,45 @@ extension View {
         return Single(content: self).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
+/// Which of more than five tabs have a place in the bar. As on iOS 27.2, pinned tabs and search do, and the first of the others.
+struct TabOverflow {
+    let bar: [Int], more: [Int]
+    init?(_ labels: [TabItemKey.Item]) {
+        guard labels.count > 5 else { return nil }
+        let all = labels.indices, search = all.filter { labels[$0].isSearch }.prefix(1), pinned = all.filter { labels[$0].isPinned && !search.contains($0) }.prefix(4 - search.count)
+        bar = Array(all.filter { !search.contains($0) && !pinned.contains($0) }.prefix(4 - search.count - pinned.count)) + pinned + search
+        more = all.filter { [bar] in !bar.contains($0) }
+    }
+}
+/// The list behind the last tab.
+private struct MoreTabs: View {
+    let labels: [TabItemKey.Item], shown: [Int], select: @MainActor (Int) -> Void
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(shown, id: \.self) { offset in
+                    Button { select(offset) } label: {
+                        HStack {
+                            Label { TopTabLabel(content: labels[offset].label, part: .title) } icon: { TopTabLabel(content: labels[offset].label, part: .icon) }.foregroundStyle(Color.primary)
+                            Spacer()
+                            labels[offset].badge?.foregroundStyle(Color.secondary)
+                            Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+            .listStyle(.plain).navigationTitle("More").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
 public struct TabView<SelectionValue: Hashable, Content: View>: View {
     let selection: Binding<SelectionValue>?, content: Content
     @State private var index = 0
     @State private var labels: [TabItemKey.Item] = []
+    /// Whether the list of the tabs that don't fit shows.
+    @State private var showsMore = false
+    @State private var shownPage = StateLocation(0)
+    @State private var moreBar = StateLocation(BarContent(title: Text("More")))
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
     @State private var look = TabBarLook()
@@ -1418,6 +1462,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             }), dots: dots)
         }
     }
+    /// A narrow bar has five places. If there are more tabs, a list behind the last one has the others.
+    private var overflow: TabOverflow? { sizeClass == .regular ? nil : TabOverflow(labels) }
     private func turn(_ new: Bool) { (isSideways, opensSidebar) = (new, nil) }
     private var setSidebar: (@MainActor (Bool) -> Void)? {
         guard placement.isAdaptable else { return nil }
@@ -1429,23 +1475,39 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         return content.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
             .environment(\.tabBarEdge, isWide ? nil : edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)
     }
+    /// The tabs of a narrow bar, which one is current there, and what a tap does.
+    private func inBar(_ current: Int, _ select: @escaping @MainActor (Int) -> Void) -> ([TabItemKey.Item], Int, @MainActor (Int) -> Void) {
+        guard let overflow else { return (labels, current, select) }
+        let more = TabItemKey.Item(label: AnyView(Label("More", systemImage: "ellipsis")), isMore: true), bar = overflow.bar
+        return (bar.map { labels[$0] } + [more], bar.firstIndex(of: current) ?? bar.count, { if $0 < bar.count { select(bar[$0]) } else { showsMore = true } })
+    }
+    /// A page from the list has a button that leads back to it.
+    private func isBehindMore(_ page: Int) -> Bool { !showsMore && overflow?.more.contains(page) == true }
     @ViewBuilder private var tabs: some View {
-        let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
+        let selected = selection?.wrappedValue, isPushed = overflow != nil && isBehindMore(shownPage.get()), _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
-            ChildrenReader(ShownScreens(content: tabPages) { [edge] in edge.current }) { children in
-                let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index, _ = edge.current = current
+            ChildrenReader(ShownScreens(content: tabPages.transformEnvironment(\.self) { env in
+                guard isPushed else { return }
+                (env.splitColumn, env.previousBar) = (SplitColumn(back: { showsMore = true }, open: { _ in }), moreBar)
+            }) { [edge] in edge.current }) { children in
+                let chosen = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+                // No page shows while the list of the others does.
+                let current = overflow != nil && showsMore ? -1 : chosen, _ = edge.current = current
+                if overflow != nil { let _ = shownPage.set(chosen, transaction: .current) }
                 let _ = children.enumerated().forEach { $1.traits.visibility?.show($0 == current) }
-                // A page larger than the screen must not push the bar out of it.
-                let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
-                    .avoidsKeyboard()
-                if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
                 let select: @MainActor (Int) -> Void = { offset in
+                    showsMore = false
                     if edge.activatesSearch, offset != current, labels.indices.contains(offset), let field = edge.field.current { if labels[offset].isSearch { field.start() } else if labels.indices.contains(current), labels[current].isSearch { field.end() } }
                     index = offset
                     edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                 }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
+                // A page larger than the screen must not push the bar out of it.
+                let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
+                    .overlay { if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) } }
+                    .avoidsKeyboard().onChange(of: chosen) { showsMore = false }
+                if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -1459,7 +1521,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 }
                 .padding(.bottom, isLow ? 2 : 0).frame(maxWidth: .infinity).frame(height: isLow ? 32 : 49)
                 .testContainer("tabBar", label: Text(verbatim: "Tab Bar"))
-                .modifier(TabBarBackground(edge: edge, style: look.background, visibility: look.visibility, scheme: look.scheme)).zIndex(1) }
+                .modifier(TabBarBackground(edge: edge, style: look.background, visibility: look.visibility, scheme: look.scheme)).zIndex(1) } }
             }
         }
         // The keyboard covers the tab bar, and only the pages make room for it.
@@ -1543,7 +1605,7 @@ extension HStack: StackedContent { nonisolated fileprivate var stacked: AnyView 
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     /// On a phone held sideways, titles are always small. Before iOS 26, tab bars are lower too, with labels beside the icons.
-    var hasSmallTitles: Bool { verticalSizeClass == .compact || usesGlass && columnKind == .sidebar }
+    var hasSmallTitles: Bool { verticalSizeClass == .compact || usesGlass && (columnKind == .sidebar || isLoneColumn) }
     var hasLowBars: Bool { hasSmallTitles && !usesGlass }
 }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }

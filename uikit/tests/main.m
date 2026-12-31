@@ -9520,19 +9520,20 @@ static void TestTabSidebar(void) {
   CHECK(t.selectedTab == only && at(@"Only") > 0 && t.sidebar.hidden);
   t.selectedTab = group.children[0];
   [(UIControl *)Labelled(t.view, @"Group", head) sendActionsForControlEvents:UIControlEventTouchUpInside];
-  CHECK(t.selectedTab == group && at(@"Only") < 0);
+  CHECK(t.selectedTab == group && (at(@"Only") < 0) == (SIMSystemVersion() < 26));  // iOS 27.2 keeps it
   [t performBatchUpdates:^{ home.hidden = YES; fixed.hidden = YES; CHECK(at(@"Home") >= 0); }];
   CHECK(at(@"Home") < 0 && at(@"Fixed") < 0);
-  // Names that don't fit scroll, and the chosen one is in view.
+  // Names that don't fit are on pages with arrows, and the chosen one is in view.
   NSMutableArray *many = [NSMutableArray new];
   for (int i = 0; i < 12; i++) [many addObject:tab([NSString stringWithFormat:@"number %d", i], 0)];
   [many addObject:pinned];
   t.tabs = many;
   t.selectedTab = many[11];
   SIMHostAdvance(0.1);
-  UIView *last = Labelled(t.view, @"Number 11", bar), *icon = Labelled(t.view, @"Pinned", bar);
-  UIScrollView *strip = (UIScrollView *)last.superview;
-  CHECK([strip isKindOfClass:UIScrollView.class] && strip.contentOffset.x > 0 && CGRectContainsRect(strip.bounds, last.frame) && icon.superview == strip.superview && icon.frame.origin.x >= CGRectGetMaxX(strip.frame));
+  UIView *(^see)(NSString *) = ^(NSString *n) { return Labelled(t.view, n, [n hasSuffix:@"Page"] ? UIButton.class : bar); };  // nil if it is hidden
+  CHECK(see(@"Number 11") && !see(@"Number 0") && see(@"Previous Page") && !see(@"Next Page") && see(@"Pinned").frame.origin.x >= CGRectGetMaxX(see(@"Number 11").frame));
+  for (int i = 0; i < 12 && see(@"Previous Page"); i++) { [(UIButton *)see(@"Previous Page") sendActionsForControlEvents:UIControlEventTouchUpInside]; SIMHostAdvance(0.1); }
+  CHECK(!see(@"Number 11") && see(@"Number 0") && !see(@"Previous Page") && see(@"Next Page").frame.origin.x >= CGRectGetMaxX(see(@"Pinned").frame));
   // Beside the page, also upright
   t.sidebar.preferredLayout = UITabBarControllerSidebarLayoutTile;
   t.sidebar.preferredPlacement = UITabBarControllerSidebarPlacementSidebar;

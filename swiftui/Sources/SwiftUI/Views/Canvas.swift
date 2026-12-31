@@ -393,6 +393,7 @@ final class CanvasItem: LayoutItem {
         var graphics = GraphicsContext(bounds: node.bounds, recording: recording, environment: env, symbols: symbols, place: context.moved(by: rect.origin))
         renderer(&graphics, rect.size)
         node.children = recording.nodes
+        node.clip = Path(node.bounds)
         if isOpaque { node.children.insert(RenderNode(id: 0, frame: node.bounds, content: .shape(Path(node.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: 1)), .init())), at: 0) }
         // Drawings change at once. Symbols can have animations of their own, for which each needs its own place among the others.
         if symbols.isEmpty { node.isDrawing = true } else {

@@ -739,7 +739,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+@implementation UITabBarController { NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
   UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
@@ -929,10 +929,19 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   NSMutableArray *a = [NSMutableArray new];
   if (_compactTabIdentifiers && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular) for (NSString *n in _compactTabIdentifiers) { UITab *t = [self tabForIdentifier:n]; if (t && !t.hidden) [a addObject:t]; }
   else {
-    // A wide window keeps tabs that are only for the sidebar here too, but leaves them out of its bar (simShowTop).
-    BOOL wide = SIMIsPad() && self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular;
-    for (UITab *t in _tabs) if (!t.hidden && (wide || t.preferredPlacement != UITabPlacementSidebarOnly) && ![t isKindOfClass:[UISearchTab class]]) [a addObject:t];
+    // Tabs that are only for the sidebar are here too, as a narrow window has none. A wide one leaves them out of its bar (simShowTop).
+    for (UITab *t in _tabs) if (!t.hidden && ![t isKindOfClass:[UISearchTab class]]) [a addObject:t];
     for (UITab *t in _tabs) if (!t.hidden && [t isKindOfClass:[UISearchTab class]]) [a addObject:t];  // always last
+    // If the last place is for the list of the others, pinned tabs and search keep theirs. As on iOS 27.2.
+    NSUInteger places = self.simRoom - 1;
+    if (a.count > self.simRoom) {
+      NSMutableArray *kept = [NSMutableArray new], *first = [NSMutableArray new];
+      for (UITab *t in a) if (t.preferredPlacement == UITabPlacementPinned && kept.count + ([a.lastObject isKindOfClass:[UISearchTab class]] ? 1 : 0) < places) [kept addObject:t];
+      if ([a.lastObject isKindOfClass:[UISearchTab class]]) [kept addObject:a.lastObject];
+      [a removeObjectsInArray:kept];
+      while (first.count + kept.count < places) { [first addObject:a[0]]; [a removeObjectAtIndex:0]; }
+      a = [[[first arrayByAddingObjectsFromArray:kept] arrayByAddingObjectsFromArray:a] mutableCopy];
+    }
   }
   return a;
 }
@@ -1137,13 +1146,16 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if (_top) {
     NSMutableArray<UITabBarItem *> *first = [NSMutableArray new], *middle = [NSMutableArray new], *last = [NSMutableArray new], *icons = [NSMutableArray new];
     UITabBarItem *search = _tabBar.simSearchItem, *shown = self.simFront.tabBarItem;
+    // Once chosen, iOS 27.2 keeps a tab of the sidebar in the bar.
+    if (!_visited) _visited = [NSHashTable weakObjectsHashTable];
+    if (Glass() && shown) [_visited addObject:shown];
     NSArray<UITab *> *tabs = _tabs.count ? self.simBarTabs : nil;
     for (UITabBarItem *i in _tabBar.items) {
       if (i == search) continue;
       UITabPlacement p = UITabPlacementAutomatic;
       for (UITab *t in tabs) if (t.viewController.tabBarItem == i) p = t.preferredPlacement;
       // The bar always has the page that is shown.
-      if ((p == UITabPlacementOptional || p == UITabPlacementSidebarOnly) && i != shown) continue;
+      if ((p == UITabPlacementOptional || p == UITabPlacementSidebarOnly) && i != shown && ![_visited containsObject:i]) continue;
       [p == UITabPlacementFixed ? first : p == UITabPlacementPinned ? last : middle addObject:i];
       if (p == UITabPlacementPinned && i.image) [icons addObject:i];
     }
