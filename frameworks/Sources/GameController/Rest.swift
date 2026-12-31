@@ -687,17 +687,17 @@ public struct GCExtendedGamepadSnapshotData: @unchecked Sendable {
   public var dpadX: Float = 0
   public var dpadY: Float = 0
   public var leftShoulder: Float = 0
-  private var _leftThumbstickButton: ObjCBool?; public var leftThumbstickButton: ObjCBool { get { _leftThumbstickButton ?? _missing() } set { _leftThumbstickButton = newValue } }
+  private var _leftThumbstickButton: ObjCBool?; public var leftThumbstickButton: ObjCBool { get { _leftThumbstickButton ?? false } set { _leftThumbstickButton = newValue } }
   public var leftThumbstickX: Float = 0
   public var leftThumbstickY: Float = 0
   public var leftTrigger: Float = 0
   public var rightShoulder: Float = 0
-  private var _rightThumbstickButton: ObjCBool?; public var rightThumbstickButton: ObjCBool { get { _rightThumbstickButton ?? _missing() } set { _rightThumbstickButton = newValue } }
+  private var _rightThumbstickButton: ObjCBool?; public var rightThumbstickButton: ObjCBool { get { _rightThumbstickButton ?? false } set { _rightThumbstickButton = newValue } }
   public var rightThumbstickX: Float = 0
   public var rightThumbstickY: Float = 0
   public var rightTrigger: Float = 0
   public var size: UInt16 = 0
-  private var _supportsClickableThumbsticks: ObjCBool?; public var supportsClickableThumbsticks: ObjCBool { get { _supportsClickableThumbsticks ?? _missing() } set { _supportsClickableThumbsticks = newValue } }
+  private var _supportsClickableThumbsticks: ObjCBool?; public var supportsClickableThumbsticks: ObjCBool { get { _supportsClickableThumbsticks ?? false } set { _supportsClickableThumbsticks = newValue } }
   public var version: UInt16 = 0
   public init() {  }
   public init(version: UInt16, size: UInt16, dpadX: Float, dpadY: Float, buttonA: Float, buttonB: Float, buttonX: Float, buttonY: Float, leftShoulder: Float, rightShoulder: Float, leftThumbstickX: Float, leftThumbstickY: Float, rightThumbstickX: Float, rightThumbstickY: Float, leftTrigger: Float, rightTrigger: Float, supportsClickableThumbsticks: ObjCBool, leftThumbstickButton: ObjCBool, rightThumbstickButton: ObjCBool) { self.version = version; self.size = size; self.dpadX = dpadX; self.dpadY = dpadY; self.buttonA = buttonA; self.buttonB = buttonB; self.buttonX = buttonX; self.buttonY = buttonY; self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder; self.leftThumbstickX = leftThumbstickX; self.leftThumbstickY = leftThumbstickY; self.rightThumbstickX = rightThumbstickX; self.rightThumbstickY = rightThumbstickY; self.leftTrigger = leftTrigger; self.rightTrigger = rightTrigger; self.supportsClickableThumbsticks = supportsClickableThumbsticks; self.leftThumbstickButton = leftThumbstickButton; self.rightThumbstickButton = rightThumbstickButton }

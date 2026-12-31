@@ -1104,6 +1104,7 @@ struct SrContext : SrObject {
         bool aa = true;
         SrSize shadow_offset{};
         double shadow_blur = 0;
+        bool shadow_turns = false;  // with the matrix
         SkColor4f shadow = SkColors::kTransparent;
     };
     std::unique_ptr<SkPictureRecorder> recorder;
@@ -1119,6 +1120,7 @@ struct SrContext : SrObject {
     sk_sp<SkImageFilter> shadow() {
         State &st = s();
         if (st.shadow.fA <= 0) return nullptr;
+        if (st.shadow_turns) return soft_shadow({(float)st.shadow_offset.width, (float)st.shadow_offset.height}, (float)st.shadow_blur / 2, st.shadow, turns());
         // Core Graphics keeps shadows in base space, whatever the transform.
         SkMatrix m = canvas->getLocalToDeviceAs3x3();
         m.postScale((float)(1 / scale), (float)(1 / scale));
@@ -1362,12 +1364,12 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty()) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache, tight); return true; }
         if (groups.empty() && !recorder) return false;
         auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->whole = area, d->key = key, d->cache = cache;
+        d->whole = area, d->key = key, d->cache = cache, d->tight = tight;
         d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
         if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
@@ -1544,6 +1546,12 @@ void sr_context_set_shadow(SrContext *c, SrSize off, double blur, SrColor color)
     c->s().shadow_offset = off;
     c->s().shadow_blur = std::max(0.0, blur);
     c->s().shadow = sk(color);
+    c->s().shadow_turns = false;
+}
+void sr_context_set_view_shadow(SrContext *c, SrSize off, double blur, SrColor color) {
+    if (!c) return;
+    sr_context_set_shadow(c, off, blur, color);
+    c->s().shadow_turns = true;
 }
 
 void sr_context_fill_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->drawRect(sk(r), c->paint()); }
@@ -1625,7 +1633,11 @@ void sr_context_draw_gradient(SrContext *c, SrGradientType type, const SrColor *
     // Recorded, a paint counts as covering everything, and so would a shadow or blur around it.
     const SkRect area = c->canvas->getLocalClipBounds();
     if (p.getImageFilter() || c->canvas->getTotalMatrix().hasPerspective()) c->canvas->drawPaint(p);
-    else if (SkRect r = area.makeOutset(1, 1); !area.isEmpty()) {
+    else if (!area.isEmpty()) {
+        // The clip's bounds are whole pixels, so they change a little while something moves. The rectangle doesn't, or a picture of
+        // it could never be used again.
+        SkRect r = area.makeOutset(1, 1);
+        r = SkRect::MakeLTRB(std::floor(r.fLeft / 8) * 8, std::floor(r.fTop / 8) * 8, std::ceil(r.fRight / 8) * 8, std::ceil(r.fBottom / 8) * 8);
         // Glows often end clear, long before the screen does.
         const bool ends = n > 0 && (colors[n - 1].a <= 0 || !(options & SR_GRADIENT_DRAW_AFTER)) && (n < 2 || !loc || loc[n - 1] >= loc[0]);
         const SkPoint middle = sk(p0);
@@ -1714,7 +1726,7 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     static_assert(sizeof *m % sizeof(double) == 0);
     uint64_t key = live_key({alpha});
     for (size_t i = 0; i < sizeof *m / sizeof(double); i++) key = live_key({((const double *)m)[i]}, key);
-    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key)) draw(c->canvas);
+    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key, nullptr, path.getBounds())) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

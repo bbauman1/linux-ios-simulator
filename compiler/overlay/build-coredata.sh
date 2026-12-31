@@ -13,6 +13,7 @@ for f in "$S"/Sources/{CoreData,SQLiteFile}/*.swift; do
 done
 inc=$out/include/CoreData; rm -rf "$inc"; mkdir -p "$inc"
 cp "$here/CoreDataRequests.h" "$inc/"
+sqlite=$(cd "$here/../../frameworks" && scripts/sqlite.sh); cp -P "$sqlite"/libsqlite3.so* "$out/lib/"  # has snapshots, which GRDB needs
 printf 'module CoreData [system] {\n  header "CoreDataRequests.h"\n  export *\n}\n' > "$inc/module.modulemap" # until the other header is written
 clang -O2 -fPIC -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-exceptions -fobjc-arc -w -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -D_NATIVE_OBJC_EXCEPTIONS \
   -isystem "${GNUSTEP_PREFIX:-/opt/openswift/gnustep}/include" -c "$here/CoreDataRequests.m" -o "$tmp/requests.o"

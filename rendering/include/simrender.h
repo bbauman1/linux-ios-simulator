@@ -270,6 +270,8 @@ SR_API void sr_context_set_antialias(SrContext *, bool);
 SR_API void sr_context_set_image_filter(SrContext *, SrImageFilter);
 // `blur` as in CGContextSetShadow (twice the Gaussian sigma). Alpha 0 turns it off.
 SR_API void sr_context_set_shadow(SrContext *, SrSize offset, double blur, SrColor);
+// The same, but it turns and scales with what is drawn, as the shadow of a view does.
+SR_API void sr_context_set_view_shadow(SrContext *, SrSize offset, double blur, SrColor);
 
 SR_API void sr_context_fill_rect(SrContext *, SrRect);
 // CGContextStrokeRect. Dashes start at the top right corner and run along the top edge first.
