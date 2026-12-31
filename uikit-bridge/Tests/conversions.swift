@@ -52,6 +52,10 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("imageInsets", tab.imageInsets.bottom == -5)
         let large = UIFont.systemFont(ofSize: 40), centered = NSMutableParagraphStyle()
         centered.alignment = .center; centered.firstLineHeadIndent = 7
+        let environment = EnvironmentValues()
+        func resolved(_ font: Font) -> UIFont { font.resolve(in: environment.fontResolutionContext).ctFont as UIFont }
+        check("Font as CTFont", resolved(.body).pointSize == 17 && resolved(.system(size: 20, weight: .bold)).fontDescriptor.symbolicTraits.contains(.traitBold)
+            && resolved(.body.italic()).fontDescriptor.symbolicTraits.contains(.traitItalic) && resolved(.system(size: 12, design: .monospaced)).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
         check("UIFont as CTFont", CTFontGetSize(large as CTFont) == 40)
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: "Wide", attributes: [.font: large, .foregroundColor: UIColor.red, .paragraphStyle: centered]))
         check("UIKit font in a CTLine", abs(CTLineGetTypographicBounds(line, nil, nil, nil) - Double(("Wide" as NSString).size(withAttributes: [.font: large]).width)) < 1)

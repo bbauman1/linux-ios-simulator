@@ -85,6 +85,40 @@ void bulletVehicleWhere(BulletVehicle *vehicle, int wheel, float *place);
 float bulletVehicleSpeed(BulletVehicle *vehicle);
 void bulletVehicleFree(BulletVehicle *vehicle);
 
+// SceneKit's shaders, as text and built. They fit if this processor has what they were built for.
+const uint8_t *scn_shaders_source(void);
+int64_t scn_shaders_source_size(void);
+const uint8_t *scn_shaders_library(void);
+int64_t scn_shaders_library_size(void);
+bool scn_shaders_fit(void);
+
+// Work on whole pictures, in rows that can run at the same time (pictures.cpp)
+bool scn_pictures_fit(void);
+// `sides` holds 6 * (side + 2) * (side + 2) pixels of four half floats.
+void scn_sky_sides(const uint8_t *cube, int64_t stride, int64_t slice, int side, bool srgb, uint16_t *sides);
+typedef struct {
+  float back[16], intensity;
+  const uint16_t *_Nullable sides;
+  int side, width, height, samples;
+  uint8_t *_Nullable out;
+  int64_t stride, slice;   // between rows, and between the pictures of each sample
+  bool half;               // four half floats a pixel, or else four bytes in sRGB
+} ScnSky;
+void scn_sky_rows(const ScnSky *sky, int first, int end);
+typedef struct {
+  const uint8_t *picture;  // half floats
+  uint8_t *out;            // bytes in sRGB
+  int64_t stride, outStride;
+  int width, height, halfWidth, halfHeight, rounds, rowFloats;
+  const float *_Nullable shares, *_Nullable parts;   // 64 for each round, for places that far away; and how much a round counts
+  const int *_Nullable reach;
+  float *_Nullable sides;  // rounds * halfHeight rows
+  float threshold, strength, exposure, white, saturation, contrast;
+  bool curve;
+} ScnFinish;
+void scn_bloom_rows(const ScnFinish *finish, int first, int end);    // of the half as large picture
+void scn_finish_rows(const ScnFinish *finish, int first, int end);   // of the finished one, after all of the ones before
+
 #pragma clang assume_nonnull end
 #ifdef __cplusplus
 }

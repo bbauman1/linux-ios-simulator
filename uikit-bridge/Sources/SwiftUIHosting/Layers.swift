@@ -45,7 +45,7 @@ extension RenderNode {
 
     /// Tells whether a mask has to be drawn again
     fileprivate var look: String {
-        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
+        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(colors.map { "\($0)" } ?? "")\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
@@ -106,7 +106,11 @@ private extension Path {
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
-        if inner.alpha != p.opacity { inner.alpha = p.opacity }
+        // The view may have an alpha of its own.
+        if inner.alpha != fadedAlpha { ownAlpha = inner.alpha }
+        fadedAlpha = ownAlpha * p.opacity
+        if inner.alpha != fadedAlpha { inner.alpha = fadedAlpha }
+        fadedAlpha = inner.alpha
         clipsToBounds = cuts
         if !p.masks.isEmpty, !area.isEmpty { fade(p, area) } else if let o = p.outline, !area.isEmpty {
             shownMask = nil
@@ -116,6 +120,7 @@ private extension Path {
         } else if layer.mask != nil { layer.mask = nil; shownMask = nil }
         cast(p.shadows, cuts || p.outline != nil ? p : nil)
     }
+    private var ownAlpha: CGFloat = 1, fadedAlpha: CGFloat = 1
     private var shownMask: String?
     /// Draws the masks, one inside the other, as a picture that says how much of the view shows.
     private func fade(_ p: EmbeddedPlace, _ area: CGRect) {
@@ -139,7 +144,7 @@ private extension Path {
         format.scale = window?.screen.scale ?? UIScreen.main.scale; format.opaque = false
         let picture = UIGraphicsImageRenderer(size: area.size, format: format).image { context in
             context.cgContext.translateBy(x: -area.minX, y: -area.minY)
-            Shared.drawing(isDark: false).draw(tree, OpaquePointer(context.cgContext._simLive))
+            Shared.drawing(isDark: false).draw(tree, in: OpaquePointer(context.cgContext._simLive))
         }
         let mask = CALayer()
         mask.frame = CGRect(origin: .zero, size: area.size); mask.contents = picture.cgImage; mask.contentsScale = format.scale
@@ -201,11 +206,12 @@ private extension Path {
 /// SwiftUI content above a UIKit view. HostView decides about its touches.
 @MainActor final class LayerView: UIView {
     var tree: RenderNode?, isDark = false
+    let glass = KeptGlass()
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false; contentMode = .redraw }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override func draw(_ rect: CGRect) {
         guard let tree, let context = UIGraphicsGetCurrentContext() else { return }
         context.translateBy(x: -frame.minX, y: -frame.minY)
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 }

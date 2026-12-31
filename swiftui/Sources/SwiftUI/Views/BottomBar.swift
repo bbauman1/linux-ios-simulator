@@ -28,16 +28,26 @@ struct BottomBar: View {
             .environment(\.prominentTint, tintColor)
         }
     }
+    /// The items at the start, the status in the middle and the items at the end. Without a spacer only the first item is at the
+    /// start, wherever the status stands in the source.
+    private func around(_ children: [ChildView]) -> (start: [ChildView], status: [ChildView], end: [ChildView]) {
+        let status = children.filter(\.traits.isBarStatus), items = children.filter { !$0.traits.isBarStatus }
+        let first = items.firstIndex(where: \.traits.isSpacer), last = items.lastIndex(where: \.traits.isSpacer)
+        guard let first, let last else { return (Array(items.prefix(1)), status, Array(items.dropFirst())) }
+        return (Array(items[..<first]), status, Array(items[(last + 1)...]))
+    }
     private func glass(_ children: [ChildView]) -> some View {
         var pieces: [BarPiece] = [], run: [ChildView] = [], part = 0
         func close() { if !run.isEmpty { pieces.append(BarPiece(part: part, children: run)); run = [] } }
-        for child in children {
+        let sides = around(children), hasSides = !sides.status.isEmpty && !(sides.start + sides.end).isEmpty
+        let groups = hasSides ? [sides.start, sides.status, sides.end] : [children]
+        for (index, group) in groups.enumerated() { if index > 0 { close(); part += 1 }; for child in group {
             if child.traits.isSpacer { close(); part += 1 }
             else if child.traits.splitsBarGlass { close() }
             else if child.traits.hasNoGlass { close(); pieces.append(BarPiece(part: part, children: [child], isBare: true)) }
             else if child.traits.drawsOwnGlass { close(); pieces.append(BarPiece(part: part, children: [child], ownGlass: child.traits.barGlass ?? .bar)) }
             else { run.append(child) }
-        }
+        } }
         close()
         // A piece keeps its place in the row when the items change, so in an animation the old glass flows into the new one.
         return GlassEffectContainer(spacing: 12) {
@@ -56,14 +66,23 @@ struct BottomBar: View {
     }
     @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end, except for one text alone.
-        let items = children.filter { !$0.traits.splitsBarGlass && !$0.traits.isBarStatus }, status = children.filter(\.traits.isBarStatus)
+        let shown = children.filter { !$0.traits.splitsBarGlass }, sides = around(shown), status = sides.status
+        let items = shown.filter { !$0.traits.isBarStatus }, isSplit = !status.isEmpty && !items.isEmpty
         let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
         // On an iPad everything is in the middle, unless spacers push it apart.
         let hasSpacer = items.contains(where: \.traits.isSpacer)
-        HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+        // The status is in the middle of what the margins leave, and a text at an end has a margin.
+        let shift: CGFloat = isSplit ? (first && !sides.start.isEmpty ? 8 : 0) - (last && !sides.end.isEmpty ? 8 : 0) : 0
+        HStack(spacing: 0) {
+            if isSplit {
+                ForEach(sides.start, id: \.id) { $0.padding(.horizontal, 8) }
+                Spacer(minLength: 0)
+                ForEach(sides.end, id: \.id) { $0.padding(.horizontal, 8) }
+            } else { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+        }
             .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer || items.count == 1 && first && status.isEmpty ? .center : .leading).frame(height: isWide ? 45 : 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
-            .overlay { HStack(spacing: 8) { ForEach(status, id: \.id) { $0 } }.padding(.top, 5) }
+            .overlay { HStack(spacing: 0) { ForEach(status, id: \.id) { $0.padding(.horizontal, $0.traits.textLeading == nil ? 8 : 0) } }.padding(.top, 5).offset(x: shift) }
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))
     }
 }
@@ -86,7 +105,9 @@ private struct BarPieceView: View {
         // As on iOS 27.2, old items are gone at once and new ones come out of a blur.
         let change = AnyTransition.parts(insertion: [.opacity, .blur(8)], removal: []).animation(.easeOut(duration: 0.2))
         if piece.isBare { ForEach(piece.children, id: \.id) { $0.transition(change) } } else {
-        HStack(spacing: 30) { ForEach(piece.children, id: \.id) { $0.transition(change) } }
+        // A text that is no button has 8 points less around it than an icon or a button.
+        let texts = piece.children.count > 1 ? Set(piece.children.filter { $0.traits.textLeading != nil && !$0.traits.isButton }.map(\.id)) : []
+        HStack(spacing: 30) { ForEach(piece.children, id: \.id) { $0.padding(.horizontal, texts.contains($0.id) ? -8 : 0).transition(change) } }
             .padding(.horizontal, piece.ownGlass == nil ? SharedBarGlass.padding(piece.children, size: size) : 0)
             .frame(minWidth: size, minHeight: size).fixedSize()
             .glassEffect(piece.ownGlass ?? .bar, in: piece.ownGlass == nil ? AnyShape(Capsule()) : AnyShape(ButtonBorderShape.capsule))
