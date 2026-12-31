@@ -1,13 +1,24 @@
 {
  "waiting": [
   {
+   "pr": 1000117,
+   "branch": "rendering/engine",
+   "sha": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
+   "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
+   "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
+   "since": 1798680083.5946126,
+   "hurry": true,
+   "ok": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
+   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
+  },
+  {
    "pr": 1000119,
    "branch": "compiler/interop",
    "sha": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
    "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
    "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
    "since": 1798680171.5486786,
-   "hurry": true,
+   "hurry": false,
    "ok": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
    "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
@@ -32,17 +43,6 @@
    "hurry": false,
    "ok": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
    "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
-  },
-  {
-   "pr": 1000117,
-   "branch": "rendering/engine",
-   "sha": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
-   "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
-   "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
-   "since": 1798680083.5946126,
-   "hurry": false,
-   "ok": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
-   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
   {
    "pr": 1000094,
@@ -149,7 +149,8 @@
    "body": "Agents that built five apps with tapsim asked for these. All are actions of the command line, the MCP server and the HTTP API; `tapsim help` lists them.\n\n- `drag` from one element or point to another, with a hold first for drag and drop and for moving rows. `draw` follows free strokes. `touches` puts several fingers down at once, for chords and games.\n- `press_key` takes letters and modifiers, such as `key=s modifiers=command`. `type_text replace=true` replaces what a field holds. `keyboard` shows or hides the software keyboard. In SwiftUI, Command with A, X, C and V now edits text.\n- `steps` runs several actions in one call. `performance` counts the pictures a second.\n- Shorter answers: `tree=changes` or `tree=none` on every action, and the keyboard is one line.\n- What lies behind a sheet or an alert is marked, and tapping it is refused instead of hitting what is on top. A name that doesn't match says when scrolling may help.\n- Commands no longer wait 5 seconds each time in an app that never stops moving.\n- `logs` can filter, and counts repeated lines. `data` tells where an app keeps its files, and `restart fresh=true` starts it as if just installed.\n- A swipe can start at a point, an empty text field answers to its placeholder, and after a crash only the first command shows the whole stack.\n- Errors name the value that is missing or unknown. A swipe that starts under the home bar is kept inside the safe area.",
    "since": 1798680973.467013,
    "ok": "5cf333a07936551e25c1270401919e3d662ebf57",
-   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
+   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc",
+   "hurry": false
   },
   {
    "pr": 1000128,
@@ -157,7 +158,8 @@
    "sha": "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c",
    "title": "A window without a scene isn't hidden, only off the screen",
    "body": "Follows the measurement on iOS 18.0 and 27.2: a window whose `windowScene` becomes nil leaves the screen and the window before it is key again, but `isHidden` stays false and no notification says that it was hidden. With a scene again, it is back.\n\nTested in `uikit/tests/main.m` (`uikit_tests <folder> iphone16`), which now gives its window a scene.",
-   "since": 1798681011.8448777
+   "since": 1798681011.8448777,
+   "hurry": false
   },
   {
    "pr": 1000129,
@@ -165,7 +167,8 @@
    "sha": "04a05c32f587e0ea6cec54ae1094e6c96473a3f8",
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798681467.9035172
+   "since": 1798681467.9035172,
+   "hurry": false
   }
  ],
  "refused": {
