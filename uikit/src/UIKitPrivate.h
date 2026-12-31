@@ -865,3 +865,7 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+/// The image as bars, tabs and segments show it: in their own color, unless it asks to keep its colors.
+static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
+  return i && !i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic ? [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : i;
+}

@@ -416,6 +416,7 @@ NSString *SIMFirstText(UIView *v) {
 @property(nonatomic, weak) UISegmentedControl *owner;
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
+@property(nonatomic) UIImage *picture;  // as it was given
 @property(nonatomic) BOOL on, off;  // off: disabled
 @property(nonatomic) UIAction *action;
 @end
@@ -507,7 +508,8 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (void)insertSegmentWithImage:(UIImage *)m atIndex:(NSUInteger)i animated:(BOOL)a {
   UISegment *s = [UISegment new];
-  s.image = [[UIImageView alloc] initWithImage:m];
+  s.picture = m;
+  s.image = [[UIImageView alloc] initWithImage:SIMTinted(m)];
   s.image.contentMode = UIViewContentModeCenter;
   s.accessibilityLabel = m.accessibilityLabel;
   [s addSubview:s.image];
@@ -525,18 +527,18 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (void)removeAllSegments { while (_segments.count) [self removeSegmentAtIndex:0 animated:NO]; }
 - (void)setTitle:(NSString *)t forSegmentAtIndex:(NSUInteger)i {
-  if (!_segments[i].label) { UISegment *s = _segments[i]; [s.image removeFromSuperview]; s.image = nil; s.label = [UILabel new]; [s addSubview:s.label]; [s simUpdate]; }
+  if (!_segments[i].label) { UISegment *s = _segments[i]; [s.image removeFromSuperview]; s.image = nil; s.picture = nil; s.label = [UILabel new]; [s addSubview:s.label]; [s simUpdate]; }
   _segments[i].label.text = t; [_segments[i] setNeedsLayout]; [self invalidateIntrinsicContentSize]; }
 - (void)setImage:(UIImage *)m forSegmentAtIndex:(NSUInteger)i {
   UISegment *s = _segments[i];
   [s.label removeFromSuperview]; s.label = nil;
   if (!s.image) { s.image = [UIImageView new]; s.image.contentMode = UIViewContentModeCenter; [s addSubview:s.image]; }
-  s.image.image = m;
+  s.picture = m; s.image.image = SIMTinted(m);
   s.accessibilityLabel = m.accessibilityLabel;
   [s simUpdate];
   [self invalidateIntrinsicContentSize];
 }
-- (UIImage *)imageForSegmentAtIndex:(NSUInteger)i { return _segments[i].image.image; }
+- (UIImage *)imageForSegmentAtIndex:(NSUInteger)i { return _segments[i].picture; }
 - (void)setWidth:(CGFloat)w forSegmentAtIndex:(NSUInteger)i { _segments[i].width = w; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
 - (void)setContentOffset:(CGSize)o forSegmentAtIndex:(NSUInteger)i { _segments[i].shift = o; [_segments[i] setNeedsLayout]; }
 - (CGSize)contentOffsetForSegmentAtIndex:(NSUInteger)i { return _segments[i].shift; }

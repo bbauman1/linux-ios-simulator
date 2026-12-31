@@ -125,6 +125,7 @@ static void Appear(UIView *v, BOOL on) {
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
   _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() ? _item.image.simFilled : _item.image;
   if (Low() && _item.landscapeImagePhone) _icon.image = _item.landscapeImagePhone;
+  _icon.image = SIMTinted(_icon.image);
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
   UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
   UITabBarItemStateAppearance *part = [look simState:state];
