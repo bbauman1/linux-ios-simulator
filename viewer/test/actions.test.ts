@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { perform } from "../src/actions.ts";
 import type { Simulator } from "../src/simulator.ts";
-import { coveredElements, outline } from "../src/tree.ts";
+import { findAll, coveredElements, outline } from "../src/tree.ts";
 import { screen, startFake } from "./helpers.ts";
 
 let sim: Simulator;
@@ -338,6 +338,20 @@ test("steps run in turn and stop at the first that fails", async () => {
 
 test("an unknown input names the ones there are", async () => {
   await assert.rejects(go("wait_for", { label: "x", settle_timeout: 3 }), /wait_for doesn't take settle_timeout. It takes: identifier, label/);
+  await assert.rejects(go("press_key", {}), /press_key needs key. It takes: key/);
+});
+
+test("a swipe can start at a point", async () => {
+  const before = await go("tree");
+  assert.notEqual(await go("swipe", { direction: "up", x: 200, y: 500, distance: 0.2, duration: 300 }), before);
+  for (let i = 0; i < 3; i++) await go("swipe", { direction: "down", x: 200, y: 300 });
+  await assert.rejects(go("swipe", { direction: "up", x: 200 }), /give both x and y/);
+});
+
+test("a label also finds an empty field by its placeholder", () => {
+  const e = (role: string, value: string) => ({ role, label: "", identifier: "", value, frame: [0, 0, 50, 50] as [number, number, number, number], children: [] });
+  const root = { ...e("application", ""), children: [e("staticText", "Message"), e("textField", "Message")] };
+  assert.deepEqual(findAll(root, { label: "Message" }).map((found) => found.role), ["textField"]);
 });
 
 test("what lies behind something open is listed last and can't be tapped", () => {

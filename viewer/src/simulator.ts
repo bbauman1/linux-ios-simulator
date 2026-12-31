@@ -317,11 +317,16 @@ export class Simulator extends EventEmitter<Events> {
     this.emit("log", line);
   }
 
+  #explained = -1;
   #notRunning(): string {
     const { status, exit } = this.state;
     if (status === "starting") return "The app is still starting";
     const errors = explain(this.logs.filter((l) => l.stream === "stderr" && l.n >= this.#firstLog).map((l) => l.text), 5);
-    return [`The app is not running${exit ? `: it ${exit}` : ""}`, ...errors].join("\n");
+    const said = `The app is not running${exit ? `: it ${exit}` : ""}`;
+    // The whole stack once is enough. The log keeps it.
+    if (this.#explained === this.#firstLog) return [said, ...errors.filter((line) => /fatal|error|crashed/i.test(line)).slice(0, 1)].join("\n");
+    this.#explained = this.#firstLog;
+    return [said, ...errors].join("\n");
   }
 
   #requireRunning(): Socket {

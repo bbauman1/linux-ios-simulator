@@ -60,11 +60,11 @@ export function findAll(root: Element, query: Query): Element[] {
   const elements = [...walk(root)].slice(1);
   const wanted = query.text?.toLowerCase();
   // SwiftUI joins the texts in a row into one label, as in "Bea Barnes, Boston".
-  // Naming one part is enough when nothing has exactly that label.
+  // Naming one part is enough when nothing has exactly that label. An empty text field answers to its placeholder, which is its value.
   const exact = elements.some((e) => e.label === query.label);
   return elements.filter((e) =>
     (query.identifier === undefined || e.identifier === query.identifier) &&
-    (query.label === undefined || e.label === query.label || (!exact && e.label.split(", ").includes(query.label))) &&
+    (query.label === undefined || e.label === query.label || (!exact && (e.label.split(", ").includes(query.label) || (/^(text|search|secureText)(Field|View)$/.test(e.role) && e.value === query.label)))) &&
     (query.role === undefined || e.role === query.role) &&
     (wanted === undefined ||
       e.label.toLowerCase().includes(wanted) ||

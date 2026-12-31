@@ -329,8 +329,8 @@ export const actions: Record<string, Action> = {
   swipe: action({
     description: "Swipe across an element, or the whole screen. The direction is the finger's: up shows content further down",
     input: {
-      direction, ...query,
-      distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross"),
+      direction, ...query, ...point,
+      distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross. From x and y: of the screen's"),
       duration: z.number().min(50).max(5000).default(250).describe("ms"),
       ...film, settle_timeout: settleTimeout,
     },
@@ -338,6 +338,15 @@ export const actions: Record<string, Action> = {
       const wanted = pickQuery(input);
       if (wanted) await sim.rest();
       const { width, height } = sim.state.device;
+      if (input.x !== undefined || input.y !== undefined) {
+        if (wanted || input.x === undefined || input.y === undefined) throw new InputError("Name an element, or give both x and y where the swipe starts");
+        const [x, y] = (await places(sim, [[input.x, input.y]]))[0]!, back = input.direction === "up" || input.direction === "left" ? -1 : 1;
+        const sideways = input.direction === "left" || input.direction === "right";
+        const end = (from: number, size: number) => Math.min(Math.max(from + back * size * input.distance, 1), size - 1);
+        const to: Point = sideways ? [end(x, width), y] : [x, end(y, height)], steps = Math.max(3, Math.round(input.duration / STEP));
+        await drag(sim, Array.from({ length: steps + 1 }, (_, i): Point => [x + (to[0] - x) * i / steps, y + (to[1] - y) * i / steps]));
+        return afterwards(sim, input.settle_timeout);
+      }
       const area: Frame = wanted ? resolve(await sim.tree(), wanted).frame : [0, 0, width, height];
       await swipe(sim, area, input.direction, input.distance, input.duration, false);
       return afterwards(sim, input.settle_timeout);
