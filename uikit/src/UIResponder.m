@@ -11,7 +11,13 @@
   if (!self.canBecomeFirstResponder) return NO;
   UIResponder *old = UIApplication.sharedApplication.simFirstResponder;
   if (old && ![old resignFirstResponder]) return NO;
-  UIApplication.sharedApplication.simFirstResponder = self;
+  UIApplication *app = UIApplication.sharedApplication;
+  app.simFirstResponder = self;
+  app.simSetAside = nil;
+  UIWindow *w = [self isKindOfClass:[UIView class]] ? ((UIView *)self).window : nil;
+  if (w && app.keyWindow && app.keyWindow != w) {
+    if (app.simTouched == w) [w makeKeyWindow]; else app.simSetAside = w;
+  }
   return YES;
 }
 - (BOOL)resignFirstResponder {

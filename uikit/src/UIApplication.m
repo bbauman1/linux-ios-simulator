@@ -425,6 +425,10 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
+  UIResponder *f = self.simFirstResponder;
+  self.simTouched = nil;
+  if (!w || w == self.simSetAside) self.simSetAside = nil;
+  else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
   _key = w;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
@@ -442,7 +446,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSMutableOrderedSet<UIWindow *> *ws = [NSMutableOrderedSet new];
   if (_ignoring > 0 && !_ignored) _ignored = [NSHashTable weakObjectsHashTable];
   for (UITouch *t in e.allTouches)
-    if (t.phase == UITouchPhaseBegan) { if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
+    if (t.phase == UITouchPhaseBegan) { self.simTouched = t.window; if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
   for (UITouch *t in e.allTouches) if (![_ignored containsObject:t]) if (t.window) [ws addObject:t.window];
   for (UIWindow *w in ws) [w sendEvent:e];
 }

@@ -754,6 +754,10 @@ extern CGFloat SIMSideMargin(CGFloat width);
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
+// The window with the first responder, while another one is key. The field keeps the caret, but the keyboard is away until its window is key.
+@property(nonatomic, weak) UIWindow *simSetAside;
+// The last window that was touched since the key window changed. A field that a finger asks for makes its window key.
+@property(nonatomic, weak) UIWindow *simTouched;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
