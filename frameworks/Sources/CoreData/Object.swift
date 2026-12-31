@@ -217,7 +217,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   func store(_ new: Any?, _ key: String, quietly: Bool = false) {
     if !quietly { announce() }
-    values[key] = new
+    managedObjectContext?.note(self, key, quietly: quietly); values[key] = new
     defer { tellWatchers() }
     guard managedObjectContext != nil, !isDeleted || quietly else { return }
     changedKeys.insert(key); eventKeys.insert(key)

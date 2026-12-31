@@ -92,6 +92,7 @@ open class UndoManager: NSObject {
   open var canUndo: Bool { !undoStack.isEmpty || open.contains { !$0.steps.isEmpty } }
   open var canRedo: Bool { post(.NSUndoManagerCheckpoint); return !redoStack.isEmpty }
   open func undo() {
+    post(.NSUndoManagerCheckpoint)  // Core Data registers what changed so far, which can open a group
     if open.count == 1, groupsByEvent { endUndoGrouping() }
     precondition(open.isEmpty, "undo was called with an undo group still open")
     undoNestedGroup()
