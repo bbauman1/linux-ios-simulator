@@ -340,7 +340,10 @@ open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureVideoDataOutputSampleBufferDelegate)?
   open var availableVideoPixelFormatTypes: [OSType] { [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_32BGRA] }
   /// Its Objective-C name, which apps in Swift can only ask for like this.
-  open func value(forKey key: String) -> Any? {
+  open /*override*/ func value(forKey key: String) -> Any? {
+    #if SIM_OBJC_RUNTIME
+    if key != "availableVideoCVPixelFormatTypes" { return super.value(forKey: key) }
+    #endif
     precondition(key == "availableVideoCVPixelFormatTypes", "AVCaptureVideoDataOutput can't read the property \"\(key)\" by its name here")
     return availableVideoPixelFormatTypes.map { NSNumber(value: $0) }
   }
