@@ -160,6 +160,14 @@
    "title": "Held keys on iOS 27's keyboard as measured",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nOn iOS 26 and later a held letter key now looks as on iOS 27.2, where it was a guess before:\n\n- The large letter is in a bubble of its own (57 x 65 points, 4 above the key). Before, bubble and key were one piece that covered the key.\n- The key turns light gray and keeps its letter. The space bar turns darker.\n\nMeasured from a recording of Apple's simulator, in light mode, in the middle of the keyboard. Dark mode and keys at the screen's edge weren't measured. The look before iOS 26 is unchanged.\n\nChecked by typing in an app and comparing recordings side by side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798691104.1006927
+  },
+  {
+   "pr": 1000185,
+   "branch": "swiftui/merge",
+   "sha": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
+   "title": "Share sheet: files, Save to Files and gray close buttons",
+   "body": "The share sheet, from reports by apps built with tapsim.\n\n- Shared items that can be files are written into the app's folder for temporary files, and the log says where. The sheet says what they are, such as \"PDF Document \u00b7 695 KB\".\n- \"Save to Files\" opens the Files panel in the same sheet and copies the files to the chosen folder.\n- The close buttons of the share sheet and the color picker are gray and don't take on the app's tint.\n- The preview of a held list row no longer hands its own menu to the page, which made the page update without end (since #626).\n\nTests: ShareSheetTests saves a file through the sheet. Also tried in a running app, together with sharing from inside a menu.",
+   "since": 1798691265.6821246
   }
  ],
  "refused": {
@@ -176,8 +184,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691266.559645,
-  "beat": 1798691266.559645
+  "since": 1798691272.1895926,
+  "beat": 1798691272.1895928
  },
  "limit": 8,
  "runs": [
@@ -560,7 +568,7 @@
   1000170,
   1000173
  ],
- "last": 1000184,
+ "last": 1000185,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
