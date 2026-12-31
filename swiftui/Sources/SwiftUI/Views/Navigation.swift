@@ -665,7 +665,7 @@ struct NavigationBar: View {
         GlassBarLayout {
             HStack(spacing: 12) {
                 if hasWindowButtons, !isInSheet { Color.clear.frame(width: 56, height: 0) }
-                if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
+                if let toggle, !hasToggleAtEnd { SplitToggleButton(toggle: toggle).barButtonGlass() }
                 if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
                     Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
@@ -678,7 +678,7 @@ struct NavigationBar: View {
                 if hasInlineSearch, let content = bar.search {
                     SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
                 }
-                if let toggle, hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
+                if let toggle, hasToggleAtEnd { SplitToggleButton(toggle: toggle).barButtonGlass() }
             }
             ZStack { if !hasLeadingTitle { titleView } }
         }
@@ -686,6 +686,7 @@ struct NavigationBar: View {
         .environment(\.prominentTint, tintColor)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
+    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && isLoneColumn && isWide && isRoot }
     private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
