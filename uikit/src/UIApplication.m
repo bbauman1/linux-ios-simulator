@@ -79,7 +79,6 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (UIWindowScene *)windowScene { return _windowScene; }
 // A window without a scene isn't on the screen, though it isn't hidden either. Libraries take their windows away like this.
-// A window without a scene isn't on any screen. Some libraries take their windows away like this.
 - (void)setWindowScene:(UIWindowScene *)s {
   UIWindowScene *old = _windowScene;
   if (s == old) return;
