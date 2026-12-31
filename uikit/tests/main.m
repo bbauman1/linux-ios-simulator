@@ -5445,6 +5445,7 @@ static void TestKeyboardOfKeyWindow(void) {
   [over resignFirstResponder]; part.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
   // Without a scene a window is off the screen, and the one before it is key again.
   [under becomeFirstResponder]; SIMHostAdvance(1);
+  w.windowScene = gWindow.windowScene;  // here the app has scenes, so new windows are in none
   w.hidden = NO; [w makeKeyWindow]; SIMHostAdvance(1);
   CHECK(!shown); CHECK(w.isKeyWindow);
   w.windowScene = nil; SIMHostAdvance(1);

@@ -127,6 +127,9 @@ final class SideInsetItem: UnaryItem {
 private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 private struct SoftEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 extension EnvironmentValues { var softEdgeEffects: Edge.Set { get { self[SoftEdgeEffectKey.self] } set { self[SoftEdgeEffectKey.self] = newValue } } }
+/// Whether the page that scrolls has the gray background of grouped lists, which bars then show too.
+private struct IsGroupedPageKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isGroupedPage: Bool { get { self[IsGroupedPageKey.self] } set { self[IsGroupedPageKey.self] = newValue } } }
 extension EnvironmentValues { var hiddenEdgeEffects: Edge.Set { get { self[HidesEdgeEffectKey.self] } set { self[HidesEdgeEffectKey.self] = newValue } } }
 extension View {
     nonisolated public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View {
