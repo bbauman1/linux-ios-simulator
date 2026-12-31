@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 @_exported import UIKit
 
 // Signing in. There is no account here, so every request ends as if the person had closed the sheet.
@@ -131,6 +132,13 @@ extension ASAuthorizationControllerDelegate {
         default: break
         }
       } catch { problem = error }
+    }
+    for request in requests {
+      switch request {
+      case is ASAuthorizationAppleIDRequest: simulatorHint("SIM_APPLE_ID", "Sign in with Apple was cancelled, because no account is set. Start the app with SIM_APPLE_ID=<user identifier> to sign in.")
+      case is ASAuthorizationPasswordRequest: simulatorHint("passwords", "The app asked for a saved password. There are none here, so the request was cancelled.")
+      default: if !PasskeyStore.isOn { simulatorHint("SIM_PASSKEYS", "The request for a passkey was cancelled. Start the app with SIM_PASSKEYS=1 to create and use passkeys.") }
+      }
     }
     return .failure(problem)
   }

@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 import FoundationNetworking
 
 // Apple's own model isn't here. Without SIM_LANGUAGE_MODEL, SystemLanguageModel says so, as on a device without Apple Intelligence. With it, something else answers:
@@ -50,7 +51,7 @@ enum Source: Sendable {
   case none, sample, script(URL), server(URL)
   var exists: Bool { if case .none = self { false } else { true } }
   static var current: Source {
-    guard let setting = ProcessInfo.processInfo.environment["SIM_LANGUAGE_MODEL"], !setting.isEmpty else { return .none }; if setting == "sample" { return .sample }
+    guard let setting = ProcessInfo.processInfo.environment["SIM_LANGUAGE_MODEL"], !setting.isEmpty else { simulatorHint("SIM_LANGUAGE_MODEL", "The language model is not available. Start the app with SIM_LANGUAGE_MODEL=sample for made-up answers, or with a file or the address of a server."); return .none }; if setting == "sample" { return .sample }
     if setting.hasPrefix("http://") || setting.hasPrefix("https://"), let url = URL(string: setting) { return .server(url) }; return .script(URL(fileURLWithPath: setting))
   }
   nonisolated(nonsending) func respond(_ request: LanguageModelExecutorGenerationRequest, _ channel: LanguageModelExecutorGenerationChannel) async throws {

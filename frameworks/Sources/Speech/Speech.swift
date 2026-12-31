@@ -5,7 +5,10 @@ import FoundationAdditions
 
 // Nothing here understands speech. SIM_SPEECH="some words" is what a listener hears, word by word; without it speech recognition is not available.
 
-private var said: String? { ProcessInfo.processInfo.environment["SIM_SPEECH"].flatMap { $0.isEmpty ? nil : $0 } }
+private var said: String? {
+  if let text = ProcessInfo.processInfo.environment["SIM_SPEECH"], !text.isEmpty { return text }
+  simulatorHint("SIM_SPEECH", "Speech recognition is not available. Start the app with SIM_SPEECH=\"some words\" to let it hear them."); return nil
+}
 private func parts(_ text: String) -> [String] { let words = text.split(separator: " "); return words.indices.map { words[...$0].joined(separator: " ") } }
 private func missing(_ text: String) -> NSError { NSError(domain: "kLSRErrorDomain", code: 201, userInfo: [NSLocalizedDescriptionKey: text]) }
 
