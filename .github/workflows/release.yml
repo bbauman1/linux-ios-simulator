@@ -45,13 +45,13 @@ jobs:
             .sim/stamps/swift
             .sim/stamps/objc-runtime
           key: base-${{ hashFiles('rendering/scripts/build-skia.sh', 'scripts/fetch-swift.py', 'scripts/setup.sh', 'uikit/scripts/setup-runtime.sh') }}
-      # Takes about 15 minutes. A second try carries on with the parts that are ready.
+      # Takes 15 to 35 minutes, depending on the machine. A second try carries on with the parts that are ready.
       - name: Build everything
         id: setup
         if: steps.new.outputs.yes
         run: |
           set -o pipefail
-          for try in 1 2; do timeout -k 30 40m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
+          for try in 1 2; do timeout -k 30 60m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
           exit 1
       - name: Say what went wrong
         if: failure() && steps.setup.outcome == 'failure'
@@ -87,7 +87,7 @@ jobs:
       - name: Compile everything for apps with Objective-C
         id: objc
         if: steps.new.outputs.yes
-        timeout-minutes: 40
+        timeout-minutes: 70
         continue-on-error: true
         run: |
           set -o pipefail; exec > >(tee objc.log) 2>&1

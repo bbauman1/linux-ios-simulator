@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/message.h>
 
 const UIEdgeInsets UIEdgeInsetsZero = {0, 0, 0, 0};
 const NSDirectionalEdgeInsets NSDirectionalEdgeInsetsZero = {0, 0, 0, 0};
@@ -363,8 +364,8 @@ CGFloat SIMCeilToPixel(CGFloat v) {
 }
 void SIMPerform(id target, SEL action, id sender, UIEvent *event) {
   // The callee may declare fewer arguments; both our ABIs ignore the extra ones.
-  IMP imp = [target methodForSelector:action];
-  ((void (*)(id, SEL, id, id))imp)(target, action, sender, event);
+  // A target can also be a proxy that passes the message on, so nobody asks for its method here.
+  ((void (*)(id, SEL, id, id))objc_msgSend)(target, action, sender, event);
 }
 
 static NSMutableArray *gClients;

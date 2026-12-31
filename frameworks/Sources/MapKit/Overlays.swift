@@ -39,11 +39,11 @@ extension MKOverlay {
   public func canReplaceMapContent() -> Bool { false }
 }
 
-open class MKShape: NSObject, @unchecked Sendable {
+/*@objc(MKShape)*/ open class MKShape: NSObject, @unchecked Sendable {
   open var title: String?, subtitle: String?
   public override init() {}
 }
-open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
+/*@objc(MKPointAnnotation)*/ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
   open var coordinate: CLLocationCoordinate2D { didSet { for tell in listeners.values { tell() } } }
   /// The maps that it is on, which move its view along.
   var listeners: [ObjectIdentifier: () -> Void] = [:]
@@ -54,7 +54,7 @@ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
     self.title = title; self.subtitle = subtitle
   }
 }
-open class MKUserLocation: NSObject, MKAnnotation, @unchecked Sendable {
+/*@objc(MKUserLocation)*/ open class MKUserLocation: NSObject, MKAnnotation, @unchecked Sendable {
   open internal(set) var location: CLLocation?
   open var coordinate: CLLocationCoordinate2D { location?.coordinate ?? kCLLocationCoordinate2DInvalid }
   open var isUpdating: Bool { false }
@@ -63,7 +63,7 @@ open class MKUserLocation: NSObject, MKAnnotation, @unchecked Sendable {
   override init() {}
 }
 
-open class MKMultiPoint: MKShape, @unchecked Sendable {
+/*@objc(MKMultiPoint)*/ open class MKMultiPoint: MKShape, @unchecked Sendable {
   final var places: [CLLocationCoordinate2D] = []
   /// Apps' own polylines override this one and are made with the ones below, as Apple's factory methods do it.
   public override init() { super.init() }
@@ -87,9 +87,9 @@ open class MKMultiPoint: MKShape, @unchecked Sendable {
     places.map(MKMapPoint.init).reduce(.null) { $0.union(MKMapRect(origin: $1, size: .init())) }
   }
 }
-open class MKPolyline: MKMultiPoint, MKOverlay, @unchecked Sendable {}
+/*@objc(MKPolyline)*/ open class MKPolyline: MKMultiPoint, MKOverlay, @unchecked Sendable {}
 /// Follows the shortest way around the Earth.
-open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {
+/*@objc(MKGeodesicPolyline)*/ open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {
   override func take(_ coordinates: [CLLocationCoordinate2D]) { super.take(coordinates.isEmpty ? [] : zip(coordinates, coordinates.dropFirst()).flatMap(Self.curve) + [coordinates.last!]) }
   /// From one place towards the next, without the end.
   static func curve(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
@@ -109,19 +109,19 @@ open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {
     }
   }
 }
-open class MKMultiPolyline: MKShape, MKOverlay, @unchecked Sendable {
+/*@objc(MKMultiPolyline)*/ open class MKMultiPolyline: MKShape, MKOverlay, @unchecked Sendable {
   public let polylines: [MKPolyline]
   public init(_ polylines: [MKPolyline]) { self.polylines = polylines }
   open var boundingMapRect: MKMapRect { polylines.reduce(.null) { $0.union($1.boundingMapRect) } }
   open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
 }
-open class MKMultiPolygon: MKShape, MKOverlay, @unchecked Sendable {
+/*@objc(MKMultiPolygon)*/ open class MKMultiPolygon: MKShape, MKOverlay, @unchecked Sendable {
   public let polygons: [MKPolygon]
   public init(_ polygons: [MKPolygon]) { self.polygons = polygons }
   open var boundingMapRect: MKMapRect { polygons.reduce(.null) { $0.union($1.boundingMapRect) } }
   open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
 }
-open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
+/*@objc(MKPolygon)*/ open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
   open private(set) var interiorPolygons: [MKPolygon]?
   public convenience init(coordinates: [CLLocationCoordinate2D], interiorPolygons: [MKPolygon]?) {
     self.init(coordinates: coordinates)
@@ -133,7 +133,7 @@ open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
   public convenience init(points: [MKMapPoint], interiorPolygons: [MKPolygon]?) { self.init(coordinates: points.map(\.coordinate), interiorPolygons: interiorPolygons) }
   public convenience init(points: UnsafePointer<MKMapPoint>, count: Int, interiorPolygons: [MKPolygon]?) { self.init(points: Array(UnsafeBufferPointer(start: points, count: count)), interiorPolygons: interiorPolygons) }
 }
-open class MKCircle: MKShape, MKOverlay, @unchecked Sendable {
+/*@objc(MKCircle)*/ open class MKCircle: MKShape, MKOverlay, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D, radius: CLLocationDistance
   public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) { coordinate = center; self.radius = radius }
   open var boundingMapRect: MKMapRect {
@@ -147,7 +147,7 @@ public struct MKTileOverlayPath: Hashable, Sendable {
   public init(x: Int, y: Int, z: Int, contentScaleFactor: CGFloat) { self.x = x; self.y = y; self.z = z; self.contentScaleFactor = contentScaleFactor }
 }
 /// Pictures from a server or a file of the app's choice.
-open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
+/*@objc(MKTileOverlay)*/ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   public let urlTemplate: String?
   open var tileSize = CGSize(width: 256, height: 256), isGeometryFlipped = false, minimumZ = 0, maximumZ = 21, canReplaceMapContent = false
   public init(urlTemplate: String? = nil) { self.urlTemplate = urlTemplate }
@@ -173,7 +173,7 @@ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
 
 /// Apple's renderers draw in a space of their own, whose unit is a map point. A subclass of the app does that here too.
 /// The shapes below are drawn directly on the view instead, which also works on a map that leans back.
-@preconcurrency @MainActor open class MKOverlayRenderer: NSObject {
+/*@objc(MKOverlayRenderer)*/ @preconcurrency @MainActor open class MKOverlayRenderer: NSObject {
   public nonisolated(unsafe) let overlay: any MKOverlay
   open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var blendMode = CGBlendMode.normal
@@ -214,7 +214,7 @@ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
 public typealias MKZoomScale = CGFloat
 public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / max(zoomScale, 1e-9) }
 
-@preconcurrency @MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
+/*@objc(MKOverlayPathRenderer)*/ @preconcurrency @MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
   open var fillColor: UIColor? { didSet { setNeedsDisplay() } }
   open var strokeColor: UIColor? { didSet { setNeedsDisplay() } }
   open var lineWidth: CGFloat = 0 { didSet { setNeedsDisplay() } }
@@ -284,7 +284,7 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
   add(places.map(MKMapPoint.init), closed: closed, to: path, projection)
   return path
 }
-@preconcurrency @MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
+/*@objc(MKPolylineRenderer)*/ @preconcurrency @MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
   open var strokeStart: CGFloat = 0 { didSet { setNeedsDisplay() } }
   open var strokeEnd: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var polyline: MKPolyline { overlay as! MKPolyline }
@@ -313,12 +313,12 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return result
   }
 }
-@preconcurrency @MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
+/*@objc(MKMultiPolylineRenderer)*/ @preconcurrency @MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
   open var multiPolyline: MKMultiPolyline { overlay as! MKMultiPolyline }
   public nonisolated init(multiPolyline: MKMultiPolyline) { super.init(overlay: multiPolyline) }
   override var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPolyline)?.polylines.map(\.places) ?? [] }
 }
-@preconcurrency @MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
+/*@objc(MKGradientPolylineRenderer)*/ @preconcurrency @MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
   open private(set) var locations: [CGFloat] = [], colors: [UIColor] = []
   open func setColors(_ colors: [UIColor], locations: [CGFloat]) { self.colors = colors; self.locations = locations; strokeColor = colors.first }
   /// In short pieces, each with the color of its place.
@@ -334,7 +334,7 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     }
   }
 }
-@preconcurrency @MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
+/*@objc(MKPolygonRenderer)*/ @preconcurrency @MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
   open var polygon: MKPolygon { overlay as! MKPolygon }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(polygon: MKPolygon) { super.init(overlay: polygon) }
@@ -349,19 +349,19 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return path
   }
 }
-@preconcurrency @MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
+/*@objc(MKMultiPolygonRenderer)*/ @preconcurrency @MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
   open var multiPolygon: MKMultiPolygon { overlay as! MKMultiPolygon }
   public nonisolated init(multiPolygon: MKMultiPolygon) { super.init(overlay: multiPolygon) }
   override var polygons: [MKPolygon] { (overlay as? MKMultiPolygon)?.polygons ?? [] }
 }
-@preconcurrency @MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
+/*@objc(MKCircleRenderer)*/ @preconcurrency @MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
   open var circle: MKCircle { overlay as! MKCircle }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(circle: MKCircle) { super.init(overlay: circle) }
   public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   override func path(_ projection: Projection) -> CGPath? { (overlay as? MKCircle).map { MapKit.circle($0.coordinate, $0.radius, projection) } }
 }
-@preconcurrency @MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
+/*@objc(MKTileOverlayRenderer)*/ @preconcurrency @MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
   private enum Slot { case loading, ready(CGImage), failed }
   private var tiles: [MKTileOverlayPath: Slot] = [:]
   public nonisolated init(tileOverlay: MKTileOverlay) { super.init(overlay: tileOverlay) }
@@ -442,7 +442,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
 
 /// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
 @MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
-@preconcurrency @MainActor open class MKAnnotationView: UIView {
+/*@objc(MKAnnotationView)*/ @preconcurrency @MainActor open class MKAnnotationView: UIView {
   public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
@@ -509,7 +509,7 @@ private final class Halo: UIView {
   @MainActor public static func signColor(_ tint: UIColor?, dark: Bool) -> UIColor { dark && tint == nil ? UIColor(red: 0.24, green: 0.11, blue: 0.12, alpha: 1) : .white }
   @MainActor public static func rimColor(dark: Bool) -> UIColor { dark ? UIColor(red: 0.15, green: 0.18, blue: 0.23, alpha: 1) : .white }
 }
-@preconcurrency @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
+/*@objc(MKMarkerAnnotationView)*/ @preconcurrency @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
   open var markerTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphText: String? { didSet { setNeedsDisplay() } }
@@ -641,7 +641,7 @@ extension UILabel {
   stick.move(to: CGPoint(x: box.midX - 1.3, y: box.minY + head - 0.5)); stick.addLine(to: CGPoint(x: box.midX + 1.3, y: box.minY + head - 0.5))
   stick.addLine(to: CGPoint(x: box.midX + 0.7, y: box.maxY - 2)); stick.addLine(to: CGPoint(x: box.midX - 0.7, y: box.maxY - 2)); stick.close(); stick.fill()
 }
-@preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView {
+/*@objc(MKPinAnnotationView)*/ @preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
   nonisolated public static func redPinColor() -> UIColor { .systemRed }
@@ -659,7 +659,7 @@ extension UILabel {
     (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 0, width: 14, height: 14)).fill()
   }
 }
-@preconcurrency @MainActor open class MKUserLocationView: MKAnnotationView {
+/*@objc(MKUserLocationView)*/ @preconcurrency @MainActor open class MKUserLocationView: MKAnnotationView {
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     bounds = CGRect(x: 0, y: 0, width: 22, height: 22)
