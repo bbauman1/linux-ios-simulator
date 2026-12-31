@@ -2572,6 +2572,16 @@ static void TestAdaptAndStorage(void) {
   UIViewController *q = [UIViewController new]; q.modalPresentationStyle = UIModalPresentationPageSheet; q.presentationController.delegate = (id)d;
   [w.rootViewController presentViewController:q animated:NO completion:nil]; SIMHostAdvance(0.1);
   CHECK([d.log isEqual:(@[@"none"])], "plain sheet: %s", d.log.description.UTF8String);
+  if (UIDevice.currentDevice.systemVersion.intValue >= 26 && UIScreen.mainScreen.bounds.size.width < 500) {
+    // A full sheet over it begins 10 points lower, and it gets 15 points narrower at each side.
+    CGRect one = [q.view convertRect:q.view.bounds toView:nil];
+    UIViewController *r = [UIViewController new]; r.modalPresentationStyle = UIModalPresentationPageSheet;
+    [q presentViewController:r animated:NO completion:nil]; SIMHostAdvance(0.1);
+    CGRect two = [r.view convertRect:r.view.bounds toView:nil], under = [q.view convertRect:q.view.bounds toView:nil];
+    CHECK(fabs(two.origin.y - one.origin.y - 10) < 0.5 && fabs(under.origin.y - one.origin.y) < 0.5 && fabs(under.origin.x - 15) < 0.5, "sheet over a sheet: %g %g %g %g", one.origin.y, two.origin.y, under.origin.y, under.origin.x);
+    [r dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+    CHECK(CGRectEqualToRect([q.view convertRect:q.view.bounds toView:nil], one), "sheet uncovered");
+  }
   [q dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.1);
   w.hidden = YES; [before makeKeyAndVisible];
 
