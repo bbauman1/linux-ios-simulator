@@ -6,7 +6,8 @@
    "sha": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
    "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
    "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
-   "since": 1798680083.5946126
+   "since": 1798680083.5946126,
+   "hurry": true
   },
   {
    "pr": 1000115,
@@ -15,7 +16,7 @@
    "title": "Redrawn views no longer leave observations of their models behind",
    "body": "A view that reads an `@Observable` model ends its earlier observation when it is worked out again or goes away.\n\n`withObservationTracking` lasts until something that was read changes. A view that was worked out for every frame of an animation left one observation behind each time. Memory grew, and the next change of the model called them all: 100,000 leftovers held 75 MB and took 277 ms.\n\nNow each such view also reads a small marker of its own. Changing the marker ends the observation for everything it covers. Views that read no model do nothing extra.\n\nTest: `redrawnViewObservesOnce`.",
    "since": 1798679664.7765284,
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000110,
@@ -147,7 +148,8 @@
    "sha": "0ce6e21b42c84652615aea23eb89d5410e56afa8",
    "title": "SQLite with snapshots, which GRDB needs",
    "body": "Apps that use GRDB link and run.\n\nGRDB calls `sqlite3_snapshot_get` and its siblings. Apple's SQLite has them, Ubuntu's was built without, so linking failed with \"undefined symbol: sqlite3_snapshot_open\".\n\n`frameworks/scripts/sqlite.sh` now fetches SQLite 3.54.0 at a pinned commit, from the Swift project's copy on GitHub, and builds it once with the options that Apple's has: snapshots, the preupdate hook, sessions, full-text search and others. It has the name of Ubuntu's library, so apps, Core Data and SwiftData find it first. The first setup takes about 50 seconds of one core longer.\n\nTried with a small app on GRDB 7.9.0: a `DatabasePool` with migrations, full-text search, a snapshot, and a `ValueObservation` that updates SwiftUI's list after each tap. `SQLiteTests` checks the functions; it doesn't link with Ubuntu's library.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798679767.40454
+   "since": 1798679767.40454,
+   "hurry": false
   }
  ],
  "refused": {
