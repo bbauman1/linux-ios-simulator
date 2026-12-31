@@ -55,7 +55,7 @@ public func _appShortcuts() -> [AppShortcut] { types(conformingTo: "$s10AppInten
 /// Every intent of the app that Shortcuts would show, by name.
 public func _appIntents() -> [any AppIntent.Type] {
   // A type that adopts a protocol built on AppIntent also has its own record for AppIntent, so one name is enough.
-  return types(conformingTo: "$s10AppIntents0A6IntentMp").compactMap { $0 as? any AppIntent.Type }.filter { $0.isDiscoverable }.sorted { "\($0)" < "\($1)" }
+  return types(conformingTo: "$s10AppIntents0A6IntentMp").compactMap { $0 as? any AppIntent.Type }.filter { $0.isDiscoverable && !String(reflecting: $0).hasPrefix("AppIntents.") }.sorted { "\($0)" < "\($1)" }
 }
 
 func _entityTypes() -> [any AppEntity.Type] { types(conformingTo: "$s10AppIntents0A6EntityMp").compactMap { $0 as? any AppEntity.Type } }

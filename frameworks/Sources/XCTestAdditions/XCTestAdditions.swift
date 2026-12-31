@@ -140,3 +140,5 @@ extension XCTestCase: @retroactive CustomStringConvertible {
     return "-[\(name[..<dot]) \(name[name.index(after: dot)...])]"
   }
 }
+/// For the list of tests that Swift packages used to carry for Linux, in a package that has only the list. Nothing calls the list.
+public func testCase(_ list: @escaping () -> [XCTestCaseEntry]) -> XCTestCaseEntry { (XCTestCase.self, []) }

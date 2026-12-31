@@ -81,7 +81,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `safeLeft`, `safeRight`, `dark`. Width and height are already swapped for an app that only runs sideways. Follows `hello`; draw nothing before it. |
 | `touch` | no | `phase` (`began`, `moved`, `ended`, `cancelled`), `touchId`, `x`, `y`, `time` in ms |
 | `text` | yes | `text` to insert. Error if nothing has keyboard focus. |
-| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right`. Also `background` and `foreground`, when someone leaves the app or comes back. |
+| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right`. Also `background` and `foreground`, when someone leaves the app or comes back, and `shake`. |
 | `tree` | yes | none |
 | `idle` | yes | none |
 | `appearance` | yes | `dark` |
@@ -89,6 +89,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |
+| `sound` | yes | `event`: `call_start`, `call_end`, `headphones_in` or `headphones_out`. A call stops the app's sound until it ends. |
 | `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
 | `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 
@@ -123,9 +124,11 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 `checkBox`. Scrolling containers are `scrollView`.
 
 `role` and `frame` are required, the rest may be left out. Extra fields pass
-through untouched. The server reads two of them: `enabled: false` makes an
-element refuse taps, and `activationPoint` [x, y] says where to tap when that is
-not the middle.
+through untouched. The server reads four of them: `valueText` is
+what people see where `value` is something else, such as "December" for row 11 of a wheel, `enabled: false` makes an
+element refuse taps, `activationPoint` [x, y] says where to tap when that is
+not the middle, and `covered: true` says that it and its children are behind an
+alert, a sheet or a menu, where nothing can be tapped until that is closed.
 
 ### For UI tests
 

@@ -40,6 +40,8 @@ static half3 soft(float2 p) { return half3(0.5 + 0.4 * sin(p.x * 0.03 + 2 * sin(
     float2 star = float2((a * 7 + b * 3 + a * b) % 5, (a * 2 + b * 11 + a * b) % 6) + 0.5;
     return half4(all(abs(at - star) < 0.6) ? half3(1) : soft(position), 1);
 }
+// Turned, larger or smaller, and partly from outside the picture
+[[ stitchable ]] half4 turned(float2 position, SwiftUI::Layer layer, float4 by) { return layer.sample(float2(position.x * by.x - position.y * by.y, position.x * by.y + position.y * by.x) + by.zw); }
 // Reads from the opposite end of the view.
 [[ stitchable ]] half4 opposite(float2 position, SwiftUI::Layer layer, float2 size) { return layer.sample(size - position); }
 [[ stitchable ]] float2 opposite_place(float2 position, float2 size) { return size - position; }

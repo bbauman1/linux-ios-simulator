@@ -15,6 +15,7 @@ usage() {
     echo "  test [test-apps/name ...]  Play our own test apps' scripts and compare them with Apple's simulator"
   fi
   cat <<TEXT
+  new <name> [--uikit]       Make a new app with an Xcode project, in a folder of that name
   run [app folder] [options] [-- args]
                              Build an app from its Xcode project and open it in the viewer
   stop                       Stop the running app
@@ -35,7 +36,7 @@ Options of run:
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11,
                              ipad-pro-11
   --dark                     Start in dark mode
-  --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
+  --ios <18 | 27>            Whose look to use. 27 has Liquid Glass, and is the default for apps that need iOS 26 or newer
   --session <name>           Run several apps side by side. Pass it to the other commands too
   --port <n>, --host <address>
 TEXT
@@ -87,7 +88,7 @@ named_folder() {
 }
 asks_for_help() { for word; do case $word in --) return 1 ;; -h|--help) return 0 ;; esac; done; return 1; }
 
-case ${1:-} in setup|run|build|test) if asks_for_help "${@:2}"; then usage; exit; fi ;; esac
+case ${1:-} in setup|new|run|build|test) if asks_for_help "${@:2}"; then usage; exit; fi ;; esac
 case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
@@ -97,11 +98,18 @@ case ${1:-} in
   help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
   setup) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
   setup) exec "$here/scripts/setup.sh" ;;
+  new) shift; exec "$here/scripts/new-app.sh" "$@" ;;
   build) need_setup; shift; read_arguments "$@"; simbuild build "$app" "${building[@]}"; exec "${command[@]}" ;;
   run)
     need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
-    simbuild build "$app" "${building[@]}"; "${command[@]}"
+    simbuild build "$app" "${building[@]}"
+    { built=$("${command[@]}" | tee /dev/fd/3 | sed -n 's/^application //p'); } 3>&1
+    # An app for iOS 26 or newer can't run on 18.
+    if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
+      needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)
+      [ "${needs:-0}" -lt 26 ] || options+=(--ios 27)
+    fi
     simbuild run "$app" "${building[@]}"
     [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")
     exec "$simview" run --id "$sim/apps/$id" "${options[@]}" -- "${command[@]}" ;;

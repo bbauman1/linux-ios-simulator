@@ -115,6 +115,7 @@ void simsound_rate_run(simsound_rate *r, double step, const float *const *in, ui
 struct simsound_stretch {
     uint32_t channels, hop, seek; // half a piece, and how far a piece may move
     size_t have, room, ready, given;
+    int first; // nothing came before, so the next piece doesn't fade in
     double place; // where the next piece should start, in `kept`
     float *kept[MAX_CHANNELS], *mixed;
     float *tail[MAX_CHANNELS], *done[MAX_CHANNELS]; // the second half of the last piece, and sound that nobody took yet
@@ -133,7 +134,7 @@ simsound_stretch *simsound_stretch_open(uint32_t channels, double rate) {
 void simsound_stretch_reset(simsound_stretch *s) {
     if (!grow(s->kept, s->channels, &s->room, 8192)) return;
     for (uint32_t c = 0; c < s->channels; c++) { memset(s->kept[c], 0, s->seek * sizeof(float)); memset(s->tail[c], 0, s->hop * sizeof(float)); }
-    s->have = s->seek; s->place = s->seek; s->ready = s->given = 0;
+    s->have = s->seek; s->place = s->seek; s->ready = s->given = 0; s->first = 1;
 }
 
 void simsound_stretch_close(simsound_stretch *s) {
@@ -194,12 +195,12 @@ void simsound_stretch_run(simsound_stretch *s, double speed, const float *const 
         for (uint32_t c = 0; c < s->channels; c++) {
             const float *piece = s->kept[c] + at;
             for (uint32_t i = 0; i < s->hop; i++) {
-                float in_ = 0.5f - 0.5f * cosf((float)PI * ((float)i + 0.5f) / (float)s->hop);
+                float in_ = s->first ? 1 : 0.5f - 0.5f * cosf((float)PI * ((float)i + 0.5f) / (float)s->hop);
                 s->done[c][i] = s->tail[c][i] * (1 - in_) + piece[i] * in_;
             }
             memcpy(s->tail[c], piece + s->hop, s->hop * sizeof(float));
         }
-        s->ready = s->hop; s->given = 0;
+        s->ready = s->hop; s->given = 0; s->first = 0;
         s->place += speed * s->hop;
         size_t gone = s->place > s->seek ? (size_t)s->place - s->seek : 0;
         if (gone > s->have) gone = s->have;

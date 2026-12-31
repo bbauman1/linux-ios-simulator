@@ -175,9 +175,9 @@ public struct SSReadingListError: CustomNSError, Hashable, Sendable {
 }
 /// Content blockers can be reloaded, but nobody has turned them on in Settings.
 /*@objc(SFContentBlockerManager)*/ public final class SFContentBlockerManager: NSObject, @unchecked Sendable {
-  public class func reloadContentBlocker(withIdentifier identifier: String, completionHandler: (@Sendable (Error?) -> Void)? = nil) { DispatchQueue.main.async { completionHandler?(nil) } }
+  @preconcurrency public class func reloadContentBlocker(withIdentifier identifier: String, completionHandler: (@Sendable (Error?) -> Void)? = nil) { DispatchQueue.main.async { completionHandler?(nil) } }
   public class func reloadContentBlocker(withIdentifier identifier: String) async throws {}
-  public class func getStateOfContentBlocker(withIdentifier identifier: String, completionHandler: @escaping @Sendable (SFContentBlockerState?, Error?) -> Void) { DispatchQueue.main.async { completionHandler(SFContentBlockerState(isEnabled: false), nil) } }
+  @preconcurrency public class func getStateOfContentBlocker(withIdentifier identifier: String, completionHandler: @escaping @Sendable (SFContentBlockerState?, Error?) -> Void) { DispatchQueue.main.async { completionHandler(SFContentBlockerState(isEnabled: false), nil) } }
   public class func stateOfContentBlocker(withIdentifier identifier: String) async throws -> SFContentBlockerState { SFContentBlockerState(isEnabled: false) }
 }
 

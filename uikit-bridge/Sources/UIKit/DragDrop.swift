@@ -85,3 +85,39 @@ extension UIEventAttribution {
     }
     public var sourceIdentifier: UInt8 { UInt8(truncatingIfNeeded: simSource) }
 }
+
+extension UIPasteboard {
+    /// One for each item. What is set here gets onto the pasteboard once the providers have given it out.
+    public var itemProviders: [NSItemProvider] {
+        get {
+            items.map { item in
+                let provider = NSItemProvider()
+                for (type, value) in item.sorted(by: { $0.key < $1.key }) {
+                    if let image = value as? UIImage { provider.registerObject(image, visibility: .all) }
+                    else if let data = value as? Data ?? (value as? String).map({ Data($0.utf8) }) ?? (value as? URL).map({ Data($0.absoluteString.utf8) }) {
+                        provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { done in done(data, nil); return nil }
+                    }
+                }
+                return provider
+            }
+        }
+        set { setItemProviders(newValue, localOnly: false, expirationDate: nil) }
+    }
+    public func setItemProviders(_ itemProviders: [NSItemProvider], localOnly: Bool, expirationDate: Date?) {
+        let found = Gathered(itemProviders.count), all = DispatchGroup()
+        for (i, provider) in itemProviders.enumerated() {
+            for type in provider.registeredTypeIdentifiers {
+                all.enter()
+                _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in found.add(data, type, i); all.leave() }
+            }
+        }
+        nonisolated(unsafe) let board = self
+        all.notify(queue: .main) { board.items = found.items }
+    }
+}
+private final class Gathered: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var items: [[String: Any]]
+    init(_ count: Int) { items = Array(repeating: [:], count: count) }
+    func add(_ data: Data?, _ type: String, _ i: Int) { lock.lock(); items[i][type] = data; lock.unlock() }
+}

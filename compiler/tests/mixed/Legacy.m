@@ -1,5 +1,6 @@
 #import "Legacy.h"
 #import "Mixed-Swift.h"
+#include <objc/runtime.h>
 @implementation LegacyStore
 - (instancetype)initWithName:(NSString *)name { if ((self = [super init])) { _name = [name copy]; } return self; }
 - (int)saves { return _saves; }
@@ -49,6 +50,15 @@ int runObjCSide(void) {
   check(ModeFast == 1, "Swift enum in ObjC");
   LegacyStore *s = [Fancy new];
   check([[s describe] isEqual:@"<fancy>"], "ObjC base method reaches the Swift override");
+  // Each page holds a few hundred methods made of blocks.
+  BOOL right = YES;
+  for (int i = 0; i < 700 && right; i++) {
+    IMP method = imp_implementationWithBlock([^int(id me) { return i; } copy]);
+    right = method && ((int (*)(id, SEL))method)(s, @selector(hash)) == i;
+  }
+  check(right, "700 methods made of blocks");
+  check(![[NSPredicate predicateWithFormat:@"name == %@", nil] evaluateWithObject:s] && [[NSPredicate predicateWithFormat:@"name != %@ AND saves == %d", nil, 0] evaluateWithObject:s],
+        "nil as an argument of a predicate");
   return bad;
 }
 

@@ -40,3 +40,7 @@ extension AudioStreamBasicDescription {
   /// Whole samples of the computer's own byte order, without padding
   public var isNativeEndian: Bool { mFormatID == kAudioFormatLinearPCM && mFormatFlags & kAudioFormatFlagIsBigEndian == 0 }
 }
+extension UnsafeMutableBufferPointer {
+  /// The samples of a buffer
+  public init(_ audioBuffer: AudioBuffer) { self.init(start: audioBuffer.mData?.assumingMemoryBound(to: Element.self), count: Int(audioBuffer.mDataByteSize) / MemoryLayout<Element>.stride) }
+}

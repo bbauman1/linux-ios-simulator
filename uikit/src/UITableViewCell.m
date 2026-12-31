@@ -413,7 +413,8 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
-  [self updateConfigurationUsingState:self.configurationState];
+  __weak typeof(self) weak = self;
+  SIMTrackModelAlways(self, @selector(updateConfigurationUsingState:), ^{ [self updateConfigurationUsingState:self.configurationState]; }, ^{ [weak setNeedsUpdateConfiguration]; });
 }
 - (void)updateConfigurationUsingState:(UICellConfigurationState *)s {
   if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
@@ -571,7 +572,8 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
-  [self updateConfigurationUsingState:self.configurationState];
+  __weak typeof(self) weak = self;
+  SIMTrackModelAlways(self, @selector(updateConfigurationUsingState:), ^{ [self updateConfigurationUsingState:self.configurationState]; }, ^{ [weak setNeedsUpdateConfiguration]; });
 }
 - (void)updateConfigurationUsingState:(UIViewConfigurationState *)s {
   if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }

@@ -19,24 +19,25 @@ struct ColorVector {
     init(_ c: Color.Resolved, _ space: Gradient.ColorSpace) {
         var rgb = SIMD3(c.red, c.green, c.blue)
         if space.isPerceptual {
-            func linear(_ x: Float) -> Float { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            func linear(_ x: Float) -> Float { let a = abs(x), y = a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4); return x < 0 ? -y : y }
             let r = linear(rgb.x), g = linear(rgb.y), b = linear(rgb.z)
             let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
             rgb = SIMD3(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
         }
         v = SIMD4(rgb * c.opacity, c.opacity)
     }
-    func resolved(_ space: Gradient.ColorSpace) -> Color.Resolved {
+    /// Colors outside sRGB, such as those of Display P3, stay so if `isClamped` is false.
+    func resolved(_ space: Gradient.ColorSpace, isClamped: Bool = true) -> Color.Resolved {
         let alpha = min(max(v.w, 0), 1)
         guard alpha > 0 else { return Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0) }
         var rgb = SIMD3(v.x, v.y, v.z) / v.w
         if space.isPerceptual {
             func cube(_ x: Float) -> Float { x * x * x }
-            func encode(_ x: Float) -> Float { x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1 / 2.4) - 0.055 }
+            func encode(_ x: Float) -> Float { let a = abs(x), y = a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1 / 2.4) - 0.055; return x < 0 ? -y : y }
             let l = cube(rgb.x + 0.3963377774 * rgb.y + 0.2158037573 * rgb.z), m = cube(rgb.x - 0.1055613458 * rgb.y - 0.0638541728 * rgb.z), s = cube(rgb.x - 0.0894841775 * rgb.y - 1.2914855480 * rgb.z)
             rgb = SIMD3(encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), encode(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s))
         }
-        rgb.clamp(lowerBound: .zero, upperBound: .one)
+        if isClamped { rgb.clamp(lowerBound: .zero, upperBound: .one) }
         return Color.Resolved(red: rgb.x, green: rgb.y, blue: rgb.z, opacity: alpha)
     }
     static func mix(_ a: Color.Resolved, _ b: Color.Resolved, _ t: Float, _ space: Gradient.ColorSpace) -> Color.Resolved {

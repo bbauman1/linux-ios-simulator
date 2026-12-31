@@ -1,4 +1,4 @@
-// Apple Pay's requests and answers. Nobody can pay here: canMakePayments() is false, and presenting a payment fails.
+// Apple Pay's requests and answers. As in Apple's simulator there is a made-up card to pay with (Payment.swift), and no money moves.
 @_exported import Contacts
 import Foundation
 
@@ -47,7 +47,11 @@ open class PKPaymentSummaryItem: NSObject, NSCopying {
     }
     open override var hash: Int { label.hashValue }
 }
-open class PKShippingMethod: PKPaymentSummaryItem { open var identifier: String?; open var detail: String? }
+open class PKShippingMethod: PKPaymentSummaryItem { open var identifier: String?; open var detail: String?; open var dateComponentsRange: PKDateComponentsRange? }
+open class PKDisbursementSummaryItem: PKPaymentSummaryItem {}
+open class PKInstantFundsOutFeeSummaryItem: PKPaymentSummaryItem {}
+/// Money that is added whenever the balance falls below the threshold.
+open class PKAutomaticReloadPaymentSummaryItem: PKPaymentSummaryItem { open var thresholdAmount = NSDecimalNumber.zero }
 open class PKRecurringPaymentSummaryItem: PKPaymentSummaryItem {
     open var startDate: Date?
     open var endDate: Date?
@@ -61,6 +65,7 @@ open class PKContact: NSObject {
     open var postalAddress: CNPostalAddress?
     open var phoneNumber: CNPhoneNumber?
     open var emailAddress: String?
+    open var supplementarySubLocality: String?
 }
 
 open class PKPaymentRequest: NSObject {
@@ -79,24 +84,57 @@ open class PKPaymentRequest: NSObject {
     open var shippingMethods: [PKShippingMethod]?
     open var shippingType = PKShippingType.shipping
     open var applicationData: Data?
+    open var recurringPaymentRequest: PKRecurringPaymentRequest?
+    open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest?
+    open var deferredPaymentRequest: PKDeferredPaymentRequest?
+    open var unsupportedPrimaryAccountIdentifiers: [String] = []
+    open var multiTokenContexts: [PKPaymentTokenContext] = []
+    open var shippingContactEditingMode = PKShippingContactEditingMode.available
+    open var couponCode: String?
+    open var supportsCouponCode = false
+    open var applePayLaterAvailability = ApplePayLaterAvailability.available
+    open var attributionIdentifier: String?
+    open var isDelegatedRequest = false
+    open var merchantCategoryCode: MerchantCategoryCode?
+    public struct MerchantCategoryCode: RawRepresentable, Hashable, Sendable { public let rawValue: Int16; public init(rawValue: Int16) { self.rawValue = rawValue }; public init(_ rawValue: Int16) { self.rawValue = rawValue } }
+
+    private class func error(_ code: PKPaymentError.Code, _ text: String?, _ key: PKPaymentErrorKey? = nil, _ value: String = "") -> any Error {
+        var info: [String: Any] = [:]; info[NSLocalizedDescriptionKey] = text; if let key { info[key.rawValue] = value }
+        return NSError(domain: PKPaymentErrorDomain, code: code.rawValue, userInfo: info)
+    }
+    open class func paymentBillingAddressInvalidError(withKey key: String, localizedDescription: String?) -> any Error { error(.billingContactInvalidError, localizedDescription, .postalAddressUserInfoKey, key) }
+    open class func paymentContactInvalidError(withContactField field: PKContactField, localizedDescription: String?) -> any Error { error(.shippingContactInvalidError, localizedDescription, .contactFieldUserInfoKey, field.rawValue) }
+    open class func paymentShippingAddressInvalidError(withKey key: String, localizedDescription: String?) -> any Error { error(.shippingContactInvalidError, localizedDescription, .postalAddressUserInfoKey, key) }
+    open class func paymentShippingAddressUnserviceableError(withLocalizedDescription text: String?) -> any Error { error(.shippingAddressUnserviceableError, text) }
+    open class func paymentCouponCodeInvalidError(localizedDescription: String?) -> any Error { error(.couponCodeInvalidError, localizedDescription) }
+    open class func paymentCouponCodeExpiredError(localizedDescription: String?) -> any Error { error(.couponCodeExpiredError, localizedDescription) }
 }
 
 public enum PKPaymentMethodType: UInt, Sendable { case unknown, debit, credit, prepaid, store, eMoney }
 open class PKPaymentMethod: NSObject {
-    open var displayName: String? { nil }
-    open var network: PKPaymentNetwork? { nil }
-    open var type: PKPaymentMethodType { .unknown }
+    var _name: String?, _network: PKPaymentNetwork?, _type = PKPaymentMethodType.unknown
+    open var displayName: String? { _name }
+    open var network: PKPaymentNetwork? { _network }
+    open var type: PKPaymentMethodType { _type }
+    open var secureElementPass: PKSecureElementPass? { nil }
+    open var paymentPass: PKPaymentPass? { nil }
+    open var billingAddress: CNContact? { nil }
 }
 open class PKPaymentToken: NSObject {
-    open var paymentMethod: PKPaymentMethod { PKPaymentMethod() }
-    open var transactionIdentifier: String { "" }
+    var _method = PKPaymentMethod(), _identifier = ""
+    open var paymentMethod: PKPaymentMethod { _method }
+    open var transactionIdentifier: String { _identifier }
+    /// Empty, as in Apple's simulator. On a device it is encrypted for the shop's bank.
     open var paymentData: Data { Data() }
+    open var paymentNetwork: String { _method.network?.rawValue ?? "" }
+    open var paymentInstrumentName: String { _method.displayName ?? "" }
 }
 open class PKPayment: NSObject {
-    open var token: PKPaymentToken { PKPaymentToken() }
-    open var billingContact: PKContact? { nil }
-    open var shippingContact: PKContact? { nil }
-    open var shippingMethod: PKShippingMethod? { nil }
+    var _token = PKPaymentToken(), _billing: PKContact?, _shipping: PKContact?, _way: PKShippingMethod?
+    open var token: PKPaymentToken { _token }
+    open var billingContact: PKContact? { _billing }
+    open var shippingContact: PKContact? { _shipping }
+    open var shippingMethod: PKShippingMethod? { _way }
 }
 
 public enum PKPaymentAuthorizationStatus: Int, Sendable {
@@ -104,60 +142,9 @@ public enum PKPaymentAuthorizationStatus: Int, Sendable {
 }
 open class PKPaymentAuthorizationResult: NSObject {
     open var status: PKPaymentAuthorizationStatus
-    open var errors: [any Error]?
+    open var errors: [any Error]!
+    open var orderDetails: PKPaymentOrderDetails?
     public init(status: PKPaymentAuthorizationStatus, errors: [any Error]?) { self.status = status; self.errors = errors }
-}
-
-/// What an app changes in the sheet when something was picked there
-open class PKPaymentRequestUpdate: NSObject, @unchecked Sendable {
-    open var status = PKPaymentAuthorizationStatus.success
-    open var paymentSummaryItems: [PKPaymentSummaryItem]
-    open var shippingMethods: [PKShippingMethod] = []
-    open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest?
-    open var multiTokenContexts: [PKPaymentTokenContext]?
-    open var recurringPaymentRequest: PKRecurringPaymentRequest?
-    open var deferredPaymentRequest: PKDeferredPaymentRequest?
-    public init(paymentSummaryItems: [PKPaymentSummaryItem]) { self.paymentSummaryItems = paymentSummaryItems }
-}
-open class PKPaymentRequestPaymentMethodUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
-    open var errors: [any Error]?
-    public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
-    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem]) { self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems) }
-}
-open class PKPaymentRequestShippingMethodUpdate: PKPaymentRequestUpdate, @unchecked Sendable {}
-open class PKPaymentRequestShippingContactUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
-    open var errors: [any Error]?
-    public init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
-        self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
-    }
-}
-open class PKPaymentRequestCouponCodeUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
-    open var errors: [any Error]?
-    public init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
-        self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
-    }
-}
-
-public protocol PKPaymentAuthorizationControllerDelegate: AnyObject {
-    func paymentAuthorizationControllerDidFinish(_ controller: PKPaymentAuthorizationController)
-    func paymentAuthorizationController(_ controller: PKPaymentAuthorizationController, didAuthorizePayment payment: PKPayment, handler completion: @escaping (PKPaymentAuthorizationResult) -> Void)
-    func paymentAuthorizationControllerWillAuthorizePayment(_ controller: PKPaymentAuthorizationController)
-}
-extension PKPaymentAuthorizationControllerDelegate {
-    public func paymentAuthorizationController(_ controller: PKPaymentAuthorizationController, didAuthorizePayment payment: PKPayment, handler completion: @escaping (PKPaymentAuthorizationResult) -> Void) {
-        completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
-    }
-    public func paymentAuthorizationControllerWillAuthorizePayment(_ controller: PKPaymentAuthorizationController) {}
-}
-
-open class PKPaymentAuthorizationController: NSObject {
-    open class func canMakePayments() -> Bool { false }
-    open class func canMakePayments(usingNetworks networks: [PKPaymentNetwork]) -> Bool { false }
-    open class func canMakePayments(usingNetworks networks: [PKPaymentNetwork], capabilities: PKMerchantCapability) -> Bool { false }
-    open weak var delegate: (any PKPaymentAuthorizationControllerDelegate)?
-    public init(paymentRequest request: PKPaymentRequest) {}
-    open func present(completion: ((Bool) -> Void)? = nil) { DispatchQueue.main.async { completion?(false) } }
-    open func dismiss(completion: (() -> Void)? = nil) { DispatchQueue.main.async { completion?() } }
 }
 
 public let PKPassKitErrorDomain = "PKPassKitErrorDomain"
@@ -169,23 +156,36 @@ public struct PKPassKitError: Error, CustomNSError, Sendable {
 }
 public enum PKPassType: UInt, Sendable { case barcode, secureElement; case any = 0xFFFF_FFFF_FFFF_FFFF }
 
-/// A pass can't be read yet, so making one from data fails.
-open class PKPass: NSObject {
-    public override init() {}
-    public init(data: Data) throws { throw PKPassKitError(code: .invalidDataError) }
-    open var passType: PKPassType { .barcode }
-    open var serialNumber: String { "" }
-    open var passTypeIdentifier: String { "" }
-    open var organizationName: String { "" }
-    open var localizedName: String { "" }
-    open var localizedDescription: String { "" }
-    open var passURL: URL? { nil }
+// MARK: What an app answers when something was chosen in the sheet
+open class PKPaymentRequestUpdate: NSObject {
+    open var status = PKPaymentAuthorizationStatus.success
+    open var paymentSummaryItems: [PKPaymentSummaryItem] = []
+    open var shippingMethods: [PKShippingMethod] = []
+    open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest?
+    open var multiTokenContexts: [PKPaymentTokenContext]?
+    open var recurringPaymentRequest: PKRecurringPaymentRequest?
+    open var deferredPaymentRequest: PKDeferredPaymentRequest?
+    var _errors: [any Error] = []
+    public init(paymentSummaryItems: [PKPaymentSummaryItem]) { self.paymentSummaryItems = paymentSummaryItems }
 }
-open class PKPassLibrary: NSObject {
-    open class func isPassLibraryAvailable() -> Bool { false }
-    open func passes() -> [PKPass] { [] }
-    open func passes(of type: PKPassType) -> [PKPass] { [] }
-    open func containsPass(_ pass: PKPass) -> Bool { false }
-    open func pass(withPassTypeIdentifier identifier: String, serialNumber: String) -> PKPass? { nil }
-    open func removePass(_ pass: PKPass) {}
+open class PKPaymentRequestPaymentMethodUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]! { get { _errors } set { _errors = newValue ?? [] } }
+    public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems); _errors = errors ?? [] }
+}
+open class PKPaymentRequestShippingMethodUpdate: PKPaymentRequestUpdate {}
+open class PKPaymentRequestShippingContactUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]! { get { _errors } set { _errors = newValue ?? [] } }
+    public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) { super.init(paymentSummaryItems: paymentSummaryItems); _errors = errors ?? []; self.shippingMethods = shippingMethods }
+}
+open class PKPaymentRequestCouponCodeUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]! { get { _errors } set { _errors = newValue ?? [] } }
+    public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) { super.init(paymentSummaryItems: paymentSummaryItems); _errors = errors ?? []; self.shippingMethods = shippingMethods }
+}
+open class PKPaymentMerchantSession: NSObject { let _values: [AnyHashable: Any]; public init(dictionary: [AnyHashable: Any]) { _values = dictionary } }
+open class PKPaymentRequestMerchantSessionUpdate: NSObject {
+    open var status: PKPaymentAuthorizationStatus, session: PKPaymentMerchantSession?
+    public init(status: PKPaymentAuthorizationStatus, merchantSession: PKPaymentMerchantSession?) { self.status = status; session = merchantSession }
 }

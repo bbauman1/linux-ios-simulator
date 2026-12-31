@@ -113,6 +113,39 @@ extension CGPath {
   public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { CGPathCreateCopyByIntersectingPath(self, other, rule == .evenOdd) ?? self }
   public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { CGPathCreateCopyBySubtractingPath(self, other, rule == .evenOdd) ?? self }
   public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { CGPathCreateCopyBySymmetricDifferenceOfPath(self, other, rule == .evenOdd) ?? self }
+  public func normalized(using rule: CGPathFillRule = .winding) -> CGPath { union(CGMutablePath(), using: rule) }
+  /// Lines in place of the curves, never further from them than the threshold.
+  public func flattened(threshold: CGFloat) -> CGPath {
+      let flat = CGMutablePath(), near = max(threshold, 1e-4)
+      var from = CGPoint.zero, start = CGPoint.zero
+      func curve(_ points: [CGPoint]) {
+          // How far a curve is from its chord goes with the second differences of its points, and falls with the square of the steps.
+          let bends = (0..<points.count - 2).map { (i: Int) -> CGFloat in
+              let a = points[i], b = points[i + 1], c = points[i + 2]
+              let x: CGFloat = a.x - 2 * b.x + c.x, y: CGFloat = a.y - 2 * b.y + c.y
+              return (x * x + y * y).squareRoot()
+          }
+          let degree = CGFloat(points.count - 1), most: CGFloat = bends.max() ?? 0
+          let wanted: CGFloat = (degree * (degree - 1) / 8 * most / near).squareRoot().rounded(.up)
+          let steps = max(1, Int(min(4096, wanted)))
+          for step in 1...steps {
+              let t = CGFloat(step) / CGFloat(steps); var p = points
+              while p.count > 1 { p = zip(p, p.dropFirst()).map { (a: CGPoint, b: CGPoint) -> CGPoint in CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) } }
+              flat.addLine(to: p[0])
+          }
+      }
+      applyWithBlock { e in
+          let p = e.pointee.points
+          switch e.pointee.type {
+          case .moveToPoint: flat.move(to: p[0]); (from, start) = (p[0], p[0])
+          case .addLineToPoint: flat.addLine(to: p[0]); from = p[0]
+          case .addQuadCurveToPoint: curve([from, p[0], p[1]]); from = p[1]
+          case .addCurveToPoint: curve([from, p[0], p[1], p[2]]); from = p[2]
+          default: flat.closeSubpath(); from = start
+          }
+      }
+      return flat
+  }
   public func contains(_ point: CGPoint, using rule: CGPathFillRule = .winding, transform: CGAffineTransform = .identity) -> Bool {
     with(transform) { CGPathContainsPoint(self, $0, point, rule == .evenOdd) }
   }

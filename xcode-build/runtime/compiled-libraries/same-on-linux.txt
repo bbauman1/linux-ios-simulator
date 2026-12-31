@@ -6,7 +6,7 @@ closedir dirfd div dlclose dlerror dprintf dup dup2 execv execve execvp exit _ex
 feof ferror fflush ffs fgetc fgets fileno flock fopen fork fprintf fputc fputs fread free freopen fseek fseeko fsync ftell ftello
 ftruncate fwrite getc getchar getcwd getegid getentropy getenv geteuid getgid gethostname getline getpgid getpid getppid getsid
 gettimeofday getuid gmtime gmtime_r isatty labs lchown link llabs localtime localtime_r lseek malloc memccpy memchr memcmp memcpy
-memmem memmove memset mkdir mkdtemp mkfifo mkstemp mktime mlock mprotect munlock munmap nanosleep opendir pause perror pipe poll
+memmem memmove memset mkdir mkdtemp mkfifo mkstemp mktime mlock mprotect munlock munmap nanosleep opendir pause pipe poll
 posix_memalign pread printf putc putchar puts pwrite qsort rand rand_r random read readlink readv realloc realpath remove rename
 rewind rewinddir rmdir sched_yield setenv setgid setpgid setsid setuid setvbuf sleep snprintf sprintf srand srandom sscanf
 strcasecmp strcasestr strcat strchr strcmp strcoll strcpy strcspn strdup strftime strlcat strlcpy strlen strncasecmp strncat

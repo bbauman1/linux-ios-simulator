@@ -52,7 +52,7 @@ public func _simError<T: NSError>(domain: String, code: Int, userInfo: [String: 
   guard let it = error as? T else { fatalError("\(T.self) can't be made from a domain and a code here") }
   return it
 }
-/// Apple's takes optional pointers.
+/// Apple's takes optional pointers, as those in OptionalPointers.swift.
 @_disfavoredOverload @discardableResult
 public func memcpy(_ to: UnsafeMutableRawPointer!, _ from: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! {
   UnsafeMutableRawBufferPointer(start: to, count: count).copyMemory(from: UnsafeRawBufferPointer(start: from, count: count)); return to

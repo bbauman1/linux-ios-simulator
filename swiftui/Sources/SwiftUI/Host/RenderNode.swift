@@ -442,6 +442,8 @@ struct DrawingStep {
     /// Elements with these roles become plain texts.
     var removedRoles: Set<String> = []
     public var isDisabled = false
+    /// Behind something that has to be closed first.
+    var isCovered = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
@@ -467,6 +469,8 @@ struct DrawingStep {
     /// x, y, width and height in window coordinates.
     public var frame: [Double]
     public var enabled: Bool?
+    /// True for elements behind something that has to be closed first. What is inside them doesn't repeat it. Trees for UI tests and for comparing with Apple's leave it out.
+    public var covered: Bool?
     public var children: [AccessibilityElement] = []
     public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
@@ -623,6 +627,12 @@ extension RenderNode {
                 if result[i].role == "stepper", AccessibilityElement.isTested { name(&result[i]) } else if result[i].role == "stepper" { for j in result[i].children.indices { name(&result[i].children[j]) } }
             }
         }
+        // Colors, shapes and pictures made in code are no elements by themselves, but a name makes them one.
+        if result.isEmpty, properties.element == .inherit, properties.identifier != nil || properties.value != nil || !(properties.label ?? "").isEmpty, let role = nameableRole {
+            let area = contentFrame.offsetBy(dx: origin.x, dy: origin.y)
+            result = [element(role)]
+            result[0].frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
+        }
         for index in result.indices {
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
@@ -633,6 +643,7 @@ extension RenderNode {
                 if result[index].role == "stepper", !AccessibilityElement.isTested { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
             }
             if properties.isDisabled { result[index].enabled = false }
+            if properties.isCovered { result[index].covered = true }
             if AccessibilityElement.isTested, let more = properties.details {
                 var all = result[index].details ?? .init()
                 (all.type, all.placeholder, all.selected, all.focused) = (more.type ?? all.type, more.placeholder ?? all.placeholder, more.selected ?? all.selected, more.focused ?? all.focused)
@@ -653,6 +664,18 @@ extension RenderNode {
         return result
     }
 
+    /// What something drawn without an element of its own becomes when the app names it. `nil` for nothing and for hidden views.
+    private var nameableRole: String? {
+        if accessibility?.isHidden == true { return nil }
+        switch content {
+        case .image(.pixels, _): return "image"
+        case .image, .text: return nil  // decorative
+        case .shape, .glass: return "genericElement"
+        case .group:
+            let roles = children.compactMap(\.nameableRole)
+            return roles.count == 1 ? roles[0] : roles.isEmpty ? nil : "genericElement"
+        }
+    }
     /// The middle of the first thing inside that takes taps.
     @MainActor private func firstControl(_ origin: CGPoint) -> CGPoint? {
         let position = origin + frame.origin

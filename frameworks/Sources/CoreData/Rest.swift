@@ -25,7 +25,8 @@ extension NSManagedObjectContext {
   public func shouldHandleInaccessibleFault(_ a: NSManagedObject, for b: NSManagedObjectID, triggeredByProperty: NSPropertyDescription? = nil) -> Bool { _idle(); return false }
   public func detectConflicts(for a: NSManagedObject) { _idle() }
   public func observeValue(forKeyPath: String? = nil, of: Any? = nil, change: [String : Any]? = nil, context: UnsafeMutableRawPointer? = nil) { _idle() }
-  public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { throw _unavailable() }
+  /// Contexts always see the newest saved state here, as unpinned ones do.
+  public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { _idle() }
 #if !SIM_OBJC_RUNTIME // NSObject has it
   public static func new() -> Self { _missing("new") }
 #endif
@@ -124,7 +125,7 @@ extension NSPersistentStoreCoordinator {
 }
 open class NSCoreDataCoreSpotlightDelegate: NSObject, @unchecked Sendable {
   open var isIndexingEnabled: Bool = false
-  public static var indexDidUpdateNotification: Notification.Name { Notification.Name("indexDidUpdateNotification") }
+  public static var indexDidUpdateNotification: Notification.Name { Notification.Name("NSCoreDataCoreSpotlightDelegateIndexDidUpdateNotification") }
   public convenience init(forStoreWith: NSPersistentStoreDescription, coordinator: NSPersistentStoreCoordinator) { self.init() }
   public convenience init(forStoreWith: NSPersistentStoreDescription, model: NSManagedObjectModel) { self.init() }
   public convenience init(forStoreWithDescription: NSPersistentStoreDescription, coordinator: NSPersistentStoreCoordinator) { self.init() }
@@ -176,12 +177,12 @@ extension NSPersistentStore {
 extension NSPersistentStoreDescription {
   public convenience init(URL: URL) { self.init() }
 }
-open class NSPersistentStoreAsynchronousResult: NSObject, @unchecked Sendable {
+open class NSPersistentStoreAsynchronousResult: NSPersistentStoreResult, @unchecked Sendable {
   open var operationError: (any Error)? = nil
   open var progress: Progress? = nil
   open func cancel() { _idle() }
 }
-open class NSSaveChangesRequest: NSObject, @unchecked Sendable {
+open class NSSaveChangesRequest: NSPersistentStoreRequest, @unchecked Sendable {
   open var insertedObjects: Set<NSManagedObject>? = nil
   open var updatedObjects: Set<NSManagedObject>? = nil
   open var deletedObjects: Set<NSManagedObject>? = nil
@@ -189,8 +190,7 @@ open class NSSaveChangesRequest: NSObject, @unchecked Sendable {
   public convenience init(inserted: Set<NSManagedObject>? = nil, updated: Set<NSManagedObject>? = nil, deleted: Set<NSManagedObject>? = nil, locked: Set<NSManagedObject>? = nil) { self.init() }
   public convenience init(insertedObjects: Set<NSManagedObject>? = nil, updatedObjects: Set<NSManagedObject>? = nil, deletedObjects: Set<NSManagedObject>? = nil, lockedObjects: Set<NSManagedObject>? = nil) { self.init(); self.insertedObjects = insertedObjects; self.updatedObjects = updatedObjects; self.deletedObjects = deletedObjects; self.lockedObjects = lockedObjects }
 }
-open class NSAtomicStore: NSObject, @unchecked Sendable {
-  public convenience init(persistentStoreCoordinator: NSPersistentStoreCoordinator? = nil, configurationName: String? = nil, at: URL, options: [AnyHashable : Any]? = nil) { self.init() }
+open class NSAtomicStore: NSPersistentStore, @unchecked Sendable {
   open func load() throws { throw _unavailable() }
   open func addCacheNodes(_ a: Set<NSAtomicStoreCacheNode>) { _idle() }
   open func newCacheNode(for a: NSManagedObject) -> NSAtomicStoreCacheNode { _idle(); return NSAtomicStoreCacheNode() }
@@ -207,7 +207,7 @@ open class NSAtomicStoreCacheNode: NSObject, @unchecked Sendable {
   open /*override*/ func value(forKey: String) -> Any? { _idle(); return nil }
   open /*override*/ func setValue(_ a: Any?, forKey: String) { _idle() }
 }
-open class NSIncrementalStore: NSObject, @unchecked Sendable {
+open class NSIncrementalStore: NSPersistentStore, @unchecked Sendable {
   open func execute(_ a: NSPersistentStoreRequest, with: NSManagedObjectContext? = nil) throws -> Any { throw _unavailable() }
   open func newValue(forRelationship: NSRelationshipDescription, forObjectWith: NSManagedObjectID, with: NSManagedObjectContext? = nil) throws -> Any { throw _unavailable() }
   open func obtainPermanentIDs(for a: [NSManagedObject]) throws -> [NSManagedObjectID] { throw _unavailable() }
@@ -215,14 +215,13 @@ open class NSIncrementalStore: NSObject, @unchecked Sendable {
   open func managedObjectContextDidRegisterObjects(with: [NSManagedObjectID]) { _idle() }
   open func managedObjectContextDidUnregisterObjects(with: [NSManagedObjectID]) { _idle() }
   public static func identifierForNewStore(at: URL) -> Any { _idle(); return () }
-  open func loadMetadata() throws { throw _unavailable() }
 }
 open class NSIncrementalStoreNode: NSObject, @unchecked Sendable {
   open var version: UInt64 = 0
   open func update(withValues: [String : Any], version: UInt64) { _idle() }
   open func value(for a: NSPropertyDescription) -> Any? { _idle(); return nil }
 }
-open class NSCompositeAttributeDescription: NSObject, @unchecked Sendable {
+open class NSCompositeAttributeDescription: NSAttributeDescription, @unchecked Sendable {
   open var elements: [NSAttributeDescription] = []
 }
 open class NSFetchRequestExpression: NSObject, @unchecked Sendable {
@@ -242,18 +241,18 @@ public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSe
   public static let dryRun = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 2)
   public static let printSchema = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 4)
 }
-open class NSPersistentCloudKitContainerEventRequest: NSObject, @unchecked Sendable {
+open class NSPersistentCloudKitContainerEventRequest: NSPersistentStoreRequest, @unchecked Sendable {
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
   public static func fetchEvents(after: Date) -> Self { _missing("fetchEvents") }
   public static func fetchEvents(after: NSPersistentCloudKitContainer.Event? = nil) -> Self { _missing("fetchEvents") }
 }
-open class NSPersistentCloudKitContainerEventResult: NSObject, @unchecked Sendable {
+open class NSPersistentCloudKitContainerEventResult: NSPersistentStoreResult, @unchecked Sendable {
   open var result: Any? = nil
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
 }
 extension NSPersistentCloudKitContainerEventResult { public enum ResultType: Int, Sendable {
-  case events
-  case countEvents
+  case events = 0
+  case countEvents = 1
 } }
 extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @unchecked Sendable {
   private var _event: NSPersistentCloudKitContainer.Event?; public var event: NSPersistentCloudKitContainer.Event { get { _event ?? NSPersistentCloudKitContainer.Event() } set { _event = newValue } }
@@ -261,7 +260,7 @@ extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @un
 } }
 open class NSPersistentHistoryToken: NSObject, @unchecked Sendable {
 }
-open class NSPersistentHistoryChangeRequest: NSObject, @unchecked Sendable {
+open class NSPersistentHistoryChangeRequest: NSPersistentStoreRequest, @unchecked Sendable {
   open var resultType: NSPersistentHistoryResultType = .statusOnly
   open var token: NSPersistentHistoryToken? = nil
   public static func fetchHistory(after: Date) -> Self { _missing("fetchHistory") }
@@ -271,7 +270,7 @@ open class NSPersistentHistoryChangeRequest: NSObject, @unchecked Sendable {
   public static func deleteHistory(before: NSPersistentHistoryToken? = nil) -> Self { _missing("deleteHistory") }
   public static func deleteHistory(before: NSPersistentHistoryTransaction? = nil) -> Self { _missing("deleteHistory") }
 }
-open class NSPersistentHistoryResult: NSObject, @unchecked Sendable {
+open class NSPersistentHistoryResult: NSPersistentStoreResult, @unchecked Sendable {
   open var result: Any? = nil
   open var resultType: NSPersistentHistoryResultType = .statusOnly
 }

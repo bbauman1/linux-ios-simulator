@@ -2,7 +2,7 @@ import CoreAudioTypes
 import CoreFoundation
 import Foundation
 
-// Sound files: WAVE, AIFF, AIFF-C and Core Audio Format are read and written. MP3 and ADTS files give their packets, which nothing here decodes.
+// Sound files: WAVE, AIFF, AIFF-C and Core Audio Format are read and written. MP3 and ADTS files give their packets, which a converter decodes.
 
 public typealias AudioFileID = OpaquePointer
 public enum AudioFilePermissions: Int8, Sendable { case readPermission = 1, writePermission, readWritePermission }
@@ -148,8 +148,8 @@ final class SoundFile {
     let file = SoundFile(type: type, about: about, sound: Data(all[start..<at])); file.offset = start; file.packets = packets; return file
   }
   /// The first frame of many MP3 files only tells how long the file is.
-  private static func skips(_ all: Data, _ at: Int, _ size: Int) -> Bool { let head = all[at..<at + min(size, 60)]; return head.range(of: Data("Xing".utf8)) != nil || head.range(of: Data("Info".utf8)) != nil || head.range(of: Data("VBRI".utf8)) != nil }
-  private static func frame(_ all: Data, _ at: Int) -> (Int, AudioStreamBasicDescription, AudioFileTypeID)? {
+  static func skips(_ all: Data, _ at: Int, _ size: Int) -> Bool { let head = all[at..<at + min(size, 60)]; return head.range(of: Data("Xing".utf8)) != nil || head.range(of: Data("Info".utf8)) != nil || head.range(of: Data("VBRI".utf8)) != nil }
+  static func frame(_ all: Data, _ at: Int) -> (Int, AudioStreamBasicDescription, AudioFileTypeID)? {
     guard all[at] == 0xFF, all[at + 1] & 0xE0 == 0xE0 else { return nil }
     let second = Int(all[at + 1]), third = Int(all[at + 2]), fourth = Int(all[at + 3])
     var about = AudioStreamBasicDescription()

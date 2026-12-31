@@ -504,7 +504,8 @@ import Foundation
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
                 node.children.append(dim)
-            case .blend(let blend): Self.blend(&node, from: blend.identity, to: blend.active, away)
+            case .blend(let blend):
+                if let now = blend.onTheWay?.node(at: away) { Self.follow(&node, from: blend.identity, to: now) } else { Self.blend(&node, from: blend.identity, to: blend.active, away) }
             case .custom: break
             }
         }
@@ -524,6 +525,28 @@ extension Animator {
         }
         guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }
         for i in node.children.indices { blend(&node.children[i], from: identity.children[i], to: active.children[i], part) }
+        guard var mask = node.mask, let from = identity.mask, let to = active.mask, mask.count == from.count, mask.count == to.count else { return }
+        for i in mask.indices { blend(&mask[i], from: from[i], to: to[i], part) }
+        node.mask = mask
+    }
+    /// Adds what makes `now` different from `identity`. Where they are built in different ways, that of `now` takes the place.
+    static func follow(_ node: inout RenderNode, from identity: RenderNode, to now: RenderNode) {
+        func bare(_ node: RenderNode) -> RenderNode { var node = node; (node.children, node.mask) = ([], nil); return node }
+        let (children, mask) = (node.children, node.mask)
+        if NodeNumbers.read(identity).1 == NodeNumbers.read(now).1 {
+            node = bare(node)
+            blend(&node, from: bare(identity), to: bare(now), 1)
+            // A shape without numbers of its own still has another outline each time.
+            if case .shape = now.content, let morph = now.morph, morph.numbers.isEmpty { node.content = now.content }
+        } else { node = now }
+        func followAll(_ nodes: [RenderNode], _ from: [RenderNode], _ to: [RenderNode]) -> [RenderNode] {
+            guard nodes.count == from.count, nodes.count == to.count else { return from.isEmpty && to.isEmpty ? nodes : to }
+            var nodes = nodes
+            for i in nodes.indices { follow(&nodes[i], from: from[i], to: to[i]) }
+            return nodes
+        }
+        node.children = followAll(children, identity.children, now.children)
+        node.mask = now.mask.map { followAll(mask ?? [], identity.mask ?? [], $0) }
     }
 }
 
@@ -573,9 +596,14 @@ extension Animator {
     private mutating func code(_ value: inout CGFloat) { var v = Double(value); code(&v); value = CGFloat(v) }
     private mutating func code(_ value: inout Float) { var v = Double(value); code(&v); value = Float(v) }
     private mutating func code(_ value: inout CGPoint) { code(&value.x); code(&value.y) }
+    /// Colors blend in Oklab with the opacity multiplied in, as measured on iOS 18.0 and 27.2, so one that fades in from clear keeps its own.
     private mutating func code(_ value: inout Color.Resolved) {
-        code(&value.red); code(&value.green); code(&value.blue); code(&value.opacity)
-        if !isReading { value.opacity = min(max(value.opacity, 0), 1) }
+        var parts = isReading ? ColorVector(value, .perceptual).v : .zero
+        code(&parts.x); code(&parts.y); code(&parts.z); code(&parts.w)
+        if !isReading {
+            let mixed = ColorVector(parts).resolved(.perceptual, isClamped: false)
+            (value.red, value.green, value.blue, value.opacity) = (mixed.red, mixed.green, mixed.blue, mixed.opacity)
+        }
     }
     private static func light(_ v: Float) -> Double { let v = Double(v), s = abs(v); return (v < 0 ? -1 : 1) * (s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)) }
     private static func stored(_ v: Double) -> Float { let s = abs(v); return Float((v < 0 ? -1 : 1) * (s <= 0.0031308 ? s * 12.92 : 1.055 * pow(s, 1 / 2.4) - 0.055)) }
@@ -651,12 +679,10 @@ extension Animator {
             node.content = .image(source, drawing)
         case .glass(var glass):
             mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.shapes.count)
-            // No tint is a clear one. The parts count by opacity, so that a tint fades in with its own colour.
+            // No tint is a clear one.
             var tint = glass.tint ?? .init(red: 0, green: 0, blue: 0, opacity: 0)
-            (tint.red, tint.green, tint.blue) = (tint.red * tint.opacity, tint.green * tint.opacity, tint.blue * tint.opacity)
             code(&tint)
-            let part = tint.opacity
-            glass.tint = part > 0.001 ? .init(red: tint.red / part, green: tint.green / part, blue: tint.blue / part, opacity: min(part, 1)) : nil
+            glass.tint = tint.opacity > 0.001 ? tint : nil
             code(&glass.spacing); code(&glass.opacity)
             for i in glass.shapes.indices {
                 var rect = glass.shapes[i].rect, w = rect.width, h = rect.height

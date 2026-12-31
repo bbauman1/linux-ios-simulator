@@ -44,6 +44,41 @@ import Testing
         let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
         #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
     }
+    /// The view around it reads nothing, so only the drawing code depends on the state.
+    @Test func drawsAgainWhenWhatItReadsChanges() {
+        struct Dots: View {
+            @State private var count = 0
+            let bodies: Log
+            var body: some View {
+                bodies.count += 1
+                return VStack {
+                    Canvas { c, _ in for i in 0..<count { c.fill(Path(CGRect(x: i * 10, y: 0, width: 5, height: 5)), with: .color(.red)) } }
+                    Button("More") { count += 2 }
+                }
+            }
+        }
+        final class Log { var count = 0 }
+        func shapes(_ node: RenderNode) -> Int { (node.isDrawing ? node.children.count : 0) + node.children.map(shapes).reduce(0, +) }
+        let log = Log(), h = phone(Dots(bodies: log))
+        #expect(shapes(h.render()) == 0)
+        if let more = h.element(label: "More") { h.tap(more); h.tap(more) }
+        #expect(shapes(h.render()) == 4 && log.count == 1)
+    }
+    @Test func emptyCanvasTakesTouches() {
+        var touches = 0
+        let h = phone(Canvas { _, _ in }.gesture(DragGesture(minimumDistance: 0).onChanged { _ in touches += 1 }))
+        h.touchBegan(at: CGPoint(x: 200, y: 400), time: 1); h.touchEnded(at: CGPoint(x: 200, y: 400), time: 1.1)
+        #expect(touches == 1)
+    }
+    @Test func drawingCodeMayChangeWhatItReads() {
+        struct Counter: View {
+            @State private var frames = 0
+            var body: some View { Canvas { c, _ in frames += 1; c.fill(Path(CGRect(x: 0, y: 0, width: frames, height: 5)), with: .color(.red)) } }
+        }
+        let h = phone(Counter())
+        _ = h.render()
+        #expect(h.unsettledUpdates == 0)
+    }
     @Test func shadingOfTextCountsInTheCanvas() {
         let node = drawn(Canvas { c, _ in
             c.translateBy(x: 5, y: 0)

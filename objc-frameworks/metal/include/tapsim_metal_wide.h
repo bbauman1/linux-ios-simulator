@@ -739,9 +739,20 @@ template <access A> struct texture2d_array<F, A> {
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };
+// Eight places in a layer. False where some lie on its edge: outside it is clear.
+__attribute__((noinline)) static bool layer8(const SwiftUI::Layer &l, f8 x, f8 y, F4 *out) {
+  const TMTexture *t = l.tex.t;
+  x = x * l.scale + l.origin.x, y = y * l.scale + l.origin.y;
+  if (t && t->levels && !any_of((i8)(x > -0.5f) & (i8)(y > -0.5f) & (i8)(x < t->width[0] + 0.5f) & (i8)(y < t->height[0] + 0.5f)) && !any_of((i8)(x != x) | (i8)(y != y))) { *out = F4(0.f); return true; }
+  return sample8(t, TMSampler{.s = 4, .t = 4, .mag = 1, .min = 1, .pixels = 1}, x, y, out, 0, true);
+}
 struct Layer {
   SwiftUI::Layer l;
-  TM_IN F4 sample(const V<F, 2> &p) const { return each_pixel([&](int i) { return l.sample(float2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN F4 sample(const V<F, 2> &p) const {
+    F4 o;
+    if (__builtin_expect(layer8(l, p.x.v, p.y.v, &o), 1)) return o;
+    return each_pixel([&](int i) { return l.sample(float2{p.x.v[i], p.y.v[i]}); });
+  }
 };
 // Numbers in memory, given to the shader
 template <class T> struct Array {

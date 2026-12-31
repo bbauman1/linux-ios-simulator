@@ -467,6 +467,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (self.alert) {
     BOOL bottom = ((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet && !Glass();
     _card.frame = b;
+    _shown.view.bounds = _card.bounds; _shown.view.center = CGPointMake(b.size.width / 2, b.size.height / 2);  // the window can get another size
     _card.alpha = open || bottom ? 1 : 0;
     _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height / 2) : CGAffineTransformMakeScale(1.15, 1.15);
   } else if (self.popover) {

@@ -53,7 +53,7 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setCategory(_ c: Category, mode m: Mode, options: CategoryOptions = []) throws { category = c; mode = m; categoryOptions = options; _watchers.tell() }
   open func setCategory(_ c: Category, mode m: Mode, policy: RouteSharingPolicy, options: CategoryOptions = []) throws { try setCategory(c, mode: m, options: options); routeSharingPolicy = policy }
   open func setMode(_ m: Mode) throws { mode = m; _watchers.tell() }
-  open func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}
+  open func setActive(_ on: Bool, options: SetActiveOptions = []) throws { if on, SoundEvents.onCall { throw SoundEvents.busy } }
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
   @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
   open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
@@ -62,12 +62,19 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }
   open var recordPermission: RecordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
-  open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
+  @preconcurrency open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
   open private(set) var sampleRate = 48000.0
   open var preferredSampleRate = 0.0, preferredIOBufferDuration = 0.0
   open func setPreferredSampleRate(_ r: Double) throws { preferredSampleRate = r; _watchers.tell() }
   open func setPreferredIOBufferDuration(_ d: TimeInterval) throws { preferredIOBufferDuration = d; _watchers.tell() }
   open func setPreferredInput(_ p: AVAudioSessionPortDescription?) throws {}
+  /// The microphone has no parts to choose from, as on Apple's simulator.
+  open var inputDataSources: [AVAudioSessionDataSourceDescription]? { nil }
+  open var inputDataSource: AVAudioSessionDataSourceDescription? { nil }
+  open var outputDataSources: [AVAudioSessionDataSourceDescription]? { nil }
+  open var outputDataSource: AVAudioSessionDataSourceDescription? { nil }
+  open func setInputDataSource(_ dataSource: AVAudioSessionDataSourceDescription?) throws { if dataSource != nil { throw NSError(domain: NSOSStatusErrorDomain, code: -50) } }
+  open func setOutputDataSource(_ dataSource: AVAudioSessionDataSourceDescription?) throws { if dataSource != nil { throw NSError(domain: NSOSStatusErrorDomain, code: -50) } }
   open func setPreferredInputNumberOfChannels(_ n: Int) throws {}
   open func setPreferredOutputNumberOfChannels(_ n: Int) throws {}
   open func setAllowHapticsAndSystemSoundsDuringRecording(_ on: Bool) throws {}
@@ -85,8 +92,36 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open var preferredInput: AVAudioSessionPortDescription? { nil }
   open var currentRoute: AVAudioSessionRouteDescription { AVAudioSessionRouteDescription(listens ? [Self.microphone] : []) }
 }
-open class AVAudioSessionPortDescription: NSObject, @unchecked Sendable { public let portType: AVAudioSession.Port, portName: String, uid: String; init(_ t: AVAudioSession.Port, _ n: String) { portType = t; portName = n; uid = n } }
-open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs }; open override func isEqual(_ o: Any?) -> Bool { (o as? AVAudioSessionRouteDescription)?.inputs == inputs } }
+open class AVAudioSessionPortDescription: NSObject, @unchecked Sendable { public let portType: AVAudioSession.Port, portName: String, uid: String; init(_ t: AVAudioSession.Port, _ n: String) { portType = t; portName = n; uid = n }
+  open var channels: [AVAudioSessionChannelDescription]? { (0..<(portType == .builtInSpeaker ? 2 : 1)).map { .init(portName, uid, $0) } }
+  open var hasHardwareVoiceCallProcessing: Bool { false }
+  open var isSpatialAudioEnabled: Bool { false }
+  open var dataSources: [AVAudioSessionDataSourceDescription]? { nil }
+  open var selectedDataSource: AVAudioSessionDataSourceDescription? { nil }
+  open var preferredDataSource: AVAudioSessionDataSourceDescription? { nil }
+  open func setPreferredDataSource(_ dataSource: AVAudioSessionDataSourceDescription?) throws { if dataSource != nil { throw NSError(domain: NSOSStatusErrorDomain, code: -50) } }
+}
+open class AVAudioSessionChannelDescription: NSObject, @unchecked Sendable {
+  public let channelName: String, owningPortUID: String, channelNumber: Int, channelLabel: AudioChannelLabel
+  init(_ port: String, _ uid: String, _ number: Int) { channelName = "\(port) \(number + 1)"; owningPortUID = uid; channelNumber = number + 1; channelLabel = AudioChannelLabel(number + 1) }
+}
+/// One of a port's parts, such as the microphone at the bottom. No port here has any.
+open class AVAudioSessionDataSourceDescription: NSObject, @unchecked Sendable {
+  public let dataSourceID: NSNumber, dataSourceName: String
+  init(_ id: Int, _ name: String) { dataSourceID = NSNumber(value: id); dataSourceName = name }
+  open var location: AVAudioSession.Location? { nil }
+  open var orientation: AVAudioSession.Orientation? { nil }
+  open var supportedPolarPatterns: [AVAudioSession.PolarPattern]? { nil }
+  open var selectedPolarPattern: AVAudioSession.PolarPattern? { nil }
+  open var preferredPolarPattern: AVAudioSession.PolarPattern? { nil }
+  open func setPreferredPolarPattern(_ pattern: AVAudioSession.PolarPattern?) throws { if pattern != nil { throw NSError(domain: NSOSStatusErrorDomain, code: -50) } }
+}
+extension AVAudioSession {
+  public struct Location: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let upper = Self(rawValue: "Upper"), lower = Self(rawValue: "Lower") }
+  public struct Orientation: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let top = Self(rawValue: "Top"), bottom = Self(rawValue: "Bottom"), front = Self(rawValue: "Front"), back = Self(rawValue: "Back"), left = Self(rawValue: "Left"), right = Self(rawValue: "Right") }
+  public struct PolarPattern: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let omnidirectional = Self(rawValue: "Omnidirectional"), cardioid = Self(rawValue: "Cardioid"), subcardioid = Self(rawValue: "Subcardioid"), stereo = Self(rawValue: "Stereo") }
+}
+open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [SoundEvents.hasHeadphones ? AVAudioSessionPortDescription(.headphones, "Headphones") : AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs }; open override func isEqual(_ o: Any?) -> Bool { (o as? AVAudioSessionRouteDescription).map { $0.inputs == inputs && $0.outputs[0].portType == outputs[0].portType } ?? false } }
 public let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey", AVAudioSessionInterruptionOptionKey = "AVAudioSessionInterruptionOptionKey", AVAudioSessionInterruptionReasonKey = "AVAudioSessionInterruptionReasonKey", AVAudioSessionRouteChangeReasonKey = "AVAudioSessionRouteChangeReasonKey", AVAudioSessionRouteChangePreviousRouteKey = "AVAudioSessionRouteChangePreviousRouteKey", AVAudioSessionSilenceSecondaryAudioHintTypeKey = "AVAudioSessionSilenceSecondaryAudioHintTypeKey"
 open class AVAudioApplication: NSObject, @unchecked Sendable {
   public enum recordPermission: Int, Sendable { case undetermined = 1970168948, denied = 1684369017, granted = 1735552628 }
@@ -94,10 +129,13 @@ open class AVAudioApplication: NSObject, @unchecked Sendable {
   open class var shared: AVAudioApplication { one }
   open var recordPermission: recordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
   open class func requestRecordPermission() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
-  open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
+  @preconcurrency open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
 }
 
-public let AVFormatIDKey = "AVFormatIDKey", AVChannelLayoutKey = "AVChannelLayoutKey", AVSampleRateKey = "AVSampleRateKey", AVNumberOfChannelsKey = "AVNumberOfChannelsKey", AVEncoderAudioQualityKey = "AVEncoderQualityKey", AVEncoderBitRateKey = "AVEncoderBitRateKey", AVLinearPCMBitDepthKey = "AVLinearPCMBitDepthKey", AVLinearPCMIsFloatKey = "AVLinearPCMIsFloatKey", AVLinearPCMIsBigEndianKey = "AVLinearPCMIsBigEndianKey"
+public let AVChannelLayoutKey = "AVChannelLayoutKey", AVEncoderBitRateStrategyKey = "AVEncoderBitRateStrategyKey", AVEncoderAudioQualityForVBRKey = "AVEncoderQualityForVBRKey", AVEncoderBitDepthHintKey = "AVEncoderBitDepthHintKey", AVEncoderBitRatePerChannelKey = "AVEncoderBitRatePerChannelKey"
+public let AVSampleRateConverterAlgorithmKey = "AVSampleRateConverterAlgorithmKey", AVSampleRateConverterAudioQualityKey = "AVSampleRateConverterQualityKey", AVAudioBitRateStrategy_Constant = "AVAudioBitRateStrategy_Constant", AVAudioBitRateStrategy_LongTermAverage = "AVAudioBitRateStrategy_LongTermAverage"
+public let AVAudioBitRateStrategy_VariableConstrained = "AVAudioBitRateStrategy_VariableConstrained", AVAudioBitRateStrategy_Variable = "AVAudioBitRateStrategy_Variable"
+public let AVFormatIDKey = "AVFormatIDKey", AVSampleRateKey = "AVSampleRateKey", AVNumberOfChannelsKey = "AVNumberOfChannelsKey", AVEncoderAudioQualityKey = "AVEncoderQualityKey", AVEncoderBitRateKey = "AVEncoderBitRateKey", AVLinearPCMBitDepthKey = "AVLinearPCMBitDepthKey", AVLinearPCMIsFloatKey = "AVLinearPCMIsFloatKey", AVLinearPCMIsBigEndianKey = "AVLinearPCMIsBigEndianKey"
 public enum AVAudioQuality: Int, Sendable { case min = 0, low = 0x20, medium = 0x40, high = 0x60, max = 0x7f }
 
 public protocol AVAudioPlayerDelegate: NSObjectProtocol {
@@ -118,7 +156,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   open var rate: Float = 1 { willSet { at = currentTime; since = Date() } didSet { if isPlaying, enableRate { begin() } } }
   /// Where it was at a moment, and how often it starts again after that
   private var at = 0.0, since = Date(), left = 0, run = 0, levels = [Float](repeating: 0, count: 4)
-  private let sound: OpaquePointer, end: End, copy: URL?
+  private let sound: OpaquePointer, end: End, copy: SoundInMemory?
   open private(set) var isPlaying = false
   /// The mixer keeps this instead of the player, which may go at any time.
   private final class End: @unchecked Sendable { weak var player: AVAudioPlayer?; var run = 0 }
@@ -130,15 +168,14 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   }
   public convenience init(data: Data) throws { try self.init(data: data, fileTypeHint: nil) }
   public convenience init(data: Data, fileTypeHint: String?) throws {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("sound-" + UUID().uuidString)
-    try data.write(to: file)
-    do { try self.init(file, url: nil, data: data) } catch { try? FileManager.default.removeItem(at: file); throw error }
+    guard let copy = SoundInMemory.of(data) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    try self.init(copy.url, url: nil, data: data, copy)
   }
-  private init(_ file: URL, url: URL?, data: Data?) throws {
-    guard let info = Media.probe(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
-    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); copy = url == nil ? file : nil
+  private init(_ file: URL, url: URL?, data: Data?, _ copy: SoundInMemory? = nil) throws {
+    guard let info = Media.sound(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); self.copy = copy
     settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
-    format = AVAudioFormat(standardFormatWithSampleRate: track.sampleRate, channels: UInt32(max(track.channels, 1)))!
+    format = AVAudioFormat(plain: track.sampleRate, track.channels)
     sound = simsound_player_open(file.path); end = End()
     super.init(); end.player = self
     simsound_player_on_end(sound, { context in
@@ -146,7 +183,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
       DispatchQueue.main.async { end.player?.finished(run) }
     }, Unmanaged.passUnretained(end).toOpaque())
   }
-  deinit { simsound_player_close(sound); if let copy { try? FileManager.default.removeItem(at: copy) } }
+  deinit { simsound_player_close(sound) }
 
   private var speed: Double { enableRate ? Double(max(rate, 0.01)) : 1 }
   open var currentTime: TimeInterval {
@@ -155,7 +192,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   }
   open var deviceCurrentTime: TimeInterval { ProcessInfo.processInfo.systemUptime }
   @discardableResult open func prepareToPlay() -> Bool { simsound_player_prepare(sound, at); return true }
-  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; if at >= duration { at = 0 }; isPlaying = true; begin(); return true }
+  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; if SoundEvents.onCall { return false }; SoundEvents.join(self); if at >= duration { at = 0 }; isPlaying = true; begin(); return true }
   @discardableResult open func play(atTime t: TimeInterval) -> Bool {
     prepareToPlay(); run += 1; let mine = run
     DispatchQueue.main.asyncAfter(deadline: .now() + max(0, t - deviceCurrentTime)) { [weak self] in if let self, run == mine { play() } }; return true

@@ -225,6 +225,7 @@ import Testing
         #expect(requires("#if !os(watchOS) && canImport(UIKit) // phones\nimport Darwin\n#endif"))
         #expect(!requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
+        #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
     }
 }

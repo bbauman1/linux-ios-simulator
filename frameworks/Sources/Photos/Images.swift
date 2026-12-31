@@ -159,11 +159,11 @@ open class PHAssetResourceManager: NSObject, @unchecked Sendable {
   private static let only = PHAssetResourceManager()
   open class func `default`() -> PHAssetResourceManager { only }
   @discardableResult
-  open func requestData(for resource: PHAssetResource, options: PHAssetResourceRequestOptions?, dataReceivedHandler: @escaping @Sendable (Data) -> Void, completionHandler: @escaping @Sendable ((any Error)?) -> Void) -> PHAssetResourceDataRequestID {
+  @preconcurrency open func requestData(for resource: PHAssetResource, options: PHAssetResourceRequestOptions?, dataReceivedHandler: @escaping @Sendable (Data) -> Void, completionHandler: @escaping @Sendable ((any Error)?) -> Void) -> PHAssetResourceDataRequestID {
     DispatchQueue.global().async { do { dataReceivedHandler(try Data(contentsOf: resource.asset.asset.url)); completionHandler(nil) } catch { completionHandler(error) } }
     return 1
   }
-  open func writeData(for resource: PHAssetResource, toFile fileURL: URL, options: PHAssetResourceRequestOptions?, completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func writeData(for resource: PHAssetResource, toFile fileURL: URL, options: PHAssetResourceRequestOptions?, completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
     DispatchQueue.global().async { do { try FileManager.default.copyItem(at: resource.asset.asset.url, to: fileURL); completionHandler(nil) } catch { completionHandler(error) } }
   }
   open func writeData(for resource: PHAssetResource, toFile fileURL: URL, options: PHAssetResourceRequestOptions?) async throws { try FileManager.default.copyItem(at: resource.asset.asset.url, to: fileURL) }

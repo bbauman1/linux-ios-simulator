@@ -100,5 +100,5 @@ These could be added here:
 
 - `@objc` methods of a generic class whose parent is a generic class of another module, or that stand in an extension inside `#if`. Other generic classes, and classes inside generic types, work. `@objc optional` members of an app's own protocols work with calls such as `delegate?.done?(self)`,
   but `if let done = delegate.done` always finds one, because the default counts.
-- An override in an extension works for methods and properties, not for initializers. Extensions of UIKit's own classes can override too, for every object of that class. What an extension adds with `@objc` can be overridden in the app's classes.
+- An override in an extension works for methods and properties, not for initializers. A class's own `@objc init()` is what `NSClassFromString`, storyboards and `UIApplicationMain` get, also when Swift sees nothing to override; its subclasses need their own. Extensions of UIKit's own classes can override too, for every object of that class. What an extension adds with `@objc` can be overridden in the app's classes.
 - `async` versions of methods with a completion handler.

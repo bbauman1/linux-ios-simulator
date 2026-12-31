@@ -55,6 +55,12 @@ int *apple___error(void) {
 }
 int apple_strerror_r(int error, char *buffer, size_t size) { return to_apple(__xpg_strerror_r(to_linux(error), buffer, size)); }
 char *apple_strerror(int error) { return strerror(to_linux(error)); }
+void apple_perror(const char *text) {
+    int error = *apple___error();
+    errno = to_linux(error);
+    perror(text);
+    errno = 0;
+}
 
 void apple___assert_rtn(const char *function, const char *file, int line, const char *text) {
     fprintf(stderr, "%s:%d: %s: assertion failed: %s\n", file ?: "?", line, function ?: "?", text ?: "?");

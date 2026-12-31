@@ -92,11 +92,12 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim resize_window width=504` | Gives the app a narrower window on an iPad. Without a width it gets the whole screen again |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim tap label=Allow` | Answers iOS's question when the app asks to send notifications |
-| `tapsim sounds` | Lists what the app played lately |
+| `tapsim sounds`, or `tapsim sounds out=take.wav` | Lists what the app played lately, or saves it too |
+| `tapsim audio_event event=call_start` | A phone call stops the app's sound until `call_end`. `headphones_in` and `headphones_out` do what they say |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
-Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
+Apps run on an iPhone and look like iOS 18, or 27 if they need iOS 26 or newer. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
 
 ### Your app's tests
 

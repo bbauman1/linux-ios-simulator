@@ -463,6 +463,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
     addSubview(picture)
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
+  public override convenience init(frame: CGRect) { self.init(annotation: nil, reuseIdentifier: nil); self.frame = frame }
   private func fit() {
     let size = image?.size ?? .zero
     bounds = CGRect(origin: .zero, size: size); picture.frame = bounds

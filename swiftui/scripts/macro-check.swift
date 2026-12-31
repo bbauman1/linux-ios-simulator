@@ -6,7 +6,10 @@ extension EnvironmentValues {
     @Entry public var name: String = "none"
     @Entry var note: String?
     @Entry var action: (Int) -> Int = { $0 + 1 }
+    @Entry var paint = Paint()
+    @Entry var mixed: Paint = Paint()
 }
+@MainActor final class Paint { var name = "red" }
 extension Transaction { @Entry var source = "app" }
 struct Page: View {
     @Environment(\.speed) var speed

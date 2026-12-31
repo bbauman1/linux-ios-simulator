@@ -226,7 +226,7 @@ struct Registry {
                 faces.push_back({tf, lower(name.c_str()), ps.c_str(), name.c_str(), st.weight(),
                                  st.slant() != SkFontStyle::kUpright_Slant, st.width() == SkFontStyle::kNormal_Width});
             }
-            changes++;
+            added++;
         }
         if (added) { collection = nullptr; fallback.clear(); }
         return added;

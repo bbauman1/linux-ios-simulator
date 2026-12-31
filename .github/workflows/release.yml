@@ -45,9 +45,21 @@ jobs:
             .sim/stamps/swift
             .sim/stamps/objc-runtime
           key: base-${{ hashFiles('rendering/scripts/build-skia.sh', 'scripts/fetch-swift.py', 'scripts/setup.sh', 'uikit/scripts/setup-runtime.sh') }}
-      - run: ./tapsim setup
+      # Takes about 15 minutes. A second try carries on with the parts that are ready.
+      - name: Build everything
+        id: setup
         if: steps.new.outputs.yes
-      - run: sudo apt-get install -y -q patchelf zstd
+        run: |
+          set -o pipefail
+          for try in 1 2; do timeout -k 30 40m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
+          exit 1
+      - name: Say what went wrong
+        if: failure() && steps.setup.outcome == 'failure'
+        run: |
+          # Cloud sessions can read this note, but not the log. The parts that wrote last are the ones that were still at it.
+          { tail -n 30 setup.log; for log in $(ls -t .sim/logs/*.log | head -n 3); do echo "== $log"; tail -n 8 "$log"; done; } | cut -c1-250 | tail -c 3500 > end.txt
+          echo "::warning::Setup failed:%0A$(sed 's/%/%25/g' end.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+      - run: scripts/install-packages.sh patchelf zstd
         if: steps.new.outputs.yes
       - run: scripts/package.sh dist "$(date -u +%Y.%m.%d)-$(git rev-parse --short=7 HEAD)"
         if: steps.new.outputs.yes
@@ -61,6 +73,7 @@ jobs:
           docker run -d --name clean -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst -e OUTSIDE_APPS=/tmp/apps ubuntu:24.04 sleep infinity
           clean() { docker exec clean bash -ec "export PATH=/node/bin:\$PATH; $1"; }
           clean 'bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh --build'
+          clean '/repo/scripts/try-update.sh'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
       # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.

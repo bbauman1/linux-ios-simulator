@@ -7,9 +7,10 @@ Swift's own importer supplies every name, so they follow the rules that Apple's 
 Swift one that calls the Objective-C method, and for methods that an app can implement, a C function that Objective-C can call.
 Writes Generated0.swift and so on, Exports.m and skipped.txt (declarations that have no Swift counterpart yet).
 """
-import json, pathlib, re, subprocess, sys
+import copy, json, pathlib, re, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sourcekit import module_info
+from optional_methods import optional_methods
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
@@ -309,6 +310,12 @@ class Param:
         # Methods lend a closure that Apple doesn't mark as escaping. Elsewhere it does escape, into a block, but `self` stays optional in it.
         self.escaping = getattr(self.type, "function", None) and not self.type.optional
         self.quiet = self.escaping and "@escaping" not in self.text
+        # A header can say that a block runs on the main actor. The declaration says so too. Below it the closure is a plain one, as blocks don't know actors.
+        if "@MainActor" in self.text and "->" in self.text:
+            t = copy.copy(self.type); plain, to = t.swift, t.to
+            t.swift = plain.replace("((", "(@MainActor (", 1) if t.optional else f"@MainActor {plain}"
+            t.to = lambda e: to(f"unsafeBitCast({e}, to: ({plain}).self)")
+            self.type = t
     def declare(self, defaults=True, lent=False):
         label = f"{self.label} {self.name}" if self.label != self.name else self.name
         lent = lent and self.quiet
@@ -959,7 +966,7 @@ class Generator:
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
-        table["?"] = {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
+        table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
         # For #selector(UIScrollViewDelegate.scrollViewDidScroll(_:))
         table.update({"@" + n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.protocol_decls})
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v or k in self.class_decls}, indent=1, sort_keys=True))

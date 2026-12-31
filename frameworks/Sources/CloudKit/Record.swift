@@ -1,5 +1,6 @@
 @_exported import CoreLocation
 @_exported import Foundation
+@_exported import UniformTypeIdentifiers  // CKAsset.contentType
 import FoundationAdditions
 
 public let CKCurrentUserDefaultName = "__defaultOwner__"

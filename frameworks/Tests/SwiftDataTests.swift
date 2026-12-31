@@ -110,6 +110,23 @@ enum Plan: SchemaMigrationPlan {
     let context2 = ModelContext(try ModelContainer(for: Schema(versionedSchema: V2.self), migrationPlan: Plan.self, configurations: notes)), note = try context2.fetch(FetchDescriptor<V2.Note>())[0]
     check(note.text == "hello" && note.renamed == 7 && note.added == "new" && note.length == 5, "migrated: \(note.renamed) \(note.added) \(note.length)")
 
+    // Undo.
+    do {
+      let context = ModelContext(try ModelContainer(for: Schema(everything), configurations: ModelConfiguration(isStoredInMemoryOnly: true))), undo = UndoManager(); undo.groupsByEvent = false
+      func step(_ change: () throws -> Void) rethrows { undo.beginUndoGrouping(); try change(); undo.endUndoGrouping() }
+      let ann = Author(name: "Ann"), first = Book("First", author: ann); context.insert(first); try context.save(); context.undoManager = undo
+      check(!undo.canUndo, "nothing to undo yet")
+      step { ann.name = "Anna"; ann.name = "Annie" }; check(undo.canUndo, "can undo"); undo.undo(); same(ann.name, "Ann", "a value back"); check(undo.canRedo && !undo.canUndo, "can redo"); undo.redo(); same(ann.name, "Annie", "a value again"); undo.undo()
+      let second = Book("Second"); step { context.insert(second); second.author = ann }; same(ann.books.count, 2, "two books"); undo.undo()
+      same(ann.books.map(\.title), ["First"], "a new object is gone"); same(try context.fetchCount(FetchDescriptor<Book>()), 1, "also when fetching"); check(second.modelContext == nil, "it belongs nowhere")
+      undo.redo(); same(ann.books.count, 2, "and is back"); try context.save(); same(try context.fetchCount(FetchDescriptor<Book>()), 2, "saved")
+      undo.undo(); try context.save(); same(try context.fetchCount(FetchDescriptor<Book>()), 1, "undone after saving")
+      step { context.delete(ann) }; same(try context.fetchCount(FetchDescriptor<Book>()), 0, "deleted with its books"); undo.undo()
+      same(try context.fetch(FetchDescriptor<Author>()).map(\.name), ["Ann"], "a deleted object is back"); same(ann.books.map(\.title), ["First"], "with its books"); check(first.author === ann, "and they with their author")
+      step { context.delete(ann) }; try context.save(); undo.undo(); try context.save(); same(try ModelContext(context.container).fetch(FetchDescriptor<Author>()).first?.books.map(\.title), ["First"], "back after saving")
+      step { ann.name = "X" }; context.rollback(); same(ann.name, "Ann", "rolled back"); check(!undo.canUndo, "rolling back forgets")
+    }
+
     // Memory: nothing keeps a saved object alive.
     weak var gone: Author?; do { let author = Author(name: "M"); let book = Book("B", author: author); context.insert(book); try context.save(); gone = author }; check(gone == nil, "freed")
     let start = Date(); for n in 0..<5000 { context.insert(Book("\(n)")) }; try context.save(); let read = ModelContext(memory); same(try read.fetchCount(FetchDescriptor<Book>(predicate: #Predicate { $0.title.contains("99") })), 95, "many"); print("  5000 books in and out in \(Int(Date().timeIntervalSince(start) * 1000)) ms")

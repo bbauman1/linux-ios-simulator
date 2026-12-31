@@ -11,6 +11,8 @@ import UIKit
     case "sidebar-bands": return sidebarOverBands()
     case "tabs": return tabs(hasSidebar: false)
     case "tabs-sidebar": return tabs(hasSidebar: true)
+    case "tabs-sections": return SectionTabs()
+    case "tabs-many": return manyTabs()
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
     case "margins": return UINavigationController(rootViewController: MarginsPage())
     case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
@@ -236,6 +238,70 @@ final class SplitPage: UISplitViewController {
     ]
     if hasSidebar { tabs.mode = .tabSidebar }
     return tabs
+}
+
+/// More tabs than fit at the top.
+@MainActor func manyTabs() -> UITabBarController {
+    let names = ["Home", "Library", "Radio", "Podcasts", "Audiobooks", "Downloads", "Favorites", "Settings", "Account"]
+    let tabs = UITabBarController()
+    tabs.tabs = names.map { name in
+        UITab(title: name, image: UIImage(systemName: "star"), identifier: name) { _ in
+            let page = TablePage(style: .plain)
+            page.title = name
+            // One without a navigation controller, for the list of tabs that an iPhone has.
+            return name == "Downloads" ? page : UINavigationController(rootViewController: page)
+        }
+    } + [UISearchTab { _ in UINavigationController(rootViewController: TablePage(style: .plain)) }]
+    return tabs
+}
+
+/// Everything that the sidebar of tabs can have besides tabs.
+final class SectionTabs: UITabBarController, UITabBarController.Sidebar.Delegate {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        func tab(_ title: String, _ symbol: String, _ placement: UITab.Placement = .automatic) -> UITab {
+            let tab = UITab(title: title, image: UIImage(systemName: symbol), identifier: title.lowercased()) { _ in
+                let page = TablePage(style: .plain)
+                page.title = title
+                return UINavigationController(rootViewController: page)
+            }
+            tab.preferredPlacement = placement
+            return tab
+        }
+        let groups = [("Playlists", ["Road Trip", "Dinner"]), ("Closed", ["Hidden Row"]), ("Inline", ["Loose"])].map { title, children in
+            UITabGroup(title: title, image: UIImage(systemName: "folder"), identifier: title.lowercased(), children: children.map { tab($0, "music.note") }) { _ in
+                let page = TablePage(style: .plain)
+                page.title = title
+                return UINavigationController(rootViewController: page)
+            }
+        }
+        groups[0].sidebarActions = [UIAction(title: "New Playlist", image: UIImage(systemName: "plus")) { _ in groups[0].children.append(tab("Added", "star")) }]
+        groups[1].isCollapsedByDefault = true
+        groups[2].sidebarAppearance = .inline
+        mode = .tabSidebar
+        sidebar.delegate = self
+        var header = UIListContentConfiguration.sidebarHeader()
+        header.text = "Header"
+        sidebar.headerContentConfiguration = header
+        var footer = UIListContentConfiguration.sidebarCell()
+        footer.text = "Footer"
+        footer.secondaryText = "Below all rows"
+        sidebar.footerContentConfiguration = footer
+        let bottom = UIButton(configuration: .plain())
+        bottom.configuration?.title = "Bottom Bar"
+        sidebar.bottomBarView = bottom
+        tabs = [tab("Home", "house"), tab("Pinned", "pin", .pinned), tab("Fixed", "lock", .fixed), tab("Optional", "questionmark", .optional), tab("Archive", "archivebox", .sidebarOnly)] + groups
+    }
+    func tabBarController(_ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar, itemFor request: UITabSidebarItem.Request) -> UITabSidebarItem {
+        let item = UITabSidebarItem(request: request)
+        if case .tab(let tab) = request.content, tab.identifier == "optional" {
+            var content = item.defaultContentConfiguration()
+            content.secondaryText = "A second line"
+            item.contentConfiguration = content
+            item.accessories = [.label(text: "7")]
+        }
+        return item
+    }
 }
 
 // MARK: - Sheets

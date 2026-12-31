@@ -64,6 +64,16 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
     let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveTranscription), analyzer = SpeechAnalyzer(modules: [transcriber]), (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
     try await analyzer.start(inputSequence: stream); for _ in 0..<3 { input.yield(AnalyzerInput(buffer: out)) }; input.finish(); try await analyzer.finalizeAndFinishThroughEndOfInput()
     var texts: [String] = []; for try await result in transcriber.results { texts.append(String(result.text.characters) + (result.isFinal ? "." : "")) }; same(texts, ["open", "open the", "open the garden", "open the garden door."], "transcriber")
+    // Dictation and the detector hear the same sound.
+    do {
+      let words = DictationTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveLongDictation), detector = SpeechDetector(detectionOptions: .init(sensitivityLevel: .high), reportResults: true), all: [any SpeechModule] = [words, detector]
+      let listening = SpeechAnalyzer(modules: all); same(all.count, 2, "both are modules"); same(words.selectedLocales.first?.identifier, "en-US", "its language")
+      let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!, (input, feed) = AsyncStream<AnalyzerInput>.makeStream(); try await listening.start(inputSequence: input)
+      for _ in 0..<3 { let one = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 100)!; one.frameLength = 100; feed.yield(AnalyzerInput(buffer: one)) }; feed.finish(); try await listening.finalizeAndFinishThroughEndOfInput()
+      var last: DictationTranscriber.Result?, finals = 0, heard = 0; for try await one in words.results { last = one; finals += one.isFinal ? 1 : 0 }; for try await one in detector.results where one.speechDetected { heard += 1 }
+      same(finals, 1, "one result at the end"); check(last?.text.characters.isEmpty == false && last?.isFinal == true, "words"); same(heard, 3, "speech in each piece")
+    } catch { check(false, "dictation: \(error)") }
+    let wrapped = AVError(_nsError: NSError(domain: AVFoundationErrorDomain, code: AVError.Code.diskFull.rawValue, userInfo: [AVErrorFileSizeKey: Int64(9)])); same(wrapped.code, .diskFull, "code"); same(wrapped.fileSize, 9, "what came with it")
     finish("Speech and the audio engine")
   }
 }

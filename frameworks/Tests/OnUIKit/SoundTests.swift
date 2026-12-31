@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import SceneKit
 import SpriteKit
+import MediaToolbox
 import WebKit
 
 /// Moves the simulator's clock.
@@ -36,6 +37,27 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     near(long.currentTime, 0.5, 0.15, "place"); heard = hear(0.3) { long.pause() }; near(heard.seconds, 0, 0.06, "paused")
     long.pan = 0; heard = hear(0.4) { long.play() }; check(long.currentTime > 0.7 && heard.tone(800, right: true, from: 0.1) > 0.1, "goes on"); long.stop()
 
+    // Many players of one sound that is in memory, as games make them
+    func files() -> Set<String> { Set(try! FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("sound-") }) }
+    let before = files(), effect = try! Data(contentsOf: c), began = Date(), pool = (0..<10).map { _ in try! AVAudioPlayer(data: Data(effect)) }, took = -began.timeIntervalSinceNow
+    check(took < 0.3, "ten players after \(took) s"); check(pool.allSatisfy { abs($0.duration - 0.4) < 0.01 && $0.data == effect && $0.url == nil }, "all alike")
+    heard = hear(0.8) { pool[0].play(); pool[9].play() }; near(heard.seconds, 0.4, 0.06, "from memory"); check(heard.tone(1300) > 0.3, "two at once")
+    let other = try! AVAudioPlayer(data: Data(contentsOf: a)); near(other.duration, 0.5, 0.01, "another sound"); heard = hear(0.8) { other.play() }; check(heard.tone(500) > 0.2 && heard.tone(1300) < 0.01, "not the one before")
+    check(files().isSubset(of: before), "no files left"); check(ear.played.contains("sound without a name"), "its name in the list")
+    for nothing in [Data(), Data("no sound at all".utf8), Data(count: 5000)] { check((try? AVAudioPlayer(data: nothing)) == nil, "not a sound") }
+    // Lengths that are read from headers are those that ffprobe finds.
+    let folder = c.deletingLastPathComponent()
+    func made(_ name: String, _ options: [String]) -> URL {
+      let to = folder.appendingPathComponent(name), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env"); p.arguments = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", b.path] + options + [to.path]; try! p.run(); p.waitUntilExit(); return to
+    }
+    for (name, channels, rate, options) in [("one.mp3", 1, 44100.0, ["-ac", "1", "-ar", "44100"]), ("tags.mp3", 2, 48000, ["-ac", "2", "-ar", "48000", "-b:a", "96k", "-metadata", "title=Tone"]), ("slow.mp3", 1, 22050, ["-ac", "1", "-ar", "22050"]),
+                                      ("bare.mp3", 2, 44100, ["-ac", "2", "-ar", "44100", "-write_xing", "0", "-write_id3v1", "1"]), ("changing.mp3", 1, 44100, ["-ac", "1", "-ar", "44100", "-q:a", "4"]), ("one.m4a", 1, 44100, ["-ac", "1", "-ar", "44100"]),
+                                      ("front.m4a", 2, 48000, ["-ac", "2", "-ar", "48000", "-movflags", "+faststart"]), ("slow.m4a", 1, 22050, ["-ac", "1", "-ar", "22050"]), ("pieces.m4a", 1, 44100, ["-ac", "1", "-ar", "44100", "-movflags", "+frag_keyframe+empty_moov"]),
+                                      ("lossless.m4a", 2, 44100, ["-ac", "2", "-ar", "44100", "-c:a", "alac"]), ("bare.aac", 1, 44100, ["-ac", "1", "-ar", "44100"])] {
+      let file = made(name, options), start = Date(), one = try! AVAudioPlayer(contentsOf: file), time = -start.timeIntervalSinceNow
+      print(name, one.duration, "after", time); near(one.duration, 3, 0.09, name); same(one.numberOfChannels, channels, name + " channels"); same(one.format.sampleRate, rate, name + " rate")
+    }
+
     // System sounds
     var id = SystemSoundID(0), done = 0; same(AudioServicesCreateSystemSoundID(c as CFURL, &id), 0, "made")
     heard = hear(0.8) { AudioServicesPlaySystemSoundWithCompletion(id) { DispatchQueue.main.async { done += 1 } } }; near(heard.seconds, 0.4, 0.06, "sound"); check(heard.tone(1300) > 0.15, "tone"); same(done, 1, "told")
@@ -58,6 +80,42 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     heard = hear(0.4) { film.isMuted = true }; check(heard.tone(800, from: 0.1) < 0.01, "muted")
     heard = hear(0.4) { film.isMuted = false; film.volume = 0.5 }; near(heard.tone(800, from: 0.1), 0.25, 0.03, "volume")
     heard = hear(0.4) { film.pause() }; check(heard.tone(800, from: 0.1) < 0.01, "paused film")
+
+    // A tap: the app's own code in the way of a film's sound. This one turns the left side down, and the right side off.
+    final class Seen: @unchecked Sendable { var calls: [String] = [], frames = 0, starts = 0, loudest: Float = 0, last = 0.0 }
+    let seen = Seen(), tapped = AVPlayerItem(url: b), second = AVPlayer(playerItem: tapped)
+    do {
+      var callbacks = MTAudioProcessingTapCallbacks(version: kMTAudioProcessingTapCallbacksVersion_0, clientInfo: Unmanaged.passUnretained(seen).toOpaque(), init: { _, info, storage in storage.pointee = info; Unmanaged<Seen>.fromOpaque(info!).takeUnretainedValue().calls.append("init") },
+        finalize: { Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage($0)).takeUnretainedValue().calls.append("finalize") }, prepare: { tap, most, format in let s = Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue(); s.calls.append("prepare \(most >= 480) \(format.pointee.mChannelsPerFrame) \(format.pointee.mSampleRate)") },
+        unprepare: { Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage($0)).takeUnretainedValue().calls.append("unprepare") }, process: { tap, frames, _, list, made, out in
+          let s = Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue(); var range = CMTimeRange()
+          guard MTAudioProcessingTapGetSourceAudio(tap, frames, list, out, &range, made) == noErr else { return }
+          s.frames += made.pointee; s.last = range.end.seconds; if out.pointee & kMTAudioProcessingTapFlag_StartOfStream != 0 { s.starts += 1 }
+          for (c, buffer) in UnsafeMutableAudioBufferListPointer(list).enumerated() { let all = buffer.mData!.assumingMemoryBound(to: Float.self); for i in 0..<made.pointee { s.loudest = max(s.loudest, abs(all[i])); all[i] *= c == 0 ? 0.5 : 0 } }
+        })
+      var tap: MTAudioProcessingTap?; same(MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap), noErr, "made")
+      let parameters = AVMutableAudioMixInputParameters(track: tapped.asset.tracks(withMediaType: .audio).first), mix = AVMutableAudioMix(); parameters.audioTapProcessor = tap; mix.inputParameters = [parameters]; tapped.audioMix = mix
+    }
+    second.volume = 0.5; heard = hear(1.2) { second.play() }
+    near(heard.tone(800, from: 0.7), 0.125, 0.02, "a quarter as loud"); check(heard.tone(800, right: true, from: 0.7) < 0.001, "one side only"); near(Double(seen.loudest), 0.5, 0.02, "before the volume"); check(seen.starts == 1 && seen.frames > 20000, "\(seen.starts) starts, \(seen.frames) frames"); near(seen.last, second.currentTime().seconds, 0.2, "its place")
+    second.pause(); tapped.audioMix = nil; heard = hear(0.8) { second.play() }; near(heard.tone(800, right: true, from: 0.4), 0.25, 0.03, "without it"); second.pause(); second.replaceCurrentItem(with: nil); _ = hear(0.1); same(seen.calls, ["init", "prepare true 2 48000.0", "unprepare", "finalize"], "calls")
+
+    // A phone call, and headphones
+    let event = unsafeBitCast(dlsym(nil, "tapsim_sound_event"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self), session = AVAudioSession.sharedInstance()
+    func happen(_ name: String) -> String? { event(name).map { text in defer { free(text) }; return String(cString: text) } }
+    var types: [UInt] = [], resume = false, reasons: [UInt] = [], routes: [AVAudioSession.Port] = []; let engine = AVAudioEngine(), tone = AVAudioPlayerNode()
+    let tokens = [NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) { types.append($0.userInfo![AVAudioSessionInterruptionTypeKey] as! UInt); resume = ($0.userInfo![AVAudioSessionInterruptionOptionKey] as? UInt).map { AVAudioSession.InterruptionOptions(rawValue: $0).contains(.shouldResume) } ?? false; check(Thread.isMainThread, "on the main thread") },
+                  NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { reasons.append($0.userInfo![AVAudioSessionRouteChangeReasonKey] as! UInt); routes.append(($0.userInfo![AVAudioSessionRouteChangePreviousRouteKey] as! AVAudioSessionRouteDescription).outputs[0].portType) }]
+    engine.attach(tone); engine.connect(tone, to: engine.mainMixerNode, format: nil); try! engine.start(); long.currentTime = 0; long.volume = 1; long.play(); film.seek(to: .zero); film.isMuted = false; film.volume = 1; film.play(); _ = hear(0.3)
+    heard = hear(0.5) { same(happen("call_start"), nil, "somebody calls") }; check(heard.tone(800, from: 0.1) < 0.001, "silence")
+    check(!long.isPlaying && film.rate == 0 && !engine.isRunning, "all paused"); same(types, [1], "began"); check(!resume, "not yet"); let place = long.currentTime; check(place > 0.2, "where it was")
+    check(!long.play() && (try? engine.start()) == nil && (try? session.setActive(true)) == nil, "not during a call"); film.play(); same(film.rate, 0, "nor a film"); check(happen("call_start") != nil, "one call at a time")
+    heard = hear(0.4) { same(happen("call_end"), nil, "over") }; same(types, [1, 0], "ended"); check(resume, "may go on"); check(heard.seconds < 0.01, "but the app has to do it")
+    check((try? session.setActive(true)) != nil && (try? engine.start()) != nil, "active again"); near(long.currentTime, place, 0.001, "from where it was"); heard = hear(0.4) { long.play() }; check(heard.tone(800, from: 0.1) > 0.4, "heard again"); check(happen("call_end") != nil, "no call")
+    film.play(); same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker"); check(happen("headphones_out") != nil, "none in")
+    _ = hear(0.2) { same(happen("headphones_in"), nil, "in") }; same(session.currentRoute.outputs[0].portType, .headphones, "headphones"); check(film.rate == 1 && long.isPlaying, "all go on")
+    _ = hear(0.2) { same(happen("headphones_out"), nil, "out") }; same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker again"); check(film.rate == 0 && long.isPlaying, "the film stops"); same(reasons, [1, 2], "reasons"); same(routes, [.builtInSpeaker, .headphones], "before")
+    check(happen("earthquake") != nil, "no such thing"); tokens.forEach(NotificationCenter.default.removeObserver); engine.stop(); long.stop()
 
     // SpriteKit
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 400)), view = SKView(frame: window.bounds); window.addSubview(view); window.isHidden = false

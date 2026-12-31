@@ -8,7 +8,7 @@ extension NSExceptionName {
   public static let internalInconsistencyException = Self("NSInternalInconsistencyException"), mallocException = Self("NSMallocException")
   public static let objectInaccessibleException = Self("NSObjectInaccessibleException"), objectNotAvailableException = Self("NSObjectNotAvailableException")
   public static let destinationInvalidException = Self("NSDestinationInvalidException"), portTimeoutException = Self("NSPortTimeoutException")
-  public static let decimalNumberExactnessException = Self("NSDecimalNumberExactnessException"), decimalNumberDivideByZeroException = Self("NSDecimalNumberDivideByZeroException")
+  public static let decimalNumberExactnessException = Self("NSDecimalNumberExactnessException")
 }
 open class NSException: NSObject, @unchecked Sendable {
   public let name: NSExceptionName, reason: String?, userInfo: [AnyHashable: Any]?
