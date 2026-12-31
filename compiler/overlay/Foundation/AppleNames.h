@@ -100,7 +100,8 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 #endif
 @interface NSLocale (AppleNames)
-@property(readonly, copy, nullable) NSString *currencyCode, *currencySymbol;
+@property(readonly, copy, nullable) NSString *currencyCode;
+@property(readonly, copy) NSString *currencySymbol;
 @end
 @interface NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)dataTask completionHandler:(void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler __attribute__((swift_name("getCachedResponse(for:completionHandler:)")));

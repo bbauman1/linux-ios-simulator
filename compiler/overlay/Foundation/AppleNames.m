@@ -82,7 +82,7 @@ NSString *const NSKeyedArchiveRootObjectKey = @"root";
 @end
 @implementation NSLocale (AppleNames)
 - (NSString *)currencyCode { return [self objectForKey:NSLocaleCurrencyCode]; }
-- (NSString *)currencySymbol { return [self objectForKey:NSLocaleCurrencySymbol]; }
+- (NSString *)currencySymbol { return [self objectForKey:NSLocaleCurrencySymbol] ?: @""; }
 @end
 @implementation NSCoder (AppleNames)
 - (id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError **)error {

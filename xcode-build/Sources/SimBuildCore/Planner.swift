@@ -377,7 +377,9 @@ public final class Planner {
                 output.extraModules.insert(name)
             }
         }
-        let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
+        // As in SwiftPM, a target of Swift code has no module of C headers, whatever lies in its folder of public headers.
+        let isSwiftOnly = target.package != nil && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
+        let headers = isSwiftOnly ? Headers() : try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
         output.clangFlags = headers.exported
 
