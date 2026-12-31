@@ -42,10 +42,14 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     @ViewBuilder private var pages: some View {
         let first = hasContent ? NavigationSplitViewColumn.content : .detail, openFirst = opens(first), openDetail = opens(.detail), clears = clears
         let last = detail.environment(\.splitColumn, SplitColumn(back: { openDetail.wrappedValue = false }, open: { _ in }))
-        let next: AnyView = hasContent ? AnyView(content.environment(\.splitColumn, SplitColumn(back: { openFirst.wrappedValue = false }, open: { clears.add(.detail, $0); openDetail.wrappedValue = true }))
+        let next: AnyView = hasContent ? AnyView(content.environment(\.splitColumn, SplitColumn(back: { openFirst.wrappedValue = false }, open: { clears.add(.detail, $0); openDetail.wrappedValue = true }, isStacked: true))
             .navigationDestination(isPresented: openDetail) { last }) : AnyView(last)
         NavigationStack {
-            sidebar.environment(\.splitColumn, SplitColumn(back: nil, open: { clears.add(first, $0); openFirst.wrappedValue = true }))
+            sidebar.environment(\.splitColumn, SplitColumn(back: nil, open: {
+                clears.add(first, $0)
+                // The app may have asked for the last column at the same time.
+                if first == .detail || top?.wrappedValue != .detail { openFirst.wrappedValue = true }
+            }, isStacked: true))
                 .navigationDestination(isPresented: openFirst) { next }
         }
         .onChange(of: top?.wrappedValue, initial: true) { _, column in
@@ -67,6 +71,8 @@ struct SplitColumn {
     let back: (@MainActor () -> Void)?
     /// Opens the next column. Takes a way to clear the selection, for when it is closed again.
     let open: @MainActor (_ clear: @escaping @MainActor () -> Void) -> Void
+    /// On a phone, where a tap also opens the next column for a list whose selection is a set.
+    var isStacked = false
     /// Whether a stack in this column shows the bar for it, with the button that goes back.
     var holdsStack = true
     var inside: Self { var copy = self; copy.holdsStack = false; return copy }

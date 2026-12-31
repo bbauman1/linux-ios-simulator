@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { perform } from "../src/actions.ts";
 import type { Simulator } from "../src/simulator.ts";
+import { findAll, coveredElements, outline } from "../src/tree.ts";
 import { screen, startFake } from "./helpers.ts";
 
 let sim: Simulator;
@@ -72,7 +73,7 @@ test("unclear targets explain themselves", async () => {
   await assert.rejects(go("tap", { role: "genericElement" }), /elements match role="genericElement".*\n0: genericElement/);
   await assert.rejects(go("tap", { identifier: "nope" }), /No element matches identifier="nope"/);
   await assert.rejects(go("tap", { x: 500, y: 10 }), /outside the 402 x 874 screen/);
-  await assert.rejects(go("tap", { identifer: "typo" }), /Unrecognized key/);
+  await assert.rejects(go("tap", { identifer: "typo" }), /doesn't take identifer/);
   await assert.rejects(go("constructor"), /no action called/);
 });
 
@@ -289,4 +290,112 @@ test("a pinch is two fingers that end as far apart as asked", async () => {
   const [start, end] = [line(0), line(-1)];
   assert.ok(Math.abs(Math.hypot(...end) / Math.hypot(...start) - 2) < 0.001);
   assert.ok(Math.abs(start[0] * end[0] + start[1] * end[1]) < 0.001, "turned by 90 degrees");
+});
+
+type Note = { touchId: number; phase: string; x: number; y: number; time: number };
+async function touchesOf(action: string, input: object): Promise<Note[]> {
+  const notes: Note[] = [], note = (touch: Note) => { notes.push(touch); };
+  sim.on("agentTouch", note);
+  try { await perform(sim, action, input); } finally { sim.off("agentTouch", note); }
+  return notes;
+}
+
+test("drag rests first, moves evenly and ends where it should", async () => {
+  const notes = await touchesOf("drag", { from: "100,300", to: "200,500", hold: 200, duration: 160 });
+  const at = notes[0]!.time, moved = notes.filter((n) => n.phase === "moved");
+  assert.ok(moved[0]!.time - at >= 200);
+  assert.deepEqual([notes.at(-1)!.phase, notes.at(-1)!.x, notes.at(-1)!.y], ["ended", 200, 500]);
+  assert.ok(notes.at(-1)!.time - at >= 200 + 160 + 300, "it rests before it lifts, for what is below to notice");
+  assert.ok(moved.every((n) => Math.abs((n.y - 300) / 2 - (n.x - 100)) < 0.001), "a straight line");
+  await assert.rejects(go("drag", { from: "100,300", to: "2000,500" }), /outside the/);
+  await assert.rejects(go("drag", { from: "Nothing", to: "1,1" }), /No element matches label="Nothing"/);
+});
+
+test("draw lifts the finger between strokes", async () => {
+  const notes = await touchesOf("draw", { points: "100,300 150,350 200,300; 100,400 200,400", duration: 100 });
+  assert.deepEqual(notes.filter((n) => n.phase !== "moved").map((n) => [n.phase, n.x, n.y]),
+    [["began", 100, 300], ["ended", 200, 300], ["began", 100, 400], ["ended", 200, 400]]);
+  await assert.rejects(go("draw", { points: "100, 300" }), /without spaces/);
+});
+
+test("several fingers are down at the same time", async () => {
+  const notes = await touchesOf("touches", { fingers: [{ at: "100,300", hold: 200 }, { at: [200, 300], start: 50, hold: 100 }] });
+  assert.deepEqual(notes.filter((n) => n.phase !== "moved").map((n) => [n.touchId, n.phase]), [[0, "began"], [1, "began"], [1, "ended"], [0, "ended"]]);
+});
+
+test("answers can be short", async () => {
+  await go("tap", { identifier: "title" });
+  assert.equal(await go("tap", { identifier: "title", tree: "none" }), "Done");
+  assert.equal(await go("tap", { identifier: "title", tree: "changes" }), "Nothing on the screen changed");
+  const changed = await go("tap", { identifier: "item-1", tree: "changes" });
+  assert.match(changed, /^- .*#item-1 .*$/m);
+  assert.match(changed, /^\+ .*#item-1 .*$/m);
+  assert.doesNotMatch(changed, /item-0/);
+  await go("tap", { identifier: "item-1" });
+});
+
+test("steps run in turn and stop at the first that fails", async () => {
+  const before = await go("tree");
+  assert.equal(await go("steps", { steps: [{ action: "tap", identifier: "item-1" }, { wait: 20 }, { action: "tap", identifier: "item-1" }] }), before);
+  await assert.rejects(go("steps", { steps: [{ action: "tap", label: "Nope" }, { action: "tap", identifier: "item-1" }] }), /^Error: Step 1 of 2 failed/);
+  await assert.rejects(go("steps", { steps: [{ action: "steps", steps: [] }] }), /no action called steps/);
+  assert.equal(await go("tree"), before);
+});
+
+test("an unknown input names the ones there are", async () => {
+  await assert.rejects(go("wait_for", { label: "x", settle_timeout: 3 }), /wait_for doesn't take settle_timeout. It takes: identifier, label/);
+  await assert.rejects(go("press_key", {}), /press_key needs key. It takes: key/);
+});
+
+test("restart refuses settings that aren't any", async () => {
+  await assert.rejects(go("restart", { settings: "SIM_BIOMETRY=none foo" }), /"foo" is none/);
+  await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
+});
+
+test("tilt says how to get motion sensors", async () => {
+  await assert.rejects(go("tilt", { left: 20 }), /restart settings="SIM_MOTION=0,-1,0"/);
+  await go("restart", { settings: "SIM_MOTION=0,-1,0" });
+  await go("tilt", { left: 20 });
+});
+
+test("a swipe can start at a point", async () => {
+  const before = await go("tree");
+  assert.notEqual(await go("swipe", { direction: "up", x: 200, y: 500, distance: 0.2, duration: 300 }), before);
+  for (let i = 0; i < 3; i++) await go("swipe", { direction: "down", x: 200, y: 300 });
+  await assert.rejects(go("swipe", { direction: "up", x: 200 }), /give both x and y/);
+});
+
+test("a wheel says what it shows", () => {
+  const e = (role: string, more: object = {}) => ({ role, label: "", identifier: "", value: "", frame: [0, 0, 50, 50] as [number, number, number, number], children: [], ...more });
+  const root = { ...e("application"), children: [e("pickerWheel", { value: "11", valueText: "December" })] };
+  assert.match(outline(root), /pickerWheel value="11" shows="December"/);
+  assert.equal(findAll(root, { text: "decem" }).length, 1);
+});
+
+test("a label also finds an empty field by its placeholder", () => {
+  const e = (role: string, value: string) => ({ role, label: "", identifier: "", value, frame: [0, 0, 50, 50] as [number, number, number, number], children: [] });
+  const root = { ...e("application", ""), children: [e("staticText", "Message"), e("textField", "Message")] };
+  assert.deepEqual(findAll(root, { label: "Message" }).map((found) => found.role), ["textField"]);
+});
+
+test("what lies behind something open is listed last and can't be tapped", () => {
+  const e = (label: string, more: object = {}) => ({ role: "button", label, identifier: "", value: "", frame: [0, 0, 50, 50] as [number, number, number, number], children: [], ...more });
+  const root = e("app", { role: "application", children: [e("Page", { covered: true, children: [e("Save")] }), e("Save"), e("Cancel")] });
+  assert.equal(outline(root).replace(/ \[.*?\]/g, ""), 'application "app"\n  button "Save"\n  button "Cancel"\nBehind that, out of reach until it is closed:\n  button "Page"\n    button "Save"');
+  assert.equal(coveredElements(root).size, 2);
+});
+
+test("logs can be filtered, and repeated lines are counted", async () => {
+  await go("type_text", { value: "Cocoa", identifier: "new-item-field", submit: true });
+  assert.match(await go("logs", { text: "COCOA" }), /^\d+ stdout: added item: Cocoa$/);
+  assert.doesNotMatch(await go("logs", { hide: "added item" }), /added item/);
+  const line = { stream: "stdout" as const, text: "again" };
+  const n = sim.logs.at(-1)!.n;
+  sim.logs.push({ n: n + 1, ...line }, { n: n + 2, ...line }, { n: n + 3, ...line });
+  assert.equal(await go("logs", { text: "again" }), `${n + 1} stdout: again (3 times)`);
+});
+
+test("an app without a folder of its own keeps running when asked to start fresh", async () => {
+  await assert.rejects(go("restart", { fresh: true }), /no folder of its own/);
+  assert.match(await go("tree"), /item-list/);
 });

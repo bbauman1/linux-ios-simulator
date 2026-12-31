@@ -45,6 +45,8 @@ UIKIT_EXTERN BOOL SIMHostWritePNG(NSString *path);
 /// role, label, identifier, value, frame, children, and enabled: false when
 /// disabled: the format in contracts and test-apps/README.md.
 UIKIT_EXTERN NSDictionary *SIMHostAccessibilityTree(void);
+/// The same with "covered": true on the topmost elements behind an alert, a sheet that dims, a popover or a menu.
+UIKIT_EXTERN NSDictionary *SIMHostTreeForViewer(void);
 /// First element with this identifier, else this label. nil if there is none.
 UIKIT_EXTERN NSDictionary *_Nullable SIMHostFindElement(NSString *identifierOrLabel);
 NS_ASSUME_NONNULL_END

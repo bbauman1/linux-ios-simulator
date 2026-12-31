@@ -204,6 +204,10 @@ extension UIMenu {
         self.preferredElementSize = preferredElementSize
     }
 }
+extension UITextDirection {
+    public static func storage(_ direction: UITextStorageDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+    public static func layout(_ direction: UITextLayoutDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+}
 extension UIFocusSystem {
     public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
 }

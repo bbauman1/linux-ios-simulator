@@ -595,9 +595,19 @@ class Branches:
             elif out[k][0] != "(" and not re.match(r"[A-Za-z_]", out[k]):
                 return None
             if before < 0 or out[before] not in (".", "->", "::"):
-                return None if before >= 0 and re.match(r"[A-Za-z_>*&]", out[before]) and out[before] != "return" else k  # float a[n] declares
+                return None if before >= 0 and re.match(r"[A-Za-z_>*&]", out[before]) and out[before] != "return" and not self.times(out, before) else k  # float a[n] declares
             k = solid(out, before - 1, -1)
         return None
+
+    def times(self, out, at):
+        """Whether the * or & here has a number before it, so that it multiplies: x * a[i], but not Style *a[3]."""
+        if out[at] not in ("*", "&"):
+            return False
+        k = solid(out, at - 1, -1) if at else -1
+        if k < 0:
+            return False
+        behind = solid(out, k - 1, -1) if k else -1
+        return out[k][-1] in ")]" or out[k][0].isdigit() or out[k][0] == "." or behind >= 0 and out[behind] in (".", "->") or any(out[k] in s for s in self.scopes)
 
     def choice(self, ts):
         if "?" not in ts:
@@ -647,6 +657,16 @@ def commas(ts):
         parts[-1] += ts[i:end + 1]
         i = end + 1
     return parts
+
+
+def folded(ts):
+    """A token list where each pair of parentheses is one entry, and a comparison isn't taken for a bracket."""
+    out, i = [], 0
+    while i < len(ts):
+        end = closing(ts, i) if ts[i] in ("(", "[", "{") else i
+        out.append("".join(ts[i:end + 1]) if end > i else {"<": " <", ">": " >"}.get(ts[i], ts[i]))
+        i = end + 1
+    return out
 
 
 def split_all(ts):
@@ -1015,10 +1035,13 @@ class Library:
                 stop = closing(ts, stop) + 1 if ts[stop] in "({[" else stop + 1
             words = set(ts[end:stop])
             if words & ({n for _, _, n in self.constants} | {n for _, n, _ in self.computed}):
-                kind, name = join([t for t in rest[:-1] if t not in ("const", "constexpr")]), rest[-1]
-                value = Library(plain=True).rewrite("".join(ts[end + 1:stop]), "")
-                self.computed.append((kind, name, value))
-                out.append(f"static thread_local {self.alike(kind)} {name}")
+                kind = join([t for t in rest[:-1] if t not in ("const", "constexpr")])
+                for k, part in enumerate(split(folded(ts[end + 1:stop]))):  # constant bool a = x > 1, b = !a;
+                    name, value = (rest[-1], part) if not k else ("".join(part[:part.index("=")]).strip(), part[part.index("=") + 1:]) if "=" in part else (None, None)
+                    if name is None:
+                        raise SystemExit(f"metalc: the constant '{join(part)}' has no value")
+                    self.computed.append((kind, name, Library(plain=True).rewrite("".join(value), "")))
+                    out.append(f"{'; ' if k else ''}static thread_local {self.alike(kind)} {name}")
                 return stop, False
         after = ts[solid(ts, i + 1)]
         if self.plain and depth == 0 and ts[end] == "=" and join([t for t in rest[:-1] if t != "const"]) in ("int", "uint"):  # as an array's size, for one
@@ -1770,11 +1793,16 @@ class Library:
             fields = "".join(f" {' '.join(HALVES.get(w, w) if held else w for w in kind.split())} {f}{f'[{size}]' if size else ''};" for kind, f, size, _ in self.structs[n])
             out += f"struct {n} {{{fields} }};\n"
         out += "}\n"
+
+        def each(call, kind, field, size, end=""):  # structs in an array one by one, since the header's functions for arrays don't know them
+            if size and kind in self.structs:
+                return f"for (int k = 0; k < (int)(sizeof p.{field} / sizeof *p.{field}); k++) {call}(o.{field}[k], p.{field}[k]{end});"
+            return f"{call}(o.{field}, p.{field}{end});"
         for n in order:
-            out += f"TM_IN void spread({own(n)} &o, const tm_plain::{n} &p) {{ {' '.join(f'spread(o.{f}, p.{f});' for _, f, _, _ in self.structs[n])} }}\n"
+            out += f"TM_IN void spread({own(n)} &o, const tm_plain::{n} &p) {{ {' '.join(each('spread', kind, f, size) for kind, f, size, _ in self.structs[n])} }}\n"
             if n in self.rows:
                 out += f"TM_IN void tm_row({own(n)} &o, const void *p, int i) {{ spread(o, ((const tm_plain::{n} *)p)[i]); }}\n"
-            out += f"TM_IN void one_of(const {own(n)} &o, tm_plain::{n} &p, int j) {{ {' '.join(f'one_of(o.{f}, p.{f}, j);' for _, f, _, _ in self.structs[n])} }}\n"
+            out += f"TM_IN void one_of(const {own(n)} &o, tm_plain::{n} &p, int j) {{ {' '.join(each('one_of', kind, f, size, ', j') for kind, f, size, _ in self.structs[n])} }}\n"
             if n in self.rows:
                 out += f"TM_IN void tm_unrow(const {own(n)} &o, void *p, long i, int j) {{ one_of(o, ((tm_plain::{n} *)p)[i], j); }}\n"
         return out

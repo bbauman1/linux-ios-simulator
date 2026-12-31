@@ -89,7 +89,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 + (instancetype)buttonWithType:(UIButtonType)t {
   UIButton *b = [[self alloc] initWithFrame:CGRectZero];
-  NSString *symbol = t == UIButtonTypeContactAdd ? @"plus.circle" : t == UIButtonTypeClose ? @"xmark.circle.fill" : t >= UIButtonTypeDetailDisclosure && t <= UIButtonTypeInfoDark ? @"info.circle" : nil;
+  NSString *symbol = t == UIButtonTypeContactAdd ? @"plus.circle" : t == UIButtonTypeClose ? @"xmark" : t >= UIButtonTypeDetailDisclosure && t <= UIButtonTypeInfoDark ? @"info.circle" : nil;
   b->_buttonType = t;
   if (symbol) {
     [b setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
@@ -430,12 +430,23 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     _icon.alpha = self.highlighted && _adjustsImageWhenHighlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _adjustsImageWhenDisabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
     [self simPut:_icon];
   } else [_icon removeFromSuperview];
+  if (self.simIsClose) {
+    if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; }
+    if (_plate.superview != self) [self insertSubview:_plate atIndex:0];
+    _plate.backgroundColor = UIColor.tertiarySystemFillColor;
+    _plate.layer.cornerRadius = 15;
+    if (!_symbols[@0]) _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
+    _icon.tintColor = self.enabled ? UIColor.secondaryLabelColor : UIColor.tertiaryLabelColor;  // never the app's tint
+  }
   if (back) {
     if (!_backImage) { _backImage = [UIImageView new]; _backImage.isAccessibilityElement = NO; }
     _backImage.image = back;
     if (_backImage.superview != self) [self insertSubview:_backImage atIndex:0];
   } else { [_backImage removeFromSuperview]; _backImage = nil; }
 }
+
+// The gray round button, unless the app gives it another look.
+- (BOOL)simIsClose { return _buttonType == UIButtonTypeClose && !_configuration && !self.currentTitle.length && !self.currentAttributedTitle.length; }
 
 #pragma mark Layout
 // Places image and text in `r`; with `apply` off, only measures.
@@ -503,13 +514,14 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (text || !_icon.superview) { if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6; s.width = MAX(30, s.width); }
   return CGSizeMake(MAX(b.width, s.width + i.left + i.right), MAX(b.height, s.height + i.top + i.bottom));
 }
-- (CGSize)intrinsicContentSize { return [self simSizeFor:CGFLOAT_MAX]; }
-- (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
+- (CGSize)intrinsicContentSize { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:CGFLOAT_MAX]; }
+- (CGSize)sizeThatFits:(CGSize)s { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
 - (void)simPlaceUIButton {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _backImage.frame = [self backgroundRectForBounds:b];
+  if (self.simIsClose) _plate.frame = CGRectMake((b.size.width - 30) / 2, (b.size.height - 30) / 2, 30, 30);
   if (_configuration) {
     NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
@@ -537,7 +549,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
 - (CGRect)imageRectForContentRect:(CGRect)r { return _iconAt; }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;

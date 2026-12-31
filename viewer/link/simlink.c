@@ -326,6 +326,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "busy", SIMLINK_BUSY, NULL },           { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
+        { "sound", SIMLINK_SOUND, "event" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -982,11 +983,12 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         free(text);
         return 1;
     }
-    if (e->type == SIMLINK_PUSH) {
+    if (e->type == SIMLINK_PUSH || e->type == SIMLINK_SOUND) {
+        int push = e->type == SIMLINK_PUSH;
         char *(*receive)(const char *);
-        *(void **)&receive = dlsym(RTLD_DEFAULT, "tapsim_receive_push");
+        *(void **)&receive = dlsym(RTLD_DEFAULT, push ? "tapsim_receive_push" : "tapsim_sound_event");
         char *problem = receive ? receive(e->text) : NULL;
-        if (!receive) simlink_reply_error(l, e->request_id, "the app does not use UserNotifications");
+        if (!receive) simlink_reply_error(l, e->request_id, push ? "the app does not use UserNotifications" : "the app does not use AVFoundation");
         else if (problem) simlink_reply_error(l, e->request_id, problem);
         else simlink_reply_ok(l, e->request_id);
         free(problem);

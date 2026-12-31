@@ -333,6 +333,7 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
   if (!gQuestions) {
     gQuestions = [[_UIQuestionWindow alloc] initWithFrame:SIMWindowBounds()];
     gQuestions.windowLevel = 19000;
+    gQuestions.tintColor = UIColor.systemBlueColor;  // not the app's accent color
     gQuestions.rootViewController = [UIViewController new];
   }
   UIApplication *app = UIApplication.sharedApplication;
