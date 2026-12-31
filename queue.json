@@ -70,7 +70,9 @@
    "title": "Objective-C compiler: names that iOS versions take away, resources beside Info.plist, and files of texts",
    "body": "With the compiler for Objective-C:\n\n- `Bundle.resourceURL` and `resourcePath` of an app, a framework or a resource bundle for iOS name the folder with Info.plist. They named a folder `Resources` that doesn't exist, so apps that build a path to a file from it found nothing.\n- `PropertyListSerialization` reads files of texts (`\"key\" = \"text\";`), as Apple's does.\n- `UIView.animate(springDuration:...)` takes blocks that don't escape, which swift-navigation passes.\n- The UIKit name test runs the casts between UIFont and CTFont through simrewrite's `--only-casts`.\n\nFor both compilers: `CALayer` conforms to NSSecureCoding, so `required init?(coder:)` in a layer's subclass compiles. Archives of layers stay empty.\n\nTested with the compiler for Objective-C: language checks (new ones for the first two), all framework modules, the test apps, and FoundationAdditionsTests, which showed the first fault. With stock Swift only the merge queue's own check has built the change to CALayer.\n\nThe compiler (patch 0021, from compiler-3 on):\n\n- `-simulate-ios-version 17.0`, beside `-simulate-ios`: what is unavailable on iOS, or obsoleted up to that version, is gone for this module. Packages bring types to older systems that way, for example Bindable in swift-perception, which was ambiguous with SwiftUI's.\n- A type that comes through several imports counts as imported by the one that the source has written, not by one from the command line. So `@preconcurrency import Foundation` works beside the modules that simbuild imports.\n\nA relaunch in a test flow tells UIKit apps first that they leave the screen, as 26-saving-uikit expects.",
    "since": 1798684625.643735,
-   "hurry": false
+   "hurry": false,
+   "ok": "629135fa3fc15f23dcb7d95fdfe3b789200ebd5c",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000145,
@@ -143,23 +145,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685882.4991317,
-  "beat": 1798685882.4991317
+  "since": 1798685894.185937,
+  "beat": 1798685894.1859372
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "80c00df4",
-   "kind": "check",
-   "prs": [
-    1000143
-   ],
-   "shas": [
-    "629135fa3fc15f23dcb7d95fdfe3b789200ebd5c"
-   ],
-   "since": 1798684796.5522916,
-   "beat": 1798685800.777952
-  },
   {
    "by": "fe90f09b",
    "kind": "check",
