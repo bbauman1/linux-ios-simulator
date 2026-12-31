@@ -40,8 +40,6 @@ extension CKFetchRecordsOperation {
 open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
   public let relativeLocation: CLLocation
   public init(key: String, relativeLocation: CLLocation) { self.relativeLocation = relativeLocation; super.init(key: key, ascending: true) }
-  public required init?(coder: NSCoder) { relativeLocation = coder.decodeObject(of: CLLocation.self, forKey: "relativeLocation") ?? CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
-  open override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode(relativeLocation, forKey: "relativeLocation") }
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil
