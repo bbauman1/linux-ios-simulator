@@ -117,7 +117,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   [_fields addObject:f];
   if (h) h(f);
 }
-// On iOS 27 an action sheet is a popover beside its source. Without a source it stands in the middle, like an alert; that is a guess.
+// On iOS 27 an action sheet is a popover beside its source. Without a source it stands in the middle, like an alert, with a plain title.
 - (BOOL)simGlass { return SIMSystemVersion() >= 26; }
 - (BOOL)simInPopover { return (self.simGlass || SIMIsPad()) && _preferredStyle == UIAlertControllerStyleActionSheet && SIMHasSource(self.popoverPresentationController); }
 - (CGSize)preferredContentSize {
@@ -142,6 +142,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass, bubble = self.simInPopover;
   if (bubble) [v addSubview:_panel = [UIView new]]; else _panel = Panel(v, sheet ? 13 : 14);
   _titleLabel = [self simLabel:self.title size:sheet ? 13 : 17 weight:UIFontWeightSemibold];
+  if (self.simGlass && !bubble && _preferredStyle == UIAlertControllerStyleActionSheet) { _titleLabel.font = [UIFont systemFontOfSize:17]; _titleLabel.textAlignment = NSTextAlignmentCenter; }
   _messageLabel = [self simLabel:_message size:self.simGlass ? 15 : 13 weight:UIFontWeightRegular];
   if (self.simGlass && _message) {
     NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];

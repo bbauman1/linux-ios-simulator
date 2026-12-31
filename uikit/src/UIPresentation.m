@@ -215,8 +215,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _shadow.frame = _content.frame = all;
   if (_glass) _content.frame = b;  // on iOS 27 the arrow is no room for contents
   _plate.frame = b;
-  UIRectCorner c = self.corners;  // UIRectCorner and CACornerMask have the same bits
-  _plate.layer.maskedCorners = c == UIRectCornerAllCorners ? 15 : (CACornerMask)c;
+  _plate.layer.maskedCorners = (CACornerMask)(self.corners & 15);  // the same bits
   _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown || (_glass && !_fill);
   _glass.frame = b;
   [_glass pointTo:_arrow along:_tip - (_arrow == UIPopoverArrowDirectionUp || _arrow == UIPopoverArrowDirectionDown ? b.origin.x : b.origin.y) height:kArrow];

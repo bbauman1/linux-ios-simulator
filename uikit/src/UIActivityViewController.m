@@ -63,7 +63,7 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
 
 @interface UIActivityViewController () <UITableViewDataSource, UITableViewDelegate>
 @end
-@implementation UIActivityViewController { NSArray *_items, *_own; NSArray<UIActivity *> *_shown; UITableView *_table; BOOL _finished; }
+@implementation UIActivityViewController { NSArray *_items, *_own; NSArray<UIActivity *> *_shown; UITableView *_table; UIView *_head; BOOL _finished; }
 - (instancetype)initWithActivityItems:(NSArray *)i applicationActivities:(NSArray *)a {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _items = [i copy]; _own = [a copy];
@@ -119,11 +119,23 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   _table.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   _table.dataSource = self;
   _table.delegate = self;
-  for (UIView *v in @[ _table, icon, label, close ]) [self.view addSubview:v];
+  _head = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 72)];
+  _head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+  for (UIView *v in @[ icon, label, close ]) [_head addSubview:v];
+  for (UIView *v in @[ _table, _head ]) [self.view addSubview:v];
   if (!SIMOnPad() || self.preferredContentSize.height > 0) return;
   // A popover is as high as its rows.
   [_table layoutIfNeeded];
   self.preferredContentSize = CGSizeMake(375, MIN(72 + _table.contentSize.height, 640));
+}
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  if (!SIMIsPad()) return;
+  // The arrow of a popover takes room at one side.
+  UIEdgeInsets i = self.view.safeAreaInsets;
+  CGSize z = self.view.bounds.size;
+  _head.frame = CGRectMake(i.left, i.top, z.width - i.left - i.right, 72);
+  _table.frame = CGRectMake(0, i.top + 72, z.width, z.height - i.top - 72);
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _shown.count; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
