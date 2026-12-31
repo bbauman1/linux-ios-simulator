@@ -76,30 +76,6 @@
    "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
   },
   {
-   "pr": 1000127,
-   "branch": "viewer/agent-asks",
-   "sha": "b179bc82b602e784e19de8881dd0cc3da05eadfc",
-   "title": "Drag, draw, several fingers, steps and shorter answers for agents",
-   "body": "Agents that built five apps with tapsim asked for these. All are actions of the command line, the MCP server and the HTTP API; `tapsim help` lists them.\n\n- `drag` from one element or point to another, with a hold first for drag and drop and for moving rows. `draw` follows free strokes. `touches` puts several fingers down at once, for chords and games.\n- `press_key` takes letters and modifiers, such as `key=s modifiers=command`. `type_text replace=true` replaces what a field holds. `keyboard` shows or hides the software keyboard. In SwiftUI, Command with A, X, C and V now edits text.\n- `steps` runs several actions in one call. `performance` counts the pictures a second.\n- Shorter answers: `tree=changes` or `tree=none` on every action, and the keyboard is one line.\n- What lies behind a sheet or an alert is marked, and tapping it is refused instead of hitting what is on top. A name that doesn't match says when scrolling may help.\n- Commands no longer wait 5 seconds each time in an app that never stops moving.\n- `logs` can filter, and counts repeated lines. `data` tells where an app keeps its files, and `restart fresh=true` starts it as if just installed.\n- A swipe can start at a point, an empty text field answers to its placeholder, and after a crash only the first command shows the whole stack.\n- Errors name the value that is missing or unknown. A swipe that starts under the home bar is kept inside the safe area.",
-   "since": 1798680973.467013,
-   "ok": "b179bc82b602e784e19de8881dd0cc3da05eadfc",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
-   "hurry": false,
-   "pull": 601
-  },
-  {
-   "pr": 1000128,
-   "branch": "uikit/window-stays-shown",
-   "sha": "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c",
-   "title": "A window without a scene isn't hidden, only off the screen",
-   "body": "Follows the measurement on iOS 18.0 and 27.2: a window whose `windowScene` becomes nil leaves the screen and the window before it is key again, but `isHidden` stays false and no notification says that it was hidden. With a scene again, it is back.\n\nTested in `uikit/tests/main.m` (`uikit_tests <folder> iphone16`), which now gives its window a scene.",
-   "since": 1798681011.8448777,
-   "hurry": false,
-   "ok": "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c",
-   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc",
-   "pull": 602
-  },
-  {
    "pr": 1000130,
    "branch": "viewer/new-app",
    "sha": "450087ccb472b2f18a1454a69e2fdf8d56231152",
@@ -109,30 +85,6 @@
    "hurry": false,
    "ok": "2e407d0631f4c1017d7dfca5c07bbb069ee9f17a",
    "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3"
-  },
-  {
-   "pr": 1000131,
-   "branch": "swiftui/closed-stacks",
-   "sha": "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
-   "title": "Closed navigation stacks and ended timers leave memory",
-   "body": "Two leaks that showed in an app that was used for minutes.\n\n**Closed navigation stacks.** A stack's state has the actions that push and pop. They hold the stack, which holds the state, so every sheet with a `NavigationStack` stayed in memory after it closed, with whatever the app gave it. State that keeps such actions now lets go of them when its view leaves for good (`HoldsItsView`). Test: `aClosedStackLeavesNothingBehind`, which found all four closed pages before.\n\n**Timers.** Foundation's `Timer` on Linux holds itself and gives Core Foundation no way to let go, so every timer stayed for good, with what its block holds. Repeating effects make many a second. `CLocalized/timers.c` puts a function in Foundation's jump table for `CFRunLoopTimerCreate` that adds the missing release. Test: `TimerTests`.",
-   "since": 1798682035.969906,
-   "hurry": false,
-   "ok": "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
-   "pull": 603
-  },
-  {
-   "pr": 1000132,
-   "branch": "rendering/engine",
-   "sha": "1e75eb4d393b9361d4d0fc5c265db8765f89254c",
-   "title": "Metal shaders with lists of lights run on eight pixels at once",
-   "body": "Three kinds of Metal shaders ran one pixel at a time, or not at all, and now run on eight pixels at once:\n\n- A struct that holds an array of structs, such as a scene with its lights.\n- `constant bool a = !on, b = on && kind > 1;`: several constants in one line that depend on function constants. Only the first was recognized, and the file didn't compile.\n- `x * list[i].value`, where each pixel may ask for another `i`. The place was only looked up per pixel if nothing was multiplied before it.\n\nTest: a compute function with lights in a struct, indexed per thread, under six sets of function constants, against numbers worked out in the test. 170 shader files of an open source photo app compile as before.",
-   "since": 1798682257.1059406,
-   "hurry": false,
-   "ok": "1e75eb4d393b9361d4d0fc5c265db8765f89254c",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
-   "pull": 604
   },
   {
    "pr": 1000133,
@@ -340,11 +292,6 @@
  ],
  "failed": [],
  "landed": [
-  493,
-  480,
-  489,
-  493,
-  484,
   484,
   492,
   491,
@@ -539,7 +486,12 @@
   1000124,
   1000124,
   1000120,
-  1000111
+  1000111,
+  1000111,
+  1000127,
+  1000128,
+  1000131,
+  1000132
  ],
  "last": 1000140,
  "pulls": {
