@@ -535,10 +535,11 @@ struct Tool: ParsableCommand {
         @Flag var separateNetworking = false
         @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
+        @Flag var isLenient = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, hideDarwin: hideDarwin,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, isLenient: isLenient, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }

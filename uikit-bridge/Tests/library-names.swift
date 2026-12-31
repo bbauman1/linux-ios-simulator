@@ -55,6 +55,9 @@ final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoi
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
 typealias Face = UIFont
+final class Archived: UIView {
+  override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode("tab", forKey: "kind") }
+}
 @main @MainActor struct Main {
   static var failed = 0
   static func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
@@ -118,6 +121,8 @@ typealias Face = UIFont
     let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")
     let red = NSMutableAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red]); red.append(NSAttributedString(string: "b", attributes: [.foregroundColor: UIColor.red]))
     check(Set([Line(text: red), Line(text: NSAttributedString(string: "ab", attributes: [.foregroundColor: UIColor.red]))]).count == 1, "equal texts")
+    let writer = NSKeyedArchiver(requiringSecureCoding: false); Archived().encode(with: writer); writer.finishEncoding()
+    check((try? NSKeyedUnarchiver(forReadingFrom: writer.encodedData))?.decodeObject(forKey: "kind") as? String == "tab", "a view that is written to an archive")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }
