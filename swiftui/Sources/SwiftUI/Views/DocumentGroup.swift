@@ -4,7 +4,13 @@ import FoundationAdditions
 import UniformTypeIdentifiers
 
 /// A group of documents, or how the start screen looks.
-enum DocumentPart { case group(DocumentKind), launch(DocumentLaunchLook) }
+enum DocumentPart {
+    case group(DocumentKind), launch(DocumentLaunchLook)
+    func wrapped(_ wrap: @escaping (AnyView) -> AnyView) -> DocumentPart {
+        guard case .group(let kind) = self else { return self }
+        return .group(DocumentKind(readable: kind.readable, writable: kind.writable, create: kind.create, open: { wrap(try kind.open($0, $1)) }))
+    }
+}
 struct DocumentKind {
     let readable: [UTType], writable: [UTType]
     /// Writes a new document to a file. Nil for documents that can only be viewed.
@@ -225,6 +231,6 @@ private struct LaunchAccessory<Content: View>: View {
     }
 }
 #else
-enum DocumentPart {}
+enum DocumentPart { func wrapped(_ wrap: @escaping (AnyView) -> AnyView) -> DocumentPart { switch self {} } }
 @MainActor func documentStart(_ parts: [DocumentPart]) -> AnyView { AnyView(EmptyView()) }
 #endif

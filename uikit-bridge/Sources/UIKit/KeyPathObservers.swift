@@ -72,6 +72,8 @@ extension NSObjectProtocol where Self: NSObject {
     }
 }
 extension NSObject {
+    /// In place of `super.awakeFromNib` where the class above is NSObject.
+    public func _simAwoke() {}
     /// What simrewrite puts in place of `super.observeValue`. Apple's throws an exception, because nobody handled the change.
     public func _simUnobserved(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     /// For code that only knows that it has an NSObject.

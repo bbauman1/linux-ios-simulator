@@ -49,10 +49,12 @@ static SIMTransitionCoordinator *gCoordinator;
 @property(nonatomic, weak) UIPresentationController *controller;
 @property(nonatomic, copy) BOOL (^passes)(CGPoint, UIView *);  // let this touch through to the screen behind
 @property(nonatomic, copy) dispatch_block_t turned;
+@property(nonatomic) BOOL blocks;  // open, and what is behind can't be used
 @end
 @implementation SIMStage {
   CGSize _was;
 }
+- (BOOL)simBlocksBehind { return _blocks; }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
   UIView *v = [super hitTest:p withEvent:e];
   return _passes && _passes(p, v) ? nil : v;
@@ -89,7 +91,7 @@ static SIMTransitionCoordinator *gCoordinator;
   }
   return self;
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSString *)accessibilityLabel { return @"Sheet Grabber"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -457,6 +459,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   UIView *v = self.behind;
   BOOL large = open && self.sheet && !_wide && _height - _lift >= self.full - 0.5;
   if (_style == UIModalPresentationPageSheet && ![self stacked] && !Glass()) v.simElevated = large;
+  _stage.blocks = open && ![self bright];
   BOOL dims = open && (self.alert || _dim) && ![self bright];
   v.tintAdjustmentMode = dims ? UIViewTintAdjustmentModeDimmed : UIViewTintAdjustmentModeAutomatic;
 }
@@ -876,6 +879,8 @@ void SIMAdaptPresentations(UIViewController *below) {
     else if (!p.popover) p.card.frame = p.stage.bounds;
     UIView *v = vc.view;
     if (p.popover) { [p placeBubble]; ((_UIPopoverView *)p.card).content = v; }
+    // A page from a storyboard still has the size it was designed in, and presentation controllers such as BottomPopup's read the width from it.
+    if (custom && vc.storyboard) v.frame = p.stage.bounds;
     v.frame = custom ? c.frameOfPresentedViewInContainerView : p.card.bounds;
     if (!alert && !custom) v.autoresizingMask = fill;
     if (covers) [root simBeginDisappear:a];

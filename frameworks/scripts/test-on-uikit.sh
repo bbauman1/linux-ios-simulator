@@ -8,6 +8,7 @@ if [ -d "$sim/render/lib" ]; then
   gnustep=${GNUSTEP:-$sim/gnustep}; export SIMSYMBOLS_DIR=$sim/symbols SWIFTUI_HOST=$sim/modules/swiftui/libSimRenderHost.so SIMRENDER_FONT_PATH=/usr/share/fonts:$sim/build/rendering/fonts
   export LD_LIBRARY_PATH=$sim/foundation:$sim/render/lib:$sim/symbols/lib:$gnustep/lib
 fi
+export TAPSIM_METALC=$PWD/../objc-frameworks/metal/metalc TAPSIM_CLANG=${TAPSIM_CLANG:-$(dirname "$(command -v swiftc)")/clang}   # for shaders that are built while a program runs
 one() {
   local file=$PWD/Tests/OnUIKit/$1.swift dir=$work/$1; mkdir -p "$dir/home"
   "$build/simrewrite" --selectors "$build/selectors.json" --module Tests --output "$dir" "$file" || return 1

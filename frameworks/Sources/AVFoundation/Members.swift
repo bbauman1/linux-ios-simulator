@@ -751,7 +751,6 @@ extension AVPlayerItem {
   public var automaticallyHandlesInterstitialEvents: Bool { get { _simKept(self, "automaticallyHandlesInterstitialEvents") ?? false } set { _simKeep(self, "automaticallyHandlesInterstitialEvents", newValue) } }
   public var translatesPlayerInterstitialEvents: Bool { get { _simKept(self, "translatesPlayerInterstitialEvents") ?? false } set { _simKeep(self, "translatesPlayerInterstitialEvents", newValue) } }
   public var template: AVPlayerItem? { get { _simKept(self, "template") ?? nil } set { _simKeep(self, "template", newValue) } }
-  public var timebase: CMTimebase? { get { _simKept(self, "timebase") ?? nil } set { _simKeep(self, "timebase", newValue) } }
   public var preferredMaximumResolutionForExpensiveNetworks: CGSize { get { _simKept(self, "preferredMaximumResolutionForExpensiveNetworks") ?? .zero } set { _simKeep(self, "preferredMaximumResolutionForExpensiveNetworks", newValue) } }
   public var textStyleRules: [AVTextStyleRule]? { get { _simKept(self, "textStyleRules") ?? nil } set { _simKeep(self, "textStyleRules", newValue) } }
   public var recommendedTimeOffsetFromLive: CMTime { get { _simKept(self, "recommendedTimeOffsetFromLive") ?? .invalid } set { _simKeep(self, "recommendedTimeOffsetFromLive", newValue) } }

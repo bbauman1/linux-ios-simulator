@@ -23,13 +23,20 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 @property(nonatomic) CGFloat indent;
 @property(nonatomic) BOOL opened;  // its submenu is open beside it
 @property(nonatomic) CGFloat arrowRoom;
+@property(nonatomic) UIMenuElementSize tile;  // small or medium: one of several beside each other. Large: a row
 @property(nonatomic) CGFloat band;  // height of the band before it, negative if that is below it now
 @property(nonatomic, weak) UIView *bandView;
 @end
-@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; BOOL _red; }
+/// Elements beside each other: up to four small ones, or three medium ones.
+@interface _UIMenuTiles : NSObject { @package NSMutableArray<UIMenuElement *> *_elements; UIMenuElementSize _size; UIMenu *_of; }
+@end
+@implementation _UIMenuTiles
+@end
+static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette || m.preferredElementSize == UIMenuElementSizeSmall || m.preferredElementSize == UIMenuElementSizeMedium; }
+@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; BOOL _red, _on; }
 - (instancetype)initWithElement:(UIMenuElement *)e header:(BOOL)header indent:(CGFloat)indent {
   if ((self = [super initWithFrame:CGRectZero])) {
-    _element = e; _header = header; _indent = indent;
+    _element = e; _header = header; _indent = indent; _tile = UIMenuElementSizeLarge;
     UIAction *a = [e isKindOfClass:[UIAction class]] ? (UIAction *)e : nil;
     UIMenu *m = [e isKindOfClass:[UIMenu class]] ? (UIMenu *)e : nil;
     BOOL off = a.attributes & UIMenuElementAttributesDisabled, red = a.attributes & UIMenuElementAttributesDestructive || m.options & UIMenuOptionsDestructive;
@@ -90,14 +97,27 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     _lit.hidden = !lit; _bandView.hidden = lit;
     return;
   }
-  self.backgroundColor = lit ? UIColor.systemFillColor : nil;
+  self.backgroundColor = lit || _on ? UIColor.systemFillColor : nil;
 }
 - (CGFloat)room:(CGFloat)w {
   if (PadGlass()) return MAX(0, w - _indent - 20 - _arrowRoom);
   if (Glass()) return MAX(0, w - _indent - (_mark && [_element isKindOfClass:[UIMenu class]] ? 48 : 24));
   return MAX(0, w - _indent - (_icon ? 48 : 16) - _arrowRoom);
 }
+- (void)setTile:(UIMenuElementSize)t {
+  _tile = t;
+  const BOOL small = t == UIMenuElementSizeSmall;
+  _mark.hidden = _sub.hidden = YES;
+  _label.hidden = small && _icon;
+  _label.numberOfLines = 1;
+  _label.textAlignment = NSTextAlignmentCenter;
+  if (!small) _label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+  if ([_element isKindOfClass:[UIAction class]] && ((UIAction *)_element).state == UIMenuElementStateOn) { _on = YES; [self simStateChanged]; }
+}
 - (CGSize)sizeThatFits:(CGSize)s {
+  // The heights are guesses.
+  if (_tile == UIMenuElementSizeSmall) return CGSizeMake(s.width, Glass() ? kGlassRow : kRow);
+  if (_tile == UIMenuElementSizeMedium) return CGSizeMake(s.width, 64);
   CGFloat r = [self room:s.width], h = [_label sizeThatFits:CGSizeMake(r, 0)].height + (_sub ? [_sub sizeThatFits:CGSizeMake(r, 0)].height : 0);
   if (PadGlass()) return CGSizeMake(s.width, MAX(38, h + 20));
   if (Glass()) return CGSizeMake(s.width, MAX(kGlassRow, h + 65.0 / 3));
@@ -112,6 +132,18 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 - (void)simPlaceUIContextMenuCell {
   [super layoutSubviews];
   CGSize b = self.bounds.size;
+  if (_tile != UIMenuElementSizeLarge) {
+    const CGFloat gap = 4, h = [_label sizeThatFits:CGSizeZero].height;
+    const BOOL both = _icon && !_label.hidden;
+    const CGFloat top = both ? (b.height - 24 - gap - h) / 2 : 0;
+    CGSize s = _icon.intrinsicContentSize;
+    if (!_icon.image.symbolImage && s.width > 0 && s.height > 0) { CGFloat k = MIN(1, MIN(24 / s.width, 24 / s.height)); s.width *= k; s.height *= k; }
+    _icon.frame = CGRectMake(PX((b.width - s.width) / 2), PX(both ? top + (24 - s.height) / 2 : (b.height - s.height) / 2), s.width, s.height);
+    _label.frame = CGRectMake(gap, PX(both ? top + 24 + gap : (b.height - h) / 2), MAX(0, b.width - 2 * gap), h);
+    _lit.frame = Glass() ? CGRectInset(self.bounds, 4, 0) : self.bounds;
+    _lit.layer.cornerRadius = Glass() ? MIN(21, b.height / 2) : 0;
+    return;
+  }
   CGFloat r = [self room:b.width];
   CGSize t = [_label sizeThatFits:CGSizeMake(r, 0)], u = _sub ? [_sub sizeThatFits:CGSizeMake(r, 0)] : CGSizeZero;
   CGFloat y = PX((b.height - t.height - u.height) / 2 - (Glass() ? 1 / 3.0 : 0));
@@ -139,7 +171,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   v.frame = CGRectMake(PX(x - s.width / 2), PX((self.bounds.size.height - s.height) / 2), s.width, s.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityIdentifier { return super.accessibilityIdentifier ?: _element.accessibilityIdentifier; }
 - (NSString *)accessibilityLabel { return _sub ? [NSString stringWithFormat:@"%@, %@", _label.text, _sub.text] : _label.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -217,7 +249,15 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
         [groups addObject:[NSMutableArray new]];
       } else if (![x isKindOfClass:[UIAction class]] || !(((UIAction *)x).attributes & UIMenuElementAttributesHidden)) {
         if ([x isKindOfClass:[UIAction class]] && [((UIAction *)x).identifier isEqual:@"loading"]) ((UIAction *)x).attributes = UIMenuElementAttributesDisabled;
-        [groups.lastObject addObject:x];
+        if (!Tiled(m)) { [groups.lastObject addObject:x]; continue; }
+        _UIMenuTiles *t = groups.lastObject.lastObject;
+        const UIMenuElementSize size = m.preferredElementSize == UIMenuElementSizeMedium ? UIMenuElementSizeMedium : UIMenuElementSizeSmall;
+        if (![t isKindOfClass:[_UIMenuTiles class]] || t->_of != m || t->_elements.count >= (size == UIMenuElementSizeSmall ? 4 : 3)) {
+          t = [_UIMenuTiles new];
+          t->_elements = [NSMutableArray new]; t->_size = size; t->_of = m;
+          [groups.lastObject addObject:t];
+        }
+        [t->_elements addObject:x];
       }
     }
   }
@@ -282,6 +322,21 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
         y += h + (!pad ? 16 : glass ? 12 : 18);
         continue;
       }
+      if ([e isKindOfClass:[_UIMenuTiles class]]) {
+        _UIMenuTiles *t = e;
+        const CGFloat from = glass ? side - 8 : 0, wide = (kWidth - 2 * from) / t->_elements.count;
+        CGFloat h = 0;
+        for (NSUInteger i = 0; i < t->_elements.count; i++) {
+          _UIContextMenuCell *c = [[_UIContextMenuCell alloc] initWithElement:t->_elements[i] header:NO indent:0];
+          c.tile = t->_size;
+          h = [c sizeThatFits:CGSizeZero].height;
+          c.frame = CGRectMake(from + wide * (!self.simRTL ? i : t->_elements.count - 1 - i), y, wide, h);
+          [_list addSubview:c]; [cells addObject:c];
+          if (i && !glass) { UIView *l = [UIView new]; l.userInteractionEnabled = NO; l.backgroundColor = line; l.frame = CGRectMake(PX(wide * i), y, hair, h); [_list addSubview:l]; }
+        }
+        y += h;
+        continue;
+      }
       _UIContextMenuCell *c = [[_UIContextMenuCell alloc] initWithElement:e header:NO indent:indent];
       c.arrowRoom = room; last = c;
       if (!glass && !_reversed && g != groups.firstObject && e == g.firstObject) { c.band = kGroupGap; c.bandView = band; }
@@ -328,6 +383,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   CGRect _anchor;
   CGSize _screen;
 }
+- (BOOL)simBlocksBehind { return !_shut; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _open = [NSMutableArray new]; self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; }
   return self;

@@ -58,11 +58,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
       NSLayoutManager *m = [NSLayoutManager new];
       m.simDrawsLists = YES;
       if (!c) _container = [[NSTextContainer alloc] initWithSize:CGSizeMake(f.size.width, CGFLOAT_MAX)];
-      _container.widthTracksTextView = YES;
       [m addTextContainer:_container];
       _storage = [NSTextStorage new];
       [_storage addLayoutManager:m];
     } else _storage = c.layoutManager.textStorage;
+    _container.widthTracksTextView = YES;  // also one that the app made
     _container.simView = self;
     _layoutManager = _container.layoutManager;
     _typing = [@{NSFontAttributeName : [UIFont systemFontOfSize:12]} mutableCopy];
@@ -256,7 +256,21 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 }
 - (NSArray *)selectedRanges { return @[ [NSValue valueWithRange:_selection] ]; }
 - (void)setSelectedRanges:(NSArray<NSValue *> *)r { if (r.count) self.selectedRange = r[0].rangeValue; }
-- (NSRange)simWordRangeAt:(NSUInteger)i { return _storage.length ? [_layoutManager simWordAt:i] : NSMakeRange(0, 0); }
+// Between words, the one that ends there or the next one.
+- (NSRange)simWordRangeAt:(NSUInteger)i {
+  NSString *s = _storage.string;
+  const NSUInteger n = s.length;
+  if (!n) return NSMakeRange(0, 0);
+  NSCharacterSet *blank = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+  NSUInteger at = MIN(i, n - 1);
+  if (i >= n || [blank characterIsMember:[s characterAtIndex:at]]) {
+    NSUInteger k = MIN(i, n);
+    while (k > 0 && [blank characterIsMember:[s characterAtIndex:k - 1]]) k--;
+    if (k > 0) at = k - 1;
+    else while (at < n - 1 && [blank characterIsMember:[s characterAtIndex:at]]) at++;
+  }
+  return [_layoutManager simWordAt:at];
+}
 // The newer forms of these are for several ranges, of which there is only ever one here.
 - (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
   id<UITextViewDelegate> d = self.delegate;
@@ -470,7 +484,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (!_storage.length) { [_marks tapped:was]; return; }
   NSInteger at = [self closestPositionToPoint:p]->_at;
   if (t.tapCount >= 3) self.selectedRange = [_storage.string paragraphRangeForRange:NSMakeRange((NSUInteger)at, 0)];
-  else if (t.tapCount == 2) self.selectedRange = [_layoutManager simWordAt:(NSUInteger)at];
+  else if (t.tapCount == 2) self.selectedRange = [self simWordRangeAt:(NSUInteger)at];
   else self.selectedRange = NSMakeRange((NSUInteger)at, 0);
   if (t.tapCount > 1 && _selection.length) [_marks showMenu]; else [_marks tapped:was && NSEqualRanges(before, _selection)];
 }
@@ -592,7 +606,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 }
 
 - (NSString *)simAccessibilityRole { return @"textView"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: _secureTextEntry ? [self simShown:_storage].string : self.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
