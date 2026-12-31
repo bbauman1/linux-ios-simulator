@@ -78,7 +78,7 @@ open class AVPlayerView: UIView {
   open var updatesNowPlayingInfoCenter: Bool = false
   open var isReadyForDisplay: Bool = false
   private var _videoBounds: NSRect?; open var videoBounds: NSRect { get { _videoBounds ?? _missing() } set { _videoBounds = newValue } }
-  private var _videoGravity: AVLayerVideoGravity?; open var videoGravity: AVLayerVideoGravity { get { _videoGravity ?? _missing() } set { _videoGravity = newValue } }
+  private var _videoGravity: AVLayerVideoGravity?; open var videoGravity: AVLayerVideoGravity { get { _videoGravity ?? .resizeAspect } set { _videoGravity = newValue } }
   open var allowsVideoFrameAnalysis: Bool = false
   private var _videoFrameAnalysisTypes: AVVideoFrameAnalysisType?; open var videoFrameAnalysisTypes: AVVideoFrameAnalysisType { get { _videoFrameAnalysisTypes ?? _missing() } set { _videoFrameAnalysisTypes = newValue } }
   open var speeds: [AVPlaybackSpeed] = []
@@ -283,7 +283,7 @@ extension AVLegibleMediaOptionsMenuController { public struct MenuContents: Opti
   public static let legible = MenuContents(rawValue: 1 << 2)
 } }
 public struct AVLegibleMediaOptionsMenuState: @unchecked Sendable {
-  private var _enabled: ObjCBool?; public var enabled: ObjCBool { get { _enabled ?? _missing() } set { _enabled = newValue } }
+  private var _enabled: ObjCBool?; public var enabled: ObjCBool { get { _enabled ?? false } set { _enabled = newValue } }
   public var reason: AVLegibleMediaOptionsMenuController.StateChangeReason = .none
   public init() {  }
   public init(enabled: ObjCBool, reason: AVLegibleMediaOptionsMenuController.StateChangeReason) { self.enabled = enabled; self.reason = reason }
@@ -503,7 +503,7 @@ extension AVContinuityDevicePickerViewControllerDelegate {
 open class AVCaptureView: UIView {
   open var session: AVCaptureSession? = nil
   open var controlsStyle: AVCaptureViewControlsStyle = .inline
-  private var _videoGravity: AVLayerVideoGravity?; open var videoGravity: AVLayerVideoGravity { get { _videoGravity ?? _missing() } set { _videoGravity = newValue } }
+  private var _videoGravity: AVLayerVideoGravity?; open var videoGravity: AVLayerVideoGravity { get { _videoGravity ?? .resizeAspect } set { _videoGravity = newValue } }
   open weak var delegate: (any AVCaptureViewDelegate)? = nil
   open var fileOutput: AVCaptureFileOutput? = nil
   open func setSession(_ a: AVCaptureSession?, showVideoPreview: Bool, showAudioPreview: Bool) { _idle() }

@@ -2,11 +2,6 @@ import Foundation
 
 // Tables. A phone shows the first column only, as a list, which is what iOS does in compact widths.
 
-extension Never: @retroactive SortComparator {
-    public typealias Compared = Never
-    public var order: SortOrder { get { fatalError() } set {} }
-    public func compare(_ lhs: Never, _ rhs: Never) -> ComparisonResult {}
-}
 
 public struct _TableColumn<RowValue: Identifiable> {
     let label: AnyView, content: (RowValue) -> AnyView
