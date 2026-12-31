@@ -39,6 +39,8 @@ public struct Toolchain: Codable, Sendable {
     /// Packages, by lowercase name, that are built as they are for Linux: with its platform conditions and without the
     /// simulator's modules.
     public var linuxPackages: [String] = []
+    /// Module folders for single packages from `linuxPackages`, by the same names. GRDB, for one, has an own part for Combine.
+    public var linuxPackageModulePaths: [String: [String]] = [:]
     public var frameworkSearchPaths: [String] = []
     /// Modules that every Swift file sees without importing them, because Apple's Foundation includes what is in them.
     public var implicitImports: [String] = []
@@ -86,6 +88,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.foundationSources, \.foundationSources); try read(.sourceRewriter, \.sourceRewriter)
         try read(.metalCompiler, \.metalCompiler); try read(.compiledLibrarySupport, \.compiledLibrarySupport)
         try read(.modulePathsWhenImported, \.modulePathsWhenImported); try read(.linuxPackages, \.linuxPackages)
+        try read(.linuxPackageModulePaths, \.linuxPackageModulePaths)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
@@ -134,6 +137,7 @@ public struct Toolchain: Codable, Sendable {
         }
         toolchain.foundationSources = toolchain.foundationSources.map { absolute($0, relativeTo: base) }
         toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
+        toolchain.linuxPackageModulePaths = toolchain.linuxPackageModulePaths.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.librarySearchPaths = toolchain.librarySearchPaths.map { absolute($0, relativeTo: base) }

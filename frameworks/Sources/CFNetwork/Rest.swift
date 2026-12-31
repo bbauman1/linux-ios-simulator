@@ -107,7 +107,7 @@ public enum CFHostInfoType: Int32, Sendable {
 }
 public struct CFHostClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
 }
 open class CFHTTPAuthentication: NSObject, @unchecked Sendable {
@@ -141,7 +141,7 @@ public enum CFNetServiceMonitorType: Int32, Sendable {
 }
 public struct CFNetServiceClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? _missing() } set { _version = newValue } }
+  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
   public init() {  }
 }
 public struct CFNetServiceRegisterFlags: RawRepresentable, Hashable, @unchecked Sendable {

@@ -158,7 +158,7 @@ extension InferenceValue.MutableViewRepresentable {
   public func mutableView() -> InferenceValue.MutableView { InferenceValue.MutableView() }
 }
 public struct ImageDescriptor: @unchecked Sendable {
-  private var _pixelFormatType: OSType?; public var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; public var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   public var width: Int = 0
   public var height: Int = 0
   init() {}

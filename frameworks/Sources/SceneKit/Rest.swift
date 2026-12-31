@@ -283,3 +283,7 @@ public let SCNConsistencyXMLSchemaValidationError: Int = 1005
 // let SCNMatrix4Identity: SCNMatrix4
 public let SCN_ENABLE_METAL: Int32 = 1
 public let SCN_ENABLE_OPENGL: Int32 = 1
+/// Apple's usual values
+final class CameraControls: NSObject, SCNCameraControlConfiguration {
+  let allowsTranslation = true, autoSwitchToFreeCamera = true, flyModeVelocity: CGFloat = 1, panSensitivity: CGFloat = 1, rotationSensitivity: CGFloat = 1, truckSensitivity: CGFloat = 1
+}

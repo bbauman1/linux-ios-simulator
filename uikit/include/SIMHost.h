@@ -18,6 +18,9 @@ UIKIT_EXTERN void SIMHostSetDarkMode(BOOL dark);
 /// For tests: as if the app were in a language that goes from right to left. Views made before keep their layout until the next one.
 UIKIT_EXTERN void SIMHostSetRightToLeft(BOOL rightToLeft);
 UIKIT_EXTERN void SIMHostSetContentSizeCategory(UIContentSizeCategory category);
+/// The accessibility settings that are on, with commas between them: voice_over, reduce_motion, reduce_transparency, increase_contrast,
+/// differentiate_without_color, button_shapes. The app is told, but UIKit's own look stays the same. SIM_ACCESSIBILITY does it at launch.
+UIKIT_EXTERN void SIMHostSetAccessibility(NSString *names);
 /// Launches the app without entering a run loop, and takes over the clock:
 /// time moves only in SIMHostAdvance, so runs are repeatable.
 UIKIT_EXTERN void SIMHostLaunch(NSString *_Nullable delegateClassName);
