@@ -67,3 +67,20 @@ extension MLMultiArray {
   }
   public var pixelBuffer: CVPixelBuffer? { picture }
 }
+
+/// What a model remembers between two answers. Only neural networks have such a memory, and those don't run here, so the state of
+/// any model that loads is empty.
+public final class MLState: NSObject, @unchecked Sendable {
+  private let buffers: [String: MLMultiArray]
+  init(_ buffers: [String: MLMultiArray] = [:]) { self.buffers = buffers }
+  @discardableResult public func withMultiArray<R>(for stateName: String, _ body: (MLMultiArray) throws -> R) rethrows -> R {
+    guard let array = buffers[stateName] else { fatalError("The model has no state named \(stateName)") }
+    return try body(array)
+  }
+}
+extension MLModel {
+  public func makeState() -> MLState { MLState() }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState) throws -> any MLFeatureProvider { try prediction(from: input) }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions) throws -> any MLFeatureProvider { try prediction(from: input, options: options) }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions = MLPredictionOptions()) async throws -> any MLFeatureProvider { try await prediction(from: input, options: options) }
+}

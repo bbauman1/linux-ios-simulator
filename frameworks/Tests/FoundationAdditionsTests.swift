@@ -86,6 +86,14 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
     same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
     same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
+    let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
+    try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))
+    let arabic = Bundle(path: ar.path)!
+    same([0, 1, 2, 3, 11, 100].map { String(localized: "in \($0) years", bundle: arabic, locale: Locale(identifier: "ar")) }, ["z", "o", "t", "f", "m", "x"], "six forms in Arabic")
+    same([1, 2, 11].map { simulatorFormat(simulatorLocalizedString("in %lld years", nil, arabic, ""), nil, [$0]) }, ["o", "t", "m"], "the same through a format")
+    // The app itself in another language, as with -AppleLanguages "(ar)"
+    UserDefaults.standard.set("(ar)", forKey: "AppleLanguages"); same(simulatorLanguages(from: ["en", "ar"], for: nil), ["ar"], "asked for at the start"); UserDefaults.standard.removeObject(forKey: "AppleLanguages")
     let mixed = Bundle(path: folder.path)!
     same(simulatorLocalizedString("Hi", "Words", mixed, ""), "Hi in English", "a table in the phone's language"); same(simulatorLocalizedString("Ho", "Words", mixed, ""), "Ho", "the key when there is no text")
     let elsewhere: Bundle? = nil

@@ -34,7 +34,7 @@ open class SCNScene: NSObject {
   public struct LoadingOption: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let createNormalsIfAbsent = Self(rawValue: "kSceneSourceCreateNormalsIfAbsent"), checkConsistency = Self(rawValue: "kSceneSourceCheckConsistency"), flattenScene = Self(rawValue: "kSceneSourceFlattenScene")
+    public static let createNormalsIfAbsent = Self(rawValue: "kSceneSourceCreateNormalsIfAbsent"), preserveOriginalTopology = Self(rawValue: "kSceneSourcePreserveOriginalTopology"), checkConsistency = Self(rawValue: "kSceneSourceCheckConsistency"), flattenScene = Self(rawValue: "kSceneSourceFlattenScene")
     public static let convertToYUp = Self(rawValue: "kSceneSourceConvertToYUpIfNeeded"), convertUnitsToMeters = Self(rawValue: "kSceneSourceConvertToUnit"), animationImportPolicy = Self(rawValue: "kSceneSourceAnimationLoadingMode"), assetDirectoryURLs = Self(rawValue: "kSceneSourceAssetDirectoryURLs")
   }
   public struct Attribute: RawRepresentable, Hashable, Sendable {
