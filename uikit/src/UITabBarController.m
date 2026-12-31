@@ -169,7 +169,7 @@ static void Appear(UIView *v, BOOL on) {
   _badge.frame = CGRectMake((w - b.width) / 2, (18 - b.height) / 2, b.width, b.height);
 }
 - (NSString *)simAccessibilityRole { return @"radioButton"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return self.selected ? @"1" : @"0"; }
 @end
 
@@ -710,7 +710,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _index = NSNotFound;
     _tabBar = [UITabBar new];
     __weak UITabBarController *me = self;
-    _tabBar.simTapped = ^(UITabBarItem *i) { [me simTap:i]; };
+    _tabBar.simTapped = ^(UITabBarItem *i) { [me simEndCarrying]; [me simTap:i]; };
     _tabBar.simExpand = ^{ [me simShrink:NO]; };
     _tabs = @[];
   }
@@ -1188,6 +1188,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     [self->_tabBar layoutIfNeeded];
   }];
 }
+- (void)simEndCarrying { if (_carrier) [self.simNav simFinishNow]; }
 - (void)simSettleBar {
   if (!self.viewIfLoaded) return;
   _carrier = nil;

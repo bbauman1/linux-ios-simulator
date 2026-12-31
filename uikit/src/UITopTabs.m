@@ -47,7 +47,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   }
   return self;
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)setSelected:(BOOL)s { [super setSelected:s]; [self simLook]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simLook]; }
@@ -167,7 +167,7 @@ static const CGFloat kRow = 44, kSide = 16;
   }
   return self;
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)setSelected:(BOOL)s { [super setSelected:s]; _box.hidden = !s; _label.textColor = !s ? UIColor.labelColor : Glass() ? UIColor.whiteColor : self.tintColor;
   if (Glass()) { _label.font = [UIFont systemFontOfSize:17 weight:s ? UIFontWeightMedium : UIFontWeightRegular]; _box.backgroundColor = self.tintColor; _icon.tintColor = s ? UIColor.whiteColor : nil; _badge.textColor = s ? UIColor.whiteColor : SIMSidebarHeaderColor(); }
@@ -201,7 +201,7 @@ static const CGFloat kRow = 44, kSide = 16;
   }
   return self;
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (void)setFolded:(BOOL)f { _folded = f; _arrow.transform = f ? (self.simRTL ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity) : CGAffineTransformMakeRotation(M_PI_2); }
 - (void)layoutSubviews {
   [super layoutSubviews];

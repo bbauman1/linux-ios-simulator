@@ -299,6 +299,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+/// The constraints in a subview that is solved alone have to be solved again. A view that gives it its size may have to do so again.
+- (void)simPartChanged:(UIView *)part;
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
 - (void)simLayoutMaskChanged;
 - (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
@@ -384,6 +386,8 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
+/// Ends a transition that is running, at its end.
+- (void)simFinishNow;
 - (CGFloat)simBottomFor:(UIViewController *)c;
 @end
 @interface UIBarItem ()
@@ -825,6 +829,8 @@ extern NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *provider, 
 
 #pragma mark Right to left
 extern BOOL SIMAppIsRightToLeft(void);
+/// What the app set for isAccessibilityElement, or else `usual`.
+extern BOOL SIMSpeaks(id view, BOOL usual);
 @interface UIView (SIMRightToLeft)
 @property(nonatomic, readonly) BOOL simRTL;
 /// For views that place their parts by hand, counting from the left. Runs `layout`, then mirrors the subviews that it placed

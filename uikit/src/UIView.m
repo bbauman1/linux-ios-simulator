@@ -769,6 +769,8 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
     UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
     UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
     UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53;
+static char kSpeaks;
+BOOL SIMSpeaks(id v, BOOL usual) { NSNumber *n = objc_getAssociatedObject(v, &kSpeaks); return n ? n.boolValue : usual; }
 @implementation NSObject (UIAccessibility)
 - (UIAccessibilityExpandedStatus)accessibilityExpandedStatus { return [objc_getAssociatedObject(self, @selector(accessibilityExpandedStatus)) integerValue]; }
 - (void)setAccessibilityExpandedStatus:(UIAccessibilityExpandedStatus)s { objc_setAssociatedObject(self, @selector(accessibilityExpandedStatus), @(s), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
@@ -783,8 +785,8 @@ ASSOCIATED(NSString *, accessibilityLabel, setAccessibilityLabel)
 ASSOCIATED(NSString *, accessibilityValue, setAccessibilityValue)
 ASSOCIATED(NSString *, accessibilityHint, setAccessibilityHint)
 ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
-- (BOOL)isAccessibilityElement { return [objc_getAssociatedObject(self, @selector(isAccessibilityElement)) boolValue]; }
-- (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, @selector(isAccessibilityElement), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, NO); }
+- (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, &kSpeaks, @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 
 @implementation UIViewReservedRegion

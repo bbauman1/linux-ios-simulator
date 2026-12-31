@@ -280,7 +280,7 @@ static const NSInteger Most = 8;
   _interactionState = UIPageControlInteractionStateNone;
   [self simShowBack];
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"slider"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; b.size.height += 5; return b; }

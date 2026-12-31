@@ -210,6 +210,8 @@ check(OldLinks().responds(to: Selector(("textView:shouldInteractWithURL:inRange:
 let literal: UIColor = #colorLiteral(red: 1, green: 0.5, blue: 0, alpha: 1)
 check(literal.cgColor.components?[1] == 0.5, "color literals")
 let pictureLiteral = { UIColor(patternImage: #imageLiteral(resourceName: "none")) }; _ = pictureLiteral
+let monthDays = UICalendarView(); monthDays.fontDesign = .serif
+check(monthDays.fontDesign == .serif && UITextDirection.storage(.backward).rawValue == UITextStorageDirection.backward.rawValue && UITextDirection.layout(.up).rawValue == UITextLayoutDirection.up.rawValue, "calendar fonts, directions of text")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
 // On iOS an action may take nothing, the sender, or the sender and the event.

@@ -161,6 +161,6 @@
   sr_release(l);
 }
 - (NSString *)simAccessibilityRole { return @"staticText"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.text; }
 @end

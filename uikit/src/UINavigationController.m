@@ -455,7 +455,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 @end
 @interface _UINavigationBarTitle : UILabel
 @end
@@ -495,7 +495,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [self simOpen]; [_shown trackTo:[t locationInView:nil] ended:NO]; return [super beginTrackingWithTouch:t withEvent:e]; }
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [_shown trackTo:[t locationInView:nil] ended:NO]; return [super continueTrackingWithTouch:t withEvent:e]; }
 - (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [_shown trackTo:[t locationInView:nil] ended:YES]; [super endTrackingWithTouch:t withEvent:e]; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 @end
 @implementation UIDocumentProperties { @package NSURL *_url; }
@@ -540,7 +540,14 @@ static CGSize SubSize(UIView *v, CGFloat room) {
 static char kFitted;
 static CGSize TitleViewSize(UIView *v) {
   NSArray<NSValue *> *f = objc_getAssociatedObject(v, &kFitted);
-  return f && CGSizeEqualToSize(f[1].CGSizeValue, v.bounds.size) ? f[0].CGSizeValue : v.bounds.size;
+  CGSize s = f && CGSizeEqualToSize(f[1].CGSizeValue, v.bounds.size) ? f[0].CGSizeValue : v.bounds.size;
+  // One without a size of its own gets what its text or its constraints ask for.
+  if (!v.translatesAutoresizingMaskIntoConstraints || CGSizeEqualToSize(s, CGSizeZero)) {
+    CGSize t = [v systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+    if (t.width <= 0 || t.height <= 0) t = [v sizeThatFits:CGSizeMake(CGFLOAT_MAX, 44)];
+    if (t.width > 0 && t.height > 0) return CGSizeMake(t.width, MIN(t.height, 44));
+  }
+  return s;
 }
 @implementation _UINavigationBarContentView {
   @package
@@ -555,6 +562,7 @@ static CGSize TitleViewSize(UIView *v) {
   NSArray<UIView *> *_middles;
   int _panel;
   BOOL _leads;  // the title comes first, not in the middle
+  BOOL _placing;
   NSMutableArray<NSArray<_UIButtonBarButton *> *> *_groups;  // from left to right
   NSMutableArray<SIMGlassView *> *_groupGlass;
 }
@@ -569,7 +577,8 @@ static CGSize TitleViewSize(UIView *v) {
   }
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
-- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; }
+- (void)simPartChanged:(UIView *)v { if (v == _titleView && !_placing) [self setNeedsLayout]; }
+- (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; _placing = NO; }
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
@@ -606,7 +615,8 @@ static CGSize TitleViewSize(UIView *v) {
   for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
   // Centred, unless a button is in the way.
   CGSize given = _titleView ? TitleViewSize(_titleView) : _title.intrinsicContentSize, t = given;
-  if (_titleView && CGSizeEqualToSize(t, CGSizeZero)) t = [_titleView sizeThatFits:CGSizeMake(w - l - r, 44)];
+  NSArray<NSValue *> *was = _titleView ? objc_getAssociatedObject(_titleView, &kFitted) : nil;
+  const BOOL unsized = CGSizeEqualToSize(was && CGSizeEqualToSize(was[1].CGSizeValue, _titleView.bounds.size) ? was[0].CGSizeValue : _titleView.bounds.size, CGSizeZero);
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
   CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;
@@ -625,7 +635,7 @@ static CGSize TitleViewSize(UIView *v) {
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
-  if (_titleView) objc_setAssociatedObject(_titleView, &kFitted, @[ [NSValue valueWithCGSize:given], [NSValue valueWithCGSize:_titleView.bounds.size] ], OBJC_ASSOCIATION_RETAIN);
+  if (_titleView) objc_setAssociatedObject(_titleView, &kFitted, @[ [NSValue valueWithCGSize:unsized ? CGSizeZero : given], [NSValue valueWithCGSize:_titleView.bounds.size] ], OBJC_ASSOCIATION_RETAIN);
   CGFloat row = MAX(h, _row), shown = self.bounds.size.height - row;
   _largeClip.frame = CGRectMake(0, row, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
@@ -1167,8 +1177,15 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 - (NSArray *)simAccessibilityChildren { return self.subviews.reverseObjectEnumerator.allObjects; }
 @end
 @interface UINavigationTransitionView : UIView
+/// Takes touches while the pages move and don't.
+@property(nonatomic, weak) UIView *simThrough;
 @end
 @implementation UINavigationTransitionView
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+  UIView *t = _simThrough;
+  if (!self.userInteractionEnabled && t && [t isDescendantOfView:self]) return [t hitTest:[t convertPoint:p fromView:self] withEvent:e];
+  return [super hitTest:p withEvent:e];
+}
 @end
 @interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; CGSize _keptFrom; }
 @end
@@ -1228,6 +1245,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 - (UIViewController *)topViewController { return _stack.lastObject; }
 - (UIViewController *)visibleViewController { return _stack.lastObject; }
 - (NSArray *)viewControllers { return [_stack copy]; }
+- (void)simFinishNow { if (_finish) _finish(); }
 - (void)setViewControllers:(NSArray *)v { [self setViewControllers:v animated:NO]; }
 - (void)setViewControllers:(NSArray<UIViewController *> *)v animated:(BOOL)a {
   if (_finish) _finish();
@@ -1346,6 +1364,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   x.simCoordinator = k;
   UIViewControllerWrapperView *old = _wrapper, *now = _under;
   BOOL uncovered = now != nil;
+  if (visible && !uncovered) [from.viewIfLoaded endEditing:YES];  // the keyboard leaves with the page
   _under = nil;
   if (to && !uncovered) {
     now = [self simWrap:to];
@@ -1396,6 +1415,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   if (!a) { [k run]; done(); return; }
   _finish = done;
   _container.userInteractionEnabled = NO;
+  _container.simThrough = tabs && !hides ? tabs.tabBar : nil;  // a tab bar that comes back can be used at once
   if (x) {
     // While both lie in the container themselves, each has the bars' space that its view covers.
     UIEdgeInsets a = old.simBarInsets, b = now.simBarInsets, ka = old->_kept, kb = now->_kept;

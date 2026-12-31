@@ -91,7 +91,7 @@ static SIMTransitionCoordinator *gCoordinator;
   }
   return self;
 }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSString *)accessibilityLabel { return @"Sheet Grabber"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }

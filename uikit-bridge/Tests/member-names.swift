@@ -207,6 +207,11 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     namedItem.setBackButtonBackgroundVerticalPositionAdjustment(3, for: .default)
     check(namedItem.backButtonBackgroundVerticalPositionAdjustment(for: .default) == 3 && UIApplication.statusBarOrientationUserInfoKey != UIApplication.statusBarFrameUserInfoKey, "old names")
     check(OldLinks().responds(to: Selector(("textView:shouldInteractWithURL:inRange:"))) && OldLinks().responds(to: Selector(("textView:shouldInteractWithTextAttachment:inRange:"))), "links and pictures as before iOS 10")
+    let days = UICalendarView(); days.fontDesign = .rounded; days.setVisibleDateComponents(DateComponents(year: 2030, month: 4), animated: false)
+    check(days.fontDesign == .rounded && days.visibleDateComponents.month == 4, "calendars")
+    let written = UITextView(); written.text = "one two"
+    check(UITextDirection.layout(.left).rawValue == UITextLayoutDirection.left.rawValue && written.tokenizer.isPosition(written.beginningOfDocument, atBoundary: .word, inDirection: .storage(.backward)), "directions of text")
+    check(UIMenu(options: .displayInline, preferredElementSize: .small, children: []).preferredElementSize == .small && UIMenu(children: []).preferredElementSize == .automatic, "sizes of menu elements")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

@@ -1156,6 +1156,8 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   // An element speaks for what is inside it, except that a control's parts stay visible.
   NSMutableArray<UIView *> *shown = [NSMutableArray new];
   NSArray<UIView *> *fixed = v.simAccessibilityChildren;  // views that give their own order
+  // A row that the app itself made one element speaks for all that is in it.
+  if (!gFull && SIMSpeaks(v, NO) && ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]])) fixed = @[];
   for (UIView *s in fixed) if (!s.hidden && s.alpha >= 0.01) [shown addObject:s];
   // A test looks for the texts in a row, though a screen reader reads the row as one.
   BOOL row = gFull && ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]]);
@@ -1190,6 +1192,11 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   }
   if (gFull) AddDetails(d, v, w, f);
   if (gCovered && [gCovered containsObject:v]) d[@"covered"] = @YES;
+  // A wheel's value is the number of its row, as in Apple's tree. An agent wants the words too.
+  if (!gFull && [role isEqualToString:@"slider"] && [v.simTestDetails hasPrefix:@"{\"value\""]) {
+    NSDictionary *said = [NSJSONSerialization JSONObjectWithData:[v.simTestDetails dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    if ([said[@"value"] isKindOfClass:[NSString class]]) d[@"valueText"] = said[@"value"];
+  }
   return d;
 }
 NSDictionary *SIMHostTreeForViewer(void) {

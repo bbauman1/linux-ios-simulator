@@ -3175,6 +3175,103 @@ static void TestLooseWindows(void) {
   SIMHostAdvance(0.1);
   CHECK(gWindow.keyWindow);
 }
+static UIAction *Small(NSString *t, NSString *symbol) { return [UIAction actionWithTitle:t image:symbol ? [UIImage systemImageNamed:symbol] : nil identifier:nil handler:^(UIAction *a) {}]; }
+// What the chat app built with tapsim ran into.
+static void TestChatFeedback(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  UILabel *name = [UILabel new], *sub = [UILabel new];
+  name.text = @"Name"; sub.text = @"A longer line";
+  UIStackView *title = [[UIStackView alloc] initWithArrangedSubviews:@[ name, sub ]];
+  title.axis = UILayoutConstraintAxisVertical;
+  page.navigationItem.titleView = title;
+  page.view.backgroundColor = UIColor.whiteColor;
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:page]; [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGRect at = [title convertRect:title.bounds toView:nil];
+  CGFloat first = at.size.width;
+  CHECK(at.size.width > 80 && at.size.height > 35 && fabs(CGRectGetMidX(at) - w.bounds.size.width / 2) < 1, "a stack as title: %g %g", at.size.width, at.size.height);
+  sub.text = @"A much longer line than before"; SIMHostAdvance(0.1);
+  CHECK(title.bounds.size.width > first + 40, "and it grows: %g", title.bounds.size.width);
+  // The close button
+  UIButton *close = [UIButton buttonWithType:UIButtonTypeClose];
+  CGSize s = close.intrinsicContentSize;
+  CHECK(s.width == 30 && s.height == 30);
+  close.frame = CGRectMake(20, 200, 30, 30); [page.view addSubview:close]; SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect([close.subviews.firstObject frame], CGRectMake(0, 0, 30, 30)) && fabs(close.imageView.center.x - 15) < 0.6);
+  // Small and medium elements stand beside each other
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  b.frame = CGRectMake(100, 200, 80, 40);
+  UIMenu *few = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[ Small(@"Cut", @"scissors"), Small(@"Copy", @"doc.on.doc"), Small(@"Zed", nil) ]];
+  UIMenu *more = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[ Small(@"Un", @"star"), Small(@"Deux", @"heart"), Small(@"Trois", @"bell"), Small(@"Quatre", @"bell") ]];
+  few.preferredElementSize = UIMenuElementSizeSmall; more.preferredElementSize = UIMenuElementSizeMedium;
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ few, more, Small(@"Other", nil) ]];
+  b.showsMenuAsPrimaryAction = YES; [page.view addSubview:b]; SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(140, 220)); SIMHostAdvance(0.6);
+  CGRect cut = FrameOf(@"Cut"), copy = FrameOf(@"Copy"), un = FrameOf(@"Un"), three = FrameOf(@"Trois"), four = FrameOf(@"Quatre"), other = FrameOf(@"Other");
+  CHECK(cut.origin.y == copy.origin.y && copy.origin.x > cut.origin.x && cut.size.width * 3 > other.size.width * 0.85 && cut.size.width * 3 < other.size.width + 1, "small: %g of %g", cut.size.width, other.size.width);
+  CHECK(un.origin.y == three.origin.y && four.origin.y > un.origin.y && un.size.height > cut.size.height && other.origin.y > four.origin.y);
+  SIMHostTap(CGPointMake(CGRectGetMidX(copy), CGRectGetMidY(copy))); SIMHostAdvance(0.6);
+  CHECK(!SIMHostFindElement(@"Other"));
+  // What the app says about accessibility counts, and a row that is one element has no parts
+  UICollectionViewListCell *row = [[UICollectionViewListCell alloc] initWithFrame:CGRectMake(0, 300, 393, 50)];
+  UILabel *inner = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 100, 20)]; inner.text = @"inner";
+  [row.contentView addSubview:inner]; row.isAccessibilityElement = YES; row.accessibilityLabel = @"Row"; row.accessibilityIdentifier = @"row";
+  [page.view addSubview:row]; SIMHostAdvance(0.1);
+  NSDictionary *d = SIMHostFindElement(@"row");
+  CHECK([d[@"label"] isEqual:@"Row"] && [d[@"children"] count] == 0, "%@", d);
+  inner.isAccessibilityElement = NO; CHECK(!inner.isAccessibilityElement);
+  // Separators with an inset on one side only
+  UIListSeparatorConfiguration *q = [[UIListSeparatorConfiguration alloc] initWithListAppearance:UICollectionLayoutListAppearancePlain];
+  NSDirectionalEdgeInsets one = q.bottomSeparatorInsets; one.leading = 84; q.bottomSeparatorInsets = one;
+  row.simSeparator = q; [row setNeedsLayout]; [row layoutIfNeeded];
+  BOOL drawn = NO;
+  for (UIView *v in row.subviews) drawn |= v.frame.origin.x == 84 && v.frame.size.width > 250 && v.frame.size.height <= 1;
+  CHECK(drawn, "a separator that starts at 84");
+  // A background configuration moves with a swipe, and uncovers the actions
+  UIBackgroundConfiguration *bg = [UIBackgroundConfiguration clearConfiguration]; bg.backgroundColor = UIColor.whiteColor;
+  row.backgroundConfiguration = bg; [row setValue:@74 forKey:@"simSwipe"]; [row layoutIfNeeded];
+  BOOL covers = NO;
+  for (UIView *v in row.subviews) covers |= [v.backgroundColor isEqual:UIColor.whiteColor] && CGRectGetMaxX(v.frame) > 393 - 70;
+  CHECK(!covers); [row setValue:@0 forKey:@"simSwipe"];
+  // A press between two words takes a word
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 360, 300, 60)];
+  t.text = @"Some words here"; t.editable = NO; [page.view addSubview:t];
+  CHECK(NSEqualRanges([t simWordRangeAt:4], NSMakeRange(0, 4)) && NSEqualRanges([t simWordRangeAt:15], NSMakeRange(11, 4)) && NSEqualRanges([t simWordRangeAt:6], NSMakeRange(5, 5)));
+  UIDatePicker *wheels = [[UIDatePicker alloc] initWithFrame:CGRectMake(0, 430, 320, 216)];
+  wheels.datePickerMode = UIDatePickerModeDate; wheels.preferredDatePickerStyle = UIDatePickerStyleWheels;
+  NSDateComponents *dec = [NSDateComponents new]; dec.year = 2032; dec.month = 12; dec.day = 5;
+  wheels.date = [NSCalendar.currentCalendar dateFromComponents:dec]; [page.view addSubview:wheels]; SIMHostAdvance(0.2);
+  NSString *all = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:0 error:NULL] encoding:NSUTF8StringEncoding];
+  CHECK([all containsString:@"\"valueText\":\"December\""] && [all containsString:@"\"valueText\":\"2032\""], "the words of wheels");
+  UICalendarView *c = [UICalendarView new];
+  CHECK([c.fontDesign isEqual:UIFontDescriptorSystemDesignDefault]);
+  c.fontDesign = UIFontDescriptorSystemDesignRounded; CHECK([c.fontDesign isEqual:UIFontDescriptorSystemDesignRounded]);
+  w.hidden = YES; [before makeKeyAndVisible];
+}
+// A tab bar that slides back in takes taps, with or without a keyboard that leaves.
+static void TestTabDuringPop(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (int typing = 0; typing < 2; typing++)
+    for (double wait = 0; wait < 0.7; wait += 0.1) {
+      UIViewController *a = [UIViewController new], *b = [UIViewController new], *c = [UIViewController new];
+      a.view.backgroundColor = b.view.backgroundColor = c.view.backgroundColor = UIColor.whiteColor;
+      c.hidesBottomBarWhenPushed = YES;
+      UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)]; [c.view addSubview:f];
+      UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+      n.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"First" image:[UIImage systemImageNamed:@"star"] tag:0];
+      b.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Second" image:[UIImage systemImageNamed:@"heart"] tag:1];
+      UITabBarController *t = [UITabBarController new]; t.viewControllers = @[ n, b ];
+      w.rootViewController = t; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+      CGRect tab = FrameOf(@"Second");
+      [n pushViewController:c animated:YES]; SIMHostAdvance(1);
+      if (typing) { [f becomeFirstResponder]; SIMHostAdvance(1); }
+      [n popViewControllerAnimated:YES]; SIMHostAdvance(wait);
+      SIMHostTap(CGPointMake(CGRectGetMidX(tab), CGRectGetMidY(tab))); SIMHostAdvance(1);
+      CHECK(t.selectedIndex == 1, "a tap on a tab %g s after going back, typing %d", wait, typing);
+    }
+  w.hidden = YES; [before makeKeyAndVisible];
+}
 static void TestFirstLayout(void) {
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 0, 44)];
   UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Top", @"Center", @"Bottom" ]];
@@ -3249,7 +3346,7 @@ static void TestLongSubtitles(void) {
 static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
-    TestFirstLayout(); TestLooseWindows(); TestEarlyBarLook();
+    TestFirstLayout(); TestTabDuringPop(); TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
