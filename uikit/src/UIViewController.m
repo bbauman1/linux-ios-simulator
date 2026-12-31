@@ -110,7 +110,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)showViewController:(UIViewController *)vc sender:(id)sender {
   UIViewController *p = [_parentViewController targetViewControllerForAction:_cmd sender:sender];
   if (p) { [p showViewController:vc sender:sender]; return; }
@@ -124,11 +124,11 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { CGFloat side = SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact ? 20 : 16; return NSDirectionalEdgeInsetsMake(0, side, 0, side); }
 - (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
-- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
+- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.simOwnMargins; }
 - (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   UISplitViewController *s = self.splitViewController;
-  if (s && !s.collapsed) { [s showDetailViewController:vc sender:sender]; return; }
+  if (s && (!s.collapsed || s.simCarriesPages)) { [s showDetailViewController:vc sender:sender]; return; }
   [self showViewController:vc sender:sender];
 }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }

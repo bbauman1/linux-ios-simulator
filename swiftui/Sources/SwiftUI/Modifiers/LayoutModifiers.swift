@@ -188,6 +188,8 @@ extension View {
     nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
     nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
     nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: \EnvironmentValues.sidebarChosen, value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
+    /// Without `includeOptional`, a selection of type `V?` doesn't find the view.
+    nonisolated public func tag<V: Hashable>(_ tag: V, includeOptional: Bool) -> some View { self.tag(tag).trait { $0.exactTag = includeOptional ? nil : ObjectIdentifier(V.self) } }
     nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
 }
 
@@ -338,9 +340,9 @@ final class CoveredEdgesItem: UnaryItem {
     nonisolated public func _tellingCoveredEdges() -> some View { modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
 }
 final class IgnoresSafeAreaItem: UnaryItem {
-    let edges: Edge.Set, regions: SafeAreaRegions
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set, regions: SafeAreaRegions) {
-        (self.edges, self.regions) = (edges, regions)
+    let edges: Edge.Set, regions: SafeAreaRegions, alignment: Alignment?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set, regions: SafeAreaRegions, alignment: Alignment? = nil) {
+        (self.edges, self.regions, self.alignment) = (edges, regions, alignment)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -362,12 +364,18 @@ final class IgnoresSafeAreaItem: UnaryItem {
             if regions.contains(.keyboard), let free = context.withoutKeyboard { room.size.height = max(room.maxY, free.maxY) - room.minY }
             inner.barRoom = room
         }
-        // What does not fit starts at the top left.
-        return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
+        // What does not fit starts at the top left, unless the app aligns it. A view of a fixed height at the top moves up to the edge, and
+        // leaves its room below empty.
+        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY
+        var place = CGRect(x: max(area.midX - size.width / 2, area.minX), y: isAtTop ? area.minY : max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height)
+        if let alignment { place.origin = area.origin + alignment.offset(of: base.dimensions(offer), in: ViewDimensions(width: area.width, height: area.height) { _ in nil }) }
+        return base.render(in: place, offer, inner)
     }
 }
 extension View {
     nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions) } }
+    /// The alignment places a view that doesn't fill the larger area.
+    nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all, alignment: Alignment?) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions, alignment: alignment) } }
     nonisolated public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
     /// The content keeps clear of the bar, but what scrolls inside, and backgrounds, still reach under it.
     nonisolated public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {

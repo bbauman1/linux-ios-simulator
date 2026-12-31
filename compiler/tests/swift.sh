@@ -7,7 +7,7 @@ mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
 one() { local t=$1; shift; { "$SWIFTC" "${F[@]}" -O "$@" "$t.swift" -o "$O/$t" > "$O/$t.log" 2>&1 && "$O/$t" > "$O/$t.out" 2>&1; } || echo "$t" >> "$O/failed"; }
-names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates)
+names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates interop_threads)
 whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop)
 for t in "${names[@]}" "${whole[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do wait -n || true; done
@@ -18,11 +18,20 @@ for t in "${names[@]}" "${whole[@]}"; do echo "== $t"; grep -E "error|undefined"
 [ ! -e "$O/failed" ] || { echo "FAIL $(tr '\n' ' ' < "$O/failed")"; exit 1; }
 if [ -n "${UIKIT_LIB:-}" ]; then
   libs=$UIKIT_LIB:${RENDERING:-}/lib:${SYMBOLS:-}/lib
-  for t in interop_structs interop_spaces; do
+  for t in interop_structs interop_spaces interop_ui_threads; do
     echo "== $t"
     quiet "$SWIFTC" "${F[@]}" -O $t.swift -L "$UIKIT_LIB" -lUIKit -Xlinker -rpath-link -Xlinker "$libs:$ov/lib:$G/lib" -o "$O/uikit"; LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/uikit"
   done
 fi
+echo "== many network requests"
+quiet "$SWIFTC" "${F[@]}" -O requests/main.swift -o "$O/requests"
+quiet "$SWIFTC" "${F[@]}" -swift-version 5 requests/protocols.swift -o "$O/protocols"
+quiet "$SWIFTC" "${F[@]}" -swift-version 5 -typecheck optionals.swift && echo "ok   optional members"
+python3 -I requests/server.py > "$O/port" & server=$!
+for _ in $(seq 50); do [ -s "$O/port" ] && break; sleep 0.1; done
+"$O/requests" "$(cat "$O/port")" || { kill $server; exit 1; }
+"$O/protocols" "$(cat "$O/port")" || { kill $server; exit 1; }
+kill $server
 echo "== mixed Swift and Objective-C"
 C=("$SWIFTC" "${F[@]}" -module-name Mixed -parse-as-library -import-objc-header mixed/Legacy.h)
 quiet "${C[@]}" -emit-module -emit-module-path "$O/Mixed.swiftmodule" -emit-objc-header -emit-objc-header-path "$O/Mixed-Swift.h" mixed/Main.swift
@@ -64,6 +73,7 @@ if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; t
   python3 -I coredata.py ../../frameworks/Tests/CoreDataTests.swift "$O/CoreDataTests.swift"
   quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
   mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
+  quiet "$SWIFTC" "${F[@]}" -O -swift-version 5 interop_coredata_threads.swift -o "$O/cdthreads"; "$O/cdthreads"
 fi
 if [ -e "$ov/include/CoreData/CoreData.h" ]; then
   echo "== Core Data from Objective-C"

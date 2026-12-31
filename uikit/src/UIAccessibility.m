@@ -9,11 +9,12 @@ void UIAccessibilityPostNotification(UIAccessibilityNotifications n, id a) {}
 id UIAccessibilityFocusedElement(UIAccessibilityAssistiveTechnologyIdentifier i) { return nil; }
 
 // Settings > Accessibility: those that apps ask about. The names are also those of SIM_ACCESSIBILITY, with commas between them.
-static NSString *const kSettings[] = {@"voice_over", @"reduce_motion", @"reduce_transparency", @"increase_contrast", @"differentiate_without_color", @"button_shapes"};
+static NSString *const kSettings[] = {@"voice_over", @"reduce_motion", @"reduce_transparency", @"increase_contrast", @"differentiate_without_color", @"button_shapes", @"bold_text"};
+enum { kSettingCount = sizeof(kSettings) / sizeof(*kSettings) };
 static NSUInteger Settings(NSString *names) {
   NSUInteger on = 0;
   NSArray *all = [names componentsSeparatedByString:@","];
-  for (int i = 0; i < 6; i++) if ([all containsObject:kSettings[i]]) on |= 1u << i;
+  for (int i = 0; i < kSettingCount; i++) if ([all containsObject:kSettings[i]]) on |= 1u << i;
   return on;
 }
 static NSUInteger gSettings;
@@ -30,7 +31,7 @@ BOOL UIAccessibilityIsSpeakScreenEnabled(void) { return NO; }
 BOOL UIAccessibilityIsSpeakSelectionEnabled(void) { return NO; }
 BOOL UIAccessibilityIsReduceMotionEnabled(void) { return IsOn(1); }
 BOOL UIAccessibilityIsReduceTransparencyEnabled(void) { return IsOn(2); }
-BOOL UIAccessibilityIsBoldTextEnabled(void) { return NO; }
+BOOL UIAccessibilityIsBoldTextEnabled(void) { return IsOn(6); }
 BOOL UIAccessibilityIsGrayscaleEnabled(void) { return NO; }
 BOOL UIAccessibilityIsInvertColorsEnabled(void) { return NO; }
 BOOL UIAccessibilityIsMonoAudioEnabled(void) { return NO; }
@@ -75,13 +76,13 @@ void SIMHostSetAccessibility(NSString *names) {
   NSUInteger before = gSettings, now = Settings(names);
   if (now == before) return;
   gSettings = now;
-  if ((before ^ now) >> 3 & 1) {  // the contrast is a trait too
+  if ((before ^ now) & (1u << 3 | 1u << 6)) {  // the contrast and bold text are traits too
     SIMSceneTraitsChanged();
     for (UIWindow *w in UIApplication.sharedApplication.simWindows) [w simUpdateTraits];
   }
   NSString *const notes[] = {UIAccessibilityVoiceOverStatusDidChangeNotification, UIAccessibilityReduceMotionStatusDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification,
-    UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification, UIAccessibilityButtonShapesEnabledStatusDidChangeNotification};
-  for (int i = 0; i < 6; i++) if ((before ^ now) >> i & 1) [NSNotificationCenter.defaultCenter postNotificationName:notes[i] object:nil];
+    UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification, UIAccessibilityButtonShapesEnabledStatusDidChangeNotification, UIAccessibilityBoldTextStatusDidChangeNotification};
+  for (int i = 0; i < kSettingCount; i++) if ((before ^ now) >> i & 1) [NSNotificationCenter.defaultCenter postNotificationName:notes[i] object:nil];
 }
 
 #pragma mark What VoiceOver would read
@@ -160,6 +161,8 @@ KEPT_NUMBER(UIAccessibilityContainerType, accessibilityContainerType, setAccessi
 - (void)accessibilityIncrement {}
 - (void)accessibilityDecrement {}
 - (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)d { return NO; }
+- (BOOL)accessibilityZoomInAtPoint:(CGPoint)p { return NO; }
+- (BOOL)accessibilityZoomOutAtPoint:(CGPoint)p { return NO; }
 - (BOOL)accessibilityPerformEscape { return NO; }
 - (BOOL)accessibilityPerformMagicTap { return NO; }
 - (void)accessibilityElementDidBecomeFocused {}

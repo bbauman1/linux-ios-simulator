@@ -1,12 +1,18 @@
 // Names that open source map and location apps use
 import Accessibility
 import AppIntents
+import CloudKit
 import CoreImage
 import CoreLocation
 import FoundationAdditions
 import MetricKit
 import Vision
 
+struct OldShow: DeprecatedAppIntent {
+    static let title: LocalizedStringResource = "Old"
+    static var deprecation: IntentDeprecation<Show> { IntentDeprecation(replacedBy: Show.self) }
+    func perform() async throws -> some IntentResult { .result() }
+}
 struct Stop: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Stop", defaultQuery = Stops()
     let id: String
@@ -62,7 +68,7 @@ struct Show: AppIntent {
 
         // Intents
         same(try await Nearby().values(for: 2).map(\.id), ["0", "1"], "values")
-        same(((try await Show().perform()) as? IntentResultContainer<Never>)?.snippetIntent.flatMap { ($0 as? Card)?.key }, "one", "a card")
+        same(((try await Show().perform()) as? IntentResultContainer<Never, Never, Card, IntentDialog>)?.snippetIntent.flatMap { ($0 as? Card)?.key }, "one", "a card")
         let activity = NSUserActivity(activityType: "stop"); check(activity.appEntityIdentifier == nil, "none yet")
         activity.appEntityIdentifier = EntityIdentifier(for: Stop.self, identifier: "7"); same(activity.appEntityIdentifier?.identifier, "7", "the entity"); activity.appEntityIdentifier = nil; check(activity.appEntityIdentifier == nil, "gone")
 
@@ -72,6 +78,25 @@ struct Show: AppIntent {
         // An announcement
         var said = AttributedString("Tracking"); said.accessibilitySpeechAnnouncementPriority = .high; same(said.accessibilitySpeechAnnouncementPriority, .high, "priority")
         AccessibilityNotification.Announcement(said).post(); same(AccessibilityNotification._lastPosted as? String, "Tracking", "said")
+
+        // A speed whose number and unit are marked, in the order of the language
+        let speed = Measurement(value: 5, unit: UnitSpeed.metersPerSecond).formatted(Measurement<UnitSpeed>.FormatStyle(width: .abbreviated, locale: Locale(identifier: "en_GB"), usage: .asProvided).attributed)
+        func part(_ kind: AttributeScopes.FoundationAttributes.MeasurementAttribute.Component) -> String { speed.runs.filter { $0.measurement == kind }.map { String(speed[$0.range].characters) }.joined() }
+        same(part(.value), "5", "the number"); same(part(.unit), "m/s", "the unit")
+
+        // Errors, queues and clocks
+        let inner = NSError(domain: "inner", code: 2), outer = NSError(domain: "outer", code: 1, userInfo: [NSUnderlyingErrorKey: inner])
+        same(outer.underlyingErrors.map { ($0 as NSError).domain }, ["inner"], "what an error came from"); check(inner.underlyingErrors.isEmpty, "nothing")
+        let queue = DispatchQueue(label: "tiles"), key = DispatchSpecificKey<Int>(); queue.setSpecific(key: key, value: 3)
+        same(await Task.detached(executorPreference: queue) { DispatchQueue.getSpecific(key: key) }.value, 3, "a task on a queue")
+        check(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) > 0, "a clock")
+
+        // CloudKit
+        same(["a", "b"].map(CKRecord.ID.init(recordName:)).map(\.recordName), ["a", "b"], "names of records")
+        let near = CKLocationSortDescriptor(key: "place", relativeLocation: CLLocation(latitude: 1, longitude: 2)), search = CKQuery(recordType: "Hike", predicate: NSPredicate(value: true)); search.sortDescriptors = [near]
+        same((search.sortDescriptors?.first as? CKLocationSortDescriptor)?.relativeLocation.coordinate.longitude, 2, "nearest first"); same(near.key, "place", "its key")
+        same(near.compare(["place": CLLocation(latitude: 1, longitude: 2.1)], to: ["place": CLLocation(latitude: 5, longitude: 2)]), .orderedAscending, "the nearer first")
+        check(OldShow.deprecation.replacedBy == Show.self, "an intent's successor")
         finish("Map apps")
     }
 }

@@ -161,7 +161,7 @@ swift_module CloudKit Sources/CloudKit -swift-version 5 &
 swift_module AppleArchive Sources/AppleArchive -swift-version 6 -suppress-warnings -I "$out" -lCompression &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
 (after UserNotifications; after notify; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
-(after CoreLocation; swift_module HealthKit Sources/HealthKit -swift-version 5) &
+(after CoreLocation; swift_module HealthKit Sources/HealthKit -swift-version 5 -enable-upcoming-feature NonisolatedNonsendingByDefault) &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }

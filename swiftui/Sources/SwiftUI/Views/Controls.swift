@@ -447,9 +447,12 @@ public struct SubmitTriggers: OptionSet, Sendable {
 }
 /// Without a color the placeholder blends with the glass below it.
 private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
+private struct IsPlaceholderKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
     var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
+    /// Whether the text is what an empty field shows.
+    var isPlaceholder: Bool { get { self[IsPlaceholderKey.self] } set { self[IsPlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
@@ -562,7 +565,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil).environment(\.isPlaceholder, true)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
@@ -735,9 +738,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
+    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
     private func choose(_ child: ChildView) {
-        if let value = child.traits.tag?.base as? SelectionValue { selection = value }
+        if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
     public var body: some View {
         if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
@@ -746,7 +749,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)); $0.menu.picker = anchor } }
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -765,7 +768,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
+                let current = children.firstIndex { $0.traits.isTagged(selection) }
                 SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
@@ -828,8 +831,8 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
         List {
             ChildrenReader(content) { children in
                 ForEach(children) { child in
-                    let isChosen = child.traits.tag == AnyHashable(selected) || child.traits.tag == AnyHashable(Optional(selected))
-                    Button { if let value = child.traits.tag?.base as? Selection { selection = value }; dismiss() } label: {
+                    let isChosen = child.traits.isTagged(selected)
+                    Button { if let value = child.traits.choice(as: Selection.self) { selection = value }; dismiss() } label: {
                         HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -851,15 +854,16 @@ extension Picker where Label == Text {
 }
 /// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
 struct SegmentRow: Layout {
+    var spacing: CGFloat = 1
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
-        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + max(count - 1, 0)
-        return CGSize(width: proposal.width ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + spacing * max(count - 1, 0)
+        return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - count + 1) / count, 0)
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - spacing * (count - 1)) / count, 0)
         for (i, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + 1), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + spacing), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
 }
