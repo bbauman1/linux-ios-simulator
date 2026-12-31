@@ -231,6 +231,11 @@ export async function press(sim: Simulator, [x, y]: [number, number], duration: 
   await drag(sim, Array.from({ length: steps }, () => [x, y]));
 }
 
+const TEXT_SIZES: Record<string, string> = {
+  XS: "XS", S: "S", M: "M", L: "L", XL: "XL", XXL: "XXL", XXXL: "XXXL",
+  A1: "AccessibilityM", A2: "AccessibilityL", A3: "AccessibilityXL", A4: "AccessibilityXXL", A5: "AccessibilityXXXL",
+};
+
 type Direction = "up" | "down" | "left" | "right";
 
 /** Moves the finger in `direction` across `fraction` of the area. */
@@ -738,13 +743,30 @@ export const actions: Record<string, Action> = {
   }),
 
   restart: action({
-    description: "Stop the app and start it again, also after a crash. The device is upright again",
+    description: "Stop the app and start it again, also after a crash. The device is upright again. What is set here stays until it is set again, or the app is run anew",
     input: {
+      language: z.string().regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/).optional().describe("Such as fr, ar or pt-BR"),
+      region: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("Whose dates, numbers and money, such as DE. Usually the language's own"),
+      text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      settings: z.string().optional().describe('Settings of "help settings", such as "SIM_BIOMETRY=none SIM_LOCATION=deny". NAME= takes one back'),
       fresh: z.boolean().default(false).describe("Start as if just installed: deletes everything the app saved, and the answers to its permission questions"),
       settle_timeout: settleTimeout,
     },
     run: async (sim, input) => {
-      await sim.restart(input.fresh);
+      const environment: Record<string, string> = {};
+      for (const word of input.settings?.trim().match(/[^\s"']*(?:"[^"]*"|'[^']*'|[^\s"'])*/g)?.filter(Boolean) ?? []) {
+        const [, name, value] = /^(SIM_[A-Z0-9_]+)=(.*)$/s.exec(word) ?? [];
+        if (!name) throw new InputError(`Write settings as SIM_NAME=value, with spaces between them. ${JSON.stringify(word)} is none`);
+        environment[name] = value!.replaceAll(/^(["'])(.*)\1$/gs, "$2");
+      }
+      const { language, region, text_size } = input;
+      if (language) environment.SIM_LANGUAGES = language.replaceAll("_", "-");
+      if (language || region) {
+        const own = new Intl.Locale(language?.replaceAll("_", "-") ?? "en").maximize();
+        environment.SIM_LOCALE = `${own.language}_${region?.toUpperCase() ?? own.region}`;
+      }
+      const size = text_size && ["-UIPreferredContentSizeCategoryName", `UICTContentSizeCategory${TEXT_SIZES[text_size]}`];
+      await sim.restart(input.fresh, environment, size || undefined);
       return afterwards(sim, input.settle_timeout);
     },
   }),

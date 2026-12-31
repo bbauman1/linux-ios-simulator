@@ -341,6 +341,11 @@ test("an unknown input names the ones there are", async () => {
   await assert.rejects(go("press_key", {}), /press_key needs key. It takes: key/);
 });
 
+test("restart refuses settings that aren't any", async () => {
+  await assert.rejects(go("restart", { settings: "SIM_BIOMETRY=none foo" }), /"foo" is none/);
+  await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
+});
+
 test("a swipe can start at a point", async () => {
   const before = await go("tree");
   assert.notEqual(await go("swipe", { direction: "up", x: 200, y: 500, distance: 0.2, duration: 300 }), before);
