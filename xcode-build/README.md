@@ -85,6 +85,10 @@ function that is in neither, the app stops and says which. Still missing, with a
 libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors. If such a
 library brings a Swift interface, simbuild writes a stand-in with the same names that does nothing, so that the app builds without it.
 
+If such a library can't be downloaded or converted, but its source is public, build it for Linux yourself and set `SIM_LIBRARIES` to a
+folder with one item for each binary target: `<target>/` with the static library (`.a`) and, if the download has headers, `include/`
+with them and a `module.modulemap`. An `<target>.xcframework` there works too.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
