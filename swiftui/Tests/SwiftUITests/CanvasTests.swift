@@ -131,6 +131,14 @@ import Testing
         let wide = filtered { $0.scaleBy(x: 1.5, y: 0.5); $0.addFilter(shadow) }[0]
         #expect(wide.shadow?.radius == 6 && wide.children.count == 1 && !wide.children[0].transforms.isEmpty)
     }
+    @Test func blursInARowAreOne() {
+        let node = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 6)); c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.addFilter(.blur(radius: 4)); c.fill(box, with: .foreground) }).children[0]
+        #expect(node.blurRadius == 6 && node.children[0].colors != nil && node.children[0].children[0].blurRadius == 5)
+        #expect(node.children[0].children[0].children[0].blurRadius == 0)
+        // Each in the size of its time
+        let sizes = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 3)); c.scaleBy(x: 2, y: 2); c.addFilter(.blur(radius: 2)); c.fill(box, with: .foreground) }).children[0]
+        #expect(sizes.blurRadius == 5 && sizes.children[0].blurRadius == 0)
+    }
     @Test func colorsCanBeMixedByAMatrix() {
         var matrix = ColorMatrix()
         #expect(matrix.r1 == 1 && matrix.g2 == 1 && matrix.b3 == 1 && matrix.a4 == 1 && matrix.r2 == 0)

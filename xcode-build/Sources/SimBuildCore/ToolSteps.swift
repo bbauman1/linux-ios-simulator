@@ -81,6 +81,8 @@ public enum ToolSteps {
         // Languages that have been taken out of the catalog since the last build.
         let earlier = (readText(stamp) ?? "").split(separator: "\n").map(String.init)
         for name in earlier where files[name] == nil { try? FileManager.default.removeItem(atPath: output.appending(path: name)) }
+        // A catalog without any text gives no file, but the bundle that it belongs to is copied into the app all the same.
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
         for (name, data) in files { try Files.writeIfChanged(data, to: output.appending(path: name)) }
         try touch(stamp)
         try Data(files.keys.sorted().joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: stamp))
