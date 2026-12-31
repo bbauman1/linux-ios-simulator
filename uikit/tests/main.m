@@ -2040,6 +2040,14 @@ static void TestDocumentFormats(void) {
   p.alignment = NSTextAlignmentRight; p.paragraphSpacing = 9; p.headIndent = 15;
   NSMutableAttributedString *m = [[NSMutableAttributedString alloc] initWithString:@"Größe {1} <2>\n" attributes:@{NSFontAttributeName : [UIFont boldSystemFontOfSize:19], NSForegroundColorAttributeName : [UIColor colorWithRed:0.2 green:0.4 blue:0.6 alpha:1], NSParagraphStyleAttributeName : p}];
   [m appendAttributedString:[[NSAttributedString alloc] initWithString:@"日本\\ end" attributes:@{NSFontAttributeName : [UIFont italicSystemFontOfSize:11], NSUnderlineStyleAttributeName : @1, NSLinkAttributeName : [NSURL URLWithString:@"https://example.com/?a=1&b=2"]}]];
+  const char *halves = "{\\rtf1\\ansi Dear \\u-10180 ?\\u-8373 ? end{\\b \\uc0\\u-10180\\u-8267}\\u-10180 ?.}";
+  s = [[NSAttributedString alloc] initWithData:[NSData dataWithBytes:halves length:strlen(halves)] options:@{} documentAttributes:NULL error:NULL];
+  CHECK([s.string isEqual:@"Dear 🍋 end🎵."]);
+  s = [[NSAttributedString alloc] initWithString:@"Dear 🍋 end 👩‍🚀🇸🇴 م"];
+  for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
+    NSData *d = [s dataFromRange:NSMakeRange(0, s.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
+    CHECK([[[[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL].string stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet] isEqual:s.string]);
+  }
   for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
     NSData *d = [m dataFromRange:NSMakeRange(0, m.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
     s = [[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL];
@@ -10248,6 +10256,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "formats")) TestDocumentFormats();
         if (!strcmp(argv[3], "textdrag")) TestTextDragging(dir);
         if (!strcmp(argv[3], "small")) TestSmallServices();
         if (!strcmp(argv[3], "solid")) TestSolidBars();

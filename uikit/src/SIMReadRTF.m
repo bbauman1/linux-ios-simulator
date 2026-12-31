@@ -15,6 +15,7 @@ NSAttributedString *SIMReadRTF(NSData *data, NSMutableDictionary *found) {
   __block NSString *link = nil;
   int linkDepth = 0, red = 0, green = 0, blue = 0, fontNow = 0, pending = 0;
   BOOL colorSet = NO;
+  unichar half = 0;
   __block NSStringEncoding page = NSWindowsCP1252StringEncoding;
   enum { kDeep = 256 };
   RTFState stack[kDeep]; int dests[kDeep];
@@ -130,7 +131,14 @@ NSAttributedString *SIMReadRTF(NSData *data, NSMutableDictionary *found) {
       else if (IS("ansicpg")) page = v == 1250 ? NSWindowsCP1250StringEncoding : v == 1251 ? NSWindowsCP1251StringEncoding : v == 1253 ? NSWindowsCP1253StringEncoding : v == 1254 ? NSWindowsCP1254StringEncoding : v == 932 ? NSShiftJISStringEncoding : v == 65001 ? NSUTF8StringEncoding : v == 10000 ? NSMacOSRomanStringEncoding : NSWindowsCP1252StringEncoding;
       else if (IS("mac")) page = NSMacOSRomanStringEncoding;
       else if (IS("uc")) s->skip = (int)v;
-      else if (IS("u")) { unichar u = (unichar)(v < 0 ? v + 65536 : v); TEXT(([NSString stringWithCharacters:&u length:1])); pending = s->skip; continue; }
+      else if (IS("u")) {
+        // Characters beyond the first 65,536, such as emoji, come in two halves. Only both together make a string.
+        unichar u = (unichar)(v < 0 ? v + 65536 : v), both[2] = {half, u};
+        pending = s->skip;
+        if (u >= 0xD800 && u < 0xDC00) { half = u; continue; }
+        if (u >= 0xDC00 && u < 0xE000) { if (half) TEXT(([NSString stringWithCharacters:both length:2])); } else TEXT(([NSString stringWithCharacters:&u length:1]));
+        half = 0; continue;
+      }
       else if (DEST == DestColors) { if (IS("red")) { red = (int)v; colorSet = YES; } else if (IS("green")) { green = (int)v; colorSet = YES; } else if (IS("blue")) { blue = (int)v; colorSet = YES; } }
       else if (IS("f")) { if (DEST == DestFonts) { fontNow = (int)v; [name setString:@""]; } else s->font = (int)v; }
       else if (DEST == DestFonts) {}

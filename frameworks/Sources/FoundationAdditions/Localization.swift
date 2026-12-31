@@ -108,28 +108,28 @@ public protocol CustomLocalizedStringResourceConvertible { var localizedStringRe
 enum Translations {
   static func text(_ key: String, _ value: String.LocalizationValue, _ table: String?, _ bundle: Bundle, _ locale: Locale) -> String {
     if let entry = pluralTable(table, bundle)?[key] {
-      if let variants = entry as? [String: Any] { return PluralFormat(variants, value.arguments, locale).text }
+      if let variants = entry as? [String: Any] { var plural = PluralFormat(variants, value.arguments, locale); plural.language = Languages.spoken(bundle); return plural.text }
       if let text = entry as? String { return fill(text, value.arguments, locale) }
     }
     return fill(lookUp(key, value.format, table, bundle), value.arguments, locale)
   }
   // MARK: For FoundationShadow.swift
-  private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: [String: Any]] = [:] }
+  private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: (entry: [String: Any], language: String?)] = [:] }
   private static let plurals = Plurals()
   /// The text for a key. For a plural it is the "other" form, which is remembered so that `format` can choose another one later.
   static func plain(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String {
     switch pluralTable(table, bundle)?[key] {
     case let entry as [String: Any]:
       let text = PluralFormat(entry, [], .current).otherForm
-      plurals.lock.withLock { plurals.byText[text] = entry }
+      plurals.lock.withLock { plurals.byText[text] = (entry, Languages.spoken(bundle)) }
       return text
     case let text as String: return text
     default: return lookUp(key, value, table, bundle)
     }
   }
   static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
-    guard !arguments.isEmpty, let entry = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
-    return PluralFormat(entry, arguments.map { argument in
+    guard !arguments.isEmpty, let (entry, language) = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
+    var plural = PluralFormat(entry, arguments.map { argument in
       switch argument {
       case let value as any BinaryInteger: value is any SignedInteger ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value))
       case let value as Double: .double(value)
@@ -138,7 +138,9 @@ enum Translations {
       case let value as NSNumber: .double(value.doubleValue)
       default: .text("\(argument)")
       }
-    }, locale ?? Locale(identifier: "en_US_POSIX")).text
+    }, locale ?? Locale(identifier: "en_US_POSIX"))
+    plural.language = language
+    return plural.text
   }
 
   static func fill(_ format: String, _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) -> String {
@@ -221,6 +223,14 @@ enum Languages {
     return [own(bundle).flatMap { available.contains($0) ? $0 : nil } ?? available.first].compactMap { $0 }
   }
 }
+extension Languages {
+  /// The language of a bundle's texts. An app can open the folder of one language, such as ar.lproj, as a bundle of its own.
+  static func spoken(_ bundle: Bundle) -> String? {
+    let folder = URL(fileURLWithPath: bundle.bundlePath)
+    if folder.pathExtension == "lproj", folder.deletingPathExtension().lastPathComponent != "Base" { return folder.deletingPathExtension().lastPathComponent }
+    return chosen(bundle).first
+  }
+}
 /// For FoundationShadow.swift.
 public func simulatorLanguages(of bundle: Bundle) -> [String] { Languages.chosen(bundle) }
 public func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] {
@@ -232,6 +242,8 @@ struct PluralFormat {
   let entry: [String: Any], arguments: [String.LocalizationValue.Argument], locale: Locale
   /// Leaves the placeholders in, each with its position, so that the caller can fill them.
   var keepsPlaceholders = false
+  /// The language of the translation, which chooses among the forms
+  var language: String?
   init(_ entry: [String: Any], _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) { self.entry = entry; self.arguments = arguments; self.locale = locale }
 
   var text: String {
@@ -279,7 +291,7 @@ struct PluralFormat {
     }
     if number == 0, let zero = rule["zero"] as? String { return zero }
     // The language of the translation decides, not the region the user is in.
-    let language = Locale(identifier: Languages.chosen(.main).first ?? "en")
+    let language = Locale(identifier: language ?? Languages.chosen(.main).first ?? "en")
     return rule[language.plural(number)] as? String ?? rule["other"] as? String ?? ""
   }
 }
@@ -300,7 +312,7 @@ public func simulatorTemplate(_ key: String, _ table: String?, _ bundle: Bundle,
   switch Translations.pluralTable(table, bundle)?[key] {
   case let entry as [String: Any]:
     var plural = PluralFormat(entry, numbers.map { $0.map { .double($0) } ?? .text("") }, .current)
-    plural.keepsPlaceholders = true
+    plural.keepsPlaceholders = true; plural.language = Languages.spoken(bundle)
     return plural.text
   case let text as String: return text
   default:
