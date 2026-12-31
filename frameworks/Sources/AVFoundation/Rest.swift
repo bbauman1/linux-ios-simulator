@@ -724,6 +724,7 @@ open class AVPlayerItemErrorLogEvent: NSObject, @unchecked Sendable {
   open var serverAddress: String? = nil
   open var playbackSessionID: String? = nil
   open var errorStatusCode: Int = 0
+  open var errorDomain: String = ""
   open var errorComment: String? = nil
   open var allHTTPResponseHeaderFields: [String : String]? = nil
 }

@@ -149,15 +149,25 @@ public final class SpeechTranscriber: LocaleDependentSpeechModule, @unchecked Se
   public static var installedLocales: [Locale] { get async { await supportedLocales } }
   public static func supportedLocale(equivalentTo locale: Locale) async -> Locale? { let all = await supportedLocales; return all.first { $0.identifier(.bcp47) == locale.identifier(.bcp47) } ?? all.first { $0.language.languageCode == locale.language.languageCode } }
   public let results: AsyncThrowingStream<Result, any Error>
-  private let out: AsyncThrowingStream<Result, any Error>.Continuation, partial: Bool
+  private let out: AsyncThrowingStream<Result, any Error>.Continuation, partial: Bool, marks: Set<ResultAttributeOption>
   public let selectedLocales: [Locale]
-  public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); selectedLocales = [locale]; partial = reportingOptions.contains(.volatileResults) }
+  public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); selectedLocales = [locale]; partial = reportingOptions.contains(.volatileResults); marks = attributeOptions }
+  /// The words with their times, 0.2 seconds each as in SFTranscription, and how sure they are, where the app asks for that.
+  private func marked(_ text: String) -> AttributedString {
+    guard !marks.isEmpty else { return AttributedString(text) }
+    return text.split(separator: " ").enumerated().reduce(into: AttributedString()) { all, word in
+      var one = AttributedString((word.offset > 0 ? " " : "") + word.element)
+      if marks.contains(.audioTimeRange) { one[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] = CMTimeRange(start: CMTime(value: Int64(word.offset), timescale: 5), duration: CMTime(value: 1, timescale: 5)) }
+      if marks.contains(.transcriptionConfidence) { one[AttributeScopes.SpeechAttributes.ConfidenceAttribute.self] = 1 }
+      all += one
+    }
+  }
   public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, transcriptionOptions: preset.transcriptionOptions, reportingOptions: preset.reportingOptions, attributeOptions: preset.attributeOptions) }
   public func _hear(_ sound: AsyncStream<Void>) async {
     guard let said else { return out.finish(throwing: missing("Speech recognition is not available. Set SIM_SPEECH to what it should hear")) }
     var words = parts(said).makeIterator(), any = false
-    for await _ in sound { any = true; if partial, let next = words.next() { out.yield(Result(text: AttributedString(next), isFinal: false)) } }
-    if any { out.yield(Result(text: AttributedString(said), isFinal: true)) }
+    for await _ in sound { any = true; if partial, let next = words.next() { out.yield(Result(text: marked(next), isFinal: false)) } }
+    if any { out.yield(Result(text: marked(said), isFinal: true)) }
     out.finish()
   }
 }
@@ -214,4 +224,18 @@ public final class AssetInventory: @unchecked Sendable {
   public enum Status: Int, Sendable { case unsupported, supported, downloading, installed }
   public static func status(forModules modules: [any SpeechModule]) async -> Status { said == nil ? .unsupported : .installed }
   public static func assetInstallationRequest(supporting modules: [any SpeechModule]) async throws -> AssetInstallationRequest? { nil }
+}
+
+/// What a transcript can say about its words.
+extension AttributeScopes {
+  public struct SpeechAttributes: AttributeScope {
+    public let audioTimeRange: TimeRangeAttribute
+    public let transcriptionConfidence: ConfidenceAttribute
+    public enum TimeRangeAttribute: AttributedStringKey { public typealias Value = CMTimeRange; public static let name = "Speech.audioTimeRange" }
+    public enum ConfidenceAttribute: AttributedStringKey { public typealias Value = Double; public static let name = "Speech.transcriptionConfidence" }
+  }
+  public var speech: SpeechAttributes.Type { SpeechAttributes.self }
+}
+extension AttributeDynamicLookup {
+  public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.SpeechAttributes, T>) -> T { self[T.self] }
 }

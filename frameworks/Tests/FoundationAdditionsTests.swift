@@ -155,6 +155,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).map(\.path), [NSHomeDirectory() + "/Library"], "the library"); same(NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true), [NSHomeDirectory() + "/Library"], "its path")
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
+    check(NSURL.fileURL(withPath: "/tmp/a", isDirectory: true).hasDirectoryPath && NSURL.fileURL(withPath: "/tmp/a").path == "/tmp/a", "NSURL's file addresses")
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
     func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }

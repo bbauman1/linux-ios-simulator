@@ -126,6 +126,7 @@ open class PHFetchResult<ObjectType: AnyObject>: NSObject, NSCopying, NSFastEnum
   #endif
   var again: (() -> PHFetchResult<ObjectType>)?
   init(_ l: [ObjectType]) { list = l }
+  public override init() { list = [] }
   open func copy(with zone: NSZone? = nil) -> Any { self }
   open var count: Int { list.count }
   open var firstObject: ObjectType? { list.first }

@@ -148,6 +148,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   open func playImmediately(atRate r: Float) { rate = r }
   open func setRate(_ r: Float, time: CMTime, atHostTime: CMTime) { if time.isNumeric { seek(to: time) }; rate = r }
   @preconcurrency open func preroll(atRate r: Float, completionHandler h: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.main.async { h?(true) } }
+  open func preroll(atRate r: Float) async -> Bool { true }
   open func cancelPendingPrerolls() {}
   open func replaceCurrentItem(with item: AVPlayerItem?) { guard item !== currentItem else { return }; currentItem = item }
 

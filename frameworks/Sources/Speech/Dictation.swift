@@ -33,7 +33,8 @@ public final class DictationTranscriber: LocaleDependentSpeechModule, @unchecked
   private let out: AsyncThrowingStream<Result, any Error>.Continuation, inner: SpeechTranscriber
   public init(locale: Locale, contentHints: Set<ContentHint>, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) {
     selectedLocales = [locale]; (results, out) = AsyncThrowingStream.makeStream()
-    inner = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: reportingOptions.contains(.volatileResults) ? [.volatileResults] : [], attributeOptions: [])
+    inner = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: reportingOptions.contains(.volatileResults) ? [.volatileResults] : [],
+      attributeOptions: Set(attributeOptions.map { $0 == .audioTimeRange ? .audioTimeRange : .transcriptionConfidence }))
   }
   public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, contentHints: preset.contentHints, transcriptionOptions: preset.transcriptionOptions, reportingOptions: preset.reportingOptions, attributeOptions: preset.attributeOptions) }
   public func _hear(_ sound: AsyncStream<Void>) async {

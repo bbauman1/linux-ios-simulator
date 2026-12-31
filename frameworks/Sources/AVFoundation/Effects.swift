@@ -7,7 +7,7 @@ internal import SimSound
 open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
   /// Set for a unit that renders itself, and nil for our own nodes.
   let given: AudioComponentDescription?
-  override init() { given = nil }
+  public override init() { given = nil }
   init(_ about: AudioComponentDescription) { given = about }
   /// The unit that a node of ours stands for.
   var kind: AudioComponentDescription { Self.about(kAudioUnitType_Effect, 0) }

@@ -95,6 +95,7 @@ extension Formatter {
 }
 extension NumberFormatter {
   /// Reads the number that a text starts with, and tells how far it goes.
+  @_disfavoredOverload  // an override that simrewrite wrote comes first
   public func getObjectValue(_ object: UnsafeMutablePointer<AnyObject?>?, for text: String, range: UnsafeMutablePointer<NSRange>?) throws {
     let text = range.flatMap { Range($0.pointee, in: text).map { String(text[$0]) } } ?? text
     guard let number = number(from: text) else { throw CocoaError(.formatting) }

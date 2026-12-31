@@ -72,6 +72,11 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
       for _ in 0..<3 { let one = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 100)!; one.frameLength = 100; feed.yield(AnalyzerInput(buffer: one)) }; feed.finish(); try await listening.finalizeAndFinishThroughEndOfInput()
       var last: DictationTranscriber.Result?, finals = 0, heard = 0; for try await one in words.results { last = one; finals += one.isFinal ? 1 : 0 }; for try await one in detector.results where one.speechDetected { heard += 1 }
       same(finals, 1, "one result at the end"); check(last?.text.characters.isEmpty == false && last?.isFinal == true, "words"); same(heard, 3, "speech in each piece")
+      // Each word knows its time where the app asks for it.
+      let timed = DictationTranscriber(locale: Locale(identifier: "en-US"), preset: .timeIndexedLongDictation), second = SpeechAnalyzer(modules: [timed]), (more, push) = AsyncStream<AnalyzerInput>.makeStream(); try await second.start(inputSequence: more)
+      let tone = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 100)!; tone.frameLength = 100; push.yield(AnalyzerInput(buffer: tone)); push.finish(); try await second.finalizeAndFinishThroughEndOfInput()
+      var times: [String: Double] = [:]; for try await one in timed.results where one.isFinal { for run in one.text.runs { if let range = run[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] { times[String(one.text[run.range].characters).trimmingCharacters(in: .whitespaces)] = range.start.seconds } } }
+      same(times, ["open": 0, "the": 0.2, "garden": 0.4, "door": 0.6], "times of the words")
     } catch { check(false, "dictation: \(error)") }
     let wrapped = AVError(_nsError: NSError(domain: AVFoundationErrorDomain, code: AVError.Code.diskFull.rawValue, userInfo: [AVErrorFileSizeKey: Int64(9)])); same(wrapped.code, .diskFull, "code"); same(wrapped.fileSize, 9, "what came with it")
     finish("Speech and the audio engine")

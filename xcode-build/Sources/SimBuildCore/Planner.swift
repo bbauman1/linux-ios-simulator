@@ -292,7 +292,7 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         } else if target.namesResources, !swift.isEmpty, !key.host {
             // The files are not in git, for example because of their license. The code should build all the same.
-            diagnostics.warn("\(target.id) names resources, but there are none")
+            if target.kind != .application { diagnostics.warn("\(target.id) names resources, but there are none") }
             swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
@@ -321,6 +321,9 @@ public final class Planner {
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
+            // Some apps keep a copy of the class among their own files.
+            let name = path.lastPathComponent.deletingPathExtension + ".swift"
+            if swift.contains(where: { $0.lastPathComponent == name }) { continue }
             let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
