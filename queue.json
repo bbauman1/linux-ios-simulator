@@ -19,8 +19,8 @@
    "body": "What an agent testing a map app asked for, and OpenHikes, a hiking app that builds from its unedited project.\n\n**For map and location apps**\n- `tapsim follow_route` moves the device along `points` or a GPX file at a `speed`, or by the file's times. Apps get speed and course with each place. `set_location` takes `speed`, `course` and `heading` too.\n- The compass works in CoreLocation and on maps (`followWithHeading`, `userLocation(followsHeading:)`). `SIM_HEADING=none` is a device without one.\n- `UNLocationNotificationTrigger`: the notification comes when the device enters or leaves the place.\n- While an app is in the background, its notifications show as banners, and a tap on one opens the app.\n- Screenshots and other commands wait until a map has loaded, within `settle_timeout`.\n- Each marker of a SwiftUI map is one element with its title and the pin's frame, and a tap on it selects it.\n\n**For OpenHikes**\n- SwiftData: a history of what was saved (`fetchHistory`, `deleteHistory`, tokens and authors), kept while the app runs, and `access` and `withMutation` on models.\n- SwiftUI: alerts, dialogs, pushed pages and inspectors build their content at once, as Apple's do, so an app can pass a builder on without `@escaping`. `onMove` and `onDelete` work on any dynamic content.\n- Source rewriter: results of type `some ToolbarContent` and `some AsyncSequence` that differ by iOS version, and ways around two crashes of Swift 6.3.3: default arguments that name a `@concurrent` function, and `Observations` of a function on the main actor.\n- UIKit: the app's notifications as types (`UIApplication.DidBecomeActiveMessage` and others).\n- MapKit's overlay renderers belong to no actor, and HealthKit's async functions run on the caller's actor, as Apple's do.\n- Smaller names in CloudKit (sorting by distance), App Intents, Charts, TipKit and Foundation.\n\nChecked: a small map app with a slow map server, driven through the commands above, and the first screens of OpenHikes and of a tour app, both unedited. Tests of MapKit, TipKit, CoreLocation, notifications, SwiftData, CloudKit, HealthKit, the viewer's commands and the source rewriter pass. Speed and course follow Apple's documentation and weren't compared with an iPhone.",
    "since": 1798683276.8074567,
    "hurry": false,
-   "ok": "f287232ba87507abbe875bd0ffaa06e997b74dde",
-   "on": "13d8387f06b98ee165ebe8b69793f8229798280a"
+   "ok": "255d1494caf40cb8969608d46eec25c081fc9d83",
+   "on": "1b917793fb051da47b781f95be278af3f8f9ed65"
   },
   {
    "pr": 1000142,
@@ -92,23 +92,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687835.5796635,
-  "beat": 1798687835.5796635
+  "since": 1798687846.7843513,
+  "beat": 1798687846.7843513
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "42e0d34f",
-   "kind": "check",
-   "prs": [
-    1000139
-   ],
-   "shas": [
-    "255d1494caf40cb8969608d46eec25c081fc9d83"
-   ],
-   "since": 1798686910.1921,
-   "beat": 1798687808.9422789
-  },
   {
    "by": "f3e3dd84",
    "kind": "check",
