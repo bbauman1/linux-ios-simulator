@@ -194,6 +194,8 @@ final class Painter {
     if let sides { e.setFragmentTexture(sides, index: 12) }
     if let any = shadows.values.first { for i in 0..<4 { e.setFragmentTexture(shadows[i] ?? any, index: 14 + i) } }
 
+    let way = { (item: Item) in self.way(item, fogged: fogged, around: sides != nil ? 1 : usual ? 4 : 0, samples: samples, format: format, opaque: ground.w >= 0.999) }
+    Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
     var faces = 0, nodes = Set<ObjectIdentifier>()
     // The background comes after what covers it, unless that leaves no trace in the depths.
     var sky = plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull); let late = items.allSatisfy { $0.finish.clear || $0.finish.writes && $0.order == 0 }
@@ -202,15 +204,11 @@ final class Painter {
     for item in items {
       if sky, item.finish.clear || item.order > 0 { drawSky() }
       let mesh = item.mesh, part = mesh.parts[item.part], all = project * item.world; if part.faces.isEmpty || outside(mesh.box, all) { continue }
-      var look = item.finish.look, values = item.finish.values
-      if fogged { look.flags |= Look.Flag.fog }; if !shadows.isEmpty { look.flags |= Look.Flag.shadows }; if !mesh.colors.isEmpty { look.flags |= Look.Flag.colors }
-      if look.model == Look.Model.physical.rawValue, sides != nil || usual { look.around = sides != nil ? 1 : 4 }
-      for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
-      let quads = item.thin || part.type == .line || part.type == .point; if quads { look.flags |= Look.Flag.corners }
-      let blend: SCNBlendMode? = item.finish.clear ? item.finish.blend : nil, mask = ground.w >= 0.999 ? item.finish.mask & 14 : item.finish.mask
-      var way = Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: blend, mask: mask, samples: samples, color: format, modifiers: item.finish.modifiers), made = Drawing.pipeline(way), modified = item.finish.modifiers
+      var values = item.finish.values
+      for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
+      let quads = drawsQuads(item); var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
       if made == nil, modified != nil {   // As Apple's, what can't be built is drawn in magenta.
-        modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags & (Look.Flag.corners | Look.Flag.colors)); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
+        modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
       }
       guard let made else { continue }
       nodes.insert(ObjectIdentifier(item.node))
@@ -237,6 +235,14 @@ final class Painter {
     buffer.commit(); buffer.waitUntilCompleted(); effects?.adapt(canvas)
     Painter.drawnFaces = faces; Painter.drawnNodes = nodes.count
     return end
+  }
+
+  private func drawsQuads(_ item: Item) -> Bool { let type = item.mesh.parts[item.part].type; return item.thin || type == .line || type == .point }
+  private func way(_ item: Item, fogged: Bool, around: Int32, samples: Int, format: MTLPixelFormat, opaque: Bool) -> Way {
+    var look = item.finish.look; let quads = drawsQuads(item)
+    if fogged { look.flags |= Look.Flag.fog }; if !shadows.isEmpty { look.flags |= Look.Flag.shadows }; if !item.mesh.colors.isEmpty { look.flags |= Look.Flag.colors }
+    if look.model == Look.Model.physical.rawValue { look.around = around }; if quads { look.flags |= Look.Flag.corners }
+    return Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: item.finish.clear ? item.finish.blend : nil, mask: opaque ? item.finish.mask & 14 : item.finish.mask, samples: samples, color: format, modifiers: item.finish.modifiers)
   }
 
   /// The scene's background: a picture stretched over the view, or what is around the camera

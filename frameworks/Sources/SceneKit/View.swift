@@ -45,8 +45,8 @@ extension SCNSceneRenderer {
   public func unprojectPoint(_ p: SCNVector3) -> SCNVector3 { _core.unproject(p) }
   public func nodesInsideFrustum(of node: SCNNode) -> [SCNNode] { var out: [SCNNode] = []; scene?.rootNode.walk { if $0.geometry != nil, _core.sees($0, from: node) { out.append($0) }; return false }; return out }
   public func isNode(_ node: SCNNode, insideFrustumOf eye: SCNNode) -> Bool { _core.sees(node, from: eye) }
-  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { true }
-  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(true) }
+  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { _core.ready(object); return true }
+  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { objects.forEach(_core.ready); completionHandler?(true) }
   public var renderingAPI: SCNRenderingAPI { .metal }
   public var currentViewport: CGRect { CGRect(origin: .zero, size: _core.size) }
 }
@@ -70,6 +70,17 @@ public final class _SCNCore: NSObject {
     let image = Painter(scene, shot(size, scale, samples, background), canvas).picture()
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
+  }
+  /// Builds what drawing this needs, by drawing it very small.
+  func ready(_ object: Any) {
+    let whole: SCNScene
+    if let s = object as? SCNScene { whole = s } else {
+      whole = SCNScene(); let node = SCNNode()
+      if let n = object as? SCNNode { node.addChildNode(n.clone()) } else if let g = object as? SCNGeometry { node.geometry = g } else if let m = object as? SCNMaterial { let g = SCNPlane(width: 1, height: 1); g.materials = [m]; node.geometry = g } else { return }
+      whole.rootNode.addChildNode(node)
+      if let scene { whole.lightingEnvironment.contents = scene.lightingEnvironment.contents; whole.fogEndDistance = scene.fogEndDistance }
+    }
+    _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture()
   }
   /// One frame of everything that moves. Returns whether something did.
   func step(_ seconds: Double) -> Bool {

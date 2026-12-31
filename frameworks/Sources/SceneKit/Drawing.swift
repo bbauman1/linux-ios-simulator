@@ -88,6 +88,11 @@ enum Drawing {
     }
     do { let made = try device.makeRenderPipelineState(descriptor: d); lock.withLock { ways[way] = made }; return made } catch { NSLog("%@", "tapsim: SceneKit: \(error)"); return nil }
   }
+  /// Builds shaders that apps changed side by side, since each can take seconds the first time.
+  static func ready(_ all: Set<Way>) {
+    let new = all.filter { way in lock.withLock { ways[way] == nil } }; guard new.count > 1 else { return }
+    let list = Array(new); DispatchQueue.concurrentPerform(iterations: list.count) { _ = pipeline(list[$0]) }
+  }
   static func depth(reads: Bool, writes: Bool, equal: Bool) -> any MTLDepthStencilState {
     let key = (reads ? 1 : 0) + (writes ? 2 : 0) + (equal ? 4 : 0)
     return lock.withLock {
