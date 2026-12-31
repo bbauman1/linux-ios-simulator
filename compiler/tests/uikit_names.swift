@@ -235,6 +235,9 @@ do {
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
   check(before == ["a", "b", "c", "d"] && after == ["b", "a", "c", "d"] && source.itemIdentifier(for: first) == "b", "a moved row: \(before) \(after)")
   check(moved?.finalSnapshot.itemIdentifiers(inSection: 0) == ["b", "a", "c"] && moved?.sectionTransactions.map(\.sectionIdentifier) == [0] && moved?.difference.count == 2, "what a move tells the app")
+  let menus = UIMainMenuSystem.Configuration(); menus.newScenePreference = .removed; menus.findingConfiguration.style = .search; menus.findingPreference = .included
+  UIMainMenuSystem.shared.setBuildConfiguration(menus) { b in _ = b.system == .main }
+  check(UIMenuSystem.main === UIMainMenuSystem.shared && (menus.copy() as? UIMainMenuSystem.Configuration)?.findingConfiguration.style == .search, "the main menu's configuration")
   // The bar's accessory tells its views where it is.
   let tabs = UITabBarController(), playing = UILabel()
   tabs.viewControllers = [UIViewController()]; tabs.bottomAccessory = UITabAccessory(contentView: playing)

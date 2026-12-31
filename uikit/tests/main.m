@@ -5272,6 +5272,17 @@ static void TestKeys(void) {
   [UIMenuSystem.mainSystem setNeedsRebuild];
   SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr");
   CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart" ]]), "%s", k.heard.description.UTF8String);
+  // A configuration says what is there at first, and its handler is asked instead of the app.
+  UIMainMenuSystemConfiguration *menus = [UIMainMenuSystemConfiguration new];
+  menus.printingPreference = UIMenuSystemElementGroupPreferenceRemoved; menus.findingPreference = UIMenuSystemElementGroupPreferenceIncluded;
+  menus.findingConfiguration.style = UIMenuSystemFindElementGroupConfigurationStyleSearch;
+  __block int asked = 0;
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:menus buildHandler:^(id<UIMenuBuilder> b) {
+    if (b.system == UIMenuSystem.mainSystem && ![b menuForIdentifier:UIMenuPrint] && [b menuForIdentifier:UIMenuFind]) asked++;
+  }];
+  SIMHostType(@"r"); SIMHostType(@"r");
+  CHECK(k.heard.count == 2 && asked == 1, "%d", asked);
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:[UIMainMenuSystemConfiguration new] buildHandler:nil];
   UIApplication.sharedApplication.delegate = old;
   [UIMenuSystem.mainSystem setNeedsRebuild];
 
