@@ -677,6 +677,13 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
     const int edge = seen.width() > 100 ? 4 : 0;
     const int left = std::clamp(bounds.left() + edge, seen.left(), seen.right()), right = std::clamp(bounds.right() - edge, left, seen.right());
     const int columns[] = {seen.left(), left, right, seen.right()};
+    // The pieces are new images each time, so a recording also says which image they come from.
+    auto note = [&](const char *what) {
+        if (sure) return;
+        const uint32_t id = image->uniqueID();
+        canvas->drawAnnotation(SkRect::Make(seen), what, SkData::MakeWithCopy(&id, sizeof id).get());
+    };
+    note(kPiecesBegin);
     for (int top = seen.top(); top < seen.bottom(); top += 32) for (int k = 0; k < 3; k++) {
         const SkIRect r = SkIRect::MakeLTRB(columns[k], top, columns[k + 1], std::min(seen.bottom(), top + 32));
         if (r.isEmpty() || !all.extractSubset(&part, r)) continue;
@@ -684,6 +691,7 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
         auto piece = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, const_cast<SkImage *>(SkRef(image)));
         canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
     }
+    note(kPiecesEnd);
 }
 // Whether a pixel that the picture covers in part can be drawn as a fainter pixel, which is how a copy holds it.
 static bool blends_edges(const SkPaint &paint) {

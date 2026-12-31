@@ -360,6 +360,8 @@ enum AssetSymbols {
         "throw", "guard", "defer", "operator", "subscript", "super", "any", "Type", "Self"]
 
     static func identifier(_ name: String, upper: Bool) -> String {
+        // Names without small letters stay as they are: "HWS" and "IMG_7587".
+        if name.first?.isUppercase == true, name.count > 1, name.allSatisfy({ $0.isUppercase || $0.isNumber || $0 == "_" }) { return quoted(name) }
         var words = name.split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
         guard !words.isEmpty else { return "" }
         for index in words.indices where index > 0 || upper { words[index] = words[index].prefix(1).uppercased() + words[index].dropFirst() }

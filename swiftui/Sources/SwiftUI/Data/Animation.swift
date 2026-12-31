@@ -13,6 +13,8 @@ public struct Animation: Hashable, Sendable {
     @_spi(Host) public var curve: Curve
 
     public static let `default` = Animation(curve: .spring(response: 0.55, dampingFraction: 1))
+    /// What glass in a container uses in place of the default. It overshoots a little.
+    static let glass = Animation(curve: .spring(response: 0.45, dampingFraction: 0.7))
     public static func timingCurve(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, duration: TimeInterval = 0.35) -> Animation {
         Animation(curve: .bezier(x1, y1, x2, y2, duration: duration))
     }
