@@ -66,6 +66,10 @@
     { "args": ["-page", "layout-stacks"], "steps": [{ "wait": 0.5 }, { "shot": "layout-stacks" }] },
     { "args": ["-page", "layout-guides"], "steps": [{ "wait": 0.5 }, { "shot": "layout-guides" }] },
     { "args": ["-page", "layout-grids"], "steps": [{ "wait": 0.5 }, { "shot": "layout-grids" }] },
-    { "args": ["-page", "layout-fits"], "steps": [{ "wait": 0.5 }, { "shot": "layout-fits" }] }
+    { "args": ["-page", "layout-fits"], "steps": [{ "wait": 0.5 }, { "shot": "layout-fits" }] },
+    { "args": ["-page", "layout-safe"], "steps": [{ "wait": 0.5 }, { "shot": "layout-safe" }] },
+    { "args": ["-page", "layout-scrolls"], "steps": [{ "wait": 0.5 }, { "shot": "layout-scrolls" }] },
+    { "args": ["-page", "layout-texts"], "steps": [{ "wait": 0.5 }, { "shot": "layout-texts" }] },
+    { "args": ["-page", "layout-forms"], "steps": [{ "wait": 0.5 }, { "shot": "layout-forms" }] }
   ]
 }

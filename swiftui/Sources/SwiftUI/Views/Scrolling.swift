@@ -845,3 +845,8 @@ extension View {
     nonisolated public func listItemTint(_ tint: ListItemTint?) -> some View { environment(\.listItemTint, tint?.style) }
     nonisolated public func listItemTint(_ tint: Color?) -> some View { environment(\.listItemTint, tint.map { AnyShapeStyle($0) }) }
 }
+private extension EdgeInsets {
+    mutating func set(_ edge: Edge, _ length: CGFloat) {
+        switch edge { case .top: top = length; case .bottom: bottom = length; case .leading: leading = length; case .trailing: trailing = length }
+    }
+}
