@@ -39,18 +39,6 @@
    "hurry": false
   },
   {
-   "pr": 1000101,
-   "branch": "viewer/clear-help",
-   "sha": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
-   "title": "Clear help, a version command, and the app folder anywhere",
-   "body": "Three agents that built apps with tapsim tripped over the same things. Now:\n\n- `tapsim run --help`, `build --help` and `test --help` print the help. They started a build.\n- `tapsim --version` and `tapsim version` say which version it is.\n- The app folder can stand anywhere before `--`. `tapsim run --background myapp` ignored the folder and built the current one.\n- `tapsim help <something unknown>` says so, an unknown command mentions that the installed version may be older than the README, and the help names `tapsim` everywhere, not `simview`.\n- `tapsim help settings` lists the settings for camera, photos, location, permissions and more, such as `SIM_CAMERA=allow`. They were only in the frameworks' README.\n\nTried with stand-in build tools: each kind of command line gets its folder, options and app arguments to the right place.",
-   "since": 1798678744.5305488,
-   "hurry": false,
-   "ok": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 580
-  },
-  {
    "pr": 1000098,
    "branch": "viewer/keep-data",
    "sha": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
@@ -62,18 +50,6 @@
    "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
-   "pr": 1000081,
-   "branch": "uikit-bridge/objc-compiler",
-   "sha": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
-   "title": "SwiftUI cells as high as their text, casts between UIFont and CTFont with Objective-C, and Eureka's framework",
-   "body": "- SwiftUI in table cells (`UIHostingConfiguration`) and in Auto Layout is as high as its text needs at the width that it gets. Text over two lines was cut off. The new test `uikit-bridge/Tests/hosted-cells.swift` fails without the change.\n- Apps built with the compiler that knows Objective-C can cast between `UIFont` and `CTFont`. The source rewriter has a mode for only those casts, `--only-casts`, and simbuild uses it for targets that name `CTFont`.\n- Swift that calls `mutableArrayValue(forKey:)` and its relatives, as Eureka does, also makes simbuild pick that compiler. With it a framework's generated header for its Swift classes goes into the framework's `Headers` folder, where its module map looks for it. Eureka's framework compiles unedited.\n- Traits that SwiftUI's environment no longer sets are taken off the UIKit views inside.\n- `#available` inside a text stays as it is, and without `SIM_IOS` version checks follow the version that UIKit chose for the device.\n- `.toolbar(.hidden, for: .tabBar)` and the like on a `Group` of tabs count.\n\nTested: all of the bridge's tests, the 464 tests of SwiftUI and the 109 of the build tool pass. UIKit, Core Data and SwiftUI compile with the compiler for Objective-C apps.\n\nNot tested: the other frameworks with that compiler, and Eureka's example app, which needs MapKit from it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798675338.185945,
-   "ok": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
-   "on": "458be701e6a7b438602634fef07402043ba3f435",
-   "hurry": false,
-   "pull": 577
-  },
-  {
    "pr": 1000082,
    "branch": "apps/untried-swiftui-2",
    "sha": "99ae6aa96901e9dc2d6a0310c75357cef6697cb7",
@@ -83,30 +59,6 @@
    "ok": "453c57c61e93bed12a98f0548fc748b5a12beb8f",
    "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a",
    "hurry": false
-  },
-  {
-   "pr": 1000085,
-   "branch": "metal/shader-motion",
-   "sha": "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
-   "title": "SwiftUI shaders move with animations and read anywhere in their view; asset names as in Xcode",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Inferno, an open source package of shaders for SwiftUI, needed, and what turned up on the way.\n\n- **Shaders move with animations.** A shader's numbers, vectors and colors now go from the old to the new value, also in transitions, where the view jumped before. Which ones move, and how, was measured on Apple's simulator (iOS 18.0): arrays jump, colors mix in linear light, and it goes on even when another shader takes over.\n- **Shaders can read anywhere in their view.** One that reads far from its own place, as in a swirl, came out in bands when a page was drawn in strips on several cores.\n- **Shaders with default parameters** can be used as SwiftUI effects. Inferno's Wind transition had no compiled shader.\n- **Asset names in Swift** follow Xcode's rules for all 89 names that were tried with Xcode's own tool: `IMG7587` is `.IMG_7587`, `HOMEIcon` is `.homeIcon`, `LogoImage` is `.logo`. Of two assets with the same name, the first keeps it.\n- **Metal Performance Shaders** read and write common picture formats in whole rows. All numbers stay the same.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798675732.0097532,
-   "ok": "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
-   "hurry": false,
-   "pull": 579
-  },
-  {
-   "pr": 1000091,
-   "branch": "compiler/interop",
-   "sha": "f2fe031a3251e7f7a3f0bec938db83fe9a113074",
-   "title": "Objective-C compiler: what Wikipedia needs, and Core Data observers after a rollback",
-   "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
-   "since": 1798676661.8783226,
-   "ok": "f2fe031a3251e7f7a3f0bec938db83fe9a113074",
-   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1",
-   "hurry": false,
-   "pull": 578
   },
   {
    "pr": 1000094,
@@ -434,10 +386,6 @@
  "landed": [
   459,
   483,
-  465,
-  478,
-  459,
-  483,
   446,
   459,
   483,
@@ -631,7 +579,11 @@
   1000078,
   1000092,
   1000093,
-  1000095
+  1000095,
+  1000081,
+  1000091,
+  1000085,
+  1000101
  ],
  "last": 1000116,
  "pulls": {
