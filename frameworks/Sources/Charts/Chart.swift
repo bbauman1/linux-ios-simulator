@@ -39,7 +39,7 @@ private struct ChartBodyView: View {
     guard model.hasPlane, scale.isVertical ? model.hasY : model.hasX else { return [] }
     var result: [AxisPart] = []
     for (number, set) in sets.enumerated() {
-      let (values, unit) = scale.ticks(set.values), isNames = { if case .names = scale.domain { true } else { false } }()
+      let (values, unit) = scale.ticks(set.values, shown: scale.isVertical ? nil : visiblePart), isNames = { if case .names = scale.domain { true } else { false } }()
       let withYear = Self.years(scale) > 1, isLeading = scale.isVertical ? set.position == .leading : set.position == .top
       for (index, value) in values.enumerated() {
         guard let part = scale.part(value), part > -1e-6, part < 1 + 1e-6 else { continue }

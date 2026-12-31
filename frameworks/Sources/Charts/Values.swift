@@ -193,8 +193,9 @@ enum Ticks {
     let all = dates(start, high + length * 1.2, by: unit, step, calendar)
     return (Array(all.dropFirst(max((all.firstIndex { $0 > low + 0.5 } ?? 1) - 1, 0))), unit, length < 86400 * 1.5)
   }
-  static func dates(_ low: Double, _ high: Double, _ count: Int) -> ([Double], Calendar.Component) {
-    let found = units.first { (high - low) / $0.2 <= Double(count) + 1 } ?? units.last!
+  /// `shown` is how much of it a scrolling chart shows at a time.
+  static func dates(_ low: Double, _ high: Double, _ count: Int, shown: Double? = nil) -> ([Double], Calendar.Component) {
+    let found = units.first { (shown ?? high - low) / $0.2 <= Double(count) + 1 } ?? units.last!
     return (dates(low, high, by: found.0, found.1, .autoupdatingCurrent), found.0)
   }
   static func dates(_ low: Double, _ high: Double, by unit: Calendar.Component, _ count: Int, _ calendar: Calendar) -> [Double] {
