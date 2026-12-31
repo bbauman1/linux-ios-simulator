@@ -6616,7 +6616,7 @@ index 2f41722..1d51c7b 100644
  
    return copy;
 diff --git a/Source/NSURLSessionTask.m b/Source/NSURLSessionTask.m
-index 0f0ccef..961504f 100644
+index 0f0ccef..0ad4f62 100644
 --- a/Source/NSURLSessionTask.m
 +++ b/Source/NSURLSessionTask.m
 @@ -400,6 +400,12 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
@@ -6632,6 +6632,43 @@ index 0f0ccef..961504f 100644
        [headerFields setObject: value forKey: key];
        /* Used for line unfolding */
        [taskData setObject: key forKey: @"lastHeaderKey"];
+@@ -426,15 +432,25 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+       NSInteger 	numberOfRedirects = 0;
+       NSInteger 	statusCode = 0;
+ 
++      handle = [task _easyHandle];
++      curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &statusCode);
++      /* Interim responses such as 100 Continue come before the real one.
++       */
++      if (statusCode < 200 && statusCode != 101)
++        {
++          [task _setHeaderCallbackCount: 0];
++          [headerFields removeAllObjects];
++          [taskData removeObjectForKey: @"lastHeaderKey"];
++          return size * nitems;
++        }
++
+       session = [task _session];
+       delegate = [task delegate];
+-      handle = [task _easyHandle];
+       numberOfRedirects = [task _numberOfRedirects] + 1;
+ 
+       [task _setNumberOfRedirects: numberOfRedirects];
+       [task _setHeaderCallbackCount: 0];
+ 
+-      curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &statusCode);
+       curl_easy_getinfo(handle, CURLINFO_EFFECTIVE_URL, &effURL);
+ 
+       if (nil == (version = [taskData objectForKey: @"version"]))
+@@ -1005,6 +1021,8 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+        * we can notify it about the header response.
+        */
+       curl_easy_setopt(_easyHandle, CURLOPT_HEADERFUNCTION, header_callback);
++      // A proxy's answer to CONNECT is not the server's.
++      curl_easy_setopt(_easyHandle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
+       curl_easy_setopt(_easyHandle, CURLOPT_HEADERDATA, self);
+ 
+       curl_easy_setopt(_easyHandle, CURLOPT_ERRORBUFFER, _curlErrorBuffer);
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m

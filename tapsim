@@ -15,6 +15,7 @@ usage() {
     echo "  test [test-apps/name ...]  Play our own test apps' scripts and compare them with Apple's simulator"
   fi
   cat <<TEXT
+  new <name> [--uikit]       Make a new app with an Xcode project, in a folder of that name
   run [app folder] [options] [-- args]
                              Build an app from its Xcode project and open it in the viewer
   stop                       Stop the running app
@@ -87,7 +88,7 @@ named_folder() {
 }
 asks_for_help() { for word; do case $word in --) return 1 ;; -h|--help) return 0 ;; esac; done; return 1; }
 
-case ${1:-} in setup|run|build|test) if asks_for_help "${@:2}"; then usage; exit; fi ;; esac
+case ${1:-} in setup|new|run|build|test) if asks_for_help "${@:2}"; then usage; exit; fi ;; esac
 case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
@@ -97,6 +98,7 @@ case ${1:-} in
   help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
   setup) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
   setup) exec "$here/scripts/setup.sh" ;;
+  new) shift; exec "$here/scripts/new-app.sh" "$@" ;;
   build) need_setup; shift; read_arguments "$@"; simbuild build "$app" "${building[@]}"; exec "${command[@]}" ;;
   run)
     need_setup; shift; read_arguments "$@"

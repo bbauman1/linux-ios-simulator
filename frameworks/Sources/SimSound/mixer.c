@@ -33,7 +33,7 @@ static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static simsound_voice *voices, *current; // `current` is being asked for sound right now
 static int mixing; // the mixer goes through the list, so only it takes voices out
 static pthread_t mixer;
-static int has_mixer;
+static int has_mixer, hushed;
 static char notes[8][100]; // names that weren't sent yet
 static int noted;
 
@@ -190,6 +190,7 @@ static void *run(void *unused) {
             if (voice->stopped) { *at = voice->next; free(voice->given); free(voice); } else at = &voice->next;
         }
         mixing = 0;
+        if (hushed) memset(mix, 0, sizeof mix);
         pthread_mutex_unlock(&lock);
         put(mix, due);
         due += BLOCK_NS;
@@ -201,6 +202,8 @@ static void *run(void *unused) {
     }
     return NULL;
 }
+
+void simsound_hush(int on) { pthread_mutex_lock(&lock); hushed = on; pthread_mutex_unlock(&lock); }
 
 void simsound_note(const char *name) {
     pthread_mutex_lock(&lock);
