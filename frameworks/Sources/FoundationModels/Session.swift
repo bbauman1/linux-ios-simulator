@@ -178,7 +178,7 @@ public struct TranscriptErrorHandlingPolicy: Equatable, Sendable { let name: Str
       let start = lock.withLock { entries.count }; var state = State(raw: .init(.string(""), isComplete: false), entries: [], usage: .zero)
       while true {
         var seen = transcript
-        if !profile.transforms.isEmpty { seen.history = Transcript.HistoryView(profile.transforms.reduce(Array(seen.history)) { $1($0) }) }
+        if !profile.transforms.isEmpty { seen = Transcript(entries: profile.transforms.reduce(Array(seen)) { $1($0) }) }  // the instructions too, as Apple's own package expects
         let request = LanguageModelExecutorGenerationRequest(transcript: seen, enabledTools: tools.map { Transcript.ToolDefinition(tool: $0) }, schema: ask.schema, generationOptions: ask.options, contextOptions: ask.context, metadata: ask.metadata)
         let round = try await listen(engine, request, state, start, show)
         try lock.withLock { if changed { throw Error.transcriptMutationWhileResponding } }; try Task.checkCancellation()

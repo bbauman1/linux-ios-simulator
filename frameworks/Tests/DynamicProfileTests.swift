@@ -112,7 +112,8 @@ struct Keeping: LanguageModelSession.DynamicProfile { var body: some DynamicProf
     // State in the profile, and a change that only the model sees
     let counting = LanguageModelSession(profile: Counter())
     try await counting.respond(to: "1"); try await counting.respond(to: "2")
-    same(seen.last.instructions, "count 2", "a binding to the profile's state"); same(seen.last.history, ["2"], "a shorter history"); same(counting.transcript.history.count, 4, "the session keeps all")
+    same(seen.last.instructions, "", "a shorter history can leave out the instructions"); same(seen.last.history, ["2"], "a shorter history"); same(counting.transcript.history.count, 4, "the session keeps all")
+    if case .instructions(let v)? = counting.transcript.first { same(v.segments.map(\.description).joined(), "count 2", "a binding to the profile's state") } else { check(false, "instructions in the transcript") }
     // Without a profile, and with a history from before
     let plain = LanguageModelSession(model: Fake(name: "c"), dynamicInstructions: Greeting(), history: Array(counting.transcript.history))
     var text = ""; for try await part in plain.streamResponse(to: "3") { text = part.content }
