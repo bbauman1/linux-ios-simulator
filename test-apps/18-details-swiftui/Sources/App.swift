@@ -58,6 +58,10 @@ import SwiftUI
             case "layout-guides": LayoutGuidesPage()
             case "layout-grids": LayoutGridsPage()
             case "layout-fits": LayoutFitsPage()
+            case "layout-safe": LayoutSafePage()
+            case "layout-scrolls": LayoutScrollsPage()
+            case "layout-texts": LayoutTextsPage()
+            case "layout-forms": LayoutFormsPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1365,5 +1369,112 @@ private struct LayoutFitsPage: View {
             Text("Three words here").frame(minWidth: 0, maxWidth: 70).measured("m")
             Text("No more room").frame(maxWidth: .infinity, alignment: .trailing).measured("n")
         }.padding(.horizontal)
+    }
+}
+
+private struct LayoutSafePage: View {
+    var body: some View {
+        ZStack {
+            Box("whole", .yellow).ignoresSafeArea()
+            Box("top only", .orange).frame(width: 60).ignoresSafeArea(edges: .top).frame(maxWidth: .infinity, alignment: .leading)
+            Box("bottom only", .orange).frame(width: 60).ignoresSafeArea(edges: .bottom).frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(spacing: 6) {
+                Box("inside", .green)
+                    .safeAreaInset(edge: .top, spacing: 4) { Box("inset top", .red).frame(height: 30) }
+                    .safeAreaInset(edge: .bottom) { Box("inset bottom", .blue).frame(height: 24) }
+                    .safeAreaInset(edge: .leading, spacing: 0) { Box("inset leading", .purple).frame(width: 20) }
+                    .frame(width: 220, height: 150)
+                Box("reaches out", .green).ignoresSafeArea()
+                    .safeAreaInset(edge: .top) { Box("over it", .red).frame(height: 30) }
+                    .frame(width: 220, height: 100)
+                Box("padded", .green).safeAreaPadding(12).frame(width: 220, height: 60)
+                ZStack { Box("padded, out", .gray).ignoresSafeArea(); Box("padded, in", .green) }.safeAreaPadding(.horizontal, 30).frame(width: 220, height: 60)
+                ScrollView { Box("in a scroll view", .green).frame(height: 300) }.safeAreaPadding(.vertical, 20).frame(width: 220, height: 80)
+                ScrollView { Box("with an inset", .green).frame(height: 300) }.safeAreaInset(edge: .bottom) { Box("its inset", .red).frame(height: 20) }.frame(width: 220, height: 80)
+                GeometryReader { space in
+                    Box("insets \(Int(space.safeAreaInsets.top.rounded())) \(Int(space.safeAreaInsets.bottom.rounded()))", .blue)
+                }.frame(width: 220, height: 20)
+            }
+        }
+        .safeAreaInset(edge: .bottom) { GeometryReader { Box("bar \(Int($0.safeAreaInsets.bottom.rounded()))", .red) }.frame(height: 40) }
+    }
+}
+
+private struct LayoutScrollsPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) { HStack { ForEach(0..<8) { Box("a \($0)", .red).frame(width: 60, height: 24) } } }.measured("a")
+            ScrollView(.horizontal) { LazyHStack { ForEach(0..<8) { Box("b \($0)", .green).frame(width: 60, height: 24) } } }.frame(height: 40).measured("b")
+            ScrollView(.horizontal) { HStack { Box("c short", .blue).frame(width: 60, height: 24) } }.measured("c")
+            ScrollView { Box("d short", .blue).frame(width: 60, height: 14) }.frame(height: 40).measured("d")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("e \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.trailing).measured("e")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("f \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.center).measured("f")
+            ScrollView { VStack { ForEach(0..<9) { Box("g \($0)", $0 % 2 == 0 ? .green : .orange).frame(width: 100, height: 20) } } }.contentMargins(.top, 16, for: .scrollContent).frame(width: 160, height: 70).measured("g")
+            ScrollView { VStack(alignment: .leading) { Text("Texts in a scroll view wrap at its width").border(.red); Box("h free", .blue).frame(height: 10) } }.frame(width: 150, height: 60).measured("h")
+            ScrollView([.horizontal, .vertical]) { Text("Along both axes a text has all the room that it wants").border(.red) }.frame(width: 150, height: 40).measured("i")
+            ScrollView([.horizontal, .vertical]) { Box("j small", .blue).frame(width: 40, height: 10) }.frame(width: 150, height: 40).measured("j")
+            HStack {
+                LazyVStack(alignment: .leading) { Text("k lazy").border(.red); Text("k").border(.red) }.measured("k")
+                VStack(alignment: .leading) { Text("l not lazy").border(.red); Text("l").border(.red) }.measured("l")
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(maximum: 60)), GridItem(.adaptive(minimum: 50), spacing: 4)], spacing: 4) {
+                ForEach(0..<7) { Box("m \($0)", .purple).frame(width: $0 == 0 ? 20 : nil, height: 14) }
+            }.measured("m")
+            LazyHGrid(rows: [GridItem(.fixed(14)), GridItem(.flexible(minimum: 10, maximum: 20))], spacing: 6) { ForEach(0..<5) { Box("n \($0)", .orange).frame(width: 30) } }.frame(height: 60).measured("n")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutTextsPage: View {
+    private let long = "The quick brown fox jumps over the lazy dog"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(long).lineLimit(1).truncationMode(.head).frame(width: 200).measured("a")
+            Text(long).lineLimit(1).truncationMode(.middle).frame(width: 200).measured("b")
+            Text(long).lineLimit(1).minimumScaleFactor(0.5).frame(width: 260).measured("c")
+            Text(long).lineLimit(1).minimumScaleFactor(0.9).frame(width: 260).measured("d")
+            Text("Short").lineLimit(3, reservesSpace: true).measured("e")
+            Text(long).lineLimit(2...3).frame(width: 120).measured("f")
+            Text("Short").lineLimit(2...3).measured("g")
+            Text(long).multilineTextAlignment(.trailing).lineSpacing(6).frame(width: 200).measured("h")
+            HStack(alignment: .firstTextBaseline) { Text("Kerned").kerning(3).border(.red); Text("Tracked").tracking(3).border(.red); Text("Raised").baselineOffset(6).border(.red); Text("Low").baselineOffset(-6).border(.red) }.measured("i")
+            (Text("One ").font(.caption) + Text("text ").font(.title).bold() + Text("of three").italic()).measured("j")
+            Text("With \(Image(systemName: "star.fill")) a star").measured("k")
+            HStack { Text("AV").allowsTightening(true).border(.red); Text("Upper").textCase(.uppercase).border(.red); Text("small Caps").font(.body.smallCaps()).border(.red); Text("1:11").monospacedDigit().border(.red) }.measured("l")
+            HStack { Text("Rounded").fontDesign(.rounded).border(.red); Text("Serif").fontDesign(.serif).border(.red); Text("Mono").fontDesign(.monospaced).border(.red) }.measured("m")
+            HStack { Text("Tight").font(.body.leading(.tight)).border(.red); Text("Loose\nleading").font(.body.leading(.loose)).border(.red); Text("Tight\nleading").font(.body.leading(.tight)).border(.red) }.measured("n")
+            Text("**Bold**, *slanted*, `code` and [a link](https://example.com)").measured("o")
+            Text("Trailing space   ").measured("p")
+            Text(verbatim: "").measured("q")
+            Text(" ").measured("r")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutFormsPage: View {
+    @State private var name = ""
+    @State private var isOn = true
+    @State private var amount = 3
+    @State private var level = 0.4
+    @State private var choice = 1
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Labeled", value: "Value")
+                LabeledContent("A label that is so long that it has to wrap", value: "And a long value too")
+                LabeledContent { Text("Own value") } label: { Text("Title"); Text("Subtitle") }
+                TextField("Placeholder", text: $name)
+                Toggle(isOn: $isOn) { Text("Toggle"); Text("With a second line") }
+                Stepper("Amount \(amount)", value: $amount)
+            } header: { Text("Header") } footer: { Text("A footer that is long enough to need a second line on a phone's screen.") }
+            Section("Second") {
+                Picker("Picker", selection: $choice) { Text("One").tag(1); Text("Two").tag(2) }
+                Slider(value: $level) { Text("Level") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("1") }
+                Button("Button") {}
+                Label("Label", systemImage: "star")
+                HStack { Text("Left"); Spacer(); Text("Right").foregroundStyle(.secondary) }
+                ProgressView(value: 0.3)
+            }
+        }
     }
 }

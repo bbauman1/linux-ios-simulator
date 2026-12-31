@@ -117,6 +117,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
   if (b == UISplitViewControllerSplitBehaviorDisplace && !self.three) b = UISplitViewControllerSplitBehaviorTile;
   if (b) return b;
   if (!self.sideways && !(Glass() && !self.three)) return UISplitViewControllerSplitBehaviorOverlay;
+  if (Glass() && !self.three && self.bounds.size.width - [self widthOf:0] < kGlassRegular) return UISplitViewControllerSplitBehaviorOverlay;  // a window 701 points wide opens without the list
   return UISplitViewControllerSplitBehaviorTile;  // on an 11-inch iPad that leaves 514 points for the last of three
 }
 - (UISplitViewControllerDisplayMode)simOne { if (Glass() && self.three) return UISplitViewControllerDisplayModeOneBesideSecondary; return self.behavior == UISplitViewControllerSplitBehaviorOverlay ? UISplitViewControllerDisplayModeOneOverSecondary : UISplitViewControllerDisplayModeOneBesideSecondary; }

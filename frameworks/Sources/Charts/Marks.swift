@@ -208,7 +208,7 @@ public struct SectorMark: ChartContent {
 
 // MARK: - Symbols
 
-public protocol ChartSymbolShape: Shape { var perceptualUnitRect: CGRect { get } }
+nonisolated public protocol ChartSymbolShape: Shape { var perceptualUnitRect: CGRect { get } }
 public struct BasicChartSymbolShape: ChartSymbolShape, Hashable {
   enum Kind: Int { case circle, square, triangle, diamond, pentagon, plus, cross, asterisk }
   let kind: Kind

@@ -245,7 +245,7 @@ for another compiler.
   `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
 - **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and
   `SIM_NEARBY=none` finds nobody.
-- **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file, and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
+- **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file (without it, the one that the Xcode scheme names, or one inside the app), and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
   changes how a purchase ends. The first request for notifications asks the user, as on iOS; `SIM_NOTIFICATIONS=allow` or `deny` answers it without a question. `SIM_BIOMETRY=face|touch|none|unenrolled` and
   `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
 - **Contacts** live in a vCard file in the app's home folder. `SIMULATOR_CONTACTS` names a `.vcf` file to start with; otherwise there

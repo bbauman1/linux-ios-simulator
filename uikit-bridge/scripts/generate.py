@@ -29,7 +29,7 @@ UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
 OUTSIDE = {v: k for k, v in INNER.items()}
 # Members with types that only exist in Swift. They are here, not in an extension, so that apps can override them.
-SWIFT_MEMBERS = {"UISceneSession": ["/// What the app kept to open the window as it was. It is there until the app ends.", "open var stateRestorationActivity: NSUserActivity?"], "UIResponder": [
+SWIFT_MEMBERS = {"UIResponder": [
     "/// Kept by the Swift object, so only objects of the app's own classes are sure to keep it.",
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
@@ -100,7 +100,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
+CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",

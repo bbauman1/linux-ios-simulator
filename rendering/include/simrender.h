@@ -278,6 +278,9 @@ SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const
 // belongs into the layer too. Nothing shows outside the area, and a shadow in force is left out. End it with sr_context_end_layer.
 SR_API void sr_context_begin_edge_layer(SrContext *, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows,
                                         double glow_radius, int32_t count);
+// Like begin_layer, for content that gets blurrier sideways: sharp at one side of `area`, `radius` wide `fade` points away from it
+// and after that. What lies up to three times the radius around the area belongs into the layer too. Clip to the area yourself.
+SR_API void sr_context_begin_side_blur_layer(SrContext *, SrRect area, bool towards_right, double fade, double radius);
 
 // Remembers the page as it is now beside the start of an edge layer that comes later with the same area. Call it before drawing
 // what continues into the edge. Glass in the edge then sees the page there without that. Otherwise it sees a mirror image of the

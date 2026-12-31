@@ -29,8 +29,15 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
+/// Core Location's delegate is a Swift protocol here, so its optional methods are named by hand.
+let locationMethods = [
+    "locationManagerDidChangeAuthorization(_:)", "locationManager(_:didChangeAuthorization:)", "locationManager(_:didUpdateLocations:)", "locationManager(_:didFailWithError:)",
+    "locationManager(_:didUpdateHeading:)", "locationManagerShouldDisplayHeadingCalibration(_:)", "locationManager(_:didDetermineState:for:)", "locationManager(_:didEnterRegion:)",
+    "locationManager(_:didExitRegion:)", "locationManager(_:didStartMonitoringFor:)", "locationManager(_:monitoringDidFailFor:withError:)", "locationManager(_:didRange:satisfying:)",
+    "locationManager(_:didVisit:)", "locationManagerDidPauseLocationUpdates(_:)", "locationManagerDidResumeLocationUpdates(_:)",
+]
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
-var optionals: [String: Bool] = [:]
+var optionals = Dictionary(uniqueKeysWithValues: locationMethods.map { ($0, $0 == "locationManagerShouldDisplayHeadingCalibration(_:)") })
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
 /// The name of an override that stands in an extension. A subclass can have one of the same name, so the class is part of it.
@@ -656,6 +663,10 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        // `let window = delegate?.window`, which the code after it takes as optional twice
+        if let value = b.initializer?.value, isDelegatesWindow(value), ["??", "!!", "?!"].contains(where: { n.root.description.contains(id.text + $0) }) {
+            let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+        }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == "get" }?.body?.statements)
@@ -715,6 +726,7 @@ final class Rewriter: SyntaxVisitor {
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
+    private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
@@ -722,6 +734,9 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
+            let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
+        }
         return .visitChildren
     }
     override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
@@ -761,6 +776,20 @@ final class Rewriter: SyntaxVisitor {
             if let c = base.as(OptionalChainingExprSyntax.self)?.expression.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" AnyObject") {
                 let at = range(c).lowerBound; edits.append((at..<at, "_simNumber"))
             }
+        }
+        // NSValue's: `userInfo[key].map { $0 as AnyObject }?.cgRectValue`
+        if ["cgRectValue", "cgPointValue", "cgSizeValue"].contains(name) {
+            let chained = base.as(OptionalChainingExprSyntax.self)?.expression ?? base, isOptional = base.is(OptionalChainingExprSyntax.self)
+            let tuple = chained.as(TupleExprSyntax.self), closure = chained.as(FunctionCallExprSyntax.self)?.trailingClosure
+            if objects.contains(chained.trimmedDescription) || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
+                || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
+                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
+            }
+        }
+        // Any method can be called on an AnyObject. These are NSString's.
+        if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
+           let label = Self.textMethods[name], label == call.arguments.first?.label?.text {
+            edits.append((range(base), "(\(text) as! NSString)"))
         }
         if classes.contains(text), n.parent?.is(FunctionCallExprSyntax.self) == true,
            let owner = module.sorted(by: { $0.key < $1.key }).first(where: { $0.value.actions.contains { $0.isStatic && $0.name == name } })?.key { edits.append((range(base), "(\(text) as! \(owner).Type)")) }
@@ -1312,7 +1341,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
 
         \(r.imports.contains("Foundation") ? "" : r.access + "import Foundation")
         fileprivate extension Foundation.Timer {
-            @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
+            @preconcurrency @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
                 let t = Foundation.Timer(timeInterval: interval, repeats: repeats, block: block)
                 Foundation.RunLoop.current.add(t, forMode: .default)
                 return t
