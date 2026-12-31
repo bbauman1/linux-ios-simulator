@@ -28,8 +28,8 @@
    "body": "Sizes that were guesses now follow Apple's iOS 18.0 simulator, and three more open source examples run unedited: HorizonCalendar, SideMenu and most pages of IGListKit.\n\n**As measured.** All 38 pages of `test-apps/27-parts-uikit`, light and dark, differ from Apple's in less than 1% of their pixels.\n- Lists made by a section provider: backgrounds, headers, footers and separators.\n- `groupPagingCentered` rests in the middle from the start, and paging follows the finger's speed.\n- Menus: rows of small, medium and palette elements. Close buttons, also in a bar.\n- Sheets, covers, alerts and action sheets move along Apple's springs. An alert only fades when it goes.\n\n**Fixes that the examples led to**\n- A label subclass that overrides `intrinsicContentSize` is asked again once its width is known.\n- A view that a custom transition moves into the container stays there until the page is dismissed, unless the presentation covers it.\n- Pushes made while another push is starting wait for it. A transition ends only once.\n- A narrow split view shows a navigation controller's pages in the common one, and its `viewControllers` answers only the primary.\n- Values that an app sets on a view itself win over `UIAppearance`.\n- Pattern images are drawn behind a view's own layers.\n\n**New names**: the transition coordinator's `percentComplete`, `completionVelocity`, `completionCurve`, `isInterruptible` and `targetTransform`, `UIListContentConfiguration.TextProperties.transform`, and 40 older availability macros, as no-ops.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798688998.3427234,
    "hurry": false,
-   "ok": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
-   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
+   "ok": "1fecc1ef8507bb8606f78fe662d863794e90f9a7",
+   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412"
   },
   {
    "pr": 1000174,
@@ -129,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694280.23331,
-  "beat": 1798694280.23331
+  "since": 1798694284.0672278,
+  "beat": 1798694284.067228
  },
  "limit": 8,
  "runs": [
@@ -157,18 +157,6 @@
    ],
    "since": 1798693403.8393228,
    "beat": 1798694280.2333071
-  },
-  {
-   "by": "4cc75434",
-   "kind": "check",
-   "prs": [
-    1000168
-   ],
-   "shas": [
-    "1fecc1ef8507bb8606f78fe662d863794e90f9a7"
-   ],
-   "since": 1798693456.6522603,
-   "beat": 1798694229.2403426
   },
   {
    "by": "f4484098",
