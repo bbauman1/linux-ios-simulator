@@ -63,6 +63,7 @@ final class Browser: @unchecked Sendable {
     if let sound { environment["ALSA_CONFIG_PATH"] = sound.settings; environment["PULSE_SERVER"] = "unix:/nonexistent" }  // It asks PulseAudio first.
     // Certificates that the person's computer trusts are in their home folder, and HOME is the app's. The profile has its own folder.
     if let home = getpwuid(getuid())?.pointee.pw_dir { environment["HOME"] = String(cString: home) }
+    if environment["FONTCONFIG_FILE"] == nil, let fonts = PageFonts.write(in: folder) { environment["FONTCONFIG_FILE"] = fonts }
     var variables = environment.map { strdup("\($0)=\($1)") } + [nil]; defer { variables.forEach { free($0) } }
     let code = posix_spawn(&pid, path, &actions, nil, &argv, &variables)
     close(toBrowser[0]); close(fromBrowser[1])

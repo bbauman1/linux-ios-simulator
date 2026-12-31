@@ -79,6 +79,11 @@ import _WebKit_SwiftUI
     same(read(), wanted, "elements")
     same(parts(named).first { $0.accessibilityIdentifier == "go" }?.accessibilityLabel, "Start now", "identifier")
     same(parts(named).last?.bounds.height, 50, "place")
+    // Pages get the stand-ins of iOS's fonts: code is as wide in every letter, and rounded and serif text differ from the default.
+    named.loadHTMLString("<span id=a style='font:40px ui-monospace'>iiii</span><br><span id=b style='font:40px ui-monospace'>MMMM</span><br><span id=c style='font:40px ui-serif'>Hamburg</span><br><span id=d style='font:40px system-ui'>Hamburg</span>", baseURL: nil)
+    try await wait("fonts") { !named.isLoading && (try? await named.evaluateJavaScript("document.getElementById('d') !== null")) as? Bool == true }
+    let widths = try await named.evaluateJavaScript("['a','b','c','d'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().width))") as? [Int] ?? []
+    check(widths.count == 4 && widths[0] == widths[1] && widths[2] != widths[3], "fonts \(widths)")
     // A page that shows an alert or is busy doesn't hold the app up for long.
     named.evaluateJavaScript("setTimeout(() => { const end = Date.now() + 1500; while (Date.now() < end); }, 0)", completionHandler: nil)
     try await Task.sleep(for: .milliseconds(300))
