@@ -121,6 +121,14 @@
    "title": "Make empty attributed strings, and bundles of empty string catalogs",
    "body": "Two gaps that stopped open source apps from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, which Foundation on Linux doesn't have.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n\nEach has a test.",
    "since": 1798689164.5615268
+  },
+  {
+   "pr": 1000173,
+   "branch": "telegram/island",
+   "sha": "667221d680402521404599428ad280d2a21c5a3c",
+   "title": "Dynamic Island as a setting for recordings, and Predictive Text off",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nTwo settings for recordings and comparisons.\n\n- `SIM_ISLAND=1` draws the Dynamic Island over the app, on iPhones that have one. Apple's simulator shows it in recordings and leaves it out of screenshots, so it is off unless asked for. The size and place were measured in a recording of an iPhone 17 on iOS 27.2 (125.3 x 36.7 points, 14 points from the top); on other phones the place is a guess. It takes no touches and isn't in the accessibility tree. Works in UIKit and SwiftUI apps.\n- `SIM_PREDICTIVE_TEXT=0` takes away the row for word suggestions above the keys in UIKit apps, as Predictive Text in Settings does. The keyboard is then as high as for a field without autocorrection.\n\nChecked: the UIKit tests pass, and both settings were looked at in a large UIKit app on iOS 27. The SwiftUI side was only compiled.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798689190.6079648
   }
  ],
  "refused": {
@@ -137,8 +145,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689190.8225029,
-  "beat": 1798689190.822503
+  "since": 1798689193.738006,
+  "beat": 1798689193.7380064
  },
  "limit": 8,
  "runs": [
@@ -482,7 +490,7 @@
   1000156,
   1000157
  ],
- "last": 1000172,
+ "last": 1000173,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
