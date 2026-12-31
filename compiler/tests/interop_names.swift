@@ -175,4 +175,15 @@ for named in [false, true] {
   late.ready(); usleep(100_000); check(order == ["late"], "starts then, named \(named): \(order)")
   late.finish(); usleep(100_000); check(order == ["late", "after"] && seen, "the next one follows, named \(named): \(order) \(seen)"); watch.invalidate()
 }
+// Marks of a request, for protocols that load addresses
+let marked = NSMutableURLRequest(url: URL(string: "https://example.com")!)
+URLProtocol.setProperty(true, forKey: "seen", in: marked); URLProtocol.setProperty(2, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == true, "a mark on a request")
+URLProtocol.removeProperty(forKey: "seen", in: marked); URLProtocol.removeProperty(forKey: "never", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) == nil && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 2, "taken away again")
+URLProtocol.setProperty(false, forKey: "seen", in: marked); check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == false, "and set again")
+let pairs: NSDictionary = ["a": 1, "b": 2]
+check(Set(pairs.allKeys.compactMap { $0 as? String }) == ["a", "b"] && pairs.allValues.count == 2, "keys and values are properties")
+check(CFHash("text" as CFString) == CFHash("text" as CFString) && CFHash(3 as NSNumber) == CFHash(3 as NSNumber), "equal objects have the same hash")
+check(POSIXError(.ENOENT, userInfo: ["a": "b"]).errorUserInfo["a"] as? String == "b", "an error of the system with more to say")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

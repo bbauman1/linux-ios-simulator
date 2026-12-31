@@ -131,6 +131,9 @@ __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 /// Where the App Store would put a receipt. There is never one.
 @property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
 @end
+@interface NSURLProtocol (AppleNames)
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request;
+@end
 #ifndef __swift__  // Swift's Foundation has its own form of these.
 typedef NSUInteger NSDataWritingOptions;  // NSData.h has NSDataWritingAtomic
 enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x10000000, NSDataWritingFileProtectionComplete = 0x20000000,
@@ -159,9 +162,6 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @end
 @interface NSURLRequest (AppleNames)
 @property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
-@end
-@interface NSURLProtocol (AppleNames)
-+ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request;
 @end
 FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
 typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
