@@ -23,7 +23,7 @@ extension MLModel {
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
   open var pixelsHigh: Int = 0
-  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   private var _sizeConstraint: MLImageSizeConstraint?; open var sizeConstraint: MLImageSizeConstraint { get { if let it = _sizeConstraint { return it }; let it: MLImageSizeConstraint = MLImageSizeConstraint(); _sizeConstraint = it; return it } set { _sizeConstraint = newValue } }
 }
 open class MLImageSizeConstraint: NSObject, @unchecked Sendable {

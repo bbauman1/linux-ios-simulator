@@ -214,7 +214,7 @@ public struct CameraVideoFormat: Hashable, @unchecked Sendable {
   public var cameraType: CameraFrameProvider.CameraType = .main
   public var cameraRectification: CameraFrameProvider.CameraRectification = .mono
   public var frameSize: CGSize = .zero
-  private var _pixelFormat: OSType?; public var pixelFormat: OSType { get { _pixelFormat ?? _missing() } set { _pixelFormat = newValue } }
+  private var _pixelFormat: OSType?; public var pixelFormat: OSType { get { _pixelFormat ?? 0 } set { _pixelFormat = newValue } }
   public var maxFrameDuration: Float = 0
   public var minFrameDuration: Float = 0
   init() {}

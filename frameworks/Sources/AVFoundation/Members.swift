@@ -21,7 +21,7 @@ extension AVAsset {
   public var isCompatibleWithAirPlayVideo: Bool { get { _simKept(self, "isCompatibleWithAirPlayVideo") ?? false } set { _simKeep(self, "isCompatibleWithAirPlayVideo", newValue) } }
   public var isCompatibleWithSavedPhotosAlbum: Bool { get { _simKept(self, "isCompatibleWithSavedPhotosAlbum") ?? false } set { _simKeep(self, "isCompatibleWithSavedPhotosAlbum", newValue) } }
   public var preferredDisplayCriteria: AVDisplayCriteria { get { _simKept(self, "preferredDisplayCriteria") ?? _missing() } set { _simKeep(self, "preferredDisplayCriteria", newValue) } }
-  public var preferredMediaSelection: AVMediaSelection { get { _simKept(self, "preferredMediaSelection") ?? _missing() } set { _simKeep(self, "preferredMediaSelection", newValue) } }
+  public var preferredMediaSelection: AVMediaSelection { get { _simKept(self, "preferredMediaSelection") ?? AVMediaSelection() } set { _simKeep(self, "preferredMediaSelection", newValue) } }
   public var allMediaSelections: [AVMediaSelection] { get { _simKept(self, "allMediaSelections") ?? [] } set { _simKeep(self, "allMediaSelections", newValue) } }
   public var availableMediaCharacteristicsWithMediaSelectionOptions: [AVMediaCharacteristic] { get { _simKept(self, "availableMediaCharacteristicsWithMediaSelectionOptions") ?? [] } set { _simKeep(self, "availableMediaCharacteristicsWithMediaSelectionOptions", newValue) } }
   public var availableChapterLocales: [Locale] { get { _simKept(self, "availableChapterLocales") ?? [] } set { _simKeep(self, "availableChapterLocales", newValue) } }
@@ -632,7 +632,7 @@ extension AVAssetExportSession {
   public var maxDuration: CMTime { get { _simKept(self, "maxDuration") ?? .invalid } set { _simKeep(self, "maxDuration", newValue) } }
 }
 extension AVAssetImageGenerator {
-  public var dynamicRangePolicy: AVAssetImageGenerator.DynamicRangePolicy { get { _simKept(self, "dynamicRangePolicy") ?? _missing() } set { _simKeep(self, "dynamicRangePolicy", newValue) } }
+  public var dynamicRangePolicy: AVAssetImageGenerator.DynamicRangePolicy { get { _simKept(self, "dynamicRangePolicy") ?? .forceSDR } set { _simKeep(self, "dynamicRangePolicy", newValue) } }
 }
 extension AVVideoCodecType {
   public static let JPEGXL = AVVideoCodecType(rawValue: "jxlc")
@@ -715,8 +715,8 @@ extension AVFileType {
 extension AVPlayer {
   public var videoOutput: AVPlayerVideoOutput? { get { _simKept(self, "videoOutput") ?? nil } set { _simKeep(self, "videoOutput", newValue) } }
   public var audioOutputSuppressedDueToNonMixableAudioRoute: Bool { get { _simKept(self, "audioOutputSuppressedDueToNonMixableAudioRoute") ?? false } set { _simKeep(self, "audioOutputSuppressedDueToNonMixableAudioRoute", newValue) } }
-  public var externalPlaybackVideoGravity: AVLayerVideoGravity { get { _simKept(self, "externalPlaybackVideoGravity") ?? _missing() } set { _simKeep(self, "externalPlaybackVideoGravity", newValue) } }
-  public var playbackCoordinator: AVPlayerPlaybackCoordinator { get { _simKept(self, "playbackCoordinator") ?? _missing() } set { _simKeep(self, "playbackCoordinator", newValue) } }
+  public var externalPlaybackVideoGravity: AVLayerVideoGravity { get { _simKept(self, "externalPlaybackVideoGravity") ?? .resizeAspect } set { _simKeep(self, "externalPlaybackVideoGravity", newValue) } }
+  public var playbackCoordinator: AVPlayerPlaybackCoordinator { get { _simKept(self, "playbackCoordinator") ?? AVPlayerPlaybackCoordinator() } set { _simKeep(self, "playbackCoordinator", newValue) } }
   public var sourceClock: CMClock? { get { _simKept(self, "sourceClock") ?? nil } set { _simKeep(self, "sourceClock", newValue) } }
   public var masterClock: CMClock? { get { _simKept(self, "masterClock") ?? nil } set { _simKeep(self, "masterClock", newValue) } }
   public var preventsAutomaticBackgroundingDuringVideoPlayback: Bool { get { _simKept(self, "preventsAutomaticBackgroundingDuringVideoPlayback") ?? false } set { _simKeep(self, "preventsAutomaticBackgroundingDuringVideoPlayback", newValue) } }
@@ -744,7 +744,7 @@ extension AVPlayerItem {
   public var canStepForward: Bool { get { _simKept(self, "canStepForward") ?? false } set { _simKeep(self, "canStepForward", newValue) } }
   public var canStepBackward: Bool { get { _simKept(self, "canStepBackward") ?? false } set { _simKeep(self, "canStepBackward", newValue) } }
   public var preferredCustomMediaSelectionSchemes: [AVCustomMediaSelectionScheme] { get { _simKept(self, "preferredCustomMediaSelectionSchemes") ?? [] } set { _simKeep(self, "preferredCustomMediaSelectionSchemes", newValue) } }
-  public var currentMediaSelection: AVMediaSelection { get { _simKept(self, "currentMediaSelection") ?? _missing() } set { _simKeep(self, "currentMediaSelection", newValue) } }
+  public var currentMediaSelection: AVMediaSelection { get { _simKept(self, "currentMediaSelection") ?? AVMediaSelection() } set { _simKeep(self, "currentMediaSelection", newValue) } }
   public var variantPreferences: AVVariantPreferences { get { _simKept(self, "variantPreferences") ?? [] } set { _simKeep(self, "variantPreferences", newValue) } }
   public var startsOnFirstEligibleVariant: Bool { get { _simKept(self, "startsOnFirstEligibleVariant") ?? false } set { _simKeep(self, "startsOnFirstEligibleVariant", newValue) } }
   public var integratedTimeline: AVPlayerItemIntegratedTimeline { get { _simKept(self, "integratedTimeline") ?? _missing() } set { _simKeep(self, "integratedTimeline", newValue) } }
@@ -755,7 +755,7 @@ extension AVPlayerItem {
   public var textStyleRules: [AVTextStyleRule]? { get { _simKept(self, "textStyleRules") ?? nil } set { _simKeep(self, "textStyleRules", newValue) } }
   public var recommendedTimeOffsetFromLive: CMTime { get { _simKept(self, "recommendedTimeOffsetFromLive") ?? .invalid } set { _simKeep(self, "recommendedTimeOffsetFromLive", newValue) } }
   public var configuredTimeOffsetFromLive: CMTime { get { _simKept(self, "configuredTimeOffsetFromLive") ?? .invalid } set { _simKeep(self, "configuredTimeOffsetFromLive", newValue) } }
-  public var videoApertureMode: AVVideoApertureMode { get { _simKept(self, "videoApertureMode") ?? _missing() } set { _simKeep(self, "videoApertureMode", newValue) } }
+  public var videoApertureMode: AVVideoApertureMode { get { _simKept(self, "videoApertureMode") ?? .cleanAperture } set { _simKeep(self, "videoApertureMode", newValue) } }
   public var nowPlayingInfo: [String : Any]? { get { _simKept(self, "nowPlayingInfo") ?? nil } set { _simKeep(self, "nowPlayingInfo", newValue) } }
   public var appliesPerFrameHDRDisplayMetadata: Bool { get { _simKept(self, "appliesPerFrameHDRDisplayMetadata") ?? false } set { _simKeep(self, "appliesPerFrameHDRDisplayMetadata", newValue) } }
   public var seekingWaitsForVideoCompositionRendering: Bool { get { _simKept(self, "seekingWaitsForVideoCompositionRendering") ?? false } set { _simKeep(self, "seekingWaitsForVideoCompositionRendering", newValue) } }
@@ -860,7 +860,7 @@ extension AVCaptureDevice {
   public var cinematicVideoCaptureSceneMonitoringStatuses: Set<AVCaptureSceneMonitoringStatus> { get { _simKept(self, "cinematicVideoCaptureSceneMonitoringStatuses") ?? [] } set { _simKeep(self, "cinematicVideoCaptureSceneMonitoringStatuses", newValue) } }
   public var smartFramingMonitor: AVCaptureSmartFramingMonitor? { get { _simKept(self, "smartFramingMonitor") ?? nil } set { _simKeep(self, "smartFramingMonitor", newValue) } }
   public var dynamicAspectRatio: AVCaptureDevice.AspectRatio? { get { _simKept(self, "dynamicAspectRatio") ?? nil } set { _simKeep(self, "dynamicAspectRatio", newValue) } }
-  public var dynamicDimensions: CMVideoDimensions { get { _simKept(self, "dynamicDimensions") ?? _missing() } set { _simKeep(self, "dynamicDimensions", newValue) } }
+  public var dynamicDimensions: CMVideoDimensions { get { _simKept(self, "dynamicDimensions") ?? CMVideoDimensions(width: 0, height: 0) } set { _simKeep(self, "dynamicDimensions", newValue) } }
   public var isAutoVideoFrameRateEnabled: Bool { get { _simKept(self, "isAutoVideoFrameRateEnabled") ?? false } set { _simKeep(self, "isAutoVideoFrameRateEnabled", newValue) } }
   public var spatialCaptureDiscomfortReasons: Set<AVSpatialCaptureDiscomfortReason> { get { _simKept(self, "spatialCaptureDiscomfortReasons") ?? [] } set { _simKeep(self, "spatialCaptureDiscomfortReasons", newValue) } }
   public var companionDeskViewCamera: AVCaptureDevice? { get { _simKept(self, "companionDeskViewCamera") ?? nil } set { _simKeep(self, "companionDeskViewCamera", newValue) } }
@@ -922,7 +922,7 @@ extension AVCaptureDevice.Format {
   public var videoFrameRateRangeForStudioLight: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForStudioLight") ?? nil } set { _simKeep(self, "videoFrameRateRangeForStudioLight", newValue) } }
   public var supportedVideoZoomFactorsForDepthDataDelivery: [CGFloat] { get { _simKept(self, "supportedVideoZoomFactorsForDepthDataDelivery") ?? [] } set { _simKeep(self, "supportedVideoZoomFactorsForDepthDataDelivery", newValue) } }
   public var isVideoStabilizationSupported: Bool { get { _simKept(self, "isVideoStabilizationSupported") ?? false } set { _simKeep(self, "isVideoStabilizationSupported", newValue) } }
-  public var highResolutionStillImageDimensions: CMVideoDimensions { get { _simKept(self, "highResolutionStillImageDimensions") ?? _missing() } set { _simKeep(self, "highResolutionStillImageDimensions", newValue) } }
+  public var highResolutionStillImageDimensions: CMVideoDimensions { get { _simKept(self, "highResolutionStillImageDimensions") ?? CMVideoDimensions(width: 0, height: 0) } set { _simKeep(self, "highResolutionStillImageDimensions", newValue) } }
   public var videoMinZoomFactorForDepthDataDelivery: CGFloat { get { _simKept(self, "videoMinZoomFactorForDepthDataDelivery") ?? 0 } set { _simKeep(self, "videoMinZoomFactorForDepthDataDelivery", newValue) } }
   public var videoMaxZoomFactorForDepthDataDelivery: CGFloat { get { _simKept(self, "videoMaxZoomFactorForDepthDataDelivery") ?? 0 } set { _simKeep(self, "videoMaxZoomFactorForDepthDataDelivery", newValue) } }
   public var defaultLensAperture: Float { get { _simKept(self, "defaultLensAperture") ?? 0 } set { _simKeep(self, "defaultLensAperture", newValue) } }
@@ -1014,8 +1014,8 @@ extension AVCapturePhotoSettings {
 extension AVCaptureResolvedPhotoSettings {
   public var isContentAwareDistortionCorrectionEnabled: Bool { get { _simKept(self, "isContentAwareDistortionCorrectionEnabled") ?? false } set { _simKeep(self, "isContentAwareDistortionCorrectionEnabled", newValue) } }
   public var isDualCameraFusionEnabled: Bool { get { _simKept(self, "isDualCameraFusionEnabled") ?? false } set { _simKeep(self, "isDualCameraFusionEnabled", newValue) } }
-  public var rawEmbeddedThumbnailDimensions: CMVideoDimensions { get { _simKept(self, "rawEmbeddedThumbnailDimensions") ?? _missing() } set { _simKeep(self, "rawEmbeddedThumbnailDimensions", newValue) } }
-  public var portraitEffectsMatteDimensions: CMVideoDimensions { get { _simKept(self, "portraitEffectsMatteDimensions") ?? _missing() } set { _simKeep(self, "portraitEffectsMatteDimensions", newValue) } }
+  public var rawEmbeddedThumbnailDimensions: CMVideoDimensions { get { _simKept(self, "rawEmbeddedThumbnailDimensions") ?? CMVideoDimensions(width: 0, height: 0) } set { _simKeep(self, "rawEmbeddedThumbnailDimensions", newValue) } }
+  public var portraitEffectsMatteDimensions: CMVideoDimensions { get { _simKept(self, "portraitEffectsMatteDimensions") ?? CMVideoDimensions(width: 0, height: 0) } set { _simKeep(self, "portraitEffectsMatteDimensions", newValue) } }
 }
 extension AVCaptureMovieFileOutput {
   public var isSpatialVideoCaptureSupported: Bool { get { _simKept(self, "isSpatialVideoCaptureSupported") ?? false } set { _simKeep(self, "isSpatialVideoCaptureSupported", newValue) } }
@@ -1034,11 +1034,11 @@ extension AVCaptureVideoDataOutput {
   public var deliversPreviewSizedOutputBuffers: Bool { get { _simKept(self, "deliversPreviewSizedOutputBuffers") ?? false } set { _simKeep(self, "deliversPreviewSizedOutputBuffers", newValue) } }
   public var preparesCellularRadioForNetworkConnection: Bool { get { _simKept(self, "preparesCellularRadioForNetworkConnection") ?? false } set { _simKeep(self, "preparesCellularRadioForNetworkConnection", newValue) } }
   public var preservesDynamicHDRMetadata: Bool { get { _simKept(self, "preservesDynamicHDRMetadata") ?? false } set { _simKeep(self, "preservesDynamicHDRMetadata", newValue) } }
-  public var recommendedMediaTimeScaleForAssetWriter: CMTimeScale { get { _simKept(self, "recommendedMediaTimeScaleForAssetWriter") ?? _missing() } set { _simKeep(self, "recommendedMediaTimeScaleForAssetWriter", newValue) } }
+  public var recommendedMediaTimeScaleForAssetWriter: CMTimeScale { get { _simKept(self, "recommendedMediaTimeScaleForAssetWriter") ?? 0 } set { _simKeep(self, "recommendedMediaTimeScaleForAssetWriter", newValue) } }
   public var availableVideoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableVideoCodecTypes") ?? [] } set { _simKeep(self, "availableVideoCodecTypes", newValue) } }
 }
 extension AVCaptureAudioDataOutput {
-  public var spatialAudioChannelLayoutTag: AudioChannelLayoutTag { get { _simKept(self, "spatialAudioChannelLayoutTag") ?? _missing() } set { _simKeep(self, "spatialAudioChannelLayoutTag", newValue) } }
+  public var spatialAudioChannelLayoutTag: AudioChannelLayoutTag { get { _simKept(self, "spatialAudioChannelLayoutTag") ?? 0 } set { _simKeep(self, "spatialAudioChannelLayoutTag", newValue) } }
 }
 extension AVCameraCalibrationData {
   public var intrinsicMatrixReferenceDimensions: CGSize { get { _simKept(self, "intrinsicMatrixReferenceDimensions") ?? .zero } set { _simKeep(self, "intrinsicMatrixReferenceDimensions", newValue) } }
