@@ -5464,6 +5464,24 @@ static void TestLabelSecondPass(void) {
   CHECK(l.preferredMaxLayoutWidth == 0);
 }
 
+static void TestNarrowSplit(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UISplitViewController *split = [UISplitViewController new];
+  UIViewController *list = [UIViewController new], *item = [UIViewController new];
+  UINavigationController *outer = [[UINavigationController alloc] initWithRootViewController:list], *inner = [[UINavigationController alloc] initWithRootViewController:item];
+  split.viewControllers = @[ outer ];
+  w.rootViewController = split;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  [list showDetailViewController:inner sender:nil];
+  SIMHostAdvance(1);
+  // The page of the shown navigation controller joins the first one, so there is one bar.
+  CHECK(outer.topViewController == item && item.navigationController == outer && item.view.window == w);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
+
 static void TestTransitions(void) {
   UIWindow *w = FreshRoot().window;
   UIViewController *before = w.rootViewController;
@@ -11019,7 +11037,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);

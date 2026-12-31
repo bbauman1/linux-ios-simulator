@@ -266,6 +266,8 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnPrimary]; return; }
   if (_nav) [_nav pushViewController:[self simDetach:vc] animated:YES]; else [_shown showViewController:vc sender:sender];
 }
+// Narrow, one navigation controller carries the pages of all columns.
+- (BOOL)simCarriesPages { return !_wide && _nav; }
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   if ([_delegate respondsToSelector:@selector(splitViewController:showDetailViewController:sender:)] && [_delegate splitViewController:self showDetailViewController:vc sender:sender]) return;
   if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnSecondary]; return; }

@@ -867,3 +867,7 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+@interface UISplitViewController (SIMPages)
+@property(nonatomic, readonly) BOOL simCarriesPages;
+@end
+
