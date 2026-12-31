@@ -399,6 +399,9 @@ final class Rewriter: SyntaxVisitor {
     /// that initializer private. So such a variable loses the word, or becomes fileprivate when its type is private to the file.
     /// Gives what to write in its place.
     private func insteadOfPrivate(_ v: VariableDeclSyntax) -> String? {
+        #if compiler(>=6.4)
+        return nil
+        #endif
         guard v.bindingSpecifier.text == "var", v.attributes.isEmpty, v.modifiers.count == 1, let members = v.parent?.parent?.as(MemberBlockItemListSyntax.self) ?? v.parent?.as(MemberBlockItemSyntax.self)?.parent?.as(MemberBlockItemListSyntax.self),
               members.parent?.parent?.is(StructDeclSyntax.self) == true, !members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }),
               v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return nil }
@@ -563,6 +566,10 @@ final class Rewriter: SyntaxVisitor {
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
                 || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
+        // The class's override calls it, which Swift 6.4 refuses if apps may not
+        for a in n.asProtocol(WithAttributesSyntax.self)?.attributes ?? [] where a.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "available" && a.trimmedDescription.contains("unavailable") {
+            edits.append((range(a), String(a.trimmedDescription.filter { $0 == "\n" })))
+        }
         edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
 
@@ -893,6 +900,9 @@ final class Rewriter: SyntaxVisitor {
     /// Since Swift 6.4 (SE-0502) the initializer that Swift writes for a struct leaves out private properties that have a value. With an earlier
     /// compiler one such property makes the whole initializer private, so the struct gets a second one, in an extension, without them.
     private func initialize(_ n: StructDeclSyntax) {
+        #if compiler(>=6.4)
+        return  // The rewriter is built with the compiler that apps get
+        #endif
         var around: Syntax? = n.parent, attributes = "", isolated = Array(n.attributes)
         while let p = around {
             if p.is(CodeBlockSyntax.self) || p.is(ClosureExprSyntax.self) || p.is(AccessorBlockSyntax.self) { return }

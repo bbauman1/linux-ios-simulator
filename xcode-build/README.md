@@ -5,7 +5,7 @@ it into an iOS app bundle whose code is a native Linux program.
 
 ## Use
 
-Needs Ubuntu 24.04, Swift 6.3, clang, lld and ninja. Swift comes from the `swift:6.3.3-noble` Docker image or
+Needs Ubuntu 24.04, Swift 6.4, clang, lld and ninja. Swift comes from the `swift:6.4.4-noble` Docker image or
 swift.org.
 
 ```sh
@@ -247,7 +247,7 @@ the build. These modules are compiled whole after a change, because one file's r
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - Strings that were typed into a catalog get Swift names, as in Xcode 26 (`STRING_CATALOG_GENERATE_SYMBOLS`): `String(localized: .itemsCount(3))`.
-- String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
+- String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.4.4 on Linux
   crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
 ## Not done yet

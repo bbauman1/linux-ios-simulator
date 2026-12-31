@@ -11,7 +11,7 @@ export lib here work
 one() {
   mkdir -p "$work/$1/home"
   local shared=("$here"/Tests/Support/*.swift)
-  local more=(-swift-version 6); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os" "$lib/shadow/FoundationShadow.swift")  # as simbuild does for apps
+  local more=(-swift-version 6); [ -z "${FOUNDATION:-}" ] || more+=(-plugin-path "$FOUNDATION/plugins"); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os" "$lib/shadow/FoundationShadow.swift")  # as simbuild does for apps
   [ "$1" != OwnNamesTests ] || { more=(-swift-version 5 "$here/modules/shadow/FoundationShadow.swift"); shared=(); }
   [ "$1" != QueueOverrideTests ] || { more=(-swift-version 5 -D OVERRIDES_ADD_OPERATION "$here/modules/shadow/FoundationShadow.swift"); shared=(); }
   [ "$1" != MainActorModelTests ] || more+=(-default-isolation MainActor)

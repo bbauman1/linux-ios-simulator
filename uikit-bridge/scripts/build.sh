@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the Swift UIKit module and everything under it.
 # usage: scripts/build.sh <build folder>     Result: <build folder>/lib, simrewrite and selectors.json
-# Needs: Swift 6.3.3 (SWIFT_USR, default /opt/swift/usr), clang, cmake, ninja, the GNUstep runtime (GNUSTEP, made by
+# Needs: Swift 6.4.4 (SWIFT_USR, default /opt/swift/usr), clang, cmake, ninja, the GNUstep runtime (GNUSTEP, made by
 # uikit/scripts/setup-runtime.sh), frameworks/ built (FRAMEWORKS), and the built renderer and symbols (RENDERING, SYMBOLS: folders with include/ and lib/).
 # Also a SwiftUI build (SWIFTUI), for Combine and UIHostingController. Its Combine has to be there; the rest is optional.
 set -euo pipefail
@@ -47,7 +47,7 @@ cp "$gen/selectors.json" "$build/"
 mkdir -p "$lib/SimObjC" && cp "$here"/Sources/SimObjC/include/* "$lib/SimObjC/"
 flags=(-parse-as-library -swift-version 5 -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
 # Not as a whole module, which would use one core for minutes. Swift gives each core a run of files in the order of the list, so
-# order-files.py spreads the large ones. The map keeps object files apart: without it Swift 6.3.3 loses some of them.
+# order-files.py spreads the large ones. The map keeps object files apart: without it Swift 6.4.4 loses some of them.
 objects=$build/objects; rm -rf "$objects"; mkdir -p "$objects"; jobs=$(nproc)
 python3 -I "$here/scripts/order-files.py" "$jobs" "$objects" "$here"/Sources/UIKit/*.swift "$gen"/Generated*.swift > "$objects/files"
 mapfile -t sources < "$objects/files"

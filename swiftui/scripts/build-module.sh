@@ -28,7 +28,8 @@ swiftc -emit-module -module-name _CombineNames -emit-module-path "$out/_CombineN
 # Still optimized as a whole, but the machine code is made on all cores, which takes less than half the time. That needs an object file for each source.
 objects=$(mktemp -d); trap 'rm -r "$objects"' EXIT
 find SwiftUI -name '*.swift' | awk -v folder="$objects" 'BEGIN { printf "{\"\": {}" } { printf ", \"%s\": {\"object\": \"%s/%d.o\"}", $0, folder, NR } END { print "}" }' > "$objects/map.json"
-module SwiftUI -num-threads "$(nproc)" -output-file-map "$objects/map.json" "${frameworks[@]}"
+# Apps ask canImport(SwiftUI, _version: 8.0.85) before they use what came after iOS 27.0. Without a version every such question has the answer yes.
+module SwiftUI -user-module-version 8.0.0 -num-threads "$(nproc)" -output-file-map "$objects/map.json" "${frameworks[@]}"
 if [ "${SIMRENDER_DIR:-}" ] && [ "${SIMSYMBOLS_DIR:-}" ]; then
   clang -c -fPIC HostAutostart/autostart.c -I HostAutostart/include -o "$out/autostart.o"
   clang -c -O2 -fPIC SimLink/simlink.c -o "$out/simlink.o"

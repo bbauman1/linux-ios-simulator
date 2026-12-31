@@ -32,7 +32,7 @@ cat > "$sim/toolchain.json" <<JSON
     "ObjectiveC": ["$sim/modules/uikit/objectivec/include"]
   },
   "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
-    "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
+    "-plugin-path", "$sim/foundation/plugins", "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
   "metalCompiler": ["env", "CLANG=$sim/swift/usr/bin/clang", "CLANGXX=$sim/swift/usr/bin/clang++", "python3", "-I", "$metal"],
   "compiledLibrarySupport": "$support",

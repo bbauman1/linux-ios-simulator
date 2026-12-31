@@ -1,6 +1,6 @@
 # UIKit for Swift apps, with stock Swift
 
-Runs Swift UIKit apps on Linux with the Swift 6.3.3 toolchain that swift.org ships. That compiler has no Objective-C interop on
+Runs Swift UIKit apps on Linux with the Swift 6.4.4 toolchain that swift.org ships. That compiler has no Objective-C interop on
 Linux, so this folder supplies a Swift `UIKit` module that calls the Objective-C one in [`uikit/`](../uikit), and a tool that rewrites
 `@objc`, `#selector` and the like in copies of an app's sources. The app's own files stay as they are.
 
@@ -9,7 +9,7 @@ It is the second route to Swift UIKit apps. The first is the custom compiler in 
 ## Build and test (Ubuntu 24.04)
 
 ```sh
-sudo apt install clang lld cmake ninja-build python3 libicu-dev libxml2-dev    # and Swift 6.3.3
+sudo apt install clang lld cmake ninja-build python3 libicu-dev libxml2-dev    # and Swift 6.4.4
 uikit/scripts/setup-runtime.sh                       # the GNUstep runtime, once
 export SWIFT_USR=/opt/swift/usr GNUSTEP=/opt/openswift/gnustep
 export RENDERING=… SYMBOLS=…                         # built rendering/ and symbols/, each with include/ and lib/

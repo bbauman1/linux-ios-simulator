@@ -7,7 +7,7 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
 }
 @main struct Main {
   nonisolated(unsafe) static var log: [String] = []
-  nonisolated static func main() {
+  static func main() {
     // Within the app: a browser hears of a service, resolves it, and hears that it is gone
     let browse: DNSServiceBrowseReply = { _, flags, _, _, name, type, domain, _ in Main.log.append("\(flags & 2 != 0 ? "+" : "-")\(String(cString: name!))|\(String(cString: type!))|\(String(cString: domain!))") }
     let register: DNSServiceRegisterReply = { _, _, code, name, _, _, context in Main.log.append("registered \(code) \(String(cString: name!)) \(context!.load(as: Int.self))") }

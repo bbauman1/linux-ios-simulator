@@ -2,7 +2,7 @@
 # Builds every module into one folder, for tools that call swiftc or clang directly.
 # usage: scripts/build.sh <output folder>, or ONLY="Network Darwin" scripts/build.sh <output folder> to rebuild some Swift modules
 # An app then needs only -I <output> -L <output> and an rpath: importing a module links its library.
-# Needs Swift 6.3.3 and clang on PATH, plus zlib1g-dev and libsqlite3-dev.
+# Needs Swift 6.4.4 and clang on PATH, plus zlib1g-dev and libsqlite3-dev.
 set -euo pipefail
 mkdir -p "$1"; out=$(realpath "$1"); cd "$(dirname "$0")/.."
 crypto=$(scripts/crypto.sh)   # static BoringSSL and the patched swift-crypto sources

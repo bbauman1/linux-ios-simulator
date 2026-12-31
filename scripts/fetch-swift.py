@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unpacks the Swift 6.3.3 toolchain for Ubuntu 24.04 into a folder.
+"""Unpacks the Swift 6.4.4 toolchain for Ubuntu 24.04 into a folder.
 
 usage: fetch-swift.py <folder>
 
@@ -9,9 +9,9 @@ The image is pinned by its hash, and every download is checked against it.
 """
 import hashlib, json, pathlib, platform, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 
-IMAGE = {  # swift:6.3.3-noble
-    "x86_64": "sha256:bceddd2bdca3bbe8380556b0243c8eaa472d8a77861de97bd3d24263f881513b",
-    "aarch64": "sha256:c6a247eee4793ce770f28e90aaabbccf90aa980ff7fe8f4694682250c5c2526f",
+IMAGE = {  # swift:6.4.4-noble
+    "x86_64": "sha256:3fbe72cab3c132f3e441b6298f8626d11ff13eb363dcb23dea40871f9c5a4407",
+    "aarch64": "sha256:90723937539c8b5df0bf8ce6b38b39b9e5225718d402715e4085974135365c32",
 }
 REGISTRY = "https://registry-1.docker.io/v2/library/swift"
 

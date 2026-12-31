@@ -9,7 +9,7 @@ scripts/build.sh out          # all modules, into one folder
 scripts/test.sh out           # all tests, or name some: scripts/test.sh out SecurityTests
 ```
 
-Needs Ubuntu 24.04, Swift 6.3.3, clang, `zlib1g-dev` and `libsqlite3-dev`. The first build downloads swift-crypto and compiles
+Needs Ubuntu 24.04, Swift 6.4.4, clang, `zlib1g-dev` and `libsqlite3-dev`. The first build downloads swift-crypto and compiles
 BoringSSL. To use the result, pass `-I out -L out` and an rpath; importing a module links its library. `simbuild` takes the folder
 as `moduleSearchPaths` and `librarySearchPaths`. A `.swiftmodule` works only with the compiler that built it, so build again
 for another compiler.

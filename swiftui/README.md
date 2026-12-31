@@ -6,7 +6,7 @@ draw by itself.
 
 ## Build and test (Ubuntu 24.04)
 
-With Swift 6.3.3 installed, or inside the Docker image `swift:6.3.3-noble`:
+With Swift 6.4.4 installed, or inside the Docker image `swift:6.4.4-noble`:
 
 ```sh
 swift build

@@ -40,7 +40,7 @@ These keep the tracks independent. Raise objections with the planning thread.
    - The root's role is `application`. Scrolling containers have role `scrollView`.
 7. **App link protocol** (how a running app talks to the agent API and viewer): defined in `viewer/PROTOCOL.md` on branch `viewer/agent-api`. It moves to `contracts/` once UIKit agrees with it.
 
-Versions: Swift 6.3 (stock `swift:6.3.3-noble` Docker image for pure Swift), clang 18, `libobjc2` 2.3, Ubuntu 24.04 x86_64.
+Versions: Swift 6.4 (stock `swift:6.4.4-noble` Docker image for pure Swift), clang 18, `libobjc2` 2.3, Ubuntu 24.04 x86_64.
 
 ## What the compiler track owes the others
 In this order:
