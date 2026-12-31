@@ -93,3 +93,47 @@ extension Query where Result == [Element] {
   public init<Value: Comparable>(filter: Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value> & Sendable, order: SortOrder = .forward, animation: Animation? = nil) { self.init(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)])) }
   public init<Value: Comparable>(filter: Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?> & Sendable, order: SortOrder = .forward, animation: Animation? = nil) { self.init(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)])) }
 }
+
+// MARK: - Documents
+
+/// The kind of document that a group with models has: a folder with their store in it.
+public enum _ModelDocument {
+  /// Opens the store of a document. The view that shows it keeps the container.
+  @MainActor static func container(_ url: URL, _ schema: Schema, _ plan: (any SchemaMigrationPlan.Type)?, allowsSave: Bool) throws -> ModelContainer {
+    try ModelContainer(for: schema, migrationPlan: plan, configurations: ModelConfiguration(schema: schema, url: url.appendingPathComponent("StoreContent/persistentStore"), allowsSave: allowsSave))
+  }
+  @MainActor static func create(_ url: URL, _ schema: Schema, _ plan: (any SchemaMigrationPlan.Type)?, _ prepare: (ModelContext) -> Void) throws {
+    try FileManager.default.createDirectory(at: url.appendingPathComponent("StoreContent"), withIntermediateDirectories: true)
+    let context = try container(url, schema, plan, allowsSave: true).mainContext
+    prepare(context)
+    try context.save()
+  }
+}
+public struct _ModelDocumentView<Content: View>: View {
+  let container: ModelContainer, content: () -> Content
+  public var body: some View { content().modelContainer(container).onDisappear { if container.mainContext.hasChanges { try? container.mainContext.save() } } }
+}
+extension DocumentGroup {
+  private init<Shown: View>(_ type: UTType, _ schema: @escaping @MainActor () -> Schema, _ plan: (any SchemaMigrationPlan.Type)?, prepare: ((ModelContext) -> Void)?, _ content: @escaping () -> Shown) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(_types: [type], create: prepare.map { prepare in { try _ModelDocument.create($0, schema(), plan, prepare) } }, open: { _ModelDocumentView(container: try _ModelDocument.container($0, schema(), plan, allowsSave: prepare != nil), content: content) })
+  }
+  /// Documents with models of a type. The content type should be a package, because each document is a folder.
+  public init<Shown: View>(editing modelType: any PersistentModel.Type, contentType: UTType, @ViewBuilder editor: @escaping () -> Shown, prepareDocument: @escaping (ModelContext) -> Void = { _ in }) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { Schema([modelType]) }, nil, prepare: prepareDocument, editor)
+  }
+  public init<Shown: View>(editing modelTypes: [any PersistentModel.Type], contentType: UTType, @ViewBuilder editor: @escaping () -> Shown, prepareDocument: @escaping (ModelContext) -> Void = { _ in }) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { Schema(modelTypes) }, nil, prepare: prepareDocument, editor)
+  }
+  public init<Shown: View>(editing contentType: UTType, migrationPlan: any SchemaMigrationPlan.Type, @ViewBuilder editor: @escaping () -> Shown, prepareDocument: @escaping (ModelContext) -> Void = { _ in }) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { migrationPlan.schemas.last.map { Schema(versionedSchema: $0) } ?? Schema([any PersistentModel.Type]()) }, migrationPlan, prepare: prepareDocument, editor)
+  }
+  public init<Shown: View>(viewing modelType: any PersistentModel.Type, contentType: UTType, @ViewBuilder viewer: @escaping () -> Shown) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { Schema([modelType]) }, nil, prepare: nil, viewer)
+  }
+  public init<Shown: View>(viewing modelTypes: [any PersistentModel.Type], contentType: UTType, @ViewBuilder viewer: @escaping () -> Shown) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { Schema(modelTypes) }, nil, prepare: nil, viewer)
+  }
+  public init<Shown: View>(viewing contentType: UTType, migrationPlan: any SchemaMigrationPlan.Type, @ViewBuilder viewer: @escaping () -> Shown) where Document == _ModelDocument, Content == _ModelDocumentView<Shown> {
+    self.init(contentType, { migrationPlan.schemas.last.map { Schema(versionedSchema: $0) } ?? Schema([any PersistentModel.Type]()) }, migrationPlan, prepare: nil, viewer)
+  }
+}
