@@ -41,18 +41,6 @@
    "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
   {
-   "pr": 1000110,
-   "branch": "uikit/window-scene",
-   "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
-   "title": "Take a window off the screen when it loses its scene",
-   "body": "A window whose `windowScene` is set to nil now leaves the screen, as on iOS. Before, it stayed in front, unseen, and took every touch, for example after a paywall library closed its page.\n\nWhen the key window goes away, the window that was key before it is key again, or else the one in front, and the keyboard follows.\n\nTested in `uikit/tests/main.m`.",
-   "since": 1798679381.6193712,
-   "hurry": false,
-   "ok": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
-   "on": "44d0409521cf892ca7670ab7cfa6684d46610933",
-   "pull": 589
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -73,18 +61,6 @@
    "hurry": false,
    "ok": "679603b465b620b5e95421aa22318c318fdb676f",
    "on": "199302b671a5aadb88826efbfda9d2dc72146513"
-  },
-  {
-   "pr": 1000106,
-   "branch": "scenekit/values",
-   "sha": "fe238ff70a77d5416cfc1249b380c565035ce868",
-   "title": "SceneKit: arguments of shader modifiers, and a log line for what isn't drawn",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n- An app that set an argument of a shader modifier with `SCNMaterial.setValue(_:forKey:)` crashed. Materials now keep any value under any name, know their own properties by name, and take paths such as `diffuse.contents`. Copies of a material keep its shader modifiers.\n- What SceneKit accepts without drawing it is said once in the log: shader modifiers, a camera's depth of field, bloom, vignetting, saturation, contrast, color fringes, motion blur and ambient occlusion, and debug options.\n\nChecked with a new test, and SceneKit's own 287 checks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798679013.0071843,
-   "hurry": false,
-   "ok": "fe238ff70a77d5416cfc1249b380c565035ce868",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 590
   },
   {
    "pr": 1000111,
@@ -338,14 +314,6 @@
  ],
  "failed": [],
  "landed": [
-  453,
-  483,
-  446,
-  453,
-  481,
-  446,
-  453,
-  481,
   485,
   481,
   485,
@@ -537,7 +505,15 @@
   1000098,
   1000105,
   1000108,
-  1000115
+  1000115,
+  1000100,
+  1000103,
+  1000098,
+  1000105,
+  1000108,
+  1000115,
+  1000110,
+  1000106
  ],
  "last": 1000128,
  "pulls": {
