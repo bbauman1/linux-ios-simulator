@@ -384,3 +384,9 @@ extension View {
 }
 /// Makes any content count as one layout child.
 struct Single<Content: View>: View { let content: Content; var body: some View { ZStack { content } } }
+/// What `aspectRatio` returns on iOS. Packages use it by its name for views that have an `aspectRatio` of their own.
+public struct _AspectRatioLayout: ViewModifier {
+    public var aspectRatio: CGFloat?, contentMode: ContentMode
+    nonisolated public init(aspectRatio: CGFloat?, contentMode: ContentMode) { (self.aspectRatio, self.contentMode) = (aspectRatio, contentMode) }
+    public func body(content: Content) -> some View { content.aspectRatio(aspectRatio, contentMode: contentMode) }
+}

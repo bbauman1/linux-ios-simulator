@@ -662,6 +662,10 @@ public final class Planner {
             .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
+        // Swift Syntax brings Foundation's members along in Xcode, so macros use them without an import.
+        if host, target.kind == .macro, sources.contains(where: { notes.isTrue("uses Foundation's texts", about: $0) {
+            $0.contains(#/\.(capitalized|components\(separatedBy:|trimmingCharacters\(in:|replacingOccurrences\(of:|range\(of:)/#)
+        } }) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }

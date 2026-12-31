@@ -34,6 +34,13 @@ final class StandInTests: XCTestCase {
           }
           public static let main: Kit.File
         }
+        final public class Log {
+          public init(warn: @escaping (Swift.String) -> Swift.Void = { message in
+              Swift.print(message)
+            }, info: @escaping () -> Swift.Void = {
+            })
+          public static var shared: Kit.Log
+        }
         public protocol Source {
           var name: Swift.String { get }
           func read() throws -> Kit.File
@@ -54,6 +61,8 @@ final class StandInTests: XCTestCase {
         has("names() async throws -> [Swift.String] { throw _StandInError() }")
         has("(Swift.Int) -> Swift.Bool) -> Swift.Int { 0 }")
         has("func close() {  }")
+        has("= { message in\nSwift.print(message)\n}, info:")
+        has("static var shared: Kit.Log")
         has("get { .on }")
         has("{ lhs === rhs }")
         has("func twice() -> Kit.Point { _standIn(\"Source.twice\") }")

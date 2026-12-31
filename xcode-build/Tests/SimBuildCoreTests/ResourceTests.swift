@@ -205,5 +205,9 @@ import Testing
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
+        #expect(requires("#if canImport(Network)\nimport Darwin\n#endif"))
+        // As in swift-crypto, which leaves its own library out for iOS
+        #expect(requires("#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"))
+        #expect(!requires("#if !canImport(Darwin)\nimport FoundationNetworking\n#endif"))
     }
 }

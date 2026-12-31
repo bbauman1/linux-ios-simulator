@@ -150,8 +150,10 @@ enum SwiftInterface {
     private static func parse(_ lines: inout ArraySlice<String>) -> [Node] {
         var nodes: [Node] = [], attributes: [String] = []
         while let line = lines.popFirst() {
-            let text = line.trimmingCharacters(in: .whitespaces)
+            var text = line.trimmingCharacters(in: .whitespaces)
             if text.isEmpty || text.hasPrefix("//") { continue }
+            // A closure as a default value goes on over several lines.
+            while isOpen(text), let next = lines.popFirst() { text += "\n" + next.trimmingCharacters(in: .whitespaces) }
             if text.hasPrefix("}") { break }
             let node = Node()
             if text.hasPrefix("#") { node.line = text; node.keyword = "#"; nodes.append(node); continue }
@@ -186,6 +188,15 @@ enum SwiftInterface {
             rest = rest[end...].drop { $0 == " " }
         }
         return (found, String(rest))
+    }
+    private static func isOpen(_ text: String) -> Bool {
+        var depth = 0, inText = false, last: Character = " "
+        for c in text {
+            if c == "\"", last != "\\" { inText.toggle() }
+            if !inText { if c == "(" { depth += 1 } else if c == ")" { depth -= 1 } }
+            last = c
+        }
+        return depth > 0
     }
     /// The place after the bracket that belongs to the one at `start`
     private static func closing(_ text: Substring, from start: String.Index) -> String.Index {
