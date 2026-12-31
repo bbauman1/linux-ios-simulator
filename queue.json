@@ -167,15 +167,16 @@
    "by": "6f8bcb03",
    "kind": "train",
    "prs": [
-    1000153,
-    1000142
+    1000153
    ],
    "shas": [
-    "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba",
-    "c9b2b4f3cb2329bedd29dcf0f923b202019bf697"
+    "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba"
    ],
    "since": 1798687087.763832,
-   "beat": 1798687087.763832
+   "beat": 1798687087.763832,
+   "clashing": [
+    1000142
+   ]
   }
  ],
  "failed": [],
