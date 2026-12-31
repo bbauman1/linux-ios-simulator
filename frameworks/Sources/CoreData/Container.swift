@@ -62,6 +62,7 @@ open class NSPersistentCloudKitContainer: NSPersistentContainer, @unchecked Send
 }
 
 // MARK: Results that follow changes
+#if !SIM_OBJC_RUNTIME  // Otherwise compiler/overlay/CoreDataRequests.h has these.
 public protocol NSFetchedResultsSectionInfo { var name: String { get }; var indexTitle: String? { get }; var numberOfObjects: Int { get }; var objects: [Any]? { get } }
 public enum NSFetchedResultsChangeType: UInt, Sendable { case insert = 1, delete, move, update }
 public protocol NSFetchedResultsControllerDelegate: AnyObject {
@@ -83,13 +84,23 @@ extension NSFetchedResultsControllerDelegate {
   public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>) {}
   public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference) {}
 }
-struct Section: NSFetchedResultsSectionInfo { var name: String, items: [NSManagedObject]; var indexTitle: String? { name.first.map { String($0).uppercased() } }; var numberOfObjects: Int { items.count }; var objects: [Any]? { items } }
+#endif
+final class Section: NSObject, NSFetchedResultsSectionInfo {
+  let name: String; var items: [NSManagedObject]
+  init(name: String, items: [NSManagedObject]) { self.name = name; self.items = items }
+  var indexTitle: String? { name.first.map { String($0).uppercased() } }; var numberOfObjects: Int { items.count }; var objects: [Any]? { items }
+}
 /// What controllers of different types share, since delegates get one of the general type.
 final class Results {
   let request: _NSFetchRequestBase, context: NSManagedObjectContext, path: String?
   var sections: [Section]?, observer: (any NSObjectProtocol)?
   weak var delegate: (any NSFetchedResultsControllerDelegate)?
+#if SIM_OBJC_RUNTIME
+  weak var kept: NSFetchedResultsController<any NSFetchRequestResult>?
+  var controller: NSFetchedResultsController<any NSFetchRequestResult> { kept! }
+#else
   lazy var controller = NSFetchedResultsController<any NSFetchRequestResult>(self)
+#endif
   init(_ request: _NSFetchRequestBase, _ context: NSManagedObjectContext, _ path: String?) { self.request = request; self.context = context; self.path = path }
   deinit { observer.map(NotificationCenter.default.removeObserver) }
   func load() throws -> [Section] {
@@ -113,6 +124,10 @@ final class Results {
     made.reloadItems(withIdentifiers: updates.map(\.objectID)); return made
   }
   private func changed(_ note: Notification) {
+#if SIM_OBJC_RUNTIME
+    guard let kept else { return }
+    defer { withExtendedLifetime(kept) {} }
+#endif
     guard let old = sections, let new = try? load() else { return }
     func set(_ key: String) -> Set<NSManagedObject> { note.userInfo?[key] as? Set<NSManagedObject> ?? [] }
     let touched = set(NSUpdatedObjectsKey).union(set(NSRefreshedObjectsKey))
@@ -140,6 +155,7 @@ final class Results {
     delegate?.controllerDidChangeContent(controller)
   }
 }
+#if !SIM_OBJC_RUNTIME
 open class NSFetchedResultsController<ResultType>: NSObject, @unchecked Sendable {
   let results: Results; private let owner: NSFetchRequest<ResultType>?, cache: String?
   public init(fetchRequest: NSFetchRequest<ResultType>, managedObjectContext context: NSManagedObjectContext, sectionNameKeyPath: String?, cacheName name: String?) {
@@ -170,3 +186,4 @@ open class NSFetchedResultsController<ResultType>: NSObject, @unchecked Sendable
 }
 protocol HasResults { var results: Results { get } }
 extension NSFetchedResultsController: HasResults {}
+#endif

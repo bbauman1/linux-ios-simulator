@@ -16,6 +16,21 @@ struct URLResourceValues {}
 struct Date {}
 struct Set {}
 
+// Kingfisher lets OperationQueue fulfil a protocol of its own. So the replaced methods have to be public.
+public protocol Working { func addOperation(_ block: @Sendable @escaping () -> Void) }
+extension Foundation.OperationQueue: Working {}
+public protocol Telling { func addObserver(forName name: Foundation.Notification.Name?, object: Any?, queue: Foundation.OperationQueue?, using block: @escaping @Sendable (Foundation.Notification) -> Void) -> any NSObjectProtocol }
+extension Foundation.NotificationCenter: Telling {}
+public protocol Performing { func perform(_ block: @escaping @Sendable () -> Void) }
+extension Foundation.RunLoop: Performing {}
+public protocol Translating { func localizedString(forKey key: String, value: String?, table: String?) -> String }
+extension Foundation.Bundle: Translating {}
+
+// Subclasses of the types that the file replaces, as a package would offer them
+open class NameFormatter: PersonNameComponentsFormatter, @unchecked Sendable {}
+open class Term: NSExpression, @unchecked Sendable {}
+open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
+
 @main struct Tests {
   static func main() {
     var heard = 0
@@ -26,6 +41,10 @@ struct Set {}
     precondition(heard == 1)
     precondition(String(format: "%.1f", 2.5) == "2.5" && String.localizedStringWithFormat("%d", 3) == "3")
     precondition(NSLocalizedString("own", comment: "") == "own")
+    let queue = Foundation.OperationQueue(), working: any Working = queue, hits = Hits()
+    working.addOperation { hits.add() }; queue.addOperation { hits.add() }; queue.waitUntilAllOperationsAreFinished()
+    precondition(hits.count == 2)
     print("Types of an app with Foundation's names: passed")
   }
 }
+final class Hits: @unchecked Sendable { private let lock = NSLock(); private(set) var count = 0; func add() { lock.withLock { count += 1 } } }

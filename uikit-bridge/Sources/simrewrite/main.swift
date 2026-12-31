@@ -453,7 +453,7 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self) {
             let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")]
             let hasTable = t.map { $0.inherits || !$0.actions.isEmpty } ?? false
-            if !hasTable && path.count > 1 || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
+            if !hasTable && path.count > 1 && !allStayPrivate(beside: Syntax(c)) || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         }
         return .visitChildren
     }

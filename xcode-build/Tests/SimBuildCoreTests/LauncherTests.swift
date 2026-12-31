@@ -24,6 +24,13 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: folder + "/Library/Caches"))
     }
 
+    @Test func anotherDateNeedsALibrary() throws {
+        let launcher = try launcher(folder)
+        #expect(launcher.environment([:])["LD_PRELOAD"] == nil)
+        #expect(launcher.environment(["SIM_DATE": ""])["LD_PRELOAD"] == nil)
+        #expect(launcher.environment(["SIM_DATE": "+3d"])["LD_PRELOAD"] == "libsimdate.so")
+    }
+
     @Test func doesNotEmptyOtherFolders() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
