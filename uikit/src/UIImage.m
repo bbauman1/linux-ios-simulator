@@ -535,7 +535,8 @@ extern id objc_retainAutorelease(id);
   BOOL state = m != kCGBlendModeNormal || a != 1;
   if (state) { CGContextSaveGState(ref); CGContextSetBlendMode(ref, m); CGContextSetAlpha(ref, a); }
   UIEdgeInsets i = _capInsets;
-  if (_tint) sr_context_draw_image_tinted(c, _i, SIMRect(r), SIMColor(_tint.CGColor));
+  // iOS draws a template in the color that shapes are filled with at that moment. A symbol that wasn't made a template stays black.
+  if (_tint || _renderingMode == UIImageRenderingModeAlwaysTemplate) sr_context_draw_image_tinted(c, _i, SIMRect(r), _tint ? SIMColor(_tint.CGColor) : sr_context_fill_color(c));
   else if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero) && !_simResizable) sr_context_draw_image(c, _i, SIMRect(r));
   else if (_resizingMode == UIImageResizingModeTile) sr_context_draw_image_nine_tiled(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));
   else sr_context_draw_image_nine(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));

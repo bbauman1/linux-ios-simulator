@@ -70,8 +70,8 @@ final class Archived: UIView {
     let l = CALayer(); l.setValue(2, forKeyPath: "transform.scale"); check(l.transform.m11 == 2 && (l.value(forKeyPath: "transform.scale") as? NSNumber)?.doubleValue == 2, "key paths"); l.minificationFilterBias = 1
     UIView.beginAnimations("a", context: nil); UIView.setAnimationDuration(0.3); UIView.setAnimationCurve(.easeIn); UIView.setAnimationDelay(0); UIView.setAnimationRepeatCount(1)
     UIView.setAnimationDelegate(Owner()); UIView.setAnimationDidStop(#selector(Owner.stopped)); UIView.setAnimationBeginsFromCurrentState(true); UIView.setAnimationTransition(.flipFromLeft, for: v, cache: true); UIView.commitAnimations()
-    let parts = UISegmentedControl(items: ["a", "b"]).subviews
-    check(parts.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && parts.contains { NSStringFromClass(type(of: $0)) == "_UILiquidLensView" }, "names of inner views")
+    let inner = UISegmentedControl(items: ["a", "b"]).subviews
+    check(inner.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && inner.contains { NSStringFromClass(type(of: $0)) == "_UILiquidLensView" }, "names of inner views")
     check("\(type(of: v)) \(type(of: s)) \(type(of: 1))" == "UIView Swipe Int" && NSStringFromClass(type(of: UILabel())).hasSuffix("UILabel"), "names of other classes")
     check(UISegmentedControl.noSegment == -1 && UISegmentedControl().selectedSegmentIndex == UISegmentedControl.noSegment, "noSegment")
     if failed > 100 { _ = Bundle.main.loadNibNamed("Missing", owner: nil, options: nil)?.first as? UIView }  // stops the app, as Apple's does
