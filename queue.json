@@ -126,6 +126,14 @@
    "title": "Movement and timing from recordings of iOS, undo in SwiftData, own width for segments",
    "body": "Timing and movement in SwiftUI now follow recordings of Apple's simulator, frame by frame, and a few gaps are closed.\n\n- Pages, sheets, covers, the keyboard, alerts, choices and menus use springs fitted to recordings (iOS 18.0, and pushes also on 27.2). Before, these were estimates by eye.\n- On iOS 18 the parts of a navigation bar move on their own while a page comes or goes, also with the swipe from the edge: buttons fade in place, the title comes part of the way, and the large title turns into the back button's label.\n- Changes in a SwiftData container with `isUndoEnabled` reach the window's undo manager.\n- `LibraryItem`, `LibraryContentProvider` and `_EnvironmentKeyTransformModifier` exist.\n- Segmented pickers have a width of their own on iOS 27, so `fixedSize()` and `ViewThatFits` work with them.\n\nTested with 610 unit tests, the pictures of ten test apps (unchanged or closer to Apple's), and a small undo app.",
    "since": 1798694811.4704363
+  },
+  {
+   "pr": 1000202,
+   "branch": "apps/placeholder-links",
+   "sha": "099f947d5e9dc8c604dc946dc3539c089ed9f64b",
+   "title": "Web addresses in placeholders stay plain text",
+   "body": "Web addresses in a localized text become links by themselves. In the placeholder of a text field or search field they were drawn as links too, in the tint color. On iOS they stay gray like the rest of the placeholder, and now they do here.\n\nTested: the link and text field tests, with a new check for placeholders.",
+   "since": 1798694871.289338
   }
  ],
  "refused": {
@@ -143,8 +151,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694860.2154896,
-  "beat": 1798694860.2154896
+  "since": 1798694874.9169297,
+  "beat": 1798694874.91693
  },
  "limit": 8,
  "runs": [
@@ -499,7 +507,7 @@
   1000189,
   1000194
  ],
- "last": 1000201,
+ "last": 1000202,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
