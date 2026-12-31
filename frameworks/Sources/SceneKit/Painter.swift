@@ -113,13 +113,14 @@ final class Painter {
     // First what covers, from the front; then what lets light through, from the back.
     items.sort { ($0.order, $0.finish.clear ? 1 : 0, $0.finish.clear ? -$0.distance : $0.distance) < ($1.order, $1.finish.clear ? 1 : 0, $1.finish.clear ? -$1.distance : $1.distance) }
 
-    if shot.defaultLight, !lights.contains(where: { $0.0.type != .ambient && $0.0.type != .probe }) { let ahead = SCNLight(); ahead.type = .directional; lights.append((ahead, eye)); plainLight = true }
+    // What is around a scene lights it too, so such a scene gets no light of its own.
+    if shot.defaultLight, scene.lightingEnvironment.contents == nil, !lights.contains(where: { $0.0.type != .ambient && $0.0.type != .probe }) { let ahead = SCNLight(); ahead.type = .directional; lights.append((ahead, eye)); plainLight = true }
     for (light, m) in lights {
       let color = light.light, way = simd_length(m.columns.2.xyz) > 0 ? -simd_normalize(m.columns.2.xyz) : SIMD3(0, 0, -1), place = m.columns.3.xyz, kind: Float
       switch light.type { case .ambient: ambient += color; continue; case .probe: continue; case .directional: kind = 1; case .spot: kind = 2; default: kind = 0 }
       guard lamps.count < 32 else { Missing.tell("a scene with more than 32 lights is drawn with the first 32."); break }
       let inner = Float(light.spotInnerAngle) * .pi / 360, outer = max(Float(light.spotOuterAngle) * .pi / 360, inner + 0.001)
-      var lamp = LampValues(light: SIMD4(color, kind), place: view * SIMD4(place, 1), way: view * SIMD4(way, 0), reach: SIMD4(Float(light.attenuationStartDistance), Float(light.attenuationEndDistance), Float(light.attenuationFalloffExponent), 0), cone: SIMD4(cos(inner), cos(outer), Float(light.shadowSampleCount), 0))
+      var lamp = LampValues(light: SIMD4(color, kind), place: view * SIMD4(place, 1), way: view * SIMD4(way, 0), reach: SIMD4(Float(light.attenuationStartDistance), Float(light.attenuationEndDistance), Float(light.attenuationFalloffExponent), 0), cone: SIMD4(cos(inner), cos(outer), Float(light.shadowSampleCount), light.shadowMode == .deferred ? 1 : 0))
       if light.castsShadow, kind != 0, let casters, shadows.count < 4 { cast(light, m, casters, outer, &lamp); }
       if lamp.map.x > 0, lamps.count > 3 {   // the shaders look for shadows at the first four
         let free = (0..<4).first { shadows[$0] == nil }!; shadows[free] = shadows[lamps.count]; shadows[lamps.count] = nil
@@ -131,7 +132,13 @@ final class Painter {
 
   private func cast(_ light: SCNLight, _ m: simd_float4x4, _ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ outer: Float, _ lamp: inout LampValues) {
     let p = m.parts, back: simd_float4x4, lens: simd_float4x4, middle = (box.min + box.max) / 2, r = max(simd_length(box.max - box.min) / 2, 1e-3)
-    if light.type == .directional {
+    var wideness = r
+    if light.type == .directional, !light.automaticallyAdjustsShadowProjection {
+      // The app says itself which box in front of the light the map covers.
+      let near = Float(light.zNear), far = max(Float(light.zFar), near + 1e-3); wideness = max(Float(light.orthographicScale), 1e-3)
+      back = simd_float4x4(position: p.position, p.turn, scale: .one).inverse
+      lens = simd_float4x4(columns: (SIMD4(1 / wideness, 0, 0, 0), SIMD4(0, 1 / wideness, 0, 0), SIMD4(0, 0, -2 / (far - near), 0), SIMD4(0, 0, -(far + near) / (far - near), 1)))
+    } else if light.type == .directional {
       back = simd_float4x4(position: middle, p.turn, scale: .one).inverse
       lens = simd_float4x4(columns: (SIMD4(1 / r, 0, 0, 0), SIMD4(0, 1 / r, 0, 0), SIMD4(0, 0, -1 / r, 0), SIMD4(0, 0, 0, 1)))
     } else {
@@ -141,7 +148,7 @@ final class Painter {
     }
     let size = light.shadowMapSize.width > 0 ? min(4096, Int(light.shadowMapSize.width)) : 1024, tint = (light.shadowColor as? UIColor).map { linear($0.cgColor) } ?? SIMD4(0, 0, 0, 1)
     // How wide one place of the map is: everywhere the same, or growing with the distance
-    let even = light.type == .directional, wide = even ? 2 * r / Float(size) : 0, narrow = even ? 0 : 2 * tan(min(outer, 1.5)) / Float(size), all = Painter.halves * lens * back
+    let even = light.type == .directional, wide = even ? 2 * wideness / Float(size) : 0, narrow = even ? 0 : 2 * tan(min(outer, 1.5)) / Float(size), all = Painter.halves * lens * back
     lamp.tint = tint; lamp.map = SIMD4(Float(size), Float(light.shadowRadius), wide, narrow); lamp.shadow = all * eye
     let pass = MTLRenderPassDescriptor(), index = lamps.count; pass.depthAttachment.texture = canvas.texture("shadow \(index)", .depth32Float, size, size); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .store; pass.depthAttachment.clearDepth = 1
     guard let map = pass.depthAttachment.texture, let way = Drawing.pipeline(Way(vertex: "scn_depth", fragment: nil, blend: nil, modifiers: nil)), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }

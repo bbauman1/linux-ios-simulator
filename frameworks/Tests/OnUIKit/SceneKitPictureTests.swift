@@ -55,6 +55,14 @@ import UIKit
       let l = s.light(.directional, 1000, 8, 12); l.castsShadow = true; l.shadowSampleCount = count; l.shadowMapSize = CGSize(width: 512, height: 512); let p = s.draw(200)
       close(p(40, 100), [0, 0, 0], "a shadow is black"); close(p(20, 100), [235, 235, 235], "beside it"); check(p(71, 100)[0] >= edge - 60, "the shadow ends, \(count) samples: \(p(71, 100))")
     }
+    // The color of a shadow counts only when it is deferred; the box that the map covers can be the app's
+    func shaded(_ make: (SCNLight) -> Void) -> (Int, Int) -> [Int] {
+      let s = Stage(); s.add(plane()) { $0.lightingModel = .lambert }; s.add(SCNBox(width: 2, height: 2, length: 0.2, chamferRadius: 0), 0, 4) { $0.lightingModel = .constant }
+      let l = s.light(.directional, 1000, 8, 12); l.castsShadow = true; l.automaticallyAdjustsShadowProjection = false; l.orthographicScale = 10; make(l); return s.draw(200)
+    }
+    close(shaded { _ in }(40, 100), [0, 0, 0], "a shadow in the app's own box"); close(shaded { $0.shadowColor = UIColor.blue.withAlphaComponent(0.5) }(40, 100), [173, 173, 173], "half blue")
+    close(shaded { $0.shadowColor = UIColor.blue.withAlphaComponent(0.5); $0.shadowMode = .deferred }(40, 100), [173, 173, 245], "half blue, deferred")
+    do { let p = shaded { $0.orthographicScale = 2 }; close(p(50, 100), [235, 235, 235], "outside of a small box"); close(p(60, 100), [0, 0, 0], "inside of it") }
 
     // The camera
     func seen(_ what: String, _ to: [Int], _ color: UIColor = .white, _ bright: CGFloat = 1, at x: Int = 50, by: Int = 3, _ make: (SCNCamera) -> Void) {

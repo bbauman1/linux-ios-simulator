@@ -250,7 +250,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
     float metal = clamp(_surface.metalness, 0.0f, 1.0f), rough = physical ? clamp(_surface.roughness, 0.135f, 1.0f) : 1.0f;
     float3 f0 = 0.04f * (1 - metal) + base * metal; float a2 = rough * rough * rough * rough;
     SCNShaderLightingContribution _lightingContribution; _lightingContribution.ambient = scn_frame.ambientLightingColor.rgb; _lightingContribution.diffuse = 0; _lightingContribution.specular = 0; _lightingContribution.modulate = 1;
-    float dark = 0; float3 dark_tint = 0;
+    float dark = 0, later = 0; float3 dark_tint = 0, later_tint = 0;
     for (int i = 0; i < scn_lights.count.x; i++) {
       if ((scn_material.lights.x & (1 << i)) == 0) continue;
       constant scn_lamp &lamp = scn_lamps[i];
@@ -267,7 +267,9 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
           : i == 2 ? scn_cover(scn_shadow_2, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f))) : scn_cover(scn_shadow_3, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f)));
         c *= lamp.tint.w;
         if (c > dark) { dark = c; dark_tint = lamp.tint.rgb; }
-        color = color * (1 - c) + lamp.tint.rgb * color * c;
+        // As on iOS: only a deferred shadow has a color, laid over the finished surface. The others just hold light back.
+        if (lamp.cone.w == 0) color *= 1 - c;
+        else if (c > later) { later = c; later_tint = lamp.tint.rgb; }
       }
 #ifdef SCN_LIGHTING
       SCNShaderLight _light; _light.intensity = float4(color, 1); _light.direction = l; _light._att = power; _light._spotDirection = lamp.way.xyz; _light._distance = far;
@@ -299,8 +301,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
       if (physical && kAround != 0) {
         float nv = max(fabs(dot(n, v)), 1e-3f); float3 w = n, m = 2 * nv * n - v;
         m = normalize(mix(n, m, (1 - rough) * (sqrt(1 - rough) + rough)));   // what a rough surface mirrors is more ahead of it, after Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering"
-        // The light where a scene has none comes from the camera's side.
-        if (kAroundCube) { w = (scn_frame.inverseViewTransform * float4(w, 0)).xyz; m = (scn_frame.inverseViewTransform * float4(m, 0)).xyz; }
+        w = (scn_frame.inverseViewTransform * float4(w, 0)).xyz; m = (scn_frame.inverseViewTransform * float4(m, 0)).xyz;
         out += base * scn_softly(scn_soft, w) * ((1 - metal) * open * (1 - 0.2f * rough * rough));
         float3 seen = kAroundCube ? scn_around_cube.sample(scn_smooth, float3(m.x, m.y, -m.z), level(clamp(_surface.roughness, 0.0f, 1.0f) * scn_lights.around.y)).rgb * scn_lights.around.x : scn_softly(scn_soft, m);
         out += seen * scn_reflects(f0, rough, nv) * open;
@@ -319,6 +320,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
 #endif
       if (kHasGlow || kGlow) out += base * _surface.selfIllumination.rgb;
       out += _surface.emission.rgb;
+      out = mix(out, later_tint, later);
     }
   }
   if (kModel != 5) {

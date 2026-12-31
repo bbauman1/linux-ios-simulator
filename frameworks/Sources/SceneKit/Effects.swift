@@ -23,7 +23,8 @@ struct Effects {
     if focused {
       // A lens of real size, with a scene in meters
       let focal = f(c.sensorHeight) / 2 * projection.columns.1.y / 1000, focus = max(c.seen("focusDistance"), focal * 1.01), open = focal / c.seen("fStop"), blur = open * focal / (focus - focal) / (f(c.sensorHeight) / 1000) * h / 2
-      values.focus = SIMD4(blur * 0.7, focus, h * 0.027, Float(min(max(c.focalBlurSampleCount, 4), 128)))
+      // Fitted to pictures of 100 to 1600 pixels: larger ones are blurred less than in proportion.
+      values.focus = SIMD4(blur * 0.7 * 13 / h.squareRoot(), focus, 1.9 + h * 0.0165, Float(min(max(c.focalBlurSampleCount, 4), 128)))
       let p = projection   // the depth is (z * p22 + p32) / (z * p23 + p33)
       values.lens = p.columns.2.w == 0 ? SIMD4(p.columns.3.z / p.columns.2.z, -1 / p.columns.2.z, 1, 0) : SIMD4(-p.columns.3.z, -p.columns.2.z, 0, 0)
     }

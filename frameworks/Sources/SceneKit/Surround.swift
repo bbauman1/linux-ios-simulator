@@ -48,8 +48,8 @@ struct Around {
     buffer.commit(); buffer.waitUntilCompleted(); texture.rough = to; return to
   }
   static let levels = 5
-  /// The light on physically based surfaces of a scene without lights and surroundings, seen from the camera: more from above, as measured on Apple's simulator.
-  static let usual: [SIMD4<Float>] = [0.4023, -0.109, 0.302, 0.403, 0, 0.15, 0, 0.0178, -0.0715].map { SIMD4($0, $0, $0, 0) }
+  /// The light on physically based surfaces of a scene without lights and surroundings, which stays where it is when the camera turns: more from above and from the front, as measured on Apple's simulator.
+  static let usual: [SIMD4<Float>] = [0.5288, -0.1097, 0.4022, 0.1771, -0.0097, -0.0058, 0.001, 0.0698, -0.0859].map { SIMD4($0, $0, $0, 0) }
 
   /// How bright the light is that falls on a surface, for each way it can face: a few numbers are enough for something this smooth.
   func soft() -> [SIMD4<Float>] {
