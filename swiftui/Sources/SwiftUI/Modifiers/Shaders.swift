@@ -30,7 +30,7 @@ import Foundation
 }
 public struct Shader: Equatable, Sendable {
     public struct Argument: Equatable, Sendable {
-        enum Value: Equatable, Sendable { case floats([Float]), boundingRect, colors([Color]), image(Image), data(Data) }
+        enum Value: Equatable, Sendable { case floats([Float]), array([Float]), boundingRect, colors([Color]), image(Image), data(Data) }
         let value: Value
         private static func floats<T: BinaryFloatingPoint>(_ values: T...) -> Self { .init(value: .floats(values.map { Float($0) })) }
         public static func float<T: BinaryFloatingPoint>(_ x: T) -> Self { floats(x) }
@@ -42,7 +42,7 @@ public struct Shader: Equatable, Sendable {
         #endif
         public static func float3<T: BinaryFloatingPoint>(_ x: T, _ y: T, _ z: T) -> Self { floats(x, y, z) }
         public static func float4<T: BinaryFloatingPoint>(_ x: T, _ y: T, _ z: T, _ w: T) -> Self { floats(x, y, z, w) }
-        public static func floatArray(_ array: [Float]) -> Self { .init(value: .floats(array)) }
+        public static func floatArray(_ array: [Float]) -> Self { .init(value: .array(array)) }
         /// The view's rectangle, in its own coordinates.
         public static var boundingRect: Self { .init(value: .boundingRect) }
         public static func color(_ color: Color) -> Self { .init(value: .colors([color])) }
@@ -64,6 +64,7 @@ public struct Shader: Equatable, Sendable {
         ResolvedShader(library: function.library.path, name: function.name, values: arguments.map {
             switch $0.value {
             case .floats(let v): .floats(v)
+            case .array(let v): .array(v)
             case .boundingRect: .boundingRect
             case .colors(let c): .colors(c.map { $0.resolve(in: env) })
             case .data(let d): .data(d)
@@ -79,7 +80,8 @@ public struct Shader: Equatable, Sendable {
 }
 /// A shader and its arguments, ready to run.
 @_spi(Host) public struct ResolvedShader: Hashable, Sendable {
-    public enum Value: Hashable, Sendable { case floats([Float]), boundingRect, colors([Color.Resolved]), image(ImageSource?), data(Data) }
+    /// An array is a pointer and a count for the shader, and doesn't move in animations as other numbers do.
+    public enum Value: Hashable, Sendable { case floats([Float]), array([Float]), boundingRect, colors([Color.Resolved]), image(ImageSource?), data(Data) }
     public var library: String?
     public var name: String, values: [Value]
     init(library: String?, name: String, values: [Value]) { self.library = library; self.name = name; self.values = values }
