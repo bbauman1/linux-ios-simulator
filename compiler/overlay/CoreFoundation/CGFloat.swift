@@ -441,10 +441,6 @@ extension CGFloat {
         fatalError("unavailable")
     }
     
-    @available(*, unavailable, message: "Please use the `abs(_:)` free function")
-    public static func abs(_ x: CGFloat) -> CGFloat {
-        fatalError("unavailable")
-    }
 }
 
 @available(*, unavailable, renamed: "CGFloat.leastNormalMagnitude")

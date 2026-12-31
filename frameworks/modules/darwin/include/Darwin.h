@@ -78,7 +78,7 @@ extern vm_size_t vm_kernel_page_size;
 kern_return_t host_page_size(host_t host, vm_size_t *size);
 #define VM_REGION_BASIC_INFO_64 9
 typedef int vm_prot_t;
-typedef natural_t vm_region_flavor_t;
+typedef int vm_region_flavor_t;
 typedef integer_t *vm_region_info_t;
 #pragma pack(push, 4)
 struct vm_region_basic_info_64 {
