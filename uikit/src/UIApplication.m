@@ -78,7 +78,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   [UIApplication.sharedApplication simFindKeyWindow];
 }
 - (UIWindowScene *)windowScene { return _windowScene; }
-// A window without a scene isn't on the screen, though it isn't hidden either. Libraries take their windows away like this.
+// A window without a scene isn't on any screen, though it doesn't count as hidden and nobody is told (measured on iOS 18.0 and 27.2).
+// Some libraries take their windows away like this.
 - (void)setWindowScene:(UIWindowScene *)s {
   UIWindowScene *old = _windowScene;
   if (s == old) return;
@@ -1198,6 +1199,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"children" : kids,
   } mutableCopy];
   if ([v isKindOfClass:[UIControl class]] ? !((UIControl *)v).enabled : leaf && (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
+  if (!gFull && [v.simTestDetails isEqualToString:@"{\"covered\":true}"]) d[@"covered"] = @YES;  // a SwiftUI element behind a sheet or an alert
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];

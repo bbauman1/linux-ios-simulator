@@ -5765,12 +5765,15 @@ static void TestKeyboardOfKeyWindow(void) {
   [over resignFirstResponder]; part.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
   // Without a scene a window is off the screen, and the one before it is key again.
   [under becomeFirstResponder]; SIMHostAdvance(1);
+  UIWindowScene *scene = [UIWindowScene new];  // this program has none
+  w.windowScene = scene;
   w.hidden = NO; [w makeKeyWindow]; SIMHostAdvance(1);
   CHECK(!shown); CHECK(w.isKeyWindow);
-  w.windowScene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
-  CHECK(w.windowScene);
   w.windowScene = nil; SIMHostAdvance(1);
-  CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
+  CHECK(!w.hidden); CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
+  w.windowScene = scene; SIMHostAdvance(0.1);
+  CHECK([UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow);
+  w.hidden = YES;
   [under resignFirstResponder]; SIMHostAdvance(1);
   [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
   SIMHostSetHardwareKeyboard(YES);
