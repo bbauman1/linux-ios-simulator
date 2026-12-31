@@ -8,7 +8,8 @@
    "body": "Found by opening a paywall that several web views had loaded ahead of time.\n\n- **Web views in memory.** The thread that reads from Chromium never let go of the pictures that it unpacked, about 13 MB each. An app with four preloaded pages grew by 430 MB a second. It now stays flat.\n- **Black pages.** Of several web views only the one made last was drawn, because Chromium draws the front tab of a window only. Each view now has a window of its own.\n- **Hidden web views** send no pictures until they are in a window.\n- **Safe area in web pages.** `env(safe-area-inset-top)` and the others were always 0. They now say what the page isn't already kept out of.\n- **Keyboard and key window.** The keyboard belongs to the key window: it leaves when another window becomes key and comes back afterwards. Focus that code gives to a field in a window behind doesn't bring it up; tapping a field makes its window key.\n- **Schemes.** `run` uses the scheme's StoreKit file, environment variables and arguments, as Xcode does: the scheme that `--scheme` names, or the one named after the target.\n\nTests: `TestKeyboardOfKeyWindow`, more of `WebPageTests`, and `startsWithWhatTheSchemeSays`.",
    "since": 1798675857.760324,
    "ok": "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "pull": 568
   },
   {
    "pr": 1000088,
@@ -18,7 +19,8 @@
    "body": "Two agents that used the last release reported these.\n\n- `tapsim run --background` refused to start an app that was already running if the arguments after `--` were different, and an agent that missed the message carried on with the old app. It now starts the app again with the new arguments. A different app in the same session is still refused.\n- UIKit apps without scenes never heard `applicationDidEnterBackground` and `applicationWillEnterForeground`, so what they save there was lost when the app was stopped. UIKit makes a scene for such apps, and only that scene was told.\n- Lost `UserDefaults` were already repaired on main: changes are written a tenth of a second later, and before an app stops. Two new test apps, `26-saving-swiftui` and `26-saving-uikit`, change a setting, save as they enter the background, restart and look whether everything is there. They run in the merge test.\n\nChecked with a SwiftUI app and UIKit apps with and without a scene delegate: restart at once, restart after 3 seconds, stop and run again, and `kill -9` half a second after a change.",
    "since": 1798675953.6285346,
    "ok": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "pull": 567
   },
   {
    "pr": 1000080,
@@ -99,7 +101,8 @@
    "body": "SwiftUI, fitted to new captures of iOS 27.2:\n\n- `sectionIndexLabel` and `listSectionIndexVisibility`: letters at the side of a list that jump to its sections by tap or drag. 0.5% of pixels differ from iOS.\n- `backgroundExtensionEffect`: the mirrored copy is sharp at the view's edge and gets blurrier outwards, and there is none above or below in a page that scrolls. 0.1 to 0.2% of pixels differ. The renderer has a new `sr_context_begin_side_blur_layer` for it.\n- Plain lists, iOS 27 look: only the section at the top draws the blur behind the bar and its header (before, every section above did), and a jump leaves no old header behind.\n- Rounded lists under a small title: the first header sits 20 points higher.\n- A `Canvas` cuts its drawing at its own edges.\n\nTests: 513 SwiftUI tests, the renderer's tests with a new one for the sideways blur, and all pages of test apps 03, 04, 05, 06, 09, 10, 11, 13, 14 and 16 compared.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798675600.346334,
    "ok": "a0a427c20d5910f9c7904d40a238a4ee59c82891",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "pull": 569
   },
   {
    "pr": 1000085,
@@ -119,7 +122,8 @@
    "body": "`tapsim test` could fail with \"undefined symbol: main\" while `tapsim run` was starting on the same project.\n\nTest builds give the app's main function another name, because the tests bring their own. Both commands built in the same folder, so each could link the object files of the other.\n\n- Tests are built in a folder of their own (`.sim/apps/<id>-tests`). Switching between `run` and `test` also no longer compiles the app again each time.\n- simbuild locks its output folder while it builds, so two builds there wait for each other.\n\nChecked by building and testing one project at the same time in one folder: before, 5 of 12 rounds failed, now none of 12. There is a test for the lock.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798675861.3065984,
    "ok": "16c25001cfea9f5a457dd071ffadd555f02ad0c2",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "pull": 570
   },
   {
    "pr": 1000089,
@@ -129,7 +133,8 @@
    "body": "Effects that last under a second were over before `tapsim screenshot` ran, so agents had to record a video and cut pictures out of it.\n\n`tap`, `long_press`, `swipe` and `pinch` now take `frames` and `interval`:\n\n    tapsim tap label=Go frames=8 interval=60 out=frames.png\n\nThe first picture is taken as the finger lifts. They come on one sheet, from left to right and then down, one pixel per point unless there are too many. The command also prints when each was taken and the new screen. Coding agents get the same through MCP, and over HTTP the sheet is in the result as `image`.\n\nTried with an app of six animations: the pictures lay 119 to 121 ms apart for an interval of 120.",
    "since": 1798676106.9397426,
    "ok": "6c1c108b12775c7e7dc4b424c311d7194fbebbff",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d",
+   "pull": 571
   },
   {
    "pr": 1000090,
@@ -139,7 +144,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nTwo repairs in the Objective-C libraries that the next compiler release needs. With them Wikipedia's iOS app opens.\n\n- libobjc2: a `+load` method can use the Swift classes of its own image. Swift's runtime registers an image's Objective-C classes before the Swift ones, so libobjc2 now keeps the `+load` messages until the image's own later call for the same record.\n- GNUstep Base: a URL session keeps the queue that it was given. It used to go away when the caller let go of it, and the app crashed at the end of a request. The cancel handler of its timer no longer reads from the freed session.\n\nBoth have a test in `compiler/tests` that fails with the old libraries.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798676435.1101198,
    "ok": "021dae25ad2851a80866a4bafa8ccbf4557e421f",
-   "on": "458be701e6a7b438602634fef07402043ba3f435"
+   "on": "458be701e6a7b438602634fef07402043ba3f435",
+   "pull": 572
   },
   {
    "pr": 1000091,
@@ -568,7 +574,13 @@
   "1000076": 561,
   "1000075": 562,
   "1000077": 563,
-  "1000083": 565
+  "1000083": 565,
+  "1000088": 567,
+  "1000087": 568,
+  "1000084": 569,
+  "1000086": 570,
+  "1000089": 571,
+  "1000090": 572
  },
  "clashed": [],
  "behind": [
