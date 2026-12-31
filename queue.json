@@ -156,6 +156,14 @@
    "title": "Change the text size and accessibility settings while an app runs",
    "body": "`tapsim set_accessibility` changes the text size and Settings > Accessibility while an app runs: reduce_motion, reduce_transparency, increase_contrast, differentiate_without_color, button_shapes and voice_over. Until now a new text size needed a restart, and the others couldn't be set at all, so code behind them never ran. Builders of the test apps asked for it.\n\n- Apps see it as on a phone: SwiftUI's environment values, `UIAccessibility`, its notifications, and the traits for text size and contrast.\n- What is set stays after a restart. `SIM_ACCESSIBILITY=reduce_motion,increase_contrast` sets it at launch.\n- The look of iOS's own controls only follows the text size. Nothing is read aloud with voice_over.\n- SwiftUI pages now take the text size from the traits around them, so an override by a UIKit container counts too.\n\nTried with a small app that shows the values in SwiftUI and in a UILabel, live and after a restart.",
    "since": 1798689929.1503236
+  },
+  {
+   "pr": 1000177,
+   "branch": "frameworks/system-modules",
+   "sha": "4e09ec0a9481a5581c763ab99daf6e71b04c6e83",
+   "title": "RealityKit particles and sound, and names that open source libraries need",
+   "body": "Names and behaviour that open source libraries needed: FluidAudio, Euclid, CalendarKit, Defaults and SpeziContact now build unedited.\n\n**A check for names declared twice**\n- The build compares FoundationAdditions with Swift's own Foundation and stops at a name that both have. `frameworks/scripts/test.sh` does the same for all modules. An app that uses such a name can't tell which one is meant.\n\n**RealityKit**\n- `ImageBasedLightComponent` and its receiver light a scene with a picture. One light works for the whole scene, not only for the entities that have the receiver.\n- About 70 kinds of components can now be set on an entity. Most of them only keep their values.\n- `MeshResource.lowLevelMesh`, and whole numbers as material values.\n\n- `ParticleEmitterComponent` with its six ready-made emitters. Apple doesn't publish their values, so the numbers are our own.\n- Sound: spatial, ambient and channel audio, files, buffers, groups, mix groups and sound that the app computes. Distance and side follow the entity and the camera. There is no reverb.\n\n**Names that stopped the app**\n- About 300 properties and constants, in RealityKit, AVFoundation, SwiftData, PDFKit and others, now have a neutral value instead of stopping the app.\n\n**Foundation, Core ML and Accelerate**\n- `NSError.underlyingErrors`, and `enumerateMatches` with a block that isn't kept.\n- `stdout`, `stderr` and `stdin` in Swift 6.\n- `MLMultiArray(concatenating:axis:dataType:)`.\n- BLAS functions take optional pointers, as Apple's do.\n- C code finds `<mach/mach.h>` and its neighbours.\n\n**Building**\n- `import SceneKit.ModelIO` brings Model I/O along.\n- Calls such as `component.localTransform?(atTime: 0)` work for protocols that aren't delegates.\n- `UIImage(data:)` can satisfy a protocol of the app.\n\n**StoreKit**\n- `subscriptionPeriodFormatStyle`, `dateRange` and `formatted` of a subscription period, which stopped the app before: \"3 months\".",
+   "since": 1798689940.2251594
   }
  ],
  "refused": {
@@ -172,8 +180,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689938.658417,
-  "beat": 1798689938.658417
+  "since": 1798689942.3443956,
+  "beat": 1798689942.3443956
  },
  "limit": 8,
  "runs": [
@@ -547,7 +555,7 @@
   1000157,
   1000159
  ],
- "last": 1000176,
+ "last": 1000177,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
