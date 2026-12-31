@@ -598,7 +598,10 @@ private struct MenuRowLabel<Label: View>: View {
     private func title(_ texts: [ChildView]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             texts[0]
-            if texts.count > 1 { texts[1].font(.footnote).foregroundStyle(Color.secondary) }
+            // Made once more: a finished part keeps the font that it was made with.
+            if texts.count > 1 {
+                ChildrenReader(label) { parts in let texts = parts.filter(Self.isText); if texts.count > 1 { texts[1] } }.font(.footnote).foregroundStyle(Color.secondary)
+            }
         }
     }
 }

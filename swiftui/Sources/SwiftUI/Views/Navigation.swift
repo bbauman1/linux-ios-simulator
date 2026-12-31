@@ -1036,7 +1036,7 @@ struct PresentationRoot<Content: View>: View {
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
-            if holdsPreview { (isPlain ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // The status bar goes by what is behind a sheet.

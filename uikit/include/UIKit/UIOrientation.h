@@ -47,7 +47,7 @@ UIKIT_EXTERN NSNotificationName const UIApplicationDidChangeStatusBarOrientation
 - (void)setStatusBarHidden:(BOOL)hidden withAnimation:(UIStatusBarAnimation)animation;
 @property(nonatomic, readonly) UIInterfaceOrientation statusBarOrientation;
 @property(nonatomic, readonly) CGRect statusBarFrame;
-@property(nonatomic, readonly) UIStatusBarStyle statusBarStyle;
-@property(nonatomic, readonly, getter=isStatusBarHidden) BOOL statusBarHidden;
+@property(nonatomic) UIStatusBarStyle statusBarStyle;
+@property(nonatomic, getter=isStatusBarHidden) BOOL statusBarHidden;
 @end
 NS_ASSUME_NONNULL_END

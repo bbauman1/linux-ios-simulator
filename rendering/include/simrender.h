@@ -232,6 +232,7 @@ SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *)
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);
+SR_API SrColor sr_context_fill_color(const SrContext *);  // the one in force; black in a new context
 SR_API void sr_context_set_stroke_color(SrContext *, SrColor);
 SR_API void sr_context_set_line_width(SrContext *, double);
 SR_API void sr_context_set_line_cap(SrContext *, SrLineCap);
@@ -789,6 +790,11 @@ SR_API uint64_t sr_moved_picture_count(void);
 // sr_surface_render returns false, the last frame stays where it is, so a screen with several buffers gives the next one
 // before each frame, and shows it if that returned true. NULL: memory of its own again. False: too few bytes_per_row.
 SR_API bool sr_surface_set_pixels(SrSurface *, void *pixels, int64_t bytes_per_row);
+// Promises that this memory keeps what was last drawn into it until the next drawing, except for alpha, and that it stays there
+// until another frame has been drawn. Frames that are started, by sr_surface_render_start or sr_context_draw_start, then draw
+// only the rows that changed. Say it before each frame. `life` is any number but 0 that is another one once the memory is new or has
+// been used for something else. 0 takes the promise back.
+SR_API void sr_pixels_stay(const void *pixels, uint64_t life);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

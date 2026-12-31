@@ -71,7 +71,7 @@ typedef NSString *CAToneMapMode NS_TYPED_ENUM NS_SWIFT_NAME(CALayer.ToneMapMode)
 CG_EXTERN CAToneMapMode const CAToneMapModeAutomatic NS_SWIFT_NAME(CAToneMapMode.automatic);
 CG_EXTERN CAToneMapMode const CAToneMapModeNever NS_SWIFT_NAME(CAToneMapMode.never);
 CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMode.ifSupported);
-@interface CALayer : NSObject <CAMediaTiming>
+@interface CALayer : NSObject <NSSecureCoding, CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
 /// Makes the copies that presentationLayer returns. Override to copy your own properties.
@@ -106,6 +106,8 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 @property(nonatomic) CATransform3D sublayerTransform;
 /// Smooths the edges of rotated square layers.
 @property(nonatomic) BOOL allowsEdgeAntialiasing;
+/// Kept: only when a layer is drawn could change, not how it looks.
+@property(nonatomic) BOOL drawsAsynchronously;
 /// Kept, but nothing is cached as a picture: layers are always drawn sharp.
 @property(nonatomic) BOOL shouldRasterize;
 @property(nonatomic) CGFloat rasterizationScale;

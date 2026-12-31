@@ -65,7 +65,7 @@ import Testing
     @Test(arguments: [("import UIKit", true), ("import SwiftUI\nlet pad = UIDevice.current", true), ("@objc func tap() {}", true),
                       ("import Foundation\nextension Item { override var description: String { \"\" } }", true),
                       ("struct Row {\n  let id: Int\n  private var open = false\n}", true), ("struct Row {\n  let id: Int\n  private var open: Bool?\n}", true),
-                      ("struct Row {\n  private let id: Int\n  private var open: Bool { true }\n}", false),
+                      ("import SwiftUI\nlet width:UIScreen? = nil", true), ("struct Row {\n  private let id: Int\n  private var open: Bool { true }\n}", false),
                       ("import SwiftUI\nextension View { func a() -> some View { if #available(iOS 26, *) { return b() }; return self } }", true),
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])

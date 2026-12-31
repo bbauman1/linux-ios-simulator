@@ -11,7 +11,7 @@ typedef NS_ENUM(NSInteger, UITextSmartInsertDeleteType) { UITextSmartInsertDelet
 typedef NS_ENUM(NSInteger, UITextStorageDirection) { UITextStorageDirectionForward, UITextStorageDirectionBackward };
 typedef NS_ENUM(NSInteger, UITextLayoutDirection) { UITextLayoutDirectionRight = 2, UITextLayoutDirectionLeft, UITextLayoutDirectionUp, UITextLayoutDirectionDown };
 /// A UITextStorageDirection or a UITextLayoutDirection.
-typedef NSInteger UITextDirection;
+typedef NSInteger UITextDirection NS_TYPED_EXTENSIBLE_ENUM;
 typedef NS_ENUM(NSInteger, UITextGranularity) {
   UITextGranularityCharacter, UITextGranularityWord, UITextGranularitySentence, UITextGranularityParagraph, UITextGranularityLine, UITextGranularityDocument,
 };
