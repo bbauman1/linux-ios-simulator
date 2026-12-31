@@ -19,8 +19,6 @@ extension stat {
   @_disfavoredOverload public var st_dev: Int32 { Int32(truncatingIfNeeded: field(sim_st_dev)) }
   @_disfavoredOverload public var st_ino: UInt64 { field(sim_st_ino) }
   @_disfavoredOverload public var st_mode: UInt16 { get { UInt16(truncatingIfNeeded: _mode) } set { sim_set_st_mode(&self, UInt32(newValue)) } }
-  /// The source rewriter names this one, because Linux's wins next to modules that bring Dispatch along.
-  public var _appleMode: UInt16 { get { UInt16(truncatingIfNeeded: _mode) } set { sim_set_st_mode(&self, UInt32(newValue)) } }
 }
 
 // Swift 6 allows these with Apple's headers, although they are variables there too.

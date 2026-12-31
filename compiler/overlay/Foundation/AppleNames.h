@@ -127,6 +127,8 @@ __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @property(readonly) NSUInteger redirectCount;
 @end
 
+// A macro, which Swift reads as a constant too
+#define NSMultipleUnderlyingErrorsKey @"NSMultipleUnderlyingErrorsKey"
 @interface NSBundle (AppleNames)
 /// Where the App Store would put a receipt. There is never one.
 @property(readonly, copy, nullable) NSURL *appStoreReceiptURL;

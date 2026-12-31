@@ -1240,7 +1240,12 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         // The bits of a file's mode have the type of `mode_t`, see below.
         if n.parent?.is(MemberAccessExprSyntax.self) != true, imports.contains("Foundation"), modeBits.contains(n.baseName.text) { edits.append((range(n), "Foundation." + n.baseName.text)) }
-        if n.baseName.text == "st_mode", n.parent?.as(MemberAccessExprSyntax.self)?.declName.id == n.id, imports.contains("Foundation") { edits.append((range(n), "_appleMode")) }
+// Reading it gives Linux's 32 bits next to modules that bring Dispatch along. An assignment stays as it is.
+        if n.baseName.text == "st_mode", imports.contains("Foundation"), let m = n.parent?.as(MemberAccessExprSyntax.self), m.declName.id == n.id, m.base != nil, m.parent?.is(InOutExprSyntax.self) != true,
+           !(m.parent?.as(ExprListSyntax.self).map { $0.first?.id == m.id && $0.dropFirst().first?.is(AssignmentExprSyntax.self) == true } ?? false) {
+            let r = range(m)
+            edits += [(r.lowerBound..<r.lowerBound, "Foundation.mode_t(truncatingIfNeeded: "), (r.upperBound..<r.upperBound, ")")]
+        }
         return .visitChildren
     }
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {

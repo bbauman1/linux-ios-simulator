@@ -185,5 +185,6 @@ URLProtocol.setProperty(false, forKey: "seen", in: marked); check(URLProtocol.pr
 let pairs: NSDictionary = ["a": 1, "b": 2]
 check(Set(pairs.allKeys.compactMap { $0 as? String }) == ["a", "b"] && pairs.allValues.count == 2, "keys and values are properties")
 check(CFHash("text" as CFString) == CFHash("text" as CFString) && CFHash(3 as NSNumber) == CFHash(3 as NSNumber), "equal objects have the same hash")
+check(NSMultipleUnderlyingErrorsKey == "NSMultipleUnderlyingErrorsKey", "the key for several errors behind one")
 check(POSIXError(.ENOENT, userInfo: ["a": "b"]).errorUserInfo["a"] as? String == "b", "an error of the system with more to say")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
