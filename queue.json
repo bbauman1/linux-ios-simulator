@@ -141,6 +141,14 @@
    "body": "Apps that use GRDB link and run.\n\nGRDB calls `sqlite3_snapshot_get` and its siblings. Apple's SQLite has them, Ubuntu's was built without, so linking failed with \"undefined symbol: sqlite3_snapshot_open\".\n\n`frameworks/scripts/sqlite.sh` now fetches SQLite 3.54.0 at a pinned commit, from the Swift project's copy on GitHub, and builds it once with the options that Apple's has: snapshots, the preupdate hook, sessions, full-text search and others. It has the name of Ubuntu's library, so apps, Core Data and SwiftData find it first. The first setup takes about 50 seconds of one core longer.\n\nTried with a small app on GRDB 7.9.0: a `DatabasePool` with migrations, full-text search, a snapshot, and a `ValueObservation` that updates SwiftUI's list after each tap. `SQLiteTests` checks the functions; it doesn't link with Ubuntu's library.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798679767.40454,
    "hurry": false
+  },
+  {
+   "pr": 1000118,
+   "branch": "metal/color-motion",
+   "sha": "a6f545cc7915e7317258d32c9efb1190338f6a05",
+   "title": "SwiftUI: colors mix in Oklab, Display P3 colors, transitions frame by frame",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree things that move in SwiftUI. The colors were compared with numbers read on iOS 18.0 and 27.2.\n\n- **Animated colors mix in Oklab**, with the opacity multiplied in. They mixed in plain sRGB before, so red to green went through a dark olive instead of orange. This holds for fills, strokes, backgrounds, text, symbols, gradient stops and `colorMultiply`. A color that fades in from clear keeps its own color.\n- **`Color(.displayP3, \u2026)`** was read as if its numbers were sRGB, so these colors came out too pale, also those from asset catalogs. They are converted now. Strong ones keep parts outside sRGB until they are drawn, as in Apple's `Color.Resolved`.\n- **Transitions made of animatable modifiers** run the modifier's body for each frame, as SwiftUI does for `Animatable`. They only blended the first and last picture before, so whatever is decided along the way was missing. Masks move in transitions too, they jumped. Found with Pow, an open source package of transitions.\n\nThe colors are tested with Apple's readings for five pairs of colors, each within 2 of 255, and with the whole SwiftUI suite.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798680132.1679964
   }
  ],
  "refused": {
@@ -154,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680121.6017947,
-  "beat": 1798680121.601795
+  "since": 1798680133.4901679,
+  "beat": 1798680133.490168
  },
  "limit": 8,
  "runs": [
@@ -516,7 +524,7 @@
   1000085,
   1000101
  ],
- "last": 1000117,
+ "last": 1000118,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
