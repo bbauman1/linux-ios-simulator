@@ -462,7 +462,8 @@ public enum ToolSteps {
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
     /// the same line. SwiftUI brings it too, which only matters where a file has to import what it uses members of (`strict`).
     static func importUIKit(_ text: String, strict: Bool = false) -> String? {
-        let frameworks: Set = (strict ? ["SwiftUI"] : []).union(["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"])
+        var frameworks: Set<String> = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+        if strict { frameworks.insert("SwiftUI") }
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }
