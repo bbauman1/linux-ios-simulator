@@ -27,7 +27,9 @@
    "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
    "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798690943.4551992,
-   "hurry": false
+   "hurry": false,
+   "ok": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
+   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294"
   },
   {
    "pr": 1000139,
@@ -212,8 +214,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691792.109181,
-  "beat": 1798691792.1091812
+  "since": 1798691805.0163255,
+  "beat": 1798691805.0163255
  },
  "limit": 8,
  "runs": [
@@ -248,18 +250,6 @@
    ],
    "since": 1798690765.5126677,
    "beat": 1798691748.0248387
-  },
-  {
-   "by": "1e226839",
-   "kind": "check",
-   "prs": [
-    1000183
-   ],
-   "shas": [
-    "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4"
-   ],
-   "since": 1798691088.3267813,
-   "beat": 1798691757.706592
   },
   {
    "by": "0c26ddbd",
