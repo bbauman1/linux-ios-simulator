@@ -135,6 +135,7 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         }
         let h = phone(Page())
         h.tap(h.element(identifier: "note"))
+        h.outsideKeyboardHeight = 300
         h.advance(to: 100); h.advance(to: 102)
         let button = h.element(label: "A long name for bold")
         #expect(button != nil && (button?.frame[2] ?? 999) < 60)
