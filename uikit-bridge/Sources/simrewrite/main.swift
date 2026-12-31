@@ -644,7 +644,8 @@ final class Rewriter: SyntaxVisitor {
             let all = c.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) }
             if all.first?.id == n.id {
                 let responds = all.contains { $0.name.text == "responds" }, forwards = all.contains { $0.name.text == "forwardingTarget" }
-                defaults += "extension \(path.joined(separator: ".")): UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+                // The class may belong to the main actor, where UIKit asks from.
+                defaults += "extension \(path.joined(separator: ".")): @preconcurrency UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
             }
         }
         share(n)
