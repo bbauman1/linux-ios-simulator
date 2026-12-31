@@ -36,6 +36,7 @@ import Foundation
             if recorded?.look != look { record() }
             if let recorded { sr_context_draw_picture(context, recorded.picture) }
         }
+        sim_island_draw(context, Double(width), Double(height), Double(safeTop))
         if hasWindowButtons { sim_window_buttons_draw(context, isDark) }
         if !wish.hidesHomeIndicator { sim_home_indicator_draw(context, Double(width), Double(height), Double(safeBottom), Int32(version), isHomeLight) }
     }

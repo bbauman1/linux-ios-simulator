@@ -21,12 +21,18 @@ struct Content: View {
         VStack {
             Editor(view: text).frame(height: 100).focused($focus, equals: 1)
             Field(page: page).frame(height: 40).focused($focus, equals: 2)
+            Color.red.frame(height: 40).focusable().focused($focus, equals: 3).onKeyPress("a") { .handled }
+            TextField("Dark", text: .constant("")).focused($focus, equals: 4).environment(\.colorScheme, .dark)
+            TextField("Light", text: .constant("")).focused($focus, equals: 5)
         }
         .onAppear { focus = 1; set = { focus = $0 }; now = { focus }; Task { await run() } }
     }
 }
 @MainActor func run() async {
-    var failures = 0
+    var failures = 0, isUp = false
+    for (name, up) in [(UIResponder.keyboardWillShowNotification, true), (UIResponder.keyboardWillHideNotification, false)] {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in isUp = up }
+    }
     func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(now() as Any) \(text.isFirstResponder) \(page.field.isFirstResponder)") } }
     func turn() async { try? await Task.sleep(nanoseconds: 200_000_000) }
     await turn(); check("focused as it appears", text.isFirstResponder && now() == 1)
@@ -37,6 +43,12 @@ struct Content: View {
     _ = text.becomeFirstResponder(); await turn(); check("and of the next one", now() == 1 && text.isFirstResponder)
     _ = text.resignFirstResponder(); await turn(); check("and of the end", now() == nil && !text.isFirstResponder)
     set(1); await turn(); check("again", text.isFirstResponder && now() == 1)
+    check("with a keyboard", isUp)
+    set(3); await turn(); check("a view that takes only keys", now() == 3 && !text.isFirstResponder && !isUp)
+    set(2); await turn(); check("and back to a field", page.field.isFirstResponder && isUp)
+    func keyboard(_ v: UIView) -> Bool? { v.isFirstResponder ? (v as? any _SIMTypedText)?._keyboardWanted.isDark : v.subviews.lazy.compactMap(keyboard).first }
+    set(4); await turn(); check("a dark keyboard for a dark field", keyboard(text.window!) == true)
+    set(5); await turn(); check("and a light one again", keyboard(text.window!) == false)
     print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
 }
 @main struct Test: App { var body: some Scene { WindowGroup { Content() } } }

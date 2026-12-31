@@ -53,3 +53,13 @@ extension NSAttributedString {
   public convenience init<S: AttributeScope>(_ text: AttributedString, including scope: KeyPath<AttributeScopes, S.Type>) throws { self.init(text) }
   public convenience init<S: AttributeScope>(_ text: AttributedString, including scope: S.Type) throws { self.init(text) }
 }
+
+// `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
+extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
+extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
+extension NSString {
+  /// Numbers in the text look as they do where the person lives.
+  public class func localizedStringWithFormat(_ format: NSString, _ arguments: any CVarArg...) -> NSString {
+    NSString(string: String(format: format as String, locale: .current, arguments: arguments))
+  }
+}

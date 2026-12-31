@@ -140,6 +140,14 @@ extension ColorSchemeContrast {
         switch contrast { case .normal: self = .standard; case .high: self = .increased; default: return nil }
     }
 }
+extension UILegibilityWeight {
+    public init(_ weight: LegibilityWeight?) { self = weight.map { $0 == .bold ? .bold : .regular } ?? .unspecified }
+}
+extension LegibilityWeight {
+    public init?(_ weight: UILegibilityWeight) {
+        switch weight { case .regular: self = .regular; case .bold: self = .bold; default: return nil }
+    }
+}
 private let categories: [(UIContentSizeCategory, DynamicTypeSize)] = [
     (.extraSmall, .xSmall), (.small, .small), (.medium, .medium), (.large, .large), (.extraLarge, .xLarge), (.extraExtraLarge, .xxLarge), (.extraExtraExtraLarge, .xxxLarge),
     (.accessibilityMedium, .accessibility1), (.accessibilityLarge, .accessibility2), (.accessibilityExtraLarge, .accessibility3),
