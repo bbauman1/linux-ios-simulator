@@ -32,6 +32,17 @@ nonisolated(unsafe) var banners: [[String]] = []
     NotificationCenter.default.post(name: .init("SimulatorNotificationTapped"), object: nil, userInfo: ["identifier": "now"])
     NotificationCenter.default.post(name: .init("SimulatorNotificationTapped"), object: nil, userInfo: ["identifier": "soon", "action": "reply", "text": "hi"])
     try await Task.sleep(for: .milliseconds(100)); same(Set(delegate.answers), [UNNotificationDefaultActionIdentifier, "reply:hi"], "answers"); same(await center.deliveredNotifications().count, 0, "none left")
+    // The viewer lists them, shows one early and answers one.
+    let manage = unsafeBitCast(dlsym(nil, "tapsim_notifications"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self)
+    func ask(_ json: String) -> [String: Any] { manage(json).map { text in defer { free(text) }; return (try? JSONSerialization.jsonObject(with: Data(String(cString: text).utf8))) as? [String: Any] ?? [:] } ?? [:] }
+    func ids(_ key: String) -> [String] { (ask("{}")[key] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String } }
+    delegate.answers = []; try await center.add(request("tomorrow", UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9), repeats: true))); try await center.add(request("once", UNTimeIntervalNotificationTrigger(timeInterval: 500, repeats: false)))
+    same(ids("waiting"), ["tomorrow", "once"], "listed"); check(((ask("{}")["waiting"] as? [[String: Any]])?.first?["when"] as? String)?.isEmpty == false, "when")
+    _ = ask(#"{"deliver":"once"}"#); _ = ask(#"{"deliver":"tomorrow"}"#); try await Task.sleep(for: .milliseconds(100))
+    same(ids("shown"), ["once", "tomorrow"], "shown early"); same(ids("waiting"), ["tomorrow"], "a repeating one waits again")
+    check(ask(#"{"deliver":"once"}"#)["error"] != nil && ask(#"{"open":"none"}"#)["error"] != nil && ask(#"{"open":"once","action":"none"}"#)["error"] != nil, "problems are told")
+    _ = ask(#"{"open":"once"}"#); try await Task.sleep(for: .milliseconds(100)); same(delegate.answers, [UNNotificationDefaultActionIdentifier], "opened"); same(ids("shown"), ["tomorrow"], "one left")
+    center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications()
     // The viewer sends a push.
     let push = unsafeBitCast(dlsym(nil, "tapsim_receive_push"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self)
     func send(_ json: String) -> String? { push(json).map { text in defer { free(text) }; return String(cString: text) } }
