@@ -306,6 +306,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         result["identifier"] = element.identifier
         result["value"] = element.value
         result["enabled"] = element.enabled
+        result["covered"] = element.covered
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
         if let details = element.details {
             result["type"] = details.type

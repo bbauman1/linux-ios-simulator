@@ -1723,6 +1723,23 @@ void sr_context_begin_edge_layer(SrContext *c, SrRect area, bool towards_bottom,
     if (c->groups.size() > before) c->groups.back().page = *page;
     c->pages.erase(std::next(page).base());
 }
+void sr_context_begin_side_blur_layer(SrContext *c, SrRect area, bool towards_right, double fade, double radius) {
+    NEED_CANVAS();
+    SkPaint p = c->image_paint();
+    if (radius > 0) {
+        static const auto ramp = [](bool right) {
+            SkBitmap b;
+            b.allocPixels(SkImageInfo::MakeN32Premul(256, 1));
+            for (int x = 0; x < 256; x++) *b.getAddr32(x, 0) = SkPreMultiplyColor(SkColorSetA(SK_ColorBLACK, (U8CPU)(right ? x : 255 - x)));
+            b.setImmutable();
+            return b.asImage();
+        };
+        static const sk_sp<SkImage> right = ramp(true), left = ramp(false);
+        const float w = (float)std::max(fade, 0.01), from = (float)(towards_right ? area.origin.x : area.origin.x + area.size.width);
+        p.setImageFilter(variable_blur((float)radius, towards_right ? right : left, SkRect::MakeXYWH(towards_right ? from : from - w, (float)area.origin.y, w, (float)std::max(area.size.height, 1.0)), false));
+    }
+    c->begin_group(p);
+}
 void sr_context_keep_page(SrContext *c, SrRect area, bool towards_bottom) {
     NEED_CANVAS();
     c->keep_page(sk(area), towards_bottom);

@@ -425,6 +425,10 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
+  UIResponder *f = self.simFirstResponder;
+  self.simTouched = nil;
+  if (!w || w == self.simSetAside) self.simSetAside = nil;
+  else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
   _key = w;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
@@ -442,7 +446,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSMutableOrderedSet<UIWindow *> *ws = [NSMutableOrderedSet new];
   if (_ignoring > 0 && !_ignored) _ignored = [NSHashTable weakObjectsHashTable];
   for (UITouch *t in e.allTouches)
-    if (t.phase == UITouchPhaseBegan) { if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
+    if (t.phase == UITouchPhaseBegan) { self.simTouched = t.window; if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
   for (UITouch *t in e.allTouches) if (![_ignored containsObject:t]) if (t.window) [ws addObject:t.window];
   for (UIWindow *w in ws) [w sendEvent:e];
 }
@@ -519,7 +523,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateBackground;
       if ([s.delegate respondsToSelector:@selector(sceneDidEnterBackground:)]) [s.delegate sceneDidEnterBackground:s];
       Tell(UISceneDidEnterBackgroundNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
+    }
+    // An app without scenes of its own has one that UIKit made, and its delegate still hears everything.
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:self];
     return;
   }
@@ -527,7 +533,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [s.delegate sceneWillEnterForeground:s];
     Tell(UISceneWillEnterForegroundNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification object:self];
   self.applicationState = UIApplicationStateInactive;
   [self simSetActive:YES];
@@ -1099,7 +1106,8 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"frame" : @[ Rounded(f.origin.x), Rounded(f.origin.y), Rounded(f.size.width), Rounded(f.size.height) ],
     @"children" : kids,
   } mutableCopy];
-  if ([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) d[@"enabled"] = @NO;
+  if (([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) || (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
+  if (!gFull && [v.simTestDetails isEqualToString:@"{\"covered\":true}"]) d[@"covered"] = @YES;  // a SwiftUI element behind a sheet or an alert
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];

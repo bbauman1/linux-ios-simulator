@@ -348,6 +348,8 @@ struct DrawingStep {
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
 @_spi(Host) public struct SoftEdge: Hashable, Sendable {
     public var area: CGRect, towardsEnd: Bool, fade: CGFloat, blurs: [Double], strengths: [Double], glows: [Double], glowRadius: CGFloat
+    /// From left to right (or back) in place of down. The blur then grows evenly from none to the last one, and nothing fades or glows.
+    public var isSideways = false
 }
 
 /// What a node does with input.
@@ -440,6 +442,8 @@ struct DrawingStep {
     /// Elements with these roles become plain texts.
     var removedRoles: Set<String> = []
     public var isDisabled = false
+    /// Behind something that has to be closed first.
+    var isCovered = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
@@ -465,6 +469,8 @@ struct DrawingStep {
     /// x, y, width and height in window coordinates.
     public var frame: [Double]
     public var enabled: Bool?
+    /// True for elements behind something that has to be closed first. What is inside them doesn't repeat it. Trees for UI tests and for comparing with Apple's leave it out.
+    public var covered: Bool?
     public var children: [AccessibilityElement] = []
     public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
@@ -637,6 +643,7 @@ extension RenderNode {
                 if result[index].role == "stepper", !AccessibilityElement.isTested { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
             }
             if properties.isDisabled { result[index].enabled = false }
+            if properties.isCovered { result[index].covered = true }
             if AccessibilityElement.isTested, let more = properties.details {
                 var all = result[index].details ?? .init()
                 (all.type, all.placeholder, all.selected, all.focused) = (more.type ?? all.type, more.placeholder ?? all.placeholder, more.selected ?? all.selected, more.focused ?? all.focused)

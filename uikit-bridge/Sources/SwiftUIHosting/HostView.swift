@@ -402,7 +402,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _role = e.role
         isAccessibilityElement = e.children.isEmpty
         accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
-        _testDetails = e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
+        accessibilityTraits = e.enabled == false ? .notEnabled : []
+        _testDetails = e.covered == true ? "{\"covered\":true}" : e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
         _activation = e.activationPoint.map { CGPoint(x: $0.x - e.frame[0], y: $0.y - e.frame[1]) }
         let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
         if frame != new { frame = new }

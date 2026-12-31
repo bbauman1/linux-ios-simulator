@@ -545,7 +545,9 @@ import Foundation
             }
             return nil
         }
-        return search(accessibilityElements())
+        // What can be used now comes first.
+        let all = accessibilityElements()
+        return search(all.filter { $0.covered != true }) ?? search(all.filter { $0.covered == true })
     }
     /// Taps the middle of an element, as the test scripts do.
     @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {

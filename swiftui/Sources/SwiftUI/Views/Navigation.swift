@@ -972,6 +972,8 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
+    /// Sheets that leave what is behind them usable.
+    @State private var open: Set<Int> = []
     @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
@@ -979,15 +981,16 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
+        let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && presented.contains { $0.kind != .floating })
                 .environment(\.areControlsDimmed, presented.contains { $0.kind != .floating })
-                .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
+                .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
                     // Changes of the content have their own animations.
                     $0.resetsAnimation = true
-                    if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
+                    if isBehindMenu || isBlocked { $0.accessibility = AccessibilityProperties(isHidden: isBehindMenu, isCovered: true) }
                 }
                 .testCovered(!presented.isEmpty)
                 .effect {
@@ -1016,7 +1019,10 @@ struct PresentationRoot<Content: View>: View {
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
                 .environment(\.cardRadius, nil)
                 .testCovered(item.id != presented.last?.id)
+                .observePreference(OpenBehindKey.self) { if $0 != open.contains(item.id) { if $0 { open.insert(item.id) } else { open.remove(item.id) } } }
+                .modifyItems { [isBlocked = (isSharing || presented.firstIndex { $0.id == item.id }.map { $0 < blocker ?? 0 } == true) && !AccessibilityElement.isTested] in isBlocked ? EffectItem($0, id: $1, env: $2) { $0.accessibility = AccessibilityProperties(isCovered: true) } : $0 }
             }
+            if isWindow, let editing { ShareHost(shared: editing.shared) }
             if isWindow { KeyboardHost() }
         }
         .animation(motion, value: presented.map(\.id))
@@ -1027,7 +1033,7 @@ struct PresentationRoot<Content: View>: View {
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
-private struct PresentationView: View {
+struct PresentationView: View {
     let item: Presentation, setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme

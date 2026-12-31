@@ -22,6 +22,17 @@ test("a tap waits for the page transition it starts", async () => {
   assert.doesNotMatch(back, /back-button/);
 });
 
+test("frames takes pictures of what a tap starts, on one sheet", async () => {
+  const { image, text } = await perform(sim, "tap", { label: "Settings", frames: 5, interval: 40 });
+  assert.match(text!, /^5 pictures, 3 in a row, taken 0, .* ms after the finger lifted\n/);
+  assert.match(text!, /#back-button/);
+  const { width, height } = sim.state.device;
+  assert.deepEqual([image!.readUInt32BE(16), image!.readUInt32BE(20)], [3 * width + 16, 2 * height + 8]);
+  await go("tap", { identifier: "back-button" });
+  assert.equal((await perform(sim, "tap", { identifier: "title" })).image, undefined);
+  await assert.rejects(perform(sim, "tap", { identifier: "title", frames: 100 }), /frames/);
+});
+
 test("typing keeps accents, quotes and characters outside the basic plane", async () => {
   const value = 'Crème "brûlée" \\ 🍮';
   const text = await go("type_text", { value, identifier: "new-item-field", submit: true });

@@ -24,7 +24,14 @@
 
 static int bad = 0;
 static void check(BOOL ok, const char *what) { if (!ok) bad++; printf("%s %s\n", ok ? "ok  " : "FAIL", what); }
+// +load runs before main, when the Swift classes of the program are there already.
+static NSInteger early;
+@interface LegacyStore (Early) @end
+@implementation LegacyStore (Early)
++ (void)load { early = [[Counter alloc] initWithStart:5].value; }
+@end
 int runObjCSide(void) {
+  check(early == 5, "+load uses a Swift class");
   Counter *c = [[Counter alloc] initWithStart:3];
   Listener *l = [Listener new];
   c.delegate = l;

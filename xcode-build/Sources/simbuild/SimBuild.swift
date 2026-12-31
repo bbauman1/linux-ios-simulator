@@ -152,8 +152,12 @@ struct PlanningOptions: ParsableArguments {
             graph = try Workspace.load(project.path, options: options)
         }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
-        let plan: BuildPlan
-        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
+        var plan: BuildPlan
+        do {
+            let roots = try tests ? testTargets(graph) : roots(graph)
+            plan = try planner.plan(targets: roots)
+            if !tests, let app = roots.first { plan.launch = graph.launchSettings(scheme: scheme, target: app) }
+        } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -219,6 +223,8 @@ struct Plan: ParsableCommand {
     @OptionGroup var options: PlanningOptions
 
     func run() throws {
+        let lock = try FolderLock(options.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, _) = try options.makePlan()
         print("\(plan.tasks.count) steps written to \(folder)/plan.json and build.ninja")
         if plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
@@ -247,6 +253,9 @@ struct BuildingOptions: ParsableArguments {
 
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        // Two builds in one folder would replace each other's files.
+        let lock = try FolderLock(planning.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
@@ -310,7 +319,7 @@ struct Run: ParsableCommand {
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
-        try launcher.start(arguments: arguments)
+        try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
 
