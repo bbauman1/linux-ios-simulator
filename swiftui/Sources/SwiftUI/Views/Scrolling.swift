@@ -318,7 +318,8 @@ extension ScrollItem {
         return transaction.animation == nil ? new : nil
     }
     private func aligned(_ content: CGSize, in size: CGSize) -> CGPoint {
-        guard let anchor = env.scrollAnchors.alignment else { return .zero }
+        // Measured: along both axes, small content is in the middle on iOS 18.0, and at the start on 27.2.
+        guard let anchor = env.scrollAnchors.alignment ?? (axes == [.horizontal, .vertical] && !env.usesGlass ? .center : nil) else { return .zero }
         return CGPoint(x: axes.contains(.horizontal) ? max(0, size.width - content.width) * anchor.x : 0, y: axes.contains(.vertical) ? max(0, size.height - content.height) * anchor.y : 0)
     }
     private func report(_ position: CGPoint, _ content: CGSize, _ rect: CGRect, _ area: CGRect, _ viewport: ScrollViewport, _ host: ViewHost) {
@@ -459,7 +460,7 @@ struct ListSectionLabel<Content: View>: View {
             if isWide, !isHeader { content.font(.body).containerForeground(Color.primary) } else { content.font(.subheadline.weight(.semibold)).containerForeground(Color.secondary) }
         } else {
             if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).containerForeground(Color.primary) }
-            else { content.font(.footnote).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil) }
+            else { content.font(isHeader ? .footnote : .footnote.leading(.tight)).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil) }
         }
     }
 }
@@ -501,6 +502,13 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         }
         return result
     }
+    /// Between two sections there is the margin of the one above, whose place a footer takes, and that of the one below.
+    private func gap(above group: Group, in groups: [Group], top: CGFloat) -> CGFloat {
+        let hasHeader = !group.headers.isEmpty, margin: CGFloat = 17 + 2 / 3
+        guard let index = groups.firstIndex(where: { $0.id == group.id }), index > 0 else { return top > 0 && !hasHeader ? 15 : 0 }
+        if let spacing { return hasHeader ? max(spacing - 17, 0) : spacing }
+        return (hasHeader ? 0 : margin) + (groups[index - 1].footers.isEmpty ? margin : 0)
+    }
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         // In the first column of a split view on an iPad, rows have no card, and the chosen one is on a box. The second column's rows have lines too.
@@ -529,7 +537,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     } else if isPlain {
                         if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && (title?.startsAtHeader == true || isWide) ? 0 : 22) }
                     } else {
-                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
+                        Color.clear.frame(height: gap(above: group, in: groups, top: top))
                     }
                     if isSidebar {
                         ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
@@ -541,7 +549,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     .clipShape(RowsShape(radius: isInset && !hasCards && !reachesEdges ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .padding(sides)
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
-                    ForEach(group.footers) { $0.frame(maxWidth: isPlain && isWide && usesGlass ? .infinity : nil, alignment: .leading).padding(isPlain && isWide && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain && isWide ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: usesGlass ? 6 : 8, trailing: edge).reachingEdges(reachesEdges))
+                    ForEach(group.footers) { $0.frame(maxWidth: isPlain && isWide && usesGlass ? .infinity : nil, alignment: .leading).padding(isPlain && isWide && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain && isWide ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: usesGlass ? 8 : 6, leading: edge, bottom: usesGlass ? 6 : 12, trailing: edge).reachingEdges(reachesEdges))
                         .overlay(alignment: .bottom) { if isPlain, isWide, usesGlass { Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(maxWidth: .infinity).frame(height: 1).padding(.horizontal, isRegular ? 20 : 16) } }.padding(sides) }
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }

@@ -26,10 +26,11 @@ struct LabeledRow<Title: View, Control: View>: View {
 /// The label of a control. Further views in it, usually texts that explain the first, go below it.
 struct LabelLines<Label: View>: View {
     let label: Label
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         ChildrenReader(label) { views in
             if views.count > 1 {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: usesGlass ? 4 : 2 + 1 / 3) {
                     views[0]
                     ChildrenReader(label.font(.subheadline).foregroundStyle(.secondary)) { ForEach($0.dropFirst()) { $0 } }
                 }

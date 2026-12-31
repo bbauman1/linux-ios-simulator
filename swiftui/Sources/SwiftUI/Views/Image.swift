@@ -177,7 +177,7 @@ public struct Label<Title: View, Icon: View>: View {
             HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
-                } else if isInList { icon.imageScale(column == .sidebar ? .large : .medium).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28).frame(height: column == .sidebar ? 20 : nil) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
+                } else if isInList { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28, height: 20) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
                 title
             }
         }
