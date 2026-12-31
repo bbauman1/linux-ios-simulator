@@ -68,7 +68,7 @@ struct Show: AppIntent {
 
         // Intents
         same(try await Nearby().values(for: 2).map(\.id), ["0", "1"], "values")
-        same(((try await Show().perform()) as? IntentResultContainer<Never>)?.snippetIntent.flatMap { ($0 as? Card)?.key }, "one", "a card")
+        same(((try await Show().perform()) as? IntentResultContainer<Never, Never, Card, IntentDialog>)?.snippetIntent.flatMap { ($0 as? Card)?.key }, "one", "a card")
         let activity = NSUserActivity(activityType: "stop"); check(activity.appEntityIdentifier == nil, "none yet")
         activity.appEntityIdentifier = EntityIdentifier(for: Stop.self, identifier: "7"); same(activity.appEntityIdentifier?.identifier, "7", "the entity"); activity.appEntityIdentifier = nil; check(activity.appEntityIdentifier == nil, "gone")
 
