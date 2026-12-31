@@ -20,6 +20,10 @@ static uint32_t At(id<MTLTexture> t, NSUInteger x, NSUInteger y) { uint8_t p[4];
 }
 @end
 
+@interface NSObject (LiveContents)
+- (uint64_t)simChanges;
+- (CGImageRef)simCopyImageIn:(CGRect)unit;
+@end
 int main(void) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -96,6 +100,19 @@ int main(void) {
     NSData *seen = CGDataProviderCopyNSData(CGImageGetDataProvider(shown));
     const uint8_t *q = seen.bytes;
     CHECK(CGImageGetWidth(shown) == 12 && q[0] == 255 && q[2] == 0 && q[3] == 255);
+    // A surface that Metal draws into, as a layer's contents
+    IOSurfaceRef surface = IOSurfaceCreate((__bridge CFDictionaryRef)@{(__bridge NSString *)kIOSurfaceWidth : @8, (__bridge NSString *)kIOSurfaceHeight : @4, (__bridge NSString *)kIOSurfaceBytesPerElement : @4, (__bridge NSString *)kIOSurfacePixelFormat : @((uint32_t)'BGRA')});
+    MTLTextureDescriptor *onSurface = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:8 height:4 mipmapped:NO];
+    onSurface.usage = MTLTextureUsageRenderTarget;
+    pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = [device newTextureWithDescriptor:onSurface iosurface:surface plane:0]; pass.colorAttachments[0].loadAction = MTLLoadActionClear; pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 1, 1);
+    id live = (__bridge id)surface;
+    uint64_t before = [live simChanges];
+    c = [queue commandBuffer]; [[c renderCommandEncoderWithDescriptor:pass] endEncoding]; [c commit]; [c waitUntilCompleted];
+    CGImageRef part = [live simCopyImageIn:CGRectMake(0.5, 0, 0.5, 1)];
+    NSData *partly = CGDataProviderCopyNSData(CGImageGetDataProvider(part));
+    CHECK([live simChanges] != before && CGImageGetWidth(part) == 4 && CGImageGetHeight(part) == 4 && ((const uint8_t *)partly.bytes)[0] == 0 && ((const uint8_t *)partly.bytes)[2] == 255);
+    CGImageRelease(part); CFRelease(surface);
     // MetalKit
     MTKTextureLoader *loader = [[MTKTextureLoader alloc] initWithDevice:device];
     id<MTLTexture> loaded = [loader newTextureWithCGImage:shown options:@{MTKTextureLoaderOptionSRGB : @NO} error:NULL];
