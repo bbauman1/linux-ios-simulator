@@ -93,6 +93,14 @@
    "title": "Web addresses in placeholders stay plain text",
    "body": "Web addresses in a localized text become links by themselves. In the placeholder of a text field or search field they were drawn as links too, in the tint color. On iOS they stay gray like the rest of the placeholder, and now they do here.\n\nTested: the link and text field tests, with a new check for placeholders.",
    "since": 1798694871.289338
+  },
+  {
+   "pr": 1000204,
+   "branch": "viewer/bold-text",
+   "sha": "cd55a8c6e4c4ea734d2016eb0713dddd66709107",
+   "title": "Tell apps about the Bold Text setting",
+   "body": "`tapsim set_accessibility bold_text=true` turns on Settings > Accessibility > Bold Text while an app runs, and `SIM_ACCESSIBILITY=bold_text` does it at launch. Apps with fonts of their own read this and choose a heavier one.\n\nThey find it in SwiftUI's `legibilityWeight`, in the trait of the same name, in `UIAccessibility.isBoldTextEnabled` and in its notification. An app can also set `legibilityWeight` for a part of its views, which did nothing before.\n\nThe system font stays as it is, because its heavier weights haven't been measured on iOS yet.\n\nTested in a running SwiftUI app: switching on and off, after a restart, and with a view that sets its own value.",
+   "since": 1798695702.2745523
   }
  ],
  "refused": {
@@ -110,8 +118,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798695702.0693839,
-  "beat": 1798695702.0693839
+  "since": 1798695704.1149125,
+  "beat": 1798695704.1149127
  },
  "limit": 8,
  "runs": [
@@ -407,7 +415,7 @@
   1000168,
   1000181
  ],
- "last": 1000203,
+ "last": 1000204,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
