@@ -16,11 +16,33 @@ import Foundation
     /// How far a node is away: 0 in place, 1 gone.
     private struct Presence {
         var target = 0.0, parts: [TransitionPart] = [], motions: [Motion] = []
+        /// How far a menu was from its way when another change interrupted it.
+        var fall = 0.0
         func value(_ time: Double) -> Double { motions.reduce(target) { $0 + $1.delta[0] * $1.remaining(time) } }
         mutating func move(to new: Double, from old: Double, _ animation: Animation, _ time: Double) {
+            fall = drop(time)
             target = new
             motions = [Motion(delta: [old - new], animation: animation, start: time)]
         }
+        /// How many points a menu on glass hangs away from the straight way between its button and its place.
+        func drop(_ time: Double) -> Double {
+            guard let motion = motions.first else { return 0 }
+            let now = time - motion.start, end = min(max((motion.animation.duration - now) / 0.15, 0), 1), rest = fall * (1 + 30 * now) * exp(-30 * now)
+            for case .drop(_, let height, _, let isLeaving) in parts { return (rest + Animator.drop(height: height, isLeaving: isLeaving, after: now)) * end }
+            return 0
+        }
+    }
+    /// How many points a menu on glass hangs away from the straight way between its button and its place. Measured on iOS 27.2
+    /// from the recordings of test-apps/09-menus-swiftui: a second spring takes it back a little later than the first one moves it.
+    private nonisolated static func drop(height: CGFloat, isLeaving: Bool, after time: Double) -> Double {
+        func spring(_ speed: Double, _ damping: Double, _ t: Double) -> Double {
+            guard t > 0 else { return 0 }
+            guard damping < 1 else { return 1 - (1 + speed * t) * exp(-speed * t) }
+            let turn = speed * (1 - damping * damping).squareRoot()
+            return 1 - exp(-damping * speed * t) * (cos(turn * t) + damping * speed / turn * sin(turn * t))
+        }
+        if isLeaving { return 2 * min(height, 400) * (spring(32.5, 1, time) - spring(28.2, 1, time - 0.002)) }
+        return min(17 + 0.226 * height, 100) * (spring(16.7, 0.76, time) - spring(16.1, 0.69, time - 0.165))
     }
     /// The effects on a symbol, and the one that it replaces.
     private struct SymbolState {
@@ -421,6 +443,34 @@ import Foundation
         }
     }
 
+    /// A menu as a drop of glass on its way out of `button`, or back into it.
+    private static func drop(_ node: inout RenderNode, from button: CGRect, isUp: Bool, isLeaving: Bool, fall: Double, _ away: Double) {
+        guard let first = node.children.first, case .glass(var glass) = first.content, !glass.shapes.isEmpty else {
+            for i in node.children.indices { drop(&node.children[i], from: button.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY), isUp: isUp, isLeaving: isLeaving, fall: fall, away) }
+            return
+        }
+        let full = glass.shapes[0].rect, start: CGFloat = 10
+        let width = max(full.width + (start - full.width) * away, start)
+        // Wide menus begin round, so their height is ahead.
+        let left = 1 - width / full.width, shape = max(full.width / full.height, 1)
+        let height = max(full.height * (left > 0 ? 1 - pow(left, shape) : 1 - left / shape), start)
+        let middle = CGPoint(x: full.midX + (button.midX - full.midX) * away, y: full.midY + (button.midY - full.midY) * away + (isUp ? -fall : fall))
+        let rect = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+        let radius = min(max(glass.shapes[0].cornerRadius + fall * (isLeaving ? 0.7 : 3.9), 20), min(width, height) / 2)
+        (glass.shapes[0].rect, glass.shapes[0].cornerRadius) = (rect, radius)
+        node.children[0].content = .glass(glass)
+        // At the end of its way back only the button is left.
+        if isLeaving { node.opacity *= min(max(min((0.97 - away) / 0.2, 1.25 - away), 0), 1) }
+        for i in node.children.indices.dropFirst() {
+            node.children[i].frame.origin.x += rect.midX - full.midX
+            node.children[i].frame.origin.y += rect.midY - full.midY
+            node.children[i].clip = RoundedRectangle(cornerRadius: radius).path(in: rect.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY))
+            node.children[i].opacity *= min(max(isLeaving ? 1 - pow(max(2 * away, 0), 1.3) : 1.3 - 1.2 * away, 0), 1)
+            // It is sharp when the drop has become a panel.
+            node.children[i].blurRadius += min(max(isLeaving ? 7 * away : 3 * away + fall / 20, 0), 5)
+        }
+    }
+
     // MARK: Drawing
 
     private func present(_ node: RenderNode, _ time: Double, applyingPresence: Bool = true) -> RenderNode {
@@ -509,6 +559,7 @@ import Foundation
                     for i in node.children.indices.dropFirst() { Self.carry(&node.children[i], by: offset, min(max(2 * away, -0.1), 1)) }
                 }
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
+            case .drop(let button, _, let isUp, let isLeaving): Self.drop(&node, from: button, isUp: isUp, isLeaving: isLeaving, fall: presence.drop(time), away)
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))

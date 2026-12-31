@@ -116,7 +116,7 @@ private struct BarPieceView: View {
             .padding(.horizontal, piece.ownGlass == nil ? SharedBarGlass.padding(piece.children, size: size) : 0)
             .frame(minWidth: size, minHeight: size).fixedSize()
             .glassEffect(piece.ownGlass ?? .bar, in: piece.ownGlass == nil ? AnyShape(Capsule()) : AnyShape(ButtonBorderShape.capsule))
-            .opacity(piece.children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+            .hiddenUnderMenu(piece.children.allSatisfy(\.traits.isUnderMenu))
         }
     }
 }

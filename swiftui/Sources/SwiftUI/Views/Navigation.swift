@@ -853,7 +853,7 @@ struct SharedBarGlass: View {
         HStack(spacing: 30) { ForEach(children, id: \.id) { $0 } }
             .padding(.horizontal, Self.padding(children, size: size)).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
-            .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+            .hiddenUnderMenu(children.allSatisfy(\.traits.isUnderMenu))
     }
 }
 private struct BarButtonLook: ViewModifier {
@@ -1094,7 +1094,7 @@ struct PresentationRoot<Content: View>: View {
             let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
             if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
-            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? (usesGlass ? .glassMenuClose : .menuClose) : .present }
             presented = new
         }
         .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }

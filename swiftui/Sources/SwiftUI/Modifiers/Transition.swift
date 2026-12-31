@@ -25,6 +25,9 @@ import Foundation
     /// Panels of glass grow out of this rectangle, in the view's own coordinates. Their contents keep their size, and stay
     /// in the middle or at the top left corner.
     case grow(from: CGRect, isCentred: Bool)
+    /// A menu comes out of its button, whose rectangle this is, as a round drop of glass that falls a little too far, or
+    /// goes back into it. Its content keeps its size, in the middle.
+    case drop(from: CGRect, height: CGFloat, isUp: Bool, isLeaving: Bool)
     /// The whole window, `full`, grows out of a rectangle. Both are in the view's own coordinates.
     case zoom(from: CGRect, full: CGRect, cornerRadius: CGFloat)
     /// Darkens the view with this much black.
@@ -109,6 +112,6 @@ extension Animation {
     // Estimates by eye of how long iOS takes. There is no reference recording yet.
     static let push = Animation.spring(response: 0.4, dampingFraction: 1), present = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
-    static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
+    static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 278, damping: 25.3, initialVelocity: 0), glassMenuClose = Animation.spring(response: 0.416, dampingFraction: 1)
     static let menuOpen = Animation.spring(response: 0.32, dampingFraction: 0.8), menuClose = Animation.spring(response: 0.25, dampingFraction: 1)
 }
