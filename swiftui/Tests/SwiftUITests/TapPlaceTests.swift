@@ -51,6 +51,9 @@ import Testing
         #expect(links("Such as https://mcp.example.com/mcp. Or (www.example.com/a_(b)), not xhttps://a.example or https://") == ["https://mcp.example.com/mcp", "http://www.example.com/a_(b)"])
         #expect(Text("At https://a.example.").resolve(in: EnvironmentValues()).string == "At https://a.example.")
         #expect(links("\("https://a.example")").isEmpty && Text(verbatim: "https://a.example").resolve(in: EnvironmentValues()).links.isEmpty)
+        var placeholder = EnvironmentValues()
+        placeholder.isPlaceholder = true
+        #expect(Text("https://a.example/").resolve(in: placeholder).links.isEmpty)
     }
     // Markdown is read by the frameworks beside this package.
     #if canImport(FoundationAdditions)
