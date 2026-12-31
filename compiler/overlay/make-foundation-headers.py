@@ -384,7 +384,7 @@ FIXES = {
                        (r"^@protocol NSURLSessionDelegate <NSObject>\n@optional", r'''typedef NS_ENUM(NSInteger, NSURLSessionDelayedRequestDisposition) {
   NSURLSessionDelayedRequestContinueLoading = 0, NSURLSessionDelayedRequestUseNewRequest = 1, NSURLSessionDelayedRequestCancel = 2
 };
-\g<0>
+__attribute__((swift_attr("@Sendable"))) \g<0>
 - (void) URLSessionDidFinishEventsForBackgroundURLSession: (NSURLSession *)session;'''),
                        (r"^@protocol NSURLSessionTaskDelegate <NSURLSessionDelegate>\n@optional", r'''\g<0>
 - (void) URLSession: (NSURLSession *)session taskIsWaitingForConnectivity: (NSURLSessionTask *)task;
