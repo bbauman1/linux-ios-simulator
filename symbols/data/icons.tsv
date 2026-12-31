@@ -902,23 +902,42 @@ ferry.fill	match	boat	Phosphor Icons 2.1.1 (MIT)
 figure.2.and.child.holdinghands	match	family_3	this project
 figure.and.child.holdinghands	match	family_2	this project
 figure.arms.open	match	person-arms-spread	Phosphor Icons 2.1.1 (MIT)
+figure.basketball	match	sport_basketball	this project
 figure.bowling	match	figure_bowling	this project
 figure.boxing	match	figure_boxing	this project
+figure.climbing	match	sport_climbing	this project
 figure.cooldown	match	figure_cooldown	this project
+figure.core.training	match	sport_core	this project
+figure.cross.training	match	sport_cross	this project
+figure.dance	match	sport_dance	this project
+figure.elliptical	match	sport_elliptical	this project
+figure.fall	match	sport_fall	this project
+figure.flexibility	match	sport_flexibility	this project
 figure.golf	match	figure_golf	this project
+figure.handball	match	sport_throw	this project
+figure.highintensity.intervaltraining	match	sport_intervals	this project
 figure.hiking	match	person-simple-hike	Phosphor Icons 2.1.1 (MIT)
+figure.hockey	match	sport_hockey	this project
+figure.indoor.cycle	match	sport_stationary	this project
 figure.jumprope	match	jump_rope	this project
 figure.mind.and.body	match	figure_lotus	this project
 figure.outdoor.cycle	match	person-simple-bike	Phosphor Icons 2.1.1 (MIT)
+figure.pilates	match	sport_pilates	this project
 figure.pool.swim	match	person-simple-swim	Phosphor Icons 2.1.1 (MIT)
 figure.roll	match	wheelchair-motion	Phosphor Icons 2.1.1 (MIT)
+figure.rower	match	sport_rower	this project
 figure.run	match	person-simple-run	Phosphor Icons 2.1.1 (MIT)
+figure.run.motion	match	person-simple-run, motion_lines	Phosphor Icons 2.1.1 (MIT); this project
+figure.skating	match	sport_skating	this project
 figure.skiing.downhill	match	person-simple-ski	Phosphor Icons 2.1.1 (MIT)
 figure.snowboarding	match	person-simple-snowboard	Phosphor Icons 2.1.1 (MIT)
 figure.soccer	match	figure_kick, kicked_ball	this project
 figure.stairs	match	figure_stairs	this project
 figure.stand	match	person	Phosphor Icons 2.1.1 (MIT)
+figure.step.training	match	sport_step	this project
+figure.strengthtraining.functional	match	sport_functional	this project
 figure.strengthtraining.traditional	match	figure_barbell	this project
+figure.tennis	match	sport_tennis	this project
 figure.walk	match	person-simple-walk	Phosphor Icons 2.1.1 (MIT)
 figure.walk.departure	match	person-simple-walk, arrow-right	Phosphor Icons 2.1.1 (MIT)
 figure.walk.motion	match	person-simple-walk, motion_lines	Phosphor Icons 2.1.1 (MIT); this project
