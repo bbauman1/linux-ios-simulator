@@ -683,6 +683,7 @@ extern BOOL SIMAppStatusBarHidden(void), SIMOwnStatusBarHidden(void);
 extern void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden);
 /// The app's icon, from its asset catalog.
 extern UIImage *SIMAppIcon(void);
+BOOL SIMHardwareKeyboard(void);  // connected, so none is on the screen
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;

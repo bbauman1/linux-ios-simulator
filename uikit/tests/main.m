@@ -5654,6 +5654,33 @@ static void TestMarginsWithSafeArea(void) {
   w.hidden = YES;
   [before makeKeyWindow];
 }
+// In an app that goes from right to left, an empty field that was typed in with the on-screen keyboard keeps its side.
+@interface UITextField (Side)
+- (NSTextAlignment)simAlign;
+@end
+BOOL SIMHardwareKeyboard(void);
+static void TestEmptyFieldKeepsSide(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 30)];
+  f.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+  [w.rootViewController.view addSubview:f];
+  const BOOL had = SIMHardwareKeyboard();
+  for (int hard = 1; hard >= 0; hard--) {
+    SIMHostSetHardwareKeyboard(hard);
+    CHECK(f.simAlign == NSTextAlignmentRight);
+    [f becomeFirstResponder];
+    CHECK(f.simAlign == NSTextAlignmentNatural);
+    [f resignFirstResponder];
+    CHECK(f.simAlign == (hard ? NSTextAlignmentRight : NSTextAlignmentNatural));
+  }
+  SIMHostSetHardwareKeyboard(had);
+  SIMHostAdvance(1);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 // Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
 static void TestPresentationMotion(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11304,7 +11331,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
