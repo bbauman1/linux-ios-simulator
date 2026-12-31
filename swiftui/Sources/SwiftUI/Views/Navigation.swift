@@ -1417,7 +1417,7 @@ private struct MoreTabs: View {
                 ForEach(shown, id: \.self) { offset in
                     Button { select(offset) } label: {
                         HStack {
-                            Label { TopTabLabel(content: labels[offset].label, part: .title) } icon: { TopTabLabel(content: labels[offset].label, part: .icon) }.foregroundStyle(Color.primary)
+                            Label { TopTabLabel(content: labels[offset].label, part: .title) } icon: { TopTabLabel(content: labels[offset].label, part: .icon).foregroundStyle(TintShapeStyle()) }.foregroundStyle(Color.primary)
                             Spacer()
                             labels[offset].badge?.foregroundStyle(Color.secondary)
                             Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true)
@@ -1434,7 +1434,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var index = 0
     @State private var labels: [TabItemKey.Item] = []
     @State private var more = MoreTab()
-    @State private var shownPage = StateLocation(0)
+    /// Whether a page from that list shows. The body reads this and never the labels: it builds the pages, and they give the labels.
+    @State private var isPushed = StateLocation(false)
     private var showsMore: Bool { more.showsList.get() }
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
@@ -1490,16 +1491,14 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         let last = TabItemKey.Item(label: AnyView(Label("More", systemImage: "ellipsis")), isMore: true), bar = overflow.bar
         return (bar.map { labels[$0] } + [last], bar.firstIndex(of: current) ?? bar.count, { if $0 < bar.count { select(bar[$0]) } else { more.setList(true) } })
     }
-    /// A page from the list has a button that leads back to it.
-    private func isBehindMore(_ page: Int) -> Bool { !showsMore && overflow?.more.contains(page) == true }
     @ViewBuilder private var tabs: some View {
-        let selected = selection?.wrappedValue, isPushed = overflow != nil && isBehindMore(shownPage.get()), _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
+        let selected = selection?.wrappedValue, isPushed = isPushed.get(), _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
             ChildrenReader(ShownScreens(content: tabPages.environment(\.moreTab, isPushed ? more : nil)) { [edge] in edge.current }) { children in
                 let chosen = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 // No page shows while the list of the others does.
                 let current = overflow != nil && showsMore ? -1 : chosen, _ = edge.current = current
-                if overflow != nil { let _ = shownPage.set(chosen, transaction: .current) }
+                let _ = self.isPushed.set(!showsMore && overflow?.more.contains(chosen) == true, transaction: .current)
                 let _ = children.enumerated().forEach { $1.traits.visibility?.show($0 == current) }
                 let select: @MainActor (Int) -> Void = { offset in
                     more.setList(false)
@@ -1512,7 +1511,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) };
                     if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) }
                 }
-                .avoidsKeyboard().onChange(of: chosen) { more.setList(false) }
+                .avoidsKeyboard()
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
                 if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
@@ -1537,6 +1536,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
         .observePreference(TabBarLookKey.self) { look = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }
+        .onChange(of: selected) { more.setList(false) }
     }
 }
 extension TabView where SelectionValue == Int { public init(@ViewBuilder content: () -> Content) { (selection, self.content) = (nil, content()) } }

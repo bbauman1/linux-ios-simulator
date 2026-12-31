@@ -228,7 +228,10 @@ struct ManyTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            ForEach(names, id: \.self) { name in Tab(name, systemImage: "star", value: name) { TabPage(title: name) } }
+            ForEach(names, id: \.self) { name in
+                // One without a navigation stack, for the list of tabs that an iPhone has.
+                Tab(name, systemImage: "star", value: name) { if name == "Downloads" { Text("No downloads").navigationTitle("Downloads") } else { TabPage(title: name) } }
+            }
             Tab(value: "Search", role: .search) { TabPage(title: "Search") }
         }
     }

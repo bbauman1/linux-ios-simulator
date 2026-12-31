@@ -248,7 +248,8 @@ final class SplitPage: UISplitViewController {
         UITab(title: name, image: UIImage(systemName: "star"), identifier: name) { _ in
             let page = TablePage(style: .plain)
             page.title = name
-            return UINavigationController(rootViewController: page)
+            // One without a navigation controller, for the list of tabs that an iPhone has.
+            return name == "Downloads" ? page : UINavigationController(rootViewController: page)
         }
     } + [UISearchTab { _ in UINavigationController(rootViewController: TablePage(style: .plain)) }]
     return tabs
