@@ -664,9 +664,12 @@ private struct ListRow: View {
     @Environment(\.layoutDirection) private var direction
     private var aside: RowSwiping { RowSwiping(swipe: $swipe, traits: row.traits, direction: direction) }
     private var choose: (@MainActor () -> Void)? {
-        guard let selection, let tag = row.traits.tag, !row.traits.list.isNotSelectable, !selection.isMultiple || isEditing else { return nil }
+        guard let selection, let tag = row.traits.tag, !row.traits.list.isNotSelectable else { return nil }
+        if !isEditing, let open = menu?.open { return { if !open(tag), !selection.isMultiple { selection.toggle(tag) } } }
+        guard !selection.isMultiple || isEditing else { return nil }
         return { selection.toggle(tag) }
     }
+    @Environment(\.selectionMenu) private var menu
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
     @Environment(\.usesGlass) private var usesGlass
     @ViewBuilder private func content(picks: Bool, deletes: Bool, isChosen: Bool) -> some View {
@@ -677,7 +680,7 @@ private struct ListRow: View {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
-            row.frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
+            SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen).frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
