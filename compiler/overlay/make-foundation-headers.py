@@ -76,7 +76,7 @@ namePrefix nameSuffix nickname phoneticRepresentation estimatedTimeRemaining can
 currentProgress standardInput standardOutput standardError launchPath arguments environment
 '''.split())
 # Whole declarations documented as returning an optional.
-NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', r'member:', r'keyEnumerator_',
+NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueFor(Undefined)?Key(Path)?:', r'member:', r'keyEnumerator_',
   r'(string|array|dictionary|data|URL)ForKey:', r'objectForInfoDictionaryKey:', r'(path|URL)ForResource:',
   r'dataUsingEncoding:', r'initWithData:.*encoding:', r'init(With)?ContentsOf(File|URL):',
   r'(string|data|array|dictionary)WithContentsOf(File|URL):', r'initWithString:.*URL', r'URLWithString:',

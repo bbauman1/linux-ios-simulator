@@ -7,8 +7,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   /// Nodes keep any value under any name. The names of their own properties don't change the properties.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
   /*override*/ open func value(forKey key: String) -> Any? { kept[key] }
-  open func setValue(_ value: Any?, forUndefinedKey key: String) { kept[key] = value }
-  open func value(forUndefinedKey key: String) -> Any? { kept[key] }
+  /*override*/ open func setValue(_ value: Any?, forUndefinedKey key: String) { kept[key] = value }
+  /*override*/ open func value(forUndefinedKey key: String) -> Any? { kept[key] }
   open var geometry: SCNGeometry? { didSet { Changes.note() } }
   open var morpher: SCNMorpher? { didSet { morpher?.owner = self; Changes.note() } }
   open var skinner: SCNSkinner? { didSet { if geometry == nil { geometry = skinner?.baseGeometry }; Changes.note() } }

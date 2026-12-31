@@ -221,7 +221,8 @@ open class HKQuantitySeriesSampleBuilder: NSObject, @unchecked Sendable {
     try Database.shared.save(made); done = true; return made
   }
   open func finishSeries(metadata: [String: Any]? = nil, endDate: Date? = nil, completion: @escaping ([HKQuantitySample]?, (any Error)?) -> Void) {
-    let box = Box((metadata, completion)); Task { do { box.value.1(try await self.finishSeries(metadata: box.value.0, endDate: endDate), nil) } catch { box.value.1(nil, error) } }
+    let kept = Box(metadata), told = Box(completion)
+    Task { do { let made = try await self.finishSeries(metadata: kept.value, endDate: endDate); told.value(made, nil) } catch { told.value(nil, error) } }
   }
 }
 
