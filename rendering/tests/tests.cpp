@@ -3276,6 +3276,20 @@ static void soft_edges() {
         std::printf("the same over an uneven page: off by %d, with the page kept %d\n", mirrored, kept);
         CHECK(kept <= 6); CHECK(kept < mirrored);
     }
+    // A bar that is pushed out of the picture on one side: the page goes on there, so it has no dark strip.
+    for (const double x : {-70., 0., 70.}) for (const double y : {-20., 0., 210.}) for (const bool frame : {false, true}) {
+        const Pixels aside = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.8, .8, .8, 1}); sr_context_fill_rect(c, {{0, 0}, {200, 300}});
+            SrPath *bar = sr_path_create();
+            sr_path_add_rect(bar, {{x, y}, {200, 100}});
+            const SrMaterial edge = sr_material_system(SR_MATERIAL_SCROLL_EDGE, false);
+            sr_context_fill_material(c, bar, false, &edge, 1);
+            sr_release(bar);
+        });
+        const int left = std::max(0, (int)x * 2), right = std::min(399, 399 + (int)x * 2), top = std::max(0, (int)y * 2), bottom = std::min(599, 199 + (int)y * 2);
+        const uint8_t *inside = aside.at((left + right) / 2, (top + bottom) / 2);
+        for (int px : {left, right}) for (int py : {top, bottom}) CHECK(is(aside.at(px, py), inside[0], inside[1], inside[2], 255, 1));
+    }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
         const double none_of_it[] = {0};
