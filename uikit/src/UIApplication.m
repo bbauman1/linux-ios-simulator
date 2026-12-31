@@ -348,7 +348,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<UIWindow *> *_visible;
-  __weak UIWindow *_key;
+  __weak UIWindow *_key, *_keyBefore;
   id _delegateOwner;
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
@@ -419,7 +419,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    if (_key == w) [self simMakeKey:nil];
+    // The one before is the key window again, for example once an alert with a text field has closed.
+    UIWindow *before = _keyBefore;
+    if (_key == w) [self simMakeKey:before && [_visible indexOfObjectIdenticalTo:before] != NSNotFound ? before : nil];
   }
 }
 - (void)simMakeKey:(UIWindow *)w {
@@ -430,7 +432,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (!w || w == self.simSetAside) self.simSetAside = nil;
   else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
-  _key = w;
+  _key = w; _keyBefore = old;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
   if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
