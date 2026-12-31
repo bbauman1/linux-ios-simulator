@@ -504,7 +504,8 @@ import Foundation
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
                 node.children.append(dim)
-            case .blend(let blend): Self.blend(&node, from: blend.identity, to: blend.active, away)
+            case .blend(let blend):
+                if let now = blend.onTheWay?.node(at: away) { Self.follow(&node, from: blend.identity, to: now) } else { Self.blend(&node, from: blend.identity, to: blend.active, away) }
             case .custom: break
             }
         }
@@ -524,6 +525,26 @@ extension Animator {
         }
         guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }
         for i in node.children.indices { blend(&node.children[i], from: identity.children[i], to: active.children[i], part) }
+        guard var mask = node.mask, let from = identity.mask, let to = active.mask, mask.count == from.count, mask.count == to.count else { return }
+        for i in mask.indices { blend(&mask[i], from: from[i], to: to[i], part) }
+        node.mask = mask
+    }
+    /// Adds what makes `now` different from `identity`. Where they are built in different ways, that of `now` takes the place.
+    static func follow(_ node: inout RenderNode, from identity: RenderNode, to now: RenderNode) {
+        func bare(_ node: RenderNode) -> RenderNode { var node = node; (node.children, node.mask) = ([], nil); return node }
+        let (children, mask) = (node.children, node.mask)
+        if NodeNumbers.read(identity).1 == NodeNumbers.read(now).1 {
+            node = bare(node)
+            blend(&node, from: bare(identity), to: bare(now), 1)
+        } else { node = now }
+        func followAll(_ nodes: [RenderNode], _ from: [RenderNode], _ to: [RenderNode]) -> [RenderNode] {
+            guard nodes.count == from.count, nodes.count == to.count else { return from.isEmpty && to.isEmpty ? nodes : to }
+            var nodes = nodes
+            for i in nodes.indices { follow(&nodes[i], from: from[i], to: to[i]) }
+            return nodes
+        }
+        node.children = followAll(children, identity.children, now.children)
+        node.mask = now.mask.map { followAll(mask ?? [], identity.mask ?? [], $0) }
     }
 }
 

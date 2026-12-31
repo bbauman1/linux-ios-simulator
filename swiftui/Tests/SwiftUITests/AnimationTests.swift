@@ -370,6 +370,53 @@ import Testing
         if case .colors(let c)? = wave?[2] { #expect(abs(c[0].red * 255 - 127) < 1, "colors mix in linear light") } else { Issue.record("no color") }
         #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
     }
+    /// As packages such as Pow write them: the body of an animatable modifier runs for each frame, and masks move too.
+    @Test func transitionsOfAnimatableModifiers() {
+        struct Steps: ViewModifier, Animatable {
+            var animatableData: Double
+            func body(content: Content) -> some View {
+                content.opacity(animatableData * animatableData).mask { Color.black.frame(width: 100 * animatableData, height: 20) }
+                    .overlay { if animatableData > 0.4, animatableData < 0.6 { Color.green.frame(width: 7, height: 7) } }
+            }
+        }
+        struct Reveal: ViewModifier {
+            let part: Double
+            func body(content: Content) -> some View { content.mask { Color.black.frame(width: 100 * part, height: 20) } }
+        }
+        struct Example: View {
+            let model: Model, transition: AnyTransition
+            var body: some View { ZStack { if model.isOn { Color.red.frame(width: 100, height: 20).transition(transition) } } }
+        }
+        func look(_ transition: AnyTransition, _ part: Double, isLeaving: Bool) -> (opacity: Double, mask: CGFloat, hasMark: Bool) {
+            let model = Model(); model.isOn = isLeaving
+            let player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, transition: transition)))
+            withAnimation(.linear(duration: 1)) { model.isOn.toggle() }
+            player.commit(at: 0)
+            var result = (opacity: 0.0, mask: CGFloat(-1), hasMark: false)
+            func walk(_ node: RenderNode, _ opacity: Double) {
+                let opacity = opacity * node.opacity
+                if case .shape(let path, .color(let c), _) = node.content {
+                    if c.red > 0.9, node.frame.width == 100 { result.opacity = opacity }
+                    if path.boundingRect.width == 7 { result.hasMark = true }
+                }
+                func width(_ node: RenderNode) -> CGFloat? {
+                    if case .shape(let path, _, _) = node.content { return path.boundingRect.width }
+                    return node.children.lazy.compactMap(width).first
+                }
+                if let mask = node.mask, let w = mask.lazy.compactMap(width).first { result.mask = w }
+                node.children.forEach { walk($0, opacity) }
+            }
+            walk(player.animator.frame(at: part), 1)
+            return result
+        }
+        for isLeaving in [false, true] {
+            let half = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.5, isLeaving: isLeaving)
+            #expect(abs(half.opacity - 0.25) < 1e-3 && abs(half.mask - 50) < 1e-3 && half.hasMark, "\(half)")
+            let early = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.3, isLeaving: isLeaving)
+            #expect(abs(early.mask - (isLeaving ? 70 : 30)) < 1e-3 && !early.hasMark, "\(early)")
+            #expect(abs(look(.modifier(active: Reveal(part: 0), identity: Reveal(part: 1)), 0.25, isLeaving: isLeaving).mask - (isLeaving ? 75 : 25)) < 1e-3, "other modifiers move by their ends")
+        }
+    }
     /// The numbers were read on iOS 18.0, a third of the way.
     @Test func colorsMixInOklab() {
         let pairs: [(Color, Color, [Int])] = [
