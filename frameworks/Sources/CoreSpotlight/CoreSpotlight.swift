@@ -195,7 +195,7 @@ open class CSSearchQuery: NSObject, @unchecked Sendable {
 
 extension NSUserActivity {
   nonisolated(unsafe) private static let attributesKey = UnsafeRawPointer(UnsafeMutablePointer<UInt8>.allocate(capacity: 1))
-  public var contentAttributeSet: CSSearchableItemAttributeSet? {
+  /*@objc*/ public var contentAttributeSet: CSSearchableItemAttributeSet? {
     get { objc_getAssociatedObject(self, Self.attributesKey) as? CSSearchableItemAttributeSet }
     set { objc_setAssociatedObject(self, Self.attributesKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
   }

@@ -9,7 +9,6 @@ extension SubscriptionStoreControlStyleConfiguration.PickerOption {
   public var subscription: Product { _missing() }
 }
 extension Product {
-  public var subscriptionPeriodFormatStyle: Date.ComponentsFormatStyle { _missing() }
   public var supportsMultiSeatPurchase: Bool { false }
 }
 extension Product.SubscriptionInfo {

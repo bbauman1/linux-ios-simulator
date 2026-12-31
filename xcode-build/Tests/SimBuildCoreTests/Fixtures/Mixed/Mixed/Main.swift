@@ -7,7 +7,7 @@ import Foundation
 }
 struct Oops: Error, CustomNSError { var errorCode: Int; static var errorDomain = "Mixed" }
 
-@objc(Counter) class Counter: NSObject {
+@objc class Counter: NSObject {
   @objc private(set) var value: Int
   @objc weak var delegate: CounterDelegate?
   @objc var onChange: ((Int) -> Void)?

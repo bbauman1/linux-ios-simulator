@@ -50,10 +50,12 @@ LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouc
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.
-DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
+DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:", "UIActivityViewController": "initWithActivityItems:applicationActivities:"}
 CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
 NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
-ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER}
+ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
+        **dict.fromkeys(["UIBarAppearance", "UIBarButtonItemAppearance", "UITabBarItemAppearance"], "- (instancetype)copy;\n"),
+        "UIActivityViewController": (NIB + CODER).replace("NS_DESIGNATED_INITIALIZER", "NS_UNAVAILABLE")}  # so a subclass needs no init(coder:)
 also = set()
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint

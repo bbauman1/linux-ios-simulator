@@ -24,7 +24,7 @@ extension PDFDocument {
   public var allowsDocumentAssembly: Bool { get { _simKept(self, "allowsDocumentAssembly") ?? false } set { _simKeep(self, "allowsDocumentAssembly", newValue) } }
   public var allowsDocumentChanges: Bool { get { _simKept(self, "allowsDocumentChanges") ?? false } set { _simKeep(self, "allowsDocumentChanges", newValue) } }
   public var allowsFormFieldEntry: Bool { get { _simKept(self, "allowsFormFieldEntry") ?? false } set { _simKeep(self, "allowsFormFieldEntry", newValue) } }
-  public var pageClass: AnyClass { get { _simKept(self, "pageClass") ?? _missing() } set { _simKeep(self, "pageClass", newValue) } }
+  public var pageClass: AnyClass { PDFPage.self }
   public var accessPermissions: PDFAccessPermissions { get { _simKept(self, "accessPermissions") ?? .allowsCommenting } set { _simKeep(self, "accessPermissions", newValue) } }
 }
 extension PDFDocumentWriteOption {

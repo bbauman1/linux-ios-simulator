@@ -5,7 +5,7 @@ import FoundationAdditions
 
 extension LAContext {
   public var maxBiometryFailures: NSNumber? { get { _simKept(self, "maxBiometryFailures") ?? nil } set { _simKeep(self, "maxBiometryFailures", newValue) } }
-  public var domainState: LADomainState { get { _simKept(self, "domainState") ?? _missing() } set { _simKeep(self, "domainState", newValue) } }
+  public var domainState: LADomainState { get { _simKept(self, "domainState") ?? LADomainState() } set { _simKeep(self, "domainState", newValue) } }
 }
 extension LAPolicy {
   public static var deviceOwnerAuthenticationWithWatch: LAPolicy { .deviceOwnerAuthenticationWithBiometrics }
