@@ -214,7 +214,7 @@ public enum ToolSteps {
     ///
     /// By default `\b` finds no word in `width:UIScreen`, as Unicode keeps letters around a colon or a point together.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#.wordBoundaryKind(.simple))
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#.wordBoundaryKind(.simple))
@@ -378,7 +378,8 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
+        // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
@@ -415,6 +416,9 @@ public enum ToolSteps {
             guard let version = match.2.firstMatch(of: #/\b(?:iOS|anyAppleOS)\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
             guard (major, minor) > (18, 0) else { return String(match.0) }
+            // In a text it is only text
+            let line = text[..<match.range.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
+            guard line.replacing(#"\""#, with: "").count(where: { $0 == "\"" }).isMultiple(of: 2) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"
             // The arguments of a check can be on several lines, which have to stay as many.
             return match.1 == nil ? "\(match.0), \(check)" : "!\(check)" + String(repeating: "\n", count: match.0.count { $0 == "\n" })
@@ -424,11 +428,14 @@ public enum ToolSteps {
     /// Follows `SIM_IOS`, as the hosts of SwiftUI and UIKit do: 18 stands for 18.0, and 27 for 27.2.
     static let versionDeclaration = """
 
+        import func Glibc.dlsym
         import func Glibc.getenv
         @usableFromInline nonisolated internal enum _SimIOS {
             private static let version: (Int, Int) = {
                 let parts = getenv("SIM_IOS").map { String(cString: $0).split(separator: ".").compactMap { Int($0) } } ?? []
-                guard let major = parts.first else { return (18, 0) }
+                // Without the setting, UIKit goes by the size of the screen
+                let asked = dlsym(nil, "SIMSystemVersion").map { Int(unsafeBitCast($0, to: (@convention(c) () -> Int32).self)()) }
+                guard let major = parts.first ?? asked else { return (18, 0) }
                 return (major, parts.count > 1 ? parts[1] : major == 27 ? 2 : 0)
             }()
             @usableFromInline static func runs(_ major: Int, _ minor: Int) -> Bool { version >= (major, minor) }

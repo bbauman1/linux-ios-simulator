@@ -9,5 +9,8 @@ import Foundation
   @objc open dynamic func greet() { log.append("hello") }
   @objc open dynamic class func kind() -> String { "elder" }
   @objc public final var story: String { "\(type(of: self).kind()) \(years) \(log.joined(separator: ","))" }
+  @objc open dynamic class func origin() -> String { "from " + NSStringFromClass(self) }
   deinit { print("ok   gone \(years)") }
 }
+/// Without a name for Objective-C
+public class Quiet: NSObject {}
