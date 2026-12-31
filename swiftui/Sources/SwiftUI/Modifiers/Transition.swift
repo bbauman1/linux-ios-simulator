@@ -41,8 +41,15 @@ import Foundation
     var goesInside = false
     /// Chosen by the container of the glass, not by the app.
     var isFromGlass = false
+    /// The one for going, if it isn't the same as the one for coming.
+    var removalAnimation: Animation?? = nil
+    /// How the view goes in a change with this animation. A transition's own modifiers can say something else.
+    func animation(leaving: Bool, in change: Animation?) -> Animation? {
+        (leaving ? removalAnimation ?? animation : animation) ?? (leaving ? removal : insertion).reduce(change) { if case .blend(let b) = $1, let change = b.change { change($0) } else { $0 } }
+    }
     static let standard = NodeTransition(insertion: [.opacity], removal: [.opacity])
 }
+extension NodeTransition { fileprivate var leaving: Animation? { removalAnimation ?? animation } }
 public struct AnyTransition: Sendable {
     let value: NodeTransition
     private init(_ value: NodeTransition) { self.value = value }
@@ -62,12 +69,12 @@ public struct AnyTransition: Sendable {
     }
     public static var blurReplace: AnyTransition { .init([.opacity, .blur(8), .scale(x: 0.95, y: 0.95, anchor: .center)]) }
     public static func asymmetric(insertion: AnyTransition, removal: AnyTransition) -> AnyTransition {
-        .init(NodeTransition(insertion: insertion.value.insertion, removal: removal.value.removal, animation: insertion.value.animation ?? removal.value.animation))
+        .init(NodeTransition(insertion: insertion.value.insertion, removal: removal.value.removal, animation: insertion.value.animation, removalAnimation: .some(removal.value.leaving)))
     }
     public func combined(with other: AnyTransition) -> AnyTransition {
-        .init(NodeTransition(insertion: value.insertion + other.value.insertion, removal: value.removal + other.value.removal, animation: value.animation ?? other.value.animation))
+        .init(NodeTransition(insertion: value.insertion + other.value.insertion, removal: value.removal + other.value.removal, animation: value.animation ?? other.value.animation, removalAnimation: .some(value.leaving ?? other.value.leaving)))
     }
-    public func animation(_ animation: Animation?) -> AnyTransition { var copy = value; copy.animation = animation; return .init(copy) }
+    public func animation(_ animation: Animation?) -> AnyTransition { var copy = value; (copy.animation, copy.removalAnimation) = (animation, nil); return .init(copy) }
     static func parts(insertion: [TransitionPart], removal: [TransitionPart]) -> AnyTransition { .init(NodeTransition(insertion: insertion, removal: removal)) }
 }
 extension View {
