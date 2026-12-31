@@ -399,14 +399,29 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            if let header = result.header, headers.hasModule, let wrapper = layout.wrapper {
+                // Objective-C, here and in what uses the framework, asks for <Name/Name-Swift.h>.
+                let installed = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
+                output.interface.append(installed); swiftHeader = installed
+            }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     layout.intermediates.appending(path: "swift.modulemap"))
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
         }
+        var ownHeaders: [String] = []
+        if !clang.isEmpty, headers.hasModule, let wrapper = layout.wrapper {
+            // "A.h" next to a source file and <Name/A.h> in the framework are one header, as with Xcode, or both would be read.
+            let files = target.headers.filter { $0.visibility != .project }.map { header in
+                ["type": "file", "name": wrapper.appending(path: (header.visibility == .public ? "Headers/" : "PrivateHeaders/") + header.path.lastPathComponent),
+                 "external-contents": header.path]
+            }
+            struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
+            ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
+        }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags + (source.path.pathExtension.hasPrefix("m") ? bundleHeader : []),
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: ownHeaders + clangFlags + objcFlags + (source.path.pathExtension.hasPrefix("m") ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -724,7 +739,7 @@ public final class Planner {
             let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
-                return extraModules.contains("Darwin") && text.contains("canImport(Darwin)") && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
+                return (extraModules.contains("Darwin") || text.contains("NSFileProviderError")) && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
@@ -780,6 +795,8 @@ public final class Planner {
         if toolchain.objcInterop, !host {
             let path = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
             moduleArguments += ["-emit-objc-header", "-emit-objc-header-path", path]
+            // As with Xcode's -application-extension, whose other checks aren't wanted here: internal names are in the header too.
+            if settings.bool("APPLICATION_EXTENSION_API_ONLY") { moduleArguments += ["-Xfrontend", "-emit-clang-header-min-access", "-Xfrontend", "internal"] }
             moduleOutputs.append(path)
             header = path
         } else if hasClang, target.package == nil {

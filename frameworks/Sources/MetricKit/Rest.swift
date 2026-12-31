@@ -516,6 +516,8 @@ public struct MXError: CustomNSError, Hashable, Sendable {
   public static var launchTaskUnknown: MXError.Code { .launchTaskUnknown }
 }
 extension MXError { public enum Code: Int, Sendable {
+  /// `catch MXError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? MXError)?.code == code }
   case launchTaskDuplicated
   case launchTaskInternalFailure
   case launchTaskInvalidID

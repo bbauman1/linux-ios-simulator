@@ -294,6 +294,8 @@ public struct VTFrameProcessorError: CustomNSError, Hashable, Sendable {
   public static var unsupportedResolution: VTFrameProcessorError.Code { .unsupportedResolution }
 }
 extension VTFrameProcessorError { public enum Code: Int, Sendable {
+  /// `catch VTFrameProcessorError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? VTFrameProcessorError)?.code == code }
   case fatalError
   case initializationFailed
   case invalidFrameTiming

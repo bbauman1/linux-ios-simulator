@@ -52,6 +52,9 @@ extension URL {
 }
 
 extension NSURL {
+  public func getResourceValue(_ value: AutoreleasingUnsafeMutablePointer<AnyObject?>, forKey key: URLResourceKey) throws {
+    value.pointee = try resourceValues(forKeys: [key])[key].map { $0 as AnyObject }
+  }
   public func resourceValues(forKeys keys: [URLResourceKey]) throws -> [URLResourceKey: Any] { try (self as URL).resourceValues(forKeys: Set(keys)).allValues }
 }
 
@@ -205,3 +208,12 @@ extension Scanner {
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
+
+/// Objective-C headers of apps and packages say NSFileProtectionType, which is a plain string here. With these, `.complete` works for it too.
+extension String {
+  public static var complete: String { FileProtectionType.complete.rawValue }
+  public static var completeUnlessOpen: String { FileProtectionType.completeUnlessOpen.rawValue }
+  public static var completeUntilFirstUserAuthentication: String { FileProtectionType.completeUntilFirstUserAuthentication.rawValue }
+}
+public let kCFURLContentModificationDateKey: CFString = "NSURLContentModificationDateKey", kCFURLCreationDateKey: CFString = "NSURLCreationDateKey"
+public let kCFURLFileSizeKey: CFString = "NSURLFileSizeKey", kCFURLIsDirectoryKey: CFString = "NSURLIsDirectoryKey", kCFURLIsExcludedFromBackupKey: CFString = "NSURLIsExcludedFromBackupKey"

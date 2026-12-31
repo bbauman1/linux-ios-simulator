@@ -327,6 +327,8 @@ public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable 
   public static var storeDisabled: ASCredentialIdentityStoreError.Code { .storeDisabled }
 }
 extension ASCredentialIdentityStoreError { public enum Code: Int, Sendable {
+  /// `catch ASCredentialIdentityStoreError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASCredentialIdentityStoreError)?.code == code }
   case internalError
   case storeBusy
   case storeDisabled

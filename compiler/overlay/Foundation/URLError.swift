@@ -148,3 +148,6 @@ extension URLError {
   public static var downloadDecodingFailedMidStream: Code { .downloadDecodingFailedMidStream }
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
 }
+
+/// `catch POSIXError.ENOENT`
+public func ~= (code: POSIXErrorCode, error: any Error) -> Bool { (error as? POSIXError)?.code == code }

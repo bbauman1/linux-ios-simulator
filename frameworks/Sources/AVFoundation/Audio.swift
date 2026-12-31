@@ -25,6 +25,10 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
     default: nil
     }
   }
+  /// The codes of NSErrors in NSOSStatusErrorDomain, most of them four letters
+  public enum ErrorCode: Int, Sendable {
+    case cannotInterruptOthers = 560557684, cannotStartPlaying = 561015905, cannotStartRecording = 561145187, expiredSession = 561210739, insufficientPriority = 561017449, isBusy = 560030580, missingEntitlement = 1701737535, none = 0, resourceNotAvailable = 561145203, sessionNotActive = 1768841571, siriIsRecording = 1936290409, unspecified = 2003329396, badParam = -50, incompatibleCategory = 560161140, mediaServicesFailed = 1836282486
+  }
   public struct Category: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let ambient = Self(rawValue: "AVAudioSessionCategoryAmbient"), soloAmbient = Self(rawValue: "AVAudioSessionCategorySoloAmbient"), playback = Self(rawValue: "AVAudioSessionCategoryPlayback"), record = Self(rawValue: "AVAudioSessionCategoryRecord"), playAndRecord = Self(rawValue: "AVAudioSessionCategoryPlayAndRecord"), multiRoute = Self(rawValue: "AVAudioSessionCategoryMultiRoute") }
   public struct Mode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }

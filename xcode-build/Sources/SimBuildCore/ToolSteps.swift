@@ -386,14 +386,19 @@ public enum ToolSteps {
     /// `Darwin.ceil(x)`, in a file that only imports Foundation
     static func importNamedDarwin(_ text: String) -> String? {
         guard text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?:^|[^\w.\/"])Darwin\.[a-z_]/#) else { return nil }
-        return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+        let isPublic = text.contains("@inlinable")  // Such functions can only call what other modules see too.
+        return text.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { (isPublic ? "public import Darwin; " : "import Darwin; ") + $0.1 }
     }
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
     static func adaptForInterop(_ text: String) -> String? {
         let linux = text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
-        let named = importNamedDarwin(linux) ?? linux
+        var named = importNamedDarwin(linux) ?? linux
+        // UIKit brings the File Provider along on Apple's systems.
+        if named.contains("NSFileProviderError"), !named.contains("import FileProvider") {
+            named = named.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { "import FileProvider; " + $0.1 }
+        }
         let result = publishCombine(named) ?? named
         return result == text ? nil : result
     }

@@ -1513,6 +1513,8 @@ public struct ARError: CustomNSError, Hashable, Sendable {
   public static var highResolutionFrameCaptureInProgress: ARError.Code { .highResolutionFrameCaptureInProgress }
 }
 extension ARError { public enum Code: Int, Sendable {
+  /// `catch ARError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ARError)?.code == code }
   case requestFailed
   case cameraUnauthorized
   case fileIOFailed

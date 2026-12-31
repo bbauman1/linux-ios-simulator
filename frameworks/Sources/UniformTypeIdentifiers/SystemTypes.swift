@@ -204,6 +204,7 @@ extension UTType {
     public static let webArchive = UTType(known: "com.apple.webarchive")
     public static let image = UTType(known: "public.image")
     public static let jpeg = UTType(known: "public.jpeg")
+    public static let jpegxl = UTType(known: "public.jpeg-xl")
     public static let tiff = UTType(known: "public.tiff")
     public static let gif = UTType(known: "com.compuserve.gif")
     public static let png = UTType(known: "public.png")

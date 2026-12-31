@@ -55,6 +55,8 @@ open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   open var symbology: VNBarcodeSymbology { VNBarcodeSymbology(rawValue: "VNBarcodeSymbology" + code.kind) }
   open var payloadStringValue: String? { code.text }
   open var payloadData: Data? { Data(code.bytes) }
+  /// Only QR codes have one here.
+  open var barcodeDescriptor: CIBarcodeDescriptor? { code.descriptor }
 }
 
 // MARK: Requests

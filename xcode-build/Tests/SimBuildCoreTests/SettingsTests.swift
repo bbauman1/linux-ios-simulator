@@ -97,6 +97,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet a = Darwin.ceil(b)") == "import Darwin; import Foundation\nlet a = Darwin.ceil(b)")
+        #expect(ToolSteps.adaptForInterop("public import UIKit\nlet a = NSFileProviderError.noSuchItem") == "import FileProvider; public import UIKit\nlet a = NSFileProviderError.noSuchItem")
         #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"

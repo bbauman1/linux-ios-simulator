@@ -125,7 +125,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
 
   public override init() { super.init() }
   public init(playerItem: AVPlayerItem?) { super.init(); currentItem = playerItem; attach(nil) }
-  public convenience init(url: URL) { self.init(playerItem: AVPlayerItem(url: url)) }
+  public init(url: URL) { super.init(); currentItem = AVPlayerItem(url: url); attach(nil) }
   deinit { simsound_player_close(sound); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
 
   open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }

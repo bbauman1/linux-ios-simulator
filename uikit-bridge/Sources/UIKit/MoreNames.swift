@@ -233,3 +233,7 @@ extension UITextView {
         set { _selectedRanges = newValue.map { NSValue(range: $0) } }
     }
 }
+
+extension UICornerConfiguration {
+    public static func uniformCorners(radius: UICornerRadius) -> UICornerConfiguration { .corners(radius: radius) }
+}
