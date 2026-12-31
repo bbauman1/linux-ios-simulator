@@ -14,6 +14,7 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     public init(_ rect: CGRect) { addRect(rect) }
     public init(ellipseIn rect: CGRect) { addEllipse(in: rect) }
     public init(roundedRect rect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style) }
+    public init(roundedRect rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: cornerSize, style: style) }
     public init(_ build: (inout Path) -> Void) { build(&self) }
     public init?(_ description: String) { return nil }
     public var description: String { elements.map { "\($0)" }.joined(separator: " ") }

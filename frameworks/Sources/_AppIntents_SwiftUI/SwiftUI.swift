@@ -17,9 +17,22 @@ extension IntentResult {
     do {
       // What the result opens runs next, as when Apple's system runs the intent.
       var next: (any AppIntent)? = intent
-      while let one = next { next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
+      while let one = next { _IntentWatchers.willRun(one); next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
     } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) }
   }
+}
+private struct IntentWatch<I: AppIntent>: ViewModifier {
+  final class Owner { deinit { let id = ObjectIdentifier(self); Task { @MainActor in _IntentWatchers.remove(id) } } }
+  let action: (I) -> Void
+  @State private var owner = Owner()
+  func body(content: Content) -> some View {
+    content.onAppear { _IntentWatchers.remove(ObjectIdentifier(owner)); _IntentWatchers.add(owner) { if let intent = $0 as? I { action(intent) } } }
+      .onDisappear { _IntentWatchers.remove(ObjectIdentifier(owner)) }
+  }
+}
+extension View {
+  /// Runs `action` when the app gets such an intent while this view is on the screen.
+  nonisolated public func onAppIntentExecution<I: AppIntent>(_ intent: I.Type, perform action: @escaping (I) -> Void) -> some View { modifier(IntentWatch(action: action)) }
 }
 extension Button {
   @preconcurrency @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
