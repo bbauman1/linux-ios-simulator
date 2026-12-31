@@ -131,7 +131,9 @@
    "title": "RealityKit particles and sound, and names that open source libraries need",
    "body": "Names and behaviour that open source libraries needed: FluidAudio, Euclid, CalendarKit, Defaults and SpeziContact now build unedited.\n\n**A check for names declared twice**\n- The build compares FoundationAdditions with Swift's own Foundation and stops at a name that both have. `frameworks/scripts/test.sh` does the same for all modules. An app that uses such a name can't tell which one is meant.\n\n**RealityKit**\n- `ImageBasedLightComponent` and its receiver light a scene with a picture. One light works for the whole scene, not only for the entities that have the receiver.\n- About 70 kinds of components can now be set on an entity. Most of them only keep their values.\n- `MeshResource.lowLevelMesh`, and whole numbers as material values.\n\n- `ParticleEmitterComponent` with its six ready-made emitters. Apple doesn't publish their values, so the numbers are our own.\n- Sound: spatial, ambient and channel audio, files, buffers, groups, mix groups and sound that the app computes. Distance and side follow the entity and the camera. There is no reverb.\n\n**Names that stopped the app**\n- About 300 properties and constants, in RealityKit, AVFoundation, SwiftData, PDFKit and others, now have a neutral value instead of stopping the app.\n\n**Foundation, Core ML and Accelerate**\n- `NSError.underlyingErrors`, and `enumerateMatches` with a block that isn't kept.\n- `stdout`, `stderr` and `stdin` in Swift 6.\n- `MLMultiArray(concatenating:axis:dataType:)`.\n- BLAS functions take optional pointers, as Apple's do.\n- C code finds `<mach/mach.h>` and its neighbours.\n\n**Building**\n- `import SceneKit.ModelIO` brings Model I/O along.\n- Calls such as `component.localTransform?(atTime: 0)` work for protocols that aren't delegates.\n- `UIImage(data:)` can satisfy a protocol of the app.\n\n**StoreKit**\n- `subscriptionPeriodFormatStyle`, `dateRange` and `formatted` of a subscription period, which stopped the app before: \"3 months\".",
    "since": 1798689940.2251594,
-   "hurry": false
+   "hurry": false,
+   "ok": "4e09ec0a9481a5581c763ab99daf6e71b04c6e83",
+   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
   },
   {
    "pr": 1000179,
@@ -172,8 +174,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690765.5126698,
-  "beat": 1798690765.5126698
+  "since": 1798690768.9760914,
+  "beat": 1798690768.9760914
  },
  "limit": 8,
  "runs": [
@@ -200,18 +202,6 @@
    ],
    "since": 1798689492.7368388,
    "beat": 1798690712.3525465
-  },
-  {
-   "by": "8a36d4cf",
-   "kind": "check",
-   "prs": [
-    1000177
-   ],
-   "shas": [
-    "4e09ec0a9481a5581c763ab99daf6e71b04c6e83"
-   ],
-   "since": 1798689945.310585,
-   "beat": 1798690696.3264375
   },
   {
    "by": "cbe9eabf",
