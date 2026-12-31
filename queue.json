@@ -93,7 +93,9 @@
    "title": "Repair the C++ language version and Objective-C++ in simbuild",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nAn edit in PR 634 pasted text into two strings of `Planner.swift`. Since then C++ files were compiled without the language version that the project asks for, and Objective-C++ no longer saw `__APPLE__`.\n\nBoth strings are right again, and a new test checks the command lines for a C++ and an Objective-C++ file.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798692993.3926945,
-   "hurry": false
+   "hurry": false,
+   "ok": "f10e41eefcb4c0073e6f23df4d5394ebc3ac7500",
+   "on": "cbe5bad178e6de8c8934b1059c1d0e167aed094b"
   },
   {
    "pr": 1000192,
@@ -138,23 +140,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694237.2427247,
-  "beat": 1798694237.2427247
+  "since": 1798694240.6773086,
+  "beat": 1798694240.6773086
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "55972a68",
-   "kind": "check",
-   "prs": [
-    1000191
-   ],
-   "shas": [
-    "f10e41eefcb4c0073e6f23df4d5394ebc3ac7500"
-   ],
-   "since": 1798692996.8065596,
-   "beat": 1798694166.853559
-  },
   {
    "by": "855a4093",
    "kind": "check",
