@@ -38,6 +38,21 @@ extension FolderTests {
                 .fileExporter(isPresented: $saves, document: Note(text: "Hello"), contentType: .plainText, defaultFilename: "note") { log.urls = (try? $0.get()).map { [$0] } ?? [] }
         }
     }
+    private struct Starting: View {
+        let folder: URL, log: Log
+        @State var opens = false
+        var body: some View { Button("Open it") { opens = true }.fileImporter(isPresented: $opens, allowedContentTypes: [.text]) { log.urls = (try? $0.get()).map { [$0] } ?? [] }.fileDialogDefaultDirectory(folder) }
+    }
+    @Test func aPanelStartsInTheFolderOfTheApp() throws {
+        let (folder, log, _) = try setUp(false)
+        defer { unsetenv("SIM_FILES"); try? FileManager.default.removeItem(at: folder) }
+        let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: Starting(folder: folder.appendingPathComponent("Letters"), log: log))
+        host.update()
+        tap(host, "Open it")
+        #expect(host.element(label: "Letters") != nil)
+        tap(host, "c.txt")
+        #expect(log.urls.map(\.lastPathComponent) == ["c.txt"])
+    }
     private func setUp(_ many: Bool) throws -> (URL, Log, ViewHost) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("files-\(UUID())")
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("Letters"), withIntermediateDirectories: true)

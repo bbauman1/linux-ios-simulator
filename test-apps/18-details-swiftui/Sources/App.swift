@@ -91,6 +91,8 @@ import SwiftUI
             case "title-views-large": TitleViewsPage(mode: .large)
             case "tab-off": TabOffPage()
             case "bordered-fields": BorderedFieldsPage()
+            case "text-scale": TextScalePage()
+            case "search-button": SearchButtonPage()
             default: WrapPage()
             }
         }
@@ -1741,4 +1743,22 @@ struct BorderedFieldsPage: View {
             .padding(30)
         }
     }
+}
+/// How much smaller a secondary scale makes text.
+struct TextScalePage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach([Font.body, .title, .largeTitle, .caption, .system(size: 40)], id: \.self) { font in
+                HStack(alignment: .firstTextBaseline) { Text("Hxg 123").border(.red); Text("Hxg 123").textScale(.secondary).border(.blue); Text("\(Text("12"))\(Text("PM").textScale(.secondary))").border(.green) }.font(font)
+            }
+        }
+    }
+}
+/// A search field that is only a button until someone searches.
+struct SearchButtonPage: View {
+    @State private var text = ""
+    var body: some View {
+        NavigationStack { search(List(0..<30) { Text("Row \($0)") }.navigationTitle("Recipes").searchable(text: $text, prompt: "Find a recipe")) }
+    }
+    @ViewBuilder private func search(_ view: some View) -> some View { if #available(iOS 26.0, *) { view.searchToolbarBehavior(.minimize) } else { view } }
 }

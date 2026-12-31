@@ -59,4 +59,18 @@ import Testing
         host.tap(host.element(label: "Notes, Actions Menu"))
         #expect(host.labels.contains("Notes.txt"))
     }
+    private struct Finder: View {
+        @State var text = ""
+        let behavior: SearchToolbarBehavior
+        var body: some View { NavigationStack { List { Text("text \(text)") }.navigationTitle("Recipes").searchable(text: $text, prompt: "Find a recipe").searchToolbarBehavior(behavior) }.environment(\.systemVersion, 27) }
+    }
+    @Test func aSearchFieldCanBeAButton() {
+        let host = phone(Finder(behavior: .minimize)), usual = phone(Finder(behavior: .automatic))
+        func field(_ host: ViewHost) -> Bool { host.element(label: "Search") != nil }
+        #expect(field(usual) && !field(host) && host.element(label: "Find a recipe") != nil)
+        host.tap(host.element(label: "Find a recipe"))
+        #expect(field(host) && host.labels.contains("close"))
+        host.tap(host.element(label: "close"))
+        #expect(!field(host) && host.element(label: "Find a recipe") != nil)
+    }
 }

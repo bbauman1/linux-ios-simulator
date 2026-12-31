@@ -56,6 +56,7 @@ struct FileEntry: Identifiable {
     static var root: URL {
         ProcessInfo.processInfo.environment["SIM_FILES"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
+    static func isFolder(_ url: URL) -> Bool { var isFolder: ObjCBool = false; return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue }
     static func all(in folder: URL) -> [FileEntry] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter { !$0.hasPrefix(".") }.map { name in
@@ -69,8 +70,24 @@ struct FilePanel: View {
     enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move, /** In an app for documents, which starts with its files. */ browse(types: [UTType]) }
     let purpose: Purpose, finish: ([URL]?) -> Void
     @Environment(\.isWideWindow) private var isWide
-    var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: isWide ? "On My iPad" : "On My iPhone", purpose: purpose, finish: finish) } }
+    @Environment(\.fileDialogDirectory) private var directory
+    /// The folders that are open, once someone has moved. Before that it is the way to the one that the app asks for.
+    @State private var path: [URL]?
+    private var start: [URL] {
+        guard let directory, FileEntry.isFolder(directory) else { return [] }
+        let root = FileEntry.root.standardizedFileURL.pathComponents, wanted = directory.standardizedFileURL.pathComponents
+        guard wanted.starts(with: root) else { return [directory] }
+        return wanted.indices.dropFirst(root.count).map { URL(fileURLWithPath: NSString.path(withComponents: Array(wanted[...$0]))) }
+    }
+    var body: some View {
+        NavigationStack(path: Binding(get: { path ?? start }, set: { path = $0 })) {
+            FileFolder(folder: FileEntry.root, title: isWide ? "On My iPad" : "On My iPhone", purpose: purpose, finish: finish)
+                .navigationDestination(for: URL.self) { FileFolder(folder: $0, title: $0.lastPathComponent, purpose: purpose, finish: finish) }
+        }
+    }
 }
+private struct FileDialogDirectoryKey: EnvironmentKey { static var defaultValue: URL? { nil } }
+extension EnvironmentValues { fileprivate var fileDialogDirectory: URL? { get { self[FileDialogDirectoryKey.self] } set { self[FileDialogDirectoryKey.self] = newValue } } }
 struct FileFolder: View {
     let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void
     @State private var chosen: Set<String> = []
@@ -104,7 +121,7 @@ struct FileFolder: View {
             if case .save(let name) = purpose { Section { LabeledContent("Name") { Text(verbatim: name) } } }
             ForEach(entries) { entry in
                 if entry.isFolder, !entry.isPackage(for: types) {
-                    NavigationLink { FileFolder(folder: entry.url, title: entry.url.lastPathComponent, purpose: purpose, finish: finish) } label: { label(entry) }
+                    NavigationLink(value: entry.url) { label(entry) }
                 } else {
                     Button {
                         if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
@@ -236,8 +253,10 @@ extension View {
             onCompletion(Result { try files.map { let target = folder.appendingPathComponent($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: target); return target } })
         }
     }
+    /// Only a Mac shows these two.
     nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }
     nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
-    nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }
+    /// The folder that the panels of the view open with.
+    nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { environment(\.fileDialogDirectory, directory) }
 }
 #endif

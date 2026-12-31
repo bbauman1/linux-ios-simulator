@@ -414,7 +414,15 @@ private struct FloatingSearch: View {
     var body: some View {
         if let search = bar.get().search, floats(search) {
             let isSearching = title.isSearching.get(), hasKeyboard = (editing?.coveredHeight ?? 0) > 0
-            SearchRow(search: search, title: title, isSearching: isSearching, floats: true)
+            ZStack(alignment: .trailing) {
+                // Its place at the trailing end is an estimate.
+                if search.isMinimized, !isSearching, search.text.wrappedValue.isEmpty, search.tokens?.isEmpty() != false {
+                    Button { search.wasUsed?.set(true, transaction: .current); withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(true, transaction: .current) }; search.isPresented?.wrappedValue = true } label: {
+                        Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .medium)).accessibilityLabel(search.prompt)
+                    }
+                    .tint(Color.primary).frame(width: 48, height: 48).barButtonGlass().frame(maxWidth: .infinity, alignment: .trailing)
+                } else { SearchRow(search: search, title: title, isSearching: isSearching, floats: true) }
+            }
                 .padding(.horizontal, hasKeyboard ? 8 : 28)
                 // It reaches into the safe area at the bottom, but stays clear of a keyboard.
                 .frame(height: hasKeyboard ? 56 : 42, alignment: .top)

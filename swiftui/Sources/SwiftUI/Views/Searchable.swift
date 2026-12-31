@@ -8,7 +8,7 @@ public struct SearchFieldPlacement: Sendable {
     public static var toolbarPrincipal: Self { Self(isPrincipal: true) }
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether a field at the bottom is only a button until someone searches. */ var isMinimized = false; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -99,12 +99,14 @@ private struct SuggestedTokens<C: RandomAccessCollection & RangeReplaceableColle
         }
     }
 }
-/// Whether a search field in a toolbar can shrink to a button. Ours keeps its size.
+/// Whether the search field at the bottom of a phone is only a button until someone taps it. Since iOS 26.
 public struct SearchToolbarBehavior: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), minimize = Self(name: "minimize")
 }
-extension View { nonisolated public func searchToolbarBehavior(_ behavior: SearchToolbarBehavior) -> some View { self } }
+extension View { nonisolated public func searchToolbarBehavior(_ behavior: SearchToolbarBehavior) -> some View {
+    transformPreference(BarKey.self) { $0.search?.isMinimized = behavior == .minimize }
+} }
 /// What starts a search in a tab view with a search tab.
 public struct TabSearchActivation: Hashable, Sendable {
     let name: String
