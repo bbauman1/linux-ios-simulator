@@ -2,26 +2,30 @@ import Foundation
 
 /// The bars at the edge of a scroll view that a finger moves. Sizes, color and times are those of our UIScrollView.
 struct ScrollBars {
-    private var node: Int?, until = 0.0, opacity = 0.0
-    /// How long the bars stay that the app has asked for, until `advance` tells the time.
-    private var asked: Double?
+    /// How long the bars stay that the app has asked for is only known once `advance` tells the time.
+    private struct Bar { var until = 0.0, opacity = 1.0, asked: Double? }
+    private var bars: [Int: Bar] = [:]
     private static let stay = 0.4, fade = 0.25
-    var isShown: Bool { node != nil }
-    func opacity(of id: Int) -> Double { id == node ? opacity : 0 }
+    var isShown: Bool { !bars.isEmpty }
+    func opacity(of id: Int) -> Double { bars[id]?.opacity ?? 0 }
     /// Something scrolls now. Tells whether the bars look different from before.
     mutating func scrolled(_ id: Int, at time: Double) -> Bool {
-        defer { (node, until, opacity, asked) = (id, time + Self.stay, 1, nil) }
-        return node != id || opacity != 1
+        let isNew = bars.count != 1 || bars[id]?.opacity != 1
+        bars = [id: Bar(until: time + Self.stay)]
+        return isNew
     }
     /// The app shows the bars for a moment.
-    mutating func flash(_ id: Int) { (node, opacity, asked) = (id, 1, 0.8) }
+    mutating func flash(_ id: Int) { bars[id] = Bar(asked: 0.8) }
     /// Tells whether the bars look different from before.
     mutating func advance(to time: Double) -> Bool {
-        if let asked { until = time + asked; self.asked = nil }
-        guard node != nil, time > until else { return false }
-        opacity = max(0, 1 - (time - until) / Self.fade)
-        if opacity == 0 { node = nil }
-        return true
+        var hasChanged = false
+        for (id, old) in bars {
+            var bar = old
+            if let asked = bar.asked { (bar.until, bar.asked) = (time + asked, nil) }
+            if time > bar.until { bar.opacity = max(0, 1 - (time - bar.until) / Self.fade); hasChanged = true }
+            bars[id] = bar.opacity == 0 ? nil : bar
+        }
+        return hasChanged
     }
     /// Where a bar begins on its track, and its length. It shrinks when the content is pulled past its end.
     static func place(_ position: CGFloat, _ limit: CGFloat, _ stretch: CGFloat, track: CGFloat, part: CGFloat) -> (CGFloat, CGFloat) {
