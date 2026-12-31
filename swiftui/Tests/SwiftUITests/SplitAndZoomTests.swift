@@ -30,18 +30,41 @@ import Testing
         host.tap(host.element(label: "Home 2"))
         #expect(host.labels.contains("Note 2"))
     }
+    private struct Marked: View {
+        let name: String
+        @Environment(\.isOnChosenRow) var isChosen
+        var body: some View { Text(isChosen ? "\(name) chosen" : name) }
+    }
+    private struct Mail: View {
+        @State var folder: String? = "Work"
+        var body: some View {
+            NavigationSplitView {
+                List(selection: $folder) { Section("Mail") { ForEach(["Work", "Home"], id: \.self) { Marked(name: $0) } } }.navigationTitle("Folders")
+            } detail: { Button("Go home") { folder = "Home" } }
+        }
+    }
+    /// Also when only the list around the rows changes, and not their data.
+    @Test func theChosenRowOfASidebarKnowsIt() {
+        let host = host(1210, 834, Mail().environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular))
+        #expect(host.labels.contains("Work chosen") && host.labels.contains("Home"))
+        host.tap(host.control(label: "Go home"))
+        #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
+        host.tap(host.control(label: "Hide Sidebar"))
+        host.tap(host.control(label: "Show Sidebar"))
+        #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
+    }
     /// The older form has columns too where the window is wide, unless the app asks for a stack.
     @Test func olderNavigationHasColumnsInAWideWindow() {
         func pad(_ view: some View) -> ViewHost { host(834, 1210, view.environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)) }
         let list = List(1..<3) { i in NavigationLink("Folder \(i)") { Text("Inside \(i)") } }.navigationTitle("Folders")
         let two = pad(NavigationView { list; Text("Choose") })
         #expect(two.labels.contains("Choose") && !two.labels.contains("Folder 1"))
-        two.tap(two.control(label: "Toggle Sidebar"))
+        two.tap(two.control(label: "Show Sidebar"))
         two.tap(two.control(label: "Folder 2"))
         #expect(two.labels.contains("Inside 2") && !two.labels.contains("Choose"))
         // One view leaves the last column empty, with the button at the top.
         let one = pad(NavigationView { list })
-        #expect(!one.labels.contains("Folder 1") && (one.control(label: "Toggle Sidebar")?.frame[1] ?? 999) < 100)
+        #expect(!one.labels.contains("Folder 1") && (one.control(label: "Show Sidebar")?.frame[1] ?? 999) < 100)
         #expect(pad(NavigationView { list; Text("Choose") }.navigationViewStyle(.stack)).labels.contains("Folder 1"))
         #expect(phone(NavigationView { list; Text("Choose") }).labels.contains("Folder 1"))
     }

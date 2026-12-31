@@ -13,6 +13,7 @@ import UIKit
     case "tabs-sidebar": return tabs(hasSidebar: true)
     case "tabs-sections": return SectionTabs()
     case "tabs-many": return manyTabs()
+    case "tabs-split": return splitInTabs()
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
     case "margins": return UINavigationController(rootViewController: MarginsPage())
     case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
@@ -252,6 +253,18 @@ final class SplitPage: UISplitViewController {
             return name == "Downloads" ? page : UINavigationController(rootViewController: page)
         }
     } + [UISearchTab { _ in UINavigationController(rootViewController: TablePage(style: .plain)) }]
+    return tabs
+}
+
+/// A split view in a tab: its sidebar and the row with the tabs meet at the top.
+@MainActor func splitInTabs() -> UITabBarController {
+    let tabs = UITabBarController()
+    tabs.tabs = [
+        UITab(title: "Home", image: UIImage(systemName: "house"), identifier: "home") { _ in UINavigationController(rootViewController: ContentPage("Home")) },
+        UITab(title: "Mail", image: UIImage(systemName: "envelope"), identifier: "mail") { _ in SplitPage(style: .doubleColumn) },
+        UITab(title: "Radio", image: UIImage(systemName: "dot.radiowaves.left.and.right"), identifier: "radio") { _ in UINavigationController(rootViewController: ContentPage("Radio")) },
+    ]
+    tabs.selectedTab = tabs.tabs[1]
     return tabs
 }
 

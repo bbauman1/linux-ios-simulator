@@ -83,6 +83,7 @@ struct SplitColumns: View {
         let moves = tiles ? taken : content != nil && shown.sidebar && isSideways ? first : 0
         let resting = tiles ? taken : content != nil && shown.sidebar && isSideways ? second : 0
         let detailWidth = max(width - resting, 0), isCovered = !tiles && taken > 0
+        let _ = toggle.isOpen = shown.sidebar
         let _ = toggle.action = { [self] in
             if shown.sidebar || content != nil && shown.content && !tiles { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
             else if content != nil { set(shown.content ? .all : .doubleColumn) } else { set(.all) }
@@ -139,7 +140,7 @@ struct SplitColumns: View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
             .environment(\.openedInColumn, !isOlder ? nil : kind == .sidebar && content != nil ? openedContent?.id : kind == .none && !isLone ? nil : openedDetail?.id)
             .environment(\.isLoneColumn, isLone).transformEnvironment(\.navigationLinkIndicatorVisibility) { if usesGlass, kind != .none || isLone { $0 = .hidden } }
-            .environment(\.splitToggle, toggle).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
+            .environment(\.splitToggle, toggle).environment(\.isSidebarOpen, toggle?.isOpen == true).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
@@ -267,7 +268,7 @@ final class ColumnItem: UnaryItem {
 
 @MainActor final class SplitToggle {
     fileprivate(set) var action: @MainActor () -> Void = {}
-    /// Whether the first column is open. On iOS 27.2 it has the button then.
+    /// Whether the first column is open. On iOS 27.2 it has the button then. The button itself reads it from the environment, to follow it.
     fileprivate(set) var isOpen = false
     /// How many views links have opened, for their identity.
     fileprivate var count = 0
@@ -277,13 +278,13 @@ final class ColumnItem: UnaryItem {
 }
 struct SplitToggleButton: View {
     let toggle: SplitToggle
-    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isSidebarOpen) private var isOpen
     var body: some View {
         if let bar = toggle.backBar {
             Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); bar.get().title ?? Text("Back") } }
         } else { button }
     }
-    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(!usesGlass ? "Toggle Sidebar" : toggle.isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
+    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
 }
 
 // MARK: - What the views in a column can ask for
@@ -295,6 +296,7 @@ struct ColumnWidthKey: PreferenceKey {
 }
 enum SplitStyle: Hashable, Sendable { case automatic, balanced, prominentDetail }
 private struct SplitStyleKey: EnvironmentKey { static var defaultValue: SplitStyle { .automatic } }
+private struct SidebarOpenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SplitToggleKey: EnvironmentKey { static var defaultValue: SplitToggle? { nil } }
 private struct WindowButtonsKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct WideWindowKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
@@ -317,6 +319,7 @@ extension EnvironmentValues {
     var isOnPanel: Bool { get { self[OnPanelKey.self] } set { self[OnPanelKey.self] = newValue } }
     var splitStyle: SplitStyle { get { self[SplitStyleKey.self] } set { self[SplitStyleKey.self] = newValue } }
     /// For the bar that has the button. Only the first column that shows has one.
+    var isSidebarOpen: Bool { get { self[SidebarOpenKey.self] } set { self[SidebarOpenKey.self] = newValue } }
     var splitToggle: SplitToggle? { get { self[SplitToggleKey.self] } set { self[SplitToggleKey.self] = newValue } }
     var columnKind: ColumnKind { get { self[ColumnKindKey.self] } set { self[ColumnKindKey.self] = newValue } }
     /// Whether the column lies over the last one, on a material that its content leaves in sight.

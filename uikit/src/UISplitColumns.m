@@ -277,6 +277,8 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
     UIViewController *under = _shown[@0];
     NSString *title = !back ? nil : ([under isKindOfClass:[UINavigationController class]] ? ((UINavigationController *)under).topViewController.navigationItem.title : under.title) ?: @"Back";
     if (title != bar.simToggleTitle && ![title isEqual:bar.simToggleTitle]) bar.simToggleTitle = title;
+    NSString *label = first ? @"Hide Sidebar" : @"Show Sidebar";
+    if (has && ![label isEqual:bar.simToggleLabel]) bar.simToggleLabel = label;
     if (has != (bar.simToggle != nil)) bar.simToggle = has ? ^{ [me next]; } : nil;
   }
 }

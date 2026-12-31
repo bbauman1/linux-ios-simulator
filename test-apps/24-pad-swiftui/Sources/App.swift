@@ -14,6 +14,8 @@ import SwiftUI
             case "tabs-sections": TabSections()
             case "tabs-only-sidebar": OnlySidebarTabs()
             case "tabs-many": ManyTabs()
+            case "tabs-split": SplitInTabs()
+            case "split-links": LinksInSidebar()
             case "sheets": Sheets()
             case "inspector": InspectorPage()
             case "lists": Lists(isPlain: false)
@@ -526,5 +528,43 @@ struct OutsideCanvas: View {
                 .frame(width: 300, height: 120)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// A split view in a tab: its sidebar and the row with the tabs meet at the top.
+struct SplitInTabs: View {
+    @State private var tab = "mail"
+    @State private var folder: Folder? = .inbox
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: "home") { NavigationStack { Page(title: "Home") } }
+            Tab("Mail", systemImage: "envelope", value: "mail") {
+                NavigationSplitView {
+                    FolderList(folder: $folder)
+                } detail: {
+                    NavigationStack { Page(title: folder?.rawValue ?? "Nothing") }
+                }
+            }
+            Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: "radio") { NavigationStack { Page(title: "Radio") } }
+        }
+    }
+}
+
+/// A sidebar whose rows are links.
+struct LinksInSidebar: View {
+    @State private var folder: Folder? = .drafts
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $folder) {
+                ForEach(Folder.allCases) { folder in
+                    NavigationLink(value: folder) { Label(folder.rawValue, systemImage: folder.symbol) }
+                }
+            }
+            .navigationTitle("Folders")
+        } detail: {
+            NavigationStack { Page(title: folder?.rawValue ?? "Nothing") }
+        }
     }
 }
