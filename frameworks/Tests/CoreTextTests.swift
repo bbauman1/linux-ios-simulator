@@ -206,8 +206,8 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         check(same1?.left == drawn.left && same1?.top == drawn.top, "glyphs land where lines do")
         let sentence = CTFramesetterCreateWithAttributedString(NSAttributedString(string: "A few words that fill three lines or four", attributes: [.init(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 100.3, nil)]))
         let room = CTFramesetterSuggestFrameSizeWithConstraints(sentence, CFRange(location: 0, length: 0), nil, CGSize(width: 700, height: 0), nil)
-        let box = CTFramesetterCreateFrame(sentence, CFRange(location: 0, length: 0), CGPath(rect: CGRect(origin: .zero, size: room), transform: nil), nil)
-        same(CTFrameGetVisibleStringRange(box).length, 41, "all of a text fits in the size that is suggested for it")
+        let full = CTFramesetterCreateFrame(sentence, CFRange(location: 0, length: 0), CGPath(rect: CGRect(origin: .zero, size: room), transform: nil), nil)
+        same(CTFrameGetVisibleStringRange(full).length, 41, "all of a text fits in the size that is suggested for it")
         check(ink { $0.textPosition = CGPoint(x: 20, y: 10); CTRunDraw(runs(fromContext)[0], $0, all) } != nil, "a run on its own")
     }
 }

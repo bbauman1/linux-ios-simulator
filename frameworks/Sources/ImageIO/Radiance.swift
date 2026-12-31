@@ -109,7 +109,7 @@ extension CGImage {
     /// A smaller copy that keeps its kind of numbers
     func reduced(maxPixelSize: Double) -> CGImage? {
         let scale = min(maxPixelSize / Double(max(width, height)), 1), w = max(Int((Double(width) * scale).rounded()), 1), h = max(Int((Double(height) * scale).rounded()), 1)
-        guard let space = colorSpace, let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: bitsPerComponent, bytesPerRow: 0, space: space, bitmapInfo: bitmapInfo) else { return nil }
+        guard let space = colorSpace, let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: bitsPerComponent, bytesPerRow: 0, space: space, bitmapInfo: bitmapInfo.rawValue) else { return nil }
         context.draw(self, in: CGRect(x: 0, y: 0, width: w, height: h))
         return context.makeImage()
     }
