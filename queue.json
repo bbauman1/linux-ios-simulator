@@ -25,16 +25,6 @@
    "since": 1798675513.4741814
   },
   {
-   "pr": 1000074,
-   "branch": "uikit-bridge/compiler-2",
-   "sha": "9df7f6ae0dd184f0acac329b512747fc5b84bf76",
-   "title": "Build and publish compiler-2",
-   "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, and fixes in GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nNot tested here: the build itself, which takes hours on GitHub.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798674818.5926604,
-   "ok": "9df7f6ae0dd184f0acac329b512747fc5b84bf76",
-   "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a"
-  },
-  {
    "pr": 1000080,
    "branch": "uikit/core",
    "sha": "a5ded457800b4dd73a176f438b9f6f02c6ee536e",
