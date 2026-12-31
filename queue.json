@@ -30,8 +30,8 @@
    "body": "What an agent testing a map app asked for, and OpenHikes, a hiking app that builds from its unedited project.\n\n**For map and location apps**\n- `tapsim follow_route` moves the device along `points` or a GPX file at a `speed`, or by the file's times. Apps get speed and course with each place. `set_location` takes `speed`, `course` and `heading` too.\n- The compass works in CoreLocation and on maps (`followWithHeading`, `userLocation(followsHeading:)`). `SIM_HEADING=none` is a device without one.\n- `UNLocationNotificationTrigger`: the notification comes when the device enters or leaves the place.\n- While an app is in the background, its notifications show as banners, and a tap on one opens the app.\n- Screenshots and other commands wait until a map has loaded, within `settle_timeout`.\n- Each marker of a SwiftUI map is one element with its title and the pin's frame, and a tap on it selects it.\n\n**For OpenHikes**\n- SwiftData: a history of what was saved (`fetchHistory`, `deleteHistory`, tokens and authors), kept while the app runs, and `access` and `withMutation` on models.\n- SwiftUI: alerts, dialogs, pushed pages and inspectors build their content at once, as Apple's do, so an app can pass a builder on without `@escaping`. `onMove` and `onDelete` work on any dynamic content.\n- Source rewriter: results of type `some ToolbarContent` and `some AsyncSequence` that differ by iOS version, and ways around two crashes of Swift 6.3.3: default arguments that name a `@concurrent` function, and `Observations` of a function on the main actor.\n- UIKit: the app's notifications as types (`UIApplication.DidBecomeActiveMessage` and others).\n- MapKit's overlay renderers belong to no actor, and HealthKit's async functions run on the caller's actor, as Apple's do.\n- Smaller names in CloudKit (sorting by distance), App Intents, Charts, TipKit and Foundation.\n\nChecked: a small map app with a slow map server, driven through the commands above, and the first screens of OpenHikes and of a tour app, both unedited. Tests of MapKit, TipKit, CoreLocation, notifications, SwiftData, CloudKit, HealthKit, the viewer's commands and the source rewriter pass. Speed and course follow Apple's documentation and weren't compared with an iPhone.\n\n## PathTracker\n\n[PathTracker](https://github.com/lxyeternal/PathTracker), a location diary with 200 source files, builds unedited and records a route that `tapsim follow_route` walks. What it needed:\n\n- **CloudKit sharing.** `CKShare` with participants, permissions and links, share metadata, the three share operations, and `UICloudSharingController`. Everything stays in the local stand-in, so nobody else can join a share.\n- **InfoPlist translations.** Permission questions and the app's name use the language that the app runs in. Untranslated keys of `InfoPlist.xcstrings` no longer replace the values of Info.plist.\n- **Conditions that Swift 6.3 can't check.** `list.contains { abs(a - $0) < 4 && abs(b - $1) < 4 && ... }` made the compiler give up. The rewriter turns the condition into a statement of its own.\n- **Safe area.** A view with a fixed height that ignores the top safe area moves up to the edge. On iOS 27 the title bar is tinted from the start over a page that begins under it. Both follow captures from Apple's simulator (iOS 18.0 and 27.2) of a small test app.\n- **Places.** Notifications that wait for a place outlive a restart. Access that was given with `SIM_LOCATION` stays for the next start. `startMonitoringSignificantLocationChanges` reports moves of 500 meters or more, no longer every move.\n\nChecked on Linux:\n- Unit tests: SwiftUI (505), NotificationRestartTests, CloudSharingTests, CloudKitTests, StreamTests, LocationTests, RouteTests, LocationNotificationTests, PermissionTests, and the bridge's default-arguments.\n- PathTracker with the iOS 27 look: welcome pages, the four main pages, a 2.3 km simulated route and its map. Its sharing screen compiles but hasn't been opened, and its iCloud features weren't tried in the app.",
    "since": 1798683276.8074567,
    "hurry": false,
-   "ok": "255d1494caf40cb8969608d46eec25c081fc9d83",
-   "on": "1b917793fb051da47b781f95be278af3f8f9ed65"
+   "ok": "d4c944b40326bd36518d34478fdb0b991765dd28",
+   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
    "pr": 1000142,
@@ -154,23 +154,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689664.873159,
-  "beat": 1798689664.8731592
+  "since": 1798689670.1784174,
+  "beat": 1798689670.1784177
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ae6756ef",
-   "kind": "check",
-   "prs": [
-    1000139
-   ],
-   "shas": [
-    "d4c944b40326bd36518d34478fdb0b991765dd28"
-   ],
-   "since": 1798688513.5357335,
-   "beat": 1798689614.0893369
-  },
   {
    "by": "0c6846a8",
    "kind": "check",
