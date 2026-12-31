@@ -22,6 +22,7 @@ static SIMTransitionCoordinator *gCoordinator;
   SIMTransitionCoordinator *c = [self new];
   c->_container = container; c->_from = from; c->_to = to; c->_animated = a; c->_transitionDuration = a ? d : 0;
   c->_presentationStyle = UIModalPresentationNone;
+  c->_targetTransform = CGAffineTransformIdentity;
   c->_alongside = [NSMutableArray new]; c->_after = [NSMutableArray new];
   return gCoordinator = c;
 }
@@ -37,6 +38,9 @@ static SIMTransitionCoordinator *gCoordinator;
   return !animation || !_ran;
 }
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
+- (CGFloat)completionVelocity { return 1; }
+- (BOOL)isInterruptible { return NO; }
 - (void)simInteractionStarted { _initiallyInteractive = _interactive = YES; }
 - (void)simInteractionEnded:(BOOL)cancelled { _interactive = NO; _cancelled = cancelled; for (void (^b)(id) in [_changes copy]) b(self); }
 - (UIView *)containerView { return _container; }

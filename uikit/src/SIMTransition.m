@@ -51,7 +51,7 @@ static SIMCapture *gCapture;
 - (UIView *)viewForKey:(NSString *)k { return nil; }
 - (CGRect)initialFrameForViewController:(UIViewController *)vc { return CGRectZero; }
 - (CGRect)finalFrameForViewController:(UIViewController *)vc { return CGRectZero; }
-- (void)updateInteractiveTransition:(CGFloat)p {}
+- (void)updateInteractiveTransition:(CGFloat)p { _simCoordinator.percentComplete = MAX(0, MIN(1, p)); }
 - (void)finishInteractiveTransition { if (!_interactive) return; _interactive = NO; [_simCoordinator simInteractionEnded:NO]; }
 - (void)cancelInteractiveTransition { if (!_interactive) return; _interactive = NO; _transitionWasCancelled = YES; [_simCoordinator simInteractionEnded:YES]; }
 - (void)pauseInteractiveTransition { _interactive = YES; }

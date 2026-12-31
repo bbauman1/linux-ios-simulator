@@ -5354,6 +5354,36 @@ static void TestTableEditing(NSString *root) {
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log appendFormat:@"-%@ ", self.title]; }
 @end
 static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentationLayer ?: v.layer; (void)p; return l.affineTransform.ty; }
+// A label that works out its height from the width that the first round gave it, as calendars do.
+@interface WidthLabel : UILabel
+@end
+@implementation WidthLabel
+- (CGSize)intrinsicContentSize {
+  CGFloat w = self.preferredMaxLayoutWidth;
+  return w == 0 ? [super intrinsicContentSize] : CGSizeMake(UIViewNoIntrinsicMetric, w / 2);
+}
+@end
+static void TestLabelSecondPass(void) {
+  UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 700)], *box = [UIView new];
+  WidthLabel *l = [WidthLabel new];
+  l.numberOfLines = 0;
+  box.translatesAutoresizingMaskIntoConstraints = l.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:box];
+  [box addSubview:l];
+  NSLayoutConstraint *wide = [box.widthAnchor constraintEqualToConstant:300];
+  wide.priority = UILayoutPriorityDefaultLow;
+  NSArray *all = @[
+    [box.centerXAnchor constraintEqualToAnchor:root.centerXAnchor], [box.topAnchor constraintEqualToAnchor:root.topAnchor], wide,
+    [l.leadingAnchor constraintEqualToAnchor:box.leadingAnchor], [l.trailingAnchor constraintEqualToAnchor:box.trailingAnchor],
+    [l.topAnchor constraintEqualToAnchor:box.topAnchor], [l.bottomAnchor constraintEqualToAnchor:box.bottomAnchor]
+  ];
+  [NSLayoutConstraint activateConstraints:all];
+  [root layoutIfNeeded];
+  CHECK(box.bounds.size.width == 300);
+  CHECK(box.bounds.size.height == 150);
+  CHECK(l.preferredMaxLayoutWidth == 0);
+}
+
 static void TestTransitions(void) {
   UIWindow *w = FreshRoot().window;
   UIViewController *before = w.rootViewController;
@@ -5378,6 +5408,7 @@ static void TestTransitions(void) {
   CHECK(fabs(ShownY(b.view) - h / 4) < 1, "%g", ShownY(b.view));
   __block int told = 0;
   [n.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> c) { told = c.cancelled ? -1 : 1; }];
+  CHECK(n.transitionCoordinator.percentComplete == 0.25 && CGAffineTransformIsIdentity(n.transitionCoordinator.targetTransform) && !n.transitionCoordinator.isInterruptible);
   [s.hand cancelInteractiveTransition]; SIMHostAdvance(0.6);
   CHECK(told == -1 && s.ended == -1 && n.topViewController == b && n.viewControllers.count == 2 && b.view.window && !a.view.window && ShownY(b.view) == 0);
   CHECK(b.parentViewController == n && SIMHostFindElement(@"B") && !n.transitionCoordinator);
@@ -10884,7 +10915,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);

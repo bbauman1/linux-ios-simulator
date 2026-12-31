@@ -271,7 +271,10 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
 - (void)fit:(Expr)e to:(CGFloat)size view:(UIView *)v axis:(UILayoutConstraintAxis)axis {
   if (size < 0) return;  // UIViewNoIntrinsicMetric
   e.c -= size;
-  [self add:e rel:SIM_LE priority:[v contentHuggingPriorityForAxis:axis]];
+  UILayoutPriority hug = [v contentHuggingPriorityForAxis:axis];
+  // A label for several lines that has no text yet takes the width that others ask for just as strongly.
+  if (axis == UILayoutConstraintAxisHorizontal && size == 0 && v.simWrapsText && hug > 1) hug -= 0.5;
+  [self add:e rel:SIM_LE priority:hug];
   UILayoutPriority keep = [v contentCompressionResistancePriorityForAxis:axis];
   // Text that can wrap gives way to required widths, even when its own is required too.
   if (axis == UILayoutConstraintAxisHorizontal && v.simWrapsText) keep = MIN(keep, UILayoutPriorityRequired - 1);

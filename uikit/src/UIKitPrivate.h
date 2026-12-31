@@ -546,6 +546,8 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @property(nonatomic, readonly, getter=isAnimated) BOOL animated;
 @property(nonatomic, readonly) NSTimeInterval transitionDuration;
 @property(nonatomic) UIModalPresentationStyle presentationStyle;
+@property(nonatomic) CGFloat percentComplete;
+@property(nonatomic) CGAffineTransform targetTransform;
 @end
 /// The view that shows a bar button item, or nil.
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
