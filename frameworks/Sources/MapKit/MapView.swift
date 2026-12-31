@@ -632,7 +632,7 @@ extension MKMapViewDelegate {
     show(annotations.filter { views[ObjectIdentifier($0)] == nil })
     let new = shapes.filter { renderers[ObjectIdentifier($0.overlay)] == nil }
     if !new.isEmpty, let delegate {
-      let made = new.map { shape in let r = delegate.mapView(self, rendererFor: shape.overlay); r.map = self; renderers[ObjectIdentifier(shape.overlay)] = r; return r }
+      let made = new.map { shape in let r = delegate.mapView(self, rendererFor: shape.overlay); r.add(to: self); renderers[ObjectIdentifier(shape.overlay)] = r; return r }
       delegate.mapView(self, didAdd: made)
       redrawShapes()
     }

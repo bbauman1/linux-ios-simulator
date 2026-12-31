@@ -75,7 +75,8 @@ simbuild() {
   swift build --package-path xcode-build --scratch-path "$sim/build/simbuild" -c release --product simbuild
 }
 # A folder of modules is replaced as a whole, so nothing stale stays behind. Apps built with the old one would crash.
-replace() { rm -rf "$sim/apps"; rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
+# Built apps no longer fit new modules. What they saved stays.
+replace() { [ ! -d "$sim/apps" ] || find "$sim/apps" -mindepth 2 -maxdepth 2 ! -name Data -exec rm -rf {} +; rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
 swiftui() {
   rm -rf "$sim/modules/.new-swiftui"
   SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols SIMFRAMEWORKS_DIR=$sim/modules/frameworks swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"

@@ -178,8 +178,10 @@ open class MKOverlayRenderer: NSObject {
   public let overlay: any MKOverlay
   open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var blendMode = CGBlendMode.normal
-  open private(set) var contentScaleFactor: CGFloat = 3
+  /// Measured on iOS 18.0 and 27.2: the screen's scale once the renderer is on a map, and 1 before.
+  open private(set) var contentScaleFactor: CGFloat = 1
   weak var map: MKMapView?
+  @MainActor func add(to map: MKMapView) { self.map = map; let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
   public init(overlay: any MKOverlay) { self.overlay = overlay }
   /// Draws nothing. Apps return it where they have no other answer.
   public convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
@@ -204,20 +206,21 @@ open class MKOverlayRenderer: NSObject {
   /// Whether the app may have changed how this draws.
   var isOwn: Bool { String(reflecting: type(of: self)).hasPrefix("MapKit.") }
   func paint(_ context: CGContext, _ projection: Projection) {
-    let zoom = 1 / projection.scale, shown = projection.bounds
-    guard canDraw(shown, zoomScale: zoom) else { return }
+    // Apps hear the nearest power of two, as measured. Apple draws tiles of that scale and then fits them to the map, so widths come out a little off.
+    let zoom = 1 / projection.scale, told = exp2(log2(zoom).rounded()), shown = projection.bounds
+    guard canDraw(shown, zoomScale: told) else { return }
     let zero = projection.point(origin)
     context.saveGState()
     context.setAlpha(alpha); context.setBlendMode(blendMode)
     context.translateBy(x: zero.x, y: zero.y); context.rotate(by: -projection.heading * .pi / 180); context.scaleBy(x: zoom, y: zoom)
     UIGraphicsPushContext(context)
-    draw(shown, zoomScale: zoom, in: context)
+    draw(shown, zoomScale: told, in: context)
     UIGraphicsPopContext()
     context.restoreGState()
   }
 }
 public typealias MKZoomScale = CGFloat
-public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / max(zoomScale, 1e-9) }
+public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 9 / max(zoomScale, 1e-9) }
 
 open class MKOverlayPathRenderer: MKOverlayRenderer {
   open var fillColor: UIColor? { didSet { setNeedsDisplay() } }
