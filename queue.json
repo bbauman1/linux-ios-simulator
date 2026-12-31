@@ -19,17 +19,6 @@
    "hurry": false
   },
   {
-   "pr": 1000126,
-   "branch": "uikit/core",
-   "sha": "3674075218225a8fe1067b59b45668974e3574b5",
-   "title": "One look from Info.plist, traits of window scenes, delegate methods of subclasses, and windows that go away",
-   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798680799.8049033,
-   "hurry": false,
-   "ok": "3674075218225a8fe1067b59b45668974e3574b5",
-   "on": "aeaf84ed60516b89b29ee8700b30018c29e540b2"
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -61,18 +50,6 @@
    "hurry": false,
    "ok": "c1bf596dabb04a5f113fe15a5833c50e08915bc2",
    "on": "aeaf84ed60516b89b29ee8700b30018c29e540b2"
-  },
-  {
-   "pr": 1000120,
-   "branch": "apps/untried-swiftui-2",
-   "sha": "4c9a40a3aa33b0c7dbfb3acc4258bc7cd3a3b1c9",
-   "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
-   "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798680224.7025208,
-   "hurry": false,
-   "ok": "4c9a40a3aa33b0c7dbfb3acc4258bc7cd3a3b1c9",
-   "on": "aeaf84ed60516b89b29ee8700b30018c29e540b2",
-   "pull": 598
   },
   {
    "pr": 1000121,
@@ -194,7 +171,8 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000126": "setup or the test apps fail on your branch together with main at 13d8387. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s"
  },
  "test": {
   "by": "a newer version",
@@ -320,8 +298,6 @@
   }
  ],
  "landed": [
-  489,
-  480,
   489,
   493,
   480,
@@ -519,7 +495,9 @@
   1000123,
   1000123,
   1000123,
-  1000124
+  1000124,
+  1000124,
+  1000120
  ],
  "last": 1000138,
  "pulls": {
