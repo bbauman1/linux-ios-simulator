@@ -119,6 +119,16 @@ typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMa
 - (void)setParagraphStyle:(NSParagraphStyle *)style;
 @end
 
+// For Swift, uikit-bridge/Sources/UIKit/Coding.swift has this
+@interface NSShadow (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSTextTab (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSTextList (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSParagraphStyle (NSTextForObjectiveC) <NSSecureCoding>
+@end
+
 typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
   NSStringDrawingUsesLineFragmentOrigin = 1 << 0, NSStringDrawingUsesFontLeading = 1 << 1, NSStringDrawingUsesDeviceMetrics = 1 << 3,
   NSStringDrawingTruncatesLastVisibleLine = 1 << 5,

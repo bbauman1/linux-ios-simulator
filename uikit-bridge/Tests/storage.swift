@@ -75,6 +75,19 @@ final class Listener: NSObject, NSTextStorageDelegate {
         let archive = try? NSKeyedArchiver.archivedData(withRootObject: picture, requiringSecureCoding: true)
         let back = archive.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: Picture.self, from: $0) }
         check("an archived attachment", back?.contents == Data([1, 2, 3]) && back?.fileType == "public.data" && back?.bounds == picture.bounds, back as Any)
+        // A formatted text in an archive, as editors save it
+        style.tabStops = [NSTextTab(textAlignment: .center, location: 50)]; style.textLists = [NSTextList(markerFormat: .disc, options: [], startingItemNumber: 3)]
+        let shadow = NSShadow(); shadow.shadowOffset = CGSize(width: 2, height: 3); shadow.shadowBlurRadius = 4; shadow.shadowColor = UIColor.red
+        let look: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 20), .foregroundColor: UIColor.blue, .paragraphStyle: style, .shadow: shadow, .underlineStyle: 1]
+        let formatted = NSMutableAttributedString(string: "formatted", attributes: look); formatted.append(NSAttributedString(string: " and plain", attributes: [.paragraphStyle: NSParagraphStyle.default]))
+        do {
+            let saved = try NSKeyedArchiver.archivedData(withRootObject: formatted, requiringSecureCoding: false)
+            let text = try NSKeyedUnarchiver.unarchivedObject(ofClass: NSAttributedString.self, from: saved)
+            let a = text?.attributes(at: 0, effectiveRange: nil) ?? [:]
+            check("a formatted text in an archive", text?.string == formatted.string && (a[.font] as? UIFont) == .boldSystemFont(ofSize: 20) && (a[.foregroundColor] as? UIColor) == .blue && (a[.underlineStyle] as? Int) == 1, a)
+            check("its paragraph style", (a[.paragraphStyle] as? NSParagraphStyle) == style && (a[.shadow] as? NSShadow)?.shadowBlurRadius == 4, (a[.paragraphStyle] as Any, style))
+            check("a plain style", (text?.attribute(.paragraphStyle, at: 12, effectiveRange: nil) as? NSParagraphStyle) == .default)
+        } catch { check("a formatted text in an archive", false, error) }
         // The storage as an attributed string that apps change, as text editors do
         let editor = UITextView(); editor.text = "abc def"
         let live = editor.writer!, all = { NSRange(location: 0, length: live.length) }

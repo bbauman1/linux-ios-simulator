@@ -149,6 +149,8 @@ void so_begin_pdf(void *data, void (*done)(void *data, const void *_Nullable byt
 long so_attributed_length(void *attributed);
 /// How often a text storage was edited, and how many of these edits its own processing made.
 SORange so_storage_edits(void *storage);
+/// Gives a paragraph style, also one that can't be changed, the values of another.
+void so_style_take(void *style, void *from);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));

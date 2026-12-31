@@ -52,6 +52,11 @@ SWIFT_PROTOCOLS["NSTextAttachment"] = ["NSSecureCoding"]
 # Apps subclass this one, so its initializer is a designated one. SEL_INIT is the number of the selector init.
 SWIFT_MEMBERS["NSTextAttachment"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
     "public required init?(coder: NSCoder) { _begin(); super.init(); if _end() { _construct(self, SEL_INIT, { o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P) -> _P?).self)(o, _S[SEL_INIT]!) }) }; _decode(self, coder) }"]
+for name, start in (("NSParagraphStyle", "self.init(); _decode(self, coder)"), ("NSShadow", "self.init(); _decode(self, coder)"),
+                    ("NSTextTab", "self.init(textAlignment: NSTextAlignment(rawValue: coder.decodeInteger(forKey: \"alignment\")) ?? .left, location: CGFloat(coder.decodeDouble(forKey: \"location\")))"),
+                    ("NSTextList", "guard let v = _decodeList(coder) else { return nil }; self.init(markerFormat: v.0, options: v.1, startingItemNumber: v.2)")):
+    SWIFT_PROTOCOLS[name] = ["NSSecureCoding"]
+    SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }", "public required convenience init?(coder: NSCoder) { " + start + " }"]
 for name in ("UIView", "UIViewController"):
     SWIFT_MEMBERS[name] = ["/// For apps that override it. Views and view controllers themselves write nothing.", "open func encode(with coder: NSCoder) {}"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}

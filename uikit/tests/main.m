@@ -8280,6 +8280,18 @@ static void TestTextExtras(void) {
   full.bounds = CGRectMake(1, -2, 30, 40);
   full = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:full]];
   CHECK(full.contents.length == 3 && [full.fileType isEqual:@"public.text"] && CGRectEqualToRect(full.bounds, CGRectMake(1, -2, 30, 40)));
+  // Styles in an archive: one that can be changed and one that can't.
+  NSMutableParagraphStyle *kept = [NSMutableParagraphStyle new];
+  kept.headIndent = 12; kept.alignment = NSTextAlignmentRight; kept.usesDefaultHyphenation = YES;
+  kept.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentCenter location:50 options:@{}] ];
+  kept.textLists = @[ [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0 startingItemNumber:3] ];
+  for (NSParagraphStyle *p in @[ kept, [kept copy], [NSParagraphStyle defaultParagraphStyle] ]) {
+    NSParagraphStyle *again = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:p]];
+    CHECK([again isEqual:p] && [again class] == [p class]);
+  }
+  NSShadow *drop = [NSShadow new]; drop.shadowOffset = CGSizeMake(2, 3); drop.shadowBlurRadius = 4; drop.shadowColor = UIColor.redColor;
+  drop = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:drop]];
+  CHECK(drop.shadowOffset.height == 3 && drop.shadowBlurRadius == 4 && [drop.shadowColor isEqual:UIColor.redColor]);
   // Undo with a block.
   NSUndoManager *u = [NSUndoManager new];
   NSMutableArray *list = [@[ @"one" ] mutableCopy];

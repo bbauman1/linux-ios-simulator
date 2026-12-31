@@ -369,7 +369,9 @@ void so_attributed_remove(void *a, void *name, SORange r) { [(NSMutableAttribute
 void so_attributed_editing(void *a, int begins) { if (begins) [(NSMutableAttributedString *)a beginEditing]; else [(NSMutableAttributedString *)a endEditing]; }
 @interface NSObject (SOStorage)
 - (NSRange)simEdits;
+- (void)simTake:(id)style;
 @end
+void so_style_take(void *p, void *from) { [(NSObject *)p simTake:(id)from]; }
 SORange so_storage_edits(void *s) { NSRange r = [(NSObject *)s simEdits]; return (SORange){r.location, r.length}; }
 long so_attributed_length(void *a) { return (long)[(NSAttributedString *)a length]; }
 void *so_attributed_string(void *a) { return [(NSAttributedString *)a string]; }
