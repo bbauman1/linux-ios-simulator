@@ -6,7 +6,7 @@ public struct SearchFieldPlacement: Sendable {
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens? }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens? }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -87,8 +87,10 @@ extension View {
 private struct Searching: ViewModifier {
     let search: SearchContent
     @State private var outer = OuterSearch()
+    @State private var wasUsed = StateLocation(false)
     func body(content: Content) -> some View {
-        let _ = outer.content = search
+        var search = search
+        let _ = search.wasUsed = wasUsed, _ = outer.content = search
         content.environment(\.outerSearch, outer).transformPreference(BarKey.self) { [search] in $0.search = search }
     }
 }
@@ -98,7 +100,7 @@ final class OuterSearch { nonisolated(unsafe) var content: SearchContent?; nonis
 @MainActor final class TabField {
     let bar: StateLocation<BarContent>, title: TitleCollapse
     init(bar: StateLocation<BarContent>, title: TitleCollapse) { (self.bar, self.title) = (bar, title) }
-    func start() { title.isSearching.set(true, transaction: .current); bar.current.search?.isPresented?.wrappedValue = true }
+    func start() { title.isSearching.set(true, transaction: .current); bar.current.search?.wasUsed?.set(true, transaction: .current); bar.current.search?.isPresented?.wrappedValue = true }
     func end() { bar.current.search?.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); bar.current.search?.isPresented?.wrappedValue = false }
 }
 private struct OuterSearchKey: EnvironmentKey { static var defaultValue: OuterSearch? { nil } }
@@ -206,9 +208,10 @@ struct SearchField: View {
     var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } }.environment(\.submitNeedsText, true) }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
-        let floats = look == .floating || look == .tabBar, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2
+        let floats = look == .floating || look == .tabBar
         var fold: CGFloat?
         if case .folding(let folded) = look { fold = folded }
+        let height: CGFloat = floats ? 48 : fold != nil && search.wasUsed?.get() != true ? 42 : 44, inset = (height - 20 - 1 / 3) / 2
         return HStack(spacing: floats ? 8 + 2 / 3 : 7 + 1 / 3) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).frame(width: 20 + 2 / 3).accessibilityHidden(true)
                 .opacity(look == .tabBar ? 0 : 1)  // the tab bar brings its own

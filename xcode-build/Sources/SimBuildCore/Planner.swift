@@ -1064,6 +1064,13 @@ public final class Planner {
         var output = Output()
         if toolchain.modulePathsWhenImported[target.name] != nil { return output }  // The toolchain has a stand-in.
         let path = target.prebuiltLibraries.first ?? target.name
+        if !host, let own = OwnLibrary(at: path) {
+            output.clangFlags = own.clangFlags
+            output.interface = own.moduleMap.map { [$0] } ?? []
+            output.linkFlags = own.archives
+            output.linkInputs = own.archives
+            return output
+        }
         do {
             guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }
             #if !arch(x86_64)
