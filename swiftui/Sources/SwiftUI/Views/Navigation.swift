@@ -999,11 +999,13 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.isWideWindow) private var isWide
-    /// What a sheet below its full height presents goes over the whole window, so the root around the sheet shows it.
+    /// What a sheet below its full height, or any sheet on iOS 27, presents goes over the whole window, so the root around the sheet shows it.
     @Environment(\.isInPartialSheet) private var isInPartialSheet
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
+        // On iOS 27 a full sheet over another one leaves the top of that visible.
+        let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
@@ -1029,7 +1031,7 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
@@ -1058,7 +1060,9 @@ struct PresentationRoot<Content: View>: View {
     }
 }
 struct PresentationView: View {
-    let item: Presentation, setFull: @MainActor (Bool) -> Void
+    let item: Presentation
+    var isBehind = false, isOver = false
+    let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
@@ -1068,7 +1072,7 @@ struct PresentationView: View {
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
-            SheetView(item: item, setFull: setFull)
+            SheetView(item: item, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
         case .dialog where (usesGlass || isWide) && item.anchor != nil:

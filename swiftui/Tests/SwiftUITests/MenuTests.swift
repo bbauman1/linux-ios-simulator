@@ -236,6 +236,20 @@ extension ViewHost {
         let steps = zip(tops.dropFirst(), tops).map { abs($0 - $1) }, row = steps[1]
         #expect(steps[3] == row && [steps[0], steps[2], steps[4]].allSatisfy { $0 > row + 10 })
     }
+    private struct Nested: View {
+        let n: Int
+        @State var next = false
+        var body: some View { VStack { Text("Sheet \(n)"); Button("Open \(n + 1)") { next = true }; Spacer() }.sheet(isPresented: $next) { Nested(n: n + 1) } }
+    }
+    @Test func aSheetOverASheetBeginsLower() {
+        do {
+            let host = phone(Nested(n: 0), ios: 27); _ = host.render()
+            open(host, "Open 1"); guard let first = host.frame(label: "Sheet 1") else { Issue.record("no sheet"); return }
+            open(host, "Open 2"); guard let second = host.frame(label: "Sheet 2") else { Issue.record("no second sheet"); return }
+            #expect(abs(second[1] - first[1] - 10) < 0.5)
+            open(host, "Open 3"); #expect(host.frame(label: "Sheet 3")?[1] == second[1])
+        }
+    }
     private struct Asks: View {
         let title: String
         @State var isShown = false
