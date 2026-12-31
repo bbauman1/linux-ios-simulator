@@ -256,3 +256,8 @@ import UIKit
 #if SIM_OBJC_RUNTIME
 private func _new(_ type: AnyClass) -> AnyObject? { (type as? NSObject.Type)?.init() }
 #endif
+
+extension UISceneSession.Role {
+  /// The role of the scene that an app shows in a car
+  public static let carTemplateApplication = UISceneSession.Role(rawValue: "CPTemplateApplicationSceneSessionRoleApplication")
+}

@@ -50,6 +50,9 @@ struct simsound_player {
     double jump;
     void (*ended)(void *);
     void *context;
+    simsound_filter filter;
+    void *filter_context;
+    int filtering;
 };
 
 /// Guards everything in this file.
@@ -323,9 +326,28 @@ static const int16_t *next(simsound_player *p, int *over) {
 static void render(void *context, float *samples, uint32_t frames, int64_t time) {
     (void)time;
     simsound_player *p = context;
-    float sum[2] = {0}, peak[2] = {0}, to[2];
+    float sum[2] = {0}, peak[2] = {0}, to[2], raw[frames * 2];
     int over = 0;
+    uint32_t count = 0;
     pthread_mutex_lock(&lock);
+    // A sound that had to wait for its first samples starts from its beginning, unless it is very late.
+    if (p->clip->end > p->place && p->waited > RATE / 4) p->place += p->waited;
+    if (p->clip->end > p->place) p->waited = 0;
+    for (; count < frames; count++) {
+        const int16_t *frame = next(p, &over);
+        if (!frame) { if (!over) p->waited += (int)(frames - count); break; }
+        for (int c = 0; c < 2; c++) raw[count * 2 + (uint32_t)c] = (float)frame[c] / 32768;
+    }
+    if (p->filter && count) {
+        // The app's own code runs here, so nothing may wait for it but a change of the filter and the player's end.
+        simsound_filter filter = p->filter; void *of = p->filter_context;
+        p->filtering = 1;
+        pthread_mutex_unlock(&lock);
+        filter(of, raw, count);
+        pthread_mutex_lock(&lock);
+        p->filtering = 0;
+        pthread_cond_broadcast(&moved);
+    }
     if (p->volume != p->target) {
         p->volume += p->step;
         if ((p->step >= 0) == (p->volume >= p->target)) p->volume = p->target;
@@ -335,15 +357,10 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
     to[1] = quiet ? 0 : p->volume * fminf(1, 1 + p->pan);
     if (p->fresh) memcpy(p->gain, to, sizeof to);
     p->fresh = 0;
-    // A sound that had to wait for its first samples starts from its beginning, unless it is very late.
-    if (p->clip->end > p->place && p->waited > RATE / 4) p->place += p->waited;
-    if (p->clip->end > p->place) p->waited = 0;
-    for (uint32_t i = 0; i < frames; i++) {
-        const int16_t *frame = next(p, &over);
-        if (!frame) { if (!over) p->waited += (int)(frames - i); break; }
+    for (uint32_t i = 0; i < count; i++) {
         for (int c = 0; c < 2; c++) {
             // Gains change along the block, so that nothing clicks.
-            float gain = p->gain[c] + (to[c] - p->gain[c]) * (float)(i + 1) / (float)frames, value = (float)frame[c] / 32768 * gain;
+            float gain = p->gain[c] + (to[c] - p->gain[c]) * (float)(i + 1) / (float)frames, value = raw[i * 2 + (uint32_t)c] * gain;
             samples[i * 2 + (uint32_t)c] = value;
             sum[c] += value * value; peak[c] = fmaxf(peak[c], fabsf(value));
         }
@@ -381,6 +398,13 @@ void simsound_player_on_end(simsound_player *p, void (*ended)(void *), void *con
     pthread_mutex_lock(&lock);
     wait_for_end(p);
     p->ended = ended; p->context = context;
+    pthread_mutex_unlock(&lock);
+}
+
+void simsound_player_set_filter(simsound_player *p, simsound_filter filter, void *context) {
+    pthread_mutex_lock(&lock);
+    while (p->filtering) pthread_cond_wait(&moved, &lock);
+    p->filter = filter; p->filter_context = context;
     pthread_mutex_unlock(&lock);
 }
 

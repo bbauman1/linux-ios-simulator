@@ -36,6 +36,10 @@ void simsound_player_close(simsound_player *player);
 /// `ended` runs each time the sound has played to its end or can't be read, on the mixer's thread. It must not wait for anything.
 /// Once this or `simsound_player_close` returns, the old `ended` isn't running and won't be called, unless it is `ended` that called them.
 void simsound_player_on_end(simsound_player *player, void (*ended)(void *context), void *context);
+/// Changes a player's samples (two channels, side by side) before its volume does, on the mixer's thread.
+typedef void (*simsound_filter)(void *context, float *samples, uint32_t frames);
+/// Once this returns, the old filter isn't running and won't be called. NULL takes it away. A filter must not call it.
+void simsound_player_set_filter(simsound_player *player, simsound_filter filter, void *context);
 /// Reads the start, so that `play` is heard at once.
 void simsound_player_prepare(simsound_player *player, double seconds);
 /// Plays from a place in the sound. A rate other than 1 keeps the pitch. `loops`: how often to start again, or -1 for ever.

@@ -29,7 +29,7 @@ open class MLModelConfiguration: NSObject, NSCopying, @unchecked Sendable {
         return new
     }
 }
-open class MLPredictionOptions: NSObject, @unchecked Sendable { open var usesCPUOnly = false }
+open class MLPredictionOptions: NSObject, @unchecked Sendable { open var usesCPUOnly = false, outputBackings: [String: Any] = [:] }
 
 // MARK: Values
 public enum MLFeatureType: Int, Sendable { case invalid, int64, double, string, image, multiArray, dictionary, sequence, state }

@@ -33,10 +33,10 @@ public final class DictationTranscriber: LocaleDependentSpeechModule, @unchecked
   private let out: AsyncThrowingStream<Result, any Error>.Continuation, inner: SpeechTranscriber
   public init(locale: Locale, contentHints: Set<ContentHint>, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) {
     selectedLocales = [locale]; (results, out) = AsyncThrowingStream.makeStream()
-    inner = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: reportingOptions.contains(.volatileResults) ? [.volatileResults] : [], attributeOptions: [])
+    inner = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: reportingOptions.contains(.volatileResults) ? [.volatileResults] : [], attributeOptions: Set(attributeOptions.map { $0 == .audioTimeRange ? .audioTimeRange : .transcriptionConfidence }))
   }
   public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, contentHints: preset.contentHints, transcriptionOptions: preset.transcriptionOptions, reportingOptions: preset.reportingOptions, attributeOptions: preset.attributeOptions) }
-  public func _hear(_ sound: AsyncStream<Void>) async {
+  public func _hear(_ sound: AsyncStream<Double>) async {
     async let hearing: Void = inner._hear(sound)
     do { for try await one in inner.results { out.yield(Result(text: one.text, isFinal: one.isFinal, range: one.range)) }; out.finish() } catch { out.finish(throwing: error) }
     await hearing
@@ -52,7 +52,7 @@ public final class SpeechDetector: SpeechModule, @unchecked Sendable {
   private let out: AsyncThrowingStream<Result, any Error>.Continuation, reports: Bool
   public init(detectionOptions: DetectionOptions, reportResults: Bool) { (results, out) = AsyncThrowingStream.makeStream(); reports = reportResults }
   public convenience init() { self.init(detectionOptions: .init(sensitivityLevel: .medium), reportResults: false) }
-  public func _hear(_ sound: AsyncStream<Void>) async {
+  public func _hear(_ sound: AsyncStream<Double>) async {
     let speaks = await SpeechTranscriber.isAvailable; for await _ in sound where reports { out.yield(Result(speechDetected: speaks, range: CMTimeRange(start: .zero, duration: .zero))) }; out.finish()
   }
 }
