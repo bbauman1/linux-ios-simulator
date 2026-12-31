@@ -19,17 +19,6 @@
    "hurry": false
   },
   {
-   "pr": 1000139,
-   "branch": "mapkit/ghost-walks",
-   "sha": "d4c944b40326bd36518d34478fdb0b991765dd28",
-   "title": "Run OpenHikes and PathTracker; move along routes, a compass, and notifications at places",
-   "body": "What an agent testing a map app asked for, and OpenHikes, a hiking app that builds from its unedited project.\n\n**For map and location apps**\n- `tapsim follow_route` moves the device along `points` or a GPX file at a `speed`, or by the file's times. Apps get speed and course with each place. `set_location` takes `speed`, `course` and `heading` too.\n- The compass works in CoreLocation and on maps (`followWithHeading`, `userLocation(followsHeading:)`). `SIM_HEADING=none` is a device without one.\n- `UNLocationNotificationTrigger`: the notification comes when the device enters or leaves the place.\n- While an app is in the background, its notifications show as banners, and a tap on one opens the app.\n- Screenshots and other commands wait until a map has loaded, within `settle_timeout`.\n- Each marker of a SwiftUI map is one element with its title and the pin's frame, and a tap on it selects it.\n\n**For OpenHikes**\n- SwiftData: a history of what was saved (`fetchHistory`, `deleteHistory`, tokens and authors), kept while the app runs, and `access` and `withMutation` on models.\n- SwiftUI: alerts, dialogs, pushed pages and inspectors build their content at once, as Apple's do, so an app can pass a builder on without `@escaping`. `onMove` and `onDelete` work on any dynamic content.\n- Source rewriter: results of type `some ToolbarContent` and `some AsyncSequence` that differ by iOS version, and ways around two crashes of Swift 6.3.3: default arguments that name a `@concurrent` function, and `Observations` of a function on the main actor.\n- UIKit: the app's notifications as types (`UIApplication.DidBecomeActiveMessage` and others).\n- MapKit's overlay renderers belong to no actor, and HealthKit's async functions run on the caller's actor, as Apple's do.\n- Smaller names in CloudKit (sorting by distance), App Intents, Charts, TipKit and Foundation.\n\nChecked: a small map app with a slow map server, driven through the commands above, and the first screens of OpenHikes and of a tour app, both unedited. Tests of MapKit, TipKit, CoreLocation, notifications, SwiftData, CloudKit, HealthKit, the viewer's commands and the source rewriter pass. Speed and course follow Apple's documentation and weren't compared with an iPhone.\n\n## PathTracker\n\n[PathTracker](https://github.com/lxyeternal/PathTracker), a location diary with 200 source files, builds unedited and records a route that `tapsim follow_route` walks. What it needed:\n\n- **CloudKit sharing.** `CKShare` with participants, permissions and links, share metadata, the three share operations, and `UICloudSharingController`. Everything stays in the local stand-in, so nobody else can join a share.\n- **InfoPlist translations.** Permission questions and the app's name use the language that the app runs in. Untranslated keys of `InfoPlist.xcstrings` no longer replace the values of Info.plist.\n- **Conditions that Swift 6.3 can't check.** `list.contains { abs(a - $0) < 4 && abs(b - $1) < 4 && ... }` made the compiler give up. The rewriter turns the condition into a statement of its own.\n- **Safe area.** A view with a fixed height that ignores the top safe area moves up to the edge. On iOS 27 the title bar is tinted from the start over a page that begins under it. Both follow captures from Apple's simulator (iOS 18.0 and 27.2) of a small test app.\n- **Places.** Notifications that wait for a place outlive a restart. Access that was given with `SIM_LOCATION` stays for the next start. `startMonitoringSignificantLocationChanges` reports moves of 500 meters or more, no longer every move.\n\nChecked on Linux:\n- Unit tests: SwiftUI (505), NotificationRestartTests, CloudSharingTests, CloudKitTests, StreamTests, LocationTests, RouteTests, LocationNotificationTests, PermissionTests, and the bridge's default-arguments.\n- PathTracker with the iOS 27 look: welcome pages, the four main pages, a 2.3 km simulated route and its map. Its sharing screen compiles but hasn't been opened, and its iCloud features weren't tried in the app.",
-   "since": 1798683276.8074567,
-   "hurry": false,
-   "ok": "d4c944b40326bd36518d34478fdb0b991765dd28",
-   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
-  },
-  {
    "pr": 1000142,
    "branch": "ipad/more-tab",
    "sha": "c9b2b4f3cb2329bedd29dcf0f923b202019bf697",
@@ -141,7 +130,8 @@
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
   "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000126": "setup or the test apps fail on your branch together with main at 13d8387. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s",
-  "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again"
+  "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
+  "1000139": "it conflicts with main in frameworks/Sources/MapKit/Overlays.swift, uikit-bridge/Sources/simrewrite/main.swift, viewer/link/simlink.c, viewer/link/simlink.h. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
@@ -215,25 +205,21 @@
    "by": "8403642a",
    "kind": "train",
    "prs": [
+    1000172
+   ],
+   "shas": [
+    "46b9b8d511d0b9a49685b4ec152199647b7a1b8a"
+   ],
+   "since": 1798693160.8712041,
+   "beat": 1798693160.8712044,
+   "clashing": [
     1000139,
     1000142,
     1000168,
-    1000172,
     1000174,
     1000181,
     1000182
-   ],
-   "shas": [
-    "d4c944b40326bd36518d34478fdb0b991765dd28",
-    "c9b2b4f3cb2329bedd29dcf0f923b202019bf697",
-    "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
-    "46b9b8d511d0b9a49685b4ec152199647b7a1b8a",
-    "9851c9fcc2ccf58c45e774155ba5183a748fdb5c",
-    "188719aea9df0c5f84ea69265e942f9b236ae1fb",
-    "45d0d7a19ab97e9b1560f766f5a9176e67f556f9"
-   ],
-   "since": 1798693160.8712041,
-   "beat": 1798693160.8712044
+   ]
   },
   {
    "by": "855a4093",
@@ -596,7 +582,9 @@
   "1000186": 645,
   "1000187": 646
  },
- "clashed": [],
+ "clashed": [
+  "mapkit/ghost-walks"
+ ],
  "behind": [
   [
    1000139,
