@@ -211,7 +211,7 @@ open class SCNGeometry: NSObject, NSCopying {
   public override init() { given = nil; super.init() }
   public convenience init(sources: [SCNGeometrySource], elements: [SCNGeometryElement]?) { self.init(); given = (sources, elements ?? []) }
   public required init?(coder: NSCoder) { nil }
-  init(copying other: SCNGeometry) { given = other.given; super.init(); (name, materials, subdivisionLevel, made, madeFrom, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.madeFrom, other.levelsOfDetail) }
+  convenience init(copying other: SCNGeometry) { self.init(); given = other.given; (name, materials, subdivisionLevel, made, madeFrom, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.madeFrom, other.levelsOfDetail) }
 
   func build(_ mesh: Mesh) {}
   final func reshape() { made = nil; Changes.note() }
