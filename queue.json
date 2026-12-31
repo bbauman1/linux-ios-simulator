@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000070,
-   "branch": "xcode-build/libraries",
-   "sha": "449456e1f42cb57071c060f677b9c0257ec92d30",
-   "title": "Storyboard fixes, Swift 4 names, and packages for iOS 27",
-   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n**simbuild**\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798674331.7639601,
-   "ok": "449456e1f42cb57071c060f677b9c0257ec92d30",
-   "on": "54be368828574eff059bfc06046534ddaa36e6dd"
-  },
-  {
    "pr": 1000078,
    "branch": "swiftui/merge",
    "sha": "5c71d6ba7de1484778d98b02560dadccb7173909",
@@ -104,7 +94,8 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000080": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000080": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000070": "it conflicts with main in frameworks/Sources/FoundationAdditions/ObjectiveCNames.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
@@ -154,17 +145,18 @@
    "by": "4b5d6102",
    "kind": "train",
    "prs": [
-    1000070,
     1000078,
     1000092
    ],
    "shas": [
-    "449456e1f42cb57071c060f677b9c0257ec92d30",
     "5c71d6ba7de1484778d98b02560dadccb7173909",
     "20c183a39edb7cace68432970deb353075eb2055"
    ],
    "since": 1798677978.8634484,
-   "beat": 1798677978.8634484
+   "beat": 1798677978.8634484,
+   "clashing": [
+    1000070
+   ]
   },
   {
    "by": "bffdaa02",
@@ -443,7 +435,8 @@
  },
  "clashed": [
   "uikit/core",
-  "frameworks/system-modules"
+  "frameworks/system-modules",
+  "xcode-build/libraries"
  ],
  "behind": [
   [
