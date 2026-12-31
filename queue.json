@@ -128,6 +128,14 @@
    "title": "Closed navigation stacks and ended timers leave memory",
    "body": "Two leaks that showed in an app that was used for minutes.\n\n**Closed navigation stacks.** A stack's state has the actions that push and pop. They hold the stack, which holds the state, so every sheet with a `NavigationStack` stayed in memory after it closed, with whatever the app gave it. State that keeps such actions now lets go of them when its view leaves for good (`HoldsItsView`). Test: `aClosedStackLeavesNothingBehind`, which found all four closed pages before.\n\n**Timers.** Foundation's `Timer` on Linux holds itself and gives Core Foundation no way to let go, so every timer stayed for good, with what its block holds. Repeating effects make many a second. `CLocalized/timers.c` puts a function in Foundation's jump table for `CFRunLoopTimerCreate` that adds the missing release. Test: `TimerTests`.",
    "since": 1798682035.969906
+  },
+  {
+   "pr": 1000132,
+   "branch": "rendering/engine",
+   "sha": "1e75eb4d393b9361d4d0fc5c265db8765f89254c",
+   "title": "Metal shaders with lists of lights run on eight pixels at once",
+   "body": "Three kinds of Metal shaders ran one pixel at a time, or not at all, and now run on eight pixels at once:\n\n- A struct that holds an array of structs, such as a scene with its lights.\n- `constant bool a = !on, b = on && kind > 1;`: several constants in one line that depend on function constants. Only the first was recognized, and the file didn't compile.\n- `x * list[i].value`, where each pixel may ask for another `i`. The place was only looked up per pixel if nothing was multiplied before it.\n\nTest: a compute function with lights in a struct, indexed per thread, under six sets of function constants, against numbers worked out in the test. 170 shader files of an open source photo app compile as before.",
+   "since": 1798682257.1059406
   }
  ],
  "refused": {
@@ -142,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682261.7996707,
-  "beat": 1798682261.799671
+  "since": 1798682267.2078521,
+  "beat": 1798682267.2078524
  },
  "limit": 8,
  "runs": [
@@ -437,7 +445,7 @@
   1000123,
   1000123
  ],
- "last": 1000131,
+ "last": 1000132,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
