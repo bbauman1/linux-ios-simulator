@@ -447,6 +447,7 @@ public struct SubmitTriggers: OptionSet, Sendable {
 }
 /// Without a color the placeholder blends with the glass below it.
 private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
+private struct IsPlaceholderKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct AutocorrectionKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
@@ -455,6 +456,8 @@ extension EnvironmentValues {
     public var autocorrectionDisabled: Bool { get { self[AutocorrectionKey.self] ?? false } set { self[AutocorrectionKey.self] = newValue } }
     /// The older name, nil where nobody said anything
     public var disableAutocorrection: Bool? { get { self[AutocorrectionKey.self] } set { self[AutocorrectionKey.self] = newValue } }
+    /// Whether the text is what an empty field shows.
+    var isPlaceholder: Bool { get { self[IsPlaceholderKey.self] } set { self[IsPlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
@@ -567,7 +570,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil).environment(\.isPlaceholder, true)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in

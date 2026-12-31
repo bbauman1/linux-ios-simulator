@@ -172,15 +172,15 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
             return read.runs.flatMap { run -> [(String, [Text.Modifier])] in
                 let part = String(read[run.range].characters), marks = Text.modifiers(run.attributes, env)
                 let isDone = run.attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] != nil || run.attributes[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self]?.contains(.code) == true
-                return isDone ? [(part, marks)] : linked(part, marks)
+                return isDone ? [(part, marks)] : linked(part, marks, env)
             }
         }
         #endif
-        return linked(text, [])
+        return linked(text, [], env)
     }
-    /// Web addresses in the text become links by themselves. Where one ends follows GitHub's Markdown.
-    private static func linked(_ text: String, _ marks: [Text.Modifier]) -> [(String, [Text.Modifier])] {
-        guard text.contains("://") || text.contains("www.") else { return [(text, marks)] }
+    /// Web addresses in the text become links by themselves, but not in the placeholder of a field. Where one ends follows GitHub's Markdown.
+    @MainActor private static func linked(_ text: String, _ marks: [Text.Modifier], _ env: EnvironmentValues) -> [(String, [Text.Modifier])] {
+        guard !env.isPlaceholder, text.contains("://") || text.contains("www.") else { return [(text, marks)] }
         var result: [(String, [Text.Modifier])] = [], plain = "", rest = text[...]
         while let first = rest.first {
             let isStart = plain.last.map { $0.isWhitespace || "*_~(".contains($0) } ?? true
