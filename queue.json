@@ -54,7 +54,9 @@
    "sha": "80382b7cac6da5cffaa71719a42769f9cedcfb04",
    "title": "Keep the shadows of resting cards, and lay out only what changed",
    "body": "Fewer pictures and texts are worked out again when nothing about them changed.\n\n- Shadows of cards that rest are kept while something else moves. Images under a rounded clip are drawn in pieces, and each piece counted as a new image, so the shadow around it was blurred again in every picture. A recording now says which image the pieces come from.\n- A soft layer inside a fading page is worked out once, not once for each strip. A card that grows out of a grid takes 7.8 ms a picture, was 15.\n- Long texts with a limit of lines are laid out by paragraph too. Typing in a SwiftUI TextEditor with 40,000 letters takes 5 ms of layout, was 40.\n- Short plain texts that were laid out not long ago are given out again. Labels are measured, placed and drawn one after the other, each time from a new text.\n- Auto Layout: the rows of places and sizes stay as they are while constraints are solved, since they never decide what gives way. A form of 30 boxes that hides half its parts takes 15 ms of layout, was 43.\n\nChecked with the renderer's and UIKit's tests, 1,500 random windows of constraints, and UIKit's test pictures: three differ, by at most 2 levels.",
-   "since": 1798674712.2751787
+   "since": 1798674712.2751787,
+   "ok": "80382b7cac6da5cffaa71719a42769f9cedcfb04",
+   "on": "98736c2c35425ac737dfc715a089d997c53d59bf"
   },
   {
    "pr": 1000075,
@@ -108,8 +110,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675448.446636,
-  "beat": 1798675448.4466362
+  "since": 1798675454.2200212,
+  "beat": 1798675454.2200212
  },
  "limit": 8,
  "runs": [
@@ -139,7 +141,7 @@
   },
   {
    "by": "4b6ea388",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     1000073
    ],
