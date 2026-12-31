@@ -12,14 +12,14 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class GCControllerLiveInput: NSObject, @unchecked Sendable {
+open class GCControllerLiveInput: GCControllerInputState, @unchecked Sendable {
   open var unmapped: GCControllerLiveInput? = nil
   open func nextInputState() -> (any GCControllerInputState & GCDevicePhysicalInputStateDiff)? { _idle(); return nil }
   open func capture() -> GCControllerInputState { _idle(); return GCControllerInputState() }
 }
 open class GCControllerInputState: NSObject, @unchecked Sendable {
 }
-open class GCMouseInput: NSObject, @unchecked Sendable {
+open class GCMouseInput: GCPhysicalInputProfile, @unchecked Sendable {
   private var _leftButton: GCControllerButtonInput?; open var leftButton: GCControllerButtonInput { get { if let it = _leftButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftButton = it; return it } set { _leftButton = newValue } }
   open var rightButton: GCControllerButtonInput? = nil
   open var middleButton: GCControllerButtonInput? = nil
@@ -29,37 +29,38 @@ open class GCMouseInput: NSObject, @unchecked Sendable {
 extension GCExtendedGamepad {
   public func saveSnapshot() -> GCExtendedGamepadSnapshot { _idle(); return GCExtendedGamepadSnapshot() }
 }
-open class GCDualShockGamepad: NSObject, @unchecked Sendable {
+open class GCDualShockGamepad: GCExtendedGamepad, @unchecked Sendable {
   open var touchpadButton: GCControllerButtonInput! = nil
   open var touchpadPrimary: GCControllerDirectionPad! = nil
   open var touchpadSecondary: GCControllerDirectionPad! = nil
 }
-open class GCXboxGamepad: NSObject, @unchecked Sendable {
+open class GCXboxGamepad: GCExtendedGamepad, @unchecked Sendable {
   open var paddleButton1: GCControllerButtonInput? = nil
   open var paddleButton2: GCControllerButtonInput? = nil
   open var paddleButton3: GCControllerButtonInput? = nil
   open var paddleButton4: GCControllerButtonInput? = nil
   open var buttonShare: GCControllerButtonInput? = nil
 }
-open class GCDualSenseGamepad: NSObject, @unchecked Sendable {
+open class GCDualSenseGamepad: GCExtendedGamepad, @unchecked Sendable {
   private var _touchpadButton: GCControllerButtonInput?; open var touchpadButton: GCControllerButtonInput { get { if let it = _touchpadButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _touchpadButton = it; return it } set { _touchpadButton = newValue } }
   private var _touchpadPrimary: GCControllerDirectionPad?; open var touchpadPrimary: GCControllerDirectionPad { get { if let it = _touchpadPrimary { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchpadPrimary = it; return it } set { _touchpadPrimary = newValue } }
   private var _touchpadSecondary: GCControllerDirectionPad?; open var touchpadSecondary: GCControllerDirectionPad { get { if let it = _touchpadSecondary { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchpadSecondary = it; return it } set { _touchpadSecondary = newValue } }
-  private var _leftTrigger: GCDualSenseAdaptiveTrigger?; open var leftTrigger: GCDualSenseAdaptiveTrigger { get { if let it = _leftTrigger { return it }; let it: GCDualSenseAdaptiveTrigger = GCDualSenseAdaptiveTrigger(); _leftTrigger = it; return it } set { _leftTrigger = newValue } }
-  private var _rightTrigger: GCDualSenseAdaptiveTrigger?; open var rightTrigger: GCDualSenseAdaptiveTrigger { get { if let it = _rightTrigger { return it }; let it: GCDualSenseAdaptiveTrigger = GCDualSenseAdaptiveTrigger(); _rightTrigger = it; return it } set { _rightTrigger = newValue } }
+  open override var leftTrigger: GCDualSenseAdaptiveTrigger { triggers.0 as! GCDualSenseAdaptiveTrigger }
+  open override var rightTrigger: GCDualSenseAdaptiveTrigger { triggers.1 as! GCDualSenseAdaptiveTrigger }
+  override class func makeTrigger() -> GCControllerButtonInput { GCDualSenseAdaptiveTrigger() }
 }
 extension GCMicroGamepad {
   public func setStateFrom(_ a: GCMicroGamepad) { _idle() }
   public func saveSnapshot() -> GCMicroGamepadSnapshot { _idle(); return GCMicroGamepadSnapshot() }
 }
-open class GCDirectionalGamepad: NSObject, @unchecked Sendable {
+open class GCDirectionalGamepad: GCMicroGamepad, @unchecked Sendable {
 }
 extension GCControllerElement { public enum SystemGestureState: Int, Sendable {
-  case enabled
-  case alwaysReceive
-  case disabled
+  case enabled = 0
+  case alwaysReceive = 1
+  case disabled = 2
 } }
-open class GCControllerTouchpad: NSObject, @unchecked Sendable {
+open class GCControllerTouchpad: GCControllerElement, @unchecked Sendable {
   private var _touchSurface: GCControllerDirectionPad?; open var touchSurface: GCControllerDirectionPad { get { if let it = _touchSurface { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchSurface = it; return it } set { _touchSurface = newValue } }
   private var _button: GCControllerButtonInput?; open var button: GCControllerButtonInput { get { if let it = _button { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _button = it; return it } set { _button = newValue } }
   open var touchState: GCControllerTouchpad.TouchState = .up
@@ -67,13 +68,13 @@ open class GCControllerTouchpad: NSObject, @unchecked Sendable {
   open func setValueForXAxis(_ a: Float, yAxis: Float, touchDown: Bool, buttonValue: Float) { _idle() }
 }
 extension GCControllerTouchpad { public enum TouchState: Int, Sendable {
-  case up
-  case down
-  case moving
+  case up = 0
+  case down = 1
+  case moving = 2
 } }
-open class GCDeviceCursor: NSObject, @unchecked Sendable {
+open class GCDeviceCursor: GCControllerDirectionPad, @unchecked Sendable {
 }
-open class GCDualSenseAdaptiveTrigger: NSObject, @unchecked Sendable {
+open class GCDualSenseAdaptiveTrigger: GCControllerButtonInput, @unchecked Sendable {
   open var mode: GCDualSenseAdaptiveTrigger.Mode = .off
   open var armPosition: Float = 0
   public static var discretePositionCount: Int { 0 }
@@ -87,11 +88,11 @@ open class GCDualSenseAdaptiveTrigger: NSObject, @unchecked Sendable {
   open func setModeSlopeFeedback(startPosition: Float, endPosition: Float, startStrength: Float, endStrength: Float) { _idle() }
 }
 extension GCDualSenseAdaptiveTrigger { public enum Mode: Int, Sendable {
-  case off
-  case feedback
-  case weapon
-  case vibration
-  case slopeFeedback
+  case off = 0
+  case feedback = 1
+  case weapon = 2
+  case vibration = 3
+  case slopeFeedback = 4
 } }
 extension GCDualSenseAdaptiveTrigger { public struct PositionalResistiveStrengths: @unchecked Sendable {
   private var _values: (Float, Float, Float, Float, Float, Float, Float, Float, Float, Float)?; public var values: (Float, Float, Float, Float, Float, Float, Float, Float, Float, Float) { get { _values ?? _missing() } set { _values = newValue } }
@@ -104,17 +105,17 @@ extension GCDualSenseAdaptiveTrigger { public struct PositionalAmplitudes: @unch
   public init() {  }
 } }
 extension GCDualSenseAdaptiveTrigger { public enum Status: Int, Sendable {
-  case unknown
-  case feedbackNoLoad
-  case feedbackLoadApplied
-  case weaponReady
-  case weaponFiring
-  case weaponFired
-  case vibrationNotVibrating
-  case vibrationIsVibrating
-  case slopeFeedbackReady
-  case slopeFeedbackApplyingLoad
-  case slopeFeedbackFinished
+  case unknown = -1
+  case feedbackNoLoad = 0
+  case feedbackLoadApplied = 1
+  case weaponReady = 2
+  case weaponFiring = 3
+  case weaponFired = 4
+  case vibrationNotVibrating = 5
+  case vibrationIsVibrating = 6
+  case slopeFeedbackReady = 7
+  case slopeFeedbackApplyingLoad = 8
+  case slopeFeedbackFinished = 9
 } }
 public protocol GCGameControllerSceneDelegate: NSObjectProtocol {
 }
@@ -219,7 +220,7 @@ extension GCStylus { public struct DidDisconnectMessage: @unchecked Sendable {
   public init(stylus: GCStylus) { self.stylus = stylus }
   init() {}
 } }
-public protocol GCDevicePhysicalInput {
+public protocol GCDevicePhysicalInput: GCDevicePhysicalInputState {
   var device: (any GCDevice)? { get }
   func nextInputState() -> (any GCDevicePhysicalInputState & GCDevicePhysicalInputStateDiff)?
   var inputStateAvailableHandler: ((any GCDevicePhysicalInput) -> Void)? { get }
@@ -238,7 +239,7 @@ extension GCDevicePhysicalInput {
   public var queue: DispatchQueue? { nil }
   public func inputState(forSpatialAccessoryAnchorTimestamp: TimeInterval) -> (any GCDevicePhysicalInputState)? { nil }
 }
-public protocol GCDevicePhysicalInputState {
+public protocol GCDevicePhysicalInputState: NSObjectProtocol {
   var device: (any GCDevice)? { get }
   var lastEventTimestamp: TimeInterval { get }
   var lastEventLatency: TimeInterval { get }
@@ -248,7 +249,7 @@ extension GCDevicePhysicalInputState {
   public var lastEventTimestamp: TimeInterval { 0 }
   public var lastEventLatency: TimeInterval { 0 }
 }
-public protocol GCDevicePhysicalInputStateDiff {
+public protocol GCDevicePhysicalInputStateDiff: NSObjectProtocol {
   func change(for a: any GCPhysicalInputElement) -> GCDevicePhysicalInputElementChange
   func changedElements() -> NSEnumerator?
 }
@@ -264,7 +265,7 @@ public enum GCDevicePhysicalInputElementChange: Int, Sendable {
 public struct GCPhysicalInputElementCollection: @unchecked Sendable {
   init() {}
 }
-public protocol GCPhysicalInputElement {
+public protocol GCPhysicalInputElement: NSObjectProtocol {
   var localizedName: String? { get }
   var sfSymbolsName: String? { get }
   var aliases: Set<String> { get }
@@ -274,7 +275,7 @@ extension GCPhysicalInputElement {
   public var sfSymbolsName: String? { nil }
   public var aliases: Set<String> { [] }
 }
-public protocol GCButtonElement {
+public protocol GCButtonElement: GCPhysicalInputElement {
   var touchedInput: (any GCTouchedStateInput)? { get }
   var pressedInput: any GCLinearInput & GCPressedStateInput { get }
   var forceInput: (any GCLinearInput)? { get }
@@ -283,17 +284,17 @@ extension GCButtonElement {
   public var touchedInput: (any GCTouchedStateInput)? { nil }
   public var forceInput: (any GCLinearInput)? { nil }
 }
-public protocol GCAxisElement {
+public protocol GCAxisElement: GCPhysicalInputElement {
   var absoluteInput: (any GCAxisInput)? { get }
   var relativeInput: any GCRelativeInput { get }
 }
 extension GCAxisElement {
   public var absoluteInput: (any GCAxisInput)? { nil }
 }
-public protocol GCSwitchElement {
+public protocol GCSwitchElement: GCPhysicalInputElement {
   var positionInput: any GCSwitchPositionInput { get }
 }
-public protocol GCDirectionPadElement {
+public protocol GCDirectionPadElement: GCPhysicalInputElement {
   var left: any GCLinearInput & GCPressedStateInput { get }
   var right: any GCLinearInput & GCPressedStateInput { get }
   var up: any GCLinearInput & GCPressedStateInput { get }
@@ -302,7 +303,7 @@ public protocol GCDirectionPadElement {
   var yAxis: any GCAxisInput { get }
   var xyAxes: any GCAxis2DInput { get }
 }
-public protocol GCAxis2DInput {
+public protocol GCAxis2DInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: GCPoint2 { get }
@@ -325,7 +326,7 @@ public struct GCPoint2: @unchecked Sendable {
   public init() {  }
   public init(x: Float, y: Float) { self.x = x; self.y = y }
 }
-public protocol GCPhysicalInputSource {
+public protocol GCPhysicalInputSource: NSObjectProtocol {
   var elementLocalizedName: String? { get }
   var sfSymbolsName: String? { get }
   var elementAliases: Set<String> { get }
@@ -350,7 +351,7 @@ public struct GCPhysicalInputElementName: @unchecked Sendable {
   public static var shifter: GCPhysicalInputElementName { var it = GCPhysicalInputElementName(); it._which = "shifter"; return it }
   init() {}
 }
-public protocol GCPhysicalInputElementTypedName {
+public protocol GCPhysicalInputElementTypedName: Hashable, RawRepresentable<String>, Sendable {
   associatedtype PhysicalInputElement
 }
 public struct GCButtonElementName: @unchecked Sendable {
@@ -459,10 +460,10 @@ open class GCDeviceBattery: NSObject, @unchecked Sendable {
   open var batteryState: GCDeviceBattery.State = .unknown
 }
 extension GCDeviceBattery { public enum State: Int, Sendable {
-  case unknown
-  case discharging
-  case charging
-  case full
+  case unknown = -1
+  case discharging = 0
+  case charging = 1
+  case full = 2
 } }
 open class GCDeviceHaptics: NSObject, @unchecked Sendable {
   open var supportedLocalities: Set<GCHapticsLocality> = []
@@ -488,7 +489,7 @@ open class GCColor: NSObject, @unchecked Sendable {
   open var blue: Float = 0
   public convenience init(red: Float, green: Float, blue: Float) { self.init(); self.red = red; self.green = green; self.blue = blue }
 }
-public protocol GCTouchedStateInput {
+public protocol GCTouchedStateInput: NSObjectProtocol {
   var isTouched: Bool { get }
   var lastTouchedStateTimestamp: TimeInterval { get }
   var lastTouchedStateLatency: TimeInterval { get }
@@ -502,7 +503,7 @@ extension GCTouchedStateInput {
   public var touchedDidChangeHandler: ((any GCPhysicalInputElement, any GCTouchedStateInput, Bool) -> Void)? { nil }
   public var sources: Set<AnyHashable> { [] }
 }
-public protocol GCPressedStateInput {
+public protocol GCPressedStateInput: NSObjectProtocol {
   var isPressed: Bool { get }
   var lastPressedStateTimestamp: TimeInterval { get }
   var lastPressedStateLatency: TimeInterval { get }
@@ -516,7 +517,7 @@ extension GCPressedStateInput {
   public var pressedDidChangeHandler: ((any GCPhysicalInputElement, any GCPressedStateInput, Bool) -> Void)? { nil }
   public var sources: Set<AnyHashable> { [] }
 }
-open class GCRacingWheelInput: NSObject, @unchecked Sendable {
+open class GCRacingWheelInput: GCRacingWheelInputState, @unchecked Sendable {
   open func capture() -> GCRacingWheelInputState { _idle(); return GCRacingWheelInputState() }
   open func nextInputState() -> (any GCRacingWheelInputState & GCDevicePhysicalInputStateDiff)? { _idle(); return nil }
 }
@@ -527,7 +528,7 @@ open class GCRacingWheelInputState: NSObject, @unchecked Sendable {
   open var clutchPedal: (any GCButtonElement)? = nil
   open var shifter: GCGearShifterElement? = nil
 }
-public protocol GCAxisInput {
+public protocol GCAxisInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: Float { get }
@@ -549,7 +550,7 @@ open class GCGearShifterElement: NSObject, @unchecked Sendable {
   open var patternInput: (any GCSwitchPositionInput)? = nil
   open var sequentialInput: (any GCRelativeInput)? = nil
 }
-public protocol GCRelativeInput {
+public protocol GCRelativeInput: NSObjectProtocol {
   var isAnalog: Bool { get }
   var delta: Float { get }
   var deltaDidChangeHandler: ((any GCPhysicalInputElement, any GCRelativeInput, Float) -> Void)? { get }
@@ -568,7 +569,7 @@ extension GCRelativeInput {
 open class GCSteeringWheelElement: NSObject, @unchecked Sendable {
   open var maximumDegreesOfRotation: Float = 0
 }
-public protocol GCSwitchPositionInput {
+public protocol GCSwitchPositionInput: NSObjectProtocol {
   var positionRange: NSRange { get }
   var isSequential: Bool { get }
   var canWrap: Bool { get }
@@ -588,7 +589,7 @@ extension GCSwitchPositionInput {
   public var lastPositionLatency: TimeInterval { 0 }
   public var sources: Set<AnyHashable> { [] }
 }
-public protocol GCLinearInput {
+public protocol GCLinearInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: Float { get }
@@ -608,7 +609,7 @@ extension GCLinearInput {
   public var sources: Set<AnyHashable> { [] }
   public var physicalExtents: (any GCPhysicalInputExtents)? { nil }
 }
-open class GCGamepad: NSObject, @unchecked Sendable {
+open class GCGamepad: GCPhysicalInputProfile, @unchecked Sendable {
   open var controller: GCController? = nil
   private var _leftShoulder: GCControllerButtonInput?; open var leftShoulder: GCControllerButtonInput { get { if let it = _leftShoulder { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftShoulder = it; return it } set { _leftShoulder = newValue } }
   private var _rightShoulder: GCControllerButtonInput?; open var rightShoulder: GCControllerButtonInput { get { if let it = _rightShoulder { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _rightShoulder = it; return it } set { _rightShoulder = newValue } }
@@ -619,7 +620,7 @@ open class GCGamepad: NSObject, @unchecked Sendable {
   private var _buttonY: GCControllerButtonInput?; open var buttonY: GCControllerButtonInput { get { if let it = _buttonY { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _buttonY = it; return it } set { _buttonY = newValue } }
   open func saveSnapshot() -> GCGamepadSnapshot { _idle(); return GCGamepadSnapshot() }
 }
-open class GCExtendedGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCExtendedGamepadSnapshot: GCExtendedGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
@@ -644,7 +645,7 @@ public struct GCExtendedGamepadSnapShotDataV100: @unchecked Sendable {
   public init() {  }
   public init(version: UInt16, size: UInt16, dpadX: Float, dpadY: Float, buttonA: Float, buttonB: Float, buttonX: Float, buttonY: Float, leftShoulder: Float, rightShoulder: Float, leftThumbstickX: Float, leftThumbstickY: Float, rightThumbstickX: Float, rightThumbstickY: Float, leftTrigger: Float, rightTrigger: Float) { self.version = version; self.size = size; self.dpadX = dpadX; self.dpadY = dpadY; self.buttonA = buttonA; self.buttonB = buttonB; self.buttonX = buttonX; self.buttonY = buttonY; self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder; self.leftThumbstickX = leftThumbstickX; self.leftThumbstickY = leftThumbstickY; self.rightThumbstickX = rightThumbstickX; self.rightThumbstickY = rightThumbstickY; self.leftTrigger = leftTrigger; self.rightTrigger = rightTrigger }
 }
-open class GCGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCGamepadSnapshot: GCGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
@@ -663,7 +664,7 @@ public struct GCGamepadSnapShotDataV100: @unchecked Sendable {
   public init() {  }
   public init(version: UInt16, size: UInt16, dpadX: Float, dpadY: Float, buttonA: Float, buttonB: Float, buttonX: Float, buttonY: Float, leftShoulder: Float, rightShoulder: Float) { self.version = version; self.size = size; self.dpadX = dpadX; self.dpadY = dpadY; self.buttonA = buttonA; self.buttonB = buttonB; self.buttonX = buttonX; self.buttonY = buttonY; self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder }
 }
-open class GCMicroGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCMicroGamepadSnapshot: GCMicroGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
@@ -743,7 +744,7 @@ extension GCSpatialAccessory { public struct DidDisconnectMessage: @unchecked Se
   public init(spatialAccessory: GCSpatialAccessory) { self.spatialAccessory = spatialAccessory }
   init() {}
 } }
-public protocol GCPhysicalInputExtents {
+public protocol GCPhysicalInputExtents: NSObjectProtocol {
   var maximumValue: Double { get }
   var minimumValue: Double { get }
   var scaledValue: Double { get }

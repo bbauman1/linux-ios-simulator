@@ -275,7 +275,7 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage", "intentdefinition"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
             diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
@@ -293,7 +293,7 @@ public final class Planner {
         } else if target.namesResources, !swift.isEmpty, !key.host {
             // The files are not in git, for example because of their license. The code should build all the same.
             diagnostics.warn("\(target.id) names resources, but there are none")
-            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    static var module: Bundle { .main }\n}\n",
+            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
@@ -324,6 +324,13 @@ public final class Planner {
             let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
+            swift.append(output)
+        }
+        // An extension that shares the file with a framework can leave the classes to it, which Xcode calls "No Generated Classes".
+        for source in sources where source.path.pathExtension == "intentdefinition" && !source.flags.contains("no_codegen") && !swift.isEmpty && !key.host {
+            guard !["None", "Objective-C"].contains(settings.string("INTENTS_CODEGEN_LANGUAGE")) else { continue }
+            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + source.path.lastPathComponent.deletingPathExtension + ".swift")
+            add("Generate classes for \(source.path.lastPathComponent)", tool("intent-classes", ["--output", output, source.path]), inputs: [source.path], outputs: [output])
             swift.append(output)
         }
         for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
@@ -755,7 +762,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
-                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
+                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains("MemberImportVisibility") ? ["--checks-members"] : []) : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]

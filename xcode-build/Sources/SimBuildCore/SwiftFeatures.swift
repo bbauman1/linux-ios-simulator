@@ -85,7 +85,7 @@ enum Templates {
 
         extension Foundation.Bundle {
             /// Resources of this package target.
-            static let module: Bundle = {
+            nonisolated static let module: Bundle = {
                 let name = \(swiftLiteral(name + ".bundle"))
                 let places = [Bundle.main.resourceURL, Bundle(for: BundleFinder.self).resourceURL, Bundle.main.bundleURL,
                               Bundle.main.executableURL?.deletingLastPathComponent()]

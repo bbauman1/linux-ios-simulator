@@ -217,7 +217,7 @@ extension View {
     nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
     nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { self }
     /// A phone has no sidebar that would show them.
-    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { let actions = AnyView(content()); return transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } } }
 }
 extension Image {
     public struct DynamicRange: Hashable, Sendable { let name: String; public static let standard = Self(name: "standard"), constrainedHigh = Self(name: "constrainedHigh"), high = Self(name: "high") }
