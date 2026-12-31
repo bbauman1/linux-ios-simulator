@@ -227,11 +227,10 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 - (UIListContentConfiguration *)defaultContentConfiguration {
   SIMListRow r = self.simRow;
   UIListContentConfiguration *c = !r.header && !r.footer ? [UIListContentConfiguration cellConfiguration]
-      : r.footer ? [UIListContentConfiguration groupedFooterConfiguration]
+      : r.footer ? r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainFooterConfiguration] : [UIListContentConfiguration groupedFooterConfiguration]
       : r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainHeaderConfiguration] : [UIListContentConfiguration groupedHeaderConfiguration];
   NSDirectionalEdgeInsets m = c.directionalLayoutMargins;
-  m.leading = m.trailing = r.on && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now() ? 20 : 16;
-  if ((r.header || r.footer) && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now()) m.leading = m.trailing = 36;
+  m.leading = m.trailing = r.on && r.look < UICollectionLayoutListAppearanceSidebar && !Now() ? 20 : 16;
   c.directionalLayoutMargins = m;
   return c;
 }
@@ -404,7 +403,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   UIListSeparatorConfiguration *q = self.simSeparator;
   _line.hidden = q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic ? !r.separator : q.bottomSeparatorVisibility == UIListSeparatorVisibilityHidden;
   _line.backgroundColor = q ? q.color : SIMListLine();
-  BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible;
+  BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible || (r.topSeparator && q.topSeparatorVisibility != UIListSeparatorVisibilityHidden);
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
   [self simShowState];
@@ -442,9 +441,11 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
     if (g.size.width > 0) { left = self.simRTL ? b.size.width - CGRectGetMaxX(g) : g.origin.x; right = MAX(0, b.size.width - left - g.size.width); }
   }
   UIListSeparatorConfiguration *q = self.simSeparator;
-#define LINE(v, i, y) { CGFloat a = q && i.leading != CGFLOAT_MAX ? i.leading : left, e = q && i.trailing != CGFLOAT_MAX ? i.trailing : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
-  LINE(_line, q.bottomSeparatorInsets, b.size.height - t)
-  if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0)
+  // Measured on iOS 18.0: insets of which only one side is set count for nothing. The outer lines of a grouped list have none.
+  const BOOL ends = self.simRow.look == UICollectionLayoutListAppearanceGrouped && !Now();
+#define LINE(v, i, y, end) { BOOL own = q && i.leading != CGFLOAT_MAX && i.trailing != CGFLOAT_MAX; CGFloat a = own ? i.leading : end ? 0 : left, e = own ? i.trailing : end ? 0 : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
+  LINE(_line, q.bottomSeparatorInsets, b.size.height - t, (ends && self.simRow.last))
+  if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0, (ends && self.simRow.first))
 #undef LINE
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX

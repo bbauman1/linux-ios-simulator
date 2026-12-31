@@ -3233,6 +3233,82 @@ static void TestLinksAndShaking(void) {
   [v resignFirstResponder];
   w.hidden = YES; [before makeKeyWindow];
 }
+// Sizes and colors that Apple's simulator showed for test-apps/27-parts-uikit.
+@interface PartsSource : NSObject <UICollectionViewDataSource> @end
+@implementation PartsSource
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)v { return 2; }
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return 3; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewListCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  UIListContentConfiguration *t = c.defaultContentConfiguration; t.text = [NSString stringWithFormat:@"Part %d-%d", (int)p.section, (int)p.item]; c.contentConfiguration = t;
+  return c;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)v viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  UICollectionViewListCell *c = [v dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p];
+  UIListContentConfiguration *t = c.defaultContentConfiguration; t.text = [NSString stringWithFormat:@"Heading %d", (int)p.section]; c.contentConfiguration = t;
+  return c;
+}
+@end
+static UICollectionView *PartsList(UIView *in, UICollectionViewLayout *l, PartsSource *source) {
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:in.bounds collectionViewLayout:l];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  [v registerClass:[UICollectionViewListCell class] forCellWithReuseIdentifier:@"c"];
+  [v registerClass:[UICollectionViewListCell class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  v.dataSource = source; [in addSubview:v]; SIMHostAdvance(0.2);
+  return v;
+}
+static void TestParts(void) {
+  if (SIMSystemVersion() >= 26) return;
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new]; [w makeKeyAndVisible];
+  UIView *in = w.rootViewController.view;
+  PartsSource *source = [PartsSource new];
+  for (int look = 0; look < 3; look++) {
+    UICollectionLayoutListConfiguration *c = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:look];
+    c.headerMode = UICollectionLayoutListHeaderModeSupplementary;
+    UICollectionViewCompositionalLayout *l = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^(NSInteger i, id<NSCollectionLayoutEnvironment> e) { return [NSCollectionLayoutSection sectionWithListConfiguration:c layoutEnvironment:e]; }];
+    UICollectionView *v = PartsList(in, l, source);
+    CGRect head = [v supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame, row = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame;
+    CGFloat tall = look ? 38.67 : 26, side = look == 2 ? 20 : 0;
+    CHECK(fabs(head.size.height - tall) < 0.1 && fabs(head.origin.y - (look ? 0 : 22)) < 0.1 && head.origin.x == side, "%d: %s", look, NSStringFromCGRect(head).UTF8String);
+    CHECK(fabs(row.origin.y - CGRectGetMaxY(head)) < 0.1 && row.origin.x == side, "%d: %s", look, NSStringFromCGRect(row).UTF8String);
+    CHECK(FrameOf(@"Part 0-0").size.width > 0 && SIMHostFindElement(look ? @"HEADING 0" : @"Heading 0"));
+    UIView *back = [v hitTest:CGPointMake(-1, -1) withEvent:nil];
+    for (UIView *s in v.subviews) if ([NSStringFromClass([s class]) isEqual:@"SIMListBackground"] && CGRectContainsPoint(s.frame, CGPointMake(2, 2))) back = s;
+    CHECK([back.backgroundColor isEqual:look ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor], "%d", look);
+    [v removeFromSuperview];
+  }
+  // Centered groups rest in the middle from the start
+  for (int way = 0; way < 2; way++) {
+    NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
+    NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:260] heightDimension:[NSCollectionLayoutDimension absoluteDimension:110]] subitems:@[ item ]];
+    NSCollectionLayoutSection *s = [NSCollectionLayoutSection sectionWithGroup:g];
+    s.interGroupSpacing = 16; s.contentInsets = NSDirectionalEdgeInsetsMake(20, 18, 20, 18);
+    s.orthogonalScrollingBehavior = way ? UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPaging : UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPagingCentered;
+    UICollectionView *v = PartsList(in, [[UICollectionViewCompositionalLayout alloc] initWithSection:s], source);
+    CGRect f = FrameOf(@"Part 0-0");
+    CGFloat want = way ? 18 : (in.bounds.size.width - 260) / 2;
+    UIView *cell = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    f = [cell convertRect:cell.bounds toView:w];
+    CHECK(fabs(f.origin.x - want) < 0.5, "%d: %g, not %g", way, f.origin.x, want);
+    [v removeFromSuperview];
+  }
+  UIButton *x = [UIButton buttonWithType:UIButtonTypeClose];
+  x.frame = CGRectMake(20, 200, 60, 60); [in addSubview:x]; SIMHostAdvance(0.1);
+  CHECK(x.subviews.firstObject.frame.size.width == 60 && x.subviews.firstObject.layer.cornerRadius == 30);
+  // Four small elements share a row, and the fifth has its own
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; b.frame = CGRectMake(138, 300, 112, 44); [b setTitle:@"Parts" forState:UIControlStateNormal];
+  NSMutableArray *five = [NSMutableArray new];
+  for (NSString *t in @[ @"One", @"Two", @"Three", @"Four", @"Five" ]) [five addObject:[UIAction actionWithTitle:t image:[UIImage systemImageNamed:@"star"] identifier:nil handler:^(UIAction *a) {}]];
+  UIMenu *small = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:five]; small.preferredElementSize = UIMenuElementSizeSmall;
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ small, [UIAction actionWithTitle:@"Below" image:nil identifier:nil handler:^(UIAction *a) {}] ]]; b.showsMenuAsPrimaryAction = YES;
+  [in addSubview:b]; SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(194, 322)); SIMHostAdvance(0.6);
+  CGRect one = FrameOf(@"One"), last = FrameOf(@"Five"), below = FrameOf(@"Below");
+  CHECK(fabs(one.size.height - 51.67) < 0.1 && fabs(one.origin.y - 344.33) < 0.1 && last.size.width == 250 && fabs(last.origin.y - CGRectGetMaxY(one)) < 0.1 && fabs(below.origin.y - CGRectGetMaxY(last) - 8) < 0.1, "%s %s %s", NSStringFromCGRect(one).UTF8String, NSStringFromCGRect(last).UTF8String, NSStringFromCGRect(below).UTF8String);
+  SIMHostTap(CGPointMake(CGRectGetMidX(below), CGRectGetMidY(below))); SIMHostAdvance(0.6);
+  w.hidden = YES; [before makeKeyWindow]; SIMHostAdvance(0.1);
+}
 static void TestChatFeedback(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -3282,6 +3358,10 @@ static void TestChatFeedback(void) {
   NSDirectionalEdgeInsets one = q.bottomSeparatorInsets; one.leading = 84; q.bottomSeparatorInsets = one;
   row.simSeparator = q; [row setNeedsLayout]; [row layoutIfNeeded];
   BOOL drawn = NO;
+  for (UIView *v in row.subviews) drawn |= v.frame.origin.x == 84 && v.frame.size.width > 250 && v.frame.size.height <= 1;
+  CHECK(!drawn, "one side alone counts for nothing, as measured on iOS 18.0");
+  one.trailing = 0; q.bottomSeparatorInsets = one;
+  row.simSeparator = q; [row setNeedsLayout]; [row layoutIfNeeded];
   for (UIView *v in row.subviews) drawn |= v.frame.origin.x == 84 && v.frame.size.width > 250 && v.frame.size.height <= 1;
   CHECK(drawn, "a separator that starts at 84");
   // A background configuration moves with a swipe, and uncovers the actions
@@ -3404,7 +3484,8 @@ static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
-  TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
+  TestParts();
+    TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();

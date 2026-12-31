@@ -62,6 +62,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 @property(nonatomic, weak) UINavigationItem *simItem;
 @property(nonatomic, weak) UIToolbar *simToolbar;
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
+@property(nonatomic) BOOL simClose;
 @end
 
 @implementation UIBarItem { SIM_SWIFT_HALF NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
@@ -127,6 +128,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   // iOS 26 shows these two as symbols.
   if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
   if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+  _simClose = n == UIBarButtonSystemItemClose;
   _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
 }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
@@ -312,7 +314,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
-@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
+@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; UIView *_plate; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item; _back = back;
@@ -328,6 +330,12 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
+    }
+    if (item.simClose && !Glass()) {  // the round gray button, never in the tint color. Measured on iOS 18.0
+      _plate = [UIView new];
+      _plate.backgroundColor = UIColor.tertiarySystemFillColor; _plate.layer.cornerRadius = 15; _plate.userInteractionEnabled = NO;
+      [self insertSubview:_plate atIndex:0];
+      _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightHeavy];
     }
     if (title.length && (!image || (back && !Glass()))) {
       _label = [UILabel new];
@@ -405,7 +413,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   BOOL done = _item.style == UIBarButtonItemStyleDone;
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
-  _image.tintColor = c;
+  _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
   if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet
   if (_label && self.superview) {
     UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
@@ -417,13 +425,14 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (font && ![font isEqual:_label.font]) { _label.font = font; [self.superview setNeedsLayout]; [self setNeedsLayout]; }
     if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
   }
-  _label.alpha = _image.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
+  _label.alpha = _image.alpha = _plate.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
 }
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
   if (_grouped) return CGSizeMake(w + _lead + _trail, 44);
   if (_apart) return CGSizeMake(44, 44);
+  if (_plate) return CGSizeMake(43, 44);
   if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : 20))), 44);
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
@@ -449,7 +458,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
-  } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
+  } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
+  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }

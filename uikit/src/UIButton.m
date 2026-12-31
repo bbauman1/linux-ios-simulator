@@ -434,8 +434,8 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; }
     if (_plate.superview != self) [self insertSubview:_plate atIndex:0];
     _plate.backgroundColor = UIColor.tertiarySystemFillColor;
-    _plate.layer.cornerRadius = 15;
-    if (!_symbols[@0]) _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
+    _plate.layer.cornerRadius = self.simCloseSize / 2;
+    if (!_symbols[@0]) _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightHeavy];
     _icon.tintColor = self.enabled ? UIColor.secondaryLabelColor : UIColor.tertiaryLabelColor;  // never the app's tint
   }
   if (back) {
@@ -447,6 +447,9 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
 
 // The gray round button, unless the app gives it another look.
 - (BOOL)simIsClose { return _buttonType == UIButtonTypeClose && !_configuration && !self.currentTitle.length && !self.currentAttributedTitle.length; }
+
+// The circle fills the shorter side. Measured on iOS 18.0.
+- (CGFloat)simCloseSize { return MIN(self.bounds.size.width, self.bounds.size.height); }
 
 #pragma mark Layout
 // Places image and text in `r`; with `apply` off, only measures.
@@ -521,7 +524,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _backImage.frame = [self backgroundRectForBounds:b];
-  if (self.simIsClose) _plate.frame = CGRectMake((b.size.width - 30) / 2, (b.size.height - 30) / 2, 30, 30);
+  if (self.simIsClose) _plate.frame = CGRectMake((b.size.width - self.simCloseSize) / 2, (b.size.height - self.simCloseSize) / 2, self.simCloseSize, self.simCloseSize), _plate.layer.cornerRadius = self.simCloseSize / 2;
   if (_configuration) {
     NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
