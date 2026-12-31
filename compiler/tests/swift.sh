@@ -18,7 +18,7 @@ for t in "${names[@]}" "${whole[@]}"; do echo "== $t"; grep -E "error|undefined"
 [ ! -e "$O/failed" ] || { echo "FAIL $(tr '\n' ' ' < "$O/failed")"; exit 1; }
 if [ -n "${UIKIT_LIB:-}" ]; then
   libs=$UIKIT_LIB:${RENDERING:-}/lib:${SYMBOLS:-}/lib
-  for t in interop_structs interop_spaces; do
+  for t in interop_structs interop_spaces interop_ui_threads; do
     echo "== $t"
     quiet "$SWIFTC" "${F[@]}" -O $t.swift -L "$UIKIT_LIB" -lUIKit -Xlinker -rpath-link -Xlinker "$libs:$ov/lib:$G/lib" -o "$O/uikit"; LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/uikit"
   done
@@ -70,6 +70,7 @@ if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; t
   python3 -I coredata.py ../../frameworks/Tests/CoreDataTests.swift "$O/CoreDataTests.swift"
   quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
   mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
+  quiet "$SWIFTC" "${F[@]}" -O -swift-version 5 interop_coredata_threads.swift -o "$O/cdthreads"; "$O/cdthreads"
 fi
 if [ -e "$ov/include/CoreData/CoreData.h" ]; then
   echo "== Core Data from Objective-C"
