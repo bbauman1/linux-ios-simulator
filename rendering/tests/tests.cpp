@@ -1372,6 +1372,31 @@ static void repeated_images() {
 }
 
 // Another font's letters keep their own width: Inter's spacing is not added.
+// An app's own font, which can also come after texts were laid out in its name
+static void own_fonts() {
+    std::ifstream file(FONTS "/TapsimRounded-Black.ttf", std::ios::binary);
+    std::string data{std::istreambuf_iterator<char>(file), {}};
+    CHECK(!data.empty());
+    const std::string old("\0T\0a\0p\0s\0i\0m", 12), name("\0T\0e\0s\0t\0e\0r", 12);
+    for (size_t at = 0; (at = data.find(old, at)) != std::string::npos; at += name.size()) data.replace(at, name.size(), name);
+    auto width = [] {
+        SrFont *f = sr_font_create("Tester Rounded", 40, 900, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "Willow", 6, &a);
+        SrTextLayout *l = sr_text_layout_create(t, nullptr);
+        const double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(t); sr_release(f);
+        return w;
+    };
+    CHECK(!sr_font_family_exists("Tester Rounded"));
+    const double before = width();
+    CHECK(sr_fonts_register_data(data.data(), data.size()) == 1);
+    CHECK(sr_font_family_exists("Tester Rounded") && std::fabs(width() - before) > 1);
+    CHECK(sr_fonts_register_data("no font", 7) == 0);
+}
+
 static void other_scripts() {
     if (!sr_font_family_exists("noto sans cjk jp")) return;
     auto width = [](const char *t, double size) {
@@ -4491,6 +4516,7 @@ int main() {
     contexts();
     groups();
     other_scripts();
+    own_fonts();
     hyphenation();
     glyph_runs();
     menu_shadow();
