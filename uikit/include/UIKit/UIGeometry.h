@@ -18,6 +18,7 @@ static inline BOOL UIFloatRangeIsEqualToRange(UIFloatRange a, UIFloatRange b) { 
 UIKIT_EXTERN BOOL UIFloatRangeIsInfinite(UIFloatRange range);
 UIKIT_EXTERN const UIEdgeInsets UIEdgeInsetsZero;
 static inline UIEdgeInsets UIEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { UIEdgeInsets i = {t, l, b, r}; return i; }
+UIKIT_EXTERN const NSDirectionalEdgeInsets NSDirectionalEdgeInsetsZero;
 static inline NSDirectionalEdgeInsets NSDirectionalEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { NSDirectionalEdgeInsets i = {t, l, b, r}; return i; }
 static inline bool UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsets a, UIEdgeInsets b) {
   return a.top == b.top && a.left == b.left && a.bottom == b.bottom && a.right == b.right;

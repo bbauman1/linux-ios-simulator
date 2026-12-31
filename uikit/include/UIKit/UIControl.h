@@ -26,6 +26,7 @@ typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
 typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
   UIControlContentVerticalAlignmentCenter, UIControlContentVerticalAlignmentTop, UIControlContentVerticalAlignmentBottom, UIControlContentVerticalAlignmentFill,
 };
+typedef NS_ENUM(NSUInteger, UIBehavioralStyle) { UIBehavioralStyleAutomatic = 0, UIBehavioralStylePad, UIBehavioralStyleMac };
 @interface UIControl : UIView <UIContextMenuInteractionDelegate>
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
 /// The action runs when a button is tapped, and when the person changes the value of another control.

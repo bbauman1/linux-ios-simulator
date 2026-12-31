@@ -679,6 +679,14 @@ final class Rewriter: SyntaxVisitor {
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
     }
+    /// A stored property for a timer or another source of Dispatch. Apple's are Sendable, so also a `deinit` may cancel one; those of Swift for Linux are not.
+    private func isDispatchSource(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
+        guard let type = b.typeAnnotation?.type.trimmedDescription, type.contains("DispatchSource"), !type.contains("["), !type.contains("->"), b.accessorBlock == nil, n.bindings.count == 1,
+              n.attributes.isEmpty, n.parent?.is(MemberBlockItemSyntax.self) == true,
+              !n.modifiers.contains(where: { ["nonisolated", "lazy", "weak", "override"].contains($0.name.text) }) else { return false }
+        let owner = n.parent?.parent?.parent?.parent
+        return owner?.as(ClassDeclSyntax.self)?.attributes.isEmpty ?? owner?.as(ActorDeclSyntax.self)?.attributes.isEmpty ?? false
+    }
     /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
     private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
         guard n.bindingSpecifier.text == "let", n.modifiers.contains(where: { $0.name.text == "static" }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), n.attributes.isEmpty else { return false }
@@ -691,6 +699,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
         // UIKit's own weak properties are computed ones here, and Swift wants an override to be as strong as the original.
         if isOverride(n.modifiers), b.accessorBlock != nil { for m in n.modifiers where m.name.text == "weak" { blank(m) } }
         // `let window = delegate?.window`, which the code after it takes as optional twice
