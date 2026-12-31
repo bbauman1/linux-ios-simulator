@@ -135,6 +135,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 
 - `objcInterop`: the compiler accepts `@objc` and can write `App-Swift.h`. Turns on generated headers and mixed
   Swift and Objective-C modules.
+- `simulatesIOSVersion`: the compiler has the option `-simulate-ios-version` and gets each target's lowest iOS version, so that names
+  which are obsolete there are gone, as in Xcode. `scripts/get-objc-compiler.sh` sets it if the compiler has the option.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
   In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.

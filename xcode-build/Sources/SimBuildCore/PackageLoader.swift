@@ -150,9 +150,10 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
-        // The installed tools don't know the names of systems newer than themselves, such as `.iOS(.v27)`.
+        // The installed tools know versions of systems up to 26 by name, and later ones as a text.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
-            .replacing(#/\.v(?:2[7-9]|[3-9][0-9])(?:_[0-9]+)?\b/#, with: ".v26")
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])_([0-9]+)\s*\)"#, with: "(\"$1.$2\")", options: .regularExpression)
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])\s*\)"#, with: "(\"$1.0\")", options: .regularExpression)
     }
 
     /// Asked for only once, and only when there are packages to read.
@@ -453,6 +454,8 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
+        let platforms = package["platforms"] as? [[String: Any]] ?? []
+        layer["IPHONEOS_DEPLOYMENT_TARGET"] = platforms.first { $0["platformName"] as? String == "ios" }?["version"] as? String ?? "12.0"  // Xcode's default
         layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""

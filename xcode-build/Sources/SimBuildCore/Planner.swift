@@ -666,6 +666,8 @@ public final class Planner {
         let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
+        // For #bundle, which is Bundle.module where a package has one.
+        if sources.contains(where: { $0.hasSuffix("/resource_bundle_accessor.swift") }) { arguments += ["-D", "SWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE"] }
         arguments += SwiftFeatures.flags(settings)
         // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
         if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
@@ -754,7 +756,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
-                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains("MemberImportVisibility") ? ["--checks-members"] : []) : [])
+                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains { $0.hasPrefix("MemberImportVisibility") } ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
@@ -765,6 +767,8 @@ public final class Planner {
             }
             var flags = toolchain.swiftFlags
             if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
+            // A package's own lowest version is often below the app's. It may use its own Bindable, say, where the app has SwiftUI's.
+            if simulated, toolchain.simulatesIOSVersion { flags += ["-Xfrontend", "-simulate-ios-version", "-Xfrontend", settings.string("IPHONEOS_DEPLOYMENT_TARGET")] }
             arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")

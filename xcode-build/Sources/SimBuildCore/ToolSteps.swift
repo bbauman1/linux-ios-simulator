@@ -226,6 +226,7 @@ public enum ToolSteps {
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
+            || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // A plain constant of a type on the main actor, which code outside of it reads
@@ -261,14 +262,15 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             if keepConditions { return adaptForInterop(text).map(keep) ?? () }
             let streams = showNetworking(text)
-            let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? streams
+            let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
             let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let versions = rewriteVersionChecks(networking ?? text) ?? networking
+            let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
+            let versions = rewriteVersionChecks(numbered ?? text) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let bundles = nameBundle(actors ?? text, hasOwn: hasOwnBundle) ?? actors
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
@@ -411,6 +413,23 @@ public enum ToolSteps {
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 
+    /// ObjectiveC is hidden from `canImport` too. A package may leave a whole file out on Linux with that question, though all that
+    /// the file needs is a Foundation like Apple's, which ours is. A file with another way for Linux, or with the runtime's own
+    /// functions, stays as it is.
+    static func showObjectiveC(_ text: String) -> String? {
+        let question = "#if canImport(ObjectiveC)"
+        guard text.contains(question), !text.contains("import ObjectiveC"), !text.contains("#else"), !text.contains("import XCTest") else { return nil }
+        let code = text.replacing(#/(?s)/\*.*?\*//#, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("//") }
+        // The first #if closes with the last line.
+        guard code.first == question, code.last?.hasPrefix("#endif") == true else { return nil }
+        var depth = 0
+        for line in code.dropLast() {
+            if line.hasPrefix("#if") { depth += 1 } else if line.hasPrefix("#endif") { depth -= 1 }
+            if depth == 0 { return nil }
+        }
+        return text.replacingOccurrences(of: "canImport(ObjectiveC)", with: "true                 ")
+    }
     /// Apple's Foundation also brings CFNetwork, and Swift there turns Core Foundation's names of stream properties into Foundation's.
     static func showNetworking(_ text: String) -> String? {
         var result = text
@@ -505,6 +524,11 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
+    static func nameErrorCodes(_ text: String) -> String? {
+        guard text.contains("URLError.Code(rawValue:") else { return nil }
+        return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
+    }
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
     /// Foundation for Linux, which is written in Swift, it is an error.

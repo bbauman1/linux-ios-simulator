@@ -121,13 +121,14 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports("import CoreData.NSFetchRequest") == "import CoreData               ")
         #expect(ToolSteps.qualifyNetworking("let a: Foundation.URLRequest, b: Foundation.URL") == "let a: FoundationNetworking.URLRequest, b: Foundation.URL")
         #expect(ToolSteps.qualifyNetworking("import Foundation") == nil)
+        #expect(ToolSteps.nameErrorCodes("URLError.Code(rawValue: 1)") == "URLError.Code(_number: 1)")
         #expect(ToolSteps.importUIKit("import Foundation\n@preconcurrency import StoreKit // shop") == "import Foundation\n@preconcurrency import StoreKit; import UIKit // shop")
         #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI", checksMembers: true) == "import SwiftUI; import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
-        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(.v26), .macOS(.v26)])")
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(\"27.0\"), .macOS(.v26)])")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m: CFHTTPMessage; s.property(forKey: kCFName as Stream.PropertyKey)") == "import Foundation; import CFNetwork\nlet m: CFHTTPMessage; s.property(forKey: Stream.PropertyKey(kCFName))")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m = kCFName as String") == nil)
         let color = ("a.swift", "import Foundation\nimport SwiftUI\nlet c = Color(paint)")
@@ -157,6 +158,8 @@ import Testing
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))
         #expect(PackageLoader.toolsVersion("// swift-tools-version:5.10.1") == .init(major: 5, minor: 10))
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), manifest) == "// Copyright\n\n// swift-tools-version:6.3\nimport PackageDescription")
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), "// swift-tools-version:6.4\nplatforms: [.iOS(.v27), .macOS(.v27_1), .tvOS(.v26)]")
+            == "// swift-tools-version:6.3\nplatforms: [.iOS(\"27.0\"), .macOS(\"27.1\"), .tvOS(.v26)]")
     }
 }
 

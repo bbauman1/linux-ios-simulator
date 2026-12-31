@@ -102,6 +102,15 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }
 
+    @Test func filesOnlyForSystemsWithObjectiveCAreKept() {
+        #expect(ToolSteps.showObjectiveC("// Name\n#if canImport(ObjectiveC)\nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
+            == "// Name\n#if true                 \nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
+        for other in ["#if canImport(ObjectiveC)\nlet a = 1\n#else\nlet a = 2\n#endif", "#if canImport(ObjectiveC)\nimport ObjectiveC\n#endif",
+                      "#if canImport(ObjectiveC)\nlet a = 1\n#endif\nlet b = 1\n#if DEBUG\n#endif", "import Foundation\n#if canImport(ObjectiveC)\n#endif"] {
+            #expect(ToolSteps.showObjectiveC(other) == nil)
+        }
+    }
+
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")

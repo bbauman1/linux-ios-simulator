@@ -47,17 +47,110 @@ extension UIApplication {
     @available(iOS, introduced: 2.0, deprecated: 10.0, renamed: "open(_:options:completionHandler:)")
     @discardableResult public func openURL(_ url: URL) -> Bool { guard canOpenURL(url) else { return false }; open(url); return true }
 }
+extension NSNotification.Name {
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.backgroundRefreshStatusDidChangeNotification") public static var UIApplicationBackgroundRefreshStatusDidChange: NSNotification.Name { UIApplication.backgroundRefreshStatusDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didBecomeActiveNotification") public static var UIApplicationDidBecomeActive: NSNotification.Name { UIApplication.didBecomeActiveNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didChangeStatusBarFrameNotification") public static var UIApplicationDidChangeStatusBarFrame: NSNotification.Name { UIApplication.didChangeStatusBarFrameNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didChangeStatusBarOrientationNotification") public static var UIApplicationDidChangeStatusBarOrientation: NSNotification.Name { UIApplication.didChangeStatusBarOrientationNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didEnterBackgroundNotification") public static var UIApplicationDidEnterBackground: NSNotification.Name { UIApplication.didEnterBackgroundNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didFinishLaunchingNotification") public static var UIApplicationDidFinishLaunching: NSNotification.Name { UIApplication.didFinishLaunchingNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.didReceiveMemoryWarningNotification") public static var UIApplicationDidReceiveMemoryWarning: NSNotification.Name { UIApplication.didReceiveMemoryWarningNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.protectedDataDidBecomeAvailableNotification") public static var UIApplicationProtectedDataDidBecomeAvailable: NSNotification.Name { UIApplication.protectedDataDidBecomeAvailableNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.protectedDataWillBecomeUnavailableNotification") public static var UIApplicationProtectedDataWillBecomeUnavailable: NSNotification.Name { UIApplication.protectedDataWillBecomeUnavailableNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.significantTimeChangeNotification") public static var UIApplicationSignificantTimeChange: NSNotification.Name { UIApplication.significantTimeChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.userDidTakeScreenshotNotification") public static var UIApplicationUserDidTakeScreenshot: NSNotification.Name { UIApplication.userDidTakeScreenshotNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.willChangeStatusBarFrameNotification") public static var UIApplicationWillChangeStatusBarFrame: NSNotification.Name { UIApplication.willChangeStatusBarFrameNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.willChangeStatusBarOrientationNotification") public static var UIApplicationWillChangeStatusBarOrientation: NSNotification.Name { UIApplication.willChangeStatusBarOrientationNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.willEnterForegroundNotification") public static var UIApplicationWillEnterForeground: NSNotification.Name { UIApplication.willEnterForegroundNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.willResignActiveNotification") public static var UIApplicationWillResignActive: NSNotification.Name { UIApplication.willResignActiveNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIApplication.willTerminateNotification") public static var UIApplicationWillTerminate: NSNotification.Name { UIApplication.willTerminateNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIDevice.batteryLevelDidChangeNotification") public static var UIDeviceBatteryLevelDidChange: NSNotification.Name { UIDevice.batteryLevelDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIDevice.batteryStateDidChangeNotification") public static var UIDeviceBatteryStateDidChange: NSNotification.Name { UIDevice.batteryStateDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIDevice.orientationDidChangeNotification") public static var UIDeviceOrientationDidChange: NSNotification.Name { UIDevice.orientationDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIDevice.proximityStateDidChangeNotification") public static var UIDeviceProximityStateDidChange: NSNotification.Name { UIDevice.proximityStateDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIMenuController.didHideMenuNotification") public static var UIMenuControllerDidHideMenu: NSNotification.Name { UIMenuController.didHideMenuNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIMenuController.didShowMenuNotification") public static var UIMenuControllerDidShowMenu: NSNotification.Name { UIMenuController.didShowMenuNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIMenuController.menuFrameDidChangeNotification") public static var UIMenuControllerMenuFrameDidChange: NSNotification.Name { UIMenuController.menuFrameDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIMenuController.willHideMenuNotification") public static var UIMenuControllerWillHideMenu: NSNotification.Name { UIMenuController.willHideMenuNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIMenuController.willShowMenuNotification") public static var UIMenuControllerWillShowMenu: NSNotification.Name { UIMenuController.willShowMenuNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIPasteboard.changedNotification") public static var UIPasteboardChanged: NSNotification.Name { UIPasteboard.changedNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardDidChangeFrameNotification") public static var UIKeyboardDidChangeFrame: NSNotification.Name { UIResponder.keyboardDidChangeFrameNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardDidHideNotification") public static var UIKeyboardDidHide: NSNotification.Name { UIResponder.keyboardDidHideNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardDidShowNotification") public static var UIKeyboardDidShow: NSNotification.Name { UIResponder.keyboardDidShowNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardWillChangeFrameNotification") public static var UIKeyboardWillChangeFrame: NSNotification.Name { UIResponder.keyboardWillChangeFrameNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardWillHideNotification") public static var UIKeyboardWillHide: NSNotification.Name { UIResponder.keyboardWillHideNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardWillShowNotification") public static var UIKeyboardWillShow: NSNotification.Name { UIResponder.keyboardWillShowNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITableView.selectionDidChangeNotification") public static var UITableViewSelectionDidChange: NSNotification.Name { UITableView.selectionDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextField.textDidBeginEditingNotification") public static var UITextFieldTextDidBeginEditing: NSNotification.Name { UITextField.textDidBeginEditingNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextField.textDidChangeNotification") public static var UITextFieldTextDidChange: NSNotification.Name { UITextField.textDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextField.textDidEndEditingNotification") public static var UITextFieldTextDidEndEditing: NSNotification.Name { UITextField.textDidEndEditingNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextInputMode.currentInputModeDidChangeNotification") public static var UITextInputCurrentInputModeDidChange: NSNotification.Name { UITextInputMode.currentInputModeDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextView.textDidBeginEditingNotification") public static var UITextViewTextDidBeginEditing: NSNotification.Name { UITextView.textDidBeginEditingNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextView.textDidChangeNotification") public static var UITextViewTextDidChange: NSNotification.Name { UITextView.textDidChangeNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UITextView.textDidEndEditingNotification") public static var UITextViewTextDidEndEditing: NSNotification.Name { UITextView.textDidEndEditingNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIWindow.didBecomeHiddenNotification") public static var UIWindowDidBecomeHidden: NSNotification.Name { UIWindow.didBecomeHiddenNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIWindow.didBecomeKeyNotification") public static var UIWindowDidBecomeKey: NSNotification.Name { UIWindow.didBecomeKeyNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIWindow.didBecomeVisibleNotification") public static var UIWindowDidBecomeVisible: NSNotification.Name { UIWindow.didBecomeVisibleNotification }
+    @available(swift, obsoleted: 4.2, renamed: "UIWindow.didResignKeyNotification") public static var UIWindowDidResignKey: NSNotification.Name { UIWindow.didResignKeyNotification }
+}
+@available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardFrameBeginUserInfoKey") public var UIKeyboardFrameBeginUserInfoKey: String { UIResponder.keyboardFrameBeginUserInfoKey }
+@available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardFrameEndUserInfoKey") public var UIKeyboardFrameEndUserInfoKey: String { UIResponder.keyboardFrameEndUserInfoKey }
+@available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardAnimationDurationUserInfoKey") public var UIKeyboardAnimationDurationUserInfoKey: String { UIResponder.keyboardAnimationDurationUserInfoKey }
+@available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardAnimationCurveUserInfoKey") public var UIKeyboardAnimationCurveUserInfoKey: String { UIResponder.keyboardAnimationCurveUserInfoKey }
+@available(swift, obsoleted: 4.2, renamed: "UIResponder.keyboardIsLocalUserInfoKey") public var UIKeyboardIsLocalUserInfoKey: String { UIResponder.keyboardIsLocalUserInfoKey }
+@available(swift, obsoleted: 4.2, renamed: "UIApplication.openSettingsURLString") public var UIApplicationOpenSettingsURLString: String { UIApplication.openSettingsURLString }
+@available(swift, obsoleted: 4.2, renamed: "UICollectionView.elementKindSectionHeader") public var UICollectionElementKindSectionHeader: String { UICollectionView.elementKindSectionHeader }
+@available(swift, obsoleted: 4.2, renamed: "UICollectionView.elementKindSectionFooter") public var UICollectionElementKindSectionFooter: String { UICollectionView.elementKindSectionFooter }
+@available(swift, obsoleted: 4.2, renamed: "UIView.noIntrinsicMetric") public var UIViewNoIntrinsicMetric: CGFloat { UIView.noIntrinsicMetric }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaType") public var UIImagePickerControllerMediaType: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaType }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.originalImage") public var UIImagePickerControllerOriginalImage: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.originalImage }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.editedImage") public var UIImagePickerControllerEditedImage: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.editedImage }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.cropRect") public var UIImagePickerControllerCropRect: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.cropRect }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaURL") public var UIImagePickerControllerMediaURL: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaURL }
+@available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaMetadata") public var UIImagePickerControllerMediaMetadata: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaMetadata }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.fade") public var kCATransitionFade: CATransitionType { CATransitionType.fade }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.moveIn") public var kCATransitionMoveIn: CATransitionType { CATransitionType.moveIn }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.push") public var kCATransitionPush: CATransitionType { CATransitionType.push }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.reveal") public var kCATransitionReveal: CATransitionType { CATransitionType.reveal }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromRight") public var kCATransitionFromRight: CATransitionSubtype { CATransitionSubtype.fromRight }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromLeft") public var kCATransitionFromLeft: CATransitionSubtype { CATransitionSubtype.fromLeft }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromTop") public var kCATransitionFromTop: CATransitionSubtype { CATransitionSubtype.fromTop }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromBottom") public var kCATransitionFromBottom: CATransitionSubtype { CATransitionSubtype.fromBottom }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.forwards") public var kCAFillModeForwards: CAMediaTimingFillMode { CAMediaTimingFillMode.forwards }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.backwards") public var kCAFillModeBackwards: CAMediaTimingFillMode { CAMediaTimingFillMode.backwards }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.both") public var kCAFillModeBoth: CAMediaTimingFillMode { CAMediaTimingFillMode.both }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.removed") public var kCAFillModeRemoved: CAMediaTimingFillMode { CAMediaTimingFillMode.removed }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.linear") public var kCAMediaTimingFunctionLinear: CAMediaTimingFunctionName { CAMediaTimingFunctionName.linear }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeIn") public var kCAMediaTimingFunctionEaseIn: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeIn }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeOut") public var kCAMediaTimingFunctionEaseOut: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeOut }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeInEaseOut") public var kCAMediaTimingFunctionEaseInEaseOut: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeInEaseOut }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.default") public var kCAMediaTimingFunctionDefault: CAMediaTimingFunctionName { CAMediaTimingFunctionName.default }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.center") public var kCAGravityCenter: CALayerContentsGravity { CALayerContentsGravity.center }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.top") public var kCAGravityTop: CALayerContentsGravity { CALayerContentsGravity.top }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottom") public var kCAGravityBottom: CALayerContentsGravity { CALayerContentsGravity.bottom }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.left") public var kCAGravityLeft: CALayerContentsGravity { CALayerContentsGravity.left }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.right") public var kCAGravityRight: CALayerContentsGravity { CALayerContentsGravity.right }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topLeft") public var kCAGravityTopLeft: CALayerContentsGravity { CALayerContentsGravity.topLeft }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topRight") public var kCAGravityTopRight: CALayerContentsGravity { CALayerContentsGravity.topRight }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomLeft") public var kCAGravityBottomLeft: CALayerContentsGravity { CALayerContentsGravity.bottomLeft }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomRight") public var kCAGravityBottomRight: CALayerContentsGravity { CALayerContentsGravity.bottomRight }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resize") public var kCAGravityResize: CALayerContentsGravity { CALayerContentsGravity.resize }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspect") public var kCAGravityResizeAspect: CALayerContentsGravity { CALayerContentsGravity.resizeAspect }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspectFill") public var kCAGravityResizeAspectFill: CALayerContentsGravity { CALayerContentsGravity.resizeAspectFill }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.round") public var kCALineJoinRound: CAShapeLayerLineJoin { CAShapeLayerLineJoin.round }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.bevel") public var kCALineJoinBevel: CAShapeLayerLineJoin { CAShapeLayerLineJoin.bevel }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.miter") public var kCALineJoinMiter: CAShapeLayerLineJoin { CAShapeLayerLineJoin.miter }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.butt") public var kCALineCapButt: CAShapeLayerLineCap { CAShapeLayerLineCap.butt }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.round") public var kCALineCapRound: CAShapeLayerLineCap { CAShapeLayerLineCap.round }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.square") public var kCALineCapSquare: CAShapeLayerLineCap { CAShapeLayerLineCap.square }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.evenOdd") public var kCAFillRuleEvenOdd: CAShapeLayerFillRule { CAShapeLayerFillRule.evenOdd }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.nonZero") public var kCAFillRuleNonZero: CAShapeLayerFillRule { CAShapeLayerFillRule.nonZero }
+extension UIActivityIndicatorView {
+    @available(swift, obsoleted: 4.2, renamed: "init(style:)") public convenience init(activityIndicatorStyle: UIActivityIndicatorView.Style) { self.init(style: activityIndicatorStyle) }
+    @available(swift, obsoleted: 4.2, renamed: "style") public var activityIndicatorViewStyle: UIActivityIndicatorView.Style { get { style } set { style = newValue } }
+}
 
-// Core Animation's constants, once plain names
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.forwards") public let kCAFillModeForwards = CAMediaTimingFillMode.forwards
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.backwards") public let kCAFillModeBackwards = CAMediaTimingFillMode.backwards
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.both") public let kCAFillModeBoth = CAMediaTimingFillMode.both
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.removed") public let kCAFillModeRemoved = CAMediaTimingFillMode.removed
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.linear") public let kCAMediaTimingFunctionLinear = CAMediaTimingFunctionName.linear
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeIn") public let kCAMediaTimingFunctionEaseIn = CAMediaTimingFunctionName.easeIn
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeOut") public let kCAMediaTimingFunctionEaseOut = CAMediaTimingFunctionName.easeOut
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeInEaseOut") public let kCAMediaTimingFunctionEaseInEaseOut = CAMediaTimingFunctionName.easeInEaseOut
-@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.default") public let kCAMediaTimingFunctionDefault = CAMediaTimingFunctionName.default
+// More of Core Animation's constants, once plain names
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.linear") public let kCAAnimationLinear = CAAnimationCalculationMode.linear
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.discrete") public let kCAAnimationDiscrete = CAAnimationCalculationMode.discrete
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.paced") public let kCAAnimationPaced = CAAnimationCalculationMode.paced
@@ -65,26 +158,6 @@ extension UIApplication {
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.cubicPaced") public let kCAAnimationCubicPaced = CAAnimationCalculationMode.cubicPaced
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationRotationMode.rotateAuto") public let kCAAnimationRotateAuto = CAAnimationRotationMode.rotateAuto
 @available(swift, obsoleted: 4.2, renamed: "CAAnimationRotationMode.rotateAutoReverse") public let kCAAnimationRotateAutoReverse = CAAnimationRotationMode.rotateAutoReverse
-@available(swift, obsoleted: 4.2, renamed: "CATransitionType.fade") public let kCATransitionFade = CATransitionType.fade
-@available(swift, obsoleted: 4.2, renamed: "CATransitionType.moveIn") public let kCATransitionMoveIn = CATransitionType.moveIn
-@available(swift, obsoleted: 4.2, renamed: "CATransitionType.push") public let kCATransitionPush = CATransitionType.push
-@available(swift, obsoleted: 4.2, renamed: "CATransitionType.reveal") public let kCATransitionReveal = CATransitionType.reveal
-@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromRight") public let kCATransitionFromRight = CATransitionSubtype.fromRight
-@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromLeft") public let kCATransitionFromLeft = CATransitionSubtype.fromLeft
-@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromTop") public let kCATransitionFromTop = CATransitionSubtype.fromTop
-@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromBottom") public let kCATransitionFromBottom = CATransitionSubtype.fromBottom
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resize") public let kCAGravityResize = CALayerContentsGravity.resize
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspect") public let kCAGravityResizeAspect = CALayerContentsGravity.resizeAspect
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspectFill") public let kCAGravityResizeAspectFill = CALayerContentsGravity.resizeAspectFill
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.center") public let kCAGravityCenter = CALayerContentsGravity.center
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.top") public let kCAGravityTop = CALayerContentsGravity.top
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottom") public let kCAGravityBottom = CALayerContentsGravity.bottom
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.left") public let kCAGravityLeft = CALayerContentsGravity.left
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.right") public let kCAGravityRight = CALayerContentsGravity.right
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topLeft") public let kCAGravityTopLeft = CALayerContentsGravity.topLeft
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topRight") public let kCAGravityTopRight = CALayerContentsGravity.topRight
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomLeft") public let kCAGravityBottomLeft = CALayerContentsGravity.bottomLeft
-@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomRight") public let kCAGravityBottomRight = CALayerContentsGravity.bottomRight
 @available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.nearest") public let kCAFilterNearest = CALayerContentsFilter.nearest
 @available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.linear") public let kCAFilterLinear = CALayerContentsFilter.linear
 @available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.trilinear") public let kCAFilterTrilinear = CALayerContentsFilter.trilinear
@@ -102,11 +175,3 @@ extension UIApplication {
 @available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.vertically") public let kCAScrollVertically = CAScrollLayerScrollMode.vertically
 @available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.horizontally") public let kCAScrollHorizontally = CAScrollLayerScrollMode.horizontally
 @available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.both") public let kCAScrollBoth = CAScrollLayerScrollMode.both
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.nonZero") public let kCAFillRuleNonZero = CAShapeLayerFillRule.nonZero
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.evenOdd") public let kCAFillRuleEvenOdd = CAShapeLayerFillRule.evenOdd
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.butt") public let kCALineCapButt = CAShapeLayerLineCap.butt
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.round") public let kCALineCapRound = CAShapeLayerLineCap.round
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.square") public let kCALineCapSquare = CAShapeLayerLineCap.square
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.miter") public let kCALineJoinMiter = CAShapeLayerLineJoin.miter
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.round") public let kCALineJoinRound = CAShapeLayerLineJoin.round
-@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.bevel") public let kCALineJoinBevel = CAShapeLayerLineJoin.bevel

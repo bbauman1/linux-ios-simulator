@@ -93,6 +93,22 @@ extension Formatter {
     range?.pointee = NSRange(location: 0, length: text.utf16.count)
   }
 }
+extension NumberFormatter {
+  /// Reads the number that a text starts with, and tells how far it goes.
+  public func getObjectValue(_ object: UnsafeMutablePointer<AnyObject?>?, for text: String, range: UnsafeMutablePointer<NSRange>?) throws {
+    let text = range.flatMap { Range($0.pointee, in: text).map { String(text[$0]) } } ?? text
+    guard let number = number(from: text) else { throw CocoaError(.formatting) }
+    object?.pointee = number
+    // Foundation for Linux reads such a start too, but doesn't tell where it ended.
+    let point = decimalSeparator ?? ".", signs = [point, groupingSeparator, minusSign, plusSign, exponentSymbol, currencySymbol, percentSymbol, positivePrefix, positiveSuffix, negativePrefix, negativeSuffix].compactMap { $0 }.joined() + " \u{a0}\u{202f}"
+    var end = text.startIndex, points = 0
+    while end < text.endIndex, text[end].isNumber || signs.contains(text[end]) {
+      if String(text[end]) == point { points += 1; if points > 1 { break } }
+      end = text.index(after: end)
+    }
+    range?.pointee.length = text[..<end].utf16.count
+  }
+}
 
 /// The framework or app that holds the code at an address
 public func simulatorBundle(_ code: UnsafeRawPointer) -> Bundle {

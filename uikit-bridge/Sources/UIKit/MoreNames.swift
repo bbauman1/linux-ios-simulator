@@ -153,6 +153,10 @@ extension UIStoryboard {
         guard let creator else { return instantiateViewController(withIdentifier: identifier) as! Page }
         return _instantiateViewController(identifier: identifier) { creator($0) } as! Page
     }
+    @MainActor @preconcurrency public func instantiateInitialViewController<Page: UIViewController>(creator: ((NSCoder) -> Page?)? = nil) -> Page? {
+        guard let creator else { return instantiateInitialViewController().map { $0 as! Page } }
+        return _instantiateInitialViewController { creator($0) }.map { $0 as! Page }
+    }
 }
 // Apple's module lets apps count with these, as in `.required - 1`
 extension UILayoutPriority {

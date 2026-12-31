@@ -187,6 +187,7 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 #pragma mark Words
 @implementation UIReferenceLibraryViewController
 + (BOOL)dictionaryHasDefinitionForTerm:(NSString *)t { return NO; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }
 - (instancetype)initWithTerm:(NSString *)t { if ((self = [super initWithNibName:nil bundle:nil])) self.title = t; return self; }
 - (void)viewDidLoad {
   [super viewDidLoad];

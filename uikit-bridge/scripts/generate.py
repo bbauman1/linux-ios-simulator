@@ -91,7 +91,7 @@ def mangled(name, module="UIKit"):
         text += letter; at, substituted = b, True
     if not substituted: return f"{len(name)}{name}"
     return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
-NEVER_NIL = {"UIStackView", "UIActivityIndicatorView"}  # the ones whose init(coder:) can't fail for Swift
+NEVER_NIL = {"UIStackView", "UIActivityIndicatorView", "UIReferenceLibraryViewController"}  # the ones whose init(coder:) can't fail for Swift
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
@@ -116,6 +116,9 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number"), "NSValue": ("NSValue", "_value")}
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
+
+# Names from Swift 4 that are written by hand
+OLD_NAMES = (pathlib.Path(__file__).resolve().parent.parent / "Sources/UIKit/OldNames.swift").read_text()
 
 class Unsupported(Exception): pass
 
@@ -455,6 +458,10 @@ class Generator:
             if full.split(".")[0] in SKIP and full.split(".")[0] not in self.w.classes: continue
             if full in FOUNDATION_NAMES: self.foundation_constants(full, e, src); continue
             outer, _, name = full.rpartition(".")
+            # Swift 4 had these types under their Objective-C names.
+            old = e.get("key.usr", "").split("@")[-1]
+            if outer and re.fullmatch(r"(UI|NS)\w+", old) and not re.search(rf"\b(typealias|class|struct|enum) {old}\b", OLD_NAMES):
+                self.line(f'@available(swift, obsoleted: 4.2, renamed: "{full}") public typealias {old} = {full}')
             if outer: self.line(f"extension {outer} {{")
             if full in self.w.enums:
                 raw, isset = self.w.enums[full]; raw = "Int" if raw == "NSInteger" else raw
@@ -578,6 +585,8 @@ class Generator:
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
             # The layer that a layer's copy is made of has the same class
             if d.selector == "presentationLayer": result, call = " -> Self?", f"({call}).map {{ unsafeDowncast($0, to: Self.self) }}"
+            # Each kind of size makes its own class's, which extensions of apps give back as Self.
+            if d.cls and d.ret.swift == "NSCollectionLayoutDimension": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             if d.selector == "modelLayer": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
