@@ -275,7 +275,7 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage", "intentdefinition"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
             diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
@@ -293,7 +293,7 @@ public final class Planner {
         } else if target.namesResources, !swift.isEmpty, !key.host {
             // The files are not in git, for example because of their license. The code should build all the same.
             diagnostics.warn("\(target.id) names resources, but there are none")
-            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    static var module: Bundle { .main }\n}\n",
+            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
@@ -324,6 +324,13 @@ public final class Planner {
             let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
+            swift.append(output)
+        }
+        // An extension that shares the file with a framework can leave the classes to it, which Xcode calls "No Generated Classes".
+        for source in sources where source.path.pathExtension == "intentdefinition" && !source.flags.contains("no_codegen") && !swift.isEmpty && !key.host {
+            guard !["None", "Objective-C"].contains(settings.string("INTENTS_CODEGEN_LANGUAGE")) else { continue }
+            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + source.path.lastPathComponent.deletingPathExtension + ".swift")
+            add("Generate classes for \(source.path.lastPathComponent)", tool("intent-classes", ["--output", output, source.path]), inputs: [source.path], outputs: [output])
             swift.append(output)
         }
         for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
@@ -686,6 +693,7 @@ public final class Planner {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let imported = Set(sources.flatMap(importedModules))
+                let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
                 for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
                     if imported.isSuperset(of: [name, "SwiftUI"]) {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
@@ -693,7 +701,8 @@ public final class Planner {
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   headersImport("UIKit", target) {
+                   // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
+                   headersImport("UIKit", target) || seesOnlyImports && imported.contains("SwiftUI") {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
                 if !toolchain.objcInterop {
@@ -745,7 +754,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
-                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
+                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains("MemberImportVisibility") ? ["--checks-members"] : []) : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]

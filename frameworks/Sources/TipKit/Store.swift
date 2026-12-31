@@ -129,6 +129,27 @@ final class Store: @unchecked Sendable {
   }
   private func changed() { for watcher in lock.withLock({ Array(watchers.values) }) { watcher() } }
 
+  // MARK: Popovers
+  // iOS shows one popover at a time. The other tips wait until it is gone.
+  nonisolated(unsafe) private var popover: UUID?, dismissed: Set<UUID> = []
+  /// Whether this view's tip may open now. It then has the place until it gives it back.
+  func takesPopover(_ view: UUID, ready: Bool) -> Bool {
+    lock.withLock {
+      guard ready else { dismissed.remove(view); if popover == view { popover = nil; DispatchQueue.global().async { self.changed() } }; return false }
+      guard !dismissed.contains(view), popover == nil || popover == view else { return false }
+      popover = view; return true
+    }
+  }
+  /// After a tap next to it, or when the view goes away
+  func leavesPopover(_ view: UUID, forGood: Bool) {
+    let had = lock.withLock { () -> Bool in
+      if forGood { dismissed.remove(view) } else { dismissed.insert(view) }
+      guard popover == view else { return false }
+      popover = nil; return true
+    }
+    if had { changed() }
+  }
+
   /// What `read` gives now, and then each time it gives something else.
   func updates<T: Equatable & Sendable>(_ read: @escaping @Sendable () -> T) -> AsyncStream<T> {
     AsyncStream { stream in

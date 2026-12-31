@@ -57,7 +57,7 @@ open class MDLMaterialPropertyConnection: NSObject, @unchecked Sendable {
   open var output: MDLMaterialProperty? = nil
   public convenience init(output: MDLMaterialProperty, input: MDLMaterialProperty) { self.init(); self.output = output; self.input = input }
 }
-open class MDLMaterialPropertyGraph: NSObject, @unchecked Sendable {
+open class MDLMaterialPropertyGraph: MDLMaterialPropertyNode, @unchecked Sendable {
   open var connections: [MDLMaterialPropertyConnection] = []
   open var nodes: [MDLMaterialPropertyNode] = []
   public convenience init(nodes: [MDLMaterialPropertyNode], connections: [MDLMaterialPropertyConnection]) { self.init(); self.nodes = nodes; self.connections = connections }
@@ -306,7 +306,7 @@ open class MDLAnimatedScalar: MDLAnimatedValue, @unchecked Sendable {
   open func setDouble(_ a: Double, atTime: TimeInterval) {  }
   open func setFloat(_ a: Float, atTime: TimeInterval) {  }
 }
-open class MDLAnimatedScalarArray: NSObject, @unchecked Sendable {
+open class MDLAnimatedScalarArray: MDLAnimatedValue, @unchecked Sendable {
   open var doubleArray: [Double] = []
   open var elementCount: Int = 0
   open var floatArray: [Float] = []

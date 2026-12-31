@@ -291,6 +291,7 @@ void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NS
   if (!gBanners) {
     gBanners = [[_UIBannerWindow alloc] initWithFrame:SIMWindowBounds()];
   }
+  gBanners.frame = SIMWindowBounds();
   gBanners.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
   gBanners.windowLevel = kLevel;
   gBanners.hidden = NO;
@@ -335,6 +336,7 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
     gQuestions.rootViewController = [UIViewController new];
   }
   UIApplication *app = UIApplication.sharedApplication;
+  gQuestions.frame = SIMWindowBounds();  // it may have changed since the last question
   gQuestions.windowScene = app.keyWindow.windowScene;
   gQuestions.hidden = NO;
   [app simSetActive:NO];

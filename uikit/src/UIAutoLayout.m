@@ -765,7 +765,10 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   if (!s || !s->_needsUpdate) return;
   s->_needsUpdate = NO;
   UIViewController *c = self.simViewController;
-  if (c) [c updateViewConstraints]; else [self updateConstraints];
+  __weak UIView *weak = self;
+  void (^again)(void) = ^{ [weak setNeedsUpdateConstraints]; };
+  if (c) SIMTrackModel(c, @selector(updateViewConstraints), ^{ [c updateViewConstraints]; }, again);
+  else SIMTrackModel(self, @selector(updateConstraints), ^{ [self updateConstraints]; }, again);
 }
 - (NSArray *)layoutGuides {
   return [self.simLayout->_guides filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UILayoutGuide *g, id b) { return g.simKind == GuidePlain; }]];
