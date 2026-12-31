@@ -351,8 +351,12 @@ public struct DefaultGroupBoxStyle: GroupBoxStyle {
             configuration.content.frame(maxWidth: .infinity)
         }
         .padding(16)
-        .background(Color.adaptive(0xF2F2F7, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .modifier(BoxBackground())
     }
+}
+private struct BoxBackground: ViewModifier {
+    @Environment(\.backgroundStyle) private var style
+    func body(content: Content) -> some View { content.background(style ?? AnyShapeStyle(Color.adaptive(0xF2F2F7, 0x1C1C1E)), in: RoundedRectangle(cornerRadius: 8, style: .continuous)) }
 }
 extension GroupBoxStyle where Self == DefaultGroupBoxStyle { public static var automatic: Self { .init() } }
 private struct GroupBoxStyleBody<S: GroupBoxStyle>: View {

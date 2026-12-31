@@ -13,7 +13,7 @@ public struct EditButton: View {
     public init() {}
     public var body: some View {
         let isEditing = mode?.wrappedValue.isEditing == true
-        Button { withAnimation { mode?.wrappedValue = isEditing ? .inactive : .active } } label: { Text(isEditing ? "Done" : "Edit").fontWeight(isEditing ? .semibold : .regular) }
+        Button { withAnimation { mode?.wrappedValue = isEditing ? .inactive : .active } } label: { Text(isEditing ? "Done" : "Edit").fontWeight(isEditing ? .semibold : .regular).lineLimit(1).fixedSize() }
     }
 }
 

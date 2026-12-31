@@ -60,16 +60,31 @@ public struct Toggle<Label: View>: View {
     let label: Label
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
+    @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
             let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
-            if let style { style.make(configuration) } else { SwitchToggle(configuration: configuration) }
+            if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
 extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+/// In a bar a switch is a button, filled with the tint while it is on.
+private struct BarToggle: View {
+    let configuration: ToggleStyleConfiguration
+    var body: some View {
+        let isOn = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            if isOn {
+                configuration.label.foregroundStyle(.background).padding(.horizontal, 6).frame(minWidth: 30, minHeight: 30)
+                    .background(.tint, in: RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6)
+            } else { configuration.label }
+        }
+        .accessible { $0.value = isOn ? "1" : "0"; $0.role = "switch" }
+    }
+}
 struct SwitchToggle: View {
     let configuration: ToggleStyleConfiguration
     @State private var isPressed = false
