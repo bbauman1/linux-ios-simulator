@@ -110,7 +110,7 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     for model in inserted.values { model.persistentBackingData.context = nil; registered[model.persistentModelID] = nil }
     let others = Array(changed.values) + Array(deleted.values); inserted = [:]; changed = [:]; deleted = [:]
     for model in others {
-      let backing = model.persistentBackingData; backing.isDeleted = false
+      let backing = model.persistentBackingData; backing.isDeleted = false; backing.changedNames = []
       if let row = try? container.store(backing.entity.name).rows(backing.entity, key: backing.id.key).first?.row { backing.refresh(row, model) }
     }
     _changes.increase()
@@ -148,6 +148,7 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
         }
         try store.write(backing.entity, backing.id.key, backing.row)
       }
+      var again = Set(adopted.map(\.model.persistentModelID))
       // Again, because rows can refer to a model that got its final identifier later.
       for backing in mine(adopted.isEmpty ? updated : new + updated) {
         for names in backing.entity.unique {
@@ -157,6 +158,9 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
         }
         try store.write(backing.entity, backing.id.key, backing.row)
       }
+      let fresh = mine(new).map { again.contains($0.id) ? HistoryEntry(id: $0.id, kind: 1, names: Set($0.values.keys)) : .inserted($0.id) }
+      again.formUnion(new.map(\.persistentModelID)); let old = mine(gone).filter { !again.contains($0.id) }.map(HistoryEntry.deleted), lost = replaced.filter { $0.storeIdentifier == store.identifier }.map { HistoryEntry(id: $0, kind: 2) }
+      try store.record(fresh + mine(updated).map(HistoryEntry.updated) + old + lost, author: author)
     }
     do { for store in container.allStores { try store.transaction { try write(store) } } } catch { for item in adopted.reversed() { item.model.persistentBackingData.id = item.old }; throw error }
 
@@ -170,6 +174,8 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     for store in container.allStores { store.announce(Set(ids).union(replaced), from: self) }
     let info: [String: Any] = [NotificationKey.insertedIdentifiers.rawValue: new.map(\.persistentModelID), NotificationKey.updatedIdentifiers.rawValue: updated.map(\.persistentModelID), NotificationKey.deletedIdentifiers.rawValue: gone.map(\.persistentModelID)]
     NotificationCenter.default.post(name: Self.didSave, object: self, userInfo: info)
+    // Apps that share a store with a widget listen for Core Data's name.
+    for store in container.allStores where !store.isInMemory { NotificationCenter.default.post(name: Notification.Name("NSPersistentStoreRemoteChangeNotification"), object: nil, userInfo: ["NSStoreUUID": store.identifier, "storeURL": URL(fileURLWithPath: store.path)]) }
     if !adopted.isEmpty || !replaced.isEmpty { _changes.increase() }
   }
 

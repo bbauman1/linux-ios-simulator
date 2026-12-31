@@ -47,6 +47,8 @@ public final class ModelBacking: @unchecked Sendable {
   var values: [String: Entry] = [:]
   private(set) weak var owner: (any PersistentModel)?
   private var isSettled = false
+  /// Since the last save, for the history
+  var changedNames: Set<String> = []
   var context: ModelContext?, id: PersistentIdentifier, isDeleted = false
 
   public init(for type: any PersistentModel.Type) {
@@ -163,5 +165,5 @@ public final class ModelBacking: @unchecked Sendable {
     }
   }
   /// After a save, objects refer to each other by identifier, so that they can be freed.
-  func collapse() { for (name, entry) in values { if case .links(let links) = entry { values[name] = .links(links.map { .id($0.id) }) } } }
+  func collapse() { changedNames = []; for (name, entry) in values { if case .links(let links) = entry { values[name] = .links(links.map { .id($0.id) }) } } }
 }

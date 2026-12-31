@@ -56,7 +56,7 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
     self.schema = schema; self.migrationPlan = migrationPlan; self.configurations = Set(configurations); self.stores = stores
     for store in Set(stores.values.map { ObjectIdentifier($0.store) }).compactMap({ id in stores.values.first { ObjectIdentifier($0.store) == id }?.store }) {
       if let migrationPlan { try Self.migrate(store, migrationPlan, to: schema) }
-      try store.transaction { for entity in schema.models where stores[entity.name]?.store === store { try store.prepare(entity) } }
+      try store.transaction { for entity in schema.models where stores[entity.name]?.store === store { try store.prepare(entity) }; try store.prepareHistory() }
       try store.setMetadata("version", schema.version.description)
       // Core Data reads these to say which models a store fits.
       let hashes = Dictionary(uniqueKeysWithValues: schema.models.filter { stores[$0.name]?.store === store }.map { ($0.name, $0.versionHash) })
