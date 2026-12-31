@@ -99,6 +99,16 @@ async function locate(sim: Simulator, input: Query & { x?: number | undefined; y
   return [input.x, input.y];
 }
 
+const LEFT = "The app is in the background. Bring it back with foreground";
+
+/** While the app is in the background, only a notification can be tapped, and that opens the app. */
+async function openFromBanner(sim: Simulator, [x, y]: [number, number]): Promise<void> {
+  const [banner] = findAll(await sim.tree(), { identifier: "NotificationShortLookView" });
+  const [left, top, width, height] = banner?.frame ?? [0, 0, 0, 0];
+  if (x < left || y < top || x >= left + width || y >= top + height) throw new Error(LEFT);
+  await sim.setAway(false);
+}
+
 const AGENT_TOUCH = 0;
 const STEP = 16;
 let clock = 0;
@@ -224,7 +234,9 @@ export const actions: Record<string, Action> = {
     description: "Tap an element or a point, then return the new screen",
     input: { ...query, ...point, ...film, settle_timeout: settleTimeout },
     run: async (sim, input) => {
-      await press(sim, await locate(sim, input), 50);
+      const point = await locate(sim, input);
+      if (sim.state.away) await openFromBanner(sim, point);
+      await press(sim, point, 50);
       return afterwards(sim, input.settle_timeout);
     },
   }),
@@ -410,7 +422,7 @@ export const actions: Record<string, Action> = {
   }),
 
   background: action({
-    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground",
+    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground, or until a tap on a notification opens the app",
     input: { settle_timeout: settleTimeout },
     run: async (sim, input) => {
       await sim.setAway(true);
@@ -549,7 +561,7 @@ export const actions: Record<string, Action> = {
   }),
 };
 
-const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "pinch", "scroll_to", "type_text", "press_key"]);
+const NEEDS_SCREEN = new Set(["long_press", "swipe", "pinch", "scroll_to", "type_text", "press_key"]);
 
 const queues = new WeakMap<Simulator, Promise<unknown>>();
 
@@ -562,7 +574,7 @@ export async function perform(sim: Simulator, name: string, input: unknown): Pro
   if (chosen.readOnly) return chosen.run(sim, parsed.data);
   const filmed = parsed.data as { frames?: number; interval?: number };
   const turn = (queues.get(sim) ?? Promise.resolve()).then(() => {
-    if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error("The app is in the background. Bring it back with foreground");
+    if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error(LEFT);
     return filmed.frames ? withFilm(sim, filmed.frames, filmed.interval!, () => chosen.run(sim, parsed.data)) : chosen.run(sim, parsed.data);
   });
   queues.set(sim, turn.catch(() => {}));

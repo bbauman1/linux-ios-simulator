@@ -1,7 +1,6 @@
 // Notification banners. The system draws them, not the app, so they have their own window above everything.
 // Measured on iOS 18.0; the iOS 27 look is a guess.
 #import <dlfcn.h>
-#import "SIMHost.h"
 #import "UIKitPrivate.h"
 
 static const CGFloat kIcon = 38, kPad = 14, kAbove = 37.0 / 3, kGap = 12.5, kEnd = 16, kSide = 8, kPicture = 35;
@@ -310,7 +309,6 @@ static void Show(const char *identifier, const char *title, const char *subtitle
   NSDictionary *details = more ? [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:more length:strlen(more)] options:0 error:NULL] : nil;
   free(more);
   SIMShowBanner(@(identifier), @(title), @(subtitle), @(body), details, ^(NSString *i, NSString *action, NSString *text) {
-    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground && (!action || [action hasSuffix:@"DefaultActionIdentifier"])) SIMHostSetInBackground(NO);  // a tap opens the app
     if (text && gAnswerText) gAnswerText(i.UTF8String, action.UTF8String, text.UTF8String);
     else if (gAnswer) gAnswer(i.UTF8String, action.UTF8String);
   });
