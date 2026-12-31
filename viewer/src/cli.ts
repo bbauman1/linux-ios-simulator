@@ -61,6 +61,7 @@ function actionHelp(name: string): string {
     const notes = [required.includes(key) ? "required" : "", field.default === undefined ? "" : `default ${field.default}`].filter(Boolean);
     return `  ${`${key}=<${kind}>`.padEnd(28)} ${[field.description, ...notes].filter(Boolean).join(", ")}`;
   });
+  if ("frames" in actions[name]!.input) lines.push(`  ${"out=<file>".padEnd(28)} With frames: where to save the sheet, default frames.png`);
   if (saves[name]) lines.push(`  ${"out=<file>".padEnd(28)} Where to save it, default ${saves[name]}`);
   return [actions[name]!.description, "", `Usage: ${me} ${name}${lines.length ? " [name=value ...]" : ""}`, ...lines].join("\n");
 }
@@ -205,9 +206,10 @@ async function main(): Promise<void> {
   const { image, video, json, settled } = await call(current(), command, convert(command, given));
   const media = image ?? video;
   if (media) {
-    const file = String(out ?? saves[command]);
+    const file = String(out ?? saves[command] ?? "frames.png");
     writeFileSync(file, media);
     console.log(file);
+    if (json) console.log(json.text);
   } else console.log(json.text ?? JSON.stringify(json.data, null, 2));
   if (!settled) console.error("Note: the app was still animating when this was read.");
 }

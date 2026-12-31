@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,6 +74,9 @@ test("the command line runs an app in the background and records it", async () =
     await assert.rejects(simview("run", "--background", "--session", "ids", "--id", "two", "--", fakeApp), /already running another app/);
     await simview("stop", "--session", "ids");
     await assert.rejects(simview("stop_recording"), /start_recording first/);
+    const sheet = join(home, "sheet.png");
+    assert.match((await simview("tap", "x=5", "y=5", "frames=2", "interval=20", `out=${sheet}`)).stdout, /sheet.png\n2 pictures, /);
+    assert.equal(readFileSync(sheet).toString("latin1", 1, 4), "PNG");
     await simview("start_recording");
     await simview("tap", "label=Settings");
     const file = join(home, "demo.mp4");
