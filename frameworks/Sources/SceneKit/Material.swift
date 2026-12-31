@@ -1,3 +1,4 @@
+import Metal
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
 public enum SCNFillMode: UInt, Sendable { case fill, lines }
@@ -10,44 +11,73 @@ public struct SCNColorMask: OptionSet, Sendable {
   public static let red = SCNColorMask(rawValue: 8), green = SCNColorMask(rawValue: 4), blue = SCNColorMask(rawValue: 2), alpha = SCNColorMask(rawValue: 1), all = SCNColorMask(rawValue: 15)
 }
 
-/// A picture in linear light, with smaller copies of it.
+/// A picture for the shaders, with smaller copies of it.
 final class Texture: @unchecked Sendable {
   struct Level { var width: Int, height: Int, pixels: UnsafeMutablePointer<SIMD4<Float>> }
-  /// In memory of its own: reading arrays from all cores at once is slow.
-  let levels: UnsafeMutableBufferPointer<Level>
-  deinit { for l in levels { l.pixels.deallocate() }; levels.deallocate() }
-  let opaque: Bool
-  static let linear: [Float] = (0..<256).map { let c = Float($0) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+  let picture: any MTLTexture, opaque: Bool
+  /// In linear light, for what the processor works out itself. Made when it is needed.
+  private(set) lazy var levels: UnsafeMutableBufferPointer<Level> = {
+    let all = UnsafeMutableBufferPointer<Level>.allocate(capacity: picture.mipmapLevelCount)
+    for i in 0..<picture.mipmapLevelCount {
+      let w = max(1, picture.width >> i), h = max(1, picture.height >> i), pixels = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h); pixels.initialize(repeating: .zero, count: w * h)
+      for y in 0..<h { _simRow(picture, level: i, x: 0, y: y, pixels + y * w, w, write: false) }
+      all.initializeElement(at: i, to: Level(width: w, height: h, pixels: pixels))
+    }
+    hasLevels = true; return all
+  }()
+  private var hasLevels = false
+  deinit { if hasLevels { for l in levels { l.pixels.deallocate() }; levels.deallocate() } }
 
+  init(_ picture: any MTLTexture) { self.picture = picture; opaque = false }
   init?(_ image: CGImage, plain: Bool) {
-    let across = max(image.width, image.height) >= min(image.width, image.height) * 5, most = across ? 6144 : 2048, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
-    var bytes = [UInt8](repeating: 0, count: w * h * 4)
+    let across = max(image.width, image.height) >= min(image.width, image.height) * 5, most = across ? 12288 : 4096, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
+    var bytes = [UInt8](repeating: 0, count: w * h * 4), solid = true
     let drawn = bytes.withUnsafeMutableBytes { raw -> Bool in
       guard let c = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-      c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
+      c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+      // Without the opacity in the colors
+      let p = raw.baseAddress!.assumingMemoryBound(to: UInt8.self)
+      for i in 0..<w * h {
+        let a = Int(p[i * 4 + 3]); if a == 255 { continue }; solid = false; if a == 0 { continue }
+        for k in 0..<3 { p[i * 4 + k] = UInt8(min(255, Int(p[i * 4 + k]) * 255 / a)) }
+      }
+      return true
     }
-    guard drawn else { return nil }
-    var solid = true
-    func pixel(_ i: Int) -> SIMD4<Float> {
-      let a = bytes[i * 4 + 3]; if a < 255 { solid = false }; if a == 0 { return .zero }
-      func part(_ c: Int) -> Float { let v = a == 255 ? Int(bytes[i * 4 + c]) : min(255, Int(bytes[i * 4 + c]) * 255 / Int(a)); return plain ? Float(v) / 255 : Texture.linear[v] }
-      return SIMD4(part(0), part(1), part(2), Float(a) / 255)
-    }
-    let first = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h); for i in 0..<w * h { (first + i).initialize(to: pixel(i)) }
-    opaque = solid
-    var levels = [Level(width: w, height: h, pixels: first)]
-    while let last = levels.last, last.width > 1 || last.height > 1 {
-      let w = max(1, last.width / 2), h = max(1, last.height / 2); let next = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h)
-      for y in 0..<h { for x in 0..<w {
-        let a = min(x * 2, last.width - 1), b = min(x * 2 + 1, last.width - 1), c = min(y * 2, last.height - 1) * last.width, d = min(y * 2 + 1, last.height - 1) * last.width
-        let one = last.pixels[c + a] + last.pixels[c + b]; (next + y * w + x).initialize(to: (one + last.pixels[d + a] + last.pixels[d + b]) * 0.25)
-      } }
-      levels.append(Level(width: w, height: h, pixels: next))
-    }
-    self.levels = .allocate(capacity: levels.count); _ = self.levels.initialize(from: levels)
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: plain ? .rgba8Unorm : .rgba8Unorm_srgb, width: w, height: h, mipmapped: true)
+    guard drawn, let t = Drawing.device.makeTexture(descriptor: d) else { return nil }
+    t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
+    Texture.shrink(t); picture = t; opaque = solid
+  }
+  private static func shrink(_ t: any MTLTexture) {
+    guard t.mipmapLevelCount > 1, let b = Drawing.queue.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else { return }
+    e.generateMipmaps(for: t); e.endEncoding(); b.commit(); b.waitUntilCompleted()
   }
   /// The whole picture's average.
-  var average: SIMD4<Float> { levels[levels.count - 1].pixels[0] }
+  private(set) lazy var average: SIMD4<Float> = { var c = SIMD4<Float>.zero; _simRow(picture, level: picture.mipmapLevelCount - 1, x: 0, y: 0, &c, 1, write: false); return c }()
+  /// The light it gives as surroundings, worked out once.
+  var soft: [SIMD4<Float>]?
+
+  /// A cube's sides out of a strip or a cross.
+  lazy var cube: (any MTLTexture)? = {
+    let w = picture.width, h = picture.height; guard let layout = Around.layout(w, h) else { return nil }
+    let places: [(Int, Int)], columns: Int, rows: Int
+    switch layout {
+    case .across: (places, columns, rows) = ((0..<6).map { ($0, 0) }, 6, 1)
+    case .down: (places, columns, rows) = ((0..<6).map { (0, $0) }, 1, 6)
+    case .cross: (places, columns, rows) = ([(2, 1), (0, 1), (1, 0), (1, 2), (1, 1), (3, 1)], 4, 3)
+    case .tallCross: (places, columns, rows) = ([(2, 1), (0, 1), (1, 0), (1, 2), (1, 1), (1, 3)], 3, 4)
+    default: return nil
+    }
+    let side = max(1, min(w / columns, h / rows)), d = MTLTextureDescriptor.textureCubeDescriptor(pixelFormat: picture.pixelFormat, size: side, mipmapped: true); d.usage = .shaderRead
+    guard let t = Drawing.device.makeTexture(descriptor: d) else { return nil }
+    var bytes = [UInt32](repeating: 0, count: side * side)
+    for (face, place) in places.enumerated() {
+      picture.getBytes(&bytes, bytesPerRow: side * 4, from: MTLRegionMake2D(place.0 * w / columns, place.1 * h / rows, side, side), mipmapLevel: 0)
+      if layout == .tallCross, face == 5 { bytes.reverse() }
+      t.replace(region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, slice: face, withBytes: bytes, bytesPerRow: side * 4, bytesPerImage: side * side * 4)
+    }
+    Texture.shrink(t); return t
+  }()
 }
 func linear(_ c: CGColor) -> SIMD4<Float> {
   let v = c._simComponents; func part(_ x: Double) -> Float { let x = Float(x); return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
@@ -99,7 +129,7 @@ open class SCNMaterialProperty: NSObject {
     // Materials of one scene often name the same file.
     let name = (given as? URL).map { $0.path + (plain ? " plain" : "") }
     if let name, let t = Self.shared[name]?.texture { made = .some(t); return t }
-    let t = picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
+    let t = (given as? any MTLTexture).map { Texture($0) } ?? picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
     if let name, let t { Self.shared = Self.shared.filter { $0.value.texture != nil }; Self.shared[name] = Shared(texture: t) }
     return t
   }
@@ -142,7 +172,9 @@ open class SCNMaterial: NSObject, NSCopying {
   open var shininess: CGFloat = 1 { didSet { Changes.note() } }
   open var locksAmbientWithDiffuse = true, fresnelExponent: CGFloat = 0, isLitPerPixel = true
   private var alpha: CGFloat = 1, tweens = Tweens()
-  public let _moves = _SCNMoves(["transparency": "t"])
+  public let _moves = _SCNMoves(["transparency": "t"], rest: true)
+  func change(argument name: String, from old: SIMD4<Float>) { tweens.change("argument " + name, from: old) }
+  func seen(argument name: String, _ model: SIMD4<Float>) -> SIMD4<Float> { _moves.seen(name, tweens.seen("argument " + name, model)) }
   open var transparency: CGFloat {
     get { alpha }
     set { let old = tweens.seen("t", SIMD4(repeating: Float(alpha))); alpha = newValue; tweens.change("t", from: old) }
@@ -156,7 +188,7 @@ open class SCNMaterial: NSObject, NSCopying {
   open var writesToDepthBuffer = true { didSet { Changes.note() } }
   open var readsFromDepthBuffer = true { didSet { Changes.note() } }
   open var colorBufferWriteMask = SCNColorMask.all { didSet { Changes.note() } }
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { if shaderModifiers?.isEmpty == false { Missing.tell("shader modifiers aren't drawn yet. The material looks as if it had none.") }; Changes.note() } }
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
   open var program: Any?
   /// What the shader modifiers' own arguments are.
   var arguments: [String: Any] = [:]

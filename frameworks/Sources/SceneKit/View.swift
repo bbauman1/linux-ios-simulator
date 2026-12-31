@@ -54,6 +54,7 @@ extension SCNSceneRenderer {
 /// What a view and a renderer share.
 public final class _SCNCore: NSObject {
   weak var owner: (any SCNSceneRenderer)?
+  private let canvas = Canvas()
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -61,12 +62,12 @@ public final class _SCNCore: NSObject {
     var out: SCNNode?; scene?.rootNode.walk { if $0.camera != nil { out = $0 }; return out != nil }; return out
   }
   func shot(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> Shot {
-    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), scale: Float(scale))
+    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), sceneTime: time, scale: Float(scale))
   }
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
-    let image = Painter(scene, shot(size, scale, samples, background)).picture()
+    let image = Painter(scene, shot(size, scale, samples, background), canvas).picture()
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
   }

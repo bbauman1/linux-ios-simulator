@@ -1,3 +1,4 @@
+import Metal
 import CoreText
 
 public enum SCNGeometryPrimitiveType: Int, Sendable { case triangles, triangleStrip, line, point, polygon }
@@ -129,6 +130,24 @@ final class Mesh {
     return (low, high)
   }()
 
+  /// The same for the shaders, made when it is first drawn.
+  private(set) lazy var buffers = Buffers(self)
+
+  /// Which way the pictures run on the surface, for shader modifiers. The last number says on which side the other way is.
+  private(set) lazy var tangents: (any MTLBuffer)? = {
+    var along = [SIMD3<Float>](repeating: .zero, count: points.count), other = along
+    for part in parts where part.type != .line && part.type != .point {
+      for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
+        let (a, b, c) = (Int(part.faces[i]), Int(part.faces[i + 1]), Int(part.faces[i + 2])), e1 = points[b] - points[a], e2 = points[c] - points[a], d1 = places[b] - places[a], d2 = places[c] - places[a], det = d1.x * d2.y - d2.x * d1.y
+        if det == 0 { continue }; let x = (e1 * d2.y - e2 * d1.y) / det, y = (e2 * d1.x - e1 * d2.x) / det; for k in [a, b, c] { along[k] += x; other[k] += y }
+      }
+    }
+    let all = points.indices.map { i -> SIMD4<Float> in
+      let n = normals[i], x = along[i] - n * simd_dot(n, along[i]), l = simd_length(x); return l > 1e-9 ? SIMD4(x / l, simd_dot(simd_cross(n, x), other[i]) < 0 ? -1 : 1) : SIMD4(0, 0, 0, 1)
+    }
+    return all.withUnsafeBytes { $0.count == 0 ? nil : Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }
+  }()
+
   init() {}
   init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement]) {
     func list(_ s: SCNGeometrySource.Semantic) -> [SIMD4<Float>] { sources.first { $0.semantic == s }?.vectors(rest: s == .color ? 1 : 0) ?? [] }
@@ -184,7 +203,8 @@ open class SCNGeometry: NSObject, NSCopying {
   open func replaceMaterial(at index: Int, with material: SCNMaterial) { materials[index] = material }
   open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
   open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, edgeCreasesElement: SCNGeometryElement?, edgeCreasesSource: SCNGeometrySource?, tessellator: Any?
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
+  open var program: Any?
   private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
   private var made: Mesh?, madeFrom = 0
 
@@ -218,8 +238,8 @@ open class SCNGeometry: NSObject, NSCopying {
   open var boundingSphere: (center: SCNVector3, radius: Float) { let b = mesh.box; return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
   open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
   func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
-  func taking(_ other: SCNGeometry) -> Self { (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
-  /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value }
+  func taking(_ other: SCNGeometry) -> Self { (shaderModifiers, extra) = (other.shaderModifiers, other.extra); (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value; Changes.note() }
   /*override*/ open func value(forKey key: String) -> Any? { extra[key] }
   private var extra: [String: Any] = [:]
 }

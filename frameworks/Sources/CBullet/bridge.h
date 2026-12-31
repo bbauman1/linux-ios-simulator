@@ -85,6 +85,13 @@ void bulletVehicleWhere(BulletVehicle *vehicle, int wheel, float *place);
 float bulletVehicleSpeed(BulletVehicle *vehicle);
 void bulletVehicleFree(BulletVehicle *vehicle);
 
+// SceneKit's shaders, as text and built. They fit if this processor has what they were built for.
+const uint8_t *scn_shaders_source(void);
+int64_t scn_shaders_source_size(void);
+const uint8_t *scn_shaders_library(void);
+int64_t scn_shaders_library_size(void);
+bool scn_shaders_fit(void);
+
 #pragma clang assume_nonnull end
 #ifdef __cplusplus
 }
