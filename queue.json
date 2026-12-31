@@ -115,23 +115,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678556.8930185,
-  "beat": 1798678556.8930185
+  "since": 1798678559.3185005,
+  "beat": 1798678559.3185005
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "47545275",
-   "kind": "train",
-   "prs": [
-    1000078
-   ],
-   "shas": [
-    "5c71d6ba7de1484778d98b02560dadccb7173909"
-   ],
-   "since": 1798677998.4877827,
-   "beat": 1798678542.3743477
-  },
   {
    "by": "96960732",
    "kind": "check",
@@ -167,24 +155,29 @@
    ],
    "since": 1798678530.24211,
    "beat": 1798678530.2421103
-  }
- ],
- "failed": [
+  },
   {
+   "by": "9313ebe2",
+   "kind": "train",
    "prs": [
-    1000078,
-    1000092,
-    1000079
+    1000081,
+    1000091,
+    1000093,
+    1000094,
+    1000095
    ],
    "shas": [
-    "5c71d6ba7de1484778d98b02560dadccb7173909",
-    "20c183a39edb7cace68432970deb353075eb2055",
-    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd"
+    "0d603db85fc4d829e2bbef5ee7d448186a527a28",
+    "f2fe031a3251e7f7a3f0bec938db83fe9a113074",
+    "6c6af30c6f9716c6ce046668db8039ba96f00048",
+    "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
+    "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd"
    ],
-   "onto": "b79208d44e12c972132e9b7ae3a267a861232f12",
-   "error": "Built simbuild in 149 s\nBuilt frameworks in 172 s\nBuilt swiftui in 57 s\nCould not build uikit. The end of /tmp/mq/.sim/merge/.sim/logs/uikit.log:\n     |         `- note: add missing case: '.some(_)'\n 661 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 662 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/tmp/mq/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n 103 | @preconcurrency @MainActor open class UISceneSession: _SIMObject, @unchecked Sendable {\n 104 |   /// What the app kept to open the window as it was. It is there until the app ends.\n 105 |   open var stateRestorationActivity: NSUserActivity?\n     |            `- error: invalid redeclaration of 'stateRestorationActivity'\n 106 |   open var role: UISceneSession.Role { UISceneSession.Role(rawValue: _string(unsafeBitCast(_imp(self, 2516), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[2516]!)!)) }\n 107 |   open var configuration: UISceneConfiguration { _w(UISceneConfiguration.self, unsafeBitCast(_imp(self, 236), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[236]!))! }\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nThe first errors in it:\n/tmp/mq/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
+   "since": 1798678559.3184981,
+   "beat": 1798678559.3184981
   }
  ],
+ "failed": [],
  "landed": [
   465,
   478,
