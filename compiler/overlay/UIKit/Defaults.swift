@@ -160,15 +160,3 @@ extension UICalendarView.Decoration {
   public class func `default`(color: UIColor? = nil) -> Self { self.default(color: color, size: .medium) }
   public class func `default`(size: UICalendarView.DecorationSize) -> Self { self.default(color: nil, size: size) }
 }
-/// The type of #imageLiteral
-public typealias _ImageLiteralType = UIImage
-extension UIImage: _ExpressibleByImageLiteral {
-  public required convenience init(imageLiteralResourceName name: String) { self.init(named: name)! }
-}
-/// The type of #colorLiteral
-public typealias _ColorLiteralType = UIColor
-extension UIColor: _ExpressibleByColorLiteral {
-  public required convenience init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
-    self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
-  }
-}
