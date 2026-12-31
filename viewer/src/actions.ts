@@ -291,6 +291,20 @@ function describeShortcuts({ shortcuts, intents }: ShortcutList): string {
   ].join("\n")).join("\n");
 }
 
+type Notice = { id: string; title: string; subtitle: string; body: string; actions?: string[]; when?: string; repeats?: boolean };
+type Notices = { waiting: Notice[]; shown: Notice[]; error?: string };
+
+function describeNotices({ waiting, shown }: Notices): string {
+  const line = ({ id, title, subtitle, body, actions, when, repeats }: Notice) => [
+    `  ${id}  ${[title, subtitle, body].filter(Boolean).map((text) => JSON.stringify(text)).join(" ")}`,
+    actions && `actions: ${actions.join(", ")}`,
+  ].filter(Boolean).join("  ") + (repeats === undefined ? "" : `  ${when ? `at ${when}` : "at a place"}${repeats ? ", repeats" : ""}`);
+  return [
+    waiting.length ? "Waiting:" : "No notification waits", ...waiting.map(line),
+    shown.length ? "Shown:" : "None is in the list of those shown", ...shown.map(line),
+  ].join("\n");
+}
+
 const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right", "keyboard"];
 const direction = z.enum(["up", "down", "left", "right"]);
 const place = z.string().min(1);
@@ -640,6 +654,26 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  set_accessibility: action({
+    description: "Change Settings > Accessibility and the text size while the app runs. The app is told, as on a phone, but the look of iOS's own controls only follows the text size",
+    input: {
+      text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      reduce_motion: z.boolean().optional(),
+      reduce_transparency: z.boolean().optional(),
+      increase_contrast: z.boolean().optional(),
+      differentiate_without_color: z.boolean().optional(),
+      button_shapes: z.boolean().optional(),
+      voice_over: z.boolean().optional().describe("Only says that VoiceOver runs. Nothing is read aloud"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { text_size, settle_timeout, ...rest }) => {
+      const change = Object.fromEntries(Object.entries(rest).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
+      if (!text_size && !Object.keys(change).length) throw new InputError("Say what to change, such as text_size=A3 or reduce_motion=true");
+      await sim.setAccessibility(text_size && `UICTContentSizeCategory${TEXT_SIZES[text_size]}`, change);
+      return afterwards(sim, settle_timeout);
+    },
+  }),
+
   rotate: action({
     description: "Turn the device on its side or upright. Fails if the app does not turn that way",
     input: { orientation: z.enum(["landscape", "portrait"]), settle_timeout: settleTimeout },
@@ -754,6 +788,26 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  notifications: action({
+    description: "The app's own notifications: which wait, for when, and which were shown. deliver shows a waiting one now, open taps one that was shown",
+    input: {
+      deliver: z.string().min(1).optional().describe("The identifier of one that waits"),
+      open: z.string().min(1).optional().describe("The identifier of one that was shown"),
+      button: z.string().min(1).optional().describe("With open: which of its actions to choose, instead of tapping the notification"),
+      text: z.string().optional().describe("With button: what to type, for an action that asks for text"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { deliver, open, button, text, settle_timeout }) => {
+      if (deliver && open) throw new Error("Use deliver or open, not both");
+      if ((button || text !== undefined) && !open) throw new Error("button and text need open, with the notification's identifier");
+      if (open) await sim.setAway(false); // iOS opens the app for a tap
+      const request = Object.fromEntries(Object.entries({ deliver, open, action: button, text }).filter(([, value]) => value !== undefined));
+      const data = (await sim.request("notifications", { request })).result as Notices;
+      if (data.error) throw new Error(`${data.error.charAt(0).toUpperCase()}${data.error.slice(1)}\n${describeNotices((await sim.request("notifications", { request: {} })).result as Notices)}`);
+      return deliver || open ? afterwards(sim, settle_timeout) : { data, text: describeNotices(data) };
+    },
+  }),
+
   audio_event: action({
     description: "Interrupt the app's sound as a phone call does, or plug headphones in and out. A call lasts until call_end",
     input: { event: z.enum(["call_start", "call_end", "headphones_in", "headphones_out"]), settle_timeout: settleTimeout },
@@ -828,6 +882,8 @@ export const actions: Record<string, Action> = {
       language: z.string().regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/).optional().describe("Such as fr, ar or pt-BR"),
       region: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("Whose dates, numbers and money, such as DE. Usually the language's own"),
       text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      date: z.string().regex(/^([-+]\d{1,5}[mhdw]|\d{4}-\d\d-\d\d([ T]\d\d:\d\d(:\d\d)?)?|now)$/, 'Write it as 2027-01-01, "2027-01-01 09:00", +3d (or w, h, m), or now').optional()
+        .describe('The device\'s date when the app starts: "2027-01-01 09:00", or from now, such as +3d or -2h. "now" takes it back. The clock in the status bar stays at 9:41, and files keep the computer\'s date'),
       settings: z.string().optional().describe('Settings of "help settings", such as "SIM_BIOMETRY=none SIM_LOCATION=deny". NAME= takes one back'),
       fresh: z.boolean().default(false).describe("Start as if just installed: deletes everything the app saved, and the answers to its permission questions"),
       settle_timeout: settleTimeout,
@@ -839,7 +895,8 @@ export const actions: Record<string, Action> = {
         if (!name) throw new InputError(`Write settings as SIM_NAME=value, with spaces between them. ${JSON.stringify(word)} is none`);
         environment[name] = value!.replaceAll(/^(["'])(.*)\1$/gs, "$2");
       }
-      const { language, region, text_size } = input;
+      const { language, region, text_size, date } = input;
+      if (date) environment.SIM_DATE = date === "now" ? "" : date;
       if (language) environment.SIM_LANGUAGES = language.replaceAll("_", "-");
       if (language || region) {
         const own = new Intl.Locale(language?.replaceAll("_", "-") ?? "en").maximize();

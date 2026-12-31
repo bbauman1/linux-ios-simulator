@@ -189,10 +189,11 @@ extension ViewHost {
         }
     }
     /// A view on its own, at the size it chooses.
-    func draw(_ view: some View, in env: EnvironmentValues, _ proposal: ProposedViewSize = .unspecified) -> [RenderNode] {
-        let node = makeNode(for: view, NodeContext(host: self, parent: nil))
+    func draw(_ view: some View, in env: EnvironmentValues, _ proposal: ProposedViewSize = .unspecified, keptAs id: Int? = nil) -> [RenderNode] {
+        let node = id.flatMap { keptNodes[$0] } ?? makeNode(for: view, NodeContext(host: self, parent: nil))
         node.update(view, env)
-        defer { node.unmount() }
+        if let id { keptNodes[id] = node }
+        defer { if id == nil { node.unmount() } }
         guard let item = node.singleItem() else { return [] }
         let size = item.size(proposal), window = CGRect(origin: .zero, size: self.size)
         var drawing = RenderNode(id: item.id - (1 << 43), frame: CGRect(origin: .zero, size: size))

@@ -497,23 +497,6 @@ struct GlassKnob: View {
 extension Animation {
     static let lens = Animation.spring(response: 0.2, dampingFraction: 1)
 }
-/// Segments of equal width. They fill the width they are given. Without one, as in a toolbar, each is as wide as the widest
-/// label and 20 points, as UISegmentedControl's.
-struct SegmentLayout: Layout {
-    var spacing: CGFloat = 0
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let gaps = spacing * CGFloat(max(subviews.count - 1, 0)), height = proposal.height ?? 32
-        if let width = proposal.width, width.isFinite { return CGSize(width: width, height: height) }
-        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        return CGSize(width: (widest.rounded(.up) + 20) * CGFloat(subviews.count) + gaps, height: height)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - spacing * (count - 1)) / count, 0)
-        for (index, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (width + spacing), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
-        }
-    }
-}
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
     let children: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
@@ -524,7 +507,7 @@ struct GlassSegments: View {
     /// How wide a segment is.
     private final class Room { nonisolated(unsafe) var step: CGFloat = 1; nonisolated init() {} }
     var body: some View {
-        SegmentLayout {
+        SegmentRow(spacing: 0) {
             ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                 child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                     .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }

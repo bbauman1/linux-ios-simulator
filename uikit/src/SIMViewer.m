@@ -144,6 +144,14 @@ static BOOL Turn(void) {
         SIMHostSetDarkMode(e.dark != 0);
         if (e.request_id) simlink_reply_ok(link, e.request_id);
         break;
+      case SIMLINK_ACCESSIBILITY: {
+        // "<text size or nothing> <settings or nothing>"
+        NSArray<NSString *> *parts = [@(e.text ?: "") componentsSeparatedByString:@" "];
+        if (SIMSizeIndex(parts[0]) >= 0) SIMHostSetContentSizeCategory(parts[0]);
+        if (parts.count > 1) SIMHostSetAccessibility(parts[1]);
+        if (e.request_id) simlink_reply_ok(link, e.request_id);
+        break;
+      }
       case SIMLINK_TEXT: case SIMLINK_KEY: {
         NSString *t = e.text ? @(e.text) : @"";
         if (started) { if (e.type == SIMLINK_TEXT) SIMHostType(t); else SIMHostKey(t); }

@@ -12,6 +12,9 @@ class Events: NSObject, UIGestureRecognizerDelegate {
     var events = 0
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool { events += 1; return false }
 }
+class Pages: UIScrollView, UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { false }
+}
 class Links: NSObject, UITextViewDelegate {
     func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool { false }
 }
@@ -32,6 +35,8 @@ class Links: NSObject, UITextViewDelegate {
         check("inherited", answers(Child()) == [true, false, false])
         check("one of its own", answers(Late()) == [true, true, false])
         check("events only", answers(Events()) == [false, false, true])
+        let pages = Pages(frame: .zero)
+        check("a scroll view's touches", answers(pages) == [true, false, false])
         let links = Links() as any UITextViewDelegate
         check("addresses", links.responds(to: NSSelectorFromString("textView:shouldInteractWithURL:inRange:interaction:")) && !links.responds(to: NSSelectorFromString("textView:shouldInteractWithTextAttachment:inRange:interaction:")))
         print(bad.isEmpty ? "shared-names: all passed" : "FAILED shared names: \(bad)")

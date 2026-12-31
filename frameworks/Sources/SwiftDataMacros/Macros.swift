@@ -41,7 +41,6 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     let name = type.name.trimmedDescription
     let access = type.modifiers.lazy.map(\.name.text).first { ["public", "open", "package"].contains($0) }.map { $0 == "open" ? "public " : $0 + " " } ?? ""
     let properties = properties(declaration)
-    for item in properties where item.decl.bindingSpecifier.text == "let" { context.diagnose(Diagnostic(node: item.decl, message: Problem("a property of a model has to be a 'var', or @Transient"))) }
     let metadata = properties.map { item in
       var parts = ["name: \"\(plain(item.name))\"", "keypath: \\\(name).\(item.name)"]
       if let value = item.binding.initializer?.value.trimmedDescription { parts.append("defaultValue: \(value)") }
@@ -91,7 +90,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
   }
 
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingAttributesFor member: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [AttributeSyntax] {
-    guard let decl = member.as(VariableDeclSyntax.self), decl.bindingSpecifier.text == "var" else { return [] }
+    // A 'let' is stored like a 'var': the compiler warns about it, or refuses it in Swift 6
+    guard let decl = member.as(VariableDeclSyntax.self) else { return [] }
     if decl.bindings.count > 1, decl.bindings.allSatisfy({ $0.accessorBlock == nil }), decl.attributes.named("Transient") == nil { throw Problem("declare each property of a model on a line of its own") }
     return decl.stored == nil ? [] : ["@SwiftData._PersistedProperty"]
   }

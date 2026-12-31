@@ -236,6 +236,7 @@ func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P
 }
 
 extension NSObject {
+    public var superclass: AnyClass? { _getSuperclass(type(of: self)) }
     /// `init()` of the class it is called with, found by name in the library and called with any NSObject class.
     public convenience init(y: ()) { self.init() }
 }
@@ -261,7 +262,7 @@ func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 struct _Known { var type: AnyClass; var make: () -> AnyObject }
 /// A method that Objective-C calls and an app's class may implement.
 struct _Entry {
-    var name: String      // the Swift name of the method, property or initializer
+    var name: String      // the Swift name of the method, property or initializer. With `|` and a type for one of several delegate methods of that name
     var selector: Int
     var types: String
     var imp: _P
@@ -327,7 +328,7 @@ final class _Classes: @unchecked Sendable {
     /// The selector of a method or property of a framework class, by its Swift name.
     func selector(_ name: String, of t: AnyClass) -> _P? {
         var c: AnyClass? = t
-        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { ($0.name == name || $0.name.hasPrefix(name + "|")) && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
+        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { $0.name == name && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
         return nil
     }
     /// Storyboards and nib files name the app's classes, and Objective-C can only find those that exist already.

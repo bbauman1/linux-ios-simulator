@@ -96,6 +96,15 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("notifications are listed, delivered early and opened", async () => {
+  assert.equal(await go("notifications"), 'Waiting:\n  tea  "Tea" "Tea is ready"  at 2030-01-01T09:00:00Z, repeats\nNone is in the list of those shown');
+  await assert.rejects(go("notifications", { deliver: "nope" }), /No waiting notification has the identifier nope\nWaiting:\n {2}tea/);
+  await assert.rejects(go("notifications", { button: "Stop" }), /need open/);
+  assert.match(await go("notifications", { deliver: "tea" }), /notification "Tea is ready"/);
+  assert.match(await go("notifications"), /^No notification waits\nShown:\n {2}tea .*actions: Stop$/);
+  await go("wait_for", { identifier: "push-banner", gone: true });
+});
+
 test("shortcuts are listed and run", async () => {
   assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
   assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
@@ -351,6 +360,20 @@ test("an unknown input names the ones there are", async () => {
 test("restart refuses settings that aren't any", async () => {
   await assert.rejects(go("restart", { settings: "SIM_BIOMETRY=none foo" }), /"foo" is none/);
   await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
+  await assert.rejects(go("restart", { date: "tomorrow" }), /Write it as 2027-01-01/);
+});
+
+test("set_accessibility changes what is named and keeps the rest, also after a restart", async () => {
+  const told = () => sim.logs.map((line) => line.text).filter((text) => text.startsWith("accessibility: ")).at(-1);
+  await assert.rejects(go("set_accessibility", {}), /Say what to change/);
+  await go("set_accessibility", { reduce_motion: true, increase_contrast: true });
+  assert.equal(told(), "accessibility:  reduce_motion,increase_contrast");
+  await go("set_accessibility", { text_size: "A1", increase_contrast: false });
+  assert.equal(told(), "accessibility: UICTContentSizeCategoryAccessibilityM reduce_motion");
+  await go("restart", {});
+  await go("set_accessibility", { voice_over: true });
+  assert.equal(told(), "accessibility:  reduce_motion,voice_over");
+  await go("set_accessibility", { reduce_motion: false, voice_over: false });
 });
 
 test("tilt says how to get motion sensors", async () => {

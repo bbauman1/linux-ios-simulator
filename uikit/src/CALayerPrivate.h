@@ -41,6 +41,11 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (void)end;
 @end
 
+/// What CAMetalLayer, which is written in Swift, answers to.
+@protocol SIMShowsDrawables
+- (void)simShowsDrawables;
+@end
+
 @interface CALayer ()
 @property(nonatomic, strong, nullable) SIMFilterSources *simFilterSources;
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.

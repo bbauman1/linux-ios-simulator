@@ -20,6 +20,7 @@ final class StandInTests: XCTestCase {
           public var note: Swift.String?
           public init(x: Swift.Double, note: Swift.String? = nil)
           public static func == (a: Kit.Point, b: Kit.Point) -> Swift.Bool
+          public func moved(by x: Swift.Double) -> Kit.Point
         }
         @_hasMissingDesignatedInitializers final public class File : Swift.Equatable {
           @objc deinit
@@ -56,7 +57,8 @@ final class StandInTests: XCTestCase {
         has("func close() {  }")
         has("get { .on }")
         has("{ lhs === rhs }")
-        has("func twice() -> Kit.Point { _standIn(\"Source.twice\") }")
+        has("func twice() -> Kit.Point { Kit.Point(x: 0) }")
+        has("func moved(by x: Swift.Double) -> Kit.Point { self }")
         has("func read() throws -> Kit.File\n")
         has("return 2")
         has("extension Kit.Mode : Swift.Hashable {\n}")

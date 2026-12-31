@@ -37,6 +37,8 @@ let locationMethods = [
     "locationManager(_:didVisit:)", "locationManagerDidPauseLocationUpdates(_:)", "locationManagerDidResumeLocationUpdates(_:)",
 ]
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
+/// The names that several methods of one delegate have, and which argument's type differs. Written by scripts/generate.py.
+var overloads: [String: Int] = [:]
 var optionals = Dictionary(uniqueKeysWithValues: locationMethods.map { ($0, $0 == "locationManagerShouldDisplayHeadingCalibration(_:)") })
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
@@ -77,13 +79,6 @@ func labels(_ p: FunctionParameterClauseSyntax) -> [String] { p.parameters.map {
 func argumentType(_ t: TypeSyntax) -> String {
     if let i = t.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) { return i.wrappedType.trimmedDescription + "?" }
     return (t.as(AttributedTypeSyntax.self)?.baseType ?? t).trimmedDescription
-}
-/// Names that several methods of one of UIKit's types share.
-nonisolated(unsafe) var sharedNames: Set<String> = []
-/// A type without its module, `any` and question mark.
-func plainName(_ t: TypeSyntax) -> String {
-    let text = argumentType(t).replacing("any ", with: "")
-    return String(text.prefix { $0 != "?" && $0 != "!" }.split(separator: ".").last ?? "").trimmingCharacters(in: ["(", ")", " "])
 }
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
 /// Whether nothing may call a declaration, because it or a type around it is marked so.
@@ -231,9 +226,13 @@ final class Collector: SyntaxVisitor {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
         if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
-        // See told() in scripts/generate.py.
-        let told = sharedNames.contains(swiftName(base, l)) ? swiftName(base, l) + "|" + n.signature.parameterClause.parameters.map { plainName($0.type) }.joined(separator: ",") : swiftName(base, l)
-        types[key]!.names.insert(told)
+        // Delegates' methods that differ only in one type, such as shouldReceive for a touch or an event, are told apart by that.
+        let parameters = Array(n.signature.parameterClause.parameters)
+        var told = swiftName(base, l)
+        if let at = overloads[told], at < parameters.count {
+            told += "|" + argumentType(parameters[at].type).filter { $0 != "?" }.components(separatedBy: ".").last!
+            types[key]!.names.insert(told)
+        }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
             // A parameter that the app leaves nameless gets a name here, as it's passed on.
@@ -460,7 +459,7 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self) {
             let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")]
             let hasTable = t.map { $0.inherits || !$0.actions.isEmpty } ?? false
-            if !hasTable && path.count > 1 || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
+            if !hasTable && path.count > 1 && !allStayPrivate(beside: Syntax(c)) || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         }
         return .visitChildren
     }
@@ -699,6 +698,14 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
+    /// A stored property for a timer or another source of Dispatch. Apple's are Sendable, so also a `deinit` may cancel one; those of Swift for Linux are not.
+    private func isDispatchSource(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
+        guard let type = b.typeAnnotation?.type.trimmedDescription, type.contains("DispatchSource"), !type.contains("["), !type.contains("->"), b.accessorBlock == nil, n.bindings.count == 1,
+              n.attributes.isEmpty, n.parent?.is(MemberBlockItemSyntax.self) == true,
+              !n.modifiers.contains(where: { ["nonisolated", "lazy", "weak", "override"].contains($0.name.text) }) else { return false }
+        let owner = n.parent?.parent?.parent?.parent
+        return owner?.as(ClassDeclSyntax.self)?.attributes.isEmpty ?? owner?.as(ActorDeclSyntax.self)?.attributes.isEmpty ?? false
+    }
     /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
     private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
         guard n.bindingSpecifier.text == "let", n.modifiers.contains(where: { $0.name.text == "static" }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), n.attributes.isEmpty else { return false }
@@ -711,6 +718,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
         // UIKit's own weak properties are computed ones here, and Swift wants an override to be as strong as the original.
         if isOverride(n.modifiers), b.accessorBlock != nil { for m in n.modifiers where m.name.text == "weak" { blank(m) } }
         // `let window = delegate?.window`, which the code after it takes as optional twice
@@ -1342,7 +1350,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
         let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter { optionals[swiftName($0.name, $0.labels)] != nil } : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
-            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || sharedNames.contains(swiftName(a.name, a.labels))
+            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
@@ -1381,9 +1389,9 @@ while let a = arguments.next() {
     default: files.append(a)
     }
 }
-sharedNames = Set((framework.removeValue(forKey: "|") ?? [:]).keys)
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
+for (name, at) in framework.removeValue(forKey: "?overloads") ?? [:] { overloads[name] = Int(at) }
 // MapKit is written in Swift, so these are not in that file.
 for (name, givesValue) in ["viewFor": true, "rendererFor": true, "clusterAnnotationForMemberAnnotations": true, "selectionAccessoryFor": true, "didAdd": false, "regionWillChangeAnimated": false, "regionDidChangeAnimated": false,
                            "didSelect": false, "didDeselect": false, "annotationView:calloutAccessoryControlTapped": false, "annotationView:didChange:fromOldState": false, "didUpdate": false, "didFailToLocateUserWithError": false, "didChange:animated": false] {
