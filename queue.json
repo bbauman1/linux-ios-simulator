@@ -76,18 +76,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000146,
-   "branch": "apps/icons-2",
-   "sha": "1a7cff223fbc73f2c7c05a71b18c87fdde095a20",
-   "title": "Icons for a burst, a shielded envelope and metering without a mark",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nIcons that a game, a messenger and a camera app asked for: `burst.fill`, `envelope.badge.shield.half.filled`, its filled form and `camera.metering.none`, drawn by us with measured sizes and colour layers. `burst` takes its measured size now instead of a borrowed one.\n\nTested with the symbols' own test and by looking at a sheet of all of them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798684849.487771,
-   "hurry": false,
-   "ok": "1a7cff223fbc73f2c7c05a71b18c87fdde095a20",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "pull": 615
-  },
-  {
    "pr": 1000149,
    "branch": "rendering/engine",
    "sha": "f4172520dbe70eccbf322792fe09240dec403cac",
@@ -274,10 +262,6 @@
  ],
  "failed": [],
  "landed": [
-  462,
-  503,
-  500,
-  462,
   505,
   462,
   505,
@@ -473,7 +457,11 @@
   1000145,
   1000144,
   1000145,
-  1000147
+  1000147,
+  1000144,
+  1000145,
+  1000147,
+  1000146
  ],
  "last": 1000155,
  "pulls": {
