@@ -108,6 +108,8 @@ public final class MTKTextureLoader: NSObject, @unchecked Sendable {
   public func newTexture(data: Data, options: [Option: Any]? = nil) async throws -> any MTLTexture { try make(data, options) }
   public func newTexture(URL url: URL, options: [Option: Any]? = nil) async throws -> any MTLTexture { try make(url, options) }
   public func newTexture(name: String, scaleFactor: CGFloat, bundle: Bundle? = nil, options: [Option: Any]? = nil) async throws -> any MTLTexture { try make(name, scaleFactor, bundle, options) }
+  public func newTextures(URLs: [URL], options: [Option: Any]? = nil) async throws -> [any MTLTexture] { try URLs.map { try make($0, options) } }
+  public func newTextures(names: [String], scaleFactor: CGFloat, bundle: Bundle? = nil, options: [Option: Any]? = nil) async throws -> [any MTLTexture] { try names.map { try make($0, scaleFactor, bundle, options) } }
   private func make(_ i: CGImage, _ o: [Option: Any]?) throws -> any MTLTexture { try newTexture(cgImage: i, options: o) }
   private func make(_ d: Data, _ o: [Option: Any]?) throws -> any MTLTexture { try newTexture(data: d, options: o) }
   private func make(_ u: URL, _ o: [Option: Any]?) throws -> any MTLTexture { try newTexture(URL: u, options: o) }
