@@ -112,6 +112,14 @@
    "body": "Apps show `error.localizedDescription` to people, and Linux Foundation has its own words: \"Failed to connect to localhost port 1 after 0 ms: Couldn't connect to server\" where iOS says \"Could not connect to the server.\", or \"The operation could not be completed. The file doesn\u2019t exist.\" where iOS names the file.\n\nTexts, reasons, suggestions and descriptions of NSError are Apple's now, also for copying, moving and removing files. Compared with iOS 18.0 and 27.2 by `test-apps/scripts/error-texts.swift` in 123 cases: all texts are the same, except where the systems themselves differ (the numbers of POSIX errors, a folder that Linux doesn't have). Also adds `NSLocalizedFailureErrorKey`.",
    "since": 1798693005.9046316,
    "hurry": false
+  },
+  {
+   "pr": 1000195,
+   "branch": "sound/apps",
+   "sha": "f4a52a65e2cfb1a8e3e6678ded9ee98b50bc9675",
+   "title": "Apps about sound: AudioKit's C++, a file picker for UIKit, lock screen controls and more iOS fonts",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nOpen source apps about sound, built without changing them: what stopped them is fixed here.\n\n- `tapsim now_playing` shows what an app puts on the lock screen about its sound, and presses its buttons there (`command=pause`, `next`, `position value=30`). Targets added with a selector are called too, and `removeTarget` removes.\n- AudioKit's C++ sound code (.mm files with blocks) compiles without the Objective-C compiler. Its structures are shared with Swift through the module CoreAudioCTypes.\n- `NetService` finds services that the app itself announces. Speech takes SSML.\n- `#colorLiteral` for `CGColor`, the older `NSLinguisticTagger.tag(at:scheme:tokenRange:sentenceRange:)`, `NSArray(objects:)` with plain values, iCloud file calls that fail as they do without an account, more of Core Animation's names for Swift 4 targets.\n- `import AVFoundation` no longer brings SwiftUI along, so SwiftUI's names don't clash with an app's own. A system font from Core Text isn't optional.\n- More than 30 fonts that iOS brings, such as Damascus and Hiragino Mincho, have a stand-in, so `UIFont(name:size:)` isn't nil for them.\n- **UIKit's file picker works.** `UIDocumentPickerViewController` could only be cancelled. Now it shows folders and files of the wanted types, takes one or several, hands over copies for `asCopy`, and saves what an app exports. It shows `SIM_FILES`, or the app's own Documents, like SwiftUI's.\n- An app's own audio unit is asked to free its resources only when it has some. AudioKit's effects crashed.\n- `RoundedRectangle(cornerRadius: .infinity)` is round, not square.\n- SwiftUI pages with several nested `ForEach` type-check much faster (a metronome's page: over 4.8 s and an error, now 0.1 s).\n\nBuilt without changes, opened without a network and heard: ZenTuner, HKLStepSequencer (now in `scripts/outside-apps.txt`), Voice-Recorder, Bemol, DrumMachine, AmbientSound, metro-mate-ios, Mavis-AAC-iOS, YouTag, and all seven pages of 100-Lines-of-Code-AudioKit-Examples.\n\nTests: UIKit 1160 checks, renderer, simbuild 128, viewer actions 41, sound and system modules (audio units 965 and 33, Core Text 171, streams 45, now playing 25, service discovery 35, additions 220), all pass. New ones cover the picker, the lock screen, audio units, fonts and the C++ route.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798693560.352272
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798693556.8489654,
-  "beat": 1798693556.8489654
+  "since": 1798693562.8564854,
+  "beat": 1798693562.8564856
  },
  "limit": 8,
  "runs": [
@@ -444,7 +452,7 @@
   1000186,
   1000187
  ],
- "last": 1000194,
+ "last": 1000195,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
