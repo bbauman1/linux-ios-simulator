@@ -72,6 +72,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)simChanged {}
 - (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }
 - (void)setImage:(UIImage *)i { _image = i; [self simChanged]; }
+- (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
 - (void)setTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s {
   if (!_attributes) _attributes = [NSMutableDictionary new];
   _attributes[@(s)] = [a copy];
@@ -460,7 +461,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
   } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
-  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
+  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
@@ -1295,7 +1296,15 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   for (NSUInteger i = 1; i <= n; i++) if (_stack[i].hidesBottomBarWhenPushed) return YES;
   return NO;
 }
-- (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight + (_toolbarHidden ? 0 : !Glass() ? ToolbarHeight() : self.tabBarController.simBarHeight ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */); }
+- (CGFloat)simTabsFor:(UIViewController *)c { return [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight; }
+// A page that hides the bars at the bottom can still ask for the toolbar once it is pushed.
+static const char kAsksForTools;
+- (BOOL)simToolsFor:(UIViewController *)c { return !_toolbarHidden && (![self simHidesTabs:c] || objc_getAssociatedObject(c, &kAsksForTools)); }
+- (CGFloat)simBottomFor:(UIViewController *)c {
+  if (!c) return 0;
+  CGFloat tabs = [self simTabsFor:c];
+  return tabs + (![self simToolsFor:c] ? 0 : !Glass() ? ToolbarHeight() : tabs ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */);
+}
 // What a page's safe area leaves to the bars. Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
 - (CGFloat)simRoomFor:(UIViewController *)c {
   CGFloat room = [self simBottomFor:c];
@@ -1322,7 +1331,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
   BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
   if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
-  BOOL tools = !_toolbarHidden, tabs = self.tabBarController.simBarHeight > 0;
+  BOOL tools = [self simToolsFor:c], tabs = [self simTabsFor:c] > 0;
   BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
   if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
   return kept;
@@ -1522,12 +1531,13 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   [self simFit:_shown in:_wrapper];
   // Out of sight below the screen when the page has none, so that it slides.
-  BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];
-  CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? self.tabBarController.simBarHeight : 0);
+  BOOL tools = [self simToolsFor:_shown];
+  CGFloat tabs = [self simTabsFor:_shown];
+  CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? tabs : 0);
   // On iOS 27.2 the buttons reach into the safe area at the bottom, like a tab bar's.
-  _toolbar.simFloats = Glass() && !self.tabBarController.simBarHeight;
+  _toolbar.simFloats = Glass() && !(tools ? tabs : self.tabBarController.simBarHeight);
   CGFloat bar = Glass() ? 48 : ToolbarHeight();
-  if (!Glass() && SIMIsPad() && tools && !self.tabBarController.simBarHeight) under = MIN(under, 20);  // measured on iOS 18.0; pages still keep the whole of it free
+  if (!Glass() && SIMIsPad() && tools && !tabs) under = MIN(under, 20);  // measured on iOS 18.0; pages still keep the whole of it free
   if (_toolbar.simFloats) under = under > 0 ? 28 : 16;
   _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
   if (SIMIsPad() && !Glass()) _toolbar.simClear = !s || s.contentSize.height - s.contentOffset.y <= s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
@@ -1633,7 +1643,10 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 
 - (void)setToolbarHidden:(BOOL)h { [self setToolbarHidden:h animated:NO]; }
 - (void)setToolbarHidden:(BOOL)h animated:(BOOL)a {
-  if (h == _toolbarHidden) return;
+  UIViewController *top = _stack.lastObject;
+  BOOL asked = top && objc_getAssociatedObject(top, &kAsksForTools);
+  if (top) objc_setAssociatedObject(top, &kAsksForTools, h ? nil : @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  if (h == _toolbarHidden && (h || asked || ![self simHidesTabs:top])) return;
   _toolbarHidden = h;
   if (!self.viewIfLoaded) return;
   if (!h) { _toolbar.hidden = NO; [_toolbar layoutIfNeeded]; }

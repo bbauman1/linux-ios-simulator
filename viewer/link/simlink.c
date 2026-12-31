@@ -322,6 +322,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
         { "notifications", SIMLINK_NOTIFICATIONS, "request" },
         { "sound", SIMLINK_SOUND, "event" },
+        { "accessibility", SIMLINK_ACCESSIBILITY, "settings" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;

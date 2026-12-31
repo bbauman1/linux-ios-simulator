@@ -556,7 +556,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _UIPopoverView *v = (id)_card;
   UIWindow *w = _stage.window;
   id item = c.sourceItem ?: c.barButtonItem;
-  UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UITab class]] ? [(UITab *)item simButton] : [item isKindOfClass:[UIView class]] ? item : c.sourceView;
+  UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : item ? SIMViewOfTab(item) : c.sourceView;
   CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
   UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));

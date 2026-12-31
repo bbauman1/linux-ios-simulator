@@ -26,6 +26,11 @@ extension Foundation.RunLoop: Performing {}
 public protocol Translating { func localizedString(forKey key: String, value: String?, table: String?) -> String }
 extension Foundation.Bundle: Translating {}
 
+// Subclasses of the types that the file replaces, as a package would offer them
+open class NameFormatter: PersonNameComponentsFormatter, @unchecked Sendable {}
+open class Term: NSExpression, @unchecked Sendable {}
+open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
+
 @main struct Tests {
   static func main() {
     var heard = 0

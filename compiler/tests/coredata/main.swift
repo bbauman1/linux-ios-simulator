@@ -21,6 +21,7 @@ request.predicate = NSPredicate(format: "views < 5"); request.fetchLimit = 5
 let found = try context.fetch(request)
 precondition(found.count == 1 && found[0].title == "a" && found[0].views == 3 && type(of: found[0]) == Note.self)
 let new = Note(context: context); new.title = "from Swift"
+let made = Note(entity: note, insertInto: nil); precondition(made.entity.name == "Note" && made.managedObjectContext == nil)
 let last = Child(context: context); last.title = "child"; last.extra = "more"
 precondition(new.awakened == 1 && last.awakened == 1 && new.entity.name == "Note" && last.entity.name == "Child")
 try context.save()
@@ -29,10 +30,19 @@ precondition(all.count == 3 && (all.compactMap { $0 as? Child }.first?.extra) ==
 let titled = try context.noteTitled("from Swift")
 precondition(titled === new)
 let results = NSFetchedResultsController(fetchRequest: { let r = Note.fetchRequest(); r.sortDescriptors = [NSSortDescriptor(key: "title", ascending: true)]; return r }(), managedObjectContext: context, sectionNameKeyPath: nil, cacheName: nil)
+final class Watcher<T: NSFetchRequestResult>: NSObject, NSFetchedResultsControllerDelegate {
+  var seen: [String] = []
+  func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) { seen.append("end \(controller === results)") }
+  func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange object: Any, at from: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) { seen.append("\(type == .delete) \(from!)") }
+  func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference) { seen.append("\(snapshot.numberOfItems)") }
+}
+let watcher = Watcher<Note>()
+results.delegate = watcher
 try results.performFetch()
 precondition(results.fetchedObjects?.map(\.title) == ["a", "child", "from Swift"])
 context.delete(new); try context.save()
 precondition(results.fetchedObjects?.count == 2)
+precondition(watcher.seen == ["3", "true [0, 2]", "2", "end true"], "\(watcher.seen)")
 print("ok Objective-C's stored classes in Swift")
 // An observer the way Objective-C adds it, which RxSwift uses too
 final class Seen: NSObject {

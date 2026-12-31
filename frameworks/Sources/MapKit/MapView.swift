@@ -7,28 +7,28 @@ public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satell
 public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
 public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 
-open class MKMapConfiguration: NSObject, @unchecked Sendable {
+/*@objc(MKMapConfiguration)*/ open class MKMapConfiguration: NSObject, @unchecked Sendable {
   override init() {}
   public enum ElevationStyle: Int, Sendable { case flat, realistic }
   open var elevationStyle = ElevationStyle.flat
 }
-open class MKStandardMapConfiguration: MKMapConfiguration, @unchecked Sendable {
+/*@objc(MKStandardMapConfiguration)*/ open class MKStandardMapConfiguration: MKMapConfiguration, @unchecked Sendable {
   public enum EmphasisStyle: Int, Sendable { case `default`, muted }
   open var emphasisStyle = EmphasisStyle.default, pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
   public override init() {}
   public init(elevationStyle: ElevationStyle, emphasisStyle: EmphasisStyle = .default) { super.init(); self.elevationStyle = elevationStyle; self.emphasisStyle = emphasisStyle }
   public convenience init(emphasisStyle: EmphasisStyle) { self.init(elevationStyle: .flat, emphasisStyle: emphasisStyle) }
 }
-open class MKImageryMapConfiguration: MKMapConfiguration, @unchecked Sendable {
+/*@objc(MKImageryMapConfiguration)*/ open class MKImageryMapConfiguration: MKMapConfiguration, @unchecked Sendable {
   public override init() {}
   public init(elevationStyle: ElevationStyle) { super.init(); self.elevationStyle = elevationStyle }
 }
-open class MKHybridMapConfiguration: MKMapConfiguration, @unchecked Sendable { open var pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
+/*@objc(MKHybridMapConfiguration)*/ open class MKHybridMapConfiguration: MKMapConfiguration, @unchecked Sendable { open var pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
   public override init() {}
   public init(elevationStyle: ElevationStyle) { super.init(); self.elevationStyle = elevationStyle }
 }
 
-open class MKMapCamera: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(MKMapCamera)*/ open class MKMapCamera: NSObject, NSCopying, @unchecked Sendable {
   open var centerCoordinate = CLLocationCoordinate2D(), centerCoordinateDistance: CLLocationDistance = 0, pitch: CGFloat = 0, heading: CLLocationDirection = 0
   open var altitude: CLLocationDistance { get { centerCoordinateDistance } set { centerCoordinateDistance = newValue } }
   public override init() {}
@@ -45,7 +45,7 @@ open class MKMapCamera: NSObject, NSCopying, @unchecked Sendable {
 }
 
 /// How near and far the camera goes.
-open class MKMapCameraZoomRange: NSObject, @unchecked Sendable {
+/*@objc(MKMapCameraZoomRange)*/ open class MKMapCameraZoomRange: NSObject, @unchecked Sendable {
   public let minCenterCoordinateDistance: CLLocationDistance, maxCenterCoordinateDistance: CLLocationDistance
   public init?(minCenterCoordinateDistance: CLLocationDistance = MKMapCameraZoomDefault, maxCenterCoordinateDistance: CLLocationDistance = MKMapCameraZoomDefault) {
     guard minCenterCoordinateDistance < 0 || maxCenterCoordinateDistance < 0 || minCenterCoordinateDistance <= maxCenterCoordinateDistance else { return nil }
@@ -54,7 +54,7 @@ open class MKMapCameraZoomRange: NSObject, @unchecked Sendable {
 }
 public let MKMapCameraZoomDefault: CLLocationDistance = -1
 /// Where the middle of the map may be.
-open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
+/*@objc(MKMapCameraBoundary)*/ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   public let mapRect: MKMapRect
   open var region: MKCoordinateRegion { .init(mapRect) }
   public init?(mapRect: MKMapRect) { guard !mapRect.isNull else { return nil }; self.mapRect = mapRect }
@@ -116,7 +116,7 @@ extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { _simMissing(); return .init(memberAnnotations: memberAnnotations) }
 }
 
-@preconcurrency @MainActor open class MKMapView: UIView {
+/*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView {
 #if SIM_OBJC_RUNTIME
   // Objective-C can't see this protocol, so an outlet in a storyboard is set by its name.
   open weak var delegate: (any MKMapViewDelegate)?

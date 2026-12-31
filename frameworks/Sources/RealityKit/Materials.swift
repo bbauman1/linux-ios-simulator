@@ -60,7 +60,7 @@ public enum MaterialParameters {
 }
 /// The older way to give a colour or a picture
 public enum MaterialColorParameter: Hashable, @unchecked Sendable { case color(UIColor), texture(TextureResource) }
-public enum MaterialScalarParameter: Hashable, @unchecked Sendable, ExpressibleByFloatLiteral { case float(Float), texture(TextureResource); public init(floatLiteral x: Float) { self = .float(x) } }
+public enum MaterialScalarParameter: Hashable, @unchecked Sendable, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral { case float(Float), texture(TextureResource); public init(floatLiteral x: Float) { self = .float(x) }; public init(integerLiteral x: Int) { self = .float(Float(x)) } }
 
 /// A picture times a colour. A picture is multiplied into the colour once, when the material is made.
 private func paint(_ p: SCNMaterialProperty, _ color: UIColor, _ texture: MaterialParameters.Texture?, _ uv: MaterialParameterTypes.TextureCoordinateTransform) {
