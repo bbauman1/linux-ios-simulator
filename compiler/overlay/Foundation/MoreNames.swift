@@ -223,3 +223,24 @@ extension Locale {
   public static func characterDirection(forLanguage code: String) -> LanguageDirection { direction(Int(NSLocale.characterDirection(forLanguage: code))) }
   public static func lineDirection(forLanguage code: String) -> LanguageDirection { direction(Int(NSLocale.lineDirection(forLanguage: code))) }
 }
+
+extension Progress {
+  /// In seconds
+  public var estimatedTimeRemaining: TimeInterval? { get { __estimatedTimeRemaining?.doubleValue } set { __estimatedTimeRemaining = newValue.map { NSNumber(value: $0) } } }
+  /// In bytes per second
+  public var throughput: Int? { get { __throughput?.intValue } set { __throughput = newValue.map { NSNumber(value: $0) } } }
+  public func performAsCurrent<Result>(withPendingUnitCount count: Int64, using work: () throws -> Result) rethrows -> Result {
+    becomeCurrent(withPendingUnitCount: count); defer { resignCurrent() }
+    return try work()
+  }
+}
+extension NSCoder {
+  public func decodeData() -> Data? { decodeDataObject() }
+}
+extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
+extension CGFloat {
+  public init(truncating number: NSNumber) { self.init(number.doubleValue) }
+  /// Nil if the number doesn't fit without a change.
+  public init?(exactly number: NSNumber) { self.init(number.doubleValue); if !NSNumber(value: native).isEqual(number) { return nil } }
+}
+public let MAXFLOAT = Float.greatestFiniteMagnitude

@@ -10,3 +10,10 @@ extension UIImage {
   }
   public var ciImage: CIImage? { nil }
 }
+extension CIImage {
+  public convenience init?(image: UIImage, options: [CIImageOption: Any]? = nil) {
+    guard let picture = image.cgImage else { return nil }
+    self.init(cgImage: picture, options: options)
+  }
+}
+extension CIColor { public convenience init(color: UIColor) { self.init(cgColor: color.cgColor) } }

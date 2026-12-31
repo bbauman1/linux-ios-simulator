@@ -183,7 +183,15 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 @end
 @interface UICellConfigurationState (UIConfigurationState) <UIConfigurationState>
 @end
+/// A shadow around a background. None is seen until it has an opacity.
+@interface UIShadowProperties : NSObject <NSCopying>
+@property(nonatomic, strong) UIColor *color;
+@property(nonatomic) CGFloat opacity, radius;
+@property(nonatomic) CGSize offset;
+@property(nullable, nonatomic, copy) UIBezierPath *path;
+@end
 @interface UIBackgroundConfiguration : NSObject <NSCopying>
+@property(nonatomic, readonly) UIShadowProperties *shadowProperties;
 + (instancetype)clearConfiguration;
 + (instancetype)listPlainCellConfiguration;
 + (instancetype)listGroupedCellConfiguration;

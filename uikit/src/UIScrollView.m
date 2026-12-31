@@ -52,6 +52,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+- (CGSize)visibleSize { return self.bounds.size; }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
 - (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
 - (UIScrollEdgeEffect *)bottomEdgeEffect { return [self simEdge:2]; }

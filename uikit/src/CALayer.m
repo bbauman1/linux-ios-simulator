@@ -616,6 +616,9 @@ static id OwnInit(CALayer *l) {
   typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
   return ((Init)init)(l, @selector(init));
 }
+// Layers aren't stored in archives, so there is nothing to read.
+- (instancetype)initWithCoder:(NSCoder *)c { return OwnInit(self); }
+- (void)encodeWithCoder:(NSCoder *)c {}
 - (instancetype)initWithLayer:(id)other {
   if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;

@@ -2,6 +2,10 @@
 import CoreGraphics
 import CoreLocation
 import FoundationAdditions
+import UserNotifications
+
+extension INSendMessageIntent: UNNotificationContentProviding {}
+extension INStartCallIntent: UNNotificationContentProviding {}
 
 // Siri and the Shortcuts app are not here. Intents keep what the app puts in them. Shortcuts that the user adds and what the app donates
 // stay on disk, so that the app finds them the next time it runs. SIM_SIRI and SIM_FOCUS answer for the user.

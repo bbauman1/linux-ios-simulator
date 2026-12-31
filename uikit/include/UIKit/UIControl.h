@@ -63,7 +63,7 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 - (void)addAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
 /// By identity or by the action's identifier.
 - (void)removeAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
-- (void)removeActionForIdentifier:(UIActionIdentifier)identifier forControlEvents:(UIControlEvents)events;
+- (void)removeActionForIdentifier:(UIActionIdentifier)identifier forControlEvents:(UIControlEvents)events NS_SWIFT_NAME(removeAction(identifiedBy:for:));
 - (void)sendAction:(UIAction *)action NS_SWIFT_NAME(sendAction(_:));
 - (void)enumerateEventHandlers:(void (NS_NOESCAPE ^)(UIAction *_Nullable action, id _Nullable target, SEL _Nullable selector, UIControlEvents events, BOOL *stop))iterator;
 @property(nonatomic, readonly) UIControlEvents allControlEvents;

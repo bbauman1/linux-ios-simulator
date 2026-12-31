@@ -56,6 +56,7 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 - (void)setViewController:(nullable UIViewController *)vc forColumn:(UISplitViewControllerColumn)column;
 - (nullable __kindof UIViewController *)viewControllerForColumn:(UISplitViewControllerColumn)column;
 - (void)showColumn:(UISplitViewControllerColumn)column;
+- (BOOL)isShowingColumn:(UISplitViewControllerColumn)column NS_SWIFT_NAME(isShowing(_:));
 - (void)hideColumn:(UISplitViewControllerColumn)column;
 @end
 @interface UIViewController (UISplitViewController)

@@ -235,6 +235,19 @@ extension UITextView {
 }
 
 extension UICornerConfiguration {
+    // The corners that share the first radius, and the other two.
+    public static func uniformTopRadius(_ radius: UICornerRadius, bottomLeftRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformBottomRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, topRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: radius)
+    }
+    public static func uniformLeftRadius(_ radius: UICornerRadius, topRightRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformRightRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, bottomLeftRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
+    }
     public static func uniformCorners(radius: UICornerRadius) -> UICornerConfiguration { .corners(radius: radius) }
     public static func uniformEdges(topRadius: UICornerRadius, bottomRadius: UICornerRadius) -> UICornerConfiguration {
         .corners(topLeftRadius: topRadius, topRightRadius: topRadius, bottomLeftRadius: bottomRadius, bottomRightRadius: bottomRadius)

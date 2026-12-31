@@ -161,6 +161,7 @@ SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 - (BOOL)sharesBackground { return !_simAlone; }
 - (void)setSharesBackground:(BOOL)s { _simAlone = !s; [self simChanged]; }
 SETTER(BOOL, setHidesSharedBackground, _hidesSharedBackground, v)
+SETTER(UIEdgeInsets, setImageInsets, _imageInsets, v)
 SETTER(UIView *, setCustomView, _customView, v)
 SETTER(UIMenu *, setMenu, _menu, [v copy])
 SETTER(BOOL, setHidden, _hidden, v)
@@ -437,7 +438,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
-  } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
+  } else if (_image) _image.frame = UIEdgeInsetsInsetRect(_grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b, _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }

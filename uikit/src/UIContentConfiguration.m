@@ -5,7 +5,7 @@
   UIListContentTextProperties *p = [UIListContentTextProperties new];
   p.font = _font; p.color = _color; p.numberOfLines = _numberOfLines; p.alignment = _alignment; p.lineBreakMode = _lineBreakMode;
   p.adjustsFontSizeToFitWidth = _adjustsFontSizeToFitWidth; p.adjustsFontForContentSizeCategory = _adjustsFontForContentSizeCategory;
-  p.allowsDefaultTighteningForTruncation = _allowsDefaultTighteningForTruncation; p.minimumScaleFactor = _minimumScaleFactor;
+  p.allowsDefaultTighteningForTruncation = _allowsDefaultTighteningForTruncation; p.minimumScaleFactor = _minimumScaleFactor; p.transform = _transform;
   return p;
 }
 @end
@@ -144,6 +144,12 @@ static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTe
 static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTextProperties *p) {
   l.font = p.font; l.textColor = p.color; l.numberOfLines = p.numberOfLines; l.textAlignment = p.alignment; l.lineBreakMode = p.lineBreakMode;
   l.adjustsFontSizeToFitWidth = p.adjustsFontSizeToFitWidth; l.minimumScaleFactor = p.minimumScaleFactor;
+  switch (p.transform) {
+    case UIListContentTextTransformUppercase: s = s.uppercaseString; break;
+    case UIListContentTextTransformLowercase: s = s.lowercaseString; break;
+    case UIListContentTextTransformCapitalized: s = s.capitalizedString; break;
+    default: break;
+  }
   if (a) l.attributedText = a; else l.text = s;
 }
 - (void)setConfiguration:(id<UIContentConfiguration>)c {

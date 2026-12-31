@@ -27,6 +27,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @end
 @class UIBarButtonItemGroup;
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
+/// Moves the image: positive values move an edge inwards.
+@property(nonatomic) UIEdgeInsets imageInsets;
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 /// The second image is for a phone on its side.

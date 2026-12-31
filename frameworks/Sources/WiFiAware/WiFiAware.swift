@@ -25,13 +25,13 @@ extension WAService {
   public var name: String { "" }
 }
 public struct WASubscribableService: Identifiable, @unchecked Sendable {
-  public static var allServices: [WASubscribableService.ID : WASubscribableService] { [:] }
+  public static var allServices: [String : WASubscribableService] { [:] }
   public var id: UUID = UUID()
   public var name: String = ""
   init() {}
 }
 public struct WAPublishableService: Identifiable, @unchecked Sendable {
-  public static var allServices: [WAPublishableService.ID : WAPublishableService] { [:] }
+  public static var allServices: [String : WAPublishableService] { [:] }
   public var id: UUID = UUID()
   public var name: String = ""
   init() {}

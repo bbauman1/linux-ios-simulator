@@ -39,3 +39,12 @@ open class PKPaymentButton: UIButton {
     open override var intrinsicContentSize: CGSize { CGSize(width: max(100, words.intrinsicContentSize.width + 32), height: 30) }
     open override func layoutSubviews() { super.layoutSubviews(); words.frame = bounds.insetBy(dx: 8, dy: 0); paint() }
 }
+
+/// Offers to add passes to Wallet. There is no Wallet here: canAddPasses() says so, and none can be made.
+open class PKAddPassesViewController: UIViewController {
+  open weak var delegate: (any PKAddPassesViewControllerDelegate)?
+  open class func canAddPasses() -> Bool { false }
+  public init?(pass: PKPass) { return nil }
+  public init?(passes: [PKPass]) { return nil }
+  public required init?(coder: NSCoder) { return nil }
+}

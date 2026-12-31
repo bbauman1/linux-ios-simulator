@@ -254,6 +254,16 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   _was = nil;
   if ([_delegate respondsToSelector:@selector(splitViewControllerDidExpand:)]) [_delegate splitViewControllerDidExpand:self];
 }
+- (BOOL)isShowingColumn:(UISplitViewControllerColumn)c {
+  if (_wide) return [_wide shows:(int)c];
+  if (_shown && !_nav) return _shown == _columns[@(c)];
+  UIViewController *v = _columns[@(c)];  // only the page on top is seen
+  return v && _nav && [_nav.viewControllers containsObject:[self simPage:v]] && ![self simShowingAbove:c];
+}
+- (BOOL)simShowingAbove:(UISplitViewControllerColumn)c {
+  for (int up = (int)c + 1; up < 3; up++) if ([self simShowing:(UISplitViewControllerColumn)up]) return YES;
+  return NO;
+}
 - (void)showColumn:(UISplitViewControllerColumn)c { if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
 - (void)hideColumn:(UISplitViewControllerColumn)c {
   if (_wide) { [_wide hide:(int)c]; return; }

@@ -34,7 +34,15 @@ id SIMUpdatedContent(id c, id state) {
   return c && ![c isKindOfClass:[UIContentUnavailableConfiguration class]] && [c respondsToSelector:@selector(updatedConfigurationForState:)] ? [c updatedConfigurationForState:state] : c;
 }
 
-@implementation UIBackgroundConfiguration {
+@implementation UIShadowProperties
+- (instancetype)init { if ((self = [super init])) { _color = UIColor.blackColor; _radius = 3; _offset = CGSizeMake(0, -3); } return self; }
+- (id)copyWithZone:(NSZone *)z {
+  UIShadowProperties *p = [UIShadowProperties new];
+  p.color = _color; p.opacity = _opacity; p.radius = _radius; p.offset = _offset; p.path = _path;
+  return p;
+}
+@end
+@implementation UIBackgroundConfiguration { UIShadowProperties *_shadowProperties;
   UIImageView *_picture; UIVisualEffectView *_effect;
   UIColor *_usual;  // the list's own colour, as long as the app hasn't chosen one
   BOOL _followsList;  // it depends on the list that the cell is in
@@ -71,6 +79,7 @@ static UIBackgroundConfiguration *Usual(Class c, UIColor *color) { UIBackgroundC
 + (instancetype)listPlainHeaderFooterConfiguration { return [self new]; }
 + (instancetype)listGroupedHeaderFooterConfiguration { return [self new]; }
 - (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _usual = nil; }
+- (UIShadowProperties *)shadowProperties { return _shadowProperties ?: (_shadowProperties = [UIShadowProperties new]); }
 - (UIBackgroundConfiguration *)simUpdatedWhenOn:(BOOL)on {
   if (!_usual) return self;
   UIBackgroundConfiguration *c = [self copy];
@@ -87,7 +96,7 @@ static UIBackgroundConfiguration *Usual(Class c, UIColor *color) { UIBackgroundC
   c.customView = _customView; c.cornerRadius = _cornerRadius; c.backgroundInsets = _backgroundInsets; c.edgesAddingLayoutMarginsToBackgroundInsets = _edgesAddingLayoutMarginsToBackgroundInsets; c.backgroundColor = _backgroundColor;
   c.strokeColor = _strokeColor; c.strokeWidth = _strokeWidth; c.strokeOutset = _strokeOutset;
   c.backgroundColorTransformer = _backgroundColorTransformer; c.strokeColorTransformer = _strokeColorTransformer;
-  c->_usual = _usual; c->_followsList = _followsList;
+  c->_usual = _usual; c->_followsList = _followsList; c->_shadowProperties = [_shadowProperties copy];
   return c;
 }
 @end
@@ -108,6 +117,9 @@ UIView *SIMInstallBackground(UIView *old, UIBackgroundConfiguration *c, UIView *
   p.backgroundColor = c.backgroundColor || c.backgroundColorTransformer ? [c resolvedBackgroundColorForTintColor:into.tintColor] : nil;
   p.layer.cornerRadius = held.layer.cornerRadius = c.cornerRadius;
   if (held && c.cornerRadius > 0) held.clipsToBounds = YES;
+  UIShadowProperties *shadow = c.shadowProperties;
+  p.layer.shadowOpacity = shadow.opacity; p.layer.shadowRadius = shadow.radius; p.layer.shadowOffset = shadow.offset;
+  p.layer.shadowColor = [shadow.color resolvedColorWithTraitCollection:t].CGColor; p.layer.shadowPath = shadow.path.CGPath;
   UIColor *line = c.strokeWidth > 0 ? [[c resolvedStrokeColorForTintColor:into.tintColor] resolvedColorWithTraitCollection:t] : nil;
   BOOL apart = line && c.strokeOutset != 0;  // a line that isn't at the edge has a layer of its own
   p.layer.borderWidth = line && !apart ? c.strokeWidth : 0;

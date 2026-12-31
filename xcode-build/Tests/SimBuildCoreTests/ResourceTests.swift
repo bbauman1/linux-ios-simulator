@@ -10,8 +10,8 @@ import Testing
     }
 
     @Test func assetNamesThatClashAreLeftOut() {
-        let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor"], dropping: "Color")
-        #expect(names.map { $0.path.joined(separator: ".") } == ["brand", "Icons.star"])
+        let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor", "sky-48-color"], dropping: ["Image", "Color"])
+        #expect(names.map { $0.path.joined(separator: ".") } == ["brand", "Icons.star", "sky48"])
     }
 
     /// The generated names have to compile against frameworks shaped like Apple's.

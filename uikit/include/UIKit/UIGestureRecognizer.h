@@ -53,6 +53,8 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @end
 @interface UITapGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSUInteger numberOfTapsRequired, numberOfTouchesRequired;
+/// Fingers count as the primary button, so a recognizer for the secondary one never recognizes them.
+@property(nonatomic) UIEventButtonMask buttonMaskRequired;
 @end
 typedef NS_OPTIONS(NSInteger, UIScrollTypeMask) { UIScrollTypeMaskDiscrete = 1 << 0, UIScrollTypeMaskContinuous = 1 << 1, UIScrollTypeMaskAll = 3 };
 @interface UIPanGestureRecognizer : UIGestureRecognizer

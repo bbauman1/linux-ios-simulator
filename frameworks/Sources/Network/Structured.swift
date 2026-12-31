@@ -82,8 +82,9 @@ public struct TLS: StreamProtocol, OneToOneProtocol, _Tuned {
   public func peerAuthentication(_ how: PeerAuthentication) -> TLS { with { sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, how == .required) } }
   public func localIdentity(_ identity: sec_identity_t) -> TLS { with { sec_protocol_options_set_local_identity($0.securityProtocolOptions, identity) } }
   /// The app's answer decides, in place of the usual check.
-  public func certificateValidator(_ validator: @escaping @Sendable (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> TLS {
-    with { options in
+  public func certificateValidator(_ validator: @escaping (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> TLS {
+    nonisolated(unsafe) let validator = validator  // an async closure runs where it was written
+    return with { options in
       sec_protocol_options_set_verify_block(options.securityProtocolOptions, { metadata, trust, answer in
         nonisolated(unsafe) let answer = answer
         Task { answer(await validator(metadata, trust)) }
@@ -462,7 +463,8 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
   private func become(_ new: State) { lock.withLock { onState }?(new) }
 
   /// Listens until its task is canceled, or the listener fails. Each connection has a task of its own, and ends with it.
-  public func run(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
+  public func run(_ handler: @escaping (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
+    nonisolated(unsafe) let handler = handler
     if let problem { become(.failed(problem)); throw problem }
     let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()
     listener.newConnectionHandler = { more.yield($0) }

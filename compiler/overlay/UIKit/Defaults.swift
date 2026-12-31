@@ -163,3 +163,15 @@ extension UICalendarView.Decoration {
   public class func `default`(color: UIColor? = nil) -> Self { self.default(color: color, size: .medium) }
   public class func `default`(size: UICalendarView.DecorationSize) -> Self { self.default(color: nil, size: size) }
 }
+
+extension UINavigationController { public class var hideShowBarDuration: CGFloat { UINavigationControllerHideShowBarDuration } }
+extension UIColor {
+  /// A color brighter than white, for displays that can show one. The simulated display can't, so each part ends at its brightest.
+  public convenience init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat, linearExposure: CGFloat) {
+    func bright(_ v: CGFloat) -> CGFloat {
+      let light = (v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)) * linearExposure
+      return min(1, light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055)
+    }
+    self.init(red: bright(red), green: bright(green), blue: bright(blue), alpha: alpha)
+  }
+}

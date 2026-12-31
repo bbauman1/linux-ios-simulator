@@ -1,6 +1,7 @@
-@_exported import ContactsUI
+// Part of ContactsUI itself: an app finds these in every file as soon as one of its files imports ContactsUI.
+#if canImport(SwiftUI)
 @_spi(ContactsUI) import Contacts
-@_exported import SwiftUI
+import SwiftUI
 
 private func name(_ one: CNContact) -> String { CNContactFormatter.string(from: one, style: .fullName) ?? one.emailAddresses.first.map { $0.value as String } ?? one.phoneNumbers.first?.value.stringValue ?? "No Name" }
 private func digits(_ text: String) -> String { text.filter(\.isNumber) }
@@ -87,3 +88,4 @@ public struct ContactAccessButton: View {
     }.contentShape(Rectangle())
   }
 }
+#endif

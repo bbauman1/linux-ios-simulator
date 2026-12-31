@@ -18,10 +18,14 @@ typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
   UIFontDescriptorTraitItalic = 1 << 0, UIFontDescriptorTraitBold = 1 << 1, UIFontDescriptorTraitExpanded = 1 << 5, UIFontDescriptorTraitCondensed = 1 << 6,
   UIFontDescriptorTraitMonoSpace = 1 << 10, UIFontDescriptorTraitVertical = 1 << 11, UIFontDescriptorTraitUIOptimized = 1 << 12, UIFontDescriptorTraitTightLeading = 1 << 15,
   UIFontDescriptorTraitLooseLeading = 1 << 16, UIFontDescriptorClassMask = 0xF0000000u,
+  /// The serif classes give the system's serif design. The others are kept out of the way.
+  UIFontDescriptorClassUnknown = 0, UIFontDescriptorClassOldStyleSerifs = 1u << 28, UIFontDescriptorClassTransitionalSerifs = 2u << 28, UIFontDescriptorClassModernSerifs = 3u << 28,
+  UIFontDescriptorClassClarendonSerifs = 4u << 28, UIFontDescriptorClassSlabSerifs = 5u << 28, UIFontDescriptorClassFreeformSerifs = 7u << 28, UIFontDescriptorClassSansSerif = 8u << 28,
+  UIFontDescriptorClassOrnamentals = 9u << 28, UIFontDescriptorClassScripts = 10u << 28, UIFontDescriptorClassSymbolic = 12u << 28,
 };
 typedef NSString *UIFontDescriptorAttributeName NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorAttributeName const UIFontDescriptorFamilyAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFaceAttribute,
-    UIFontDescriptorSizeAttribute, UIFontDescriptorTraitsAttribute, UIFontDescriptorFeatureSettingsAttribute, UIFontDescriptorTextStyleAttribute;
+    UIFontDescriptorSizeAttribute, UIFontDescriptorTraitsAttribute, UIFontDescriptorFeatureSettingsAttribute, UIFontDescriptorTextStyleAttribute, UIFontDescriptorCascadeListAttribute;
 typedef NSString *UIFontDescriptorFeatureKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorFeatureKey const UIFontFeatureTypeIdentifierKey, UIFontFeatureSelectorIdentifierKey;
 typedef NSString *UIFontDescriptorTraitKey NS_TYPED_ENUM;

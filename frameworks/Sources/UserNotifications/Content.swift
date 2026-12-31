@@ -51,6 +51,8 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   }
 }
 
+/// What a notification can be about, such as a message that somebody sent. Only the system's intents are meant to say so.
+public protocol UNNotificationContentProviding: NSObjectProtocol {}
 /*@objc(UNNotificationContent)*/ /*@objcMembers*/ open class UNNotificationContent: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
   struct Values {
     var title = "", subtitle = "", body = "", badge: NSNumber?, sound: UNNotificationSound?, category = "", thread = "", userInfo: [AnyHashable: Any] = [:], attachments: [UNNotificationAttachment] = []
@@ -75,6 +77,8 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   open var filterCriteria: String? { values.filter }
   open func copy(with zone: NSZone? = nil) -> Any { UNNotificationContent(values) }
   open func mutableCopy(with zone: NSZone? = nil) -> Any { let copy = UNMutableNotificationContent(); copy.values = values; return copy }
+  /// The same content. Apple's adds the sender's name and picture, which banners here don't show.
+  open func updating(from provider: any UNNotificationContentProviding) throws -> UNNotificationContent { UNNotificationContent(values) }
 }
 /*@objc(UNMutableNotificationContent)*/ /*@objcMembers*/ open class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
   open override var title: String { get { values.title } set { values.title = newValue } }

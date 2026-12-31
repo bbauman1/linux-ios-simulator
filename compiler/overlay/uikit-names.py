@@ -164,3 +164,9 @@ for name in ("UIViewController.h", "UIView.h", "UIViewMore.h"):
     text, k = PLAIN.subn(r"\1 __attribute__((swift_async(none)));", path.read_text())
     path.write_text(text); found += k
 assert found >= 10, found
+
+# Apple's layers say that they can be stored, so a subclass in Swift has "required init?(coder:)".
+path = inc / "QuartzCore/QuartzCore.h"
+text, k = re.subn(r"^@interface CALayer : NSObject <CAMediaTiming>", "@interface CALayer : NSObject <CAMediaTiming, NSCoding>\n- (nullable instancetype)initWithCoder:(NSCoder *)coder;", path.read_text(), flags=re.M)
+assert k == 1
+path.write_text(text)
