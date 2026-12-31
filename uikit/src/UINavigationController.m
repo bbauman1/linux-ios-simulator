@@ -1206,7 +1206,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
-@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
+@implementation UINavigationController { BOOL _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1335,7 +1335,20 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   w->_kept = kept; w->_keptFrom = w.bounds.size;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
+// A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
+  __weak UINavigationController *me = self;
+  if (_starting) {
+    if (!_later) _later = [NSMutableArray new];
+    [_later addObject:^{ UINavigationController *n = me; if (n->_finish) n->_finish(); [n simStartTop:d animated:a gone:gone]; }];
+    return;
+  }
+  _starting = YES;
+  [self simStartTop:d animated:a gone:gone];
+  while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
+  _starting = NO;
+}
+- (void)simStartTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
   NSMutableArray *items = [NSMutableArray new];
   for (UIViewController *c in _stack) [items addObject:c.navigationItem];
@@ -1394,9 +1407,11 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   [self simLayoutBarFor:s fresh:YES];
   s.simBarOwner = self;
   __weak UINavigationController *me = self;
+  __block BOOL ended = NO;  // the animation reports its end also after the next transition has cut it short
   dispatch_block_t done = ^{
     UINavigationController *n = me;
-    if (!n || (a && !n->_finish)) return;
+    if (!n || ended || (a && !n->_finish)) return;
+    ended = YES;
     n->_finish = nil;
     if (x) {
       BOOL undo = x.transitionWasCancelled;

@@ -5464,6 +5464,12 @@ static void TestLabelSecondPass(void) {
   CHECK(l.preferredMaxLayoutWidth == 0);
 }
 
+@interface PushesOnce : UIViewController
+@property(nonatomic) UIViewController *next;
+@end
+@implementation PushesOnce
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; UIViewController *n = _next; _next = nil; if (n) [self.navigationController pushViewController:n animated:YES]; }
+@end
 static void TestNarrowSplit(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -5478,6 +5484,21 @@ static void TestNarrowSplit(void) {
   SIMHostAdvance(1);
   // The page of the shown navigation controller joins the first one, so there is one bar.
   CHECK(outer.topViewController == item && item.navigationController == outer && item.view.window == w);
+  CHECK(split.viewControllers.count == 1 && split.viewControllers[0] == outer);
+  // A page that pushes another while a pop shows it.
+  PushesOnce *first = [PushesOnce new];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:first];
+  w.rootViewController = nav;
+  [nav pushViewController:[UIViewController new] animated:NO];
+  SIMHostAdvance(0.1);
+  first.next = [UIViewController new];
+  UIViewController *next = first.next;
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(nav.topViewController == next && next.view.window == w && !first.view.window && nav.viewControllers.count == 2);
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(nav.topViewController == first && first.view.window == w && !next.view.window);
   w.hidden = YES;
   [before makeKeyWindow];
 }

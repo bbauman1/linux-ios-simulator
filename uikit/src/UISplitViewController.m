@@ -95,6 +95,8 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 - (NSArray *)viewControllers {
   if (_shown && !_nav) return @[ _shown ];
   if (_wide) { NSMutableArray *a = [NSMutableArray new]; for (int c = 0; c < 3; c++) if ([_wide simIn:c]) [a addObject:[_wide simIn:c]]; return a; }
+  // Collapsed, the classic style answers only with its first one.
+  if (_style == UISplitViewControllerStyleUnspecified && self.simCarriesPages && _columns[@(UISplitViewControllerColumnPrimary)]) return @[ _columns[@(UISplitViewControllerColumnPrimary)] ];
   NSMutableArray *a = [NSMutableArray new];
   for (int c = 0; c < 3; c++) if (_columns[@(c)]) [a addObject:_columns[@(c)]];
   return a;
