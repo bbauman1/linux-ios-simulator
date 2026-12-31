@@ -494,6 +494,20 @@ public final class Planner {
         var hasModule = false
     }
 
+    /// The headers of a target that one of them imports, directly or through others.
+    private func headersRead(by header: String, among headers: [String]) -> [String] {
+        let named = Dictionary(headers.map { ($0.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
+        var found: [String] = [], open = [header]
+        while let next = open.popLast() {
+            for line in (readText(next) ?? "").split(separator: "\n") where line.drop(while: \.isWhitespace).hasPrefix("#") {
+                guard let name = line.firstMatch(of: #/#\s*(?:import|include)\s*[<"]([^>"]+)[>"]/#)?.1,
+                      let path = named[String(name).lastPathComponent], path != header, !found.contains(path) else { continue }
+                found.append(path); open.append(path)
+            }
+        }
+        return found
+    }
+
     private func planHeaders(_ target: BuildTarget, _ layout: Layout, hasSwift: Bool) throws -> Headers {
         var result = Headers()
         let settings = target.settings
@@ -515,7 +529,8 @@ public final class Planner {
                                       layout.intermediates.appending(path: "ModuleStart.h"))
                 }
                 map = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella ?? folder,
-                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil, first: first),
+                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil, first: first,
+                                                    headers: first == nil ? [] : umbrella.map { headersRead(by: $0, among: headers) } ?? []),
                                 layout.intermediates.appending(path: "module.modulemap"))
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
