@@ -63,6 +63,8 @@ extension ContainerArea {
 }
 /// A rectangle whose corners follow those of the container's shape. Far from them they are square, or as round as their minimum.
 public struct ConcentricRectangle: InsettableShape, RoundedRectangularShape {
+    /// Its corners follow those that are really around it, so they are on their right sides already.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     var corners: Corners, isUniform: Bool
     nonisolated public init() { (corners, isUniform) = (.concentric, false) }
     nonisolated public init(corners: Edge.Corner.Style, isUniform: Bool = false) { (self.corners, self.isUniform) = (.init(all: corners), isUniform) }

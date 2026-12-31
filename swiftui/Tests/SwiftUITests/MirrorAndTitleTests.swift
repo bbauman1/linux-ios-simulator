@@ -1,0 +1,62 @@
+@testable @_spi(Host) import SwiftUI
+import Foundation
+import Testing
+
+/// Shapes where text runs from right to left, styles with a place of their own, titles made of views, and keyframes in an app's own types.
+@MainActor @Suite struct MirrorAndTitleTests {
+    /// A triangle at the start of its frame.
+    private struct Arrow: Shape {
+        nonisolated func path(in rect: CGRect) -> Path { Path { $0.move(to: rect.origin); $0.addLine(to: CGPoint(x: rect.midX / 2, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.minX, y: rect.maxY)); $0.closeSubpath() } }
+    }
+    private struct Steady: Shape {
+        nonisolated var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+        nonisolated func path(in rect: CGRect) -> Path { Arrow().path(in: rect) }
+    }
+    @Test func shapesTurnAroundWithTheText() {
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
+        #expect(Arrow().path(in: rect, .leftToRight).boundingRect == CGRect(x: 0, y: 0, width: 25, height: 40))
+        #expect(Arrow().path(in: rect, .rightToLeft).boundingRect == CGRect(x: 75, y: 0, width: 25, height: 40))
+        #expect(Steady().path(in: rect, .rightToLeft).boundingRect.minX == 0)
+        #expect(AnyShape(Steady()).path(in: rect, .rightToLeft).boundingRect.minX == 0)
+        #expect(Arrow().stroke().path(in: rect, .rightToLeft).boundingRect.minX > 50)
+        #expect(UnevenRoundedRectangle(topLeadingRadius: 20).path(in: rect, .rightToLeft).contains(CGPoint(x: 1, y: 1)))
+        #expect(!UnevenRoundedRectangle(topLeadingRadius: 20).path(in: rect, .rightToLeft).contains(CGPoint(x: 99, y: 1)))
+        #expect(Arrow.role == .fill && type(of: Arrow().stroke(lineWidth: 2)).role == .stroke)
+    }
+    @Test func aStyleCanLieInARectangle() {
+        let paint = _RectShapeStyle(base: LinearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom), rect: CGRect(x: 0, y: 50, width: 100, height: 25))
+        guard case .linear(_, let a, let b) = paint.place(paint.paint(in: EnvironmentValues()), in: CGRect(x: 0, y: 0, width: 100, height: 100)) else { Issue.record("no gradient"); return }
+        #expect(a == UnitPoint(x: 0.5, y: 0.5) && b == UnitPoint(x: 0.5, y: 0.75))
+    }
+    @Test func cornersAddToTheirEdges() {
+        let corners = RectangleCornerInsets(topLeading: CGSize(width: 10, height: 20), topTrailing: CGSize(width: 5, height: 30), bottomLeading: .zero, bottomTrailing: CGSize(width: 7, height: 0))
+        #expect(EdgeInsets(top: 1, leading: 1, bottom: 1, trailing: 1).inset(by: corners) == EdgeInsets(top: 31, leading: 11, bottom: 1, trailing: 8))
+        #expect(EdgeInsets().inset(by: corners, edges: .top) == EdgeInsets(top: 30, leading: 0, bottom: 0, trailing: 0))
+    }
+    @Test func colorsHaveNames() {
+        #expect(Text("Paint it \(accessibilityName: .red)") == Text("Paint it \("red")"))
+        #expect([Color.green, .yellow, .black, .white, .brown, .orange, .blue].map { $0.spokenName(in: EnvironmentValues()) } == ["green", "yellow", "black", "white", "brown", "orange", "blue"])
+    }
+    private struct Hop: KeyframeTrackContent {
+        let height: Double
+        var body: some KeyframeTrackContent<Double> { LinearKeyframe(height, duration: 1); LinearKeyframe(0, duration: 1) }
+    }
+    private struct Dance: Keyframes {
+        var body: some Keyframes<Double> { KeyframeTrack { Hop(height: 10); Hop(height: 20) } }
+    }
+    @Test func keyframesCanBeTypesOfTheApp() {
+        let line = KeyframeTimeline(initialValue: 0.0) { Dance() }
+        #expect(line.duration == 4 && line.value(time: 0.5) == 5 && line.value(time: 3) == 20)
+    }
+    @Test func aViewStandsInForTheSmallTitle() {
+        let small = phone(NavigationStack { Text("page").navigationTitle("Plain").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .title) { Text("Own") } } })
+        #expect(small.labels.contains("Own") && !small.labels.contains("Plain"))
+        let large = phone(NavigationStack { List { Text("page") }.navigationTitle("Plain").toolbar { ToolbarItem(placement: .title) { Text("Own") } } })
+        #expect(large.labels.contains("Plain") && !large.labels.contains("Own"))
+    }
+    @Test func theDocumentIsInTheMenuOfTheTitle() {
+        let host = phone(NavigationStack { Text("page").navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).navigationDocument(URL(fileURLWithPath: "/tmp/Notes.txt")) })
+        host.tap(host.element(label: "Notes, Actions Menu"))
+        #expect(host.labels.contains("Notes.txt"))
+    }
+}

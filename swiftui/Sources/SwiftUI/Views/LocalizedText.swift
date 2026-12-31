@@ -28,6 +28,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public mutating func appendInterpolation(_ string: String) { add(.string(string)) }
         public mutating func appendInterpolation(_ text: Text) { add(.text(text)) }
         public mutating func appendInterpolation(_ image: Image) { add(.text(Text(image))) }
+        public mutating func appendInterpolation(accessibilityName color: Color) { add(.string(color.spokenName(in: EnvironmentValues()))) }
         public mutating func appendInterpolation(_ text: AttributedString) { add(.text(Text(text))) }
         public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { add(.string(format.format(input))) }
         public mutating func appendInterpolation<T: BinaryInteger>(_ value: T) {

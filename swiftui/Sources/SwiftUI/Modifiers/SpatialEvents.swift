@@ -16,6 +16,11 @@ public struct SpatialEventCollection: Collection, Equatable, Sendable {
         public static func < (a: Self, b: Self) -> Bool { a.place < b.place }
     }
     private var events: [Event]
+    public struct Iterator: IteratorProtocol {
+        var rest: ArraySlice<Event>
+        public mutating func next() -> Event? { rest.popFirst() }
+    }
+    public func makeIterator() -> Iterator { Iterator(rest: events[...]) }
     init(_ events: [Event]) { self.events = events }
     public init() { events = [] }
     public var startIndex: Index { Index(place: 0) }

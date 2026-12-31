@@ -9,7 +9,11 @@ public protocol AttributedTextFormattingDefinition<Scope> {
     @AttributedTextFormatting.DefinitionBuilder<Scope> var body: Body { get }
     func _constrain(_ attributes: inout AttributeContainer)
 }
-extension AttributedTextFormattingDefinition { public func _constrain(_ attributes: inout AttributeContainer) { body._constrain(&attributes) } }
+extension AttributedTextFormattingDefinition {
+    public func _constrain(_ attributes: inout AttributeContainer) { body._constrain(&attributes) }
+    /// Changes the attributes that the definition doesn't allow.
+    public func constrain(_ container: inout AttributeContainer) { _constrain(&container) }
+}
 extension Never: AttributedTextFormattingDefinition {
     public typealias Scope = AttributeScopes.SwiftUIAttributes
     public func _constrain(_ attributes: inout AttributeContainer) {}
@@ -41,6 +45,13 @@ public enum AttributedTextFormatting {
         var container: AttributeContainer
         public subscript(_ key: Attribute.Type) -> Attribute.Value? { get { container[key] } set { container[key] = newValue } }
         public subscript(dynamicMember keyPath: KeyPath<Scope, Attribute>) -> Attribute.Value? { get { container[Attribute.self] } set { container[Attribute.self] = newValue } }
+        /// The attributes of a scope inside this one, such as `foundation`.
+        @dynamicMemberLookup public struct Scoped<Subscope: AttributeScope>: Sendable {
+            var container: AttributeContainer
+            public subscript(dynamicMember keyPath: KeyPath<Subscope, Attribute>) -> Attribute.Value? { get { container[Attribute.self] } set { container[Attribute.self] = newValue } }
+            @_disfavoredOverload public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<Subscope, T>) -> T.Value? where T.Value: Sendable { container[T.self] }
+        }
+        public subscript<S: AttributeScope>(dynamicMember keyPath: KeyPath<Scope, S.Type>) -> Scoped<S> { get { Scoped(container: container) } set { container = newValue.container } }
         @_disfavoredOverload public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<Scope, T>) -> T.Value? where T.Value: Sendable { container[T.self] }
     }
     public struct ValueConstraint<Scope: AttributeScope, AttributeKey: AttributedStringKey>: AttributedTextValueConstraint where AttributeKey.Value: Sendable {

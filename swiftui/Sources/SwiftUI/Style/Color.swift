@@ -12,6 +12,10 @@ public struct Color: Hashable, Sendable {
         public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
         public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
+        public init(colorSpace: RGBColorSpace = .sRGB, red: Float, green: Float, blue: Float, opacity: Float = 1) {
+            guard case .fixed(let made) = Color(colorSpace, red: Double(red), green: Double(green), blue: Double(blue), opacity: Double(opacity)).provider else { self.init(red: red, green: green, blue: blue, opacity: opacity); return }
+            self = made
+        }
     }
     indirect enum Provider: Hashable, Sendable {
         case fixed(Resolved)

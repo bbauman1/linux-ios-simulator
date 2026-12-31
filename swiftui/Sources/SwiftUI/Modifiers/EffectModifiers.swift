@@ -32,7 +32,12 @@ extension View {
     nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity.isNaN ? 0 : opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
     nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
-    nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
+    nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View {
+        modifyItems { base, id, env in
+            let direction = env.layoutDirection
+            return EffectItem(base, id: id, env: env) { $0.clip = shape.path(in: $0.bounds, direction); $0.clipsEvenOdd = style.isEOFilled }
+        }
+    }
     nonisolated public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
     nonisolated public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
     nonisolated public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
@@ -58,7 +63,12 @@ extension View {
     }
     nonisolated public func mask<Mask: View>(_ mask: Mask) -> some View { self.mask { mask } }
 
-    nonisolated public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
+    nonisolated public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View {
+        modifyItems { base, id, env in
+            let direction = env.layoutDirection
+            return EffectItem(base, id: id, env: env) { $0.contentShape = shape.path(in: $0.bounds, direction) }
+        }
+    }
     nonisolated public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
     func interactive(_ configure: @escaping @MainActor (Interaction) -> Void) -> some View {
         modifyItems { base, id, env in

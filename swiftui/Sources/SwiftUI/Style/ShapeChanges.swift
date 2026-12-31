@@ -5,6 +5,8 @@ import Foundation
 /// The outline of a shape as a shape of its own, which can be filled, clipped to or trimmed.
 public struct _StrokedShape<S: Shape>: Shape {
     var shape: S, style: StrokeStyle
+    nonisolated public static var role: ShapeRole { .stroke }
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
         #if canImport(CoreGraphics)
         shape.path(in: rect).strokedPath(style)
@@ -131,6 +133,7 @@ extension InsettableShape {
 
 /// Takes the shape of the container that it is in, with corners that share their center with the container's. Without a container it is a rectangle.
 public struct ContainerRelativeShape: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     var amount: CGFloat = 0
     nonisolated public init() {}
     nonisolated public func path(in rect: CGRect) -> Path {

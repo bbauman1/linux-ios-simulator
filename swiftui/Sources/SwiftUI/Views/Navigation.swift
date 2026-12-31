@@ -85,6 +85,8 @@ struct BarContent {
     var search: SearchContent?
     /// Opens from the small title.
     var titleMenu: AnyView?
+    /// The document on the screen, to share from that menu.
+    var document: AnyView?
     /// Shown over the content while someone searches.
     var suggestions: AnyView?
     /// The choice below the search field.
@@ -129,6 +131,7 @@ struct BarKey: PreferenceKey {
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
         value.titleMenu = value.titleMenu ?? next.titleMenu
+        value.document = value.document ?? next.document
         value.suggestions = value.suggestions ?? next.suggestions
         value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
@@ -173,7 +176,7 @@ extension View {
 // MARK: - Toolbar
 
 public struct ToolbarItemPlacement: Equatable, Sendable {
-    enum Side { case leading, trailing, center, bottom, keyboard, subtitle, largeTitle, largeSubtitle }
+    enum Side { case leading, trailing, center, bottom, keyboard, title, subtitle, largeTitle, largeSubtitle }
     let side: Side
     var isEmphasized = false
     /// Goes behind the button with three dots.
@@ -182,8 +185,8 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isLast = false
     /// Stays in the middle of the bar at the bottom.
     var isStatus = false
-    /// Instead of the texts of the title and the subtitle, from iOS 26 on.
-    public static let largeTitle = Self(side: .largeTitle), subtitle = Self(side: .subtitle), largeSubtitle = Self(side: .largeSubtitle)
+    /// Instead of the texts of the title, where it is small, and from iOS 26 on also of a large one and of the subtitle.
+    public static let title = Self(side: .title), largeTitle = Self(side: .largeTitle), subtitle = Self(side: .subtitle), largeSubtitle = Self(side: .largeSubtitle)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
     public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
@@ -733,14 +736,15 @@ struct NavigationBar: View {
             SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(minWidth: 120, idealWidth: 280, maxWidth: .infinity).environment(\.isInBar, false).imageScale(.medium)
         } else if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
+        } else if let own = items(.title).first, !isLarge || collapsed >= titleHeight - 1 { own.element.content
         } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
             let text = VStack(spacing: 0) {
                 title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
-            if let menu = bar.titleMenu {
-                Menu { menu } label: {
+            if bar.titleMenu != nil || bar.document != nil {
+                Menu { if let document = bar.document { Section { document } }; bar.titleMenu } label: {
                     if usesGlass {
                         HStack(spacing: 8) { text; Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary).frame(width: 17, height: 17).background(Color.secondaryFill, in: Circle()).accessibilityHidden(true) }
                     } else { HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) } }
@@ -1095,7 +1099,7 @@ struct PresentationRoot<Content: View>: View {
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
-        .observePreference(PreferredSchemeKey.self) { preferredScheme = $0 }
+        .observePreference(PreferredColorSchemeKey.self) { preferredScheme = $0 }
         .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
@@ -1788,7 +1792,11 @@ extension CustomizableToolbarContent {
     public func sharedBackgroundVisibility(_ visibility: Visibility) -> some CustomizableToolbarContent { changing { if visibility == .hidden { $0.sharesGlass = false } } }
     public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some CustomizableToolbarContent { _ToolbarList(_entries: self.zoomSources(id, namespace)) }
 }
+extension CustomizableToolbarContent {
+    public func contentMarginsRemoved(_ removed: Bool = true) -> some CustomizableToolbarContent { if removed { NotYet.note("toolbar items without margins") }; return changing { _ in } }
+}
 extension ToolbarContent {
+    public func contentMarginsRemoved(_ removed: Bool = true) -> some ToolbarContent { if removed { NotYet.note("toolbar items without margins") }; return changing { _ in } }
     func changing(_ change: (inout ToolbarEntry) -> Void) -> _ToolbarList { _ToolbarList(_entries: .init(list: _entries.list.map { var entry = $0; change(&entry); return entry })) }
     /// Hidden, the items stand on their own in the iOS 27 look, without the bar's glass. Items of an app's own `ToolbarContent` type need the modifier inside.
     public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent {

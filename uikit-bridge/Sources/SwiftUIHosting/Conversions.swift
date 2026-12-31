@@ -198,3 +198,31 @@ extension Text.LineStyle {
         self.init(pattern: patterns[style.rawValue & 0x700] ?? .solid)
     }
 }
+extension UserInterfaceSizeClass {
+    /// Nil if UIKit doesn't say.
+    public init?(_ uiUserInterfaceSizeClass: UIUserInterfaceSizeClass) {
+        switch uiUserInterfaceSizeClass { case .compact: self = .compact; case .regular: self = .regular; default: return nil }
+    }
+}
+extension UIUserInterfaceSizeClass {
+    public init(_ sizeClass: UserInterfaceSizeClass?) { self = sizeClass.map { $0 == .compact ? .compact : .regular } ?? .unspecified }
+}
+extension LayoutDirection {
+    public init?(_ uiLayoutDirection: UITraitEnvironmentLayoutDirection) {
+        switch uiLayoutDirection { case .leftToRight: self = .leftToRight; case .rightToLeft: self = .rightToLeft; default: return nil }
+    }
+}
+extension UITraitEnvironmentLayoutDirection {
+    public init(_ layoutDirection: LayoutDirection) { self = layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight }
+}
+extension ContentSizeCategory {
+    public init?(_ uiSizeCategory: UIContentSizeCategory) {
+        guard let size = DynamicTypeSize(uiSizeCategory), let place = DynamicTypeSize.allCases.firstIndex(of: size) else { return nil }
+        self = Self.allCases[place]
+    }
+}
+extension UIContentSizeCategory {
+    public init(_ sizeCategory: ContentSizeCategory?) {
+        self = sizeCategory.flatMap { size in ContentSizeCategory.allCases.firstIndex(of: size) }.map { UIContentSizeCategory(DynamicTypeSize.allCases[$0]) } ?? .unspecified
+    }
+}

@@ -264,12 +264,12 @@ extension View {
 
 extension View {
     /// Sets the look of the whole window, or of the sheet that the view is in.
-    nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
+    nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredColorSchemeKey.self, value: scheme) }
 }
 /// What the window as a whole follows.
-struct PreferredSchemeKey: PreferenceKey {
-    static var defaultValue: ColorScheme? { nil }
-    static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
+public struct PreferredColorSchemeKey: PreferenceKey {
+    public static var defaultValue: ColorScheme? { nil }
+    public static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
 }
 
 // MARK: - Groups of tabs

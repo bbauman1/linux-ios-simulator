@@ -27,7 +27,6 @@ extension View {
     nonisolated public func symbolVariableValueMode(_ mode: SymbolVariableValueMode?) -> some View { environment(\.symbolVariableValueMode, mode) }
     /// Whether a button takes all the width it gets.
     nonisolated public func buttonSizing(_ sizing: ButtonSizing) -> some View { transformEnvironment(\.buttonIsFlexible) { if sizing != .automatic { $0 = sizing == .flexible } }.environment(\.buttonSizing, sizing) }
-    nonisolated public func navigationDocument(_ url: URL) -> some View { self }
     nonisolated public func toolbarForegroundStyle<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View { self }
     nonisolated public func navigationLinkIndicatorVisibility(_ visibility: Visibility) -> some View { environment(\.navigationLinkIndicatorVisibility, visibility) }
     /// In the labels inside, the room between icon and title.
