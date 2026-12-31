@@ -22,6 +22,43 @@ extension EdgeInsets {
     }
 }
 
+extension GeometryProxy {
+    /// How far the view's content has to move in from each corner to stay clear of the container's round ones. The part of the radius
+    /// that counts is an estimate: the square inside the corner touches its arc in the middle.
+    public var containerCornerInsets: RectangleCornerInsets {
+        guard let radii = concentricCornerRadii else { return RectangleCornerInsets() }
+        func inset(_ radius: CGFloat) -> CGSize { let side = radius * (1 - CGFloat(0.5).squareRoot()); return CGSize(width: side, height: side) }
+        return RectangleCornerInsets(topLeading: inset(radii.topLeading), topTrailing: inset(radii.topTrailing), bottomLeading: inset(radii.bottomLeading), bottomTrailing: inset(radii.bottomTrailing))
+    }
+    /// The margins that the system uses in a container. Edges that aren't asked for are zero.
+    public func contentMargins(for guide: ContentMarginGuide, edges: Edge.Set = .all) -> EdgeInsets { guide.insets(edges) }
+}
+/// Margins of the system, to line up an app's own content with its lists and titles.
+public struct ContentMarginGuide: Hashable, Sendable {
+    let margin: CGFloat
+    /// The margin of a page on a phone. It is an estimate for the upper and lower edge.
+    public static var container: ContentMarginGuide { .init(margin: 16) }
+    func insets(_ edges: Edge.Set) -> EdgeInsets {
+        EdgeInsets(top: edges.contains(.top) ? margin : 0, leading: edges.contains(.leading) ? margin : 0, bottom: edges.contains(.bottom) ? margin : 0, trailing: edges.contains(.trailing) ? margin : 0)
+    }
+}
+private struct CornerOffset: ViewModifier {
+    let edges: Edge.Set, sizeToFit: Bool
+    @State private var insets = EdgeInsets()
+    func body(content: Content) -> some View {
+        ZStack { if sizeToFit { content.padding(insets) } else { content.offset(x: insets.leading - insets.trailing, y: insets.top - insets.bottom) } }
+            .onGeometryChange(for: EdgeInsets.self) { [edges] in EdgeInsets().inset(by: $0.containerCornerInsets, edges: edges) } action: { insets = $0 }
+    }
+}
+extension View {
+    /// Moves the view away from the container's round corners at these edges, or makes it smaller by as much.
+    nonisolated public func containerCornerOffset(_ edges: Edge.Set, sizeToFit: Bool = false) -> some View { modifier(CornerOffset(edges: edges, sizeToFit: sizeToFit)) }
+    /// Room at the edges as wide as the system's margins.
+    nonisolated public func contentMargins(for guide: ContentMarginGuide, edges: Edge.Set = .all, alignment: Alignment? = nil) -> some View {
+        frame(maxWidth: alignment == nil ? nil : .infinity, maxHeight: alignment == nil ? nil : .infinity, alignment: alignment ?? .center).padding(guide.insets(edges))
+    }
+}
+
 @MainActor protocol PlacedStyle { nonisolated func place(_ paint: Paint, in bounds: CGRect) -> Paint }
 /// A style whose unit points lie in a rectangle of the shape's own coordinates, instead of in the shape's frame.
 public struct _RectShapeStyle<Base: ShapeStyle>: PaintableStyle, PlacedStyle {

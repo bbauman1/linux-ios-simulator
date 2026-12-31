@@ -33,6 +33,17 @@ import Testing
         #expect(EdgeInsets(top: 1, leading: 1, bottom: 1, trailing: 1).inset(by: corners) == EdgeInsets(top: 31, leading: 11, bottom: 1, trailing: 8))
         #expect(EdgeInsets().inset(by: corners, edges: .top) == EdgeInsets(top: 30, leading: 0, bottom: 0, trailing: 0))
     }
+    @Test func viewsStayClearOfRoundCorners() {
+        final class Log { var all = RectangleCornerInsets(), small = CGFloat.zero }
+        let log = Log()
+        let host = phone(GeometryReader { proxy -> Color in log.all = proxy.containerCornerInsets; return Color.red }.frame(width: 200, height: 100).containerShape(RoundedRectangle(cornerRadius: 40)))
+        _ = host.render()
+        #expect(abs(log.all.topLeading.width - 11.7) < 0.1 && log.all.bottomTrailing.height == log.all.topLeading.width)
+        let moved = phone(Text("bar").containerCornerOffset(.leading).frame(width: 200, height: 100, alignment: .topLeading).containerShape(RoundedRectangle(cornerRadius: 40)))
+        let still = phone(Text("bar").frame(width: 200, height: 100, alignment: .topLeading))
+        moved.render(); moved.render()
+        #expect(abs(moved.element(label: "bar")!.frame[0] - still.element(label: "bar")!.frame[0] - 11.7) < 0.1)
+    }
     @Test func colorsHaveNames() {
         #expect(Text("Paint it \(accessibilityName: .red)") == Text("Paint it \("red")"))
         #expect([Color.green, .yellow, .black, .white, .brown, .orange, .blue].map { $0.spokenName(in: EnvironmentValues()) } == ["green", "yellow", "black", "white", "brown", "orange", "blue"])
