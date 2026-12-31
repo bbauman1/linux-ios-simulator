@@ -553,8 +553,9 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
                 desc = std::max(desc, r.box.origin.y + r.box.size.height);
             } else {
                 auto &o = r.font->metrics;
-                asc = std::max(asc, o.ascent + r.a.baseline_offset);
-                desc = std::max(desc, o.descent - r.a.baseline_offset);
+                // Raised or lowered text makes room on its side, and keeps what it has on the other (measured in SwiftUI).
+                asc = std::max(asc, o.ascent + std::max(r.a.baseline_offset, 0.0));
+                desc = std::max(desc, o.descent - std::min(r.a.baseline_offset, 0.0));
                 lead = std::max(lead, o.leading);
             }
             any = true;

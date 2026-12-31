@@ -574,6 +574,10 @@ void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *conte
 }
 NSData *UIImagePNGRepresentation(UIImage *i) { return Encode(i, -1); }
 NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(0, MIN(1, q))); }
+NSData *UIImageHEICRepresentation(UIImage *i) {
+  NSMutableData *d = [NSMutableData new];
+  return i && sr_heif_encode(i.simUpright, false, 0.8, 1, Append, (__bridge void *)d) ? d : nil;
+}
 
 #pragma mark Drawing into images
 

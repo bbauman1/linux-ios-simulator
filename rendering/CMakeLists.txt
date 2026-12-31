@@ -22,7 +22,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 
-add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/committed.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
+add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/more_images.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/committed.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
 # Ubuntu has Chinese, Japanese and Korean letters in two weights only. This font (SIL Open Font License 1.1) has the rest.
 # Without it, text looks the same but those two weights stand in for the others.
 set(CJK_FONT "${CMAKE_CURRENT_BINARY_DIR}/fonts/NotoSansCJK-VF.otf.ttc")
