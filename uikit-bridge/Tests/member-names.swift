@@ -111,7 +111,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     check(card.alignmentRect(forFrame: card.frame).width == 8 && card.frame(forAlignmentRect: card.frame) == card.frame, "alignment")
     let object: NSObject = card
     object.accessibilityLabel = "Card"; check(card.accessibilityLabel == "Card", "a view held as an object")
-    card.accessibilityIdentifier = "card"; check(object.accessibilityIdentifier == "card", "and read as one")
+    card.accessibilityIdentifier = "card"; check((object as? any UIAccessibilityIdentification)?.accessibilityIdentifier == "card", "and read as one")
     let page = Page(); page.view.addSubview(card)
     page.setContentScrollView(grid, for: .top); check(page.contentScrollView(for: .top) === grid && page.contentScrollView(for: .bottom) == nil, "content scroll view")
     page.addKeyCommand(UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(Page.toggleBoldface(_:)))); check(page.keyCommands?.count == 1, "key commands")
