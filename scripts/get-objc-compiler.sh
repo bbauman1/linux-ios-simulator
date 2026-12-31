@@ -9,7 +9,7 @@ set -euo pipefail
 only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here.
-version='compiler-2' sha256='e348dedb5bd06db4a6068bd54d60a8a21931b23d5f2dee4f68811d0bed67c4db'
+version='compiler-1' sha256='e7bee05f997f0ce9838d73d746f7384a40b7b21b685b6768e2ccde3b495a3c76'
 file=sim-swift-x86_64.tar.xz
 say() { echo "$*" >&2; }
 
