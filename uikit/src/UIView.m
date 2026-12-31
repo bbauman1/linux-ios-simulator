@@ -527,12 +527,16 @@ static __weak UIView *gWantsFocus;
   if (!i && !l) return;
   if (!i) { [l removeFromSuperlayer]; objc_setAssociatedObject(self, @selector(simTile), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   CGSize s = self.bounds.size;
+  CGFloat z = 0;
+  for (CALayer *o in _layer.sublayers) if (o.zPosition < 0) z = MIN(z, o.zPosition - 1);
+  if (l && l.zPosition != z) { [CATransaction begin]; [CATransaction setDisableActions:YES]; l.zPosition = z; [CATransaction commit]; }
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
   if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
   if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
+  l.zPosition = z;
   l.frame = (CGRect){CGPointZero, s};
   if (s.width >= 1 && s.height >= 1 && i.size.width > 0 && i.size.height > 0) {
     UIGraphicsBeginImageContextWithOptions(s, NO, 0);

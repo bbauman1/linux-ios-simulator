@@ -5354,6 +5354,7 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -5370,6 +5371,15 @@ static void TestMoreNames(NSString *root) {
   in.backgroundColor = UIColor.greenColor;
   [v addSubview:in];
   [r addSubview:v];
+  // A view that is moved behind its siblings still covers the tiles.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new];
+  plain.scale = 1;
+  for (NSNumber *z in @[ @0, @-1, @-30 ]) {
+    in.layer.zPosition = z.doubleValue;
+    SIMHostAdvance(0.05);
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+    CHECK(PixelAt(drawn, 50, 30, 1) > 0.9 && PixelAt(drawn, 50, 30, 0) < 0.1 && PixelAt(drawn, 25, 5, 0) > 0.9, "z %@: %g %g", z, PixelAt(drawn, 50, 30, 0), PixelAt(drawn, 25, 5, 0));
+  }
   const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
   CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];

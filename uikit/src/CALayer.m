@@ -391,7 +391,12 @@ void SIMStartFreshAnimations(void) {
 #define NUMBER(type, get, set, prop) \
   - (type)get { return (type)[self simNumber:prop]; } \
   - (void)set:(type)v { [self simSet:prop number:v]; }
-NUMBER(CGFloat, zPosition, setZPosition, SR_Z_POSITION)
+- (CGFloat)zPosition { return [self simNumber:SR_Z_POSITION]; }
+- (void)setZPosition:(CGFloat)z {
+  [self simSet:SR_Z_POSITION number:z];
+  // The tiles of a view with a pattern as its colour stay below this layer.
+  if (z < 0 && !self.simInternal) for (CALayer *l in _superlayer.simSublayers) if ([l valueForKey:@"simPattern"]) [_superlayer setNeedsLayout];
+}
 NUMBER(float, opacity, setOpacity, SR_OPACITY)
 NUMBER(CGFloat, cornerRadius, setCornerRadius, SR_CORNER_RADIUS)
 NUMBER(CGFloat, borderWidth, setBorderWidth, SR_BORDER_WIDTH)
