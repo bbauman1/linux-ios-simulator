@@ -92,6 +92,14 @@
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798687245.0551038
+  },
+  {
+   "pr": 1000159,
+   "branch": "apps/third",
+   "sha": "ef8b585daf8522b5ccb59a243db14f2e5a8ee809",
+   "title": "Sheets over half-height sheets, and more names that open source apps need",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nSwiftUI\n- Sheets, alerts and covers opened from a half-height sheet go over the whole window instead of staying inside it\n- Preference overlays know their value the first time they are drawn\n- No keyboard for views that take the focus only for keys\n- `Font.scaled(by:)`, `windowBackground`, a slider's step of its value's stride, `Namespace` as Sendable\n\nUIKit and the bridge\n- `frame(in:)` for views, bar buttons and tabs; popovers can point at a tab\n- `UITextDirection.storage` and `.layout`, `UICornerConfiguration` with uniform corners, behavioral style of sliders, `superclass` and `accessibilityActivate()` of any object, legibility weights between the two frameworks\n- The source rewriter lets a `deinit` cancel a stored dispatch source\n\nFrameworks\n- Charts: marks whose ends are moved, `offset(x:yStart:yEnd:)` and the like\n- SwiftData models with `let` properties, Markdown with an app's own attributes, `NSAttributedString()` without UIKit\n\nIcons for routes, shoe prints, walking and a heart rate, with measured sizes.\n\nEach has a check in the tests of its part where it does something visible.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798687464.9370008
   }
  ],
  "refused": {
@@ -107,8 +115,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687462.0479255,
-  "beat": 1798687462.0479257
+  "since": 1798687467.2341998,
+  "beat": 1798687467.2342
  },
  "limit": 8,
  "runs": [
@@ -418,7 +426,7 @@
   1000150,
   1000151
  ],
- "last": 1000158,
+ "last": 1000159,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
