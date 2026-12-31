@@ -16,7 +16,9 @@
    "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
    "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
    "since": 1798679508.6671283,
-   "hurry": false
+   "hurry": false,
+   "ok": "141e1a1ced8c5dab166dcc954cdcdce9b86010b8",
+   "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
   },
   {
    "pr": 1000110,
@@ -220,8 +222,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679931.70621,
-  "beat": 1798679931.70621
+  "since": 1798679936.9289198,
+  "beat": 1798679936.9289198
  },
  "limit": 8,
  "runs": [
@@ -330,18 +332,6 @@
    ],
    "since": 1798679479.3162403,
    "beat": 1798679931.7062075
-  },
-  {
-   "by": "6fad2928",
-   "kind": "check",
-   "prs": [
-    1000112
-   ],
-   "shas": [
-    "141e1a1ced8c5dab166dcc954cdcdce9b86010b8"
-   ],
-   "since": 1798679519.1085935,
-   "beat": 1798679845.0018654
   },
   {
    "by": "76392ca1",
