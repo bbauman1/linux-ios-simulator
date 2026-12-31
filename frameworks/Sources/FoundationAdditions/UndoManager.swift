@@ -147,7 +147,7 @@ open class UndoManager: NSObject {
   private func post(_ name: Notification.Name) { NotificationCenter.default.post(name: name, object: self) }
 }
 extension Notification.Name {
-  public static let NSSystemClockDidChange = Self("NSSystemClockDidChangeNotification")
+  public static let NSSystemClockDidChange = Self("NSSystemClockDidChangeNotification")  // Foundation has NSCalendarDayChanged
   public static let NSUndoManagerCheckpoint = Self("NSUndoManagerCheckpointNotification")
   public static let NSUndoManagerWillUndoChange = Self("NSUndoManagerWillUndoChangeNotification")
   public static let NSUndoManagerDidUndoChange = Self("NSUndoManagerDidUndoChangeNotification")
