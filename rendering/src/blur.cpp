@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <climits>
 #include <cmath>
 #include <cstring>
@@ -167,7 +168,16 @@ public:
         // Black and white, such as most text, need only the alpha.
         if (n_ == 4) {
             uint32_t set = 0, differ = 0;
-            for (int y = 0; y < in.height(); y++) look_at_colors(in.getAddr32(0, y), in.width(), &set, &differ);
+            std::atomic<uint32_t> all_set{0}, all_differ{0};
+            const auto look = [&](int part) {
+                uint32_t s = 0, d = 0;
+                for (int y = part * 64; y < std::min(in.height(), part * 64 + 64); y++) look_at_colors(in.getAddr32(0, y), in.width(), &s, &d);
+                all_set |= s, all_differ |= d;
+            };
+            const int parts = (in.height() + 63) / 64;
+            if ((int64_t)in.width() * in.height() > 250000) in_parallel(parts, look);
+            else for (int i = 0; i < parts; i++) look(i);
+            set = all_set, differ = all_differ;
             for (int k = 0; k < 3; k++) kinds_[k] = !(set >> 8 * k & 255) ? kClear : !(differ >> 8 * k & 255) ? kAlpha : kOwn;
         }
         // Averages, with enough around them for the blur.
@@ -205,7 +215,9 @@ public:
           }
         });
         // Along the columns, then along the rows.
-        small_.assign((size_t)h_ * w_ * n_, 0);
+        // Memory of an earlier one, not cleared: every row of an own channel is written below, and the others are never read.
+        if (spare().size() / 4 < (size_t)h_ * w_ * n_) small_ = std::move(spare());  // a small one doesn't hold on to much more than it needs
+        if (small_.size() < (size_t)h_ * w_ * n_) small_ = std::vector<float>((size_t)h_ * w_ * n_);
         each((h_ + kRows - 1) / kRows, [&](int part) {
           std::vector<float> line(pw);
           std::vector<const float *> from(2 * std::max(rx, ry) + 1);
@@ -220,8 +232,10 @@ public:
           }
         });
         if (rows.size() < 8000000) kept = std::move(rows);
-        for (int k = 0; k < 3; k++) if (kinds_[k] == kAlpha) std::copy_n(&small_[(size_t)3 * h_ * w_], (size_t)h_ * w_, &small_[(size_t)k * h_ * w_]);
     }
+    ~Blurred() { if (small_.size() > spare().size() && small_.size() < 8000000) spare() = std::move(small_); }
+    Blurred(const Blurred &) = delete;
+    Blurred &operator=(const Blurred &) = delete;
     bool empty() const { return small_.empty(); }
     int cells_at(int y) const {
         int cy;
@@ -261,7 +275,7 @@ public:
         bool any = false;
         for (int x = begin; x + step < end && !any; x += step) {
             any = true;
-            for (int k = 0; k < n_ && any; k++) any = std::fabs(a[(size_t)k * h_ * w_ + x] - a[(size_t)k * h_ * w_ + x + step]) < 0.008f;
+            for (int k = 0; k < n_ && any; k++) any = kinds_[k] != kOwn || std::fabs(a[(size_t)k * h_ * w_ + x] - a[(size_t)k * h_ * w_ + x + step]) < 0.008f;
         }
         if (!any) return {0, 0};
         for (int from = begin; from < end;) {
@@ -270,7 +284,7 @@ public:
                 bool same = true;
                 for (int k = 0; k < n_ && same; k++) {
                     const float *b = a + (size_t)k * h_ * w_;
-                    same = std::fabs(b[x] - b[from]) < 0.004f && std::fabs(b[w_ + x] - b[w_ + from]) < 0.004f;
+                    same = kinds_[k] != kOwn || (std::fabs(b[x] - b[from]) < 0.004f && std::fabs(b[w_ + x] - b[w_ + from]) < 0.004f);
                 }
                 if (!same) break;
             }
@@ -299,6 +313,7 @@ public:
     }
 
 private:
+    static std::vector<float> &spare() { static thread_local std::vector<float> v; return v; }
     static void spot(int i, int start, int cell, int cells, int &at, float &t) {
         const float p = std::clamp((i - start + 0.5f) / cell - 0.5f, 0.f, cells - 1.001f);
         at = (int)p, t = p - at;
