@@ -472,7 +472,14 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
-        if let o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
+        if var o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
+            // The two that UIKit asks for through a protocol, from an extension this time.
+            let asked = Set(o.map(\.name)).intersection(["responds(to:)", "forwardingTarget(for:)"])
+            let inBody = n.memberBlock.members.contains { $0.decl.as(FunctionDeclSyntax.self).map { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) } ?? false }
+            if !asked.isEmpty {
+                for i in o.indices where asked.contains(o[i].name) { o[i].line = o[i].line.replacingOccurrences(of: #"^(.*?)\boverride "#, with: "$1", options: .regularExpression) }
+                if !inBody { defaults += answering(path.joined(separator: "."), asked.contains("responds(to:)"), asked.contains("forwardingTarget(for:)")) }
+            }
             let brace = n.memberBlock.rightBrace, at = brace.positionAfterSkippingLeadingTrivia.utf8Offset
             let first = n.memberBlock.members.isEmpty || brace.leadingTrivia.contains { if case .newlines = $0 { true } else { false } }
             edits.append((at..<at, (first ? "" : "; ") + o.map(\.line).joined(separator: "; ") + " "))
@@ -480,6 +487,9 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     override func visitPost(_ n: ClassDeclSyntax) { path.removeLast() }
+    private func answering(_ type: String, _ responds: Bool, _ forwards: Bool) -> String {
+        "extension \(type): UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+    }
     /// The app's classes that a class inherits from, from the nearest on.
     private func ancestors(_ name: String) -> [String] {
         var out: [String] = [], at = name
@@ -683,7 +693,7 @@ final class Rewriter: SyntaxVisitor {
             let all = c.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) }
             if all.first?.id == n.id {
                 let responds = all.contains { $0.name.text == "responds" }, forwards = all.contains { $0.name.text == "forwardingTarget" }
-                defaults += "extension \(path.joined(separator: ".")): UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+                defaults += answering(path.joined(separator: "."), responds, forwards)
             }
         }
         share(n)

@@ -21,6 +21,14 @@ class Pan: UIPanGestureRecognizer {
         }
     }
 }
+/// The same from an extension: a scroll view that is its own delegate and passes on what it doesn't know.
+class Editor: UIScrollView { weak var reader: (any UIScrollViewDelegate)?; var scrolled = 0 }
+extension Editor: UIScrollViewDelegate {
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { scrolled += 1 }
+    override func responds(to selector: Selector) -> Bool { super.responds(to: selector) || MainActor.assumeIsolated { reader?.responds(to: selector) ?? false } }
+    override func forwardingTarget(for selector: Selector) -> Any? { MainActor.assumeIsolated { reader } }
+}
+final class Reader: NSObject, UIScrollViewDelegate { var asked = 0; func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool { asked += 1; return false } }
 final class First: NSObject, UIGestureRecognizerDelegate {
     var asked = 0
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { asked += 1; return true }
@@ -65,6 +73,11 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         for y in stride(from: 210.0, through: 290, by: 10) { finger(1, 1, 50, y); advance(0.02) }
         finger(3, 1, 50, 290)
         check("passed on: \(pan.second.asked)", pan.second.asked == 1)
+        let editor = Editor(frame: page.bounds), reader = Reader(), top = #selector(UIScrollViewDelegate.scrollViewShouldScrollToTop(_:)), zoom = #selector(UIScrollViewDelegate.scrollViewDidZoom(_:))
+        editor.delegate = editor; editor.contentOffset.y = 5
+        check("not passed on yet", editor.scrolled == 1 && !editor.responds(to: top))
+        editor.reader = reader
+        check("passed on from an extension", editor.responds(to: top) && !editor.responds(to: zoom) && (editor as any UIScrollViewDelegate).responds(to: top) && editor.forwardingTarget(for: top) as? Reader === reader)
         var done = 0
         UIView.animate(.spring(duration: 0.2)) { view.alpha = 0.5 } completion: { done += 1 }
         UIView.animate(.easeInOut(duration: 0.1).delay(0.05).speed(2)) { view.center.x = 50 } completion: { done += 1 }

@@ -368,7 +368,7 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
     }
     private func tell(_ state: NWListener.State) -> State {
         let new: State = switch state { case .setup: .setup; case .waiting(let e): .waiting(e); case .ready: .ready; case .failed(let e): .failed(e); case .cancelled: .cancelled }
-        lock.withLock { onState }?(self, new)
+        lock.withLock { self.onState }?(self, new)
         return new
     }
     /// Runs until its task is cancelled or the listener fails. Each connection gets a task of its own and is closed when that ends. An error in one doesn't end the others.
@@ -433,7 +433,7 @@ public final class NetworkBrowser<Provider: BrowserProvider>: CustomDebugStringC
         base.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             let new: State = switch state { case .setup: .setup; case .ready: .ready; case .failed(let e): .failed(e); case .cancelled: .cancelled; case .waiting(let e): .waiting(e) }
-            lock.withLock { onState }?(self, new)
+            lock.withLock { self.onState }?(self, new)
             if case .failed(let error) = state { more.finish(throwing: error) }
         }
         more.onTermination = { [base] _ in base.cancel() }
