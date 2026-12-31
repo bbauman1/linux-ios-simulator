@@ -109,7 +109,7 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     public var body: some View {
         Button {
             // The menu is gone when its link has been chosen.
-            let button = environment.menuAnchor.map { menu in let button = FloatingAnchor(); button.frame = menu.frame; return button }
+            let button = environment.menuAnchor.map { menu in let button = FloatingAnchor(); (button.frame, button.isInBar) = (menu.frame, menu.isInBar); return button }
             environment.editing?.shared.set(SharedItems(items: items().enumerated().map { index, entry in
                 SharedItem(entry.item, id: index, title: entry.title ?? entry.text?.resolve(in: environment).string, image: picture(entry.image))
             }, anchor: button ?? anchor), transaction: .current)

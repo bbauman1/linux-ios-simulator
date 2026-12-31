@@ -473,7 +473,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
       _UIPopoverView *v = (id)_card;
       CGSize z = v.bounds.size;
       CGFloat x = v.tip - z.width / 2, y = z.height / 2;
-      if (v.arrow == UIPopoverArrowDirectionUp) y = -y;
+      if (v.arrow == UIPopoverArrowDirectionUp || v.arrow == UIPopoverArrowDirectionUnknown) y = -y;
       else if (v.arrow == UIPopoverArrowDirectionLeft) { x = -z.width / 2; y = v.tip - z.height / 2; }
       else if (v.arrow == UIPopoverArrowDirectionRight) { x = z.width / 2; y = v.tip - z.height / 2; }
       v.transform = open ? CGAffineTransformIdentity : CGAffineTransformMake(0.1, 0, 0, 0.1, x * 0.9, y * 0.9);
@@ -525,6 +525,19 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGFloat space[4] = {CGRectGetMaxY(room) - CGRectGetMaxY(from), CGRectGetMinY(from) - CGRectGetMinY(room), CGRectGetMaxX(room) - CGRectGetMaxX(from), CGRectGetMinX(from) - CGRectGetMinX(room)};
   // On the roomier side above or below; beside only if neither takes it whole. In a wide window beside comes first, except for buttons in bars.
   UIPopoverArrowDirection ok = c.permittedArrowDirections & UIPopoverArrowDirectionAny ?: UIPopoverArrowDirectionAny;
+  // On an iPad with iOS 27 it comes out of a bar button and covers it.
+  if (Glass() && SIMIsPad() && !own && [item isKindOfClass:[UIBarButtonItem class]]) {
+    CGRect all = CGRectInset(_stage.bounds, 10, 10);
+    z = CGSizeMake(MIN(z.width, all.size.width), MIN(z.height, CGRectGetMaxY(all) - CGRectGetMinY(from)));
+    v.arrow = c.arrowDirection = UIPopoverArrowDirectionUnknown;
+    v.fill = c.backgroundColor;
+    v.transform = CGAffineTransformIdentity;
+    v.frame = CGRectMake(floor(MAX(CGRectGetMinX(all), MIN(CGRectGetMidX(from) - z.width / 2, CGRectGetMaxX(all) - z.width))), CGRectGetMinY(from), z.width, z.height);
+    v.tip = CGRectGetMidX(from) - v.frame.origin.x;
+    [v setNeedsLayout];
+    [v layoutIfNeeded];
+    return;
+  }
   int side = -1, order[4] = {space[0] > space[1] ? 0 : 1, space[0] > space[1] ? 1 : 0, space[2] >= space[3] ? 2 : 3, space[2] >= space[3] ? 3 : 2};
   if (SIMIsPad()) {
     BOOL bar = [item isKindOfClass:[UIBarButtonItem class]];
@@ -770,6 +783,8 @@ void SIMAdaptPresentations(UIViewController *below) {
   return nil;
 }
 - (UIViewController *)presentingViewController { return self.simRoot.simPresenter; }
+// iOS presents only when the app's own code has returned. Until then an app may still say where a popover points.
+static __weak UIViewController *SIMWaited;
 - (void)presentViewController:(UIViewController *)vc animated:(BOOL)a completion:(void (^)(void))done {
   UIViewController *root = self.simRoot;
   UIWindow *w = root.viewIfLoaded.window;
@@ -785,6 +800,17 @@ void SIMAdaptPresentations(UIViewController *below) {
     vc.simController = [t presentationControllerForPresentedViewController:vc presentingViewController:root sourceViewController:self];
   c = vc.presentationController;
   c.presentingViewController = root;
+  BOOL choices = Is(vc, [UIAlertController class]) && ((UIAlertController *)vc).preferredStyle == UIAlertControllerStyleActionSheet, asked = NO;
+  if (SIMIsPad() && (choices || Resolve(vc, c, w.traitCollection) == UIModalPresentationPopover) && !SIMHasSource(vc.popoverPresentationController)) {
+    if (SIMWaited != vc) {
+      dispatch_async(dispatch_get_main_queue(), ^{ SIMWaited = vc; [self presentViewController:vc animated:a completion:done]; SIMWaited = nil; });
+      return;
+    }
+    if ((asked = [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)])) [(id)c.delegate prepareForPopoverPresentation:(id)c];
+    // On an iPad this is a mistake that stops the app, so it must not go unnoticed here. On iOS 27 choices are in the middle instead.
+    if (!SIMHasSource(vc.popoverPresentationController) && !(choices && Glass()))
+      [NSException raise:NSGenericException format:@"%@ is presented as a popover, but nothing says where. On an iPad, set the sourceItem, the barButtonItem or the sourceView of its popoverPresentationController.", vc];
+  }
   SIMPresentation *p = [SIMPresentation new];
   p.below = root; p.controller = c;
   p.style = Resolve(vc, c, w.traitCollection);
@@ -793,10 +819,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;
-  if (p.popover && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
-  // On an iPad this is a mistake that stops the app, so it must not go unnoticed here.
-  if (SIMIsPad() && (p.popover || (alert && ((UIAlertController *)vc).preferredStyle == UIAlertControllerStyleActionSheet)) && !SIMHasSource(vc.popoverPresentationController))
-    [NSException raise:NSGenericException format:@"%@ is presented as a popover, but nothing says where. On an iPad, set the sourceItem, the barButtonItem or the sourceView of its popoverPresentationController first.", vc];
+  if (p.popover && !asked && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
   c.simPresentation = p;
   if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
   BOOL adapted = !alert && vc.modalPresentationStyle == UIModalPresentationPopover && !p.popover;

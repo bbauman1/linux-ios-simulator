@@ -1043,8 +1043,8 @@ struct PresentationRoot<Content: View>: View {
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
-                .environment(\.isTintDimmed, !usesGlass && presented.contains { $0.kind != .floating })
-                .environment(\.areControlsDimmed, presented.contains { $0.kind != .floating })
+                .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
+                .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
                     // Changes of the content have their own animations.
                     $0.resetsAnimation = true

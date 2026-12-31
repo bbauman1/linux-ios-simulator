@@ -284,15 +284,23 @@ final class BubbleItem: UnaryItem {
             case .leading, .trailing: (edge == .leading) != isRightToLeft ? from.minX - arrow - size.width >= area.minX : from.maxX + arrow + size.width <= area.maxX
             }
         }
-        let order: [Edge] = anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .top, .bottom, .leading]
+        let order: [Edge] = anchor.isInBar ? [.bottom, .top, .trailing, .leading] : anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .top, .bottom, .leading]
         return order.first(where: fits) ?? (isAbove ? .top : .bottom)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let area = isWide ? context.safeArea.insetBy(dx: 19, dy: 10) : context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
+        let area = isWide ? context.safeArea.insetBy(dx: 19, dy: 10) : context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow
+        // A bar button is higher than a flat symbol in it.
+        let from = isWide && anchor.isInBar ? anchor.frame.insetBy(dx: 0, dy: min(0, (anchor.frame.height - 22) / 2)) : anchor.frame
         // In a wide window the content says how large it is.
         let wish = isWide ? base.size(.unspecified) : base.size(ProposedViewSize(width: area.width, height: area.height))
         let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height)), side = side(size, in: area)
         let radius = usesGlass ? min(isWide ? 27 : 34, size.width / 2, size.height / 2) : 13
+        if usesGlass, isWide, anchor.isInBar {
+            // It comes out of the button and covers it.
+            let all = CGRect(origin: .zero, size: CGSize(width: context.safeArea.maxX, height: area.maxY)).insetBy(dx: 10, dy: 0)
+            let x = min(max((from.midX - size.width / 2).rounded(.down), all.minX), max(all.minX, all.maxX - size.width))
+            return bubble(CGRect(origin: CGPoint(x: x, y: from.midY - 22) - context.origin, size: size), radius, side: .top, tip: from.midX - x, hasArrow: false, context)
+        }
         if side == .leading || side == .trailing {
             let isLeft = (side == .leading) != isRightToLeft
             let x = isLeft ? from.minX - arrow.height - size.width : from.maxX + arrow.height
@@ -307,7 +315,7 @@ final class BubbleItem: UnaryItem {
         return bubble(CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size), radius, side: isAbove ? .bottom : .top, tip: tip, context)
     }
     /// `side` is the edge of the bubble that has the arrow, whatever the direction of reading.
-    private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, _ context: RenderContext) -> [RenderNode] {
+    private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, hasArrow: Bool = true, _ context: RenderContext) -> [RenderNode] {
         let size = frame.size, arrow = Self.arrow, isFar = side == .bottom || side == .trailing, isSideways = side == .leading || side == .trailing
         var node = RenderNode(id: id, frame: frame)
         var shape = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
@@ -327,7 +335,7 @@ final class BubbleItem: UnaryItem {
         content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
         if usesGlass {
-            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
+            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: hasArrow ? .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1) : nil)]))
             node.children = [back, content]
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.
