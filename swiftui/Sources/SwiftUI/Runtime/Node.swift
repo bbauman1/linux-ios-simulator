@@ -195,6 +195,14 @@ class EvaluatingNode: Node {
         host.enqueue(self)
     }
 
+    /// For drawing code that changes what it reads: the change counts from the next frame on, or this one would never end.
+    final func leaveForNextFrame() {
+        guard needsEvaluation else { return }
+        needsEvaluation = false
+        let reference = WeakNode(node: self)
+        DispatchQueue.main.async { MainActor.assumeIsolated { reference.node?.invalidate() } }
+    }
+
     /// Runs `work`, recording the state and observable properties it reads.
     final func evaluate<T>(_ work: () -> T) -> T {
         needsEvaluation = false

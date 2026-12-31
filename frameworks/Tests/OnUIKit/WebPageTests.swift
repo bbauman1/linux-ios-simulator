@@ -62,6 +62,32 @@ import _WebKit_SwiftUI
       try await wait("safe area \(top)") { try await view.evaluateJavaScript("document.getElementById('a').offsetHeight") as? Int == top }
       view.removeFromSuperview()
     }
+    // What is in a page has names and places in the accessibility tree. It is looked up when the tree is read.
+    let named = ahead[0]
+    page0.view.addSubview(named); screen.layoutIfNeeded()
+    named.loadHTMLString("""
+      <meta name=viewport content='width=device-width'><body style='margin:0'><h1>Plans</h1><a href='#x'>Terms</a> <button id=go disabled>Start <b>now</b></button>
+      <input type=checkbox checked aria-label=Yearly><input placeholder=Mail><div style='cursor:pointer;height:50px'><p>Weekly</p></div><p style='display:none'>Gone</p>
+      """, baseURL: nil)
+    func parts(_ view: UIView) -> [UIView] { view.accessibilityLabel != nil && view.isAccessibilityElement ? [view] : view.subviews.flatMap(parts) }
+    func read() -> [String] {
+      NotificationCenter.default.post(name: Notification.Name("UISimWillReadAccessibilityTree"), object: nil)  // as UIKit does in a running app
+      return parts(named).map { "\(($0 as? any _SIMAccessibilityRole)?._role ?? "") \($0.accessibilityLabel ?? "")\($0.accessibilityValue.map { "=" + $0 } ?? "")\($0.accessibilityTraits.contains(.notEnabled) ? " off" : "")" }
+    }
+    let wanted = ["heading Plans", "link Terms", "button Start now off", "switch Yearly=1", "textField Mail=Mail", "button Weekly"]
+    try await wait("names") { !named.isLoading && read() == wanted }
+    same(read(), wanted, "elements")
+    same(parts(named).first { $0.accessibilityIdentifier == "go" }?.accessibilityLabel, "Start now", "identifier")
+    same(parts(named).last?.bounds.height, 50, "place")
+    // Pages get the stand-ins of iOS's fonts: code is as wide in every letter, and rounded and serif text differ from the default.
+    named.loadHTMLString("<span id=a style='font:40px ui-monospace'>iiii</span><br><span id=b style='font:40px ui-monospace'>MMMM</span><br><span id=c style='font:40px ui-serif'>Hamburg</span><br><span id=d style='font:40px system-ui'>Hamburg</span>", baseURL: nil)
+    try await wait("fonts") { try await named.evaluateJavaScript("document.getElementById('d') !== null") as? Bool == true }
+    let widths = try await named.evaluateJavaScript("['a','b','c','d'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().width))") as? [Int] ?? []
+    check(widths.count == 4 && widths[0] == widths[1] && widths[2] != widths[3], "fonts \(widths)")
+    // A page that shows an alert or is busy doesn't hold the app up for long.
+    named.evaluateJavaScript("setTimeout(() => { const end = Date.now() + 1500; while (Date.now() < end); }, 0)", completionHandler: nil)
+    try await Task.sleep(for: .milliseconds(300))
+    let start = Date(); _ = read(); check(Date().timeIntervalSince(start) < 1, "a busy page")
     finish("WebPageTests")
   }
 }

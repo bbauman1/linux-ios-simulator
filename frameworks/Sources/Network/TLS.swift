@@ -7,7 +7,7 @@ import Security
 public typealias sec_protocol_options_t = SecProtocolOptions
 public typealias sec_protocol_metadata_t = SecProtocolMetadata
 public final class SecProtocolOptions: @unchecked Sendable {
-    var protocols: [String] = [], serverName: String?, least: tls_protocol_version_t?, most: tls_protocol_version_t?, verifies = true
+    var protocols: [String] = [], serverName: String?, least: tls_protocol_version_t?, most: tls_protocol_version_t?, verifies: Bool?, identity: SecIdentityHolder?
     var decide: (block: sec_protocol_verify_t, queue: DispatchQueue)?
 }
 public final class SecProtocolMetadata: @unchecked Sendable {
@@ -20,6 +20,32 @@ public typealias sec_trust_t = SecTrustHolder
 public typealias sec_certificate_t = SecCertificateHolder
 public final class SecTrustHolder: @unchecked Sendable { let trust: SecTrust; init(_ trust: SecTrust) { self.trust = trust } }
 public final class SecCertificateHolder: @unchecked Sendable { let certificate: SecCertificate; init(_ certificate: SecCertificate) { self.certificate = certificate } }
+public typealias sec_identity_t = SecIdentityHolder
+public final class SecIdentityHolder: @unchecked Sendable { let identity: SecIdentity, chain: [SecCertificate]; init(_ identity: SecIdentity, _ chain: [SecCertificate]) { self.identity = identity; self.chain = chain } }
+public func sec_identity_create(_ identity: SecIdentity) -> sec_identity_t? { SecIdentityHolder(identity, []) }
+/// `certificates` lead from the identity's own to a trusted one, with or without its own.
+public func sec_identity_create_with_certificates(_ identity: SecIdentity, _ certificates: CFArray) -> sec_identity_t? { SecIdentityHolder(identity, certificates as? [SecCertificate] ?? []) }
+public func sec_identity_copy_ref(_ identity: sec_identity_t) -> Unmanaged<SecIdentity>? { .passRetained(identity.identity) }
+public func sec_identity_copy_certificates_ref(_ identity: sec_identity_t) -> Unmanaged<CFArray>? { .passRetained(identity.certificates as NSArray) }
+/// What this side shows. A listener needs one, a client only if the server asks for it.
+public func sec_protocol_options_set_local_identity(_ options: sec_protocol_options_t, _ identity: sec_identity_t) { options.identity = identity }
+extension SecIdentityHolder {
+    var certificates: [SecCertificate] {
+        var own: SecCertificate?; SecIdentityCopyCertificate(identity, &own); guard let own else { return chain }
+        let data = SecCertificateCopyData(own) as Data; return [own] + chain.filter { SecCertificateCopyData($0) as Data != data }
+    }
+    /// The key in the form that OpenSSL reads
+    var key: Data? {
+        var key: SecKey?; SecIdentityCopyPrivateKey(identity, &key)
+        guard let key, let data = SecKeyCopyExternalRepresentation(key, nil) as Data? else { return nil }
+        guard data.first == 4 else { return data }  // RSA comes in its own container. A curve's key is 04, x, y and the secret number.
+        let size = (data.count - 1) / 3, curve: [UInt8]
+        switch size { case 32: curve = [6, 8, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 3, 1, 7]; case 48: curve = [6, 5, 0x2B, 0x81, 4, 0, 0x22]; case 66: curve = [6, 5, 0x2B, 0x81, 4, 0, 0x23]; default: return nil }
+        func block(_ tag: UInt8, _ body: [UInt8]) -> [UInt8] { [tag] + (body.count < 128 ? [UInt8(body.count)] : body.count < 256 ? [0x81, UInt8(body.count)] : [0x82, UInt8(body.count >> 8), UInt8(body.count & 255)]) + body }
+        let all = [UInt8](data)
+        return Data(block(0x30, [2, 1, 1] + block(4, Array(all[(1 + 2 * size)...])) + block(0xA0, curve) + block(0xA1, block(3, [0] + all[..<(1 + 2 * size)]))))
+    }
+}
 public func sec_trust_create(_ trust: SecTrust) -> sec_trust_t? { SecTrustHolder(trust) }
 public func sec_trust_copy_ref(_ trust: sec_trust_t) -> Unmanaged<SecTrust> { .passRetained(trust.trust) }
 public func sec_certificate_create(_ certificate: SecCertificate) -> sec_certificate_t? { SecCertificateHolder(certificate) }
@@ -61,15 +87,21 @@ public func sec_protocol_metadata_get_negotiated_tls_protocol_version(_ metadata
 /// The string lives as long as the metadata.
 public func sec_protocol_metadata_get_negotiated_protocol(_ metadata: sec_protocol_metadata_t) -> UnsafePointer<CChar>? { metadata.chosen }
 
-/// One TLS client. It turns bytes into other bytes, and the connection moves them. Used on the connection's queue.
-final class TLSClient {
+/// One side of a TLS connection. It turns bytes into other bytes, and the connection moves them. Used on the connection's queue.
+final class TLSSide {
     private let tls: OpaquePointer, decide: (block: sec_protocol_verify_t, queue: DispatchQueue)?, name: String
     enum Decision { case open, asked, made }
     /// Whether the app has approved the other side's certificate. Made from the start when it doesn't ask to.
     var decision: Decision
     let metadata = NWProtocolTLS.Metadata()
 
-    init?(_ options: SecProtocolOptions, _ endpoint: NWEndpoint) {
+    /// `serves` is for a connection that a listener has accepted.
+    init?(_ options: SecProtocolOptions, _ endpoint: NWEndpoint, serves: Bool) {
+        if serves {
+            guard let identity = options.identity, let tls = Self.create(nil, false, options.verifies != true ? 0 : options.decide == nil ? 1 : 2, options, identity) else { return nil }
+            self.tls = tls; name = ""; decide = options.verifies == true ? options.decide : nil; decision = decide == nil ? .made : .open
+            return
+        }
         var name = options.serverName ?? "", isAddress = false
         if options.serverName == nil {
             switch endpoint {
@@ -80,9 +112,20 @@ final class TLSClient {
             default: break
             }
         }
-        let list = options.protocols.flatMap { [UInt8(clamping: $0.utf8.count)] + $0.utf8.prefix(255) }
-        guard !name.isEmpty, let tls = sim_tls_create(name, isAddress ? 1 : 0, options.verifies && options.decide == nil ? 1 : 0, list, UInt32(list.count), Int32(options.least?.rawValue ?? 0), Int32(options.most?.rawValue ?? 0)) else { return nil }
+        guard !name.isEmpty, let tls = Self.create(name, isAddress, options.verifies != false && options.decide == nil ? 1 : 0, options, options.identity) else { return nil }
         self.tls = tls; self.name = name; decide = options.decide; decision = decide == nil ? .made : .open
+    }
+    private static func create(_ host: String?, _ isAddress: Bool, _ verify: Int32, _ options: SecProtocolOptions, _ identity: SecIdentityHolder?) -> OpaquePointer? {
+        let list = options.protocols.flatMap { [UInt8(clamping: $0.utf8.count)] + $0.utf8.prefix(255) }, least = Int32(options.least?.rawValue ?? 0), most = Int32(options.most?.rawValue ?? 0)
+        guard let identity else { return sim_tls_create(host, isAddress ? 1 : 0, verify, list, UInt32(list.count), least, most, nil) }
+        guard let key = identity.key else { return nil }
+        let all = identity.certificates.map { SecCertificateCopyData($0) as Data as NSData }, lengths = all.map(\.length)
+        return withExtendedLifetime(all) { key.withUnsafeBytes { key in
+            all.map { Optional($0.bytes.assumingMemoryBound(to: UInt8.self)) }.withUnsafeBufferPointer { pointers in lengths.withUnsafeBufferPointer { lengths in
+                var who = sim_tls_identity(certificates: pointers.baseAddress, lengths: lengths.baseAddress, count: Int32(pointers.count), key: key.bindMemory(to: UInt8.self).baseAddress, key_length: key.count)
+                return sim_tls_create(host, isAddress ? 1 : 0, verify, list, UInt32(list.count), least, most, &who)
+            } }
+        } }
     }
     deinit { sim_tls_free(tls) }
 

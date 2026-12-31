@@ -104,6 +104,7 @@ extension View {
     nonisolated public func dialogSuppressionToggle(isSuppressed: Binding<Bool>) -> some View { self }
     nonisolated public func dialogSuppressionToggle(_ title: Text, isSuppressed: Binding<Bool>) -> some View { self }
     nonisolated public func dialogSuppressionToggle(_ title: LocalizedStringKey, isSuppressed: Binding<Bool>) -> some View { self }
+    @_disfavoredOverload nonisolated public func dialogSuppressionToggle<S: StringProtocol>(_ title: S, isSuppressed: Binding<Bool>) -> some View { self }
     nonisolated public func fileDialogCustomizationID(_ id: String) -> some View { self }
     nonisolated public func fileDialogImportsUnresolvedAliases(_ imports: Bool) -> some View { self }
     nonisolated public func interactionActivityTrackingTag(_ tag: String) -> some View { self }

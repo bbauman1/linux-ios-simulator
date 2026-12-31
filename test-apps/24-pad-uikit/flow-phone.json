@@ -1,0 +1,5 @@
+{"scenarios": [
+    {"args": ["-page", "tabs-many"], "steps": [{"shot": "more-bar"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "more-list"}, {"tapLabel": "Settings"}, {"wait": 1.2}, {"shot": "more-page"}, {"tapAt": [150, 180]}, {"wait": 1.2}, {"shot": "more-inner"}, {"tapAt": [353, 800]}, {"wait": 1.2}, {"shot": "more-again"}]},
+    {"args": ["-page", "tabs-many"], "steps": [{"tapLabel": "More"}, {"wait": 1.2}, {"tapLabel": "Downloads"}, {"wait": 1.2}, {"shot": "more-plain"}, {"tapLabel": "Home"}, {"wait": 1.2}, {"shot": "more-home"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "more-back"}]},
+    {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections-phone"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "sections-more"}]}
+]}

@@ -79,6 +79,12 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Does the work of an object's method, and calls `changed` on the main thread when an @Observable model that it read is about to
+/// change, once for each time that it ran. SIMTrackModel skips methods that are UIKit's own. See SIMModels.m.
+extern void SIMTrackModel(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+extern void SIMTrackModelAlways(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+/// Runs `updateProperties` where it was asked for, without a layout.
+extern void SIMUpdateStaleProperties(void);
 /// Whether a popover knows what it belongs to.
 extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
@@ -102,12 +108,12 @@ extern id SIMFilter(NSString *type);
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
-@class UITabBarItem, UITab;
+@class UITabBarItem, UITab, UITabBarController;
 extern UIColor *SIMListLine(void);  // between rows
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
 @interface SIMTopTabs : UIView
-- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
+- (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons;  // those without their names
 @property(nonatomic) UITabBarItem *selectedItem;
 @property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
 @property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
@@ -116,6 +122,10 @@ extern CGFloat SIMTopRow(void);
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+@property(nonatomic, weak) UITabBarController *owner;
+- (void)simEnds;  // the views above, below and at the bottom changed
+- (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
+- (void)simScrollToTab:(UITab *)tab animated:(BOOL)animated;
 @property(nonatomic, copy) void (^tapped)(UITab *tab);
 @property(nonatomic, copy) dispatch_block_t toggle;
 @end
@@ -259,6 +269,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
+- (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
 @property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.

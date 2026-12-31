@@ -185,6 +185,8 @@ public struct INShortcutAvailabilityOptions: OptionSet, Hashable, Sendable {
 /// Its initializer stays required, so that a widget can make the intent that its provider names.
 open class INIntent: _INRecord, @unchecked Sendable {
   open var identifier: String? { value("$identifier") }
+  /// A widget's settings before anybody changed them. Classes from .intentdefinition files fill in what their file says.
+  open class func _simDefaults() -> Self { self.init() }
   open var intentDescription: String? { nil }
   open var suggestedInvocationPhrase: String? { get { value("$phrase") } set { set(newValue, "$phrase") } }
   open var shortcutAvailability: INShortcutAvailabilityOptions { get { value("$availability") ?? [] } set { set(newValue, "$availability") } }
@@ -469,4 +471,4 @@ public let INSendMessageIntentIdentifier = "INSendMessageIntent", INSearchForMes
   INSetDefrosterSettingsInCarIntentIdentifier = "INSetDefrosterSettingsInCarIntent", INSetSeatSettingsInCarIntentIdentifier = "INSetSeatSettingsInCarIntent", INSaveProfileInCarIntentIdentifier = "INSaveProfileInCarIntent",
   INSetProfileInCarIntentIdentifier = "INSetProfileInCarIntent", INSetRadioStationIntentIdentifier = "INSetRadioStationIntent"
 
-struct _INBox<Value>: @unchecked Sendable { let value: Value; init(_ value: Value) { self.value = value } }
+public struct _INBox<Value>: @unchecked Sendable { public let value: Value; public init(_ value: Value) { self.value = value } }

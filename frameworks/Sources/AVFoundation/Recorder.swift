@@ -22,15 +22,16 @@ open class AVAudioRecorder: NSObject, @unchecked Sendable {
   public init(url: URL, settings: [String: Any]) throws {
     guard url.isFileURL, let codec = Self.codec(url, settings) else { throw NSError(domain: NSOSStatusErrorDomain, code: 0x666D_743F) }  // 'fmt?'
     let rate = Self.number(settings[AVSampleRateKey]) ?? 44100, channels = Self.number(settings[AVNumberOfChannelsKey]) ?? 1
-    guard rate >= 8000, rate <= 192_000, (1...8).contains(channels), let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: UInt32(channels)) else { throw NSError(domain: NSOSStatusErrorDomain, code: 0x666D_743F) }
+    guard rate >= 8000, rate <= 192_000, (1...8).contains(channels) else { throw NSError(domain: NSOSStatusErrorDomain, code: 0x666D_743F) }
+    let format = AVAudioFormat(plain: rate, Int(channels))
     self.url = url; self.settings = settings; self.format = format; self.codec = codec
   }
   public convenience init(url: URL, format: AVAudioFormat) throws { try self.init(url: url, settings: format.settings) }
   deinit { tape?.end() }
 
-  private static func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? (value as? Int).map(Double.init) ?? value as? Double ?? (value as? UInt32).map(Double.init) }
+  static func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? (value as? Int).map(Double.init) ?? value as? Double ?? (value as? UInt32).map(Double.init) }
   /// What ffmpeg needs to write this kind of sound into this kind of file, or nil if iOS can't.
-  private static func codec(_ url: URL, _ settings: [String: Any]) -> [String]? {
+  static func codec(_ url: URL, _ settings: [String: Any]) -> [String]? {
     let kind = url.pathExtension.lowercased(), file: String
     switch kind {
     case "m4a", "mp4", "m4b", "m4r": file = "ipod"

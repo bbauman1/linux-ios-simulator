@@ -15,6 +15,11 @@ final class Screen: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(noted(_:)), name: .init("note"), object: nil)
     }
 }
+// Constants that code outside of the main actor reads
+@MainActor struct Keys { static let name = "name"; static let count: Int = 3 }
+func elsewhere(_ f: @escaping @Sendable () -> String) -> String { f() }
+@MainActor struct Opener { var open: (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { UIApplication.shared.open($0, options: [:], completionHandler: $1) } }
+
 @main final class Test: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let pager = Pager(), control = UIPageControl(); control.numberOfPages = 4; control.currentPage = 2
@@ -23,6 +28,7 @@ final class Screen: UIViewController {
         let screen = Screen(), button = UIButton(type: .system); screen.loadViewIfNeeded()
         button.addTarget(screen, action: #selector(Screen.tapped), for: .touchUpInside); button.sendActions(for: .touchUpInside)
         NotificationCenter.default.post(name: .init("note"), object: nil)
+        guard elsewhere({ Keys.name + String(Keys.count) }) == "name3" else { print("swift6: constants"); exit(1) }
         guard pager.pages == [2], screen.taps == 11 else { print("swift6: \(pager.pages) \(screen.taps)"); exit(1) }
         print("swift6: passed"); exit(0)
     }

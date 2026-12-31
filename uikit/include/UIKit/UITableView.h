@@ -210,6 +210,9 @@ UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
 /// Nil while the delegate has no menus.
 @property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 @property(nonatomic, readonly) UITableViewStyle style;
 @property(nullable, nonatomic, weak) id<UITableViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UITableViewDelegate> delegate;

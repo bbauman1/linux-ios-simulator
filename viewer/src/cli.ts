@@ -54,7 +54,7 @@ Options:
 
 ${actionList}`;
 
-const settings = `Settings stand in for what a phone has and this computer hasn't. Put them before the command that starts the app:
+const settings = `Settings stand in for what a phone has and this computer hasn't. Put them before the command that starts the app. The same command with others starts it again with those:
   SIM_CAMERA=allow SIM_PHOTOS=~/pictures ${me} run --background
 
 Questions the app asks its user. Without a setting the question is shown, as on a phone:
@@ -74,7 +74,8 @@ What the app finds:
   SIM_MIDI="60 64 67"               A keyboard that plays these notes
   SIM_NETWORK=none                  No connection
 
-The device:
+The device. The text size is an argument of the app, as in Xcode, with XS, S, M, L (usual), XL, XXL, XXXL or AccessibilityM to AccessibilityXXXL:
+  ${me} run --background -- -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
   SIM_LOCALE=fr_FR, SIM_LANGUAGES=fr,en
   SIM_HARDWARE_KEYBOARD=1           No keyboard on the screen
   SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
@@ -241,7 +242,7 @@ async function main(): Promise<void> {
     console.log(file);
     if (json) console.log(json.text);
   } else console.log(json.text ?? JSON.stringify(json.data, null, 2));
-  if (!settled) console.error("Note: the app was still animating when this was read.");
+  if (!settled) console.error("Note: the app was still moving when this was read. settle_timeout=<ms> sets how long to wait for it.");
 }
 
 /** Resolves when the app is on screen. */

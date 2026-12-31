@@ -113,6 +113,32 @@ extension AccessibilityNotification {
   }
 }
 
+/// How a screen reader should say a stretch of text.
+extension AttributeScopes {
+  public var accessibility: AccessibilityAttributes.Type { AccessibilityAttributes.self }
+  public struct AccessibilityAttributes: AttributeScope {
+    public let accessibilitySpeechAnnouncementPriority: AnnouncementPriorityAttribute
+    public let accessibilitySpeechPhoneticNotation: PhoneticNotationAttribute
+    public let accessibilitySpeechAdjustedPitch: AdjustedPitchAttribute
+    public let accessibilitySpeechIncludesPunctuation: IncludesPunctuationAttribute
+    public let accessibilitySpeechSpellsOutCharacters: SpellsOutCharactersAttribute
+    public let accessibilitySpeechAnnouncementsQueued: AnnouncementsQueuedAttribute
+    public let foundation: FoundationAttributes
+    public enum AnnouncementPriorityAttribute: AttributedStringKey {
+      public enum AnnouncementPriority: Int, Hashable, Sendable { case low, `default`, high }
+      public typealias Value = AnnouncementPriority; public static let name = "Accessibility.AnnouncementPriority"
+    }
+    public enum PhoneticNotationAttribute: AttributedStringKey { public typealias Value = String; public static let name = "Accessibility.PhoneticNotation" }
+    public enum AdjustedPitchAttribute: AttributedStringKey { public typealias Value = Double; public static let name = "Accessibility.AdjustedPitch" }
+    public enum IncludesPunctuationAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.IncludesPunctuation" }
+    public enum SpellsOutCharactersAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.SpellsOutCharacters" }
+    public enum AnnouncementsQueuedAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.AnnouncementsQueued" }
+  }
+}
+extension AttributeDynamicLookup {
+  public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.AccessibilityAttributes, T>) -> T { self[T.self] }
+}
+
 // MARK: The name of a color
 /// A name in words, such as "dark blue" or "light gray". The words are ours: Apple doesn't publish its own.
 public func AXNameFromColor(_ color: CGColor) -> String {

@@ -8,7 +8,7 @@ func check(_ condition: @autoclosure () throws -> Bool, _ what: String, line: In
     do { if try condition() { return }; print("  line \(line): \(what)") } catch { print("  line \(line): \(what): \(error)") }
     failures += 1
 }
-func same<T: Equatable>(_ got: T, _ expected: T, _ what: String, line: Int = #line) {
+func same<T: Equatable>(_ got: T, _ expected: T, _ what: String = "", line: Int = #line) {
     check(got == expected, "\(what): got \(got), expected \(expected)", line: line)
 }
 func finish(_ name: String) -> Never {

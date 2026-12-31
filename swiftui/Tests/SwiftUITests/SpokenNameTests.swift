@@ -16,6 +16,21 @@ import Testing
         })
         #expect(h.accessibilityElements().compactMap(\.label) == ["34", "Add", "Rated, 5"])
     }
+    struct Topic: View {
+        @State var isClosed = false
+        var body: some View {
+            Button("Row") { isClosed.toggle() }.accessibilityLabel { _ in Text("Title"); if isClosed { Text("Locked") }; Text("\(3) replies") }
+            Text("Own").accessibilityLabel { label in Text("Before"); label }
+        }
+    }
+    @Test func labelsMadeOfViews() {
+        let h = host(200, 300, VStack { Topic() })
+        #expect(h.accessibilityElements().compactMap(\.label) == ["Title, 3 replies", "Before, Own"])
+        let row = h.accessibilityElements()[0].frame, at = CGPoint(x: row[0] + row[2] / 2, y: row[1] + row[3] / 2)
+        h.touchBegan(at: at, time: 0); h.touchEnded(at: at, time: 0.05)
+        _ = h.render(at: 1)
+        #expect(h.accessibilityElements().compactMap(\.label).first == "Title, Locked, 3 replies")
+    }
     struct Controls: View {
         @State var count = 2
         @State var size = "S"

@@ -314,6 +314,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 typedef NS_ENUM(NSInteger, UICollectionViewSelfSizingInvalidation) { UICollectionViewSelfSizingInvalidationDisabled, UICollectionViewSelfSizingInvalidationEnabled, UICollectionViewSelfSizingInvalidationEnabledIncludingConstraints };
 @interface UICollectionView : UIScrollView
 - (instancetype)initWithFrame:(CGRect)frame collectionViewLayout:(UICollectionViewLayout *)layout NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 @property(nonatomic, strong) UICollectionViewLayout *collectionViewLayout;
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UICollectionViewDelegate> delegate;

@@ -7,11 +7,11 @@ enum SpokenSymbols {
         "gear": "Settings", "gearshape": "Settings", "bell": "Notifications", "person.crop.circle": "Account", "folder": "Move",
         "folder.badge.plus": "New Folder", "square.and.arrow.up": "Share", "wifi.exclamationmark": "Wi-Fi Error",
         "person.crop.circle.badge.plus": "Add People/Follow", "doc.on.doc": "Document overlapping another document",
-        "doc.on.clipboard": "Document on a clipboard", "doc.viewfinder": "Document in a viewfinder frame",
+        "doc.on.clipboard": "Document on a clipboard", "doc.viewfinder": "Document in a viewfinder frame", "flame": "Flame", "figure.walk": "Walk",
     ]
     /// Only since iOS 27, before that these have only their name.
     private static let newer = [
-        "bell.badge.fill": "Bell With A Notification Badge, Filled", "person.badge.plus": "Person With A Plus Badge", "person.badge.minus": "Person With A Minus Badge",
+        "bell.badge.fill": "Bell With A Notification Badge, Filled", "person.badge.plus": "Person With A Plus Badge", "person.badge.minus": "Person With A Minus Badge", "wand.and.stars": "Magic Wand With Stars",
     ]
     static func label(_ name: String, ios: Int) -> String? {
         if ios >= 26, let new = newer[name] { return new }

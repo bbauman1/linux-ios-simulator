@@ -82,7 +82,7 @@ open class CBChannelSoundingSessionConfiguration: NSObject, @unchecked Sendable 
   public convenience init(role: CBChannelSoundingSessionConfiguration.Role) { self.init(); self.role = role }
 }
 extension CBChannelSoundingSessionConfiguration { public enum Role: Int, Sendable {
-  case initiator
+  case initiator = 0
 } }
 extension CBError {
   public static var unknown: CBError.Code { .unknown }

@@ -108,7 +108,7 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open private(set) var isPreparedToPlay = false
   private var canPlay: Bool { nowPlayingItem?.assetURL != nil || nowPlayingItem != nil && SimulatorMusic.hasSubscription }
   open func prepareToPlay() { isPreparedToPlay = isAllowed && canPlay }
-  open func prepareToPlay(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { prepareToPlay(); let error = isPreparedToPlay ? nil : MPError(isAllowed ? .notFound : .permissionDenied); DispatchQueue.main.async { completionHandler(error) } }
+  @preconcurrency open func prepareToPlay(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { prepareToPlay(); let error = isPreparedToPlay ? nil : MPError(isAllowed ? .notFound : .permissionDenied); DispatchQueue.main.async { completionHandler(error) } }
   open func prepareToPlay() async throws { prepareToPlay(completionHandler: { _ in }); if !isPreparedToPlay { throw MPError(isAllowed ? .notFound : .permissionDenied) } }
   open func play() { prepareToPlay(); guard isPreparedToPlay else { return }; if since == nil { since = Date(); sound() }; playbackState = .playing }
   open func pause() { guard since != nil else { return }; played = currentPlaybackTime; since = nil; sound(); playbackState = .paused }

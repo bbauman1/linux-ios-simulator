@@ -185,9 +185,10 @@ def main():
     turned.add_argument("--rtl", action="store_true")
     turned.add_argument("--landscape", action="store_true")
     turned.add_argument("--ipad", action="store_true")
+    turned.add_argument("--phone", action="store_true", help="flow-phone.json: pages of the iPad apps on the iPhones")
     args = ap.parse_args()
     variant = "-rtl" if args.rtl else "-landscape" if args.landscape else ""
-    flow_name = "flow-landscape.json" if args.landscape else "flow-ipad.json" if args.ipad else "flow.json"
+    flow_name = "flow-landscape.json" if args.landscape else "flow-ipad.json" if args.ipad else "flow-phone.json" if args.phone else "flow.json"
     builds = ROOT / "build" / "landscape" if args.landscape else ROOT / "build"
     turns = ["INFOPLIST_KEY_UISupportedInterfaceOrientations=UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft "
              "UIInterfaceOrientationLandscapeRight"] if args.landscape else []
@@ -205,7 +206,7 @@ def main():
     keys = args.device or [k for k in DEVICES if k in wanted]
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--ipad"] if args.ipad else []), *(["--light"] if args.light else [])]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--ipad"] if args.ipad else []), *(["--phone"] if args.phone else []), *(["--light"] if args.light else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:

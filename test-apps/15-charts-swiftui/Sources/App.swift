@@ -48,6 +48,14 @@ struct Pages: View {
           .chartXAxis { AxisMarks { AxisValueLabel(collisionResolution: .disabled) } }.frame(height: 130)
         Chart(bars) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.n)) }
           .chartXAxis { AxisMarks { AxisValueLabel(collisionResolution: .truncate) } }.frame(height: 130)
+      case 6:
+        // Does the choice of dates follow the visible part or all the days?
+        let days = (0..<38).map { i in Sale(day: Calendar.current.date(byAdding: .day, value: i, to: start)!, count: 20 + (i * 37) % 60, city: "Rome") }
+        let year = (0..<365).map { i in Sale(day: Calendar.current.date(byAdding: .day, value: i, to: start)!, count: 20 + (i * 37) % 60, city: "Rome") }
+        Chart(days) { BarMark(x: .value("Day", $0.day, unit: .day), y: .value("Sales", $0.count)) }.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 21 * 86400).frame(height: 150)
+        Chart(days) { BarMark(x: .value("Day", $0.day, unit: .day), y: .value("Sales", $0.count)) }.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 7 * 86400).frame(height: 150)
+        Chart(year) { LineMark(x: .value("Day", $0.day), y: .value("Sales", $0.count)) }.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 90 * 86400).frame(height: 150)
+        Chart(0..<200, id: \.self) { i in LineMark(x: .value("X", Double(i)), y: .value("Y", sin(Double(i) / 5) * 10)) }.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 30).frame(height: 150)
       default:
         Chart(fruits) { BarMark(x: .value("Count", $0.n)).foregroundStyle(by: .value("Name", $0.name)) }.frame(height: 110)
         Chart(0..<24, id: \.self) { m in LineMark(x: .value("Month", Calendar.current.date(byAdding: .month, value: m, to: start)!), y: .value("Money", 1200 + (m * 733) % 2100)) }.frame(height: 190)

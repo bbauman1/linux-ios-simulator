@@ -92,17 +92,17 @@ public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, 
 }
 // An app implements one form of each question. The defaults lead from one to the next, and the last one allows.
 extension WKNavigationDelegate {
-  public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
     self.webView(webView, decidePolicyFor: navigationAction) { decisionHandler($0, preferences) }
   }
-  public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
     Task { @MainActor in decisionHandler(await self.webView(webView, decidePolicyFor: navigationAction, preferences: webView.configuration.defaultWebpagePreferences).0) }
   }
   public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
     (await self.webView(webView, decidePolicyFor: navigationAction), preferences)
   }
   public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy { .allow }
-  public func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
     Task { @MainActor in decisionHandler(await self.webView(webView, decidePolicyFor: navigationResponse)) }
   }
   public func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy { .allow }
@@ -112,7 +112,7 @@ extension WKNavigationDelegate {
   public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {}
   public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {}
   public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {}
-  public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { completionHandler(.performDefaultHandling, nil) }
+  @preconcurrency public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { completionHandler(.performDefaultHandling, nil) }
   public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) { (.performDefaultHandling, nil) }
   public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {}
   public func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {}
@@ -124,7 +124,7 @@ extension WKNavigationDelegate {
   public private(set) var originalRequest: URLRequest?
   open weak var delegate: (any WKDownloadDelegate)?
   init(_ r: URLRequest?) { originalRequest = r }
-  open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
+  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
 }
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
   func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void)
@@ -157,30 +157,30 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
 }
 extension WKUIDelegate {
-  public func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void) { completionHandler(nil) }
+  @preconcurrency public func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void) { completionHandler(nil) }
   public func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo) {}
   public func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo, willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating) {}
   public func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo) {}
   public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
   public func webViewDidClose(_ webView: WKWebView) {}
-  public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
     Task { @MainActor in await self.webView(webView, runJavaScriptAlertPanelWithMessage: message, initiatedByFrame: frame); completionHandler() }
   }
-  public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
     Task { @MainActor in completionHandler(await self.webView(webView, runJavaScriptConfirmPanelWithMessage: message, initiatedByFrame: frame)) }
   }
-  public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void) {
+  @preconcurrency public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void) {
     Task { @MainActor in completionHandler(await self.webView(webView, runJavaScriptTextInputPanelWithPrompt: prompt, defaultText: defaultText, initiatedByFrame: frame)) }
   }
   public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {}
   public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool { false }
   public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? { nil }
-  public func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+  @preconcurrency public func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 }
 
 // MARK: Settings
 
-/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying {
+/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying, NSSecureCoding {
   open var minimumFontSize: CGFloat = 0, javaScriptCanOpenWindowsAutomatically = false, isFraudulentWebsiteWarningEnabled = true, isTextInteractionEnabled = true, isElementFullscreenEnabled = false
   open var shouldPrintBackgrounds = false, isSiteSpecificQuirksModeEnabled = true, javaScriptEnabled = true
   public enum InactiveSchedulingPolicy: Int, Sendable { case suspend = 0, throttle, none }
@@ -188,6 +188,22 @@ extension WKUIDelegate {
   open var inactiveSchedulingPolicy = InactiveSchedulingPolicy.suspend
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
+  public nonisolated static var supportsSecureCoding: Bool { true }
+  public nonisolated func encode(with coder: NSCoder) {
+    MainActor.assumeIsolated {
+      coder.encode(Double(minimumFontSize), forKey: "minimumFontSize"); coder.encode(javaScriptCanOpenWindowsAutomatically, forKey: "windows"); coder.encode(isFraudulentWebsiteWarningEnabled, forKey: "warnings")
+      coder.encode(isTextInteractionEnabled, forKey: "text"); coder.encode(isElementFullscreenEnabled, forKey: "fullscreen"); coder.encode(shouldPrintBackgrounds, forKey: "backgrounds")
+      coder.encode(isSiteSpecificQuirksModeEnabled, forKey: "quirks"); coder.encode(javaScriptEnabled, forKey: "scripts"); coder.encode(inactiveSchedulingPolicy.rawValue, forKey: "scheduling")
+    }
+  }
+  public required nonisolated init?(coder: NSCoder) {
+    super.init()
+    MainActor.assumeIsolated {
+      minimumFontSize = coder.decodeDouble(forKey: "minimumFontSize"); javaScriptCanOpenWindowsAutomatically = coder.decodeBool(forKey: "windows"); isFraudulentWebsiteWarningEnabled = coder.decodeBool(forKey: "warnings")
+      isTextInteractionEnabled = coder.decodeBool(forKey: "text"); isElementFullscreenEnabled = coder.decodeBool(forKey: "fullscreen"); shouldPrintBackgrounds = coder.decodeBool(forKey: "backgrounds")
+      isSiteSpecificQuirksModeEnabled = coder.decodeBool(forKey: "quirks"); javaScriptEnabled = coder.decodeBool(forKey: "scripts"); inactiveSchedulingPolicy = .init(rawValue: coder.decodeInteger(forKey: "scheduling")) ?? .suspend
+    }
+  }
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }
@@ -217,6 +233,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var applicationNameForUserAgent: String? = "Mobile/15E148", suppressesIncrementalRendering = false, allowsAirPlayForMediaPlayback = true, allowsInlineMediaPlayback = false, allowsPictureInPictureMediaPlayback = true
   open var mediaTypesRequiringUserActionForPlayback: WKAudiovisualMediaTypes = .all, dataDetectorTypes: WKDataDetectorTypes = [], selectionGranularity = WKSelectionGranularity.dynamic
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
+  /// There is nothing here that suggests or rewrites text.
+  open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
   var schemes: [String: any WKURLSchemeHandler] = [:]
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any {
@@ -224,6 +242,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       let c = WKWebViewConfiguration()
       c.userContentController = userContentController; c.websiteDataStore = websiteDataStore; c.preferences = preferences; c.defaultWebpagePreferences = defaultWebpagePreferences; c.schemes = schemes
       c.applicationNameForUserAgent = applicationNameForUserAgent; c.allowsInlineMediaPlayback = allowsInlineMediaPlayback; c.mediaTypesRequiringUserActionForPlayback = mediaTypesRequiringUserActionForPlayback; c.dataDetectorTypes = dataDetectorTypes
+      c.allowsInlinePredictions = allowsInlinePredictions; c.writingToolsBehavior = writingToolsBehavior
       c.processPool = processPool; c.suppressesIncrementalRendering = suppressesIncrementalRendering; c.selectionGranularity = selectionGranularity
       c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
       c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS
@@ -279,7 +298,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?)
 }
 extension WKScriptMessageHandlerWithReply {
-  public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+  @preconcurrency public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
     Task { @MainActor in let r = await self.userContentController(userContentController, didReceive: message); replyHandler(r.0, r.1) }
   }
   public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) { (nil, "not implemented") }
@@ -314,7 +333,7 @@ extension WKScriptMessageHandlerWithReply {
   private static let shared = WKContentRuleListStore()
   private var lists: [String: WKContentRuleList] = [:]
   /*@objc(defaultStore)*/ open class func `default`() -> WKContentRuleListStore! { shared }
-  open func compileContentRuleList(forIdentifier identifier: String!, encodedContentRuleList: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) {
+  @preconcurrency open func compileContentRuleList(forIdentifier identifier: String!, encodedContentRuleList: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) {
     guard (try? JSONSerialization.jsonObject(with: Data(encodedContentRuleList.utf8))) is [Any] else { completionHandler(nil, WKError(.contentRuleListStoreCompileFailed, "The rules are not a JSON list.")); return }
     let l = WKContentRuleList(identifier); lists[identifier] = l; completionHandler(l, nil)
   }
@@ -325,8 +344,8 @@ extension WKScriptMessageHandlerWithReply {
     try await withCheckedThrowingContinuation { c in lookUpContentRuleList(forIdentifier: identifier) { list, error in if let error { c.resume(throwing: error) } else { c.resume(returning: list) } } }
   }
   /*@nonobjc*/ open func removeContentRuleList(forIdentifier identifier: String!) async throws { lists[identifier] = nil }
-  open func lookUpContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) { let l = lists[identifier]; completionHandler(l, l == nil ? WKError(.contentRuleListStoreLookUpFailed, "Not found") : nil) }
-  open func removeContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable ((any Error)?) -> Void)!) { lists[identifier] = nil; completionHandler(nil) }
+  @preconcurrency open func lookUpContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) { let l = lists[identifier]; completionHandler(l, l == nil ? WKError(.contentRuleListStoreLookUpFailed, "Not found") : nil) }
+  @preconcurrency open func removeContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable ((any Error)?) -> Void)!) { lists[identifier] = nil; completionHandler(nil) }
 }
 
 // MARK: Data
@@ -353,12 +372,12 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
     // Two of the same name share what is in them.
     if let known = Self.named[identifier] { first = known } else { Self.named[identifier] = self }
   }
-  /*@nonobjc*/ open class func fetchAllDataStoreIdentifiers(_ completionHandler: @escaping @MainActor @Sendable ([UUID]) -> Void) { let all = Array(named.keys); DispatchQueue.main.async { completionHandler(all) } }
+  /*@nonobjc*/ @preconcurrency open class func fetchAllDataStoreIdentifiers(_ completionHandler: @escaping @MainActor @Sendable ([UUID]) -> Void) { let all = Array(named.keys); DispatchQueue.main.async { completionHandler(all) } }
   /*@nonobjc*/ public class var allDataStoreIdentifiers: [UUID] { get async { Array(named.keys) } }
   /*@nonobjc*/ open class func remove(forIdentifier identifier: UUID) async throws {
     if let context = named.removeValue(forKey: identifier)?.context, !context.isEmpty { Browser.shared.send("Target.disposeBrowserContext", ["browserContextId": context]) }
   }
-  open class func remove(forIdentifier identifier: UUID, completionHandler: @escaping @MainActor @Sendable ((any Error)?) -> Void) { Task { @MainActor in try? await remove(forIdentifier: identifier); completionHandler(nil) } }
+  @preconcurrency open class func remove(forIdentifier identifier: UUID, completionHandler: @escaping @MainActor @Sendable ((any Error)?) -> Void) { Task { @MainActor in try? await remove(forIdentifier: identifier); completionHandler(nil) } }
   /*@objc(defaultDataStore)*/ open class func `default`() -> WKWebsiteDataStore { shared }
   /*@objc(nonPersistentDataStore)*/ open class func nonPersistent() -> WKWebsiteDataStore { WKWebsiteDataStore(persistent: false) }
   open class func allWebsiteDataTypes() -> Set<String> {
@@ -380,16 +399,16 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
   func send(_ method: String, _ parameters: [String: Any] = [:], _ reply: Browser.Reply? = nil) {
     ready { Browser.shared.send(method, parameters.merging((self.context ?? "").isEmpty ? [:] : ["browserContextId": self.context!]) { a, _ in a }, reply) }
   }
-  /*@objc(fetchDataRecordsOfTypes:completionHandler:)*/ open func fetchDataRecords(ofTypes types: Set<String>, completionHandler: @escaping @MainActor @Sendable ([WKWebsiteDataRecord]) -> Void) {
+  /*@objc(fetchDataRecordsOfTypes:completionHandler:)*/ @preconcurrency open func fetchDataRecords(ofTypes types: Set<String>, completionHandler: @escaping @MainActor @Sendable ([WKWebsiteDataRecord]) -> Void) {
     httpCookieStore.getAllCookies { completionHandler(Set($0.map { $0.domain.hasPrefix(".") ? String($0.domain.dropFirst()) : $0.domain }).sorted().map { WKWebsiteDataRecord($0, [WKWebsiteDataTypeCookies]) }) }
   }
   /*@nonobjc*/ open func dataRecords(ofTypes types: Set<String>) async -> [WKWebsiteDataRecord] { await withCheckedContinuation { c in fetchDataRecords(ofTypes: types) { nonisolated(unsafe) let r = $0; c.resume(returning: r) } } }
-  /*@objc(removeDataOfTypes:forDataRecords:completionHandler:)*/ open func removeData(ofTypes types: Set<String>, for records: [WKWebsiteDataRecord], completionHandler: @escaping @MainActor @Sendable () -> Void) {
+  /*@objc(removeDataOfTypes:forDataRecords:completionHandler:)*/ @preconcurrency open func removeData(ofTypes types: Set<String>, for records: [WKWebsiteDataRecord], completionHandler: @escaping @MainActor @Sendable () -> Void) {
     guard !records.isEmpty else { completionHandler(); return }
     var left = records.count
     for r in records { for s in ["https://", "http://"] { send("Storage.clearDataForOrigin", ["origin": s + r.displayName, "storageTypes": "all"]) { _, _ in if s == "http://" { left -= 1; if left == 0 { completionHandler() } } } } }
   }
-  /*@objc(removeDataOfTypes:modifiedSince:completionHandler:)*/ open func removeData(ofTypes types: Set<String>, modifiedSince date: Date, completionHandler: @escaping @MainActor @Sendable () -> Void) {
+  /*@objc(removeDataOfTypes:modifiedSince:completionHandler:)*/ @preconcurrency open func removeData(ofTypes types: Set<String>, modifiedSince date: Date, completionHandler: @escaping @MainActor @Sendable () -> Void) {
     if types.contains(WKWebsiteDataTypeCookies) { send("Storage.clearCookies") }
     fetchDataRecords(ofTypes: types) { self.removeData(ofTypes: types, for: $0, completionHandler: completionHandler) }
   }
@@ -403,7 +422,7 @@ extension WKHTTPCookieStoreObserver { public func cookiesDidChange(in cookieStor
   private struct Weak { weak var object: (any WKHTTPCookieStoreObserver)? }
   private var observers: [Weak] = []
   init(_ s: WKWebsiteDataStore) { store = s }
-  open func getAllCookies(_ completionHandler: @escaping @MainActor @Sendable ([HTTPCookie]) -> Void) {
+  @preconcurrency open func getAllCookies(_ completionHandler: @escaping @MainActor @Sendable ([HTTPCookie]) -> Void) {
     store.send("Storage.getCookies") { r, _ in
       completionHandler((r["cookies"] as? [[String: Any]] ?? []).compactMap { c in
         var p: [HTTPCookiePropertyKey: Any] = [.name: c["name"] as? String ?? "", .value: c["value"] as? String ?? "", .domain: c["domain"] as? String ?? "", .path: c["path"] as? String ?? "/"]
@@ -415,13 +434,13 @@ extension WKHTTPCookieStoreObserver { public func cookiesDidChange(in cookieStor
     }
   }
   /*@nonobjc*/ open func allCookies() async -> [HTTPCookie] { await withCheckedContinuation { c in getAllCookies { nonisolated(unsafe) let r = $0; c.resume(returning: r) } } }
-  open func setCookie(_ cookie: HTTPCookie, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
+  @preconcurrency open func setCookie(_ cookie: HTTPCookie, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
     var c: [String: Any] = ["name": cookie.name, "value": cookie.value, "domain": cookie.domain, "path": cookie.path, "secure": cookie.isSecure, "httpOnly": cookie.isHTTPOnly]
     if let e = cookie.expiresDate { c["expires"] = e.timeIntervalSince1970 }
     store.send("Storage.setCookies", ["cookies": [c]]) { _, _ in self.tell(); completionHandler?() }
   }
   /*@nonobjc*/ open func setCookie(_ cookie: HTTPCookie) async { await withCheckedContinuation { c in setCookie(cookie) { c.resume() } } }
-  /*@objc(deleteCookie:completionHandler:)*/ open func delete(_ cookie: HTTPCookie, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
+  /*@objc(deleteCookie:completionHandler:)*/ @preconcurrency open func delete(_ cookie: HTTPCookie, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
     // Chromium only clears all of them, or those of a page. An expired copy takes the cookie away.
     store.send("Storage.setCookies", ["cookies": [["name": cookie.name, "value": "", "domain": cookie.domain, "path": cookie.path, "secure": cookie.isSecure, "expires": 1]]]) { _, _ in self.tell(); completionHandler?() }
   }

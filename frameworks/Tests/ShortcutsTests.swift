@@ -79,6 +79,11 @@ func problem(_ name: String, _ values: [String: String] = [:]) async -> String {
     let fields = list["intents"]?.first { $0["name"] as? String == "LogDrink" }?["parameters"] as? [[String: Any]]
     same(fields?.map { $0["name"] as? String }, ["drink", "cups", "note"], "listed parameters"); same(fields?.map { $0["required"] as? Bool }, [true, false, false], "required")
     same(fields?.map { $0["choices"] as? [String] }, [["Water", "Green tea"], ["1", "2", "3"], []], "choices")
+    let link = URL(string: "https://example.org")!
+    nonisolated(unsafe) var opened: URL?
+    OpenURLIntent._open = { opened = $0 }
+    _ = try? await OpenURLIntent(link).perform()
+    same(opened, link, "opening a link"); same(OpenURLIntent(link).url, link, "its link")
     finish("Shortcuts")
   }
 }

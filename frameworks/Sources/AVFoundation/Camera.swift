@@ -4,6 +4,7 @@ import CoreMedia
 import CoreVideo
 import Dispatch
 import Foundation
+import FoundationAdditions
 import Glibc
 import ImageIO
 internal import SimSound
@@ -16,7 +17,9 @@ struct Film: Sendable {
   let url: URL, size: CGSize, duration: Double, isStill: Bool, colors: VideoColors
 
   static let shared: Film? = {
-    guard let name = ProcessInfo.processInfo.environment["SIM_CAMERA"], !name.isEmpty, name != "allow", name != "deny" else { return nil }
+    guard let name = ProcessInfo.processInfo.environment["SIM_CAMERA"], !name.isEmpty, name != "allow", name != "deny" else {
+      simulatorHint("SIM_CAMERA", "There is no camera, as in Apple's simulator. Start the app with SIM_CAMERA=<picture or video> to give it one."); return nil
+    }
     let url = URL(fileURLWithPath: name)
     guard let video = Media.probe(url)?.tracks.first(where: { $0.kind == .video }), video.size.width > 0, video.size.height > 0 else {
       FileHandle.standardError.write(Data("tapsim: SIM_CAMERA names \(name), which can't be read as a picture or a video. So there is no camera.\n".utf8)); return nil

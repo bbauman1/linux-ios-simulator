@@ -13,16 +13,16 @@ public struct DCError: Error, CustomNSError, Hashable, Sendable {
 open class DCDevice: NSObject, @unchecked Sendable {
   public static let current = DCDevice()
   open var isSupported: Bool { false }
-  open func generateToken(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency open func generateToken(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateToken() async throws -> Data { throw DCError(.featureUnsupported) }
 }
 open class DCAppAttestService: NSObject, @unchecked Sendable {
   public static let shared = DCAppAttestService()
   open var isSupported: Bool { false }
-  open func generateKey(completionHandler: @escaping @Sendable (String?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency open func generateKey(completionHandler: @escaping @Sendable (String?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateKey() async throws -> String { throw DCError(.featureUnsupported) }
-  open func attestKey(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency open func attestKey(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data { throw DCError(.featureUnsupported) }
-  open func generateAssertion(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency open func generateAssertion(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data { throw DCError(.featureUnsupported) }
 }
