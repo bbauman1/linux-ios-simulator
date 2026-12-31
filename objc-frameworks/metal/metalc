@@ -32,7 +32,25 @@ class Problem(Exception):
 
 
 def tokens(text):
-    return TOKEN.findall(text)
+    ts = TOKEN.findall(text)
+    if "]]" not in ts:
+        return ts
+    # The end of a[b[0]] is two brackets, that of [[position]] is one.
+    out, opened = [], []
+    for t in ts:
+        if t in ("[", "[["):
+            opened.append(t)
+        elif t == "]" and opened:
+            opened.pop()
+        elif t == "]]":
+            if opened and opened[-1] == "[":
+                del opened[-2:]
+                out.append("]")
+                t = "]"
+            elif opened:
+                opened.pop()
+        out.append(t)
+    return out
 
 
 def blank(t):
@@ -55,10 +73,6 @@ def closing(ts, i):
             want.append(pairs[ts[k]])
         elif want and ts[k] == want[-1]:
             want.pop()
-            if not want:
-                return k
-        elif want and ts[k] == "]]" and want[-2:] == ["]", "]"]:  # a[b[0]]
-            want = want[:-2]
             if not want:
                 return k
     raise Problem("a bracket is never closed")
