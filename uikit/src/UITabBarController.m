@@ -34,17 +34,23 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @implementation UITabBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_badgeLooks; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i tag:(NSInteger)n { if ((self = [self init])) { self.title = t; self.image = i; self.tag = n; } return self; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i selectedImage:(UIImage *)s { if ((self = [self initWithTitle:t image:i tag:0])) self.selectedImage = s; return self; }
-- (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
+- (void)simBecomeSystemItem:(UITabBarSystemItem)n {
   NSArray<NSArray<NSString *> *> *all = @[ @[ @"More", @"ellipsis" ], @[ @"Favorites", @"star.fill" ], @[ @"Featured", @"star.fill" ], @[ @"Top Rated", @"star.fill" ], @[ @"Recents", @"clock.fill" ],
     @[ @"Contacts", @"person.crop.circle.fill" ], @[ @"History", @"clock.fill" ], @[ @"Bookmarks", @"book.fill" ], @[ @"Search", @"magnifyingglass" ], @[ @"Downloads", @"square.and.arrow.down.fill" ],
     @[ @"Most Recent", @"clock.fill" ], @[ @"Most Viewed", @"list.number" ] ];
   NSArray<NSString *> *d = (NSUInteger)n < all.count ? all[(NSUInteger)n] : @[ @"", @"" ];
-  return [self initWithTitle:d[0] image:[UIImage systemImageNamed:d[1]] tag:tag];
+  self.title = d[0]; self.image = [UIImage systemImageNamed:d[1]];
 }
+- (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
+  if ((self = [self initWithTitle:nil image:nil tag:tag])) [self simBecomeSystemItem:n];
+  return self;
+}
+- (instancetype)init { return [super init]; }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   NSNumber *n = SIMNibCreationValue(coder, @"systemItem");
-  self = n ? [self initWithTabBarSystemItem:n.integerValue tag:0] : [self init];
-  if (self) SIMNibDecode(coder, self);
+  if (!(self = [super init])) return nil;
+  if (n) [self simBecomeSystemItem:n.integerValue];
+  SIMNibDecode(coder, self);
   return self;
 }
 - (void)simChanged { [_simBar simReload]; }

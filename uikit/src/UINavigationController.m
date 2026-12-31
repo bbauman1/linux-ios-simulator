@@ -66,6 +66,8 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 
 @implementation UIBarItem { SIM_SWIFT_HALF NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
 - (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
+- (instancetype)initWithCoder:(NSCoder *)coder { if ((self = [super init])) { _enabled = YES; SIMNibDecode(coder, self); } return self; }
+- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
 - (void)simChanged {}
 - (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }
 - (void)setImage:(UIImage *)i { _image = i; [self simChanged]; }
