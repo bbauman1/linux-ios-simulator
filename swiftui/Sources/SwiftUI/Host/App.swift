@@ -49,12 +49,6 @@ public struct WindowGroup<Content: View>: Scene, WindowScene {
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
-    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
-    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
-    @_disfavoredOverload public init<S: StringProtocol, D: Codable & Hashable, Shown: View>(_ title: S, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
-    @_disfavoredOverload public init<S: StringProtocol, D: Codable & Hashable, Shown: View>(_ title: S, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
-    public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
-    public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.init(for: type, content: content) }
     public var body: Never { fatalError() }
     var rootView: AnyView { AnyView(content) }
 }
