@@ -94,6 +94,8 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
         UIView().watchAll(screen)
+        let number = NSNumber(value: 0.25)
+        check(unsafeBitCast(Unmanaged.passUnretained(number).toOpaque(), to: AnyObject.self).floatValue == 0.25, "a number known only by its address")
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 
