@@ -108,6 +108,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
         #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
@@ -138,6 +139,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         if #available(macOS 26, *) { }
         """)
         #expect(ToolSteps.rewriteVersionChecks("if #available(iOS 16, *) { }") == nil)
+        #expect(ToolSteps.rewriteVersionChecks(##"let message = "#available(iOS 26, *)""##) == nil)
     }
 
     @Test func platformConditionsKeepTheirLength() {

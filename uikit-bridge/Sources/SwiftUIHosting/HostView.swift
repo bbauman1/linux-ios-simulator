@@ -34,7 +34,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
 }
 
-@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText {
+@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText, _SIMFitsWidth {
     /// Made when it is first needed. By then the view is usually in its place, so it knows the SwiftUI views around it.
     private(set) lazy var host: ViewHost = makeHost()
     private var isMade = false, root: AnyView
@@ -68,6 +68,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
+        _simUseWidth(self)
         _SIMFrames.add(self)
         _ = takesLinks
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
@@ -102,6 +103,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
     func setRoot(_ root: AnyView) {
         self.root = root
+        fitted = nil
         if isMade { host.setRootView(wrapped(root)) }
         needsRender = true
         setNeedsLayout()
@@ -220,6 +222,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Frames
 
+    /// What the views want of the status bar and the bar for swiping home
+    private(set) var statusBar = StatusBarWish()
+    var onStatusBar: (() -> Void)?
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -234,9 +239,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if needsRender || host.needsUpdate {
             needsRender = false
             let before = intrinsicContentSize, tree = host.render(at: time)
+            fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             showElements()
+            if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -259,6 +266,20 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         let width = bounds.width
         return width > 0 && probe.ideal.width > width ? CGSize(width: probe.ideal.width, height: probe.fitted.height) : probe.ideal
+    }
+    /// The width that Auto Layout found last, and the height that the content needs at a width
+    private var layoutWidth: CGFloat = 0, fitted: (width: CGFloat, height: CGFloat)?
+    var _layoutSize: CGSize {
+        let free = intrinsicContentSize
+        guard layoutWidth > 0, layoutWidth < free.width else { return layoutWidth > 0 ? probe.ideal : free }
+        if fitted.map({ abs($0.width - layoutWidth) > 0.01 }) ?? true { fitted = (layoutWidth, sizeThatFits(CGSize(width: layoutWidth, height: 0)).height) }
+        return CGSize(width: free.width, height: fitted!.height)
+    }
+    func _setLayoutWidth(_ width: Double) -> Bool {
+        guard abs(width - layoutWidth) > 0.01 else { return false }
+        let before = _layoutSize.height
+        layoutWidth = width
+        return _layoutSize.height != before
     }
     override func sizeThatFits(_ size: CGSize) -> CGSize {
         let old = host.size, insets = host.safeAreaInsets

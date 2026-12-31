@@ -25,12 +25,21 @@ open class UIHostingController<Content: View>: UIViewController {
     public required init?(coder: NSCoder) { fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:rootView:)") }
     open override func loadView() {
         content.backgroundColor = .systemBackground
+        content.onStatusBar = { [weak self] in
+            self?.setNeedsStatusBarAppearanceUpdate()
+            self?.setNeedsUpdateOfHomeIndicatorAutoHidden()
+        }
         view = content
     }
     public var sizingOptions: UIHostingControllerSizingOptions = [] {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }
     open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
+
+    // `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` of the views inside
+    open override var prefersStatusBarHidden: Bool { content.statusBar.isHidden }
+    open override var preferredStatusBarStyle: UIStatusBarStyle { switch content.statusBar.scheme { case .dark: .lightContent; case .light: .darkContent; default: .default } }
+    open override var prefersHomeIndicatorAutoHidden: Bool { content.statusBar.hidesHomeIndicator }
     /// Which parts of the screen's covered edges the content keeps clear of. Empty: none.
     public var safeAreaRegions: SafeAreaRegions = .all { didSet { content.safeAreaRegions = safeAreaRegions } }
     public var _disableSafeArea: Bool { get { safeAreaRegions.isEmpty } set { safeAreaRegions = newValue ? [] : .all } }
@@ -38,7 +47,7 @@ open class UIHostingController<Content: View>: UIViewController {
 
 /// The view inside a hosting controller, which some libraries make on their own.
 @preconcurrency @MainActor
-open class _UIHostingView<Content: View>: UIView {
+open class _UIHostingView<Content: View>: UIView, _SIMFitsWidth {
     let content: HostView
     public var rootView: Content { didSet { content.setRoot(AnyView(rootView)) } }
     public required init(rootView: Content) {
@@ -47,7 +56,10 @@ open class _UIHostingView<Content: View>: UIView {
         content.sizesContent = true
         super.init(frame: .zero)
         addSubview(content)
+        _simUseWidth(self)
     }
+    public func _setLayoutWidth(_ width: Double) -> Bool { content._setLayoutWidth(width) }
+    public var _layoutSize: CGSize { content._layoutSize }
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     open override func layoutSubviews() { super.layoutSubviews(); content.frame = bounds }
     open override func sizeThatFits(_ size: CGSize) -> CGSize { content.sizeThatFits(size) }
