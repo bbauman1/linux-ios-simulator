@@ -1,4 +1,4 @@
-import CloudKit
+@_exported import CloudKit
 import CoreData
 
 /// What an app that imports both modules asks its container. The container keeps everything on this computer (see NSPersistentCloudKitContainer),
