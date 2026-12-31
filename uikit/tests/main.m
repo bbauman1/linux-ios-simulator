@@ -5470,6 +5470,43 @@ static void TestLabelSecondPass(void) {
 @implementation PushesOnce
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; UIViewController *n = _next; _next = nil; if (n) [self.navigationController pushViewController:n animated:YES]; }
 @end
+// Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
+static void TestPresentationMotion(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UIViewController *root = [UIViewController new], *cover = [UIViewController new];
+  w.rootViewController = root;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0);
+  cover.modalPresentationStyle = UIModalPresentationFullScreen;
+  __block BOOL shown = NO, gone = NO;
+  [root presentViewController:cover animated:YES completion:^{ shown = YES; }];
+  SIMHostAdvance(0);
+  SIMHostAdvance(0.1);
+  CGFloat h = w.bounds.size.height, y = [cover.view.layer.presentationLayer convertRect:cover.view.layer.presentationLayer.bounds toLayer:nil].origin.y;
+  CGFloat t = 18 * (0.1 + 1 / 60.0), left = (1 + t) * exp(-t);  // the first frame counts too
+  NEAR(y / h, left, 0.03);
+  SIMHostAdvance(0.6);
+  CHECK(shown && root.presentedViewController == cover);
+  [cover dismissViewControllerAnimated:YES completion:^{ gone = YES; }];
+  SIMHostAdvance(0);
+  SIMHostAdvance(0.6);
+  CHECK(gone && !root.presentedViewController);
+
+  UIAlertController *ask = [UIAlertController alertControllerWithTitle:@"Sure?" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [ask addAction:[UIAlertAction actionWithTitle:@"Yes" style:UIAlertActionStyleDefault handler:nil]];
+  [root presentViewController:ask animated:YES completion:nil];
+  SIMHostAdvance(0);
+  SIMHostAdvance(0.6);
+  CHECK(CGAffineTransformIsIdentity(ask.view.transform));
+  [ask dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(0);
+  if (SIMSystemVersion() < 26) CHECK(CGAffineTransformIsIdentity(ask.view.transform));
+  SIMHostAdvance(0.6);
+  CHECK(!root.presentedViewController);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 @interface OwnLabel : UILabel
 @end
 @implementation OwnLabel
@@ -11081,7 +11118,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
