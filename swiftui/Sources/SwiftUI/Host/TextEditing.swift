@@ -299,7 +299,7 @@ final class FieldPlaceItem: UnaryItem {
         return super.render(in: rect, p, context)
     }
 }
-extension Animation { static var keyboard: Animation { .spring(response: 0.4, dampingFraction: 1) } }
+extension Animation { static var keyboard: Animation { .present } }
 private struct EditingKey: EnvironmentKey { static var defaultValue: TextEditing? { nil } }
 extension EnvironmentValues { var editing: TextEditing? { get { self[EditingKey.self] } set { self[EditingKey.self] = newValue } } }
 

@@ -106,8 +106,12 @@ extension [TransitionPart] {
     }
 }
 extension Animation {
+    /// Sheets, covers and the keyboard, coming and going. Measured frame by frame on iOS 18.0 and 27.2: a spring with an angular frequency of 18 and no bounce.
+    static let present = Animation.spring(response: 2 * .pi / 18, dampingFraction: 1)
+    /// Alerts and choices, measured on iOS 18.0
+    static let question = Animation.spring(response: 2 * .pi / 22.5, dampingFraction: 1)
     // Estimates by eye of how long iOS takes. There is no reference recording yet.
-    static let push = Animation.spring(response: 0.4, dampingFraction: 1), present = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
+    static let push = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
     static let menuOpen = Animation.spring(response: 0.32, dampingFraction: 0.8), menuClose = Animation.spring(response: 0.25, dampingFraction: 1)

@@ -634,4 +634,32 @@ import Testing
         #expect(abs(UnitCurve.easeInOut.value(at: 0.5) - 0.5) < 1e-6)
         #expect(abs(UnitCurve.easeIn.inverse.value(at: UnitCurve.easeIn.value(at: 0.3)) - 0.3) < 1e-6)
     }
+
+    /// Apple's sheets, covers, alerts and choices, frame by frame: springs without a bounce, at 18 and 22.5.
+    @Test func presentationsMoveAsOnIOS() {
+        struct Page: View { let model: Model, kind: Int
+            var body: some View {
+                Color.clear
+                    .fullScreenCover(isPresented: Binding { kind == 0 && model.isOn } set: { _ in }) { Text("Here") }
+                    .confirmationDialog("Which", isPresented: Binding { kind == 1 && model.isOn } set: { _ in }, titleVisibility: .visible) { Button("Here") {}; Button("Two") {} }
+            }
+        }
+        for (kind, w) in [(0, 18.0), (1, 22.5)] {
+            let model = Model(), player = Player(phone(Page(model: model, kind: kind)))
+            model.isOn = true
+            player.commit(at: 1)
+            func top(_ time: Double) -> CGFloat? {
+                var found: CGFloat?
+                func walk(_ node: RenderNode, _ y: CGFloat) {
+                    if case .text(let text) = node.content, text.string == "Here" { found = found ?? y + node.frame.minY }
+                    node.children.forEach { walk($0, y + node.frame.minY) }
+                }
+                walk(player.animator.frame(at: time), 0)
+                return found
+            }
+            let times = [0, 0.05, 0.1, 0.2, 3], tops = times.map { top(1 + $0)! }, end = tops[4], start = tops[0] - end
+            #expect(kind == 0 ? abs(start - 874) < 1 : start > 180 && start < 320, "\(start)")
+            for (t, y) in zip(times, tops) where t > 0 && t < 1 { #expect(abs((y - end) / start - (1 + w * t) * exp(-w * t)) < 0.01, "\(kind) \(t): \(tops)") }
+        }
+    }
 }

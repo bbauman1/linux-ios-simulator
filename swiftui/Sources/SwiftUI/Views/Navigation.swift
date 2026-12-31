@@ -999,6 +999,7 @@ struct Presentation: Identifiable {
     let dismiss: @MainActor () -> Void
     /// Menus and bubbles stay beside what opened them.
     var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
+    var motion: Animation { kind == .alert || kind == .dialog ? .question : .present }
 }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
@@ -1073,8 +1074,8 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(PresentationKey.self) { [isInPartialSheet] all in
             let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
-            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
-            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : opened.motion }
+            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : closed.motion }
             presented = new
         }
         .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
@@ -1113,8 +1114,10 @@ struct PresentationView: View {
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
-                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
-                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
+                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8)
+                    // Choices come from just below the screen: their own height and what is under them.
+                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.move(.bottom), .window(.bottom, 0.04)], removal: [.move(.bottom), .window(.bottom, 0.04)]))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
             }
         case .floating:
             ZStack {
