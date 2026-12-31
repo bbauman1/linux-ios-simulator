@@ -93,7 +93,9 @@
    "title": "Apps slow to react keep moving under a finger, faster sparse blurs, and sideways pages under the bars",
    "body": "Apps that need longer than a frame for each movement of a finger no longer stand still while it moves, and pages that turn like a cube fill the screen.\n\n- **One picture per movement.** An app got every movement of a finger as soon as it came. If handling one took longer than 1/60 s, there was never time to draw, so the page froze until the finger lifted. Movements now wait for the next frame, and only the latest one per finger is delivered, as on iOS. This holds for SwiftUI and UIKit.\n- **Blurs with little in them are fast.** A blur of a ring, a glow or a few dots worked through the whole screen. Empty blocks are now skipped. 40 blurred rings on a full screen: 204 to 53 ms, with the same pixels. Several blurs in a row on a `Canvas` become one.\n- **Scroll views and the bars.** Outside of a navigation controller, a scroll view leaves room for the status bar and home bar only if its content is higher than itself or it always bounces up and down. Pages that scroll sideways had a black stripe at the top. Measured on iOS 18.0 and 27.2.\n- **Views turned in space.** `view.transform` is the identity for a layer with perspective, and `frame` is the outline that is seen.\n\nChecked: renderer (10,501 checks), SwiftUI (605 tests) and UIKit tests (iOS 18 and 27, also turned sideways), and 17 open source apps used with a finger.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798692687.2043438,
-   "hurry": false
+   "hurry": false,
+   "ok": "548861a67a33102905640cd90a604bf2c6258f81",
+   "on": "cbe5bad178e6de8c8934b1059c1d0e167aed094b"
   },
   {
    "pr": 1000191,
@@ -145,23 +147,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798693806.2988951,
-  "beat": 1798693806.2988954
+  "since": 1798693809.8052506,
+  "beat": 1798693809.8052506
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "2ab8b963",
-   "kind": "check",
-   "prs": [
-    1000190
-   ],
-   "shas": [
-    "548861a67a33102905640cd90a604bf2c6258f81"
-   ],
-   "since": 1798692694.3972757,
-   "beat": 1798693771.769487
-  },
   {
    "by": "55972a68",
    "kind": "check",
