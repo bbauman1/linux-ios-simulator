@@ -127,7 +127,9 @@
    "sha": "6c1c108b12775c7e7dc4b424c311d7194fbebbff",
    "title": "Several pictures right after a touch, on one sheet",
    "body": "Effects that last under a second were over before `tapsim screenshot` ran, so agents had to record a video and cut pictures out of it.\n\n`tap`, `long_press`, `swipe` and `pinch` now take `frames` and `interval`:\n\n    tapsim tap label=Go frames=8 interval=60 out=frames.png\n\nThe first picture is taken as the finger lifts. They come on one sheet, from left to right and then down, one pixel per point unless there are too many. The command also prints when each was taken and the new screen. Coding agents get the same through MCP, and over HTTP the sheet is in the result as `image`.\n\nTried with an app of six animations: the pictures lay 119 to 121 ms apart for an interval of 120.",
-   "since": 1798676106.9397426
+   "since": 1798676106.9397426,
+   "ok": "6c1c108b12775c7e7dc4b424c311d7194fbebbff",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   }
  ],
  "refused": {
@@ -141,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676369.8500752,
-  "beat": 1798676369.8500752
+  "since": 1798676372.0659158,
+  "beat": 1798676372.065916
  },
  "limit": 8,
  "runs": [
@@ -205,18 +207,6 @@
    ],
    "since": 1798676037.7014785,
    "beat": 1798676362.439426
-  },
-  {
-   "by": "9cf8893a",
-   "kind": "check",
-   "prs": [
-    1000089
-   ],
-   "shas": [
-    "6c1c108b12775c7e7dc4b424c311d7194fbebbff"
-   ],
-   "since": 1798676121.1828713,
-   "beat": 1798676369.850073
   },
   {
    "by": "54bc2889",
