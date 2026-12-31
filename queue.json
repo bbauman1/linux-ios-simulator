@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000150,
+   "branch": "glass/speed",
+   "sha": "c5a00a93ed5e8e838c3a00c5b533bf7e4d91f9f6",
+   "title": "Colors, names and builds of apps made around Liquid Glass",
+   "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n**Fonts, text and images of apps**\n- Every weight of an app's own variable font is found by its PostScript name, such as `Newsreader16pt-Regular`. Such fonts can be made bold or italic.\n- Text of several paragraphs in an app's own font is no longer cut off with \"\u2026\".\n- Images that the asset catalog marks as templates take the color around them in SwiftUI.\n- Bars that an app places over a grouped list fade into the list's gray, not into white.\n- Monospaced system text no longer joins signs such as `->` and `!=` into one.\n\n**UIKit views in SwiftUI**\n- They follow `preferredColorScheme` and `environment(\\.colorScheme, \u2026)` of the views around them.\n- A `UITextView` with a text container that the app made gives it its width, so the text has lines.\n\n**Menus (iOS 27 look)**\n- The second text of a menu row is small and gray.\n- The page behind a held view is darkened as much as in dark mode when the app itself chose dark mode.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798685541.6028206
+  },
+  {
    "pr": 1000148,
    "branch": "uikit-bridge/own-names",
    "sha": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
@@ -113,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685537.9628973,
-  "beat": 1798685537.9628978
+  "since": 1798685543.8985493,
+  "beat": 1798685543.8985493
  },
  "limit": 8,
  "runs": [
@@ -431,7 +439,7 @@
   1000130,
   1000141
  ],
- "last": 1000149,
+ "last": 1000150,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -525,9 +533,7 @@
   "1000130": 610,
   "1000141": 611
  },
- "clashed": [
-  "glass/speed"
- ],
+ "clashed": [],
  "behind": [
   [
    1000133,
