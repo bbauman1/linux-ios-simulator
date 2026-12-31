@@ -461,7 +461,9 @@ public enum ToolSteps {
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
+        let versions = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
+        // Only for files with UIKit's names, so that all others stay as they are.
+        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
         return result == text ? nil : result
     }
 

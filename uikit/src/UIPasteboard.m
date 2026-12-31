@@ -128,6 +128,11 @@ NSString *const UIApplicationOpenSettingsURLString = @"app-settings:";
 static NSMutableArray<NSURL *> *gOpened;
 NSArray<NSURL *> *SIMHostOpenedURLs(void) { return [gOpened copy] ?: @[]; }
 @implementation UIApplication (UIOpenURL)
+- (BOOL)openURL:(NSURL *)u {
+  if (!u || ![self canOpenURL:u]) return NO;
+  [self openURL:u options:@{} completionHandler:nil];
+  return YES;
+}
 - (BOOL)canOpenURL:(NSURL *)u { return SIMAppHasScheme(u) || [@[ @"http", @"https", @"mailto", @"tel", @"sms", @"app-settings" ] containsObject:u.scheme.lowercaseString ?: @""]; }
 - (void)openURL:(NSURL *)u options:(NSDictionary *)o completionHandler:(void (^)(BOOL))done {
   BOOL ok = u && [self canOpenURL:u];

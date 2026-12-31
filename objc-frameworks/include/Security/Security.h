@@ -1,4 +1,4 @@
-// Random bytes work. The keychain and SecKey answer errSecUnimplemented, so apps take their failure paths.
+// Random bytes and the keychain work. SecKey answers errSecUnimplemented, so apps take their failure paths.
 #pragma once
 #include <Security/SecBase.h>
 #include <Security/SecRandom.h>
@@ -9,10 +9,18 @@ CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSec
     kSecAttrCreationDate, kSecAttrModificationDate, kSecAttrProtocol, kSecAttrPort, kSecAttrPath, kSecAttrSecurityDomain, kSecAttrAuthenticationType;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked, kSecAttrAccessibleAfterFirstUnlock, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 CF_EXPORT const CFStringRef kSecValueData, kSecValueRef, kSecReturnData, kSecReturnAttributes, kSecReturnRef, kSecReturnPersistentRef, kSecMatchLimit, kSecMatchLimitOne, kSecMatchLimitAll;
+CF_EXPORT const CFStringRef kSecAttrAccessibleAlways, kSecAttrAccessibleAlwaysThisDeviceOnly, kSecAttrSynchronizableAny, kSecAttrApplicationLabel, kSecAttrIsNegative, kSecAttrIssuer,
+    kSecAttrSerialNumber, kSecAttrSubject, kSecAttrPublicKeyHash, kSecAttrEffectiveKeySize, kSecAttrCanEncrypt, kSecAttrCanDecrypt,
+    kSecAttrCanSign, kSecAttrCanVerify, kSecAttrProtocolHTTP, kSecAttrProtocolHTTPS, kSecAttrAuthenticationTypeDefault, kSecAttrAuthenticationTypeHTTPBasic,
+    kSecAttrAuthenticationTypeHTMLForm, kSecValuePersistentRef, kSecMatchCaseInsensitive, kSecMatchItemList, kSecUseAuthenticationUI, kSecUseAuthenticationUIAllow,
+    kSecUseAuthenticationUIFail, kSecUseAuthenticationUISkip, kSecUseNoAuthenticationUI;
+// With ARC, a dictionary can be cast to CFDictionaryRef in these calls without __bridge.
+#pragma clang arc_cf_code_audited begin
 CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef changes);
 CF_EXPORT OSStatus SecItemDelete(CFDictionaryRef query);
+#pragma clang arc_cf_code_audited end
 /// The system's library checks a server before an app is asked, and there is no trust object then. Without one the answer is no.
 CF_EXPORT bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef CF_RETURNS_RETAINED *error);
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };

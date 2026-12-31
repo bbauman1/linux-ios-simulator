@@ -5,6 +5,7 @@
 #pragma once
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreGraphics/CGDetails.h>
 #include <CoreText/SFNTLayoutTypes.h>
 
 #define CT_EXTERN CG_EXTERN
@@ -99,6 +100,7 @@ CT_EXTERN CFTypeRef _Nullable CTFontDescriptorCopyAttribute(CTFontDescriptorRef 
 
 typedef CF_ENUM(uint32_t, CTFontManagerScope) { kCTFontManagerScopeNone = 0, kCTFontManagerScopeProcess = 1, kCTFontManagerScopePersistent = 2, kCTFontManagerScopeSession = 3 };
 CT_EXTERN bool CTFontManagerRegisterFontsForURL(CFURLRef url, CTFontManagerScope scope, CFErrorRef _Nullable *_Nullable error);
+CT_EXTERN bool CTFontManagerRegisterGraphicsFont(CGFontRef font, CFErrorRef _Nullable *_Nullable error);
 
 #pragma mark Paragraph styles
 typedef CF_ENUM(uint8_t, CTTextAlignment) {

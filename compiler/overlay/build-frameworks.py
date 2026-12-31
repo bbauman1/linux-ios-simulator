@@ -91,11 +91,15 @@ def gameplay():
     subprocess.run(['clang', '-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-fobjc-arc', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS',
                     '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
     return ['-import-underlying-module', tmp + '/GKState.o']
+def coremedia():
+    # For `@import CoreMedia`. #import finds the header in objc-frameworks/ as before.
+    os.makedirs(f'{inc}/CoreMedia', exist_ok=True); open(f'{inc}/CoreMedia/ForImport.h', 'w').write('#import <CoreMedia/CoreMedia.h>\n')
+    open(f'{inc}/CoreMedia/module.modulemap', 'w').write('module CoreMedia [system] { header "ForImport.h" export * }\n'); return []
 def coremidi(): modules('CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'MapKit', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'MapKit', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit', 'DeviceCheck', 'LocalAuthentication', 'AuthenticationServices'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
@@ -104,6 +108,7 @@ IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 SUBCLASSED = {'WebKit': 'WKWebView'}
 NOT_IN_OBJC = re.compile(r'\basync\b|Result<|any WKUIDelegate|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
+NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}
 def constants(n, files):
     """The module's strings and numbers as Objective-C's constants: declarations and definitions."""
     head, body = [], []
@@ -112,7 +117,7 @@ def constants(n, files):
             for name, kind, string, cf, number in re.findall(r'\b(k?[A-Z]\w+)(?:: (\w+))? = (?:("[^"\\\n]*")|text\(("[^"\\\n]*")\)|(-?\d[\d.]*))(?=\s*(?:,|$|//))', text, re.M):
                 if string: t, v = 'NSString *const', '@' + string
                 elif cf: t, v = 'const CFStringRef', '(CFStringRef)@' + cf
-                else: t, v = 'const double' if kind != 'Int' and (kind or '.' in number) else 'const NSInteger', number
+                else: t, v = 'const ' + (NUMBERS.get(kind, 'double') if kind else 'double' if '.' in number else 'NSInteger'), number
                 head.append(f'extern {t} {name};'); body.append(f'{t} {name} = {v};')
     return head, body
 def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-isystem', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']
@@ -164,7 +169,7 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreMedia': coremedia, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))

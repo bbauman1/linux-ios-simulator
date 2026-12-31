@@ -163,6 +163,11 @@ bool CTFontManagerRegisterFontsForURL(CFURLRef u, CTFontManagerScope s, CFErrorR
   if (e) *e = NULL;
   return sr_fonts_register_file(((__bridge NSURL *)u).path.fileSystemRepresentation) > 0;
 }
+bool CTFontManagerRegisterGraphicsFont(CGFontRef f, CFErrorRef *e) {
+  if (e) *e = NULL;
+  NSData *d = (__bridge NSData *)(void *)f;
+  return d && sr_fonts_register_data(d.bytes, d.length) > 0;
+}
 
 #pragma mark Paragraph styles
 CTTextTabRef CTTextTabCreate(CTTextAlignment a, double x, CFDictionaryRef o) {

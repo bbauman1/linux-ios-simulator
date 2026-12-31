@@ -254,6 +254,24 @@ private func result(_ item: Item, _ returns: Set<String>) -> AnyObject? {
     }
 }
 
+#if SIM_OBJC_RUNTIME
+// For Objective-C: objc-frameworks/src/CFNetwork.m calls these. What they find belongs to the caller.
+private func handOver(_ result: UnsafeMutablePointer<Unmanaged<AnyObject>?>?, _ call: (UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus) -> OSStatus {
+    var found: CFTypeRef?
+    let status = result == nil ? call(nil) : withUnsafeMutablePointer(to: &found) { call($0) }
+    if let found { result?.pointee = Unmanaged.passRetained(found) }
+    return status
+}
+@_cdecl("_simSecItemAdd") public func _simSecItemAdd(_ attributes: NSDictionary, _ result: UnsafeMutablePointer<Unmanaged<AnyObject>?>?) -> OSStatus {
+    handOver(result) { SecItemAdd(attributes, $0) }
+}
+@_cdecl("_simSecItemCopyMatching") public func _simSecItemCopyMatching(_ query: NSDictionary, _ result: UnsafeMutablePointer<Unmanaged<AnyObject>?>?) -> OSStatus {
+    handOver(result) { SecItemCopyMatching(query, $0) }
+}
+@_cdecl("_simSecItemUpdate") public func _simSecItemUpdate(_ query: NSDictionary, _ changes: NSDictionary) -> OSStatus { SecItemUpdate(query, changes) }
+@_cdecl("_simSecItemDelete") public func _simSecItemDelete(_ query: NSDictionary) -> OSStatus { SecItemDelete(query) }
+#endif
+
 public struct SecAccessControlCreateFlags: OptionSet, Sendable {
     public let rawValue: CFOptionFlags
     public init(rawValue: CFOptionFlags) { self.rawValue = rawValue }

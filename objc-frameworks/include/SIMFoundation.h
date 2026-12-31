@@ -131,6 +131,9 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 #define NS_ENUM_AVAILABLE_IOS(...)
 #define NS_DEPRECATED_IOS(...)
 #define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#ifndef NS_EXTENSION_UNAVAILABLE
+#define NS_EXTENSION_UNAVAILABLE(...)
+#endif
 #ifndef NS_INLINE
 #define NS_INLINE static inline
 #endif

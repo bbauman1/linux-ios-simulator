@@ -198,8 +198,8 @@ public struct SFAuthenticationError: CustomNSError, Hashable, Sendable {
 /*@objc(SFAuthenticationSession)*/ public final class SFAuthenticationSession: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = (URL?, Error?) -> Void
   private var done: CompletionHandler?
-  public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) { done = completionHandler }
+  /*@objc(initWithURL:callbackURLScheme:completionHandler:)*/ public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) { done = completionHandler }
   /// Ends as if the person had closed the page.
-  @discardableResult public func start() -> Bool { DispatchQueue.main.async { self.cancel() }; return true }
-  public func cancel() { let d = done; done = nil; d?(nil, SFAuthenticationError(.canceledLogin)) }
+  /*@objc*/ @discardableResult public func start() -> Bool { DispatchQueue.main.async { self.cancel() }; return true }
+  /*@objc*/ public func cancel() { let d = done; done = nil; d?(nil, SFAuthenticationError(.canceledLogin)) }
 }
