@@ -5,7 +5,7 @@
   UIListContentTextProperties *p = [UIListContentTextProperties new];
   p.font = _font; p.color = _color; p.numberOfLines = _numberOfLines; p.alignment = _alignment; p.lineBreakMode = _lineBreakMode;
   p.adjustsFontSizeToFitWidth = _adjustsFontSizeToFitWidth; p.adjustsFontForContentSizeCategory = _adjustsFontForContentSizeCategory;
-  p.allowsDefaultTighteningForTruncation = _allowsDefaultTighteningForTruncation; p.minimumScaleFactor = _minimumScaleFactor;
+  p.allowsDefaultTighteningForTruncation = _allowsDefaultTighteningForTruncation; p.minimumScaleFactor = _minimumScaleFactor; p.transform = _transform;
   return p;
 }
 @end
@@ -66,8 +66,13 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
 }
 + (instancetype)plainHeaderConfiguration {
   UIListContentConfiguration *c = [self new];
-  c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
   c.textProperties.color = UIColor.secondaryLabelColor;
+  if (SIMSystemVersion() < 26) {  // measured in a collection view
+    c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline].pointSize weight:UIFontWeightSemibold];
+    c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(4, 20, 4, 20);
+    return c;
+  }
+  c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
   c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, c.directionalLayoutMargins.leading, 0, 16);
   return c;
 }
@@ -76,14 +81,16 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   BOOL now = SIMSystemVersion() >= 26;
   c.textProperties.font = [UIFont preferredFontForTextStyle:now ? UIFontTextStyleHeadline : UIFontTextStyleFootnote];
   c.textProperties.color = UIColor.secondaryLabelColor;
-  c.directionalLayoutMargins = now ? NSDirectionalEdgeInsetsMake(12, 16, 17.0 / 3, 16) : NSDirectionalEdgeInsetsMake(46.0 / 3, 16, 7, 16);
+  c.directionalLayoutMargins = now ? NSDirectionalEdgeInsetsMake(12, 16, 17.0 / 3, 16) : NSDirectionalEdgeInsetsMake(17, 20, 6, 20);
+  if (!now) c.textProperties.transform = UIListContentTextTransformUppercase;
   return c;
 }
 + (instancetype)groupedFooterConfiguration {
   UIListContentConfiguration *c = [self groupedHeaderConfiguration];
   c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
   c.textProperties.numberOfLines = 0;
-  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
+  c.textProperties.transform = UIListContentTextTransformNone;
+  c.directionalLayoutMargins = SIMSystemVersion() >= 26 ? NSDirectionalEdgeInsetsMake(8, 16, 8, 16) : NSDirectionalEdgeInsetsMake(6, 20, 12, 20);
   return c;
 }
 // The looks of sidebars are measured on an iPad with iOS 18.0 and 27.2, and otherwise from memory of iOS.
@@ -110,11 +117,11 @@ static CGFloat SidebarSide(void) { return SIMSystemVersion() >= 26 ? 16 : 8; }
 static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTextStyle style) {
   c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:style].pointSize weight:UIFontWeightBold];
   c.textProperties.color = UIColor.labelColor;
-  return c;
+  c.textProperties.transform = UIListContentTextTransformNone; return c;
 }
 + (instancetype)headerConfiguration { return [self groupedHeaderConfiguration]; }
 + (instancetype)footerConfiguration { return [self groupedFooterConfiguration]; }
-+ (instancetype)plainFooterConfiguration { return [self groupedFooterConfiguration]; }
++ (instancetype)plainFooterConfiguration { return SIMSystemVersion() >= 26 ? [self groupedFooterConfiguration] : [self plainHeaderConfiguration]; }
 + (instancetype)prominentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle3); }
 + (instancetype)extraProminentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle2); }
 - (id)copyWithZone:(NSZone *)z {
@@ -144,7 +151,8 @@ static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTe
 static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTextProperties *p) {
   l.font = p.font; l.textColor = p.color; l.numberOfLines = p.numberOfLines; l.textAlignment = p.alignment; l.lineBreakMode = p.lineBreakMode;
   l.adjustsFontSizeToFitWidth = p.adjustsFontSizeToFitWidth; l.minimumScaleFactor = p.minimumScaleFactor;
-  if (a) l.attributedText = a; else l.text = s;
+  if (a) l.attributedText = a;
+  else l.text = p.transform == UIListContentTextTransformUppercase ? s.uppercaseString : p.transform == UIListContentTextTransformLowercase ? s.lowercaseString : p.transform == UIListContentTextTransformCapitalized ? s.capitalizedString : s;
 }
 - (void)setConfiguration:(id<UIContentConfiguration>)c {
   if (![(id)c isKindOfClass:[UIListContentConfiguration class]]) return;

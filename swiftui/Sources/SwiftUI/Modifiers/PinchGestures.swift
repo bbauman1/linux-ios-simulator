@@ -18,7 +18,9 @@ public struct MagnifyGesture: Gesture {
     }
     public var minimumScaleDelta: CGFloat
     nonisolated public init(minimumScaleDelta: CGFloat = 0.01) { self.minimumScaleDelta = minimumScaleDelta }
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        guard hearsFingers else { return }
         func value(_ p: PinchPoint, _ frame: CGRect) -> Value {
             Value(time: p.time, magnification: p.scale, velocity: p.scaleSpeed, startAnchor: unit(p.center, frame), startLocation: p.center - frame.origin)
         }
@@ -33,7 +35,9 @@ public struct RotateGesture: Gesture {
     }
     public var minimumAngleDelta: Angle
     nonisolated public init(minimumAngleDelta: Angle = .degrees(1)) { self.minimumAngleDelta = minimumAngleDelta }
+    var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        guard hearsFingers else { return }
         func value(_ p: PinchPoint, _ frame: CGRect) -> Value {
             Value(time: p.time, rotation: p.turn, velocity: p.turnSpeed, startAnchor: unit(p.center, frame), startLocation: p.center - frame.origin)
         }

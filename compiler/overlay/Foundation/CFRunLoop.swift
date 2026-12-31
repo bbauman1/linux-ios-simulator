@@ -32,6 +32,8 @@ public final class CFRunLoop: _CFOwn, @unchecked Sendable {
   fileprivate var sources: [(mode: String, source: CFRunLoopSource)] = [], observers: [(mode: String, observer: CFRunLoopObserver)] = []
   /// A mode with nothing but sources would end at once. A timer that never fires keeps it going.
   fileprivate var keepers: [String: Timer] = [:]
+  /// Timers of the common modes, for a mode that joins them later.
+  fileprivate let commonTimers = NSHashTable<Timer>.weakObjects()
   fileprivate var common: Set<String> = ["kCFRunLoopDefaultMode", "UITrackingRunLoopMode"], names: Set<String> = []
   /// How many calls of CFRunLoopRunInMode are under way, which tell of entry and exit themselves.
   fileprivate var inside = 0, handled = 0
@@ -70,7 +72,8 @@ public final class CFRunLoop: _CFOwn, @unchecked Sendable {
     lock.lock()
     let asked = observers.filter { runs($0.mode, in: mode) && $0.observer.valid && $0.observer.activities & activity.rawValue != 0 }.map(\.observer)
     lock.unlock()
-    for one in asked.sorted(by: { $0.order < $1.order }) where one.valid { if !one.repeats { one.invalidate() }; one.call(one, activity, one.info.pointer) }
+    var told = Set<ObjectIdentifier>()   // an observer may be there for this mode and for the common ones
+    for one in asked.sorted(by: { $0.order < $1.order }) where one.valid && told.insert(ObjectIdentifier(one)).inserted { if !one.repeats { one.invalidate() }; one.call(one, activity, one.info.pointer) }
   }
   fileprivate func signalled(_ mode: String) -> [CFRunLoopSource] {
     lock.lock(); defer { lock.unlock() }
@@ -86,6 +89,8 @@ public final class CFRunLoop: _CFOwn, @unchecked Sendable {
 private let hook: @convention(c) (UnsafeRawPointer, UnsafeRawPointer, UInt) -> Bool = { _, mode, activity in
   guard let loop = CFRunLoop.known else { return false }
   if activity == 256 { return stopRequested(loop.loop) }
+  // A request to stop counts for the run that is under way, not for a later one.
+  if loop.inside == 0, activity == CFRunLoopActivity.entry.rawValue || activity == CFRunLoopActivity.exit.rawValue { _ = takeStopRequest(loop.loop) }
   guard !(loop.sources.isEmpty && loop.observers.isEmpty) else { return false }
   let mode = coreName(Unmanaged<NSString>.fromOpaque(mode).takeUnretainedValue() as String), what = CFRunLoopActivity(rawValue: activity)
   switch what {
@@ -118,6 +123,7 @@ public enum CFRunLoopRunResult: Int32, Sendable { case finished = 1, stopped, ti
 private let stopLock = NSLock()
 nonisolated(unsafe) private var stopRequests: Set<ObjectIdentifier> = []
 private func stopRequested(_ loop: RunLoop) -> Bool { stopLock.lock(); defer { stopLock.unlock() }; return stopRequests.contains(ObjectIdentifier(loop)) }
+private func requestStop(_ loop: RunLoop) { stopLock.lock(); stopRequests.insert(ObjectIdentifier(loop)); stopLock.unlock() }
 private func takeStopRequest(_ loop: RunLoop) -> Bool {
   stopLock.lock(); defer { stopLock.unlock() }
   return stopRequests.remove(ObjectIdentifier(loop)) != nil
@@ -143,7 +149,7 @@ public func CFRunLoopRun() {
   }
 }
 public func CFRunLoopStop(_ loop: CFRunLoop!) {
-  stopLock.lock(); stopRequests.insert(ObjectIdentifier(loop.loop)); stopLock.unlock()
+  requestStop(loop.loop)
   CFRunLoopWakeUp(loop)
 }
 public func CFRunLoopWakeUp(_ loop: CFRunLoop!) { loop.wake() }
@@ -153,8 +159,9 @@ public func CFRunLoopWakeUp(_ loop: CFRunLoop!) { loop.wake() }
 /// Code written for Linux passes the mode as text.
 @discardableResult public func CFRunLoopRunInMode(_ mode: CFString, _ seconds: CFTimeInterval, _ returnAfterSourceHandled: Bool) -> CFRunLoopRunResult {
   let own = CFRunLoop.current, loop = own.loop, end = Date(timeIntervalSinceNow: seconds), name = coreName(mode as String), mode = runLoopMode(name)
+  let outer = takeStopRequest(loop) && own.inside > 0
   own.tell(.entry, name); own.inside += 1
-  defer { own.inside -= 1; own.tell(.exit, name) }
+  defer { own.inside -= 1; if outer { requestStop(loop) }; own.tell(.exit, name) }
   while true {
     let before = own.handled, ran = loop.run(mode: mode, before: end)
     if takeStopRequest(loop) { return .stopped }
@@ -171,8 +178,8 @@ public func CFRunLoopIsWaiting(_ loop: CFRunLoop!) -> Bool { loop.thread !== Thr
 public func CFRunLoopCopyCurrentMode(_ loop: CFRunLoop!) -> CFRunLoopMode! { loop.loop.currentMode.map { CFRunLoopMode(coreName($0.rawValue) as NSString) } }
 public func CFRunLoopCopyAllModes(_ loop: CFRunLoop!) -> CFArray! { loop.lock.lock(); defer { loop.lock.unlock() }; return NSArray(array: loop.common.union(loop.names).sorted().map { $0 as NSString }) }
 public func CFRunLoopAddCommonMode(_ loop: CFRunLoop!, _ mode: CFRunLoopMode!) {
-  loop.lock.lock(); let new = loop.common.insert(coreName(mode)).inserted, keeper = loop.keepers["kCFRunLoopCommonModes"]; loop.lock.unlock()
-  if new, let keeper { loop.change { loop.loop.add(keeper, forMode: runLoopMode(coreName(mode))) } }
+  loop.lock.lock(); let new = loop.common.insert(coreName(mode)).inserted, timers = loop.commonTimers.allObjects.filter(\.isValid) + [loop.keepers["kCFRunLoopCommonModes"]].compactMap { $0 }; loop.lock.unlock()
+  if new, !timers.isEmpty { nonisolated(unsafe) let timers = timers, loop = loop!, name = coreName(mode); loop.change { for timer in timers { loop.loop.add(timer, forMode: runLoopMode(name)) } } }
 }
 extension RunLoop { public func getCFRunLoop() -> CFRunLoop { self === RunLoop.main ? .main : .current } }
 
@@ -204,12 +211,13 @@ public func CFRunLoopTimerGetTolerance(_ timer: CFRunLoopTimer!) -> CFTimeInterv
 public func CFRunLoopTimerSetTolerance(_ timer: CFRunLoopTimer!, _ tolerance: CFTimeInterval) { timer.tolerance = tolerance }
 public func CFRunLoopTimerGetTypeID() -> CFTypeID { 59 }
 public func CFRunLoopAddTimer(_ loop: CFRunLoop!, _ timer: CFRunLoopTimer!, _ mode: CFRunLoopMode!) {
-  let name = coreName(mode); loop.lock.lock(); loop.names.insert(name); loop.lock.unlock()
+  let name = coreName(mode); loop.lock.lock(); loop.names.insert(name); if name == "kCFRunLoopCommonModes" { loop.commonTimers.add(timer) }; loop.lock.unlock()
   nonisolated(unsafe) let timer = timer!, loop = loop!
   loop.change { for mode in loop.modes(name) { loop.loop.add(timer, forMode: mode) } }
 }
 public func CFRunLoopRemoveTimer(_ loop: CFRunLoop!, _ timer: CFRunLoopTimer!, _ mode: CFRunLoopMode!) {
   nonisolated(unsafe) let timer = timer!, loop = loop!; let name = coreName(mode)
+  if name == "kCFRunLoopCommonModes" { loop.lock.lock(); loop.commonTimers.remove(timer); loop.lock.unlock() }
   loop.change { for mode in loop.modes(name) { removeTimer(loop.loop, timer, mode.rawValue as NSString) } }
 }
 public func CFRunLoopContainsTimer(_ loop: CFRunLoop!, _ timer: CFRunLoopTimer!, _ mode: CFRunLoopMode!) -> Bool { loop.modes(coreName(mode)).contains { hasTimer(loop.loop, timer!, $0.rawValue as NSString) } }

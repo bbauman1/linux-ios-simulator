@@ -157,4 +157,25 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
+
+    @Test func compilesCxxAsTheProjectAsks() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("cxx-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        app.settings.set("CLANG_CXX_LANGUAGE_STANDARD", "gnu++20")
+        for name in ["/Plain.cpp", "/Mixed.mm"] {
+            try "int a;".write(toFile: output + name, atomically: true, encoding: .utf8)
+            app.sources.append(SourceFile(path: output + name))
+        }
+        var toolchain = Toolchain()
+        toolchain.objcInterop = true
+        let plan = try Planner(graph: graph, load: LoadOptions(context: load.context, locations: load.locations, toolchain: toolchain), options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        func command(_ name: String) throws -> [String] { try #require(plan.tasks.first { $0.command.contains(output + name) }).command }
+        let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
+        #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
+        #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+    }
 }

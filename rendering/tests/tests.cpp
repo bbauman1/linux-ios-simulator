@@ -2205,6 +2205,42 @@ static void wide_clips() {
     sr_release(page); sr_release(ring);
 }
 
+// Blurs leave out the clear parts of large, mostly empty pictures. With a hint of a color all over, nothing is clear, and it has to look the same.
+static void mostly_clear_blurs() {
+    constexpr int n = 900;
+    auto ring = [](SrContext *c, SrRect r) { SrPath *p = sr_path_create(); sr_path_add_ellipse(p, r); sr_context_draw_path(c, p, SR_DRAW_STROKE); sr_release(p); };
+    for (const double radius : {1., 2.5, 6., 20., 70.}) for (const bool shadow : {false, true}) {
+        auto draw = [&](bool hint) {
+            SrContext *c = sr_context_create_bitmap(n, n, 1);
+            sr_context_set_fill_color(c, {1, 1, 1, 1});
+            sr_context_fill_rect(c, {{0, 0}, {n, n}});
+            if (shadow) {
+                sr_context_set_shadow(c, {9, 30}, radius, {0, 0, 0, 1});
+                sr_context_begin_layer(c);
+            } else sr_context_begin_filter_layer(c, radius, nullptr);
+            if (hint) { sr_context_set_fill_color(c, {0, 0, 0, 1 / 255.}); sr_context_fill_rect(c, {{0, 0}, {n, n}}); }
+            sr_context_set_line_width(c, 5);
+            sr_context_set_stroke_color(c, red);
+            ring(c, {{40, 60}, {800, 780}});
+            sr_context_set_stroke_color(c, blue);
+            ring(c, {{430, 300}, {130, 200}});
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, {{700, 420}, {3, 40}});
+            sr_context_end_layer(c);
+            SrImage *i = sr_context_copy_image(c);
+            Pixels p = read(i);
+            sr_release(i); sr_release(c);
+            return p;
+        };
+        const Pixels clear = draw(false), full = draw(true);
+        int most = 0;
+        for (size_t i = 0; i < clear.v.size(); i++) most = std::max(most, std::abs(clear.v[i] - full.v[i]));
+        std::printf("mostly clear, blur %g, shadow %d: %d\n", radius, shadow, most);
+        CHECK(most <= 3);
+        CHECK(is(clear.at(300, 700), 255, 255, 255) || radius > 20);
+    }
+}
+
 // What a layer's drawing clears or replaces is its own, not what is behind it.
 static void erasing() {
     for (int how = 0; how < 3; how++) {
@@ -4917,6 +4953,7 @@ int main() {
     soft_effects();
     far_effects();
     strips();
+    mostly_clear_blurs();
     wide_clips();
     erasing();
     backdrop_places();
