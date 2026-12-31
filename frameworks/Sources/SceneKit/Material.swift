@@ -208,6 +208,9 @@ open class SCNMaterial: NSObject, NSCopying {
   public required init?(coder: NSCoder) { nil }
   var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
   var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any }
+  /// Many nodes can share a material, which is asked once in each frame.
+  func moves(at time: Double) -> Bool { if asked.time != time { asked = (time, moving) }; return asked.moves }
+  private var asked = (time: -1.0, moves: false)
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNMaterial()
     for (a, b) in zip(all, c.all) {
@@ -252,7 +255,9 @@ open class SCNLight: NSObject, NSCopying {
     if temperature == 6500 { return .one }
     let c = simd_max(glow(Double(temperature)) / glow(6500), .zero); return SIMD3<Float>(c / max(c.max(), 1e-6))
   }
-  open var castsShadow = false { didSet { Changes.note() } }
+  open var castsShadow = false { didSet { if castsShadow { Self.anyShadows = true }; Changes.note() } }
+  /// Whether any light ever cast shadows. Until then, nothing outside the picture matters.
+  nonisolated(unsafe) static var anyShadows = false
   open var shadowColor: Any = UIColor.black { didSet { Changes.note() } }
   open var shadowRadius: CGFloat = 3 { didSet { Changes.note() } }
   open var shadowMapSize = CGSize.zero, shadowSampleCount = 0, shadowMode = SCNShadowMode.forward, shadowBias: CGFloat = 1, automaticallyAdjustsShadowProjection = true, maximumShadowDistance: CGFloat = 100, forcesBackFaceCasters = false, sampleDistributedShadowMaps = false, shadowCascadeCount = 1, shadowCascadeSplittingFactor: CGFloat = 0.15

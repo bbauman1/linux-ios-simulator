@@ -13,6 +13,7 @@ struct NodeValues {
   var model: simd_float4x4, inverseModel: simd_float4x4, modelView: simd_float4x4, inverseModelView: simd_float4x4, normal: simd_float4x4, all: simd_float4x4, inverseAll: simd_float4x4
   var box: (SIMD3<Float>, SIMD3<Float>), worldBox: (SIMD3<Float>, SIMD3<Float>)
 }
+struct PlaceValues { var view: simd_float4x4, normal: simd_float4x4 }
 struct PropertyValues { var color = SIMD4<Float>(0, 0, 0, 1), x = SIMD4<Float>(1, 0, 0, 1), y = SIMD4<Float>(0, 1, 0, 0) }
 struct MaterialValues {
   var diffuse = PropertyValues(), ambient = PropertyValues(), specular = PropertyValues(), emission = PropertyValues(), transparent = PropertyValues(), reflective = PropertyValues()
@@ -121,6 +122,7 @@ enum Drawing {
 
 /// Textures that a view draws into, kept from one frame to the next.
 final class Canvas {
+  var count = 0   // of items in the last picture
   private var kept: [String: any MTLTexture] = [:]
   var light: Float = 0.18, adapted = 0.0   // how bright a picture the eye is used to, and since when
   private var room: UnsafeMutablePointer<Float>?, size = 0
