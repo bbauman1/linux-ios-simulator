@@ -310,6 +310,7 @@ UIColor *SIMListLine(void) {
       // On iOS 27.2 a title beside a sidebar has no margin at all, unlike the rows below it.
       if (SIMIsPad() && SIMSystemVersion() >= 26 && _style == UITableViewStylePlain && self.simEdges.left + self.simEdges.right > 0) h.simTextMargin = 0;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
+      if (foot && self.simGrouped) c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
       if (foot && h.simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = h.simTextMargin; c.directionalLayoutMargins = m; }
       // Measured on iOS 18.0, and on an iPad with iOS 27.2: the first title is 17.33 points lower, except under a large title.
