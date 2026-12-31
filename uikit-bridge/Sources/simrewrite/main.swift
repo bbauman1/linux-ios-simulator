@@ -1081,9 +1081,10 @@ final class Rewriter: SyntaxVisitor {
             if let labels { return t[swiftName(base, labels)] }
             return t[base + "()"] ?? t.filter { $0.key.hasPrefix(base + "(") }.min { $0.key < $1.key }?.value
         }
-        if let owner, let s = known(framework[owner]) { return s }
+        if let owner, let s = known(framework[owner] ?? protocols[owner]) { return s }
         if let s = module.sorted(by: { $0.key < $1.key }).lazy.compactMap({ find($0.value) }).first { return s }
         if let s = framework.sorted(by: { $0.key < $1.key }).lazy.compactMap({ known($0.value) }).first { return s }
+        if let s = protocols.sorted(by: { $0.key < $1.key }).lazy.compactMap({ known($0.value) }).first { return s }
         return objcName(base, labels ?? [])
     }
 }
@@ -1233,6 +1234,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
 /// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
 var internalImports = false
+/// The Objective-C names of the methods in UIKit's protocols
+nonisolated(unsafe) var protocols: [String: [String: String]] = [:]
 /// For the compiler that knows Objective-C: only casts between UIFont and CTFont
 var onlyCasts = false
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
@@ -1249,6 +1252,7 @@ while let a = arguments.next() {
     }
 }
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
+for name in framework.keys where name.hasPrefix("@") { protocols[String(name.dropFirst())] = framework.removeValue(forKey: name) }
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
 // MapKit is written in Swift, so these are not in that file.
 for (name, givesValue) in ["viewFor": true, "rendererFor": true, "clusterAnnotationForMemberAnnotations": true, "selectionAccessoryFor": true, "didAdd": false, "regionWillChangeAnimated": false, "regionDidChangeAnimated": false,
