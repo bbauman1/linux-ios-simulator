@@ -232,6 +232,8 @@ public enum ToolSteps {
             || text.contains("@concurrent") && text.contains(#/@escaping [^=\n]*= *[A-Z]\w*\.[a-z]/#)
             // A function on the main actor to observe: Swift 6.3 crashes
             || text.contains("Observations(") || text.contains(#/\bObservations *\{ *@MainActor/#)
+            // A condition on several values that Swift 6.3 takes too long to check
+            || text.contains("$1") && text.contains(#/\{[^{}\n]*\$1[^{}\n]*(?:&&|\|\|)/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4

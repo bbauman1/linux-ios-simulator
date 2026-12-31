@@ -22,7 +22,7 @@ enum Device {
   /// How the device moves. A minus says that it isn't known, as in CLLocation.
   struct Pace { var speed = -1.0, course = -1.0 }
   private static let key = "simulator.CLAuthorization", fixed = ProcessInfo.processInfo.environment["SIM_LOCATION"]
-  nonisolated(unsafe) private static var stored = (fixed == nil ? UserDefaults.standard.object(forKey: key) as? Int : nil).flatMap { CLAuthorizationStatus(rawValue: Int32($0)) } ?? .notDetermined
+  nonisolated(unsafe) private static var stored = (fixed != "deny" ? UserDefaults.standard.object(forKey: key) as? Int : nil).flatMap { CLAuthorizationStatus(rawValue: Int32($0)) } ?? .notDetermined
   nonisolated(unsafe) private static var managers: [Weak] = [], streams: [UUID: AsyncStream<CLLocationUpdate>.Continuation] = [:]
   private struct Weak { weak var manager: CLLocationManager? }
 
@@ -42,7 +42,7 @@ enum Device {
   static func ask(_ wanted: CLAuthorizationStatus) {
     let before = status
     guard before == .notDetermined || before == .authorizedWhenInUse && wanted == .authorizedAlways else { return }
-    if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: false) }
+    if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: fixed != "deny") }
     let always = ["NSLocationAlwaysAndWhenInUseUsageDescription", "NSLocationAlwaysUsageDescription"], used = "NSLocationWhenInUseUsageDescription"
     if before == .notDetermined {
       simulatorAsk(forAccessTo: "location", purposes: wanted == .authorizedAlways ? always + [used] : [used], title: "Allow “\(simulatorAppName)” to use your location?", allow: "Allow Once\nAllow While Using App") { answered($0 ? wanted : .denied, keep: true) }

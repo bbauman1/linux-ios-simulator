@@ -948,6 +948,17 @@ final class Rewriter: SyntaxVisitor {
         if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
         return .visitChildren
     }
+    /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure
+    /// together with the call around it. As a statement of its own the condition is quick. Only for calls of Swift's collections, whose closures answer with a Bool.
+    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        guard n.signature == nil, n.statements.count == 1, let sequence = n.statements.first?.item.as(SequenceExprSyntax.self), sequence.trimmedDescription.contains("$1") else { return .visitChildren }
+        let signs = sequence.elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
+        guard signs.filter({ $0 == "&&" || $0 == "||" }).count > 1, !sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) || $0.is(AssignmentExprSyntax.self) }) else { return .visitChildren }
+        let call = (n.parent?.as(LabeledExprSyntax.self)?.parent?.parent ?? n.parent)?.as(FunctionCallExprSyntax.self)
+        guard let name = call?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text, ["contains", "allSatisfy", "filter", "first", "firstIndex", "last", "lastIndex", "count", "removeAll", "drop", "prefix", "elementsEqual"].contains(name) else { return .visitChildren }
+        edits.append((range(sequence).lowerBound..<range(sequence).lowerBound, "let _simFits: Bool = ")); edits.append((range(sequence).upperBound..<range(sequence).upperBound, "; return _simFits"))
+        return .visitChildren
+    }
     override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
         if n.macroName.text == "Predicate", let parts = combined(n) {

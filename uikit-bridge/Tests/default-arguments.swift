@@ -13,9 +13,15 @@ func observed<T: Sendable>(_ read: @escaping @MainActor @Sendable () -> T) -> so
     if #available(iOS 26.0, *) { return Observations(read) } else { return AsyncStream { $0.finish() } }
 }
 @MainActor @Observable final class Counter { var count = 1 }
+// Swift 6.3 gives up on this condition, unless the rewriter makes it a statement of its own.
+func isGrey(_ pixels: [UInt8]) -> [Bool] {
+    stride(from: 0, to: pixels.count, by: 4).map { i in
+        [(43, 45, 47), (81, 81, 81)].contains { abs(Int(pixels[i]) - $0) < 4 && abs(Int(pixels[i + 1]) - $1) < 4 && abs(Int(pixels[i + 2]) - $2) < 4 }
+    }
+}
 @main struct Test {
     static func main() async throws {
-        let passed = try await Router().calculate(4, true) == [8]
+        let passed = try await Router().calculate(4, true) == [8] && isGrey([44, 46, 47, 0, 81, 90, 81, 0]) == [true, false]
         let counter = await Counter()
         Task { @MainActor in counter.count = 2 }
         var seen: [Int] = []
