@@ -1,21 +1,21 @@
 {
  "waiting": [
   {
-   "pr": 1000183,
-   "branch": "uikit-bridge/receive-touch",
-   "sha": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
-   "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
-   "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798690943.4551992,
-   "hurry": true
-  },
-  {
    "pr": 1000178,
    "branch": "uikit-bridge/grdb-combine",
    "sha": "97ec0a05c6f2861c2886600825ebadc94c35177f",
    "title": "GRDB's publishers, private classes in generic types, and queues that override addOperation",
    "body": "GRDB built, but without `ValueObservation.publisher` and its other publishers: it is on the list of packages that are built as for Linux, so it never saw Combine. Taking it off the list works for its newest version only.\n\n- New toolchain key `linuxPackageModulePaths` shows chosen modules to a single package of that list. GRDB gets Combine and nothing else.\n- Combine says that `DispatchWorkItemFlags` is Sendable, as Apple's Dispatch does. GRDB 7.6 needs that in Swift 6 mode.\n- The rewriter turned a private class inside a generic type into a fileprivate one, although the types next to it stayed private. GRDBQuery didn't build because of that.\n- A module may subclass `OperationQueue` and override `addOperation(_ block:)` again. simbuild notices that and leaves the replacement out of that module.\n- GRDB's and Kingfisher's demo apps are in `scripts/outside-apps.txt`, so releases build and open them, and each branch does in its check.\n\nTested: GRDB 6.29.3's Combine demo (with GRDBQuery) and 7.6.1's demo build unedited, open without a network and list the players from their databases. GRDB 7.12.1's and Kingfisher's demo apps build and open as well. New cases in `LinuxPackageTests` and `objc-calls` pass; the second one fails without the change. New: `QueueOverrideTests`.\n\nNot tested: GRDB with the compiler for apps with Objective-C, whose settings are unchanged.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798690255.021747,
+   "hurry": true
+  },
+  {
+   "pr": 1000183,
+   "branch": "uikit-bridge/receive-touch",
+   "sha": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
+   "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
+   "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798690943.4551992,
    "hurry": false
   },
   {
