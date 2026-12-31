@@ -93,7 +93,8 @@ SIM_FOCUS(@[])
   if (counts) [self simMarkLayoutDirty];
   if (moves && _simReads) [self simInsetsMayMove];
 }
-- (CGAffineTransform)transform { return _layer.affineTransform; }
+// One in space can't be told in these terms, and iOS then says that there is none.
+- (CGAffineTransform)transform { return CATransform3DIsAffine(_layer.transform) ? _layer.affineTransform : CGAffineTransformIdentity; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
 - (CGFloat)contentScaleFactor { return _layer.contentsScale; }
