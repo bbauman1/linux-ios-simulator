@@ -239,6 +239,7 @@ final class ScrollItem: UnaryItem {
             (inner.scrollTop, inner.scrollBottom) = (context.origin.y + rect.minY, context.origin.y + rect.maxY)
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
+            inner.areaBetweenBars = context.areaBetweenBars ?? context.safeArea
         }
         let hidden = env.hiddenEdgeEffects, isUnderTabs = env.usesGlass && env.topTabsHeight > 0 && !env.hasTabsInSidebar
         let isSoftUnderTitle = isUnderTitle && env.usesGlass && (isUnderTabs || env.softEdgeEffects.contains(.top)) && position.y > title!.stops.last!

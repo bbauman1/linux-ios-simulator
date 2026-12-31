@@ -570,6 +570,8 @@ static void Keep(CMClockRef *at, CMClockRef c) { if (c) CFRetain(c); if (*at) CF
 @implementation AVAudioSessionRouteDescription
 - (instancetype)initWithOutput:(AVAudioSessionPortDescription *)o { if (self = [super init]) _outputs = @[o], _inputs = @[]; return self; }
 @end
+// SIM_MICROPHONE names what the microphone hears, or says "allow" for silence, as for Swift apps. Without it apps may not listen.
+static BOOL hears(void) { const char *m = getenv("SIM_MICROPHONE"); return m && *m && strcmp(m, "deny"); }
 @implementation AVAudioSession { BOOL _toSpeaker; }
 - (BOOL)setAllowHapticsAndSystemSoundsDuringRecording:(BOOL)a error:(NSError **)e { _allowHapticsAndSystemSoundsDuringRecording = a; return YES; }
 + (AVAudioSession *)sharedInstance {
@@ -584,8 +586,8 @@ static void Keep(CMClockRef *at, CMClockRef c) { if (c) CFRetain(c); if (*at) CF
 - (BOOL)setMode:(AVAudioSessionMode)m error:(NSError **)e { return _mode = [m copy], YES; }
 - (BOOL)setActive:(BOOL)a error:(NSError **)e { return YES; }
 - (BOOL)setActive:(BOOL)a withOptions:(AVAudioSessionSetActiveOptions)o error:(NSError **)e { return YES; }
-- (AVAudioSessionRecordPermission)recordPermission { return AVAudioSessionRecordPermissionDenied; }
-- (void)requestRecordPermission:(void (^)(BOOL))r { later(^{ r(NO); }); }
+- (AVAudioSessionRecordPermission)recordPermission { return hears() ? AVAudioSessionRecordPermissionGranted : AVAudioSessionRecordPermissionDenied; }
+- (void)requestRecordPermission:(void (^)(BOOL))r { later(^{ r(hears()); }); }
 - (AVAudioSessionRouteDescription *)currentRoute {
   BOOL ear = !_toSpeaker && [_category isEqual:AVAudioSessionCategoryPlayAndRecord] && !(_categoryOptions & AVAudioSessionCategoryOptionDefaultToSpeaker);
   return [[AVAudioSessionRouteDescription alloc] initWithOutput:[[AVAudioSessionPortDescription alloc] initWithType:ear ? AVAudioSessionPortBuiltInReceiver : AVAudioSessionPortBuiltInSpeaker name:ear ? @"Receiver" : @"Speaker"]];
@@ -669,8 +671,8 @@ static BOOL stageOn;
 + (NSArray *)devicesWithMediaType:(AVMediaType)t { return @[]; }
 + (AVCaptureDevice *)defaultDeviceWithMediaType:(AVMediaType)t { return nil; }
 + (AVCaptureDevice *)defaultDeviceWithDeviceType:(AVCaptureDeviceType)d mediaType:(AVMediaType)t position:(AVCaptureDevicePosition)p { return nil; }
-+ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)t { return AVAuthorizationStatusDenied; }
-+ (void)requestAccessForMediaType:(AVMediaType)t completionHandler:(void (^)(BOOL))h { later(^{ h(NO); }); }
++ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)t { return [t isEqual:AVMediaTypeAudio] && hears() ? AVAuthorizationStatusAuthorized : AVAuthorizationStatusDenied; }
++ (void)requestAccessForMediaType:(AVMediaType)t completionHandler:(void (^)(BOOL))h { later(^{ h([self authorizationStatusForMediaType:t] == AVAuthorizationStatusAuthorized); }); }
 - (NSArray *)constituentDevices { return @[]; }
 - (NSArray *)virtualDeviceSwitchOverVideoZoomFactors { return @[]; }
 - (NSArray *)formats { return @[]; }
