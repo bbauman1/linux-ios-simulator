@@ -533,6 +533,54 @@ import Testing
         #expect(values(0.25) == [1, 0.25])
         #expect(values(1.1) == [1])
     }
+    /// As the package Pow writes its rings: they come in without withAnimation, and the modifier around them animates them.
+    @Test func ringsFromAnAnimatedModifier() {
+        struct Ring: ViewModifier, Animatable {
+            var animatableData: CGFloat
+            var done: () -> Void = {}
+            func body(content: Content) -> some View {
+                content.background { Capsule().inset(by: -animatableData * 100).fill(.pink).opacity(0.33 - asin(.pi * Double(animatableData) / 2)) }
+                    .animation(nil, value: animatableData)
+                    .onChange(of: animatableData == 1) { if $0 { done() } }
+            }
+        }
+        struct Rings: ViewModifier {
+            let model: Model
+            func body(content: Content) -> some View {
+                content.background {
+                    GeometryReader { _ in
+                        ZStack {
+                            ForEach(model.isOn ? [1] : [], id: \.self) { _ in
+                                Capsule().fill(.clear).transition(.asymmetric(insertion: .modifier(active: Ring(animatableData: 0), identity: Ring(animatableData: 1) { model.other = 9 }), removal: .identity))
+                            }
+                        }.compositingGroup()
+                    }
+                }
+            }
+        }
+        struct Erased: ViewModifier { let inside: (Content) -> AnyView; func body(content: Content) -> AnyView { inside(content) } }
+        struct Example: View {
+            let model: Model
+            var body: some View { let rings = Rings(model: model); Color.blue.frame(width: 40, height: 20).modifier(Erased { AnyView($0.modifier(rings)) }.animation(.linear(duration: 4))) }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        func pink(_ time: Double) -> [(Double, Double)] {
+            func all(_ node: RenderNode, _ opacity: Double) -> [(Double, Double)] {
+                let own = opacity * node.opacity
+                var wide: [(Double, Double)] = []
+                if case .shape(let path, _, _) = node.content, path.boundingRect.width > 41, path.boundingRect.width < 199 { wide = [(path.boundingRect.width, own)] }
+                return wide + node.children.flatMap { all($0, own) }
+            }
+            return all(player.animator.frame(at: time), 1)
+        }
+        model.isOn = true
+        player.commit(at: 0)
+        let early = pink(0.4)
+        #expect(early.contains { abs($0.0 - 60) < 1 && abs($0.1 - 0.17) < 0.02 }, "\(early)")
+        _ = player.animator.frame(at: 4.1)
+        player.commit(at: 4.1)
+        #expect(model.other == 9, "it says when it is in place")
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()

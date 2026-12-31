@@ -323,6 +323,10 @@ import Foundation
         for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
             records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
             records[id]!.presence.motions.removeAll { $0.isOver(time) }
+            // A transition's body that runs on the way also hears that the view has arrived, through its onChange.
+            if !record.presence.motions.isEmpty, records[id]!.presence.motions.isEmpty, record.presence.target == 0 {
+                for case .blend(let blend) in record.presence.parts { _ = blend.onTheWay?.node(at: 0) }
+            }
             if records[id]!.presence.motions.isEmpty { records[id]!.snapshot = nil }
         }
         for (id, list) in ghosts {
@@ -520,7 +524,7 @@ extension Animator {
         let (a, aShape) = NodeNumbers.read(identity), (b, bShape) = NodeNumbers.read(active)
         if shape == aShape, shape == bShape, numbers.count == a.count, a.count == b.count {
             var changed = false
-            for i in numbers.indices where a[i] != b[i] { numbers[i] += (b[i] - a[i]) * part; changed = true }
+            for i in numbers.indices where a[i] != b[i] { let way = (b[i] - a[i]) * part; numbers[i] = (numbers[i] + way).isNaN ? b[i] : numbers[i] + way; changed = true }
             if changed { NodeNumbers.write(numbers, to: &node); node.opacity = min(max(node.opacity, 0), 1) }
         }
         guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }
