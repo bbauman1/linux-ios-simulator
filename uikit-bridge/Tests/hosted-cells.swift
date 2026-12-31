@@ -50,6 +50,22 @@ final class Rows: UITableViewController {
         for _ in 0..<10 { advance(0.05) }
         expect(wide > 30 && wide < 120, "three or four lines at 300 points: \(wide)")
         expect(below.frame.minY > wide * 1.7, "about twice as many at 150: \(below.frame.minY)")
+
+        // What glass keeps for the next frame goes with it. Each of these is some megabytes.
+        func megabytes() -> Int { Int(try! String(contentsOfFile: "/proc/self/statm", encoding: .utf8).split(separator: " ")[1])! * 4096 / 1_048_576 }
+        let changing = UIHostingController(rootView: AnyView(EmptyView()))
+        window!.rootViewController = changing
+        let screen = UIGraphicsImageRenderer(bounds: window!.bounds)
+        func show(_ from: Int, _ to: Int) {
+            for i in from..<to {
+                changing.rootView = AnyView(ZStack { Color.orange; Text("Page \(i)").frame(width: 300, height: 300).glassEffect(.regular, in: .rect(cornerRadius: 40)) }.id(i))
+                for _ in 0..<2 { autoreleasepool { advance(0.05); _ = screen.image { _ in window!.drawHierarchy(in: window!.bounds, afterScreenUpdates: true) } } }
+            }
+        }
+        show(0, 20)
+        let first = megabytes()
+        show(20, 80)
+        expect(megabytes() < first + 60, "glass that has gone leaves memory: \(first) MB, then \(megabytes())")
         print(failures == 0 ? "hosted-cells: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }
