@@ -129,8 +129,9 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 ## Known gaps
 
 - `menuOrder` only works in the iOS 27 look, where menus open upwards from low buttons.
-- These compile and change nothing: pointer and hover effects and `fontWidth` (`Modifiers/Hints.swift`). So do
-  accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
+- These compile and change nothing: pointer and hover effects, `fontWidth` and `writingDirection` (`Modifiers/Hints.swift`). So do
+  accessibility focus, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`).
+- Names in `Modifiers/LaterNames.swift` that have no effect say so in their comment. `Host/NotYet.swift` tells an app's log once when it asks for a look that it doesn't get.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
 - Lines under and through text know solid, dotted and dashed. The two mixed patterns are drawn as dashes.
 - `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
@@ -175,10 +176,12 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
 - `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. The menu for bold and italic is missing.
-- The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
+- The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming. `DocumentGroup` for SwiftData models only compiles so far: nobody has run an app with it.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
 - A context menu can show a preview of its own. `sectionIndexLabel` puts letters at the side of a list that jump to its sections by tap or drag; their size is that of UIKit on iOS 18, not measured in SwiftUI yet. A lazy container outside of a list has none.
+- HDR colors are kept with their headroom and drawn as the brightest color that a normal screen has.
+- `chartXSelection(range:)` takes two fingers, as on iOS. The place of the arrow in a `Table` with rows that open is a guess.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here
