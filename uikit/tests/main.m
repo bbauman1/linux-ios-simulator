@@ -4040,6 +4040,20 @@ static void TestTextProbe(NSString *root) {
 - (BOOL)textView:(UITextView *)t shouldInteractWithURL:(NSURL *)u inRange:(NSRange)r interaction:(UITextItemInteraction)i { [_log addObject:[NSString stringWithFormat:@"link %@ %d %d", u, (int)r.location, (int)r.length]]; return YES; }
 - (void)textStorage:(NSTextStorage *)s didProcessEditing:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d { [_log addObject:[NSString stringWithFormat:@"edited %d,%d %+d", (int)r.location, (int)r.length, (int)d]]; }
 @end
+@interface OldLinks : NSObject <UITextViewDelegate> { @public int asked; } @end
+@implementation OldLinks
+- (BOOL)textView:(UITextView *)t shouldInteractWithURL:(NSURL *)u inRange:(NSRange)r { asked++; return NO; }
+@end
+static void TestOldLinks(void) {
+  OldLinks *d = [OldLinks new];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 60)];
+  t.editable = NO; t.delegate = d;
+  t.attributedText = [[NSAttributedString alloc] initWithString:@"A link here" attributes:@{NSLinkAttributeName : [NSURL URLWithString:@"https://example.com"], NSFontAttributeName : [UIFont systemFontOfSize:20]}];
+  [FreshRoot() addSubview:t]; SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(50, 120)); SIMHostAdvance(0.5);
+  CHECK(d->asked == 1, "%d", d->asked);
+  [t removeFromSuperview];
+}
 static void TestTextView(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
   UIViewController *c = [UIViewController new];
@@ -10407,7 +10421,7 @@ int main(int argc, char **argv) {
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
-      TestKeyboardOfKeyWindow();
+      TestKeyboardOfKeyWindow(); TestOldLinks();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);

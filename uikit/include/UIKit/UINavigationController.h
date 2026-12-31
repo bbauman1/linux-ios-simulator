@@ -27,6 +27,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @end
 @class UIBarButtonItemGroup;
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 /// The second image is for a phone on its side.
@@ -71,6 +73,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 - (nullable UIImage *)backButtonBackgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
 - (void)setTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setTitlePositionAdjustment(_:for:));
 - (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(titlePositionAdjustment(for:));
+- (void)setBackButtonBackgroundVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackButtonBackgroundVerticalPositionAdjustment(_:for:));
+- (CGFloat)backButtonBackgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backButtonBackgroundVerticalPositionAdjustment(for:));
 - (void)setBackButtonTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackButtonTitlePositionAdjustment(_:for:));
 - (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backButtonTitlePositionAdjustment(for:));
 - (void)setBackgroundVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackgroundVerticalPositionAdjustment(_:for:));

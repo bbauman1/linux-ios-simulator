@@ -192,6 +192,21 @@ let rich = try web.data(from: NSRange(location: 0, length: web.length), document
 check(web.string == "Hi there" && String(decoding: rich.prefix(5), as: UTF8.self) == "{\\rtf", "HTML and RTF text")
 check(CGBitmapInfo(alpha: .premultipliedFirst, byteOrder: .order32Little).rawValue == 8194, "byte order")
 check(CGColorSpace(name: CGColorSpace.sRGB)?.numberOfComponents == 3 && CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)?.numberOfComponents == 1, "color space names")
+// Overrides only the two designated ones, and so inherits all others
+class OwnBarItem: UIBarButtonItem {
+    var set = 0
+    override init() { super.init(); set += 1 }
+    required init?(coder: NSCoder) { super.init(coder: coder); set += 1 }
+}
+final class OldLinks: NSObject, UITextViewDelegate {
+    func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange) -> Bool { false }
+    func textView(_ textView: UITextView, shouldInteractWith textAttachment: NSTextAttachment, in characterRange: NSRange) -> Bool { false }
+}
+let iconItem = OwnBarItem(image: nil, style: .plain, target: nil, action: nil), namedItem = OwnBarItem(title: "T", style: .done, target: nil, action: nil), doneItem = OwnBarItem(barButtonSystemItem: .add, target: nil, action: nil)
+check(iconItem.set == 1 && namedItem.set == 1 && namedItem.title == "T" && namedItem.style == .done && doneItem.set == 1 && doneItem.image != nil, "initializers that a bar item inherits: \(iconItem.set) \(namedItem.set) \(doneItem.set)")
+namedItem.setBackButtonBackgroundVerticalPositionAdjustment(3, for: .default)
+check(namedItem.backButtonBackgroundVerticalPositionAdjustment(for: .default) == 3 && UIApplication.statusBarOrientationUserInfoKey != UIApplication.statusBarFrameUserInfoKey, "old names")
+check(OldLinks().responds(to: Selector(("textView:shouldInteractWithURL:inRange:"))) && OldLinks().responds(to: Selector(("textView:shouldInteractWithTextAttachment:inRange:"))), "links and pictures as before iOS 10")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
 // On iOS an action may take nothing, the sender, or the sender and the event.

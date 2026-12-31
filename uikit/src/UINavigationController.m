@@ -94,6 +94,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
 @implementation UIBarButtonItem { BOOL _simAlone; }
+- (instancetype)init { return [super init]; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
   return self;
@@ -102,7 +103,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   if ((self = [self initWithTitle:nil style:s target:g action:a])) self.image = i;
   return self;
 }
-- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
+- (void)simBecomeSystemItem:(UIBarButtonSystemItem)n {
   static NSDictionary<NSNumber *, NSArray *> *all; static dispatch_once_t once;  // label, symbol
   dispatch_once(&once, ^{
     all = @{@(UIBarButtonSystemItemAdd) : @[ @"Add", @"plus" ], @(UIBarButtonSystemItemCompose) : @[ @"Compose", @"square.and.pencil" ],
@@ -118,13 +119,16 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
             @(UIBarButtonSystemItemEdit) : @[ @"Edit" ], @(UIBarButtonSystemItemSave) : @[ @"Save" ]};
   });
   NSArray<NSString *> *d = all[@(n)];
-  if ((self = [self initWithTitle:d.count == 1 ? d[0] : nil style:n == UIBarButtonSystemItemDone || n == UIBarButtonSystemItemSave ? UIBarButtonItemStyleDone : UIBarButtonItemStylePlain target:g action:a])) {
-    if (d.count == 2) { self.image = [UIImage systemImageNamed:d[1]]; self.accessibilityLabel = d[0]; }
-    // iOS 26 shows these two as symbols.
-    if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
-    if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
-    _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
-  }
+  if (d.count == 1) self.title = d[0];
+  if (n == UIBarButtonSystemItemDone || n == UIBarButtonSystemItemSave) _style = UIBarButtonItemStyleDone;
+  if (d.count == 2) { self.image = [UIImage systemImageNamed:d[1]]; self.accessibilityLabel = d[0]; }
+  // iOS 26 shows these two as symbols.
+  if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
+  if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+  _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
+}
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
+  if ((self = [self initWithTitle:nil style:UIBarButtonItemStylePlain target:g action:a])) [self simBecomeSystemItem:n];
   return self;
 }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n primaryAction:(UIAction *)a {
@@ -137,8 +141,10 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   NSNumber *n = SIMNibCreationValue(coder, @"systemItem");
-  self = n ? [self initWithBarButtonSystemItem:n.integerValue target:nil action:NULL] : [self init];
-  if (self) SIMNibDecode(coder, self);
+  // Not [self init]: a subclass in Swift has its own, and this is a way in beside it.
+  if (!(self = [super init])) return nil;
+  if (n) [self simBecomeSystemItem:n.integerValue];
+  SIMNibDecode(coder, self);
   return self;
 }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
@@ -182,6 +188,8 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 - (UIImage *)backButtonBackgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return [self simKept:LOOK("button")]; }
 - (void)setTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("title")]; }
 - (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("title")] UIOffsetValue]; }
+- (void)setBackButtonBackgroundVerticalPositionAdjustment:(CGFloat)y forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:@(y) as:LOOK("backlift")]; }
+- (CGFloat)backButtonBackgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("backlift")] doubleValue]; }
 - (void)setBackButtonTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("backtitle")]; }
 - (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("backtitle")] UIOffsetValue]; }
 - (void)setBackgroundVerticalPositionAdjustment:(CGFloat)a forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:@(a) as:LOOK("rise")]; }
