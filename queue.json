@@ -65,6 +65,14 @@
    "title": "Animations inside modifiers, blend modes with opacity, and C++ in Swift frameworks",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound by building two open source projects unmodified: Pow, a library of SwiftUI effects, and Satin, a 3D engine on Metal.\n\nSwiftUI:\n- An animation set inside a view modifier reaches the animatable data of the views it changes. Such values used to jump to their end.\n- A view with a blend mode and an opacity or shadow mixes with the page behind it. It used to mix with an empty layer, so the blend mode had no effect.\n\nBuilding:\n- A framework of Swift and C++ builds with the normal compiler when its `.mm` files hold no Objective-C.\n- `<CoreText/CoreText.h>`, `<CoreGraphics/CoreGraphics.h>` and `<CoreFoundation/CoreFoundation.h>` can be included from C++.\n\nFrameworks:\n- simd: every `simd_make_\u2026` function, `simd_equal` and `simd_matrix`, written by a script for all vector types.\n- ARKit: the camera's matrices for an orientation and a view size, and points projected on the screen. There is still no AR camera.\n- MetalKit: async loading of several textures at once. Also `Thread.main` and an empty `NSRegularExpression`.\n\nNot solved here: Satin's example builds, but its pages stay black. The size of its Metal layer is the reason, and Apple's rule for it is being measured first.\n\nTests: all 555 SwiftUI tests, 63 simd checks, the compiler choice, and a new check for blend modes pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798688191.0075285
+  },
+  {
+   "pr": 1000165,
+   "branch": "rendering/engine",
+   "sha": "9c3b37480fe22eed1660471d75894cc074318c4d",
+   "title": "Read and write more kinds of image files, and faster distortion effects",
+   "body": "**Image files**\n- Read: animated PNG, TIFF (all common kinds: grey, colours, tables, CMYK, 1 to 32 bits; plain, LZW, PackBits and Deflate; strips, tiles and pages), BMP with runs, and icons with all their sizes. They work in ImageIO for Swift and Objective-C, and in `UIImage`.\n- Write: animated PNG, TIFF, HEIC and AVIF, and `UIImage.heicData()`.\n- Pillow, ImageMagick and FFmpeg read 60 test files next to ours: at most one level apart. 6,000 damaged files don't crash it.\n- `setup.sh` and `install.sh` add libheif's two encoder plugins (about 60 KB each; the libraries behind them come with FFmpeg already). Without them only writing HEIC and AVIF fails, with a line that says what to install.\n\n**Text**\n- Raised and lowered text makes its line taller on its side and keeps the room on the other, as measured in SwiftUI on iOS 18.0 and 27.2.\n\n**Shaders**\n- Metal functions with an index inside an index (`a[b[0]]`) run on eight pixels at once.\n- Distortion effects: a full page takes about 6 ms on four cores, was 17.\n- Effects that twist a page (swirls) read the page ahead: about 19 ms for two pages at once, was 24.\n\n**Metal**\n- With four samples a pixel, edges on targets with 16 or 32 bits a channel could count a wrong sample since #613. `metal_shader_tests` found it.\n\nTests: renderer, ImageIO in both languages, an index inside an index in a Metal shader.",
+   "since": 1798688613.0174263
   }
  ],
  "refused": {
@@ -81,8 +89,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688612.4104817,
-  "beat": 1798688612.4104817
+  "since": 1798688615.826379,
+  "beat": 1798688615.8263793
  },
  "limit": 8,
  "runs": [
@@ -364,7 +372,7 @@
   1000156,
   1000157
  ],
- "last": 1000164,
+ "last": 1000165,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
