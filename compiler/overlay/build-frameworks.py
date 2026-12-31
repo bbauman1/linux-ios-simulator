@@ -86,6 +86,7 @@ def gameplay():
                     '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
     return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
+def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
@@ -158,7 +159,7 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))

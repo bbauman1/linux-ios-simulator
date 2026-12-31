@@ -148,6 +148,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 /// The view inside this one whose text the baselines follow. This view itself unless a subclass says otherwise.
 @property(nonatomic, readonly, strong) UIView *viewForFirstBaselineLayout NS_SWIFT_NAME(forFirstBaselineLayout);
 @property(nonatomic, readonly, strong) UIView *viewForLastBaselineLayout NS_SWIFT_NAME(forLastBaselineLayout);
+/// The older name for both. What a subclass answers here counts for both of them.
+- (UIView *)viewForBaselineLayout NS_SWIFT_NAME(forBaselineLayout());
 - (void)drawRect:(CGRect)rect;
 - (void)setNeedsDisplay;
 - (void)setNeedsDisplayInRect:(CGRect)rect;

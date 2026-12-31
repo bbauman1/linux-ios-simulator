@@ -14,6 +14,8 @@ extension ForEach {
     @_spi(Builders) public func _id(of element: Data.Element) -> ID { id(element) }
 }
 extension ForEach: View where Content: View { public typealias Body = Never }
+// The same initializers for charts, maps, tables and rotors are @_disfavoredOverload. Otherwise the compiler checks the body of
+// every ForEach once more with each of their builders, and gives up on bodies with some arithmetic in them.
 extension ForEach where Content: View {
     public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder content: @escaping (Data.Element) -> Content) {
         self.init(data: data, content: content, id: { $0[keyPath: id] })

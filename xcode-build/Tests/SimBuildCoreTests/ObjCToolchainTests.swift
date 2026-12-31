@@ -55,5 +55,13 @@ import Testing
         try "#import <Foundation/Foundation.h>\nint d(void) { return 1; }".write(toFile: folder + "/d.m", atomically: true, encoding: .utf8)
         target.sources.append(SourceFile(path: folder + "/d.m"))
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/d.m")
+        // C++ with blocks, and a function that catches exceptions, as in AudioKitEX
+        target.sources.removeLast()
+        try "#import <AudioToolbox/AudioToolbox.h>\nstruct Gain { float g; };\nAURenderObserver watch() { return ^(auto a, auto b, auto c, auto d) {}; }".write(toFile: folder + "/e.mm", atomically: true, encoding: .utf8)
+        try "void attempt(void (^a)(void), void (^b)(NSException *)) { @try { a(); } @catch (NSException *e) { b(e); } }".write(toFile: folder + "/f.m", atomically: true, encoding: .utf8)
+        target.sources += ["e.mm", "f.m"].map { SourceFile(path: folder + "/" + $0) }
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        try "void say(NSException *e) { log([e reason]); }".write(toFile: folder + "/f.m", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/f.m")
     }
 }
