@@ -43,30 +43,6 @@
    "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
   },
   {
-   "pr": 1000103,
-   "branch": "xcode-build/field-lab",
-   "sha": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
-   "title": "Unit tests that use only Swift Testing build, and failed builds show the line of code",
-   "body": "Fixes for what the first new test apps reported.\n\n- **Unit tests that use only Swift Testing build.** This is what Xcode's template for a new project makes. The program that runs the tests needs our additions to XCTest, but got them only if a test file imported XCTest, or on a second run, when its own file was already there. The error was \"cannot find 'XCTestHost' in scope\".\n- **A failed build shows the line of code** with each error. Unknown members of the app's own types, and unknown names in lower case, are no longer listed as \"Names that tapsim does not know\", but with the errors of the app's own code.\n- **No warning \"folder is missing\" for a test target without files.** Git keeps no empty folders, so this is common, and the app's log repeated it at each start.\n\nTests were added for the first two.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798678913.801483,
-   "hurry": false,
-   "ok": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 584
-  },
-  {
-   "pr": 1000098,
-   "branch": "viewer/keep-data",
-   "sha": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
-   "title": "Updating keeps what apps saved",
-   "body": "Installing a new version over an old one deleted the whole old folder, and with it the data of every app, which lies in `.sim/apps/<app>/Data`.\n\nThe installer now stops the apps that the old install runs, in sessions of any name, and gives the new install their data as hard links before the old folder goes. An install that fails or stops halfway leaves the old one as it was; before, one that failed in its last step left none.\n\nThe rescue is in `install.sh` itself, so it also works for updates from the releases before this one. Tried on a clean Ubuntu over 2026.12.30-bdeea00 with an app running: its file, its settings and what it saves when it is stopped are there after the update. A damaged download and a failure in the last step change nothing.\n\n`scripts/try-update.sh` checks this before each release.",
-   "since": 1798678513.8229213,
-   "hurry": false,
-   "ok": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 585
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -76,18 +52,6 @@
    "ok": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
    "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1",
    "hurry": false
-  },
-  {
-   "pr": 1000100,
-   "branch": "sound/players-on-main",
-   "sha": "884b2b003c475975e540962cb2b3309a5df022ea",
-   "title": "Sound players are made at once and leave no files behind",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA game that makes a pool of sound players at launch froze for about 2 seconds, and left a temporary file behind for each player made from data.\n\n**Speed:** each `AVAudioPlayer` started ffprobe and waited for it. The length, channels and rate of WAV, AIFF, CAF, MP3 and AAC in M4A now come straight from the file's header. Anything unusual (Apple Lossless, fragmented files, HE-AAC) still goes to ffprobe, once per file.\n\n| In an app, debug build, four cores | Before | Now |\n| --- | --- | --- |\n| 10 players from one WAV file | about 1000 ms (reported) | 1.1 to 1.5 ms |\n| 10 players from data | about 1100 ms (reported) | 0.4 to 0.6 ms |\n| 21 players from data | about 2 s (reported) | 0.2 to 0.3 ms |\n\n**Files:** `AVAudioPlayer(data:)` keeps the sound in a nameless file in memory, which players of the same sound share. It is gone when the app ends, also after a crash or a kill.\n\n**Checks:** SoundTests passes 91 of 91, with new ones for pools, data that isn't sound, files left behind, and lengths of 11 kinds of files. An app that was started, restarted and stopped three times left no files (62 per two launches before).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798678652.7086046,
-   "hurry": false,
-   "ok": "884b2b003c475975e540962cb2b3309a5df022ea",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 583
   },
   {
    "pr": 1000102,
@@ -101,18 +65,6 @@
    "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
-   "pr": 1000105,
-   "branch": "apps/package-gaps",
-   "sha": "c73e6380495884d7237ee4e8098a3bcea0aaf232",
-   "title": "Optional pointers in C functions, optional delegate methods of every framework, and Swift Crypto on CryptoKit",
-   "body": "Found by building open source apps with the packages that many apps share: Lottie, Supabase, Swift Crypto, Swift Sharing and OAuthSwift. All of them compile now.\n\n- **C functions with optional pointers.** `fclose`, `fread`, `fseek`, `strlen`, `memset` and 30 others take what may be nil, as they do with Apple's headers. Linux's headers refuse it. (Lottie)\n- **Swift Crypto** hands its work to CryptoKit, as on iOS. A file for Linux asked for a library that isn't built then.\n- **Optional delegate methods.** `delegate?.done?(self)` works for the delegates of all our frameworks, about 700 methods; before, it did for UIKit and MapKit. (OAuthSwift)\n- **Items of AnyObject:** `table[\"error\"]?[\"code\"]`, where the table is a `[String: AnyObject]`. (OAuthSwift)\n- `SSLCipherSuite` comes with Foundation, and a source that watches a file can go to other threads. (Supabase, Swift Sharing)\n\nTests: `FileEventsTests`, `any-items.swift`, `SettingsTests`.\n- `perror` in converted libraries prints the right error.",
-   "since": 1798678987.071845,
-   "hurry": false,
-   "ok": "c73e6380495884d7237ee4e8098a3bcea0aaf232",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 586
-  },
-  {
    "pr": 1000106,
    "branch": "scenekit/values",
    "sha": "fe238ff70a77d5416cfc1249b380c565035ce868",
@@ -122,18 +74,6 @@
    "hurry": false,
    "ok": "fe238ff70a77d5416cfc1249b380c565035ce868",
    "on": "199302b671a5aadb88826efbfda9d2dc72146513"
-  },
-  {
-   "pr": 1000108,
-   "branch": "mixed-apps/library-fixes",
-   "sha": "062910c4d5e58697a5a9d6bedb6de372814447fc",
-   "title": "Methods made of blocks, nil in predicates, and observed objects that go away",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nThree repairs in the Objective-C libraries, for the next compiler release. Wikipedia's feed needs them.\n\n- libobjc2: `imp_implementationWithBlock` adds a page when all pages are full. After a few hundred methods it used to return a wrong address.\n- GNUstep Base: `predicateWithFormat:` accepts nil as an argument.\n- GNUstep Base: an object may go away while it is observed, as on iOS since version 11. It used to raise an exception.\n\nTests: `compiler/tests/mixed/Legacy.m` and `compiler/tests/interop_memory.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798679105.823688,
-   "hurry": false,
-   "ok": "062910c4d5e58697a5a9d6bedb6de372814447fc",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513",
-   "pull": 587
   },
   {
    "pr": 1000111,
@@ -434,11 +374,6 @@
  ],
  "failed": [],
  "landed": [
-  459,
-  483,
-  446,
-  459,
-  483,
   446,
   453,
   483,
@@ -633,7 +568,12 @@
   1000081,
   1000091,
   1000085,
-  1000101
+  1000101,
+  1000100,
+  1000103,
+  1000098,
+  1000105,
+  1000108
  ],
  "last": 1000125,
  "pulls": {
