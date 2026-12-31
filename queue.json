@@ -47,7 +47,9 @@
    "title": "tapsim notifications: list an app's reminders, show one early, tap it",
    "body": "`tapsim notifications` lists an app's own notifications: which wait, for when, and which were shown. `deliver=<id>` shows a waiting one now, so nobody has to wait for tomorrow's reminder. `open=<id>` taps one that was shown, and `button=<title>` with it chooses one of its actions, with `text=` for one that asks for text.\n\nUserNotifications answers through the new function `tapsim_notifications`, which simlink looks up as it does for pushes. Tests: ServicesTests (44 of 44), the viewer's actions tests with the fake app.",
    "since": 1798683024.845554,
-   "hurry": false
+   "hurry": false,
+   "ok": "837f6c458a5bea0db09d3beabd7be74607ad4bc8",
+   "on": "13d8387f06b98ee165ebe8b69793f8229798280a"
   },
   {
    "pr": 1000139,
@@ -138,8 +140,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685159.210184,
-  "beat": 1798685159.210184
+  "since": 1798685165.528214,
+  "beat": 1798685165.528214
  },
  "limit": 8,
  "runs": [
@@ -154,18 +156,6 @@
    ],
    "since": 1798683286.0951045,
    "beat": 1798685049.908428
-  },
-  {
-   "by": "4192b808",
-   "kind": "check",
-   "prs": [
-    1000138
-   ],
-   "shas": [
-    "837f6c458a5bea0db09d3beabd7be74607ad4bc8"
-   ],
-   "since": 1798683729.4470575,
-   "beat": 1798685060.111809
   },
   {
    "by": "10ed18bd",
