@@ -54,6 +54,50 @@ final class StandInTests: XCTestCase {
         }
         """
 
+    func testWhatHeadersAskFor() {
+        let headers = """
+            #define KIT_NO_INIT \\
+                +(instancetype)new NS_UNAVAILABLE; \\
+                -(instancetype)init NS_UNAVAILABLE;
+            @protocol Later;
+            @protocol Writable <NSObject>
+            KIT_NO_INIT
+            - (NSDictionary *)written;
+            @end
+            @protocol Relaxed <NSObject>
+            @optional
+            - (void)rest;
+            @end
+            NS_SWIFT_NAME(Event)
+            @interface KitEvent : NSObject <Writable>
+            - (instancetype)init NS_DESIGNATED_INITIALIZER;
+            @end
+            """
+        var superclasses = ["KitEvent": "NSObject"]
+        let demands = HeaderDemands(in: headers, superclasses: &superclasses)
+        XCTAssertEqual(superclasses["Event"], "KitEvent")
+        XCTAssertEqual(demands.protocols, ["Writable"])
+        XCTAssertEqual(demands.classes, ["KitEvent", "Event"])
+        let text = SwiftInterface.sources(from: """
+            import Foundation
+            @_hasMissingDesignatedInitializers public class Deal : Kit.Event {
+              @objc override dynamic public init(level: Swift.Int)
+            }
+            extension Kit.Deal : Kit.Relaxed {
+            }
+            extension Kit.Note : Kit.Writable {
+            }
+            @_hasMissingDesignatedInitializers final public class Note : ObjectiveC.NSObject {
+              final public var id: Kit.Deal
+              convenience public init(text: Swift.String)
+            }
+            """, module: "Kit", hasHeaders: true, superclasses: superclasses, demands: demands)
+        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed"] {
+            XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)")
+        }
+        XCTAssertFalse(text.contains("Kit.Writable"))
+    }
+
     func testInterfaceBecomesSources() throws {
         let text = SwiftInterface.sources(from: interface, module: "Kit", hasHeaders: false)
         func has(_ part: String, line: UInt = #line) { XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)", line: line) }
@@ -69,7 +113,7 @@ final class StandInTests: XCTestCase {
         has("func read() throws -> Kit.File\n")
         has("return 2")
         has("extension Kit.Mode : Swift.Hashable {\n}")
-        has("static let main: Kit.File = _standIn(\"File.main\")")
+        has("static let main: Kit.File = { _standIn(\"File.main\") }()")
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
