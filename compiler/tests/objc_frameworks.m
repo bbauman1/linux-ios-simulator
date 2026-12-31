@@ -3,6 +3,7 @@
 #import <UserNotifications/UserNotifications.h>
 #import <ImageIO/ImageIO.h>
 #import <WebKit/WebKit.h>
+#import <DeviceCheck/DeviceCheck.h>
 @import CoreSpotlight;
 @import MobileCoreServices;
 @import CoreText;
@@ -36,6 +37,9 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 
 int main(void) {
   @autoreleasepool {
+    __block NSError *refused;
+    [DCDevice.currentDevice generateTokenWithCompletionHandler:^(NSData *token, NSError *error) { refused = error; }];
+    check(!DCDevice.currentDevice.supported && !DCAppAttestService.sharedService.isSupported && [refused.domain isEqual:DCErrorDomain] && refused.code == DCErrorFeatureUnsupported, @"device check");
     CLLocation *paris = [[CLLocation alloc] initWithLatitude:48.86611 longitude:2.31444], *rome = [[CLLocation alloc] initWithLatitude:41.9 longitude:12.5];
     CLLocationDistance far = [paris distanceFromLocation:rome];
     check(far > 1100000 && far < 1110000, @"distance"); check([paris isNorthOf:rome], @"category");

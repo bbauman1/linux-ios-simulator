@@ -10,6 +10,7 @@
 #import <Foundation/NSError.h>
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSLocale.h>
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSURLCredential.h>
@@ -98,6 +99,9 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
 @end
 #endif
+@interface NSLocale (AppleNames)
+@property(readonly, copy, nullable) NSString *currencyCode, *currencySymbol;
+@end
 @interface NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)dataTask completionHandler:(void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler __attribute__((swift_name("getCachedResponse(for:completionHandler:)")));
 @end
@@ -133,7 +137,30 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
   NSDataWritingFileProtectionMask = 0xf0000000 };
 @interface NSKeyedUnarchiver (AppleNames)
 - (nullable instancetype)initForReadingFromData:(NSData *)data error:(NSError *_Nullable *_Nullable)error;
+/// Always nil: what can't be read raises an exception.
+@property(readonly, copy, nullable) NSError *error;
 @end
+@interface NSKeyedArchiver (AppleNames)
+- (instancetype)initRequiringSecureCoding:(BOOL)requiresSecureCoding;
+/// What was archived. Asking for it ends the archive.
+@property(readonly, strong) NSData *encodedData;
+@property(readonly, copy, nullable) NSError *error;
+@end
+// Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
+static const double NSFoundationVersionNumber = 3208.0;
+#define NSFoundationVersionNumber_iOS_7_0 1047.20
+#define NSFoundationVersionNumber_iOS_7_1 1047.25
+#define NSFoundationVersionNumber_iOS_8_0 1140.11
+#define NSFoundationVersionNumber_iOS_8_1 1141.1
+#define NSFoundationVersionNumber_iOS_8_2 1142.14
+#define NSFoundationVersionNumber_iOS_8_3 1144.17
+#define NSFoundationVersionNumber_iOS_8_4 1144.17
+#define NSFoundationVersionNumber_iOS_8_x_Max 1199
+#define NSFoundationVersionNumber_iOS_9_0 1240.1
+#define NSFoundationVersionNumber_iOS_9_x_Max 1299
+typedef NSQualityOfService NSOperationQualityOfService;
+enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserInteractive, NSOperationQualityOfServiceUserInitiated = NSQualityOfServiceUserInitiated,
+  NSOperationQualityOfServiceUtility = NSQualityOfServiceUtility, NSOperationQualityOfServiceBackground = NSQualityOfServiceBackground };
 @interface NSCoder (AppleNames)
 /// An archive that can't be read gives nil and an error, not an exception.
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;

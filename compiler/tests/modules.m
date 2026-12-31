@@ -29,6 +29,20 @@ static const char *Files(void) {
   for (int i = 0; i < n; i++) root |= !strcmp(all[i].f_mntonname, "/") && all[i].f_bsize > 0;
   return !root || statfs("/", &one) || strcmp(one.f_mntonname, "/") ? "mounted file systems" : NULL;
 }
+/// Names that older apps and libraries use. Returns what is wrong.
+static const char *Names(void) {
+  if (NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_7_1) return "Foundation's version";
+  NSOperationQueue *queue = [NSOperationQueue new]; queue.qualityOfService = NSOperationQualityOfServiceUtility;
+  if (queue.qualityOfService != NSQualityOfServiceUtility) return "quality of service";
+  NSLocale *us = [NSLocale localeWithLocaleIdentifier:@"en_US"];
+  if (![us.currencyCode isEqual:@"USD"]) return "currency";
+  NSKeyedArchiver *writer = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
+  [writer encodeObject:@"tea" forKey:@"drink"];
+  NSError *error; kern_return_t none = 0;
+  NSKeyedUnarchiver *reader = [[NSKeyedUnarchiver alloc] initForReadingFromData:writer.encodedData error:&error];
+  if (!writer.requiresSecureCoding || writer.error || reader.error || ![[reader decodeObjectForKey:@"drink"] isEqual:@"tea"]) return "archive";
+  return none ? "kernel's answer" : NULL;
+}
 int main(void) {
   @autoreleasepool {
     SInt32 four = 4;
@@ -41,6 +55,8 @@ int main(void) {
     puts(ok ? "ok module import, subscripts and MacTypes" : "FAIL module import");
     const char *problem = Files();
     printf(problem ? "FAIL files: %s\n" : "ok files\n", problem);
-    return ok && !problem ? 0 : 1;
+    const char *wrong = Names();
+    printf(wrong ? "FAIL names: %s\n" : "ok names\n", wrong);
+    return ok && !problem && !wrong ? 0 : 1;
   }
 }
