@@ -15,6 +15,12 @@ extension Never: AttributedTextFormattingDefinition {
     public func _constrain(_ attributes: inout AttributeContainer) {}
 }
 
+extension Optional: AttributedTextFormattingDefinition where Wrapped: AttributedTextFormattingDefinition {
+    public typealias Scope = Wrapped.Scope
+    public var body: Never { return fatalError("An optional definition has no body") }
+    public func _constrain(_ attributes: inout AttributeContainer) { self?._constrain(&attributes) }
+}
+
 public protocol AttributedTextValueConstraint: AttributedTextFormattingDefinition, Hashable, Sendable where Body == Never {
     associatedtype AttributeKey: AttributedStringKey where AttributeKey.Value: Sendable
     typealias Attributes = AttributedTextFormatting.AttributeContainerProxy<Scope, AttributeKey>
@@ -61,6 +67,10 @@ public enum AttributedTextFormatting {
     @resultBuilder public struct DefinitionBuilder<Scope: AttributeScope> {
         public static func buildExpression<D: AttributedTextFormattingDefinition>(_ definition: D) -> D where D.Scope == Scope { definition }
         public static func buildBlock() -> EmptyDefinition<Scope> { EmptyDefinition() }
+        public static func buildIf<D: AttributedTextFormattingDefinition>(_ definition: D?) -> D? where D.Scope == Scope { definition }
+        public static func buildEither<D: AttributedTextFormattingDefinition>(first definition: D) -> AnyDefinition<Scope> where D.Scope == Scope { AnyDefinition(definition) }
+        public static func buildEither<D: AttributedTextFormattingDefinition>(second definition: D) -> AnyDefinition<Scope> where D.Scope == Scope { AnyDefinition(definition) }
+        public static func buildLimitedAvailability<D: AttributedTextFormattingDefinition>(_ definition: D) -> AnyDefinition<Scope> where D.Scope == Scope { AnyDefinition(definition) }
         public static func buildBlock<D: AttributedTextFormattingDefinition>(_ definition: D) -> D where D.Scope == Scope { definition }
         @_disfavoredOverload public static func buildBlock<each D: AttributedTextFormattingDefinition>(_ definitions: repeat each D) -> TupleDefinition<Scope, repeat each D> { TupleDefinition(definitions: (repeat each definitions)) }
     }
@@ -117,3 +127,14 @@ extension View {
     /// Text editors here have no controls for formatting yet, so there is nothing to hide.
     nonisolated public func textInputFormattingControlVisibility(_ visibility: Visibility, for placement: TextInputFormattingControlPlacement.Set) -> some View { self }
 }
+
+#if canImport(CoreTransferable)
+extension AttributedTextFormatting {
+    /// A text as the views around see it: with only the attributes that their formatting definition allows.
+    public struct Transferable: CoreTransferable.Transferable {
+        let text: AttributedString
+        @MainActor @preconcurrency public init(text: AttributedString, in environment: EnvironmentValues) { self.text = environment.textRules?.constrain(text) ?? text }
+        public static var transferRepresentation: some TransferRepresentation { ProxyRepresentation(exporting: \.text) }
+    }
+}
+#endif

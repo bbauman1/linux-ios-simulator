@@ -14,6 +14,10 @@ import CoreTransferable
         text = new.map { $0 as? String ?? ($0 as? URL)?.absoluteString ?? ($0 as? AttributedString).map { String($0.characters) } ?? "\($0)" }.joined(separator: "\n")
         TextEditing.clipboard.write(text)
     }
+    static func providers(for types: [UTType]) -> [NSItemProvider] {
+        let now = TextEditing.clipboard.read(), found: [Any] = now == text && !items.isEmpty ? items : now.isEmpty ? [] : [now]
+        return found.compactMap { $0 as? any Transferable }.flatMap { DragPayload.holding($0).providers.compactMap { $0 as? NSItemProvider } }.filter { item in types.contains { item.hasItemConformingToTypeIdentifier($0.identifier) } }
+    }
     static func read<T: Transferable>(_ type: T.Type) -> [T] {
         let now = TextEditing.clipboard.read()
         if now == text, !items.isEmpty { return items.compactMap { $0 as? T } }

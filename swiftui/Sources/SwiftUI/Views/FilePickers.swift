@@ -230,6 +230,12 @@ extension View {
             onCompletion(Result { try FileManager.default.moveItem(at: file, to: target); return target })
         }
     }
+    nonisolated public func fileMover<C: Collection>(isPresented: Binding<Bool>, files: C, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View where C.Element == URL {
+        filePanel(Binding(get: { isPresented.wrappedValue && !files.isEmpty }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
+            guard let folder = urls?.first else { return onCancellation() }
+            onCompletion(Result { try files.map { let target = folder.appendingPathComponent($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: target); return target } })
+        }
+    }
     nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }
     nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
     nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }

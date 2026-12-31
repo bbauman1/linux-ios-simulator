@@ -16,6 +16,13 @@ public struct Tab<Value: Hashable, Content: View, Label: View>: View {
 extension Tab where Value == Never {
     nonisolated public init(role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(nil, content(), label(), role) }
 }
+// Tabs without a label
+extension Tab where Value == Never, Label == EmptyView {
+    nonisolated public init(@ViewBuilder content: () -> Content) { self.init(nil, content(), EmptyView(), nil) }
+}
+extension Tab where Label == EmptyView {
+    nonisolated public init(value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), EmptyView(), nil) }
+}
 extension Tab {
     // These keep the type of the tab, so that `TabView` can still give its value a type.
     nonisolated public func badge(_ count: Int) -> Self { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
@@ -313,6 +320,9 @@ extension AppStorage where Value == TabViewCustomization {
     public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) {
         self.init(key: key, store: store, read: { store, key in store.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } ?? wrappedValue }, write: { $0.set(try? JSONEncoder().encode($2), forKey: $1) })
     }
+}
+extension SceneStorage where Value == TabViewCustomization {
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) { self.init(AppStorage(wrappedValue: wrappedValue, key, store: store ?? Self.store)) }
 }
 private struct TabCustomizationKey: EnvironmentKey { static var defaultValue: TabViewCustomization? { nil } }
 extension EnvironmentValues { var tabCustomization: TabViewCustomization? { get { self[TabCustomizationKey.self] } set { self[TabCustomizationKey.self] = newValue } } }

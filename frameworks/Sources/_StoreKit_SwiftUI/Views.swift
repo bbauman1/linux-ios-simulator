@@ -44,6 +44,8 @@ extension View {
   private func closes(_ isPresented: Binding<Bool>, _ done: @escaping @MainActor () -> Void = {}) -> some View {
     onChange(of: isPresented.wrappedValue, initial: true) { _, shown in if shown { isPresented.wrappedValue = false; done() } }
   }
+  /// There is no App Store whose app it could show.
+  public func appStoreOverlay(isPresented: Binding<Bool>, configuration: @escaping () -> SKOverlay.Configuration) -> some View { closes(isPresented) }
   public func manageSubscriptionsSheet(isPresented: Binding<Bool>) -> some View { closes(isPresented) }
   public func manageSubscriptionsSheet(isPresented: Binding<Bool>, subscriptionGroupID: String) -> some View { closes(isPresented) }
   public func offerCodeRedemption(isPresented: Binding<Bool>, onCompletion: @escaping @MainActor (Result<Void, any Error>) -> Void = { _ in }) -> some View { closes(isPresented) { onCompletion(.success(())) } }

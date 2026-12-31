@@ -55,6 +55,8 @@ public struct Transaction: Sendable {
     public var scrollContentOffsetAdjustmentBehavior = ScrollContentOffsetAdjustmentBehavior.automatic
     /// Whether the change follows a finger. Ours take their speed from the gesture itself.
     public var tracksVelocity = false
+    /// Whether one of many changes in a row made it, as when a slider is dragged.
+    public var isContinuous = false
     public var scrollPositionUpdatePreservesVelocity = false
     /// Where a `ScrollPosition` that changes in this transaction puts its view.
     public var scrollTargetAnchor: UnitPoint?

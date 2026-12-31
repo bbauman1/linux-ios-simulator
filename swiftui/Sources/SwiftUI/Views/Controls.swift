@@ -184,7 +184,7 @@ public struct Slider<Label: View>: View {
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
             if let step { raw = (raw / Double(step)).rounded() * Double(step) }
-            value.wrappedValue = V(low + min(raw, span))
+            withTransaction(\.isContinuous, true) { value.wrappedValue = V(low + min(raw, span)) }
         })
         editing = onEditingChanged
     }

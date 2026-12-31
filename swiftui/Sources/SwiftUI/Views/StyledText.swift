@@ -18,6 +18,24 @@ public struct AttributedTextSelection: Equatable, Sendable {
     /// What new text gets here: what the app or `transformAttributes` chose, or the look of the text before.
     public func typingAttributes(in text: AttributedString) -> AttributeContainer { typing ?? text.attributes(before: range(in: text).lowerBound) }
     public func affinity(in text: AttributedString) -> TextSelectionAffinity { .automatic }
+    /// The attributes of all that is selected, one container for each run, or those that new text gets.
+    public struct Attributes<Text>: Sequence, Sendable {
+        let text: AttributedString, ranges: [Range<AttributedString.Index>], typing: AttributeContainer
+        public func makeIterator() -> AnyIterator<AttributeContainer> {
+            if ranges.isEmpty { return AnyIterator([typing].makeIterator()) }
+            return AnyIterator(ranges.lazy.flatMap { text[$0].runs.map(\.attributes) }.makeIterator())
+        }
+        /// Runs that differ only in other attributes count as one.
+        public subscript<K: AttributedStringKey>(type: K.Type) -> some Sequence<K.Value?> where K.Value: Sendable {
+            ranges.isEmpty ? [typing[type]] : ranges.flatMap { text[$0].runs[type].map(\.0) }
+        }
+        public subscript<K: AttributedStringKey>(keyPath: KeyPath<AttributeDynamicLookup, K>) -> some Sequence<K.Value?> where K.Value: Sendable { self[K.self] }
+    }
+    public func attributes(in text: AttributedString) -> Attributes<AttributedString> {
+        var selected: [Range<AttributedString.Index>] = []
+        if case .ranges(let set) = indices(in: text) { selected = set.ranges.map { $0.clamped(to: text.startIndex..<text.endIndex) }.filter { !$0.isEmpty } }
+        return Attributes(text: text, ranges: selected, typing: typingAttributes(in: text))
+    }
 
     /// From the first selected character to the last.
     func range(in text: AttributedString) -> Range<AttributedString.Index> {

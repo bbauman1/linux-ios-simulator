@@ -24,6 +24,7 @@ public struct SearchSuggestionsPlacement: Equatable, Sendable {
     public struct Set: OptionSet, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
+        public typealias Element = Set
         public static let content = Set(rawValue: 1), menu = Set(rawValue: 2)
     }
 }

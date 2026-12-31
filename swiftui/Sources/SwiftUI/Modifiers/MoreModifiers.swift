@@ -231,7 +231,8 @@ public struct RenameButton<Label: View>: View {
 /// Kept like `AppStorage`, in defaults of its own.
 @propertyWrapper public struct SceneStorage<Value>: DynamicProperty {
     private var base: AppStorage<Value>
-    private static var store: UserDefaults? { UserDefaults(suiteName: "SwiftUI.SceneStorage") }
+    static var store: UserDefaults? { UserDefaults(suiteName: "SwiftUI.SceneStorage") }
+    init(_ base: AppStorage<Value>) { self.base = base }
     public var wrappedValue: Value { get { base.wrappedValue } nonmutating set { base.wrappedValue = newValue } }
     public var projectedValue: Binding<Value> { base.projectedValue }
     public init(wrappedValue: Value, _ key: String) where Value: _AppStorageValue { base = AppStorage(wrappedValue: wrappedValue, key, store: Self.store) }
@@ -254,6 +255,10 @@ public struct PasteButton: View {
     public init<T: Transferable>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
         read = { let items = CopiedItems.read(T.self); if !items.isEmpty { onPaste(items) } }
     }
+    /// Without anything of these types on the clipboard, a tap does nothing. The button doesn't turn gray for it.
+    public init(supportedContentTypes: [UTType], payloadAction: @escaping ([NSItemProvider]) -> Void) {
+        read = { let items = CopiedItems.providers(for: supportedContentTypes); if !items.isEmpty { payloadAction(items) } }
+    }
     #endif
     public var body: some View { Button { read() } label: { Label("Paste", systemImage: "doc.on.clipboard") }.buttonStyle(.borderedProminent) }
 }
@@ -270,7 +275,7 @@ extension View {
     nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { environment(\.allowedDynamicRange, range) }
     nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { environment(\.materialActiveAppearance, appearance) }
     /// A phone has no sidebar that would show them.
-    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { let actions = AnyView(content()); return transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } } }
+    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { let actions = AnyView(content()); return trait { $0.sectionActions = actions }.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } } }
 }
 extension Image {
     public struct DynamicRange: Hashable, Sendable { let name: String; public static let standard = Self(name: "standard"), constrainedHigh = Self(name: "constrainedHigh"), high = Self(name: "high") }

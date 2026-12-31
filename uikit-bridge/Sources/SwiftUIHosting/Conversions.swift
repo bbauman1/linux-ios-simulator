@@ -83,16 +83,12 @@ enum TextAttributes {
             func fill<A: AttributedStringKey, B: AttributedStringKey>(_ from: A.Type, _ to: B.Type, _ convert: (A.Value) -> B.Value?) {
                 if given[to] == nil, let v = given[from] { c[to] = convert(v) }
             }
-            func line(_ s: NSUnderlineStyle) -> Text.LineStyle? {
-                let patterns: [Int: Text.LineStyle.Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
-                return s.rawValue == 0 ? nil : .init(pattern: patterns[s.rawValue & 0x700] ?? .solid)
-            }
             fill(From.FontAttribute.self, To.FontAttribute.self) { Font($0) }
             fill(From.ForegroundColorAttribute.self, To.ForegroundColorAttribute.self) { Color(uiColor: $0) }
             fill(From.BackgroundColorAttribute.self, To.BackgroundColorAttribute.self) { Color(uiColor: $0) }
             fill(From.KernAttribute.self, To.KerningAttribute.self) { $0 }
-            fill(From.UnderlineStyleAttribute.self, To.UnderlineStyleAttribute.self, line)
-            fill(From.StrikethroughStyleAttribute.self, To.StrikethroughStyleAttribute.self, line)
+            fill(From.UnderlineStyleAttribute.self, To.UnderlineStyleAttribute.self) { Text.LineStyle(nsUnderlineStyle: $0) }
+            fill(From.StrikethroughStyleAttribute.self, To.StrikethroughStyleAttribute.self) { Text.LineStyle(nsUnderlineStyle: $0) }
             fill(From.BaselineOffsetAttribute.self, To.BaselineOffsetAttribute.self) { $0 }
             return c
         }
@@ -192,5 +188,13 @@ extension ProjectionTransform {
         (m11, m12, m13) = (m.m11, m.m12, m.m14)
         (m21, m22, m23) = (m.m21, m.m22, m.m24)
         (m31, m32, m33) = (m.m41, m.m42, m.m44)
+    }
+}
+extension Text.LineStyle {
+    /// Nil for no line at all.
+    public init?(nsUnderlineStyle style: NSUnderlineStyle) {
+        let patterns: [Int: Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
+        guard style.rawValue != 0 else { return nil }
+        self.init(pattern: patterns[style.rawValue & 0x700] ?? .solid)
     }
 }

@@ -63,12 +63,28 @@ public struct WindowGroup<Content: View>: Scene, WindowScene {
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    /// Windows for values that start with one of their own.
+    public init<D: Codable & Hashable, Shown: View>(for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    @_disfavoredOverload public init(@ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(id: String, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(_ title: Text, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(_ title: Text, id: String, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
     public var body: Never { fatalError() }
     var rootView: AnyView { AnyView(content) }
 }
 public struct PresentedWindowContent<Data: Codable & Hashable, Content: View>: View {
     let make: (Binding<Data?>) -> Content
     @State private var value: Data?
+    init(make: @escaping (Binding<Data?>) -> Content) { self.make = make }
+    init(_ content: @escaping (Binding<Data>) -> Content, _ initial: @escaping () -> Data) {
+        lazy var first = initial()  // made once, when the window opens
+        make = { value in content(Binding(get: { value.wrappedValue ?? first }, set: { value.wrappedValue = $0 })) }
+    }
     public var body: some View { make($value) }
 }
 struct EnvironmentScene<Base: Scene>: Scene, WindowScene {

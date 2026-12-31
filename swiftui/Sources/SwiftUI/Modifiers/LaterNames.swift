@@ -89,3 +89,12 @@ extension View {
     nonisolated public func hoverEffect(_ effect: some CustomHoverEffect, isEnabled: Bool = true) -> some View { self }
     nonisolated public func defaultHoverEffect(_ effect: some CustomHoverEffect) -> some View { self }
 }
+
+// iOS 27 names one builder for all kinds of content. Here it makes views, which is what nearly all of its uses are.
+public typealias ContentBuilder = ViewBuilder
+public typealias EmptyContent = EmptyView
+
+extension EnvironmentValues {
+    /// The animation of the change that views are being updated for.
+    @_spi(Host) @MainActor public var _changeTransaction: Transaction { Transaction(animation: editing?.host.currentAnimation) }
+}
