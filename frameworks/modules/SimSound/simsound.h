@@ -1,6 +1,7 @@
 // The sound output of one app: everything it plays is mixed here and sent to the viewer (viewer/PROTOCOL.md, "Sound").
 // All sound is 48 kHz stereo. Every function may be called on any thread, but not while holding a lock that a render function takes.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 #define SIMSOUND_RATE 48000
@@ -75,6 +76,9 @@ void simsound_stretch_close(simsound_stretch *stretch);
 void simsound_stretch_reset(simsound_stretch *stretch);
 uint32_t simsound_stretch_needs(const simsound_stretch *stretch, double speed, uint32_t frames);
 void simsound_stretch_run(simsound_stretch *stretch, double speed, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
+
+/// A new file with these bytes that lies in memory and has no name. It's gone once it's closed. -1 if that fails.
+int simsound_memory_file(const void *bytes, size_t count);
 
 #ifdef __cplusplus
 }

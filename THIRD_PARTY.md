@@ -53,6 +53,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [PDFium](https://pdfium.googlesource.com/pdfium/) 8244, as built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDF in Core Graphics and PDFKit | BSD-3-Clause and Apache 2.0; its libraries (FreeType, libjpeg-turbo, OpenJPEG, Little CMS and others) have licenses of their own |
 | [QuickJS](https://github.com/quickjs-ng/quickjs) 0.19.0 (quickjs-ng) | JavaScriptCore | MIT |
 | [swift-system](https://github.com/apple/swift-system) 1.9.1 | System | Apache 2.0 with Runtime Library Exception |
+| [SQLite](https://sqlite.org) 3.54.0, from [swift-toolchain-sqlite](https://github.com/swiftlang/swift-toolchain-sqlite), built with the options that Apple's has | Databases of apps, Core Data, SwiftData | Public domain |
 | [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | SceneKit's physics | zlib |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
