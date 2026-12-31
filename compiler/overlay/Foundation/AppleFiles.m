@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #undef dispatch_source_create
+#import <objc/runtime.h>
 #include <errno.h>
 #include <sys/inotify.h>
 #include <sys/stat.h>
@@ -22,6 +23,26 @@ NSFileProtectionType const NSFileProtectionNone = @"NSFileProtectionNone", NSFil
   return path;
 }
 @end
+// Files of texts, "key" = "text"; without braces, are property lists too. GNUstep reads those only through NSString.
+@implementation NSPropertyListSerialization (AppleFiles)
++ (id)simPropertyListWithData:(NSData *)data options:(NSPropertyListReadOptions)options format:(NSPropertyListFormat *)format error:(NSError **)error {
+  NSError *problem = nil;
+  id list = [self simPropertyListWithData:data options:options format:format error:&problem];  // GNUstep's own
+  if (!list && data.length && memcmp(data.bytes, "bplist", MIN(data.length, 6)) && memcmp(data.bytes, "<", 1)) {
+    const unsigned char *b = data.bytes;
+    BOOL wide = data.length > 1 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF));
+    NSString *text = [[NSString alloc] initWithData:data encoding:wide ? NSUnicodeStringEncoding : NSUTF8StringEncoding];
+    @try { list = [text propertyListFromStringsFileFormat]; } @catch (NSException *e) { list = nil; }
+    if (list && format) *format = NSPropertyListOpenStepFormat;
+  }
+  if (!list && error) *error = problem;
+  return list;
+}
+@end
+__attribute__((constructor)) static void readFilesOfTexts(void) {
+  Class c = object_getClass(NSClassFromString(@"NSPropertyListSerialization"));
+  method_exchangeImplementations(class_getInstanceMethod(c, @selector(propertyListWithData:options:format:error:)), class_getInstanceMethod(c, @selector(simPropertyListWithData:options:format:error:)));
+}
 @implementation NSData (AppleFiles)
 - (void)enumerateByteRangesUsingBlock:(void (NS_NOESCAPE ^)(const void *, NSRange, BOOL *))block {
   BOOL stop = NO;

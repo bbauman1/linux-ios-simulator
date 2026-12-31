@@ -103,6 +103,9 @@ do {  // An app is flat, and may have a folder of its own named Resources.
   let bundle = Bundle(path: app.path)!
   check(bundle.resourcePath == app.path && bundle.resourceURL?.path == app.path, "resources lie beside Info.plist")
   check(bundle.path(forResource: "Words", ofType: "strings", inDirectory: nil, forLocalization: "en") == en.appendingPathComponent("Words.strings").path, "a table of one language")
+  let table = try PropertyListSerialization.propertyList(from: Data("/* A greeting */\n\"Hi\" = \"Hello\";\nplain = \"100%\";\n".utf8), format: nil) as? [String: String]
+  check(table == ["Hi": "Hello", "plain": "100%"], "a file of texts is a property list")
+  check((try? PropertyListSerialization.propertyList(from: Data("\"Hi\" = ".utf8), format: nil)) == nil && (try? PropertyListSerialization.propertyList(from: Data([1, 2, 3]), format: nil)) == nil, "half a file isn't")
   try? files.removeItem(at: app)
 }
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)
