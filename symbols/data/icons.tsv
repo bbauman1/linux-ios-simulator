@@ -920,6 +920,8 @@ figure.stairs	match	figure_stairs	this project
 figure.stand	match	person	Phosphor Icons 2.1.1 (MIT)
 figure.strengthtraining.traditional	match	figure_barbell	this project
 figure.walk	match	person-simple-walk	Phosphor Icons 2.1.1 (MIT)
+figure.walk.departure	match	person-simple-walk, arrow-right	Phosphor Icons 2.1.1 (MIT)
+figure.walk.motion	match	person-simple-walk, motion_lines	Phosphor Icons 2.1.1 (MIT); this project
 figure.wave	match	figure_wave	this project
 figure.yoga	match	figure_yoga	this project
 filemenu.and.selection	match	menu_choice	this project
@@ -1274,6 +1276,7 @@ livephoto.play	match	live_photo_play	this project
 livephoto.slash	match	live_photo, slash	this project
 location	match	navigation-arrow	Phosphor Icons 2.1.1 (MIT)
 location.fill	match	navigation-arrow	Phosphor Icons 2.1.1 (MIT)
+location.fill.viewfinder	match	corners, navigation-arrow	this project; Phosphor Icons 2.1.1 (MIT)
 location.north	match	navigation-arrow	Phosphor Icons 2.1.1 (MIT)
 location.north.fill	match	navigation-arrow	Phosphor Icons 2.1.1 (MIT)
 location.north.line	match	navigation-arrow, minus	Phosphor Icons 2.1.1 (MIT)
@@ -1540,6 +1543,8 @@ person.crop.rectangle.stack	match	rect_stack, person	this project
 person.crop.rectangle.stack.fill	match	rect_stack, person	this project
 person.crop.square	match	person_square	this project
 person.crop.square.fill	match	person_square	this project
+person.crop.square.fill.and.at.rectangle	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
+person.crop.square.fill.and.at.rectangle.fill	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.crop.square.filled.and.at.rectangle	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.crop.square.filled.and.at.rectangle.fill	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.fill	match	person	this project
@@ -1653,8 +1658,12 @@ plusminus	match	plus_minus	this project
 point.3.connected.trianglepath.dotted	match	three_points	this project
 point.3.filled.connected.trianglepath.dotted	match	three_points	this project
 point.topleft.down.curvedto.point.bottomright.up	match	curved_route	this project
+point.topleft.down.curvedto.point.filled.bottomright.up	match	curved_route_end	this project
 point.topleft.down.to.point.bottomright.curvepath	match	path	Phosphor Icons 2.1.1 (MIT)
 point.topleft.down.to.point.bottomright.curvepath.fill	match	path	Phosphor Icons 2.1.1 (MIT)
+point.topright.arrow.triangle.backward.to.point.bottomleft.scurvepath	match	back_route	this project
+point.topright.arrow.triangle.backward.to.point.bottomleft.scurvepath.fill	match	back_route	this project
+point.topright.filled.arrow.triangle.backward.to.point.bottomleft.scurvepath	match	back_route_start	this project
 popcorn	match	popcorn	Phosphor Icons 2.1.1 (MIT)
 popcorn.fill	match	popcorn	Phosphor Icons 2.1.1 (MIT)
 power	match	power	Phosphor Icons 2.1.1 (MIT)
@@ -1891,6 +1900,7 @@ shippingbox	match	package	Phosphor Icons 2.1.1 (MIT)
 shippingbox.fill	match	package	Phosphor Icons 2.1.1 (MIT)
 shoe	match	sneaker	Phosphor Icons 2.1.1 (MIT)
 shoe.fill	match	sneaker	Phosphor Icons 2.1.1 (MIT)
+shoeprints.fill	match	footprints	Phosphor Icons 2.1.1 (MIT)
 shower	match	shower	Phosphor Icons 2.1.1 (MIT)
 shower.fill	match	shower	Phosphor Icons 2.1.1 (MIT)
 shuffle	match	shuffle	Phosphor Icons 2.1.1 (MIT)
@@ -2283,6 +2293,8 @@ waveform.badge.mic	match	waveform, badge, microphone	Phosphor Icons 2.1.1 (MIT);
 waveform.badge.plus	match	waveform, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 waveform.path	match	wave_path	this project
 waveform.path.ecg	match	pulse	Phosphor Icons 2.1.1 (MIT)
+waveform.path.ecg.rectangle	match	rectangle, pulse	this project; Phosphor Icons 2.1.1 (MIT)
+waveform.path.ecg.rectangle.fill	match	rectangle, pulse	this project; Phosphor Icons 2.1.1 (MIT)
 waveform.slash	match	waveform, slash	Phosphor Icons 2.1.1 (MIT); this project
 widget.medium	match	wide_widget	this project
 widget.medium.badge.plus	match	wide_widget, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
