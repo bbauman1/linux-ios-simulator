@@ -103,7 +103,7 @@ struct SplitColumns: View {
     private func glassColumns(_ width: CGFloat, isSideways: Bool) -> some View {
         let wanted = shown(isSideways: isSideways), second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.glassContentWidth
         let first = sidebarWidth?.ideal ?? (content != nil && wanted.content ? ColumnLook.glassFirstOfThree : ColumnLook.width)
-        let hasRoom = content == nil || width - first - second >= ColumnLook.leastDetail
+        let hasRoom = width - first - second >= ColumnLook.leastDetail
         let isCovered = wanted.sidebar && (hasRoom ? !tiles(wanted, isSideways: isSideways) : covers)
         let shown = Shown(sidebar: wanted.sidebar && (hasRoom || covers), content: wanted.content)
         // A line of one point is between the second and the last column.
@@ -131,7 +131,7 @@ struct SplitColumns: View {
     }
     private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: AnyShapeStyle? = nil, isFirstOfThree: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
-            .environment(\.splitToggle, toggle).environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
+            .environment(\.splitToggle, toggle).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
@@ -278,6 +278,7 @@ struct ColumnWidthKey: PreferenceKey {
 enum SplitStyle: Hashable, Sendable { case automatic, balanced, prominentDetail }
 private struct SplitStyleKey: EnvironmentKey { static var defaultValue: SplitStyle { .automatic } }
 private struct SplitToggleKey: EnvironmentKey { static var defaultValue: SplitToggle? { nil } }
+private struct WindowButtonsKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct WideWindowKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
 /// Which column of a wide split view a view is in. Lists look different in the first two.
 enum ColumnKind { case none, sidebar, content }
@@ -296,6 +297,8 @@ extension EnvironmentValues {
     var columnKind: ColumnKind { get { self[ColumnKindKey.self] } set { self[ColumnKindKey.self] = newValue } }
     /// Whether the column lies over the last one, on a material that its content leaves in sight.
     var columnFloats: Bool { get { self[ColumnFloatsKey.self] } set { self[ColumnFloatsKey.self] = newValue } }
+    /// iOS 27.2: whether three buttons for the window are at the leading end of its first bar, as in one that is narrower than the iPad's screen.
+    @_spi(Host) public var hasWindowButtons: Bool { get { self[WindowButtonsKey.self] } set { self[WindowButtonsKey.self] = newValue } }
     /// Whether the window is as large as an iPad's, where sheets are cards and popovers are bubbles.
     @_spi(Host) public var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
 }
