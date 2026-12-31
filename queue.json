@@ -96,7 +96,9 @@
    "sha": "84570a7e3ca29d36e75d9fdf9196e8c6e95f3ec5",
    "title": "3D charts, and colors and widths of buttons in iOS 27 bars",
    "body": "Two pieces of the look of iOS 26 and 27.\n\n**Charts in space.** Swift Charts now has `Chart3D` with points, rules, rectangles and surfaces of functions, the four symbols, colors by height, by direction and by name, gradients, roughness, the poses, both cameras, and scales, axes and titles for z. A finger turns the chart. Triangles are drawn on all cores into one picture: a page with 45 points needs about 7 ms a frame while it turns, one with two surfaces about 16, on four cores. The first pose, the colors by height and the light are guesses until there are pictures to compare with (`test-apps/28-space-charts-swiftui`).\n\n**Buttons in bars**, compared with new pictures of iOS 27.2 (pages `bar-tint`, `bar-tint-search` and `bar-stack` of test app 14):\n- A tint on a page or around its navigation stack colors SwiftUI's bar buttons. Without one they stay black or white. In UIKit only the filled button follows the window's or the bar's tint, as before.\n- A symbol for `confirmationAction` is filled with the tint. A text there looks like other buttons.\n- `foregroundStyle` around a labeled button colors its text in a bar, not its icon.\n- Groups of icons are a little narrower, tinted UIKit buttons share their neighbors' glass, and a title that is less than a point too wide for the middle moves over instead of jumping to the left.\n- Stacks as items of the bar at the bottom have the room that iOS gives them.\n- Labels in a bar above the keyboard show their icon alone.\n\nWith this, `bar-tint` differs in 0.2 to 0.8% of pixels (0.2 to 1.7% before).\n\nAlso: `Font.bold(_:)`, `italic(_:)` and `monospaced(_:)` with a Bool, and menus on glass keep 16 points from the left side of the screen.\n\nTests: SwiftUI 622, UIKit 1173 on iOS 27 and 2688 on iOS 18, Charts 45, all passed.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798695962.2483134
+   "since": 1798695962.2483134,
+   "ok": "84570a7e3ca29d36e75d9fdf9196e8c6e95f3ec5",
+   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d"
   },
   {
    "pr": 1000206,
@@ -138,8 +140,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798696855.7380872,
-  "beat": 1798696855.7380874
+  "since": 1798696870.6431448,
+  "beat": 1798696870.6431448
  },
  "limit": 8,
  "runs": [
@@ -166,18 +168,6 @@
    ],
    "since": 1798695874.3381026,
    "beat": 1798696855.7380848
-  },
-  {
-   "by": "ef1247ad",
-   "kind": "check",
-   "prs": [
-    1000205
-   ],
-   "shas": [
-    "84570a7e3ca29d36e75d9fdf9196e8c6e95f3ec5"
-   ],
-   "since": 1798695971.9129648,
-   "beat": 1798696842.659029
   },
   {
    "by": "ba1b0527",
