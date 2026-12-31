@@ -55,9 +55,6 @@ extension SCNLight {
   public var probeUpdateType: SCNLightProbeUpdateType { get { _simKept(self, "probeUpdateType") ?? .never } set { _simKeep(self, "probeUpdateType", newValue) } }
 }
 extension SCNCamera {
-  public var focalBlurSampleCount: Int { get { _simKept(self, "focalBlurSampleCount") ?? 0 } set { _simKeep(self, "focalBlurSampleCount", newValue) } }
-  public var exposureAdaptationBrighteningSpeedFactor: CGFloat { get { _simKept(self, "exposureAdaptationBrighteningSpeedFactor") ?? 0 } set { _simKeep(self, "exposureAdaptationBrighteningSpeedFactor", newValue) } }
-  public var exposureAdaptationDarkeningSpeedFactor: CGFloat { get { _simKept(self, "exposureAdaptationDarkeningSpeedFactor") ?? 0 } set { _simKeep(self, "exposureAdaptationDarkeningSpeedFactor", newValue) } }
   public var screenSpaceAmbientOcclusionBias: CGFloat { get { _simKept(self, "screenSpaceAmbientOcclusionBias") ?? 0 } set { _simKeep(self, "screenSpaceAmbientOcclusionBias", newValue) } }
   public var screenSpaceAmbientOcclusionDepthThreshold: CGFloat { get { _simKept(self, "screenSpaceAmbientOcclusionDepthThreshold") ?? 0 } set { _simKeep(self, "screenSpaceAmbientOcclusionDepthThreshold", newValue) } }
   public var screenSpaceAmbientOcclusionNormalThreshold: CGFloat { get { _simKept(self, "screenSpaceAmbientOcclusionNormalThreshold") ?? 0 } set { _simKeep(self, "screenSpaceAmbientOcclusionNormalThreshold", newValue) } }
@@ -66,8 +63,6 @@ extension SCNCamera {
   public var focalSize: CGFloat { get { _simKept(self, "focalSize") ?? 0 } set { _simKeep(self, "focalSize", newValue) } }
   public var focalBlurRadius: CGFloat { get { _simKept(self, "focalBlurRadius") ?? 0 } set { _simKeep(self, "focalBlurRadius", newValue) } }
   public var aperture: CGFloat { get { _simKept(self, "aperture") ?? 0 } set { _simKeep(self, "aperture", newValue) } }
-  public var bloomIterationCount: Int { get { _simKept(self, "bloomIterationCount") ?? 0 } set { _simKeep(self, "bloomIterationCount", newValue) } }
-  public var bloomIterationSpread: CGFloat { get { _simKept(self, "bloomIterationSpread") ?? 0 } set { _simKeep(self, "bloomIterationSpread", newValue) } }
   public var grainIntensity: CGFloat { get { _simKept(self, "grainIntensity") ?? 0 } set { _simKeep(self, "grainIntensity", newValue) } }
   public var grainIsColored: Bool { get { _simKept(self, "grainIsColored") ?? false } set { _simKeep(self, "grainIsColored", newValue) } }
   public var grainScale: CGFloat { get { _simKept(self, "grainScale") ?? 0 } set { _simKeep(self, "grainScale", newValue) } }

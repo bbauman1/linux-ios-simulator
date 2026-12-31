@@ -19,8 +19,23 @@ struct LabeledRow<Title: View, Control: View>: View {
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
         else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
-        } else { HStack { title; Spacer(); control.compactInList(isRoomy: isRoomy) } }
+            VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
+    }
+}
+/// The label of a control. Further views in it, usually texts that explain the first, go below it.
+struct LabelLines<Label: View>: View {
+    let label: Label
+    @Environment(\.usesGlass) private var usesGlass
+    var body: some View {
+        ChildrenReader(label) { views in
+            if views.count > 1 {
+                VStack(alignment: .leading, spacing: usesGlass ? 4 : 2 + 1 / 3) {
+                    views[0]
+                    ChildrenReader(label.font(.subheadline).foregroundStyle(.secondary)) { ForEach($0.dropFirst()) { $0 } }
+                }
+            } else { ForEach(views) { $0 } }
+        }
     }
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
@@ -45,16 +60,43 @@ public struct Toggle<Label: View>: View {
     let label: Label
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
+    @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
             let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
-            if let style { style.make(configuration) } else { SwitchToggle(configuration: configuration) }
+            if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
 extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+/// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
+private struct BarToggle: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.barButtonSize) private var size
+    @Environment(\.tintColor) private var tint
+    @Environment(\.prominentTint) private var prominent
+    var body: some View {
+        let isOn = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+                let isText = children.first?.traits.textLeading != nil, room = room(isText)
+                ForEach(children) { $0 }
+                    .background {
+                        if isOn { RoundedRectangle(cornerRadius: usesGlass ? 100 : isText ? 6 : 5).fill(Color(prominent ?? tint)).padding(.horizontal, -room.side).frame(height: room.height) }
+                    }
+            }
+        }
+        .accessible { $0.value = isOn ? "1" : "0"; $0.role = "switch" }
+    }
+    private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
+        let isBelow = size > 44
+        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
+    }
+}
 struct SwitchToggle: View {
     let configuration: ToggleStyleConfiguration
     @State private var isPressed = false

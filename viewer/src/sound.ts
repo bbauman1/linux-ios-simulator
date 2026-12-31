@@ -12,6 +12,8 @@ const SAMPLES = 0;
 const NAME = 1;
 /** Sounds with less silence between them, in ms, count as one. */
 const GAP = 300;
+/** How much sound is kept for saving, in seconds: about 23 MB. */
+const KEPT = 120;
 
 /** `time` is when the first sample is heard, on performance.now()'s clock. */
 export interface Sound { time: number; samples: Buffer }
@@ -24,6 +26,7 @@ export class SoundInput {
   readonly #server: Server;
   readonly #clients = new Set<Socket>();
   #names: { name: string; time: number }[] = [];
+  readonly #kept: Sound[] = [];
 
   constructor(path: string, onSound: (sound: Sound) => void) {
     this.#server = createServer((socket) => {
@@ -42,6 +45,7 @@ export class SoundInput {
           if (data.readUInt32LE(12) === NAME) this.#started(content.toString(), time);
           else if (data.readUInt32LE(12) === SAMPLES && content.length && content.length % FRAME === 0) {
             this.#hear(time, content);
+            this.#keep({ time, samples: Buffer.from(content) });
             onSound({ time, samples: content });
           }
           data = data.subarray(end);
@@ -55,6 +59,33 @@ export class SoundInput {
   close(): void {
     for (const client of this.#clients) client.destroy();
     this.#server.close();
+  }
+
+  #keep(sound: Sound): void {
+    this.#kept.push(sound);
+    // Not for each block, because taking them out at the front moves all others.
+    if (this.#kept[0]!.time < sound.time - (KEPT + 10) * 1000) this.#kept.splice(0, this.#kept.findIndex((s) => s.time >= sound.time - KEPT * 1000));
+  }
+
+  /** From the first sound of the last seconds to the last one, with the silence between them. */
+  wave(seconds: number): Buffer | undefined {
+    const from = performance.now() - Math.min(seconds, KEPT) * 1000;
+    const sounds = this.#kept.filter((s) => s.time >= from);
+    if (!sounds.length) return undefined;
+    const start = sounds[0]!.time;
+    const last = sounds.at(-1)!;
+    const all = Buffer.alloc(44 + Math.round((last.time - start) / 1000 * RATE) * FRAME + last.samples.length + RATE / 100 * FRAME);
+    let end = 0;
+    for (const { time, samples } of sounds) {
+      // Blocks that follow each other are joined exactly.
+      const place = Math.round((time - start) / 1000 * RATE) * FRAME;
+      if (Math.abs(place - end) > RATE / 1000 * FRAME) end = Math.max(end, place);
+      end += samples.copy(all, 44 + end);
+    }
+    all.write("RIFF", 0); all.writeUInt32LE(36 + end, 4); all.write("WAVEfmt ", 8); all.writeUInt32LE(16, 16);
+    all.writeUInt16LE(1, 20); all.writeUInt16LE(2, 22); all.writeUInt32LE(RATE, 24); all.writeUInt32LE(RATE * FRAME, 28); all.writeUInt16LE(FRAME, 32); all.writeUInt16LE(16, 34);
+    all.write("data", 36); all.writeUInt32LE(end, 40);
+    return all.subarray(0, 44 + end);
   }
 
   #started(name: string, time: number): void {
