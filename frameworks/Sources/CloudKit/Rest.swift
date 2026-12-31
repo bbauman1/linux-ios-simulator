@@ -35,10 +35,6 @@ extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, 
   open var previousServerChangeToken: CKServerChangeToken? = nil
   open var resultsLimit: Int = 0
 } }
-open class CKFetchSubscriptionsOperation: CKDatabaseOperation, @unchecked Sendable {
-  open var fetchSubscriptionsResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  public static func fetchAllSubscriptionsOperation() -> Self { _missing("fetchAllSubscriptionsOperation") }
-}
 extension CKNotification { open class ID: NSObject, @unchecked Sendable {
 } }
 open class CKSyncEngine: NSObject, @unchecked Sendable {

@@ -482,6 +482,9 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
     let fits = asset.isExportable && AVAssetExportSession(asset: asset, presetName: presetName).map { session in outputFileType.map { session.supportedFileTypes.contains($0) } ?? true } ?? false; DispatchQueue.global().async { handler(fits) }
   }
+  open class func compatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?) async -> Bool {
+    await withCheckedContinuation { c in determineCompatibility(ofExportPreset: presetName, with: asset, outputFileType: outputFileType) { c.resume(returning: $0) } }
+  }
   open func cancelExport() { status = .cancelled; process?.terminate() }
   private func run() throws {
     guard status == .unknown else { throw AVError(.unknown) }
