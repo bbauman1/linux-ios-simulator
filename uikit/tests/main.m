@@ -5681,6 +5681,49 @@ static void TestEmptyFieldKeepsSide(void) {
   w.hidden = YES;
   [before makeKeyWindow];
 }
+// A message that slides in, stays and leaves: the second animation waits and leaves the first alone.
+static void TestDelayedAfterRunning(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *toast = [[UIView alloc] initWithFrame:CGRectMake(20, 60, 300, 50)];
+  [w.rootViewController.view addSubview:toast];
+  toast.transform = CGAffineTransformMakeTranslation(0, -140);
+  toast.alpha = 0;
+  SIMHostAdvance(0);
+  __block int came = -1, left = -1;
+  [UIView animateWithDuration:0.6 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0 options:0 animations:^{ toast.transform = CGAffineTransformIdentity; toast.alpha = 1; } completion:^(BOOL f) { came = f; }];
+  [UIView animateWithDuration:0.3 delay:3.2 options:0 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, -140); toast.alpha = 0; } completion:^(BOOL f) { left = f; }];
+  double (^y)(void) = ^{ return [toast.layer.presentationLayer affineTransform].ty; };
+  CHECK(toast.alpha == 0 && toast.transform.ty == -140);
+  NEAR(y(), -140, 1);
+  SIMHostAdvance(0.15);
+  CHECK(y() > -130 && y() < -5);
+  SIMHostAdvance(0.85);
+  NEAR(y(), 0, 0.01); NEAR(toast.layer.presentationLayer.opacity, 1, 0.01);
+  CHECK(came == 1 && left == -1);
+  SIMHostAdvance(1.8);
+  NEAR(y(), 0, 0.01);
+  SIMHostAdvance(0.6);
+  CHECK(y() < -10 && y() > -139);
+  SIMHostAdvance(0.4);
+  NEAR(y(), -140, 0.01);
+  CHECK(left == 1);
+  // A change in between takes over from what is on screen.
+  [UIView animateWithDuration:0.2 animations:^{ toast.transform = CGAffineTransformIdentity; }];
+  [UIView animateWithDuration:0.2 delay:1 options:0 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, -140); } completion:^(BOOL f) { left = 10 + f; }];
+  SIMHostAdvance(0.5);
+  NEAR(y(), 0, 0.01);
+  [UIView animateWithDuration:0.2 animations:^{ toast.transform = CGAffineTransformMakeTranslation(0, 50); }];
+  CHECK(left == 10);
+  SIMHostAdvance(0.05);
+  CHECK(y() >= 0 && y() < 40);
+  SIMHostAdvance(1.5);
+  NEAR(y(), 50, 0.01);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 // Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
 static void TestPresentationMotion(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11331,7 +11374,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
