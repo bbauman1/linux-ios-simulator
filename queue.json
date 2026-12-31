@@ -55,6 +55,14 @@
    "title": "Heights of empty texts, dots in shortened texts, and commands that keep their state",
    "body": "SwiftUI: the last findings of earlier reviews, and text heights measured on Apple's simulator.\n\n- An empty text has no width but is 14 points high, as on iOS 18 and 27.\n- Texts shortened at the start or in the middle show their dots when a text renderer draws them.\n- A sideways lazy row grows when taller cells further on come into view.\n- A background given to a subscription store itself is drawn.\n- An app's commands keep their state between keyboard shortcuts.\n- Small capitals are read aloud as they were written.",
    "since": 1798687778.9866338
+  },
+  {
+   "pr": 1000161,
+   "branch": "swiftui/scoped-animatable",
+   "sha": "aa4a6c732d35266ed30893c048dc5576a84a536e",
+   "title": "Animations inside modifiers, blend modes with opacity, and C++ in Swift frameworks",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound by building two open source projects unmodified: Pow, a library of SwiftUI effects, and Satin, a 3D engine on Metal.\n\nSwiftUI:\n- An animation set inside a view modifier reaches the animatable data of the views it changes. Such values used to jump to their end.\n- A view with a blend mode and an opacity or shadow mixes with the page behind it. It used to mix with an empty layer, so the blend mode had no effect.\n\nBuilding:\n- A framework of Swift and C++ builds with the normal compiler when its `.mm` files hold no Objective-C.\n- `<CoreText/CoreText.h>`, `<CoreGraphics/CoreGraphics.h>` and `<CoreFoundation/CoreFoundation.h>` can be included from C++.\n\nFrameworks:\n- simd: every `simd_make_\u2026` function, `simd_equal` and `simd_matrix`, written by a script for all vector types.\n- ARKit: the camera's matrices for an orientation and a view size, and points projected on the screen. There is still no AR camera.\n- MetalKit: async loading of several textures at once. Also `Thread.main` and an empty `NSRegularExpression`.\n\nNot solved here: Satin's example builds, but its pages stay black. The size of its Metal layer is the reason, and Apple's rule for it is being measured first.\n\nTests: all 555 SwiftUI tests, 63 simd checks, the compiler choice, and a new check for blend modes pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798688191.0075285
   }
  ],
  "refused": {
@@ -71,8 +79,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688169.4962206,
-  "beat": 1798688169.4962206
+  "since": 1798688192.5401468,
+  "beat": 1798688192.5401468
  },
  "limit": 8,
  "runs": [
@@ -349,7 +357,7 @@
   1000155,
   1000156
  ],
- "last": 1000160,
+ "last": 1000161,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
