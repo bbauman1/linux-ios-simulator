@@ -432,7 +432,7 @@ struct SearchRow: View {
 }
 /// What the screens of a stack report. Each part is stored separately and read by its own small
 /// view, so that a report never re-runs the screen it came from.
-@MainActor final class NavigationStore {
+@MainActor final class NavigationStore: HoldsItsView {
     private var bars: [Int: StateLocation<BarContent>] = [:]
     private var titles: [Int: TitleCollapse] = [:]
     let navigator = Navigator(), back = LatestAction()
@@ -449,6 +449,10 @@ struct SearchRow: View {
         let new = TitleCollapse()
         titles[screen] = new
         return new
+    }
+    func letGo() {
+        (navigator.push, navigator.remove, back.action, closed) = ({ _, _ in 0 }, { _ in }, {}, [])
+        destinations = [:]
     }
     /// What to tell about pages that were closed, once the page below has appeared.
     var closed: [@MainActor () -> Void] = []

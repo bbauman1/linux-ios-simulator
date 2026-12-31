@@ -78,7 +78,7 @@ final class PropertyStore {
     }
 
     func unmount() {
-        for slot in slots.values { slot.nested?.unmount() }
+        for slot in slots.values { slot.nested?.unmount(); (slot.object as? StateLocationBase)?.ownerHasLeft() }
         slots = [:]
     }
 }
