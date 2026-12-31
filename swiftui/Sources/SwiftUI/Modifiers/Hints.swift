@@ -34,9 +34,10 @@ extension View {
     nonisolated public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
     nonisolated public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
     nonisolated public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }
-    nonisolated public func help(_ text: LocalizedStringKey) -> some View { self }
-    nonisolated public func help(_ text: Text) -> some View { self }
-    @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
+    nonisolated public func help(_ text: LocalizedStringKey) -> some View { help(Text(text)) }
+    /// A hint for accessibility, as Apple documents. The tag beside the pointer is missing.
+    nonisolated public func help(_ text: Text) -> some View { accessibilityHint(text) }
+    @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { help(Text(text)) }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers, localization: localization)) }
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut } }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts which of Apple's SwiftUI names that exist on iOS are here too.
 
-usage: swiftui/scripts/coverage.py [--missing] [--cache <folder>]     after ./tapsim setup
+usage: swiftui/scripts/coverage.py [--missing] [--quiet] [--cache <folder>]     after ./tapsim setup
 
 The names and the platforms of each come from Apple's public documentation: its index, and one small page per name.
 The first run fetches about 7,100 pages, which takes a few minutes, and keeps them in the cache (.sim/coverage).
@@ -12,7 +12,8 @@ their types are one name. A name counts as here if the compiled modules show it.
  - builders that take any number of parts with one function, and calls whose extra parameters have defaults
  - what UIHostingController inherits
  - what a modified view can do again: Apple lists accessibility modifiers under View and under ModifiedContent
-It says that code compiles, not that it works.
+It says that code compiles, not that it works. Modifiers that only give back what they were called on have no effect here. They are
+counted too, and listed with --quiet. Many of them are for things that a simulator lacks, such as a pointer or haptics.
 """
 import argparse, collections, concurrent.futures, glob, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.parse, urllib.request
 
@@ -127,9 +128,24 @@ def written_differently(name, here, siblings):
     return False
 
 
+def quiet(names):
+    """Those that have modifiers whose every form does nothing."""
+    does, idle = set(), set()
+    for folder in 'swiftui', 'frameworks', 'uikit-bridge':
+        for file in glob.glob(f'{root}/{folder}/Sources/**/*.swift', recursive=True):
+            for line in open(file, encoding='utf-8'):
+                found = re.search(r'\bpublic (?:static )?func (\w+)', line)
+                if not found: continue
+                name, body = found.group(1), line.rstrip()
+                if re.search(r'\{ *self *\}$', body): idle.add(name.lower())
+                elif not re.search(r'\{ *' + name + r'\(', body): does.add(name.lower())  # more than handing on to another form
+    return sorted(n for n in names if (m := re.match(r'(?:view|scene|\w*content|widgetconfiguration)/(\w+)\(', n)) and m.group(1) in idle - does)
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument('--missing', action='store_true', help='also list what is missing')
+    options.add_argument('--quiet', action='store_true', help='also list what is accepted without an effect')
     options.add_argument('--cache', default=root + '/.sim/coverage')
     options = options.parse_args()
     names = apple(options.cache)
@@ -141,7 +157,10 @@ def main():
     missing = sorted(n for n in current if n not in here and n not in inherited and not written_differently(n, here, siblings))
     print(f'{len(current) - len(missing):,} of {len(current):,} names ({(len(current) - len(missing)) / len(current):.0%})')
     print(f"Left out: {len(elsewhere):,} names that don't exist on iOS, {len(names) - len(elsewhere) - len(current):,} deprecated there")
+    idle = quiet(current - set(missing))
+    print(f'Accepted without an effect: {len(idle):,}')
     if options.missing: print(*missing, sep='\n')
+    if options.quiet: print(*idle, sep='\n')
 
 
 if __name__ == '__main__': main()
