@@ -45,7 +45,7 @@ Each of these has a test in `tests/main.m`:
 - Light and dark mode: trait collections, overrides, dynamic and system colours, changes while running
 - `CGPath`, `CGContext`, `UIBezierPath`, `CAGradientLayer`, `CAShapeLayer` (the shape layer has no test yet)
 - `UIImage` from files, data, compiled asset catalogs and system symbols, resizable and template images, `UIImageView`,
-  `UIGraphicsImageRenderer`; colours by name. `heicData()` gives a JPEG, or a PNG for see-through pictures, as nothing here writes HEIC
+  `UIGraphicsImageRenderer`; colours by name
 - Attributed text: fonts, designs, colours, kerning, underlines, paragraph style (one per text)
 - `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
   cells, content configurations, reuse, batch updates and swipe actions

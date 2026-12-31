@@ -15,7 +15,6 @@ extension UIControl.State {
 }
 extension UIImage {
   public func pngData() -> Data? { UIImagePNGRepresentation(self) }
-  public func heicData() -> Data? { UIImageHEICRepresentation(self) }
   public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
   public func heicData() -> Data? { UIImageHEICRepresentation(self) }
 }

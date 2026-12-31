@@ -50,7 +50,6 @@ extension UIImage {
     public func byPreparingForDisplay() async -> UIImage? { self }
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
-    public func heicData() -> Data? { UIImageHEICRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
     public func heicData() -> Data? { UIImageHEICRepresentation(self) }
 }
