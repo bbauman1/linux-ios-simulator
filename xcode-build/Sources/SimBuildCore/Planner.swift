@@ -392,6 +392,12 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            // Other targets find a framework's Swift classes through its module, whose map names this header.
+            if let header = result.header, headers.hasModule, target.kind.isFramework, let wrapper = layout.wrapper {
+                let copy = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
+                output.interface.append(copy)
+                swiftHeader = copy
+            }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     layout.intermediates.appending(path: "swift.modulemap"))
@@ -640,8 +646,10 @@ public final class Planner {
         ]
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
+        // The compiler that knows Objective-C leaves it only the casts to and from CTFont.
+        let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter)
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("names CTFont", about: $0) { $0.contains("CTFont") } : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.

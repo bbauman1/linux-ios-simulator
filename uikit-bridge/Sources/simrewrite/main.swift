@@ -336,7 +336,6 @@ final class Rewriter: SyntaxVisitor {
     let declared: Set<String>
     init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
-    private func range(_ n: some SyntaxProtocol) -> Range<Int> { n.positionAfterSkippingLeadingTrivia.utf8Offset..<n.endPositionBeforeTrailingTrivia.utf8Offset }
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
 
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
@@ -639,9 +638,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         // `let window = delegate?.window`, which the code after it takes as optional twice
-        if let value = b.initializer?.value, isDelegatesWindow(value), ["??", "!!", "?!"].contains(where: { n.root.description.contains(id.text + $0) }) {
-            let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
-        }
+        if let value = b.initializer?.value { keepOptionalTwice(value, id.text, ["??", "!!", "?!"], n) }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == "get" }?.body?.statements)
@@ -700,8 +697,16 @@ final class Rewriter: SyntaxVisitor {
         if let v = viewType(t, list: true) { viewTypes[name + "["] = v }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
-    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
+    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
+        // `guard let window = delegate?.window` leaves one of the two.
+        if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
+    }
     private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
+    private func keepOptionalTwice(_ value: ExprSyntax, _ name: String, _ marks: [String], _ n: some SyntaxProtocol) {
+        guard isDelegatesWindow(value), marks.contains(where: { n.root.description.contains(name + $0) }) else { return }
+        let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+    }
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
@@ -960,22 +965,7 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
             }
-            // UIFont and CTFont are one class at Apple
-            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil {
-                let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? [])
-                if let property = names.contains("CTFont") ? "._ctFont" : names.contains("UIFont") || names.contains("UIKit.UIFont") ? "._uiFont" : nil {
-                    edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)); continue
-                }
-            }
-            // The attributes of a laid out piece of text hold a CTFont, and their keys are strings
-            if imports.contains("CoreText"), let mark = e[i].as(UnresolvedAsExprSyntax.self)?.questionOrExclamationMark {
-                let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? [])
-                if let read = names.contains("UIFont") || names.contains("UIKit.UIFont") ? "_readFont" : names.contains("CTFont") ? "_readCTFont" : names.contains("[NSAttributedString.Key: Any]") ? "_readAttributes" : nil {
-                    let from = range(e[i - 1])
-                    edits.append((from.lowerBound..<from.lowerBound, read + "("))
-                    edits.append((from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))); continue
-                }
-            }
+            if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
         }
@@ -1104,6 +1094,53 @@ func isGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
     while !parts.isEmpty { if all[parts.joined(separator: ".")]?.isGeneric == true { return true }; parts.removeLast() }
     return false
 }
+func range(_ n: some SyntaxProtocol) -> Range<Int> { n.positionAfterSkippingLeadingTrivia.utf8Offset..<n.endPositionBeforeTrailingTrivia.utf8Offset }
+/// UIFont and CTFont are one class at Apple. The edits for a cast between them at `i`, if it is one.
+func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<Int>, String)]? {
+    guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
+    let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? []), isUIFont = names.contains("UIFont") || names.contains("UIKit.UIFont")
+    guard let mark = cast.questionOrExclamationMark else {
+        guard let property = names.contains("CTFont") ? "._ctFont" : isUIFont ? "._uiFont" : nil else { return nil }
+        return [(range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)]
+    }
+    // The attributes of a laid out piece of text hold a CTFont, and their keys are strings
+    guard imports.contains("CoreText"), let read = isUIFont ? "_readFont" : names.contains("CTFont") ? "_readCTFont" : names.contains("[NSAttributedString.Key: Any]") ? "_readAttributes" : nil else { return nil }
+    let from = range(e[i - 1])
+    return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
+}
+/// All that the compiler that knows Objective-C needs
+final class FontCasts: SyntaxVisitor {
+    let imports: Set<String>
+    var edits: [(Range<Int>, String)] = []
+    init(_ tree: SourceFileSyntax) {
+        imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.first?.name.text })
+        super.init(viewMode: .sourceAccurate)
+    }
+    override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let e = Array(n.elements)
+        for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        return .visitChildren
+    }
+}
+/// The source with the edits in it, each line and column that wasn't edited in its old place
+func applying(_ edits: [(Range<Int>, String)], to bytes: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = [], at = 0
+    for (range, text) in edits.sorted(by: { ($0.0.lowerBound, $0.0.isEmpty ? 0 : 1) < ($1.0.lowerBound, $1.0.isEmpty ? 0 : 1) }) where range.lowerBound >= at {
+        out += bytes[at..<range.lowerBound]
+        let old = bytes[range], lines = old.filter { $0 == 10 }.count
+        out += Array(text.utf8)
+        // Padding keeps the rest of the line in its column
+        if lines == 0 { out += [UInt8](repeating: 32, count: max(0, old.count - text.utf8.count)) } else { out += [UInt8](repeating: 10, count: lines) }
+        at = range.upperBound
+    }
+    return out + bytes[at...]
+}
+/// Unchanged files keep their date
+func save(_ text: String, _ name: String) throws {
+    let path = URL(fileURLWithPath: output).appendingPathComponent(name)
+    try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if (try? String(contentsOf: path, encoding: .utf8)) != text { try text.write(to: path, atomically: true, encoding: .utf8) }
+}
 enum Tables { case none, first, override }
 func parentClass(_ name: String, _ all: [String: TypeInfo]) -> (base: String, key: String?) {
     let base = String(all[name]!.parent.prefix { $0 != "<" }.filter { $0 != " " })
@@ -1195,12 +1232,15 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
 /// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
 var internalImports = false
+/// For the compiler that knows Objective-C: only casts between UIFont and CTFont
+var onlyCasts = false
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let a = arguments.next() {
     switch a {
     case "--output": output = arguments.next()!
     case "--module": moduleName = arguments.next()!
     case "--internal-imports": internalImports = true
+    case "--only-casts": onlyCasts = true
     case "--map": map = arguments.next()!
     case "--sources": files += try String(contentsOfFile: arguments.next()!, encoding: .utf8).split(separator: "\n").map(String.init)
     case "--selectors": framework = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: URL(fileURLWithPath: arguments.next()!)))
@@ -1250,6 +1290,17 @@ for (f, text, tree, c) in try spread(files, { f in
     }
 }
 (frameworkNames, ownNames) = (Set(framework.keys), declared)
+if onlyCasts {
+    for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
+        let v = FontCasts(tree)
+        v.walk(tree)
+        if v.edits.isEmpty && !map.isEmpty { return nil }
+        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
+        return (f, output + "/" + copyName(f))
+    }) { copies[f] = copy }
+    if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }
+    exit(0)
+}
 // An override in an extension normally moves into the class. It can't when it overrides what another extension adds.
 for (name, t) in all where t.isClass && !t.overrides.isEmpty {
     var moved: Set<String> = []
@@ -1289,16 +1340,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
         }
     }
     if !r.defaults.isEmpty { r.edits.append((bytes.count..<bytes.count, "\n" + r.defaults)) }
-    var out: [UInt8] = [], at = 0
-    for (range, text) in r.edits.sorted(by: { ($0.0.lowerBound, $0.0.isEmpty ? 0 : 1) < ($1.0.lowerBound, $1.0.isEmpty ? 0 : 1) }) where range.lowerBound >= at {
-        out += bytes[at..<range.lowerBound]
-        let old = bytes[range], lines = old.filter { $0 == 10 }.count
-        out += Array(text.utf8)
-        // Padding keeps the rest of the line in its column
-        if lines == 0 { out += [UInt8](repeating: 32, count: max(0, old.count - text.utf8.count)) } else { out += [UInt8](repeating: 10, count: lines) }
-        at = range.upperBound
-    }
-    out += bytes[at...]
+    let out = applying(r.edits, to: bytes)
     let name = copyName(f)
     var text = String(decoding: out, as: UTF8.self)
     // Foundation for Linux refuses this in async functions, where iOS allows it. The file's own version goes first.
@@ -1322,9 +1364,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let brought = more.isEmpty ? importsIt : ""
     let result = text + more + brought
     if Array(result.utf8) == bytes && !map.isEmpty { return nil }
-    let path = URL(fileURLWithPath: output).appendingPathComponent(name)
-    try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if (try? String(contentsOf: path, encoding: .utf8)) != result { try result.write(to: path, atomically: true, encoding: .utf8) }  // unchanged files keep their date
+    try save(result, name)
     return (f, output + "/" + name)
 }
 for case let (f, copy)? in written { copies[f] = copy }
