@@ -91,7 +91,9 @@
    "title": "SceneKit draws with Metal: shader modifiers, camera effects, Apple's light, and several times the speed",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nSceneKit draws with tapsim's own Metal now, so 3D apps get much closer to iOS, and run several times as fast.\n\n- Shader modifiers work, at all four entry points, with arguments, pictures and `scn_frame`/`scn_node`. One with a mistake draws magenta and logs the compiler's message.\n- Cameras draw bloom, exposure and its adaptation, vignetting, saturation, contrast, color tables, color fringes and depth of field.\n- Physically based materials, all light types, shadows, reflections, cube maps and panoramas follow numbers measured on Apple's iOS 18.0 and 27.2 simulators.\n- Speed, iPhone 17 at 1179 x 2556 pixels with four cores: a full-screen ball at 60 frames a second in all cases of the report, which had 31, and 15 with a cube map; the planet of a real 3D game draws in 17 to 25 ms, from about 110. While something moves, a view that needs more than 25 ms uses coarser pixels.\n- Metal itself: depth tests with several samples, triangle edges and sRGB rows are worked out eight pixels at a time.\n- Views that give their layer its picture with `display(_:)` are asked again after `setNeedsDisplay`.\n\nNot exact: the light on metals where a scene has nothing around it, and depth of field on very large pictures. In a scene with automatic shadow projection Apple's simulator sometimes shows no shadow at all; tapsim shows it.\n\nChecked with 50 new checks against Apple's numbers, and SceneKit's, Collada's and Metal's own.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798684799.8681002,
-   "hurry": false
+   "hurry": false,
+   "ok": "d8576b0aa987bbab2cbe25e2aad4500f23abe63b",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000146,
@@ -133,8 +135,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685481.3355472,
-  "beat": 1798685481.3355474
+  "since": 1798685485.29506,
+  "beat": 1798685485.29506
  },
  "limit": 8,
  "runs": [
@@ -149,18 +151,6 @@
    ],
    "since": 1798684796.5522916,
    "beat": 1798685469.9835856
-  },
-  {
-   "by": "0b2259f1",
-   "kind": "check",
-   "prs": [
-    1000145
-   ],
-   "shas": [
-    "d8576b0aa987bbab2cbe25e2aad4500f23abe63b"
-   ],
-   "since": 1798684803.6707377,
-   "beat": 1798685454.0394776
   },
   {
    "by": "7b817bdf",
