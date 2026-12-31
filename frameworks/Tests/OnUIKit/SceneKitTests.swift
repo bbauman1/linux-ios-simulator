@@ -127,7 +127,7 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
     guest.eulerAngles = SCNVector3Zero; guest.position = SCNVector3(0, 0, 5); sky.background.contents = UIColor.black; sky.rootNode.addChildNode(mirror)
     mirror.geometry?.firstMaterial?.diffuse.contents = UIColor.black; mirror.geometry?.firstMaterial?.lightingModel = .lambert; mirror.geometry?.firstMaterial?.reflective.contents = sides.map { plain($0) }; close(middle(), sides[5], "a mirror shows what is behind the camera", 6)
     mirror.geometry?.firstMaterial?.reflective.contents = nil; mirror.geometry?.firstMaterial?.lightingModel = .physicallyBased; mirror.geometry?.firstMaterial?.diffuse.contents = UIColor.white; mirror.geometry?.firstMaterial?.roughness.contents = 1.0; mirror.geometry?.firstMaterial?.metalness.contents = 0.0
-    sky.lightingEnvironment.contents = plain([188, 188, 188], 64); watch.autoenablesDefaultLighting = false; close(middle(), [188, 188, 188, 255], "lit evenly from all around", 8)
+    sky.lightingEnvironment.contents = plain([188, 188, 188], 64); watch.autoenablesDefaultLighting = false; close(middle(), [171, 171, 171, 255], "lit evenly from all around: a rough surface gives back less", 4)
 
     // Physics
     final class Referee: NSObject, SCNPhysicsContactDelegate {

@@ -522,7 +522,7 @@ void SIMUpdateStaleProperties(void) {
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
-- (BOOL)simDraws { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simDraws { return [self respondsToSelector:@selector(displayLayer:)] || [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
 - (BOOL)simRedrawsOnResize { return NO; }
 - (void)drawRect:(CGRect)r {}
 - (void)setNeedsDisplay { if ([self simDraws]) [_layer setNeedsDisplay]; }

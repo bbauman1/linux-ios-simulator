@@ -126,7 +126,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func look(at target: SCNVector3, up: SCNVector3, localFront: SCNVector3) { simdLook(at: SIMD3(target), up: SIMD3(up), localFront: SIMD3(localFront)) }
   open func simdLook(at target: SIMD3<Float>) { simdLook(at: target, up: SCNNode.simdLocalUp, localFront: SCNNode.simdLocalFront) }
   open func simdLook(at target: SIMD3<Float>, up: SIMD3<Float>, localFront: SIMD3<Float>) {
-    if let q = facingTurn(target - simdWorldPosition, up: up, front: localFront) { simdWorldOrientation = q }
+    let d = target - simdWorldPosition; if simd_length(d) > 1e-6, simd_length(localFront) > 0, simd_dot(d, localFront) < 0, simd_length(simd_cross(simd_normalize(d), simd_normalize(localFront))) < 1e-6 { simdWorldOrientation = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)); return }   // as Apple's, for what lies exactly behind
+    if let q = facingTurn(d, up: up, front: localFront) { simdWorldOrientation = q }
   }
 
   open func simdConvertPosition(_ p: SIMD3<Float>, to other: SCNNode?) -> SIMD3<Float> { let w = world.point(p); return other.map { $0.world.inverse.point(w) } ?? w }
@@ -346,7 +347,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
 func facingTurn(_ direction: SIMD3<Float>, up: SIMD3<Float>, front: SIMD3<Float>) -> simd_quatf? {
   guard simd_length(direction) > 1e-6 else { return nil }
   func frame(_ d: SIMD3<Float>, _ up: SIMD3<Float>) -> simd_float3x3 {
-    let z = simd_normalize(d); var x = simd_cross(up, z); if simd_length(x) < 1e-5 { x = simd_cross(abs(z.y) > 0.9 ? SIMD3(0, 0, 1) : SIMD3(0, 1, 0), z) }
+    let z = simd_normalize(d); var x = simd_cross(up, z); if simd_length(x) < 1e-5 { x = simd_cross(abs(z.x) > 0.9 ? SIMD3(0, 1, 0) : SIMD3(-1, 0, 0), z) }   // straight up or down, as Apple's
     x = simd_normalize(x); return simd_float3x3(x, simd_cross(z, x), z)
   }
   return simd_quatf(frame(direction, up) * frame(front, SCNNode.simdLocalUp).transpose)

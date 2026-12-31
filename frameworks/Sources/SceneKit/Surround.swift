@@ -1,66 +1,78 @@
 import CoreGraphics
 import Foundation
+import Metal
 import simd
 
 /// A picture of everything around a place: a cube's six sides in a strip or a cross, a panorama twice as wide as high, or a mirror ball.
 ///
 /// Side by side, a cube's pictures are right, left, top, bottom, front and back. The front is ahead of a camera that hasn't been turned, which looks along -z.
-struct Surround {
+struct Around {
   enum Layout { case across, down, cross, tallCross, panorama, ball }
-  private let levels: UnsafeMutableBufferPointer<Texture.Level>, layout: Layout, strength: Float, view: simd_float3x3
-  /// How bright the light is that falls on a surface, for each way it can face: a few numbers are enough for something this smooth.
-  private var soft: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)
+  let texture: Texture, layout: Layout
+  /// 1 for a cube, 2 for a panorama, 3 for a ball, as the shaders count.
+  var kind: Int32 { layout == .panorama ? 2 : layout == .ball ? 3 : 1 }
+  var picture: (any MTLTexture)? { kind == 1 ? texture.cube : texture.picture }
 
   static func layout(_ width: Int, _ height: Int) -> Layout? {
     func near(_ ratio: Double) -> Bool { abs(Double(width) / Double(height) / ratio - 1) < 0.02 }
     return near(6) ? .across : near(1 / 6) ? .down : near(4 / 3) ? .cross : near(3 / 4) ? .tallCross : near(2) ? .panorama : near(1) ? .ball : nil
   }
-
   /// With `ball`, square pictures and ones of any other shape are mirror balls. A scene's background is stretched over the view instead.
-  init?(_ p: SCNMaterialProperty, ball: Bool, view: simd_float4x4, soft wanted: Bool = false) {
-    guard let texture = p.texture, let first = texture.levels.first else { return nil }
-    guard let layout = Surround.layout(first.width, first.height) ?? (ball ? .ball : nil), ball || layout != .ball, ball || p.wholeCube || (layout != .cross && layout != .tallCross) else { return nil }
-    (levels, self.layout, strength) = (texture.levels, layout, Float(p.intensity))
-    self.view = simd_float3x3(columns: (view.columns.0.xyz, view.columns.1.xyz, view.columns.2.xyz))
-    soft = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
-    guard wanted else { return }
-    let n = 1024
-    for i in 0..<n {   // evenly spread directions
-      let y = 1 - (Float(i) + 0.5) * 2 / Float(n), r = (1 - y * y).squareRoot(), a = Float(i) * 2.3999632, d = SIMD3(cos(a) * r, y, sin(a) * r), c = at(d, blur: 0.5) * (4 / Float(n))
-      soft.0 += c * 0.282095 * 0.282095
-      let one: Float = 0.488603 * 0.488603 * 2 / 3
-      soft.1 += c * (one * d.x); soft.2 += c * (one * d.y); soft.3 += c * (one * d.z)
-      let k: Float = 1.092548 * 1.092548 / 4
-      let xy: Float = k * d.x * d.y, yz: Float = k * d.y * d.z, xz: Float = k * d.x * d.z
-      let up: Float = 3 * d.z * d.z - 1, side: Float = d.x * d.x - d.y * d.y, k7: Float = 0.315392 * 0.315392 / 4, k8: Float = 0.546274 * 0.546274 / 4
-      soft.4 += c * xy; soft.5 += c * yz; soft.6 += c * xz; soft.7 += c * (k7 * up); soft.8 += c * (k8 * side)
+  init?(_ p: SCNMaterialProperty, ball: Bool) {
+    guard let texture = p.texture else { return nil }
+    guard let layout = Around.layout(texture.picture.width, texture.picture.height) ?? (ball ? .ball : nil), ball || layout != .ball, ball || p.wholeCube || (layout != .cross && layout != .tallCross) else { return nil }
+    (self.texture, self.layout) = (texture, layout)
+  }
+  /// A cube of what surfaces reflect, sharp at first and with a roughness of 1 at the last level, worked out once.
+  func reflected() -> (any MTLTexture)? {
+    if let known = texture.rough { return known }
+    let side = 128, levels = Self.levels, d = MTLTextureDescriptor.textureCubeDescriptor(pixelFormat: .rgba16Float, size: side, mipmapped: true); d.usage = [.renderTarget, .shaderRead]; d.mipmapLevelCount = levels
+    guard let from = picture, let to = Drawing.device.makeTexture(descriptor: d), let buffer = Drawing.queue.makeCommandBuffer() else { return nil }
+    let wide = Float(kind == 1 ? from.width : from.height / 2), deepest = Float(from.mipmapLevelCount - 1)
+    for level in 0..<levels {
+      let rough = Float(level) / Float(levels - 1), a2 = rough * rough * rough * rough, n = level == 0 ? 1 : 64
+      var spots = (0..<n).map { i -> SIMD4<Float> in
+        if level == 0 { return SIMD4(0, 0, 1, max(0, min(deepest, log2(wide / Float(side))))) }
+        // Halfway between looking and light, as often as the surface's tiny mirrors face there
+        let e = (Float(i) + 0.5) / Float(n), a = Float(i) * 2.3999632, c = ((1 - e) / (1 + (a2 - 1) * e)).squareRoot(), s = (1 - c * c).squareRoot(), k = c * c * (a2 - 1) + 1, share = a2 / (.pi * k * k) / 4
+        return SIMD4(2 * c * s * cos(a), 2 * c * s * sin(a), 2 * c * c - 1, max(0, min(deepest, 0.5 * log2(1 / (Float(n) * share) / (4 * .pi / (6 * wide * wide))) + 1)))
+      }.filter { $0.z > 0 }
+      for face in 0..<6 {
+        let p = MTLRenderPassDescriptor(), c = p.colorAttachments[0]!; c.texture = to; c.level = level; c.slice = face; c.loadAction = .dontCare; c.storeAction = .store
+        guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_rough", look: Look(around: kind), blend: nil, color: .rgba16Float, modifiers: nil)), let e = buffer.makeRenderCommandEncoder(descriptor: p) else { return nil }
+        var one = SIMD4<Int32>(Int32(face), Int32(spots.count), 0, 0)
+        e.setRenderPipelineState(way); e.setFragmentBytes(&one, length: 16, index: 0); e.setFragmentBytes(&spots, length: spots.count * 16, index: 1); e.setFragmentTexture(from, index: 12)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding()
+      }
     }
-    let pi = Float.pi; soft = (soft.0 * pi, soft.1 * pi, soft.2 * pi, soft.3 * pi, soft.4 * pi, soft.5 * pi, soft.6 * pi, soft.7 * pi, soft.8 * pi)
+    buffer.commit(); buffer.waitUntilCompleted(); texture.rough = to; return to
   }
+  static let levels = 5
+  /// The light on physically based surfaces of a scene without lights and surroundings, which stays where it is when the camera turns: more from above and from the front, as measured on Apple's simulator.
+  static let usual: [SIMD4<Float>] = [0.5288, -0.1097, 0.4022, 0.1771, -0.0097, -0.0058, 0.001, 0.0698, -0.0859].map { SIMD4($0, $0, $0, 0) }
 
-  func falling(on n: SIMD3<Float>) -> SIMD3<Float> {
-    var c = soft.0; c += soft.1 * n.x; c += soft.2 * n.y; c += soft.3 * n.z
-    c += soft.4 * (n.x * n.y); c += soft.5 * (n.y * n.z); c += soft.6 * (n.x * n.z)
-    c += soft.7 * (3 * n.z * n.z - 1); c += soft.8 * (n.x * n.x - n.y * n.y)
-    return simd_max(c, .zero)
+  /// How bright the light is that falls on a surface, for each way it can face: a few numbers are enough for something this smooth.
+  func soft() -> [SIMD4<Float>] {
+    if let known = texture.soft { return known }
+    var soft = [SIMD3<Float>](repeating: .zero, count: 9); let n = 1024, deep = max(0, log2(Float(kind == 1 ? texture.cube?.width ?? 1 : texture.picture.height / 2)) - 2) / 2, levels = texture.levels, low = min(levels.count - 1, Int(deep)), part = deep - Float(low)
+    for i in 0..<n {   // evenly spread directions
+      let y = 1 - (Float(i) + 0.5) * 2 / Float(n), r = (1 - y * y).squareRoot(), a = Float(i) * 2.3999632, d = SIMD3(cos(a) * r, y, sin(a) * r)
+      var c = read(d, levels[low]); if part > 0.01, low + 1 < levels.count { c = c * (1 - part) + read(d, levels[low + 1]) * part }; c *= 4 / Float(n) * Float.pi
+      let one: Float = 0.488603 * 0.488603 * 2 / 3, k: Float = 1.092548 * 1.092548 / 4, k7: Float = 0.315392 * 0.315392 / 4, k8: Float = 0.546274 * 0.546274 / 4
+      soft[0] += c * (0.282095 * 0.282095); soft[1] += c * (one * d.x); soft[2] += c * (one * d.y); soft[3] += c * (one * d.z)
+      soft[4] += c * (k * d.x * d.y); soft[5] += c * (k * d.y * d.z); soft[6] += c * (k * d.x * d.z)
+      let up: Float = 3 * d.z * d.z - 1, side: Float = d.x * d.x - d.y * d.y; soft[7] += c * (k7 * up); soft[8] += c * (k8 * side)
+    }
+    let out = soft.map { SIMD4($0, 0) }; texture.soft = out; return out
   }
-
-  /// The color in a direction. A `blur` of 0 is sharp, and at 1 a side of the cube is only a few pixels wide.
-  func at(_ d: SIMD3<Float>, blur: Float) -> SIMD3<Float> {
-    let first = levels[0], side = Float(layout == .across ? first.height : layout == .down ? first.width : layout == .cross || layout == .tallCross ? max(first.width, first.height) / 4 : first.height / 2)
-    let deep = max(0, min(1, blur)) * max(0, log2(max(side, 1)) - 2), low = min(levels.count - 1, Int(deep)), part = deep - Float(low)
-    var c = read(d, levels[low]); if part > 0.01, low + 1 < levels.count { c = c * (1 - part) + read(d, levels[low + 1]) * part }
-    return c * strength
-  }
-
   private func read(_ d: SIMD3<Float>, _ level: Texture.Level) -> SIMD3<Float> {
     let width = level.width, height = level.height
     switch layout {
     case .panorama:
-      let u = 0.5 + atan2(d.x, -d.z) / (2 * .pi), v = acos(max(-1, min(1, d.y))) / .pi
+      let u = 0.75 + atan2(d.x, -d.z) / (2 * .pi), v = acos(max(-1, min(1, d.y))) / .pi
       return mix(level, u * Float(width) - 0.5, v * Float(height) - 0.5, 0, width, 0, height, around: true)
     case .ball:
-      let s = view * d, m = 2 * (s.x * s.x + s.y * s.y + (s.z + 1) * (s.z + 1)).squareRoot(), u = m > 0 ? s.x / m + 0.5 : 0.5, v = m > 0 ? 0.5 - s.y / m : 0.5
+      let s = d, m = 2 * (s.x * s.x + s.y * s.y + (s.z + 1) * (s.z + 1)).squareRoot(), u = m > 0 ? s.x / m + 0.5 : 0.5, v = m > 0 ? 0.5 - s.y / m : 0.5
       return mix(level, u * Float(width) - 0.5, v * Float(height) - 0.5, 0, width, 0, height, around: false)
     default:
       let a = simd_abs(d), z = -d.z, face: Int; var u: Float, v: Float
@@ -86,10 +98,4 @@ struct Surround {
     let p = level.pixels, up = p[top + a] * (1 - s) + p[top + b] * s, down = p[bottom + a] * (1 - s) + p[bottom + b] * s
     return (up * (1 - t) + down * t).xyz
   }
-}
-
-/// How much of what is around a physically based surface it reflects, from how it is turned. After Karis, "Physically Based Shading on Mobile".
-func reflects(_ f0: SIMD3<Float>, _ rough: Float, _ facing: Float) -> SIMD3<Float> {
-  let r = SIMD4<Float>(-1, -0.0275, -0.572, 0.022) * rough + SIMD4<Float>(1, 0.0425, 1.04, -0.04), a = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y
-  return f0 * (-1.04 * a + r.z) + SIMD3(repeating: 1.04 * a + r.w)
 }

@@ -45,8 +45,8 @@ extension SCNSceneRenderer {
   public func unprojectPoint(_ p: SCNVector3) -> SCNVector3 { _core.unproject(p) }
   public func nodesInsideFrustum(of node: SCNNode) -> [SCNNode] { var out: [SCNNode] = []; scene?.rootNode.walk { if $0.geometry != nil, _core.sees($0, from: node) { out.append($0) }; return false }; return out }
   public func isNode(_ node: SCNNode, insideFrustumOf eye: SCNNode) -> Bool { _core.sees(node, from: eye) }
-  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { true }
-  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(true) }
+  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { _core.ready(object); return true }
+  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { objects.forEach(_core.ready); completionHandler?(true) }
   public var renderingAPI: SCNRenderingAPI { .metal }
   public var currentViewport: CGRect { CGRect(origin: .zero, size: _core.size) }
 }
@@ -54,6 +54,7 @@ extension SCNSceneRenderer {
 /// What a view and a renderer share.
 public final class _SCNCore: NSObject {
   weak var owner: (any SCNSceneRenderer)?
+  private let canvas = Canvas()
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -61,14 +62,25 @@ public final class _SCNCore: NSObject {
     var out: SCNNode?; scene?.rootNode.walk { if $0.camera != nil { out = $0 }; return out != nil }; return out
   }
   func shot(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> Shot {
-    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), scale: Float(scale))
+    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), sceneTime: time, scale: Float(scale))
   }
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
-    let image = Painter(scene, shot(size, scale, samples, background)).picture()
+    let image = Painter(scene, shot(size, scale, samples, background), canvas).picture()
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
+  }
+  /// Builds what drawing this needs, by drawing it very small.
+  func ready(_ object: Any) {
+    let whole: SCNScene
+    if let s = object as? SCNScene { whole = s } else {
+      whole = SCNScene(); let node = SCNNode()
+      if let n = object as? SCNNode { node.addChildNode(n.clone()) } else if let g = object as? SCNGeometry { node.geometry = g } else if let m = object as? SCNMaterial { let g = SCNPlane(width: 1, height: 1); g.materials = [m]; node.geometry = g } else { return }
+      whole.rootNode.addChildNode(node)
+      if let scene { whole.lightingEnvironment.contents = scene.lightingEnvironment.contents; whole.fogEndDistance = scene.fogEndDistance }
+    }
+    _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture()
   }
   /// One frame of everything that moves. Returns whether something did.
   func step(_ seconds: Double) -> Bool {
@@ -193,16 +205,23 @@ open class SCNView: UIView, SCNSceneRenderer {
     times.removeAll { $0 < now - 1 }
   }
   private var ground: SIMD4<Float> { backgroundColor.map { let c = linear($0.resolvedColor(with: traitCollection).cgColor); return SIMD4(c.xyz * c.w, c.w) } ?? .zero }
-  open override func draw(_ rect: CGRect) {
+  /// The picture goes to the layer as it is, without being drawn a second time.
+  open override func display(_ layer: CALayer) {
     _core.size = bounds.size
     // The time goes with the number of pixels.
     let fine = coarse ? max(1, contentScaleFactor * CGFloat(min(1, 1 / 40 / max(full, 1e-6)).squareRoot())) : contentScaleFactor, start = DispatchTime.now().uptimeNanoseconds
-    guard let image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
+    guard var image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
     if !coarse { full = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
-    UIImage(cgImage: image, scale: fine, orientation: .up).draw(in: bounds)
-    guard showsStatistics else { return }
+    if showsStatistics { image = counted(image, fine) }
+    layer.contentsScale = fine; layer.contents = image
+  }
+  private func counted(_ image: CGImage, _ scale: CGFloat) -> CGImage {
+    let format = UIGraphicsImageRendererFormat(); format.scale = scale
     let words = String(format: "%d fps  nodes:%d  faces:%d", max(times.count - 1, 0), Painter.drawnNodes, Painter.drawnFaces)
-    NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.6)]).draw(at: CGPoint(x: 6, y: bounds.height - safeAreaInsets.bottom - 18))
+    return UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+      UIImage(cgImage: image, scale: scale, orientation: .up).draw(in: bounds)
+      NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.6)]).draw(at: CGPoint(x: 6, y: bounds.height - safeAreaInsets.bottom - 18))
+    }.cgImage ?? image
   }
 
   // MARK: Moving the camera with the fingers. The scene's own camera stays where it is.
