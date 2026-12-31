@@ -108,7 +108,8 @@ func distance(_ from: CLLocationCoordinate2D, _ to: CLLocationCoordinate2D) -> C
 /*@objc(CLHeading)*/ /*@objcMembers*/ public final class CLHeading: NSObject, @unchecked Sendable {
   public let magneticHeading: CLLocationDirection, trueHeading: CLLocationDirection, headingAccuracy: CLLocationDirection, timestamp: Date
   public let x = 0.0, y = 0.0, z = 0.0
-  init(_ heading: Double) { magneticHeading = heading; trueHeading = heading; headingAccuracy = -1; timestamp = Date() }
+  /// The two norths are the same here.
+  init(_ heading: Double, knowsNorth: Bool) { magneticHeading = heading; trueHeading = knowsNorth ? heading : -1; headingAccuracy = 5; timestamp = Date() }
 }
 /*@objc(CLVisit)*/ /*@objcMembers*/ public final class CLVisit: NSObject, @unchecked Sendable {
   public let arrivalDate = Date.distantPast, departureDate = Date.distantFuture, coordinate = kCLLocationCoordinate2DInvalid, horizontalAccuracy: CLLocationAccuracy = -1

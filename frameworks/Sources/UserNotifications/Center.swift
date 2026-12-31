@@ -54,7 +54,7 @@ extension UNUserNotificationCenterDelegate {
   /*@objc(currentNotificationCenter)*/ open class func current() -> UNUserNotificationCenter { shared }
 
   private let lock = NSLock(), queue = DispatchQueue(label: "UNUserNotificationCenter")
-  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
+  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem, place: RegionWatch?)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
   private weak var watcher: (any UNUserNotificationCenterDelegate)?
   private static let key = "simulator.UNAuthorizationOptions"
 
@@ -107,7 +107,7 @@ extension UNUserNotificationCenterDelegate {
     let status = settings.authorizationStatus
     var problem: UNError?
     if status == .denied || status == .notDetermined { problem = UNError(.notificationsNotAllowed) }
-    else if let trigger = request.trigger, !(trigger is UNPushNotificationTrigger), trigger.next(after: Date()) == nil { problem = UNError(.notificationInvalidNoDate) }
+    else if let trigger = request.trigger, !(trigger is UNPushNotificationTrigger), !(trigger is UNLocationNotificationTrigger), trigger.next(after: Date()) == nil { problem = UNError(.notificationInvalidNoDate) }
     if problem == nil { schedule(request) }
     queue.async { [problem] in completionHandler?(problem) }
   }
@@ -117,6 +117,14 @@ extension UNUserNotificationCenterDelegate {
   private func schedule(_ request: UNNotificationRequest) {
     // A request replaces the waiting one of the same name.
     removePendingNotificationRequests(withIdentifiers: [request.identifier])
+    if let trigger = request.trigger as? UNLocationNotificationTrigger {
+      let watch = RegionWatch(trigger.region) { [weak self] in
+        guard let self, self.lock.withLock({ self.pending.contains { $0.request === request } }) else { return }
+        if !trigger.repeats { self.removePendingNotificationRequests(withIdentifiers: [request.identifier]) }
+        self.queue.async { self.deliver(request) }
+      }
+      return lock.withLock { pending.append((request, DispatchWorkItem {}, watch)) }
+    }
     guard let trigger = request.trigger, let date = trigger.next(after: Date()) else { return queue.async { self.deliver(request) } }
     let timer = DispatchWorkItem { [weak self] in
       guard let self else { return }
@@ -124,7 +132,7 @@ extension UNUserNotificationCenterDelegate {
       self.deliver(request)
       if trigger.repeats { self.schedule(request) }
     }
-    lock.withLock { pending.append((request, timer)) }
+    lock.withLock { pending.append((request, timer, nil)) }
     queue.asyncAfter(wallDeadline: .now() + max(0, date.timeIntervalSinceNow), execute: timer)
   }
   private func deliver(_ request: UNNotificationRequest) {
