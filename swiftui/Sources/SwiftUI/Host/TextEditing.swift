@@ -84,6 +84,8 @@ struct KeyboardTraits: Hashable {
     let hasText = StateLocation(false)
     /// How much of the window a keyboard outside this host covers.
     let outsideHeight = StateLocation(CGFloat(0))
+    /// Whether the field that shows this keyboard has a bar of its own above the keys. Then the app's keyboard toolbar isn't there.
+    let outsideHasBar = StateLocation(false)
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
@@ -283,7 +285,7 @@ struct KeyboardTraits: Hashable {
     var coveredHeight: CGFloat {
         guard let traits = keyboard.get() else {
             let outside = outsideHeight.get()
-            return outside > 0 ? outside + (hasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
+            return outside > 0 ? outside + (hasBar.get() && !outsideHasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
         }
         return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }

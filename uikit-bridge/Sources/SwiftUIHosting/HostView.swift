@@ -343,6 +343,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     func keyboardMoves(_ note: Notification) {
         guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
+        // A UIKit field in this view can bring a bar of its own, and that one wins over SwiftUI's keyboard toolbar.
+        var responder: UIResponder? = keyboardTop == nil ? nil : _firstResponder, hasBar = false
+        while let r = responder, r !== self { if r.inputAccessoryView != nil || r.inputAccessoryViewController != nil { hasBar = true }; responder = r.next }
+        if isMade { host.outsideKeyboardHasBar = hasBar }
         setNeedsLayout()
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
