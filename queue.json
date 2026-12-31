@@ -10,17 +10,6 @@
    "hurry": true
   },
   {
-   "pr": 1000112,
-   "branch": "rendering/engine",
-   "sha": "141e1a1ced8c5dab166dcc954cdcdce9b86010b8",
-   "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
-   "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
-   "since": 1798679508.6671283,
-   "hurry": false,
-   "ok": "141e1a1ced8c5dab166dcc954cdcdce9b86010b8",
-   "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
-  },
-  {
    "pr": 1000110,
    "branch": "uikit/window-scene",
    "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
@@ -168,13 +157,14 @@
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
+  "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
+  "1000112": "it conflicts with main in rendering/tests/effects.metal. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680016.3571126,
-  "beat": 1798680016.357113
+  "since": 1798680023.387725,
+  "beat": 1798680023.3877254
  },
  "limit": 8,
  "runs": [
@@ -354,18 +344,6 @@
    "clashing": [
     1000112
    ]
-  },
-  {
-   "by": "faba698f",
-   "kind": "train",
-   "prs": [
-    1000112
-   ],
-   "shas": [
-    "141e1a1ced8c5dab166dcc954cdcdce9b86010b8"
-   ],
-   "since": 1798680016.3571107,
-   "beat": 1798680016.3571107
   }
  ],
  "failed": [],
@@ -638,7 +616,9 @@
   "1000085": 579,
   "1000101": 580
  },
- "clashed": [],
+ "clashed": [
+  "rendering/engine"
+ ],
  "behind": [
   [
    1000094,
