@@ -23,6 +23,10 @@ import UIKit
     case "menus": return UINavigationController(rootViewController: MenusPage())
     case "bars": return UINavigationController(rootViewController: BarsPage())
     case "share": return UINavigationController(rootViewController: SharePage())
+    case "bar-popover": return UINavigationController(rootViewController: BarPopoverPage())
+    case "bar-symbols": return UINavigationController(rootViewController: BarSymbolsPage())
+    case "bar-groups": return groupsInTabs()
+    case "symbol-names": return SymbolNamesPage()
     default: return SplitPage(style: .doubleColumn)
     }
 }
@@ -629,4 +633,80 @@ final class BandsPage: UIViewController {
         },
     ]
     return tabs
+}
+
+// MARK: - Title bars, popovers from their buttons, and what symbols are called
+
+final class BarPopoverPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Popovers"
+        let open = { [weak self] (action: UIAction) in
+            let page = UIViewController()
+            page.view.backgroundColor = .systemYellow
+            page.preferredContentSize = CGSize(width: 260, height: 180)
+            page.modalPresentationStyle = .popover
+            page.popoverPresentationController?.barButtonItem = action.sender as? UIBarButtonItem
+            self?.present(page, animated: true)
+        }
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Start", primaryAction: UIAction(title: "Start", handler: open))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "star"), handler: open))
+    }
+}
+
+/// How far symbols in a bar are from each other, without tabs in the way.
+final class BarSymbolsPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Symbols"
+        func buttons(_ names: [String]) -> [UIBarButtonItem] {
+            names.map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) }
+        }
+        navigationItem.leftBarButtonItems = buttons(["folder", "tag"])
+        navigationItem.rightBarButtonItems = buttons(["plus", "ellipsis.circle", "square.and.arrow.up"])
+        toolbarItems = [.flexibleSpace()] + buttons(["trash", "pencil"])
+    }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = false
+    }
+}
+
+/// Groups in the middle of a bar that has an iPad's tabs in the middle too.
+@MainActor func groupsInTabs() -> UITabBarController {
+    let page = MeasuredPage()
+    page.title = "Groups"
+    let items = ["bold", "italic", "underline"].map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) }
+    page.navigationItem.style = .editor
+    page.navigationItem.centerItemGroups = items.map { $0.creatingFixedGroup() }
+    page.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done)
+    let tabs = UITabBarController()
+    tabs.tabs = ["Groups", "Second", "Third"].map { name in
+        UITab(title: name, image: UIImage(systemName: "circle"), identifier: name) { _ in UINavigationController(rootViewController: name == "Groups" ? page : UIViewController()) }
+    }
+    return tabs
+}
+
+/// Buttons with only a symbol. What each is called is in the accessibility tree, in this order.
+final class SymbolNamesPage: UIViewController {
+    static let names = [
+        "plus", "minus", "xmark", "checkmark", "ellipsis", "ellipsis.circle", "magnifyingglass", "gear", "gearshape", "trash", "pencil", "square.and.pencil",
+        "square.and.arrow.up", "square.and.arrow.down", "arrow.up", "arrow.down", "arrow.left", "arrow.right", "arrow.clockwise", "arrow.counterclockwise", "chevron.left", "chevron.right", "chevron.up", "chevron.down",
+        "house", "person", "person.2", "person.crop.circle", "bell", "bell.fill", "envelope", "phone", "message", "bubble.left", "paperplane", "paperclip",
+        "photo", "camera", "video", "mic", "play", "play.fill", "pause", "stop", "backward", "forward", "speaker.wave.2", "music.note",
+        "heart", "heart.fill", "star", "star.fill", "bookmark", "tag", "flag", "folder", "doc", "doc.text", "book", "tray",
+        "calendar", "clock", "timer", "map", "location", "globe", "lock", "lock.open", "key", "eye", "eye.slash", "hand.thumbsup",
+        "info.circle", "questionmark.circle", "exclamationmark.triangle", "line.3.horizontal", "line.3.horizontal.decrease.circle", "list.bullet", "square.grid.2x2", "slider.horizontal.3", "cart", "creditcard", "gift", "wifi",
+    ]
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        for (index, name) in Self.names.enumerated() {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: name), for: .normal)
+            button.accessibilityIdentifier = name
+            button.frame = CGRect(x: 16 + 60 * (index % 6), y: 70 + 50 * (index / 6), width: 56, height: 44)
+            view.addSubview(button)
+        }
+    }
 }

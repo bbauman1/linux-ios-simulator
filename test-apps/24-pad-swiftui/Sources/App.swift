@@ -25,6 +25,11 @@ import SwiftUI
             case "menus": Menus()
             case "bars": Bars()
             case "share": SharePage()
+            case "title-empty": TitlePage().navigationStack(title: "")
+            case "title-empty-inline": TitlePage(isInline: true).navigationStack(title: "")
+            case "title-none-inline": TitlePage(isInline: true).navigationStack(title: nil)
+            case "title-empty-keyboard": TitlePage(isInline: true, hasKeyboardBar: true).navigationStack(title: "")
+            case "bar-popover": BarPopover()
             case "navigation-view": OlderNavigation(count: 1)
             case "navigation-view-two": OlderNavigation(count: 2)
             case "navigation-view-three": OlderNavigation(count: 3)
@@ -642,4 +647,55 @@ struct BarsInTabs: View {
                 .toolbar { items }
         }
     }
+}
+
+// MARK: - Which titles make a bar, on the page and in a sheet
+
+struct TitlePage: View {
+    var isInline = false, hasKeyboardBar = false
+    var isSheet = false
+    @State private var shows = false
+    @State private var text = ""
+
+    func navigationStack(title: String?) -> some View {
+        NavigationStack { if let title { navigationTitle(title) } else { self } }
+    }
+
+    var body: some View {
+        List {
+            Text("First row")
+            TextField("Field", text: $text)
+            if !isSheet { Button("Open sheet") { shows = true } }
+            Metrics(name: isSheet ? "sheet" : "page").frame(height: 30)
+        }
+        .navigationBarTitleDisplayMode(isInline ? .inline : .automatic)
+        .toolbar {
+            if hasKeyboardBar {
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Finish") {} }
+            }
+        }
+        .sheet(isPresented: $shows) {
+            NavigationStack { TitlePage(isInline: isInline, hasKeyboardBar: hasKeyboardBar, isSheet: true).navigationTitle("") }
+        }
+    }
+}
+
+struct BarPopover: View {
+    @State private var isAtStart = false
+    @State private var isAtEnd = false
+
+    var body: some View {
+        NavigationStack {
+            List(0..<30, id: \.self) { Text("Row \($0)") }.navigationTitle("Popovers").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Start") { isAtStart = true }.popover(isPresented: $isAtStart) { content }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { isAtEnd = true } label: { Label("End", systemImage: "star") }.popover(isPresented: $isAtEnd) { content }
+                    }
+                }
+        }
+    }
+    private var content: some View { Text("In the popover").padding(40) }
 }
