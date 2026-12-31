@@ -1,4 +1,3 @@
-@_implementationOnly import CPDF
 @_implementationOnly import SimRender
 import Foundation
 
@@ -27,56 +26,60 @@ public final class CGDataConsumer {
     public func _put(_ data: Data) -> Bool { put(data) }
 }
 
-/// A PDF that a context writes. Every page is one picture of what was drawn, at three pixels per point: it prints well, but its words can't be selected.
+/// A PDF that a context writes. Pages are recordings, and the renderer turns them into real text and shapes.
 final class PDFWriter {
-    let consumer: CGDataConsumer, document: CGPDFDocument, box: CGRect
-    var page: CGRect?, links: [(CGRect, String)] = []
-    init?(_ consumer: CGDataConsumer, _ box: CGRect?) {
-        guard let document = CGPDFDocument(_empty: ()) else { return nil }
+    let consumer: CGDataConsumer, file: OpaquePointer, box: CGRect
+    var page: CGRect?
+    private var isSaved = false, hasPages = false
+    init?(_ consumer: CGDataConsumer, _ box: CGRect?, _ info: CFDictionary? = nil) {
         // Without a size, US Letter
-        self.consumer = consumer; self.document = document; self.box = box.map(\.standardized).flatMap { $0.isEmpty ? nil : $0 } ?? CGRect(x: 0, y: 0, width: 612, height: 792)
+        self.consumer = consumer; self.box = box.map(\.standardized).flatMap { $0.isEmpty ? nil : $0 } ?? CGRect(x: 0, y: 0, width: 612, height: 792)
+        func about(_ key: CFString) -> String? {
+            let value = info?.object(forKey: key)
+            return value as? String ?? (value as? [String])?.joined(separator: ", ")
+        }
+        guard let file = sr_pdf_create(about(kCGPDFContextTitle), about(kCGPDFContextAuthor), about(kCGPDFContextSubject), about(kCGPDFContextKeywords), about(kCGPDFContextCreator)) else { return nil }
+        self.file = file
     }
-    static func paper(_ box: CGRect) -> OpaquePointer { sr_context_create_recording(SrSize(width: Double(box.width), height: Double(box.height))) }
+    deinit { if !isSaved { _ = sr_pdf_finish(file, { _, _, _ in }, nil) } }
+    static func paper(_ box: CGRect) -> OpaquePointer { sr_context_create_page(SrSize(width: Double(box.width), height: Double(box.height))) }
+    /// From the page's coordinates, which go up, to the recording's.
+    private func place(_ r: CGRect, _ page: CGRect) -> SrRect {
+        SrRect(origin: SrPoint(x: Double(r.minX - page.minX), y: Double(page.maxY - r.maxY)), size: SrSize(width: Double(r.width), height: Double(r.height)))
+    }
+    func link(_ rect: CGRect, to address: String) { if let page { sr_pdf_link(file, place(rect, page), address) } }
+    func link(_ rect: CGRect, toDestination name: String) { if let page { sr_pdf_link_to_destination(file, place(rect, page), name) } }
+    func destination(_ name: String, at point: CGPoint) { if let page { sr_pdf_destination(file, place(CGRect(origin: point, size: .zero), page).origin, name) } }
     /// Adds the open page, with what was drawn on `paper`. Answers its size.
     func finish(_ paper: OpaquePointer) -> CGRect? {
         guard let box = page else { return nil }
         page = nil
-        let scale = min(3, 8192 / Double(max(box.width, box.height)))
-        guard let drawn = sr_context_finish_recording(paper) else { return nil }
-        defer { sr_release(UnsafeMutableRawPointer(drawn)) }
-        let picture = sr_image_create_from_picture(drawn, SrSize(width: Double(box.width), height: Double(box.height)), scale, false)
-        defer { if let picture { sr_release(UnsafeMutableRawPointer(picture)) } }
-        let page = document._addPage(box.size, picture.map { CGImage._sim(retaining: UnsafeMutableRawPointer($0), alpha: .last, gray: false) })
-        for (rect, address) in links {
-            guard let page, let link = sim_pdf_annot_add(page._handle, 2) else { continue }
-            sim_pdf_annot_set_rect(link, [Double(rect.minX - box.minX), Double(rect.minY - box.minY), Double(rect.maxX - box.minX), Double(rect.maxY - box.minY)])
-            sim_pdf_annot_set_link(link, address); sim_pdf_annot_close(link)
-        }
-        links = []
+        let drawn = sr_context_finish_recording(paper)
+        sr_pdf_add_page(file, drawn, SrSize(width: Double(box.width), height: Double(box.height))); hasPages = true
+        if let drawn { sr_release(UnsafeMutableRawPointer(drawn)) }
         return box
     }
-    private var isSaved = false
     func save() {
         guard !isSaved else { return }
         isSaved = true
         var data = Data()
         let isWritten = withUnsafeMutablePointer(to: &data) { place in
-            sim_pdf_save(document._handle, place) { context, bytes, count in context!.assumingMemoryBound(to: Data.self).pointee.append(bytes!.assumingMemoryBound(to: UInt8.self), count: count) }
+            sr_pdf_finish(file, { context, bytes, count in context!.assumingMemoryBound(to: Data.self).pointee.append(bytes!.assumingMemoryBound(to: UInt8.self), count: count) }, place)
         }
         if isWritten { _ = consumer._put(data) }
     }
 }
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/CoreGraphics/PDFContext.swift has these for the contexts that are C's.
 extension CGContext {
-    private convenience init?(_ consumer: CGDataConsumer, _ box: CGRect?) {
-        guard let writer = PDFWriter(consumer, box) else { return nil }
+    private convenience init?(_ consumer: CGDataConsumer, _ box: CGRect?, _ info: CFDictionary?) {
+        guard let writer = PDFWriter(consumer, box, info) else { return nil }
         let first = PDFWriter.paper(writer.box)
         self.init(live: first, owner: nil); sr_release(UnsafeMutableRawPointer(first)); pdf = writer
     }
-    public convenience init?(consumer: CGDataConsumer, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) { self.init(consumer, mediaBox?.pointee) }
+    public convenience init?(consumer: CGDataConsumer, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) { self.init(consumer, mediaBox?.pointee, auxiliaryInfo) }
     public convenience init?(_ url: CFURL, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) {
         guard let consumer = CGDataConsumer(url: url) else { return nil }
-        self.init(consumer, mediaBox?.pointee)
+        self.init(consumer, mediaBox?.pointee, auxiliaryInfo)
     }
     func toPage(_ rect: CGRect, _ page: CGRect) -> CGRect { convertToDeviceSpace(rect) }
 }
@@ -109,9 +112,15 @@ extension CGContext {
     /// A link on the page, in the coordinates of the drawing.
     public func setURL(_ url: CFURL, for rect: CGRect) {
         guard let pdf, let page = pdf.page else { return }
-        pdf.links.append((toPage(rect, page), (url as URL).absoluteString))
+        pdf.link(toPage(rect, page), to: (url as URL).absoluteString)
     }
-    /// Links inside a document are left out.
-    public func addDestination(_ name: CFString, at point: CGPoint) {}
-    public func setDestination(_ name: CFString, for rect: CGRect) {}
+    /// A place in the document that `setDestination` can link to.
+    public func addDestination(_ name: CFString, at point: CGPoint) {
+        guard let pdf, let page = pdf.page else { return }
+        pdf.destination(name as String, at: toPage(CGRect(origin: point, size: .zero), page).origin)
+    }
+    public func setDestination(_ name: CFString, for rect: CGRect) {
+        guard let pdf, let page = pdf.page else { return }
+        pdf.link(toPage(rect, page), toDestination: name as String)
+    }
 }

@@ -18,7 +18,7 @@ extension CGContext: _CGContextMaking {}
 public protocol _CGContextMaking {}
 extension _CGContextMaking where Self: CGContext {
   public init?(consumer: CGDataConsumer, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) {
-    guard let writer = PDFWriter(consumer, mediaBox?.pointee) else { return nil }
+    guard let writer = PDFWriter(consumer, mediaBox?.pointee, auxiliaryInfo) else { return nil }
     let paper = PDFWriter.paper(writer.box), context = makeContext(paper).takeRetainedValue()
     objc_setAssociatedObject(context, &place, OpenPDF(writer, paper), .OBJC_ASSOCIATION_RETAIN)
     self = unsafeDowncast(context, to: Self.self)

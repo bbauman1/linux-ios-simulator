@@ -113,8 +113,8 @@ Each of these has a test in `tests/main.m`:
   them into PDF files. There is no printer, so the print panel never opens
 - Cells and headers that follow their state (`configurationState`, `configurationUpdateHandler`), and `UIBackgroundConfiguration`
 - Highlighted text (`NSTextHighlightStyle`); its colours are from memory of iOS
-- PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Each page is one
-  picture, so its text can't be selected
+- PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Text
+  stays text, shapes stay shapes, and so do layers drawn with `render(in:)`. Only blurs and the like become pictures
 - TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`, viewport layout, selection navigation) on top of the TextKit 1 layout, all
   text at once. Text views use TextKit 1, so their `textLayoutManager` is nil; attachments shown by a view work in both
 - Right-to-left layout, for a language that is read that way or with the launch arguments `-AppleTextDirection YES

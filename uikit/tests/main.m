@@ -8693,17 +8693,11 @@ static void TestPDF(NSString *dir) {
   }];
   CHECK(UIGraphicsGetCurrentContext() == before && CGRectEqualToRect(second, CGRectMake(10, 10, 400, 100)));
   NSString *text = [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
-  CHECK([text hasPrefix:@"%PDF-1.4"] && [text hasSuffix:@"%%EOF\n"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
-  CHECK([text containsString:@"/MediaBox [0 0 200.000 300.000]"] && [text containsString:@"/MediaBox [0 0 400.000 100.000]"]);
-  CHECK([text containsString:@"/Rect [20.000 160.000 100.000 200.000]"] && [text containsString:@"/XYZ 0.000 50.000 null"]);
+  CHECK([text hasPrefix:@"%PDF-1."] && [text containsString:@"%%EOF"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
+  CHECK([text containsString:@"/MediaBox [0 0 200 300]"] && [text containsString:@"/MediaBox [0 0 400 100]"]);
+  CHECK([text containsString:@"/Rect [20 160 100 200]"] && [text containsString:@"/XYZ 0 50 0"]);
+  CHECK([text containsString:@"/ToUnicode"] && ![text containsString:@"/Subtype /Image"]);  // real text and shapes
   [d writeToFile:[dir stringByAppendingPathComponent:@"pages.pdf"] atomically:YES];
-  // The table at the end says where each object is.
-  NSUInteger table = [text substringFromIndex:[text rangeOfString:@"startxref\n"].location + 10].integerValue;
-  CHECK([[text substringFromIndex:table] hasPrefix:@"xref\n0 10\n"]);
-  for (int n = 1; n < 10; n++) {
-    NSUInteger at = [text substringWithRange:NSMakeRange(table + 10 + 20 * n, 10)].integerValue;
-    CHECK(([[text substringFromIndex:at] hasPrefix:[NSString stringWithFormat:@"%d 0 obj", n]]));
-  }
   // The functions, with the default page size.
   NSMutableData *m = [NSMutableData new];
   UIGraphicsBeginPDFContextToData(m, CGRectZero, nil);

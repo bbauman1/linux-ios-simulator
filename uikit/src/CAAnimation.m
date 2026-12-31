@@ -913,21 +913,36 @@ static BOOL SIMSetTransformPart(CATransform3D *t, NSString *part, id v) {
 
 #pragma mark Snapshots and transitions
 
-SrImage *SIMCopyLayerImage(CALayer *layer) {
-  CGRect b = layer.bounds;
-  if (CGRectIsEmpty(b)) return NULL;
+// `draw` gets the layer as if it had no position, transform or opacity of its own.
+static void Alone(CALayer *layer, void (^draw)(SrLayer *l)) {
   SrLayer *l = layer.srLayer;
   static const SrLayerProperty props[] = {SR_POSITION, SR_ANCHOR_POINT, SR_TRANSFORM, SR_OPACITY, SR_HIDDEN};
   static const double plain[][16] = {{0, 0}, {0, 0}, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, {1}, {0}};
   double old[5][16];
   int counts[5];
   for (int i = 0; i < 5; i++) { counts[i] = sr_layer_get(l, props[i], old[i], 16); sr_layer_set(l, props[i], plain[i], counts[i]); }
-  SrSurface *s = sr_surface_create(b.size.width, b.size.height, UIScreen.mainScreen.scale);
-  sr_surface_render(s, l, SIMNow(), sr_rgba(0, 0, 0, 0));
-  SrImage *image = sr_surface_copy_image(s);
-  sr_release(s);
+  draw(l);
   for (int i = 0; i < 5; i++) sr_layer_set(l, props[i], old[i], counts[i]);
+}
+SrImage *SIMCopyLayerImage(CALayer *layer) {
+  CGRect b = layer.bounds;
+  if (CGRectIsEmpty(b)) return NULL;
+  __block SrImage *image = NULL;
+  Alone(layer, ^(SrLayer *l) {
+    SrSurface *s = sr_surface_create(b.size.width, b.size.height, UIScreen.mainScreen.scale);
+    sr_surface_render(s, l, SIMNow(), sr_rgba(0, 0, 0, 0));
+    image = sr_surface_copy_image(s);
+    sr_release(s);
+  });
   return image;
+}
+void SIMDrawLayer(CALayer *layer, SrContext *c) {
+  CGRect b = layer.bounds;
+  if (CGRectIsEmpty(b)) return;
+  sr_context_save(c);
+  sr_context_translate(c, b.origin.x, b.origin.y);
+  Alone(layer, ^(SrLayer *l) { sr_layer_render(l, c, SIMNow()); });
+  sr_context_restore(c);
 }
 static CALayer *Picture(CALayer *of, CGSize size) {
   CALayer *l = [CALayer new];
