@@ -1,13 +1,24 @@
 {
  "waiting": [
   {
+   "pr": 1000126,
+   "branch": "uikit/core",
+   "sha": "3674075218225a8fe1067b59b45668974e3574b5",
+   "title": "One look from Info.plist, traits of window scenes, delegate methods of subclasses, and windows that go away",
+   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798680799.8049033,
+   "hurry": true,
+   "ok": "794b7669f71181d43647db4b769ed1f64088cd42",
+   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
+  },
+  {
    "pr": 1000123,
    "branch": "viewer/setup-limits",
    "sha": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
    "title": "Setup and releases don't wait forever",
    "body": "The setup of the release that started at 00:34 UTC on 31 December ran for more than 50 minutes, where 12 to 17 are normal. Its log can't be read while it runs, so this closes every way we found in which it can wait forever:\n\n- The Swift download had no time limit. It now gives up on a connection that stands still for a minute and tries three times.\n- Git gives up on a download that stands still for a minute. What it left half done no longer breaks the next try.\n- In the frameworks' build, a module can wait for another one. If the step before that one failed, it waited forever. Now any failure ends the wait.\n- The release gives setup 40 minutes and then tries once more, which carries on with the parts that are ready. If both fail, the run shows the end of the logs as a note.",
    "since": 1798680426.568197,
-   "hurry": true,
+   "hurry": false,
    "ok": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
    "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
   },
@@ -32,17 +43,6 @@
    "hurry": false,
    "ok": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
    "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
-  },
-  {
-   "pr": 1000126,
-   "branch": "uikit/core",
-   "sha": "3674075218225a8fe1067b59b45668974e3574b5",
-   "title": "One look from Info.plist, traits of window scenes, delegate methods of subclasses, and windows that go away",
-   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798680799.8049033,
-   "hurry": false,
-   "ok": "794b7669f71181d43647db4b769ed1f64088cd42",
-   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
   },
   {
    "pr": 1000094,
@@ -176,7 +176,8 @@
    "sha": "8cc2b1120b68624e3c89e5aa5d3dfc82ef4a7814",
    "title": "tapsim new, restart in another language or text size, tilt and shake",
    "body": "More of what agents asked for while they built five apps with tapsim.\n\n- `tapsim new <name>` makes a folder with an Xcode project, an app and a unit test, for SwiftUI or with `--uikit`. The project takes in new files by itself, so nobody has to write project.pbxproj by hand.\n- `restart` takes a `language`, a `region`, a `text_size` and any of the settings in `tapsim help settings`. They stay for later restarts.\n- `tilt` moves the phone for apps that use its motion sensors, and `shake` shakes it. UIKit's part of shaking comes from another branch.\n- The tree shows what a picker's wheel says, not only its row number.\n- `merge.py` makes its test checkout anew if git forgot it, for example after `.sim` was copied.",
-   "since": 1798681743.8457265
+   "since": 1798681743.8457265,
+   "hurry": false
   }
  ],
  "refused": {
