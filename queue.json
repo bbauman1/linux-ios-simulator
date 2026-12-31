@@ -133,6 +133,14 @@
    "title": "Optional pointers in C functions, optional delegate methods of every framework, and Swift Crypto on CryptoKit",
    "body": "Found by building open source apps with the packages that many apps share: Lottie, Supabase, Swift Crypto, Swift Sharing and OAuthSwift. All of them compile now.\n\n- **C functions with optional pointers.** `fclose`, `fread`, `fseek`, `strlen`, `memset` and 30 others take what may be nil, as they do with Apple's headers. Linux's headers refuse it. (Lottie)\n- **Swift Crypto** hands its work to CryptoKit, as on iOS. A file for Linux asked for a library that isn't built then.\n- **Optional delegate methods.** `delegate?.done?(self)` works for the delegates of all our frameworks, about 700 methods; before, it did for UIKit and MapKit. (OAuthSwift)\n- **Items of AnyObject:** `table[\"error\"]?[\"code\"]`, where the table is a `[String: AnyObject]`. (OAuthSwift)\n- `SSLCipherSuite` comes with Foundation, and a source that watches a file can go to other threads. (Supabase, Swift Sharing)\n\nTests: `FileEventsTests`, `any-items.swift`, `SettingsTests`.\n- `perror` in converted libraries prints the right error.",
    "since": 1798678987.071845
+  },
+  {
+   "pr": 1000106,
+   "branch": "scenekit/values",
+   "sha": "fe238ff70a77d5416cfc1249b380c565035ce868",
+   "title": "SceneKit: arguments of shader modifiers, and a log line for what isn't drawn",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n- An app that set an argument of a shader modifier with `SCNMaterial.setValue(_:forKey:)` crashed. Materials now keep any value under any name, know their own properties by name, and take paths such as `diffuse.contents`. Copies of a material keep its shader modifiers.\n- What SceneKit accepts without drawing it is said once in the log: shader modifiers, a camera's depth of field, bloom, vignetting, saturation, contrast, color fringes, motion blur and ambient occlusion, and debug options.\n\nChecked with a new test, and SceneKit's own 287 checks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798679013.0071843
   }
  ],
  "refused": {
@@ -147,8 +155,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679008.1451685,
-  "beat": 1798679008.1451685
+  "since": 1798679014.0791583,
+  "beat": 1798679014.0791585
  },
  "limit": 8,
  "runs": [
@@ -508,7 +516,7 @@
   1000078,
   1000092
  ],
- "last": 1000105,
+ "last": 1000106,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
