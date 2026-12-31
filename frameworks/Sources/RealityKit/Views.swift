@@ -146,11 +146,20 @@ public struct RealityViewCameraContent: RealityViewContentProtocol {
   public func remove(_ entity: Entity) { root.removeChild(entity) }
   public func subscribe<E: Event>(to kind: E.Type, on source: (any EventSource)? = nil, componentType: (any Component.Type)? = nil, _ tell: @escaping (E) -> Void) -> EventSubscription { view.scene.listen(kind, source, componentType, tell) }
   public func project(vector p: SIMD3<Float>, from e: Entity? = nil, to space: some CoordinateSpaceProtocol = .local) -> CGPoint? { view.project(e?.convert(position: p, to: nil) ?? p) }
-  public func ray(through p: CGPoint, in space: some CoordinateSpaceProtocol = .local, to e: Entity? = nil) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? { view.ray(through: p) }
+  @_disfavoredOverload public func ray(through p: CGPoint, in space: some CoordinateSpaceProtocol = .local, to e: Entity? = nil) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? { view.ray(through: p) }
   public func entity(at p: CGPoint, in space: some CoordinateSpaceProtocol = .local, query: CollisionCastQueryType = .nearest, mask: CollisionGroup = .all) -> Entity? { view.hitTest(p, query: query, mask: mask).first?.entity }
   public func hitTest(point p: CGPoint, in space: some CoordinateSpaceProtocol = .local, query: CollisionCastQueryType = .nearest, mask: CollisionGroup = .all) -> [CollisionCastHit] { view.hitTest(p, query: query, mask: mask) }
 }
 public typealias RealityViewContent = RealityViewCameraContent
+extension RealityViewCameraContent: RealityCoordinateSpaceProjecting {
+  private func into(_ space: some RealityCoordinateSpace) -> float4x4 { space is CameraRealityCoordinateSpace ? view.cameraTransform.matrix.inverse : matrix_identity_float4x4 }
+  public func ray(through p: CGPoint, in space: some CoordinateSpaceProtocol, to target: some RealityCoordinateSpace) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
+    view.ray(through: p).map { let m = into(target); return (m.point($0.origin), simd_normalize(m.direction($0.direction))) }
+  }
+  public func unproject(_ p: CGPoint, from space: some CoordinateSpaceProtocol, to target: some RealityCoordinateSpace, ontoPlane plane: float4x4) -> SIMD3<Float>? { view.unproject(p, ontoPlane: plane).map { into(target).point($0) } }
+  public func project(point p: SIMD3<Float>, to space: some CoordinateSpaceProtocol) -> CGPoint? { view.project(p) }
+  public func entities(at p: CGPoint, in space: some CoordinateSpaceProtocol) -> [Entity] { view.entities(at: p) }
+}
 @preconcurrency @MainActor public struct RealityViewDefaultPlaceholder: SwiftUI.View { public init() {}; public var body: some SwiftUI.View { Color.clear } }
 
 /// `.realityViewCameraControls`: what a drag does to the camera

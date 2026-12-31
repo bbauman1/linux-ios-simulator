@@ -248,6 +248,9 @@ final class Collector: SyntaxVisitor {
             types[key]!.overrides.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }"))
         }
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
+        // The methods of a delegate are Objective-C's without saying so, so that a class of the app can override them where an extension has them.
+        if !isOverride(n.modifiers), !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }),
+           extensionAround(n)?.inheritanceClause?.inheritedTypes.contains(where: { $0.type.trimmedDescription.hasPrefix("UI") && ["Delegate", "DataSource"].contains(where: $0.type.trimmedDescription.hasSuffix) }) == true { types[key]!.added.insert(swiftName(base, l)) }
         if isObjC(n.attributes), !isUnavailable(n), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
             if extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(swiftName(base, l)) }

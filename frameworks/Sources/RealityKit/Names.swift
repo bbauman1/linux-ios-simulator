@@ -398,16 +398,15 @@ public protocol RealityCoordinateSpaceConverting {
   func convert(transform: Transform, from: some RealityCoordinateSpace, to: some CoordinateSpaceProtocol) -> AffineTransform3D
   func convert(vector: SIMD3<Float>, from: some RealityCoordinateSpace, to: some CoordinateSpaceProtocol) -> Vector3D
 }
-public struct SceneRealityCoordinateSpace: @unchecked Sendable {
+public struct SceneRealityCoordinateSpace: RealityCoordinateSpace, @unchecked Sendable {
   public init() {  }
 }
-public struct CameraRealityCoordinateSpace: @unchecked Sendable {
+public struct CameraRealityCoordinateSpace: RealityCoordinateSpace, @unchecked Sendable {
   public init() {  }
 }
-public protocol RealityCoordinateSpace {
-  static var camera: CameraRealityCoordinateSpace { get }
-  static var scene: SceneRealityCoordinateSpace { get }
-}
+public protocol RealityCoordinateSpace {}
+extension RealityCoordinateSpace where Self == SceneRealityCoordinateSpace { public static var scene: Self { .init() } }
+extension RealityCoordinateSpace where Self == CameraRealityCoordinateSpace { public static var camera: Self { .init() } }
 public protocol RealityCoordinateSpaceProjecting {
   func entities(at: CGPoint, in b: some CoordinateSpaceProtocol) -> [Entity]
   func entity(at: CGPoint, in b: some CoordinateSpaceProtocol) -> Entity?

@@ -31,3 +31,14 @@ extension NSTextStorage {
     public func addAttribute(_ name: NSAttributedString.Key, value: Any, range r: NSRange) { addAttributes([name: value], range: r) }
     public func removeAttribute(_ name: NSAttributedString.Key, range r: NSRange) { so_attributed_remove(_o, _ns(name.rawValue), range(r)) }
 }
+/// The text of a storage, as Foundation's own class: changes to it change the storage. It reads the text again when the storage has another length.
+private final class StorageText: NSMutableString {
+    private var storage: NSTextStorage!, text = NSString()
+    convenience init(_ storage: NSTextStorage) { self.init(capacity: 0); self.storage = storage; read() }
+    private func read() { text = _attributed(storage._o).string as NSString }
+    private func fresh() -> NSString { if storage != nil, text.length != storage.length { read() }; return text }
+    override var length: Int { fresh().length }
+    override func character(at index: Int) -> unichar { fresh().character(at: index) }
+    override func replaceCharacters(in r: NSRange, with s: String) { so_attributed_replace(storage._o, range(r), _ns(s)); read() }
+}
+extension NSTextStorage { public var mutableString: NSMutableString { StorageText(self) } }

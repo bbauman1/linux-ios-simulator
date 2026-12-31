@@ -82,9 +82,10 @@ typedef NS_ENUM(NSUInteger, UIDocumentBrowserImportMode) { UIDocumentBrowserImpo
 @end
 @interface UIDocumentBrowserViewController : UIViewController
 /// Lists files of every type. In Swift the types are identifiers, as strings.
-- (instancetype)initForOpeningContentTypes:(nullable NSArray<NSString *> *)contentTypeIdentifiers NS_SWIFT_NAME(init(forOpening:));
+- (instancetype)initForOpeningContentTypes:(nullable NSArray<NSString *> *)contentTypeIdentifiers NS_SWIFT_NAME(init(forOpeningFilesWithContentTypes:));
 @property(nullable, nonatomic, weak) id<UIDocumentBrowserViewControllerDelegate> delegate;
 @property(nonatomic) BOOL allowsDocumentCreation, allowsPickingMultipleItems, shouldShowFileExtensions;
+- (void)renameDocumentAtURL:(NSURL *)documentURL proposedName:(NSString *)proposedName completionHandler:(void (^)(NSURL *_Nullable finalURL, NSError *_Nullable error))completionHandler NS_SWIFT_NAME(renameDocument(at:proposedName:completionHandler:));
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *additionalLeadingNavigationBarButtonItems, *additionalTrailingNavigationBarButtonItems;
 - (void)revealDocumentAtURL:(NSURL *)url importIfNeeded:(BOOL)importIfNeeded completion:(void (^_Nullable)(NSURL *_Nullable revealedDocumentURL, NSError *_Nullable error))completion;
 @end

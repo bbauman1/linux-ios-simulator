@@ -105,6 +105,11 @@ open class UIDocument: NSObject {
     }
     open var hasUnsavedChanges: Bool { states[at] != saved }
     private func markSaved() { saved = states[at]; _endTypingSteps() }
+    /// The file has another name or place now.
+    open nonisolated func presentedItemDidMove(to newURL: URL) {
+        let move: @MainActor @Sendable () -> Void = { self.fileURL = newURL }
+        if Thread.isMainThread { MainActor.assumeIsolated(move) } else { DispatchQueue.main.sync(execute: move) }
+    }
     open func updateChangeCount(_ change: ChangeKind) {
         func new() -> Int { made += 1; return made }
         switch change {
@@ -156,14 +161,14 @@ open class UIDocument: NSObject {
             }
         }
     }
-    open func open(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func open(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         read(fileURL) { ok in
             if ok { self.markSaved(); self.ownUndo?.removeAllActions(); self.documentState = .normal }
             completionHandler?(ok)
         }
     }
     @discardableResult public func open() async -> Bool { await withCheckedContinuation { c in open { c.resume(returning: $0) } } }
-    open func revert(toContentsOf url: URL, completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func revert(toContentsOf url: URL, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         disableEditing()
         documentState.insert(.editingDisabled)
         read(url) { ok in
@@ -187,7 +192,7 @@ open class UIDocument: NSObject {
         let known = Dictionary((attributes ?? [:]).compactMap { k, v in (k as? FileAttributeKey).map { ($0, v) } }) { a, _ in a }
         if !known.isEmpty { try? FileManager.default.setAttributes(known, ofItemAtPath: url.path) }
     }
-    open func save(to url: URL, for saveOperation: SaveOperation, completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func save(to url: URL, for saveOperation: SaveOperation, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         nonisolated(unsafe) let made = Result { (try contents(forType: savingFileType ?? "public.data"), try fileAttributesToWrite(to: url, for: saveOperation)) }
         nonisolated(unsafe) let token = changeCountToken(for: saveOperation)
         _endTypingSteps()
@@ -214,12 +219,12 @@ open class UIDocument: NSObject {
         }
     }
     @discardableResult public func save(to url: URL, for saveOperation: SaveOperation) async -> Bool { await withCheckedContinuation { c in save(to: url, for: saveOperation) { c.resume(returning: $0) } } }
-    open func autosave(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func autosave(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         guard hasUnsavedChanges else { DispatchQueue.main.async { completionHandler?(true) }; return }
         save(to: fileURL, for: .forOverwriting, completionHandler: completionHandler)
     }
     @discardableResult public func autosave() async -> Bool { await withCheckedContinuation { c in autosave { c.resume(returning: $0) } } }
-    open func close(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func close(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         autosave { ok in
             if ok { self.documentState.insert(.closed) }
             completionHandler?(ok)

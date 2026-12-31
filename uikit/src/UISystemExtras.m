@@ -141,6 +141,14 @@ static char kConditions;
   if (!ok && [_delegate respondsToSelector:@selector(documentBrowser:failedToImportDocumentAtURL:error:)]) [_delegate documentBrowser:self failedToImportDocumentAtURL:u error:e];
   if (done) done(ok ? to : nil, e);
 }
+- (void)renameDocumentAtURL:(NSURL *)u proposedName:(NSString *)name completionHandler:(void (^)(NSURL *, NSError *))done {
+  NSString *ext = u.pathExtension, *file = !ext.length || [name.pathExtension caseInsensitiveCompare:ext] == NSOrderedSame ? name : [name stringByAppendingPathExtension:ext];
+  NSURL *to = [u.URLByDeletingLastPathComponent URLByAppendingPathComponent:file];
+  NSError *e = nil;
+  BOOL ok = [to.path isEqual:u.path] || [NSFileManager.defaultManager moveItemAtURL:u toURL:to error:&e];
+  [self simRead];
+  if (done) dispatch_async(dispatch_get_main_queue(), ^{ done(ok ? to : nil, e); });
+}
 - (void)revealDocumentAtURL:(NSURL *)u importIfNeeded:(BOOL)import completion:(void (^)(NSURL *, NSError *))done {
   if (import && ![u.path.stringByStandardizingPath hasPrefix:self.folder.path.stringByStandardizingPath]) { [self simImport:u move:NO done:done]; return; }
   [self simRead];

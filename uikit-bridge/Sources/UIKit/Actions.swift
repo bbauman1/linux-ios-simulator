@@ -124,6 +124,13 @@ extension NSObjectProtocol where Self: NSObject {
         nonisolated(unsafe) let me = self, a = a
         Thread.detachNewThread { _ = _perform(me, s, [a]) }
     }
+    /// Threads of the app have no run loops that take work, so all but the main one start the method themselves.
+    public func perform(_ s: Selector, on thread: Thread, with a: Any?, waitUntilDone wait: Bool) {
+        if thread == Thread.main { performSelector(onMainThread: s, with: a, waitUntilDone: wait) } else if thread == Thread.current { _ = _perform(self, s, [a]) } else if !wait { performSelector(inBackground: s, with: a) } else {
+            nonisolated(unsafe) let me = self, a = a; let done = DispatchSemaphore(value: 0)
+            Thread.detachNewThread { _ = _perform(me, s, [a]); done.signal() }; done.wait()
+        }
+    }
     public func performSelector(onMainThread s: Selector, with a: Any?, waitUntilDone wait: Bool) {
         nonisolated(unsafe) let me = self, a = a
         if wait, Thread.isMainThread { _ = _perform(me, s, [a]) } else if wait { DispatchQueue.main.sync { _ = _perform(me, s, [a]) } } else { DispatchQueue.main.async { _ = _perform(me, s, [a]) } }
@@ -246,4 +253,15 @@ extension NotificationCenter {
 public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
     guard let type, name.description.hasPrefix("_") || _action(type, name.description) != nil || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
     return OpaquePointer(name.p)
+}
+
+// MARK: Protocols as values
+
+/// Objective-C's `Protocol`. Here `UITextViewDelegate.self` is a Swift type, so that is what it stands for.
+public typealias Protocol = Any.Type
+public struct objc_method_description { public var name: Selector?, types: UnsafeMutablePointer<CChar>? }
+/// Knows UIKit's protocols. A protocol of the app has no list of its methods, so for it nothing is found.
+public func protocol_getMethodDescription(_ p: Protocol, _ s: Selector, _ isRequired: Bool, _ isInstance: Bool) -> objc_method_description {
+    guard let types = so_protocol_method(String(describing: p), s.p, isRequired, isInstance) else { return .init(name: nil, types: nil) }
+    return .init(name: s, types: UnsafeMutablePointer(mutating: types))
 }

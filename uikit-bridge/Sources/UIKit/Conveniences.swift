@@ -240,3 +240,9 @@ extension UIApplication {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
     }
 }
+extension UIDocumentBrowserViewController {
+    public convenience init(forOpening types: [UTType]?) { self.init(forOpeningFilesWithContentTypes: types?.map(\.identifier)) }
+    @discardableResult public func renameDocument(at url: URL, proposedName: String) async throws -> URL {
+        try await withCheckedThrowingContinuation { c in renameDocument(at: url, proposedName: proposedName) { to, error in if let to { c.resume(returning: to) } else { c.resume(throwing: error ?? CocoaError(.fileWriteUnknown)) } } }
+    }
+}
