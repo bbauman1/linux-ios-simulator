@@ -41,18 +41,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000166,
-   "branch": "mixed-apps/wikipedia-opens",
-   "sha": "2712111622925f36d72334c07854e1acf7b843cc",
-   "title": "Wikipedia opens: more of UIKit, Core Data and simbuild for apps with Objective-C",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nWikipedia's iOS app, which mixes Swift and Objective-C, builds from its unmodified project and works: the feed, articles, search, the map in Places, Saved and Activity. It was tried against a made-up server. What it needed:\n\n**simbuild**\n- Objective-C code finds the Swift classes of other libraries by their short names.\n- A package that a framework of the app contains is used from there, not linked a second time.\n- `#available` follows the simulated iOS with the compiler for Objective-C apps too, so apps don't show their iOS 26 look on iOS 18.\n- A framework's own copy of a header and the original count as one file, and a target finds its private headers.\n\n**Foundation, Core Data and other frameworks**\n- Texts with plurals from Objective-C, class properties of `NSLocale` and `NSDate`, and nullable names as Apple has them.\n- Core Data's fetched results controller, transformers and batch requests from Objective-C.\n\n**UIKit**\n- Pages hear of their safe area before they are laid out.\n- A page can hide the tab bar and still show its toolbar.\n- `layoutMargins` tells of the superview's margins that a view keeps.\n- Setting up a cell or button no longer calls an app's `setNeedsLayout` too early, and a button's `titleLabel` can be tied to the button at once.\n\n**SwiftUI**\n- A segmented picker has segments of one width, as wide as the longest title needs.\n- `List` follows `contentMargins`, and a geometry reader finds its safe area when heights don't add up exactly.\n\nTests for these are in `uikit/tests`, `swiftui/Tests`, `xcode-build/Tests` and `compiler/tests`. Articles need the next release of the compiler package because of PR 611.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798688784.7121565,
-   "hurry": false,
-   "ok": "2712111622925f36d72334c07854e1acf7b843cc",
-   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280",
-   "pull": 634
-  },
-  {
    "pr": 1000168,
    "branch": "uikit/core",
    "sha": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
@@ -380,10 +368,6 @@
   }
  ],
  "landed": [
-  1000015,
-  1000018,
-  1000011,
-  1000012,
   1000014,
   1000006,
   1000013,
@@ -579,7 +563,11 @@
   1000167,
   1000171,
   1000170,
-  1000173
+  1000173,
+  1000171,
+  1000170,
+  1000173,
+  1000166
  ],
  "last": 1000185,
  "pulls": {
