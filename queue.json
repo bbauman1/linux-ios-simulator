@@ -40,7 +40,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using two large messaging apps that mix Swift and Objective-C.\n\n- **Libraries built from source** (`xcode-build`): some Swift packages offer a part only as a compiled `.xcframework` to download. If the download is blocked, or can't be converted, but the source is public, it can be built for Linux instead: `SIM_LIBRARIES` names a folder with `<target>/`, holding a static library and, where needed, `include/` with headers and a module map.\n- **Pictures in shared memory**: a layer shows an `IOSurface` as its contents and follows what Metal draws into it. Such layers stayed empty.\n- **Glass that goes away under a finger** no longer crashes: a touch that outlives its glass view is ignored.\n- **Microphone permission for Objective-C apps** follows `SIM_MICROPHONE`, as it does for Swift apps.\n\nTested with new unit tests for the library folder and the pictures in shared memory, beside the existing ones of `uikit` and `objc-frameworks`. In the app, a voice message can be recorded and sent.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798674044.377568,
    "ok": "2d45dec1e99e41e11a1b3645f2264ad9fcad4818",
-   "on": "677cd660285b2f64e06a3f16a83c47d4b4991bb5"
+   "on": "677cd660285b2f64e06a3f16a83c47d4b4991bb5",
+   "pull": 558
   },
   {
    "pr": 1000070,
@@ -499,7 +500,8 @@
   "1000061": 553,
   "1000065": 554,
   "1000063": 555,
-  "1000067": 556
+  "1000067": 556,
+  "1000068": 558
  },
  "clashed": [
   "apps/untried"
