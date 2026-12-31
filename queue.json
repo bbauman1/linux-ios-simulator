@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000193,
+   "branch": "mapkit/shared-names",
+   "sha": "e21fd2db8414dceb89fd780ce668bfff10186131",
+   "title": "Fix a crash at the first tap in apps with a gesture delegate",
+   "body": "Apps with a gesture delegate that has `gestureRecognizer(_:shouldReceive:)` for touches crashed at the first tap: \"The method expects UITouch and got UIEvent\".\n\nUIKit has three methods with that Swift name, for touches, presses and events. Since UIKit asks for the one about events, an app with only the one about touches was asked for both. An app now says by its argument types which of such methods it has. 16 names are shared like this, among them `textView(_:shouldInteractWith:in:interaction:)`.\n\nChecked: a new test program for this, and all tests of the UIKit bridge pass with it on a build of a few hours ago. OpenHikes crashed this way.",
+   "since": 1798693126.2871056,
+   "hurry": true
+  },
+  {
    "pr": 1000188,
    "branch": "viewer/try-update",
    "sha": "593884f30e98534ea4441369fc3f37a9f939df35",
    "title": "Compare only what apps saved when trying an update",
    "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
    "since": 1798691462.4016495,
-   "hurry": true,
+   "hurry": false,
    "ok": "593884f30e98534ea4441369fc3f37a9f939df35",
    "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a",
    "pull": 642
@@ -155,7 +164,8 @@
    "sha": "42174830762565271404a2e5dc01cd606008df95",
    "title": "Apps can stand in for the network, corrected Foundation declarations, and safety with many threads",
    "body": "Fixes for apps that do a lot at once, found by stress tests with the Objective-C compiler. All of them are in the Objective-C runtime and GNUstep Base patches, so users get them with the next compiler release.\n\n**Many threads**\n- Adding methods, looking up selectors and associated objects were not safe while other threads used the same class or object. The old runtime failed in 90 of 91 stress runs, this one in none of 109.\n- Observing the same object from many threads crashed or lost observers. Fixed, with no failures in 60 runs.\n- Foundation's basic collection classes are set up before the first thread starts. Two threads could meet a class half set up.\n\n**Memory**\n- Vectors and matrices (16-byte alignment) in Objective-C classes were always misplaced, which could crash 3D and AR code. 32-byte alignment is still not guaranteed.\n\n- Timers with a block never let go of it, and a watcher made with `observe(_:options:)` stayed until the next turn of the run loop. Both are released at once now.\n\n**Network requests**\n- A cancelled request now always ends. With about 40 or more at once, some awaits never returned.\n- `suspend` and `resume` pause and continue a running request. Invalidating an empty session tells its delegate. A redirect that the app declines gives the 3xx answer, and so does an answer without a new place, such as 304.\n- Answers without a body (204, 304) give empty data instead of an error.\n- `URLProtocol` works: classes in `protocolClasses` or registered ones can answer, redirect, fail or stop a request. Mocking and logging libraries use this.\n- A task keeps its session. Cancelling a finished task after its session was gone crashed.\n\n**Foundation**\n- About 30 declarations now return optionals as Apple documents, such as `URLProtocol.property(forKey:in:)`, `NSArray.firstObject`, `NSSet.anyObject()` and the handlers of `Progress`. Before, comparing them with nil was always false.\n- `Progress` totals, Core Foundation's run loop, streams and string bytes, and copying a pattern image were wrong in some cases. Each has a test now.\n\n- Archives: `decodingFailurePolicy`, `error`, typed arrays and dictionaries, rectangles. `NSLocale` names countries and languages.\n\n**Other modules**\n- SceneKit loads again, because the build now has its new picture code. Values can be set by a path such as `childNodes[0].morpher.weights[1]`.\n- An app's own audio unit classes can be made. SQLite has snapshots, as with stock Swift.\n- Views and view controllers can be written to an archive by classes that override `encode(with:)`.\n\n**Tests**\n- New in `compiler/tests/swift.sh`: threads, 300 requests at once, URL protocols, declarations that must be optional, drawing and texts on many threads, Core Data in background tasks.\n- libobjc2's own tests: 188 of 190 pass. The two others (weak blocks) fail in the same way without these changes, and only in that test setup.\n\nResults on this branch, joined with main: 564 of 564 language checks, all 250 framework modules build, 41 of 42 test apps and 170 of 179 framework test programs pass.\n- The app that fails is 24-pad-swiftui, scenario 42: \"Account\" is on the third page of tabs, one more swipe away. The code for it is shared, so I expect the same with stock Swift, but didn't run it there.\n- Failing test programs: Music needs a blocked host, Barcode fails with stock Swift too, FileEvents, TollFreeStream, OwnNames, MapAppNames and Schemas don't compile here (Linux's types, or names that changed), LinguisticTagger uses GNUstep's class, and one check of FoundationAdditions (a table in the phone's language) is open.",
-   "since": 1798692490.252992
+   "since": 1798692490.252992,
+   "hurry": false
   },
   {
    "pr": 1000190,
@@ -163,7 +173,8 @@
    "sha": "548861a67a33102905640cd90a604bf2c6258f81",
    "title": "Apps slow to react keep moving under a finger, faster sparse blurs, and sideways pages under the bars",
    "body": "Apps that need longer than a frame for each movement of a finger no longer stand still while it moves, and pages that turn like a cube fill the screen.\n\n- **One picture per movement.** An app got every movement of a finger as soon as it came. If handling one took longer than 1/60 s, there was never time to draw, so the page froze until the finger lifted. Movements now wait for the next frame, and only the latest one per finger is delivered, as on iOS. This holds for SwiftUI and UIKit.\n- **Blurs with little in them are fast.** A blur of a ring, a glow or a few dots worked through the whole screen. Empty blocks are now skipped. 40 blurred rings on a full screen: 204 to 53 ms, with the same pixels. Several blurs in a row on a `Canvas` become one.\n- **Scroll views and the bars.** Outside of a navigation controller, a scroll view leaves room for the status bar and home bar only if its content is higher than itself or it always bounces up and down. Pages that scroll sideways had a black stripe at the top. Measured on iOS 18.0 and 27.2.\n- **Views turned in space.** `view.transform` is the identity for a layer with perspective, and `frame` is the outline that is seen.\n\nChecked: renderer (10,501 checks), SwiftUI (605 tests) and UIKit tests (iOS 18 and 27, also turned sideways), and 17 open source apps used with a finger.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798692687.2043438
+   "since": 1798692687.2043438,
+   "hurry": false
   },
   {
    "pr": 1000191,
@@ -171,7 +182,8 @@
    "sha": "f10e41eefcb4c0073e6f23df4d5394ebc3ac7500",
    "title": "Repair the C++ language version and Objective-C++ in simbuild",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nAn edit in PR 634 pasted text into two strings of `Planner.swift`. Since then C++ files were compiled without the language version that the project asks for, and Objective-C++ no longer saw `__APPLE__`.\n\nBoth strings are right again, and a new test checks the command lines for a C++ and an Objective-C++ file.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798692993.3926945
+   "since": 1798692993.3926945,
+   "hurry": false
   },
   {
    "pr": 1000192,
@@ -179,15 +191,8 @@
    "sha": "ad5661e49dba3e3f364379de888073727ea974cf",
    "title": "Errors say what they say on iOS",
    "body": "Apps show `error.localizedDescription` to people, and Linux Foundation has its own words: \"Failed to connect to localhost port 1 after 0 ms: Couldn't connect to server\" where iOS says \"Could not connect to the server.\", or \"The operation could not be completed. The file doesn\u2019t exist.\" where iOS names the file.\n\nTexts, reasons, suggestions and descriptions of NSError are Apple's now, also for copying, moving and removing files. Compared with iOS 18.0 and 27.2 by `test-apps/scripts/error-texts.swift` in 123 cases: all texts are the same, except where the systems themselves differ (the numbers of POSIX errors, a folder that Linux doesn't have). Also adds `NSLocalizedFailureErrorKey`.",
-   "since": 1798693005.9046316
-  },
-  {
-   "pr": 1000193,
-   "branch": "mapkit/shared-names",
-   "sha": "e21fd2db8414dceb89fd780ce668bfff10186131",
-   "title": "Fix a crash at the first tap in apps with a gesture delegate",
-   "body": "Apps with a gesture delegate that has `gestureRecognizer(_:shouldReceive:)` for touches crashed at the first tap: \"The method expects UITouch and got UIEvent\".\n\nUIKit has three methods with that Swift name, for touches, presses and events. Since UIKit asks for the one about events, an app with only the one about touches was asked for both. An app now says by its argument types which of such methods it has. 16 names are shared like this, among them `textView(_:shouldInteractWith:in:interaction:)`.\n\nChecked: a new test program for this, and all tests of the UIKit bridge pass with it on a build of a few hours ago. OpenHikes crashed this way.",
-   "since": 1798693126.2871056
+   "since": 1798693005.9046316,
+   "hurry": false
   }
  ],
  "refused": {
