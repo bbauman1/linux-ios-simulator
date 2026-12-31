@@ -319,6 +319,32 @@ static void TestKeptMargins(void) {
   list.frame = CGRectMake(10, 0, 290, 400);
   CHECK(list.layoutMargins.left == 8 && list.directionalLayoutMargins.trailing == 20);
 }
+@interface ToolPage : UIViewController @property BOOL asks; @end
+@implementation ToolPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Tool" style:UIBarButtonItemStylePlain target:nil action:NULL] ];
+  if (_asks) [self.navigationController setToolbarHidden:NO animated:NO];
+}
+@end
+// A page can hide the tab bar and still bring its own toolbar.
+static void TestToolbarInsteadOfTabs(void) {
+  UITabBarController *tabs = [UITabBarController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  tabs.viewControllers = @[ n ];
+  gWindow.rootViewController = tabs; SIMHostAdvance(0.1);
+  ToolPage *page = [ToolPage new]; page.asks = YES; page.hidesBottomBarWhenPushed = YES;
+  [n pushViewController:page animated:NO]; SIMHostAdvance(0.1);
+  CGFloat bottom = SIMScreenSafeArea().bottom, height = gWindow.bounds.size.height;
+  CHECK(CGRectGetMinY(n.toolbar.frame) < height - bottom - 10 && page.view.safeAreaInsets.bottom > bottom + 30);
+  ToolPage *quiet = [ToolPage new]; quiet.hidesBottomBarWhenPushed = YES;
+  [n pushViewController:quiet animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y >= height && quiet.view.safeAreaInsets.bottom == bottom);
+  [n setToolbarHidden:NO animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y < height);
+  [n popToRootViewControllerAnimated:NO]; [n setToolbarHidden:YES animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y >= height);
+}
 static void TestSafeAreaTold(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
   UIViewController *root = [UIViewController new];
@@ -10470,7 +10496,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestKeptMargins(); TestSafeAreaTold();
+    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestKeptMargins(); TestToolbarInsteadOfTabs(); TestSafeAreaTold();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
