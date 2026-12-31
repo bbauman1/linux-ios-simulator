@@ -43,6 +43,10 @@ private final class Screen: UIView { override class var layerClass: AnyClass { A
   private var screenLayer: AVPlayerLayer? { screen.layer as? AVPlayerLayer }
   private var shown = true, observer: Any?, watch: NSKeyValueObservation?, hideRun = 0
 
+  /// Covers the screen unless the app asks for something else, as on iOS.
+  public override init(nibName: String?, bundle: Bundle?) { super.init(nibName: nibName, bundle: bundle); modalPresentationStyle = .fullScreen }
+  public required init?(coder: NSCoder) { super.init(coder: coder); if modalPresentationStyle == .automatic { modalPresentationStyle = .fullScreen } }
+
   open override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .black

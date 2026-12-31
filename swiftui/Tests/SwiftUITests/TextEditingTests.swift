@@ -108,3 +108,11 @@ import Testing
         #expect(host.labels.contains("off") && !host.type("c"))
     }
 }
+
+@Test func fontsResolveInAContext() {
+    var environment = EnvironmentValues()
+    #expect(Font.body.resolve(in: environment.fontResolutionContext).pointSize == 17)
+    environment.dynamicTypeSize = .xxxLarge
+    let font = Font.body.bold().italic().smallCaps().resolve(in: environment.fontResolutionContext)
+    #expect(font.pointSize == 23 && font.isBold && font.isItalic && font.isLowercaseSmallCaps && !font.isMonospaced)
+}

@@ -711,7 +711,7 @@ private struct Controlling<Control: View>: View {
 private struct ControlLook: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
   func body(content: Content) -> some View {
-    content.foregroundStyle(Color.accentColor).frame(width: 44, height: 44)
+    content.foregroundStyle(.tint).frame(width: 44, height: 44)
       .background(Color(white: colorScheme == .dark ? 0.17 : 1).opacity(0.93), in: RoundedRectangle(cornerRadius: 8)).shadow(color: .black.opacity(0.12), radius: 4)
   }
 }

@@ -71,7 +71,7 @@ typedef NSString *CAToneMapMode NS_TYPED_ENUM NS_SWIFT_NAME(CALayer.ToneMapMode)
 CG_EXTERN CAToneMapMode const CAToneMapModeAutomatic NS_SWIFT_NAME(CAToneMapMode.automatic);
 CG_EXTERN CAToneMapMode const CAToneMapModeNever NS_SWIFT_NAME(CAToneMapMode.never);
 CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMode.ifSupported);
-@interface CALayer : NSObject <CAMediaTiming>
+@interface CALayer : NSObject <NSSecureCoding, CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
 /// Makes the copies that presentationLayer returns. Override to copy your own properties.

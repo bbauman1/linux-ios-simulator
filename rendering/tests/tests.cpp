@@ -3311,6 +3311,30 @@ static void anchors_in_front() {
     sr_release(root);
 }
 // Apps ask for iOS's own fonts by name and expect to get one.
+// SF Mono never joins two signs into one, as our stand-in would: the first of "!=" looks like that of "!x".
+static void mono_signs() {
+    SrFont *f = sr_font_create("system-mono", 20, 400, false);
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = f;
+    SrContext *c[2];
+    double cell = 0;
+    for (int i = 0; i < 2; i++) {
+        SrText *t = sr_text_create();
+        sr_text_append(t, i ? "!x" : "!=", 2, &a);
+        SrParagraphStyle st = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &st);
+        cell = sr_text_layout_size(l).width / 2;
+        c[i] = sr_context_create_bitmap(40, 40, 2);
+        sr_context_draw_text(c[i], l, SrPoint{0, 0});
+        sr_release(l); sr_release(t);
+    }
+    bool same = true;
+    std::vector<uint8_t> px[2];
+    for (int i = 0; i < 2; i++) { px[i].resize(80 * 80 * 4); SrImage *o = sr_context_copy_image(c[i]); sr_image_read_rgba(o, px[i].data(), 320, true); sr_release(o); }
+    for (int y = 0; y < 80; y++) same = same && !std::memcmp(&px[0][y * 320], &px[1][y * 320], ((size_t)(cell * 2) - 1) * 4);
+    CHECK(same);
+    sr_release(c[0]); sr_release(c[1]); sr_release(f);
+}
 static void ios_font_names() {
     auto check = [](const char *name, double weight, bool italic) {
         SrFont *f = sr_font_create_postscript(name, 12);
@@ -3320,6 +3344,12 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    // Weights inside one variable font go by the names that the file gives them.
+    if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
+        SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);
+        CHECK(bold && sr_font_weight(bold) > sr_font_weight(thin));
+        sr_release(bold); sr_release(thin);
+    }
     CHECK(!sr_font_create_postscript("HelveticaNeue-Bouncy", 12) && !sr_font_create_postscript("Lobster-Regular", 12) && !sr_font_create_postscript("System", 12));
 }
 // Pages over pages: what something solid hides isn't drawn, and a page in a round clip isn't copied. Neither may show.
@@ -3539,6 +3569,139 @@ static void drawn_later() {
     CHECK(more < 2);
     CHECK(!sr_context_create_later_on(nullptr, w, h, w * 4, 2));
     for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
+}
+// Frames that go into the same few buffers again draw only the rows that changed. They have to look like whole ones.
+static void only_what_changed() {
+    const int w = 400, h = 1500, buffers = 3;
+    const SrColor white = sr_rgba(1, 1, 1, 1);
+    struct Thing { int kind; double x, y, w, h, tone; SrGlassCache *cache[2]; };
+    SrImage *photo;
+    {
+        SrContext *c = sr_context_create_bitmap(90, 70, 1);
+        for (int i = 0; i < 9; i++) sr_context_set_fill_color(c, sr_rgba(i / 9., .4, 1 - i / 9., 1)), sr_context_fill_rect(c, sr_rect(i * 10, i * 3, 10, 50));
+        photo = sr_context_copy_image(c);
+        sr_release(c);
+    }
+    SrFont *font = sr_font_create("system", 17, 400, false);
+    SrTextAttributes look = sr_text_attributes_default();
+    look.font = font;
+    SrText *text = sr_text_create();
+    sr_text_append(text, "What changed?", 13, &look);
+    SrTextLayout *line = sr_text_layout_create(text, nullptr);
+    uint32_t seed = 11;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    constexpr int kinds = 13;
+    auto draw = [&](SrContext *c, const std::vector<Thing> &things, int which) {
+        sr_context_set_fill_color(c, white);
+        sr_context_fill_rect(c, sr_rect(0, 0, w / 2., h / 2.));
+        for (const Thing &t : things) {
+            const SrRect r = sr_rect(t.x, t.y, t.w, t.h);
+            SrPath *round = sr_path_create();
+            sr_path_add_rounded_rect(round, r, 9, 9);
+            sr_context_save(c);
+            sr_context_set_fill_color(c, sr_rgba(t.tone, .5, 1 - t.tone, 1));
+            auto two = [&] {
+                sr_context_fill_rect(c, r);
+                sr_context_set_fill_color(c, sr_rgba(0, t.tone, 0, .7));
+                sr_context_fill_rect(c, sr_rect(t.x + 10, t.y + 5, t.w, t.h));
+            };
+            switch (t.kind) {
+            case 0: sr_context_fill_rect(c, r); break;
+            case 1: sr_context_set_shadow(c, {0, 40 * t.tone}, 30, sr_rgba(0, 0, 0, .5)); sr_context_draw_path(c, round, SR_DRAW_FILL); break;
+            case 2: sr_context_draw_text(c, line, {std::floor(t.x), std::floor(t.y)}); break;
+            case 3: sr_context_draw_image(c, photo, sr_rect(std::floor(t.x), std::floor(t.y), 45, 35)); break;
+            case 4: sr_context_set_alpha(c, .5); sr_context_begin_layer(c); two(); sr_context_end_layer(c); break;
+            case 5: sr_context_clip_path(c, round, false); two(); break;
+            case 6: case 7: {
+                const SrGlassShape shape = {r, 14, 0, 0, 0, 0, SR_CORNER_CIRCULAR};
+                const SrGlassStyle style = {t.kind == 6 ? SR_GLASS_REGULAR : SR_GLASS_CLEAR, false, sr_rgba(0, 0, 0, 0), 0, SR_GLASS_WITH_LIGHT};
+                sr_context_fill_glass(c, &shape, 1, &style, 1, t.cache[which]);
+                break;
+            }
+            case 8: { const SrMaterial m = sr_material_system(SR_MATERIAL_THIN, false); sr_context_fill_material(c, round, false, &m, 1); break; }
+            case 9: sr_context_begin_filter_layer(c, 12, nullptr); two(); sr_context_end_layer(c); break;
+            case 10: {
+                const double blurs[] = {0, 5}, strengths[] = {1, .5};
+                sr_context_clip_rect(c, r);
+                sr_context_begin_edge_layer(c, r, true, 40, blurs, strengths, nullptr, 0, 2); two(); sr_context_end_layer(c);
+                break;
+            }
+            case 11: sr_context_set_blend_mode(c, SR_BLEND_MULTIPLY); sr_context_begin_layer(c); two(); sr_context_end_layer(c); break;
+            case 12: {
+                const SrColor colors[] = {sr_rgba(1, t.tone, 0, 1), sr_rgba(0, 0, 1, .2)};
+                sr_context_translate(c, t.x, t.y); sr_context_rotate(c, t.tone); sr_context_clip_rect(c, sr_rect(0, 0, t.w, t.h));
+                sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {0, 0}, 0, {t.w, t.h}, 0, 3);
+                break;
+            }
+            }
+            sr_context_restore(c);
+            sr_release(round);
+        }
+    };
+    int worst = 0;
+    for (int page = 0; page < 30; page++) {
+        std::vector<Thing> things;
+        auto thing = [&] { return Thing{(int)any(0, kinds - .01), any(-20, 150), any(-30, 740), any(20, 150), any(10, 90), any(0, 1), {sr_glass_cache_create(), sr_glass_cache_create()}}; };
+        for (int i = 0; i < 14; i++) things.push_back(thing());
+        std::vector<std::vector<uint8_t>> memory(buffers, std::vector<uint8_t>(w * h * 4, 77));
+        std::vector<uint8_t> whole(w * h * 4);
+        for (int frame = 0; frame < 24; frame++) {
+            Thing &t = things[(size_t)any(0, (double)things.size() - .01)];
+            switch ((int)any(0, 6)) {
+            case 0: break;
+            case 1: t.y += any(-30, 30); break;
+            case 2: t.tone = any(0, 1); break;
+            case 3: { Thing n = thing(); std::swap(n, t); sr_release(n.cache[0]), sr_release(n.cache[1]); break; }
+            case 4: std::swap(t, things[0]); break;
+            case 5: t.h = any(10, 90); break;
+            }
+            uint8_t *to = memory[(size_t)(frame % buffers)].data();
+            sr_pixels_stay(to, (uint64_t)(page + 1));
+            SrContext *c = sr_context_create_later_on(to, w, h, w * 4, 2);
+            draw(c, things, 0);
+            sr_context_draw_start(c, nullptr, nullptr);
+            sr_release(c);
+            sr_drawing_wait();
+            c = sr_context_create_frame_on(whole.data(), w, h, w * 4, 2);
+            draw(c, things, 1);
+            sr_context_flush(c);
+            sr_release(c);
+            int most = 0;
+            size_t at = 0;
+            for (size_t i = 0; i < whole.size(); i++) if (const int d = std::abs(whole[i] - to[i]); d > most) most = d, at = i;
+            if (most > 3) std::printf("only what changed: page %d, frame %d: %d at %d %d\n", page, frame, most, (int)(at / 4 % w), (int)(at / 4 / w));
+            worst = std::max(worst, most);
+        }
+        for (Thing &t : things) sr_release(t.cache[0]), sr_release(t.cache[1]);
+        for (auto &m : memory) sr_pixels_stay(m.data(), 0);
+    }
+    CHECK(worst <= 3);
+    // Rows that don't change aren't touched, and those that were drawn for another buffer are copied from it.
+    std::vector<std::vector<uint8_t>> memory(2, std::vector<uint8_t>(w * h * 4));
+    auto shot = [&](int i, double x, bool stays) {
+        if (stays) sr_pixels_stay(memory[i].data(), 1);
+        SrContext *c = sr_context_create_later_on(memory[i].data(), w, h, w * 4, 2);
+        draw(c, {{0, x, 200, 30, 30, .5, {}}, {2, 10, 600, 0, 0, 0, {}}}, 0);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+    };
+    auto first = [&](int i, int y) -> uint8_t & { return memory[(size_t)i][(size_t)y * w * 4]; };
+    shot(0, 10, true), shot(1, 20, true);
+    first(0, 0) = first(0, 420) = first(1, 0) = first(1, 420) = 9;
+    shot(0, 30, true);  // the marks show that nothing was drawn at the top, but where the square moved
+    CHECK(first(0, 0) == 9); CHECK(first(0, 420) == 255);
+    first(1, 1400) = 9;
+    shot(1, 30, true);
+    CHECK(first(1, 0) == 9); CHECK(first(1, 1400) == 9); CHECK(memory[1][420 * w * 4 + 70 * 4] == memory[0][420 * w * 4 + 70 * 4]);
+    shot(0, 30, true);
+    sr_pixels_stay(memory[1].data(), 2);  // new memory: all is copied from the other
+    shot(1, 30, false);
+    CHECK(first(1, 1400) == 255); CHECK(first(1, 0) == 9);
+    sr_pixels_stay(memory[0].data(), 0), sr_pixels_stay(memory[1].data(), 0);
+    shot(1, 30, false);
+    CHECK(first(1, 0) == 255);
+    for (void *o : {(void *)photo, (void *)line, (void *)text, (void *)font}) sr_release(o);
 }
 // Strips leave out the lines of a shape that are far from them, and begin long lines late. That may not move an edge.
 static void long_shapes() {
@@ -4536,6 +4699,7 @@ int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     old_png_gamma();
     ios_font_names();
+    mono_signs();
     display_p3();
     paths();
     corners();
@@ -4609,6 +4773,7 @@ int main() {
     backdrop_in_a_fade();
     backdrop_in_a_mask();
     drawn_later();
+    only_what_changed();
     reading_together();
     reading_in_round_clips();
     carried_on();

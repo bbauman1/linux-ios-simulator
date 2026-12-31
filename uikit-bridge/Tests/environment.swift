@@ -48,15 +48,22 @@ struct DarkKey: UITraitBridgedEnvironmentKey {
 extension EnvironmentValues { var look: String { get { self[DarkKey.self] } set { self[DarkKey.self] = newValue } } }
 @MainActor var looks: [String] = []
 struct Look: View { @Environment(\.look) var look; var body: some View { looks.append(look); return Text(look) } }
+/// The scheme around it goes for a UIKit view too.
+final class Plain: UIView {}
+struct Shade: UIViewRepresentable {
+    @MainActor static var views: [UIView] = []
+    func makeUIView(context: Context) -> Plain { let v = Plain(); Self.views.append(v); return v }
+    func updateUIView(_ v: Plain, context: Context) {}
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     let count = Count(), early = UIHostingController(rootView: Page(name: "early"))
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Look(); Look().environment(\.look, "own"); Phone(name: "trait"); Phone(name: "set").environment(\.isPhone, false) }.environmentObject(count))
+        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Look(); Look().environment(\.look, "own"); Shade(); Shade().environment(\.colorScheme, .dark); Phone(name: "trait"); Phone(name: "set").environment(\.isPhone, false) }.environmentObject(count))
         window!.makeKeyAndVisible()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
-            let first = seen
+            let first = seen, shades = Shade.views.map { $0.traitCollection.userInterfaceStyle }
             count.n = 2
             let layer = CALayer(), names = ["b10", "a", "b9"].sorted(using: SortDescriptor(\String.self, comparator: .localizedStandard))
             layer.setValue(3.5, forKey: "mine"); layer.setValue(0.25, forKey: "opacity")
@@ -67,7 +74,7 @@ struct Look: View { @Environment(\.look) var look; var body: some View { looks.a
                 taps.addSubview(bar)
                 bar.button.sendActions(for: .touchUpInside)
                 let read = Set(looks) == ["light", "dark", "own"] && looks.last != "light"
-                let ok = named && read && taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2] && phones == ["trait": true, "set": false]
+                let ok = named && read && shades == [.light, .dark] && taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2] && phones == ["trait": true, "set": false]
                 print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count) \(named) \(looks) \(phones)")
                 exit(ok ? 0 : 1)
             }

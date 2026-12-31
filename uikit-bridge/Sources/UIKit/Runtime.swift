@@ -110,6 +110,18 @@ func _w<T>(protocol type: T.Type, _ p: _P?, _ proxy: (_P) -> T) -> T? {
     if let o = _wrap(p) as? T { return o }
     return so_is_peer(p) ? nil : proxy(p)
 }
+/// What the rewriter puts in place of `type(of:)` where an app asks for its name. UIKit's inner views have no Swift class of their own.
+public func _simType(of value: Any) -> Any {
+    let type = Swift.type(of: value)
+    guard type is AnyClass, let p = (value as? _SIMObject)?._p, !so_is_peer(p) else { return type }
+    var name = String(cString: so_class_name(so_object_class(p)))
+    if name.hasPrefix("SIMShared_") { name.removeFirst(10) }
+    if name == "_UILensHandle" { name = "_UILiquidLensView" }  // Apple's name for what moves in switches, sliders and segmented controls
+    return name == String(describing: type) ? type : _InnerClass(description: name)
+}
+struct _InnerClass: CustomStringConvertible { let description: String }
+public func NSStringFromClass(_ type: Any) -> String { (type as? _InnerClass)?.description ?? (type as? AnyClass).map { Foundation.NSStringFromClass($0) } ?? String(reflecting: type) }
+
 /// An Objective-C object whose class Swift doesn't know.
 class _Opaque: _SIMObject {
     init(_ p: _P) { _begin(); super.init(); _ = _end(); so_retain(p); _p = p }
