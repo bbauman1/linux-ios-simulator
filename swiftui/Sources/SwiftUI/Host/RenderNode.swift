@@ -348,6 +348,8 @@ struct DrawingStep {
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
 @_spi(Host) public struct SoftEdge: Hashable, Sendable {
     public var area: CGRect, towardsEnd: Bool, fade: CGFloat, blurs: [Double], strengths: [Double], glows: [Double], glowRadius: CGFloat
+    /// From left to right (or back) in place of down. The blur then grows evenly from none to the last one, and nothing fades or glows.
+    public var isSideways = false
 }
 
 /// What a node does with input.

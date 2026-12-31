@@ -54,8 +54,10 @@ public struct AppLauncher {
         return Set(info["UIAppFonts"] as? [String] ?? []).filter { !$0.isEmpty && !$0.split(separator: "/").contains("..") }.sorted()
     }
 
-    public func environment(_ inherited: [String: String]) -> [String: String] {
-        var result = inherited
+    public func environment(_ inherited: [String: String], scheme: LaunchSettings = LaunchSettings()) -> [String: String] {
+        // The scheme's variables are defaults too. Those that tell this computer where things are stay as they are.
+        var result = scheme.environment.merging(inherited) { $1 }
+        if let file = scheme.storeKitFile, inherited["SIMULATOR_STOREKIT_CONFIG"] == nil { result["SIMULATOR_STOREKIT_CONFIG"] = file }
         // What the toolchain file says is a default, so that a single run can differ.
         for (name, value) in toolchain.environment where result[name] == nil { result[name] = value }
         let libraries = (inherited["LD_LIBRARY_PATH"] ?? "").split(separator: ":").map(String.init)
@@ -88,8 +90,8 @@ public struct AppLauncher {
     }
 
     /// Replaces this process with the app, so that signals and the exit code are the app's own.
-    public func start(arguments: [String]) throws -> Never {
-        let variables = environment(ProcessInfo.processInfo.environment).map { "\($0.key)=\($0.value)" }
+    public func start(arguments: [String], scheme: LaunchSettings = LaunchSettings()) throws -> Never {
+        let variables = environment(ProcessInfo.processInfo.environment, scheme: scheme).map { "\($0.key)=\($0.value)" }
         Self.makeRoomForDeepViews()
         // As on iOS, where an app starts at the root of the file system.
         _ = chdir("/")
