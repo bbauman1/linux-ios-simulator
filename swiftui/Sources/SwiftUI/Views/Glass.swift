@@ -18,6 +18,8 @@ import Foundation
         public var isEased = false
         /// In a container, pieces with the same one become a single piece.
         var union: GlassUnion?
+        /// From `glassEffectID`.
+        var match: GlassUnion?
     }
     public var kind: Kind, isDark: Bool
     public var tint: Color.Resolved?
@@ -38,6 +40,8 @@ extension GlassDrawing.Shape {
         if isRound { cornerRadius = min(rect.width, rect.height) / 2 }
     }
 }
+private struct GlassMatchKey: EnvironmentKey { static var defaultValue: GlassUnion? { nil } }
+extension EnvironmentValues { fileprivate var glassMatch: GlassUnion? { get { self[GlassMatchKey.self] } set { self[GlassMatchKey.self] = newValue } } }
 private struct GlassUnionKey: EnvironmentKey { static var defaultValue: GlassUnion? { nil } }
 extension EnvironmentValues { fileprivate var glassUnion: GlassUnion? { get { self[GlassUnionKey.self] } set { self[GlassUnionKey.self] = newValue } } }
 private struct SystemVersionKey: EnvironmentKey { static var defaultValue: Int { 18 } }
@@ -152,8 +156,10 @@ public struct GlassEffectTransition: Sendable {
     public static let matchedGeometry = Self(value: nil), materialize = Self(value: .opacity), identity = Self(value: .identity)
 }
 extension View {
-    /// Pieces of glass keep their identity with their view, so the ID has no effect of its own yet.
-    nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
+    /// In a `GlassEffectContainer`, a view with glass turns into another one with the same ID that takes its place.
+    nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View {
+        environment(\.glassMatch, id.map { GlassUnion(id: AnyHashable($0), namespace: namespace) })
+    }
     /// In a `GlassEffectContainer`, all glass of the same kind with this ID is one piece, which reaches around all of it.
     nonisolated public func glassEffectUnion<ID: Hashable & Sendable>(id: ID?, namespace: Namespace.ID) -> some View {
         environment(\.glassUnion, id.map { GlassUnion(id: AnyHashable($0), namespace: namespace) })
@@ -233,9 +239,9 @@ extension EnvironmentValues {
 private final class GlassItem: UnaryItem {
     /// Whether larger glass goes away under a menu too hasn't been measured.
     static let tallestBar: CGFloat = 80
-    let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape, union: GlassUnion?
+    let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape, union: GlassUnion?, match: GlassUnion?
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, glass: Glass, shape: any Shape) {
-        (self.glass, self.shape, isDark, tint, union) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env), env.glassUnion)
+        (self.glass, self.shape, isDark, tint, union, match) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env), env.glassUnion, env.glassMatch)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -282,7 +288,7 @@ private final class GlassItem: UnaryItem {
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union)], opacity: glass.opacity))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union, match: match)], opacity: glass.opacity))
         pane.clip = cut
         if kind.isLitOnTop, cut == nil, node.children.contains(where: { $0.covers(edgeOf: box) }), case .glass(var light) = pane.content {
             light.light = .left
@@ -315,9 +321,9 @@ extension RenderNode {
 }
 /// Where the pieces of glass in a container are, and where they were before the last one came or went.
 private final class GlassMemory {
-    struct Piece { let view: Int, place: CGRect }
-    struct Layout { var origin = CGPoint.zero, pieces: [Int: Piece] = [:] }
-    var last = Layout(), before = Layout()
+    struct Piece { let view: Int, place: CGRect, match: GlassUnion? }
+    struct Layout { var container = 0, origin = CGPoint.zero, pieces: [Int: Piece] = [:] }
+    var last = Layout(), before = Layout(), changes = 0
     nonisolated init() {}
 }
 private final class GlassContainerItem: UnaryItem {
@@ -327,6 +333,7 @@ private final class GlassContainerItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.glassSpacing = spacing
+        node.animation = .transform { $0 == .default ? .glass : $0 }
         // All glass here is one piece below the contents, so none has its light on top.
         func rejoin(_ node: inout RenderNode) {
             node.children.removeAll { if case .glass(let glass) = $0.content { glass.light == .only } else { false } }
@@ -336,43 +343,87 @@ private final class GlassContainerItem: UnaryItem {
             }
         }
         rejoin(&node)
-        var now = GlassMemory.Layout(origin: context.origin + rect.origin)
+        var now = GlassMemory.Layout(container: id, origin: context.origin + rect.origin)
         func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
             for child in node.children {
-                if case .glass = child.content { now.pieces[child.id] = .init(view: node.id, place: child.frame.offsetBy(dx: origin.x, dy: origin.y)) }
+                if case .glass(let glass) = child.content { now.pieces[child.id] = .init(view: node.id, place: child.frame.offsetBy(dx: origin.x, dy: origin.y), match: glass.shapes.first?.match) }
                 find(child, origin)
             }
         }
         find(node, CGPoint(x: -rect.minX, y: -rect.minY))
-        if Set(now.pieces.keys) != Set(memory.last.pieces.keys) { memory.before = memory.last }
+        if Set(now.pieces.keys) != Set(memory.last.pieces.keys) { memory.before = memory.last; memory.changes += 1 }
         memory.last = now
         let before = memory.before, stayed = Set(now.pieces.keys).intersection(before.pieces.keys)
-        // A piece comes out of the nearest one that is already there, and goes back into it. One that is far from all
-        // others fades where it is. The container itself may move, which is taken out again.
+        // A piece comes out of the nearest one that is already there, and goes back into it, if the gaps on the way there are
+        // no larger than the spacing. Others fade where they are. The container itself may move, which is taken out again.
+        var sources: Set<Int> = []
         func parts(_ place: CGRect, in here: GlassMemory.Layout, towards there: GlassMemory.Layout) -> [TransitionPart] {
-            func gap(_ other: CGRect) -> CGFloat { hypot(max(other.minX - place.maxX, place.minX - other.maxX, 0), max(other.minY - place.maxY, place.minY - other.maxY, 0)) }
-            let nearest = stayed.map { ($0, gap(here.pieces[$0]!.place)) }.min { $0.1 < $1.1 }
-            if let nearest, nearest.1 <= 4 * spacing {
+            func gap(_ a: CGRect, _ b: CGRect) -> CGFloat { hypot(max(a.minX - b.maxX, b.minX - a.maxX, 0), max(a.minY - b.maxY, b.minY - a.maxY, 0)) }
+            var near: Set<Int> = [], ends = [place]
+            while let end = ends.popLast() {
+                for (id, piece) in here.pieces where !near.contains(id) && gap(end, piece.place) <= spacing + 0.01 { near.insert(id); ends.append(piece.place) }
+            }
+            let nearest = near.intersection(stayed).map { ($0, gap(place, here.pieces[$0]!.place)) }.min { ($0.1, $0.0) < ($1.1, $1.0) }
+            if let nearest {
+                sources.insert(here.pieces[nearest.0]!.view)
                 let source = there.pieces[nearest.0]!.place
                 return [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
             }
             let shift = before.pieces.isEmpty ? CGSize.zero : CGSize(width: here.origin.x - there.origin.x, height: here.origin.y - there.origin.y)
             return [.opacity, .glass(offset: shift, scale: 1.12)]
         }
+        /// The piece on the other side of the change with the same ID. The container moves with an animation of its own,
+        /// unless it is another one, as with `if` and `else` right inside of it.
+        func twin(_ piece: GlassMemory.Piece, _ there: GlassMemory.Layout, without here: GlassMemory.Layout) -> CGRect? {
+            guard let match = piece.match, let place = there.pieces.first(where: { $0.value.match == match && here.pieces[$0.key] == nil })?.value.place else { return nil }
+            return here.container == there.container ? place : place.offsetBy(dx: there.origin.x - here.origin.x, dy: there.origin.y - here.origin.y)
+        }
         var arriving: [Int: [TransitionPart]] = [:], leaving: [Int: [TransitionPart]] = [:]
-        for (id, piece) in now.pieces { arriving[piece.view] = before.pieces[id] == nil ? parts(piece.place, in: now, towards: before) : [.opacity] }
-        for (id, piece) in before.pieces where now.pieces[id] == nil { leaving[piece.view] = parts(piece.place, in: before, towards: now) }
-        func setTransitions(_ node: inout RenderNode) {
-            if let parts = arriving[node.id], node.transition == nil { node.transition = NodeTransition(insertion: parts, removal: parts) }
-            for index in node.children.indices { setTransitions(&node.children[index]) }
+        for (id, piece) in now.pieces { 
+            if before.pieces[id] != nil { arriving[piece.view] = [.opacity] } else if let start = twin(piece, before, without: now) {
+                arriving[piece.view] = [.turnFrom(start.offsetBy(dx: -piece.place.minX, dy: -piece.place.minY))]
+            } else { arriving[piece.view] = parts(piece.place, in: now, towards: before) }
+        }
+        for (id, piece) in before.pieces where now.pieces[id] == nil { 
+            leaving[piece.view] = twin(piece, now, without: before).map { [.turnInto(offset: CGSize(width: $0.midX - piece.place.midX, height: $0.midY - piece.place.midY))] }
+                ?? parts(piece.place, in: before, towards: now)
+        }
+        /// Returns the glass in the node. A row with several pieces that comes or goes doesn't fade as a whole. What only lies
+        /// around a piece, such as its light under a finger, moves with it.
+        @discardableResult func setTransitions(_ node: inout RenderNode) -> [(size: CGSize, transition: NodeTransition?)] {
+            if let parts = arriving[node.id], node.transition == nil { node.transition = NodeTransition(insertion: parts, removal: parts, isFromGlass: true) }
+            var glass: [(size: CGSize, transition: NodeTransition?)] = []
+            for index in node.children.indices { glass += setTransitions(&node.children[index]) }
+            if arriving[node.id] != nil { return [(node.frame.size, node.transition)] }
+            if !glass.isEmpty, node.children.count > 1, node.transition == nil {
+                if glass.count == 1, glass[0].size == node.frame.size { node.transition = glass[0].transition } else if node.clip == nil, node.transforms.isEmpty {
+                    node.transition = NodeTransition(insertion: [.opacity], removal: [.opacity], goesInside: true, isFromGlass: true)
+                }
+            }
+            return glass
         }
         for index in node.children.indices { setTransitions(&node.children[index]) }
+        for view in sources { leaving[view] = [.swell(memory.changes)] }
         node.glassRemovals = leaving
         return [node]
     }
 }
 extension RenderNode {
+    /// Whether a clip cuts nothing off the glass in the node, as with `.glassEffect(in: .circle).clipShape(.circle)`. How much
+    /// a finger enlarges the glass doesn't count.
+    private static func holdsGlass(_ node: RenderNode, _ origin: CGPoint, in clip: Path) -> Bool {
+        if case .glass(let glass) = node.content {
+            for shape in glass.shapes {
+                let rect = shape.rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: 0.75, dy: 0.75), corner = max(shape.cornerRadius - 0.75, 0) * (1 - 0.5.squareRoot())
+                let box = rect.insetBy(dx: corner, dy: corner)
+                let points = [rect.minX, rect.maxX].map { CGPoint(x: $0, y: rect.midY) } + [rect.minY, rect.maxY].map { CGPoint(x: rect.midX, y: $0) }
+                    + [box.minX, box.maxX].flatMap { x in [box.minY, box.maxY].map { CGPoint(x: x, y: $0) } }
+                if !points.allSatisfy({ clip.contains($0) }) { return false }
+            }
+        }
+        return node.children.allSatisfy { holdsGlass($0, CGPoint(x: origin.x + $0.frame.minX, y: origin.y + $0.frame.minY), in: clip) }
+    }
     /// For a container, after any animation: its glass as one pane for each look, below the content. Glass that is
     /// rotated, clipped or faded stays where it is.
     @_spi(Host) public func collectingGlass() -> RenderNode {
@@ -380,7 +431,7 @@ extension RenderNode {
         var result = self, panes: [GlassDrawing] = []
         result.glassSpacing = nil
         func collect(_ node: inout RenderNode, _ origin: CGPoint, _ scale: CGFloat) {
-            guard node.clip == nil, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0, node.shaders.isEmpty else { return }
+            guard node.clip.map({ Self.holdsGlass(node, .zero, in: $0) }) ?? true, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0, node.shaders.isEmpty else { return }
             var origin = CGPoint(x: origin.x + node.frame.minX * scale, y: origin.y + node.frame.minY * scale), scale = scale
             for transform in node.transforms.reversed() {
                 guard case .scale(let x, let y, let anchor) = transform, x == y else { return }

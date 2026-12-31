@@ -747,6 +747,7 @@ void SIMFrameWithoutMainQueue(void) {
     Layout();
     SIMUpdateStatusBar(root);
     [root simDisplayTree];
+    SIMRefreshLiveContents();
     sr_layer_tick(root.srLayer, now);
     SIMStartFreshAnimations();
   }

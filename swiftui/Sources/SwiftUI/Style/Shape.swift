@@ -202,8 +202,12 @@ public struct FillStyle: Hashable, Sendable {
     public init(eoFill: Bool = false, antialiased: Bool = true) { (isEOFilled, isAntialiased) = (eoFill, antialiased) }
 }
 
-/// `nonisolated`, so that an app's shapes stay off the main actor, also where everything else is on it by default.
-nonisolated public protocol Shape: View, Animatable, Sendable {
+/// A protocol of the main actor and of this one belongs to neither. Shapes are views, but may be drawn on any thread, so an app's own shapes must not
+/// belong to the main actor, not even if everything else in the app does (Xcode's setting for new projects). Apple's shapes conform to a protocol of this name.
+@_NoActor public protocol _RemoveGlobalActorIsolation {}
+@globalActor public actor _NoActor { public static let shared = _NoActor() }
+
+public protocol Shape: View, Animatable, Sendable, _RemoveGlobalActorIsolation {
     nonisolated func path(in rect: CGRect) -> Path
     nonisolated func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize
 }
@@ -324,7 +328,7 @@ extension _StrokedShape: StrokedShape {
     fileprivate func item<Style: ShapeStyle>(_ node: LeafNode, _ paint: Style) -> LayoutItem { _ShapeView(shape: shape, style: paint, stroke: style).item(node) }
 }
 
-nonisolated public protocol InsettableShape: Shape {
+public protocol InsettableShape: Shape {
     associatedtype InsetShape: InsettableShape
     nonisolated func inset(by amount: CGFloat) -> InsetShape
 }

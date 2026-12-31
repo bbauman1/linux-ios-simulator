@@ -340,6 +340,11 @@ extension AVCaptureVideoDataOutputSampleBufferDelegate {
 open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureVideoDataOutputSampleBufferDelegate)?
   open var availableVideoPixelFormatTypes: [OSType] { [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_32BGRA] }
+  /// Its Objective-C name, which apps in Swift can only ask for like this.
+  open func value(forKey key: String) -> Any? {
+    precondition(key == "availableVideoCVPixelFormatTypes", "AVCaptureVideoDataOutput can't read the property \"\(key)\" by its name here")
+    return availableVideoPixelFormatTypes.map { NSNumber(value: $0) }
+  }
   open var videoSettings: [String: Any]! = [:], alwaysDiscardsLateVideoFrames = true
   open func setSampleBufferDelegate(_ d: (any AVCaptureVideoDataOutputSampleBufferDelegate)?, queue: DispatchQueue?) { sampleBufferDelegate = d; sampleBufferCallbackQueue = queue }
   open private(set) var sampleBufferCallbackQueue: DispatchQueue?

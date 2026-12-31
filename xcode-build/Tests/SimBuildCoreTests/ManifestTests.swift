@@ -44,6 +44,16 @@ import Testing
         #expect(plan.components(separatedBy: "FoundationNetworking").count == 2)
     }
 
+    /// swift-syntax 600, whose tools version is 5.8, does not compile when its modules know that they are one package.
+    @Test(arguments: ["5.8", "5.9", "6.0", "5.10"]) func onlyNewerPackagesNameThemselves(_ version: String) throws {
+        let plan = try targets("""
+        // swift-tools-version: \(version)
+        import PackageDescription
+        let package = Package(name: "P", targets: [.target(name: "Mac")])
+        """)
+        #expect(plan.contains("-package-name") == (version != "5.8"))
+    }
+
     /// Metal libraries leave their shaders out of the target and let a plugin compile them.
     @Test func shadersOfABuildPluginAreCompiled() throws {
         let plan = try targets("""

@@ -170,6 +170,7 @@ void SIMMovedCorners(UIView *v) {
 // lights up, with everything on it. The stretch towards a finger that moves away, a point or two, is left out.
 static char kLight;
 void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
+  if (!v) return;  // the glass was let go while a finger lay on it
   CALayer *l = v.layer;
   NSArray<CALayer *> *lights = objc_getAssociatedObject(v, &kLight);
   CGSize z = l.bounds.size;

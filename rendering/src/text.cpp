@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <map>
+#include <string>
+#include <unordered_map>
 
 namespace tl = skia::textlayout;
 using Lock = std::lock_guard<std::recursive_mutex>;
@@ -157,7 +159,7 @@ struct Tail { bool hyphen = false, wraps = false; };
 // formats or tabs each paragraph has its own, and its first line another when
 // it is indented differently.
 struct Piece {
-    std::unique_ptr<tl::Paragraph> para;
+    std::shared_ptr<tl::Paragraph> para;  // laid out; other layouts can have the same one
     int64_t start = 0, end = 0;  // UTF-16, without a final newline
     double x = 0;
     bool rtl = false;
@@ -178,6 +180,7 @@ struct SrText : SrObject {
 struct SrTextLayout : SrObject {
     std::vector<Run> runs;  // as laid out, possibly with a middle cut out
     std::u16string text;
+    std::vector<int64_t> starts;  // of the runs
     SrParagraphStyle style{};
     std::vector<Format> formats;  // indices in the original text
     std::vector<Hyphenation> hyphens;
@@ -200,7 +203,8 @@ struct SrTextLayout : SrObject {
     void set_runs(std::vector<Run> r) {
         runs = std::move(r);
         text.clear();
-        for (auto &x : runs) text += x.text;
+        starts.clear();
+        for (auto &x : runs) starts.push_back((int64_t)text.size()), text += x.text;
     }
     // Breaks lines for the width, then stacks them by iOS rules. Sets `exceeded`
     // when there is more text than `max_lines` lines hold.
@@ -248,6 +252,7 @@ private:
         return f;
     }
     Piece build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs, Tail tail = {}) const;
+    Piece kept(int64_t from, int64_t to, SrTextAlign align, bool rtl, double room) const;
     std::map<int64_t, double> tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const;
     int64_t line_end(int64_t from, int64_t to, double room, bool rtl, const SrParagraphFormat &f, double indent, double factor, bool *hyphen) const;
     int64_t fitting(int64_t from, int64_t to, double room, bool rtl) const;
@@ -264,6 +269,7 @@ static bool is_rtl(const std::u16string &text, int64_t from, int64_t to, SrTextD
 static SrTextAlign aligned(SrTextAlign a, SrTextDirection d) { return a == SR_ALIGN_NATURAL && d == SR_DIRECTION_NATURAL ? SR_ALIGN_LEFT : a; }
 
 constexpr float kOutlined = 1000;
+constexpr int64_t kLong = 2000;  // letters
 Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs, Tail tail) const {
     Piece piece;
     piece.start = from; piece.end = to; piece.rtl = rtl;
@@ -280,6 +286,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
     for (size_t i = 0; i < runs.size(); i++) {
         const Run &r = runs[i];
         tl::TextStyle s;
+        if (i > 0 && i < starts.size() && (starts[i] >= to || starts[i] + (int64_t)r.text.size() <= from)) { styles.push_back(s); continue; }  // not in it
         s.setFontFamilies({fonts::exact_family(r.font->face)});
         s.setFontStyle(r.font->typeface->fontStyle());
         s.setFontSize((float)(r.font->size * r.font->draw_scale));
@@ -376,10 +383,55 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
     return piece;
 }
 
+// A paragraph of a long text, laid out. While somebody types, all others stay the same and are taken from here.
+Piece SrTextLayout::kept(int64_t from, int64_t to, SrTextAlign align, bool rtl, double room) const {
+    struct Kept { std::shared_ptr<tl::Paragraph> para; std::map<std::pair<uint32_t, float>, double> lowered; std::vector<Ref<SrFont>> fonts; uint64_t used; };
+    static auto *all = new std::unordered_map<std::string, Kept>;  // under the lock of all text
+    static uint64_t now = 0;
+    std::string key;
+    std::vector<Ref<SrFont>> fonts;
+    auto add = [&](const auto &v) { key.append((const char *)&v, sizeof v); };
+    add(align), add(rtl), add(room), add(from == to ? 0 : 1);
+    size_t i = std::upper_bound(starts.begin(), starts.end(), from) - starts.begin();
+    for (i = i ? i - 1 : 0; i < runs.size() && (starts[i] < to || (from == to && fonts.empty())); i++) {
+        const Run &r = runs[i];
+        const int64_t a = std::max(from, starts[i]) - starts[i], b = std::min(to - starts[i], (int64_t)r.text.size());
+        if (a >= b && from != to) continue;
+        // An outline names its run, and a picture isn't text.
+        if (r.attachment || r.a.stroke_width) { Piece p = build(from, to, align, rtl, 0, {}); p.para->layout((float)room); return p; }
+        const auto &t = r.a;
+        add(r.font.get()), add(b - a), add(t.color), add(t.background), add(t.kern), add(t.baseline_offset), add(t.underline), add(t.underline_color), add(t.strikethrough),
+        add(t.strikethrough_color), add(t.shadow_color), add(t.shadow_offset), add(t.shadow_blur);
+        if (a < b) key.append((const char *)(r.text.data() + a), (size_t)(b - a) * 2);
+        fonts.push_back(r.font);
+    }
+    now++;
+    if (auto f = all->find(key); f != all->end()) {
+        f->second.used = now;
+        lowered.insert(f->second.lowered.begin(), f->second.lowered.end());
+        Piece p;
+        p.para = f->second.para, p.start = from, p.end = to, p.rtl = rtl;
+        return p;
+    }
+    if (all->size() >= 2000) {  // the older half goes
+        std::vector<uint64_t> used;
+        for (auto &[k, v] : *all) used.push_back(v.used);
+        std::nth_element(used.begin(), used.begin() + used.size() / 2, used.end());
+        std::erase_if(*all, [&](const auto &x) { return x.second.used < used[used.size() / 2]; });
+    }
+    std::map<std::pair<uint32_t, float>, double> before;
+    std::swap(before, lowered);
+    Piece p = build(from, to, align, rtl, 0, {});
+    p.para->layout((float)room);
+    (*all)[key] = {p.para, lowered, std::move(fonts), now};
+    lowered.insert(before.begin(), before.end());
+    return p;
+}
+
 // How wide each tab in the range must be to reach its stop.
 std::map<int64_t, double> SrTextLayout::tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const {
     std::map<int64_t, double> widths;
-    for (int64_t i = text.find(u'\t', (size_t)from); i >= 0 && i < to && widths.size() < 256; i = (int64_t)text.find(u'\t', (size_t)i + 1)) widths[i] = 0;
+    for (int64_t i = from; i < to && widths.size() < 256; i++) if (text[(size_t)i] == u'\t') widths[i] = 0;
     for (auto it = widths.begin(); it != widths.end(); ++it) {
         Piece p = build(from, to, rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT, rtl, 0, widths);
         p.para->layout((float)room);
@@ -476,6 +528,8 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
     std::vector<tl::LineMetrics> ms;
     p.para->getLineMetrics(ms);
     if (ms.empty()) ms.emplace_back();  // empty text still has a line, for the caret
+    // After a final newline comes an empty line. SkParagraph gives it that newline, which ends the line before.
+    if (ms.size() > 1 && p.end > p.start && text[(size_t)p.end - 1] == u'\n' && !p.para->didExceedMaxLines()) ms.back().fStartIndex = ms.back().fEndIndex = ms.back().fEndIncludingNewline = (size_t)(p.end - p.start);
     for (size_t i = 0; i < ms.size(); i++) {
         auto &m = ms[i];
         Line l{};
@@ -492,7 +546,6 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
         l.left = p.x + m.fLeft;
         l.width = m.fWidth;
         double asc = 0, desc = 0, lead = 0;
-        int64_t at = 0;
         bool any = false;
         auto use = [&](const Run &r) {
             if (r.attachment) {
@@ -506,11 +559,8 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
             }
             any = true;
         };
-        for (auto &r : runs) {
-            int64_t to = at + (int64_t)r.text.size();
-            if (at < l.end && to > l.start) use(r);
-            at = to;
-        }
+        for (size_t i = std::max<ptrdiff_t>(0, std::upper_bound(starts.begin(), starts.end(), l.start) - starts.begin() - 1); i < starts.size() && starts[i] < l.end; i++)
+            if (starts[i] + (int64_t)runs[i].text.size() > l.start) use(runs[i]);
         if (!any && !runs.empty()) use(runs.back());  // the empty line after a final newline
         double h = asc + desc + lead;
         if (f.line_height_multiple > 0) h *= f.line_height_multiple;
@@ -528,6 +578,8 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 }
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
+    // A long text by its paragraphs, so that a change in one leaves the others as they are
+    if ((int64_t)text.size() > kLong && max_lines == 0 && std::isfinite(max_width) && text.find(u'\n') != text.npos) return arrange_paragraphs(0, max_width + 0.01, false);
     if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos ||
         (style.align == SR_ALIGN_JUSTIFIED && style.direction == SR_DIRECTION_NATURAL && is_rtl(text, 0, (int64_t)text.size(), style.direction))) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
@@ -585,6 +637,12 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         if (start > 0) y += f.paragraph_spacing_before;
         auto put = [&](int64_t a, int64_t b, double indent, int limit, Tail tail = {}) -> Piece & {
             const double room = std::max(0.01, trailing - indent);
+            if (limit == 0 && !tail.hyphen && !tail.wraps && (int64_t)text.size() > kLong && std::find(text.begin() + a, text.begin() + b, u'\t') == text.begin() + b) {
+                Piece p = kept(a, b, align, rtl, room);
+                p.x = rtl ? max_width - trailing : indent;
+                pieces.push_back(std::move(p));
+                return pieces.back();
+            }
             Piece p = build(a, b, ends_left && b == stop && limit == 1 ? SR_ALIGN_LEFT : align, rtl, limit, tab_widths(a, b, f, rtl, indent, room), tail);
             p.para->layout((float)room);
             p.x = rtl ? max_width - trailing : indent;
@@ -598,8 +656,8 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         size_t first_line = lines.size();
         const double factor = hyphenation_at(start);
         const bool by_character = style.line_break == SR_BREAK_CHAR_WRAP;
-        const size_t soft = text.find(kSoftHyphen, (size_t)start);
-        if (stop > start && (by_character || factor > 0 || (soft != text.npos && (int64_t)soft < stop))) {
+        const bool soft = std::find(text.begin() + start, text.begin() + stop, kSoftHyphen) != text.begin() + stop;
+        if (stop > start && (by_character || factor > 0 || soft)) {
             if (!by_character) {
                 Piece whole = build(start, stop, SR_ALIGN_LEFT, rtl, 0, {});
                 whole.para->layout(SK_ScalarInfinity);
@@ -943,8 +1001,14 @@ sk_sp<SkPathEffect> line_pattern(int kind, float unit, float phase) {
 // Moves what SkParagraph paints from its own line positions to ours.
 class Painter : public tl::ParagraphPainter {
 public:
-    Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha) : c_(c), l_(l), p_(p), alpha_(alpha) {}
+    // `offsets`: how far its runs are raised, each only once
+    Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha, const std::vector<double> &offsets) : c_(c), l_(l), p_(p), alpha_(alpha), offsets_(offsets) {
+        const int piece = (int)(&p - l->pieces.data());
+        first_ = std::partition_point(l->lines.begin(), l->lines.end(), [&](const Line &line) { return line.piece < piece; });
+        end_ = std::partition_point(first_, l->lines.end(), [&](const Line &line) { return line.piece == piece; });
+    }
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
+        if (!b) return;  // nothing but what isn't seen
         SkPaint paint = std::get<SkPaint>(p);
         const float at = baseline(y) + lowered(*b);
         const size_t run = (size_t)std::max(0.f, paint.getStrokeMiter() - kOutlined);
@@ -958,6 +1022,7 @@ public:
         c_->drawTextBlob(b, x, at, faded(paint));
     }
     void drawTextShadow(const sk_sp<SkTextBlob> &b, float x, float y, SkColor color, float sigma) override {
+        if (!b) return;
         SkPaint p;
         p.setAntiAlias(true);
         p.setColor(color);
@@ -1028,10 +1093,9 @@ private:
     // a whole point. Finds which line and offset gave `y`, and undoes that.
     float baseline(float y) const {
         double best = 1e18, to = y;
-        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) for (auto &r : l_->runs) {
-            double dist = std::fabs(std::floor(l.sk_baseline - r.a.baseline_offset) - y);
-            if (dist < best) { best = dist; to = l.baseline - r.a.baseline_offset; }
-        }
+        for (const double offset : offsets_) near([&](const Line &l) { return std::floor(l.sk_baseline - offset); }, y, [&](const Line &l, double dist) {
+            if (dist < best) best = dist, to = l.baseline - offset;
+        });
         return (float)to;
     }
     float lowered(const SkTextBlob &b) const {
@@ -1044,17 +1108,22 @@ private:
     // Offset of the line whose baseline is nearest.
     float shift(float y) const {
         double best = 1e18, d = 0;
-        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) {
-            double dist = std::fabs(l.sk_baseline - y);
-            if (dist < best) { best = dist; d = l.baseline - l.sk_baseline; }
-        }
+        near([](const Line &l) { return l.sk_baseline; }, y, [&](const Line &l, double dist) { if (dist < best) best = dist, d = l.baseline - l.sk_baseline; });
         return (float)d;
+    }
+    // The lines whose place is next to `y`, one above and one below. A long text has thousands, and is painted word by word.
+    template <class Place, class Found> void near(const Place &place, double y, const Found &found) const {
+        const auto below = std::partition_point(first_, end_, [&](const Line &l) { return place(l) < y; });
+        if (below != first_) found(below[-1], y - place(below[-1]));
+        if (below != end_) found(*below, place(*below) - y);
     }
     SkPaint faded(SkPaint p) const { p.setAlphaf(p.getAlphaf() * alpha_); return p; }
     SkCanvas *c_;
     const SrTextLayout *l_;
     const Piece &p_;
     float alpha_;
+    const std::vector<double> &offsets_;
+    std::vector<Line>::const_iterator first_, end_;  // the lines of the piece
     std::vector<float> moved_{0};
 };
 }  // namespace
@@ -1085,9 +1154,11 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     Lock lock(text_mutex());
     c->save();
     c->translate(origin.x(), origin.y());
+    std::vector<double> offsets;
+    for (auto &r : l->runs) if (std::find(offsets.begin(), offsets.end(), r.a.baseline_offset) == offsets.end()) offsets.push_back(r.a.baseline_offset);
     for (auto &p : l->pieces) {
         if (p.start == p.end) continue;
-        Painter painter(c, l, p, alpha);
+        Painter painter(c, l, p, alpha, offsets);
         c->save();
         c->translate((float)p.x, 0);
         p.para->paint(&painter, 0, 0);

@@ -477,7 +477,8 @@ final class PackageLoader {
         let target = BuildTarget(id: targetID(identity, name), name: name, kind: kind, container: directory, settings: settings)
         target.systemFrameworks = frameworks
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
-                                           defaultLocalization: package["defaultLocalization"] as? String)
+                                           defaultLocalization: package["defaultLocalization"] as? String,
+                                           namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
         if let standIn {
             graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
@@ -513,6 +514,7 @@ final class PackageLoader {
 
     /// Where a binary target's xcframework or artifact bundle is.
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
+        if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
         // SwiftPM puts what it downloads beside the folder with the packages.
         let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
