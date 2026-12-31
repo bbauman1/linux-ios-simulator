@@ -128,7 +128,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   UISplitViewController *s = self.splitViewController;
-  if (s && !s.collapsed) { [s showDetailViewController:vc sender:sender]; return; }
+  if (s && (!s.collapsed || s.simCarriesPages)) { [s showDetailViewController:vc sender:sender]; return; }
   [self showViewController:vc sender:sender];
 }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
