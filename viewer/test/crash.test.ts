@@ -40,6 +40,12 @@ test("a crash is explained by its reason and the thread that crashed", () => {
   ]);
 });
 
+test("a check that the compiler built into the app is a reason too", () => {
+  const checked = crash.map((line) => line.replace("Program crashed: Illegal instruction at 0x00007f01", "Swift runtime failure: arithmetic overflow at 0x00007f01"));
+  assert.ok(explain(checked).includes("*** Swift runtime failure: arithmetic overflow at 0x00007f01 ***"));
+  assert.ok(explain(checked).some((line) => line.includes("Main.swift:3:9")));
+});
+
 test("output that was cut off, or has no crash, still says something", () => {
   assert.equal(explain(crash.slice(0, 6)).at(-1), crash[5]);
   assert.deepEqual(explain(["a", "b", "c"], 2), ["b", "c"]);
