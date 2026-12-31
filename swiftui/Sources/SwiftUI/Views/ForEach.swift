@@ -203,7 +203,7 @@ private struct FoldingHeader<Header: View>: View {
     @Binding var isExpanded: Bool
     var body: some View {
         Button { withAnimation { isExpanded.toggle() } } label: {
-            HStack { header; Spacer(); Image(systemName: "chevron.right").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
+            HStack { header; Spacer(); Image(systemName: "chevron.forward").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
     }

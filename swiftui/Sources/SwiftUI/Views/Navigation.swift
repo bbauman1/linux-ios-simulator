@@ -744,22 +744,26 @@ struct NavigationBar: View {
             SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(minWidth: 120, idealWidth: 280, maxWidth: .infinity).environment(\.isInBar, false).imageScale(.medium)
         } else if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
-        } else if let own = items(.title).first, !isLarge || collapsed >= titleHeight - 1 { own.element.content
+        } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)
         } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
             let text = VStack(spacing: 0) {
                 title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
-            if bar.titleMenu != nil || bar.document != nil {
-                Menu { if let document = bar.document { Section { document } }; bar.titleMenu } label: {
-                    if usesGlass {
-                        HStack(spacing: 8) { text; Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary).frame(width: 17, height: 17).background(Color.secondaryFill, in: Circle()).accessibilityHidden(true) }
-                    } else { HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) } }
-                }
-                .buttonStyle(TitleMenuStyle()).environment(\.isInBar, !usesGlass).accessibilityLabel(title + Text(verbatim: ", Actions Menu"))
-            } else { text }
+            withMenu(text, label: title)
         }
+    }
+    /// The title, which opens a menu if the app has one or shows a document.
+    @ViewBuilder private func withMenu(_ text: some View, label: Text?) -> some View {
+        if bar.titleMenu != nil || bar.document != nil {
+            Menu { if let document = bar.document { document }; bar.titleMenu } label: {
+                if usesGlass {
+                    HStack(spacing: 8) { text; Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary).frame(width: 17, height: 17).background(Color.secondaryFill, in: Circle()).accessibilityHidden(true) }
+                } else { HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) } }
+            }
+            .buttonStyle(TitleMenuStyle()).environment(\.isInBar, !usesGlass).accessibilityLabel((label ?? bar.title ?? Text(verbatim: "")) + Text(verbatim: ", Actions Menu"))
+        } else { text }
     }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
     private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: bar.titleAlignment == .leading && bar.mode != .large) }

@@ -165,4 +165,15 @@ extension EnvironmentValues {
     public var monospacedDigits = false
     /// Extra space between lines.
     public var leading: CGFloat = 0
+    /// For `textScale(.secondary)`: sizes from the height of an H on iOS 18.0 and 27.2, and heavier, so that the strokes are as thick as in the full size.
+    var secondary: ResolvedFont {
+        let measured: [(CGFloat, CGFloat)] = [(12, 9.5), (17, 13.7), (28, 20.4), (34, 23.6), (40, 26)]
+        var font = self
+        if size <= 12 { font.size = size * 9.5 / 12 } else if size >= 40 { font.size = size * 0.65 } else {
+            let i = measured.firstIndex { $0.0 >= size }!, (x0, y0) = measured[i - 1], (x1, y1) = measured[i]
+            font.size = y0 + (y1 - y0) * (size - x0) / (x1 - x0)
+        }
+        font.weight = min(900, weight + (size < 30 ? 100 : 200))
+        return font
+    }
 }

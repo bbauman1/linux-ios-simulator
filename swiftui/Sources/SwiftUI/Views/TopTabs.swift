@@ -146,7 +146,7 @@ struct TopTabs<Pages: View>: View {
             HStack {
                 title.fontWeight(.medium).foregroundStyle(quiet)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(isClosed ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
+                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(isClosed ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
             }
             .padding(.horizontal, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
         }

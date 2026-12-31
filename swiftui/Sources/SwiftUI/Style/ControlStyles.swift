@@ -351,7 +351,7 @@ public struct RoundedBorderTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle
     var kind: _TextFieldStyleKind { .roundedBorder }
     public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
 }
-/// A border in the shape that `textInputBorderShape` asks for.
+/// The rounded border. `textInputBorderShape` doesn't change it on an iPhone, as measured on iOS 27.2.
 public struct BorderedTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
     public init() {}
     var kind: _TextFieldStyleKind { .bordered }
@@ -363,11 +363,9 @@ public struct TextInputBorderShape: Hashable, Sendable {
     public static var capsule: Self { Self(name: "capsule") }
     public static var roundedRectangle: Self { Self(name: "roundedRectangle") }
 }
-private struct TextInputBorderKey: EnvironmentKey { static var defaultValue: TextInputBorderShape { .automatic } }
-extension EnvironmentValues { var textInputBorderShape: TextInputBorderShape { get { self[TextInputBorderKey.self] } set { self[TextInputBorderKey.self] = newValue } } }
 extension View {
-    /// The shape of the border of text fields with the `bordered` style.
-    nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { environment(\.textInputBorderShape, shape) }
+    /// Has no effect on an iPhone.
+    nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { self }
 }
 extension TextFieldStyle where Self == BorderedTextFieldStyle { public static var bordered: Self { .init() } }
 extension TextFieldStyle where Self == DefaultTextFieldStyle { public static var automatic: Self { .init() } }

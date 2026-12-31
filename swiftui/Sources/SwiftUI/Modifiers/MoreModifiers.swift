@@ -98,15 +98,14 @@ private struct VisibilityReporter: ViewModifier {
 extension Text {
     public struct Scale: Hashable, Sendable { let name: String; public static let `default` = Self(name: "default"), secondary = Self(name: "secondary") }
     nonisolated public func allowsTightening(_ flag: Bool) -> Text { self }
-    /// Secondary text is drawn as large as the rest.
-    nonisolated public func textScale(_ scale: Scale, isEnabled: Bool = true) -> Text { self }
+    /// Secondary text is smaller and a little heavier, such as the AM or PM of a clock.
+    nonisolated public func textScale(_ scale: Scale, isEnabled: Bool = true) -> Text { isEnabled ? with(.scale(scale)) : self }
 }
 public struct TypesettingLanguage: Sendable {
     public static let automatic = Self()
     public static func explicit(_ language: Locale.Language) -> Self { Self() }
 }
 extension View {
-    nonisolated public func textScale(_ scale: Text.Scale, isEnabled: Bool = true) -> some View { self }
     nonisolated public func typesettingLanguage(_ language: TypesettingLanguage, isEnabled: Bool = true) -> some View { self }
     nonisolated public func typesettingLanguage(_ language: Locale.Language, isEnabled: Bool = true) -> some View { self }
 }

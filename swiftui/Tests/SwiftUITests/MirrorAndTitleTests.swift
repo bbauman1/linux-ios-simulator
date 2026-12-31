@@ -38,11 +38,29 @@ import Testing
         let log = Log()
         let host = phone(GeometryReader { proxy -> Color in log.all = proxy.containerCornerInsets; return Color.red }.frame(width: 200, height: 100).containerShape(RoundedRectangle(cornerRadius: 40)))
         _ = host.render()
-        #expect(abs(log.all.topLeading.width - 11.7) < 0.1 && log.all.bottomTrailing.height == log.all.topLeading.width)
-        let moved = phone(Text("bar").containerCornerOffset(.leading).frame(width: 200, height: 100, alignment: .topLeading).containerShape(RoundedRectangle(cornerRadius: 40)))
+        #expect(log.all.topLeading.width == 40 && log.all.bottomTrailing.height == 40)
+        let moved = phone(Text("bar").containerCornerOffset(.leading).frame(width: 200, height: 100, alignment: .topLeading))
         let still = phone(Text("bar").frame(width: 200, height: 100, alignment: .topLeading))
         moved.render(); moved.render()
-        #expect(abs(moved.element(label: "bar")!.frame[0] - still.element(label: "bar")!.frame[0] - 11.7) < 0.1)
+        #expect(moved.element(label: "bar")!.frame == still.element(label: "bar")!.frame)
+    }
+    /// Sizes from Apple's simulator. The line stays as high as in the full size.
+    @Test func secondaryTextIsSmaller() {
+        let full = ResolvedFont(family: nil, size: 17), small = full.secondary
+        #expect(abs(small.size - 13.7) < 0.01 && small.weight == 500 && abs(ResolvedFont(family: nil, size: 50).secondary.size - 32.5) < 0.01)
+        let host = phone(VStack { Text("one"); Text("two").textScale(.secondary); Text("six").textScale(.secondary, isEnabled: false); HStack { Text("ten") }.textScale(.secondary) })
+        let frames = ["one", "two", "six", "ten"].map { host.element(label: $0)!.frame }
+        #expect(frames.allSatisfy { $0[3] == frames[0][3] } && frames[1][2] < frames[0][2])
+        #expect(Text("two").textScale(.secondary)._resolveText(in: EnvironmentValues()) == "two")
+    }
+    @Test func turningGoesTheOtherWayFromRightToLeft() {
+        func angles(_ direction: LayoutDirection) -> [Double] {
+            var all: [Double] = []
+            func walk(_ node: RenderNode) { for case .rotation(let radians, _) in node.transforms { all.append(radians) }; node.children.forEach(walk) }
+            phone(Color.red.frame(width: 10, height: 10).rotationEffect(.radians(1)).environment(\.layoutDirection, direction)).render().forEach(walk)
+            return all
+        }
+        #expect(angles(.leftToRight) == [1] && angles(.rightToLeft) == [-1])
     }
     @Test func colorsHaveNames() {
         #expect(Text("Paint it \(accessibilityName: .red)") == Text("Paint it \("red")"))
@@ -68,7 +86,7 @@ import Testing
     @Test func theDocumentIsInTheMenuOfTheTitle() {
         let host = phone(NavigationStack { Text("page").navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).navigationDocument(URL(fileURLWithPath: "/tmp/Notes.txt")) })
         host.tap(host.element(label: "Notes, Actions Menu"))
-        #expect(host.labels.contains("Notes.txt"))
+        #expect(host.labels.contains("Notes.txt") && host.labels.contains("Share"))
     }
     private struct Finder: View {
         @State var text = ""

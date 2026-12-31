@@ -50,7 +50,15 @@ extension View {
     nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
     nonisolated public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
     nonisolated public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
-    nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
+    /// Turns the other way where text runs from right to left. Measured on iOS 18.0 and 27.2.
+    nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View {
+        modifyItems { base, id, env in
+            let radians = env.layoutDirection == .rightToLeft ? -angle.radians : angle.radians
+            return EffectItem(base, id: id, env: env) { $0.transforms.append(.rotation(radians: radians, anchor: anchor)) }
+        }
+    }
+    /// The same way in every language, for our own controls.
+    nonisolated func turned(_ angle: Angle) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: .center)) } }
 
     nonisolated public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }

@@ -525,7 +525,11 @@ public struct LinearGradient: PaintableStyle, View, PrimitiveView {
     nonisolated public init(gradient: AnyGradient, startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: gradient.gradient, startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(colors: colors), startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(stops: stops), startPoint: startPoint, endPoint: endPoint) }
-    nonisolated func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), startPoint, endPoint) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint {
+        // Leading and trailing change sides on iOS 27.2, and don't on iOS 18.0.
+        func side(_ p: UnitPoint) -> UnitPoint { env.usesGlass && env.layoutDirection == .rightToLeft ? UnitPoint(x: 1 - p.x, y: p.y) : p }
+        return .linear(gradient.resolve(env), side(startPoint), side(endPoint))
+    }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! LinearGradient } }
 }
 public struct RadialGradient: PaintableStyle, View, PrimitiveView {

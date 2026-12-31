@@ -28,7 +28,7 @@ extension UIViewRepresentable {
     public var body: _RepresentedView {
         _RepresentedView(maker: Maker { env in
             let coordinator = makeCoordinator()
-            func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: e._changeTransaction, environment: e) }
+            @MainActor func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: e._changeTransaction, environment: e) }
             let view = makeUIView(context: context(env))
             return Made(view: view, controller: nil, coordinator: coordinator, dismantle: { Self.dismantleUIView(view, coordinator: coordinator) })
         } update: { made, env in

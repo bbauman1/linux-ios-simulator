@@ -51,7 +51,7 @@ extension View {
     /// What modifiers on a tab add to its button.
     func tabChanges(_ item: TabItemKey.Item, isInSidebar: Bool = false) -> some View {
         let button = item.changes.isEmpty ? nil : item.changes.reduce(AnyView(self)) { $1($0, isInSidebar) }
-        return Group { if let button { button } else { self } }.disabled(item.isDisabled).opacity(item.isDisabled ? 0.4 : 1)
+        return Group { if let button { button } else { self } }.disabled(item.isDisabled).opacity(item.isDisabled ? 0.33 : 1)
     }
 }
 extension TabContent {
