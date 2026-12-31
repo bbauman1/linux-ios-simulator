@@ -1544,7 +1544,6 @@ person.crop.rectangle.stack.fill	match	rect_stack, person	this project
 person.crop.square	match	person_square	this project
 person.crop.square.fill	match	person_square	this project
 person.crop.square.fill.and.at.rectangle	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
-person.crop.square.fill.and.at.rectangle.fill	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.crop.square.filled.and.at.rectangle	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.crop.square.filled.and.at.rectangle.fill	match	rectangle, person, at	this project; Phosphor Icons 2.1.1 (MIT)
 person.fill	match	person	this project

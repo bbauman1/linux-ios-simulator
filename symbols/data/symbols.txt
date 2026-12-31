@@ -484,8 +484,8 @@ person.and.background.dotted own:circle_dotted|over=-soft:person!@128,136,120
 person.and.arrow.left.and.arrow.right soft:person|at=128,96,160|with=arrows-horizontal@128,212,176
 person.icloud cloud|with=soft:person!@150,140,76 f
 figure.walk person-simple-walk
-figure.walk.motion person-simple-walk|at=152,128,216|over=own:motion_lines size=figure.walk
-figure.walk.departure person-simple-walk|at=112,128,216|over=arrow-right@212,128,72 size=figure.walk
+figure.walk.motion person-simple-walk|at=152,128,216|over=own:motion_lines
+figure.walk.departure person-simple-walk|at=112,128,216|over=arrow-right@212,128,72
 figure.run person-simple-run
 figure.stand person
 figure.wave own:figure_wave
@@ -537,7 +537,7 @@ wave.3.left own:waves3|flipx
 waveform waveform s b=plus,mic
 waveform.path own:wave_path
 waveform.path.ecg pulse
-waveform.path.ecg.rectangle soft:rectangle|with=pulse@128,128,150 f size=rectangle
+waveform.path.ecg.rectangle soft:rectangle|with=pulse@128,128,150 f
 wifi wifi-high s
 wifi.exclamationmark soft:wifi_warning
 wifi.router own:router f
@@ -1167,7 +1167,7 @@ barometer soft:pressure
 livephoto.play soft:live_photo_play
 plus.viewfinder own:corners|with=plus@128,128,96
 location.viewfinder own:corners|with=navigation-arrow!@128,128,100
-location.fill.viewfinder own:corners|with=navigation-arrow!@128,128,100 size=location.viewfinder
+location.fill.viewfinder own:corners|with=navigation-arrow!@128,128,100
 person.fill.viewfinder own:corners|with=soft:person!@128,128,112
 teletype soft:old_phone f
 candybarphone soft:candy_bar
@@ -1351,9 +1351,9 @@ light.min sun-dim
 arrow.left.and.right.righttriangle.left.righttriangle.right flip-horizontal f
 point.3.filled.connected.trianglepath.dotted own:three_points
 point.topleft.down.curvedto.point.bottomright.up own:curved_route
-point.topleft.down.curvedto.point.filled.bottomright.up own:curved_route_end size=point.topleft.down.curvedto.point.bottomright.up
-point.topright.arrow.triangle.backward.to.point.bottomleft.scurvepath own:back_route f size=point.topleft.down.curvedto.point.bottomright.up
-point.topright.filled.arrow.triangle.backward.to.point.bottomleft.scurvepath own:back_route_start size=point.topleft.down.curvedto.point.bottomright.up
+point.topleft.down.curvedto.point.filled.bottomright.up own:curved_route_end
+point.topright.arrow.triangle.backward.to.point.bottomleft.scurvepath own:back_route f
+point.topright.filled.arrow.triangle.backward.to.point.bottomleft.scurvepath own:back_route_start
 angle angle
 app.connected.to.app.below own:app|at=128,64,96|with=own:app@128,192,96|with=minus^rot=90@128,128,40 f=own:app!|at=128,60,92|over=own:app@128,196,92|over=-own:short_bar@128,128,40
 app.grid own:app|with=dots-nine!@128,128,112
@@ -1406,7 +1406,7 @@ moonphase.full.moon own:moon_full
 moonphase.waxing.crescent own:moon_crescent
 moonphase.waxing.gibbous own:moon_gibbous
 numbers.rectangle soft:rectangle|with=soft:digits_123@128,128,136 f
-person.crop.square.fill.and.at.rectangle soft:rectangle|with=soft:person!@84,128,88|with=at@176,128,76 f size=person.crop.square.filled.and.at.rectangle
+person.crop.square.fill.and.at.rectangle soft:rectangle|with=soft:person!@84,128,88|with=at@176,128,76 f
 person.crop.square.filled.and.at.rectangle soft:rectangle|with=soft:person!@84,128,88|with=at@176,128,76 f
 plus.square.dashed own:app_dashed|with=plus@128,128,104
 rectangle.grid.1x3 own:rows3 f
