@@ -51,11 +51,11 @@ extension CGPoint {
     }
 }
 /// Moves the drawing of a view without changing the layout around it.
-nonisolated public protocol GeometryEffect: Animatable, ViewModifier {
+public protocol GeometryEffect: Animatable, ViewModifier, SendableMetatype, _RemoveGlobalActorIsolation {
     nonisolated func effectValue(size: CGSize) -> ProjectionTransform
 }
 extension GeometryEffect {
-    public func body(content: Content) -> _GeometryEffectBody<Self> { _GeometryEffectBody(content: content, effect: self) }
+    @MainActor @preconcurrency public func body(content: Content) -> _GeometryEffectBody<Self> { _GeometryEffectBody(content: content, effect: self) }
     /// Places read inside the view already leave the effect out.
     public func ignoredByLayout() -> Self { self }
 }

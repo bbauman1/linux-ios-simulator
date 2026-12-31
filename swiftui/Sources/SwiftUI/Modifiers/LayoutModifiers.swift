@@ -5,7 +5,9 @@ import Foundation
 final class FrameItem: UnaryItem {
     let width: CGFloat?, height: CGFloat?, alignment: Alignment
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, width: CGFloat?, height: CGFloat?, alignment: Alignment) {
-        (self.width, self.height, self.alignment) = (width.map { max($0, 0) }, height.map { max($0, 0) }, alignment)
+        // `width: .infinity` is a common slip. It counts as no width at all.
+        func length(_ l: CGFloat?) -> CGFloat? { l.flatMap { $0.isFinite ? max($0, 0) : nil } }
+        (self.width, self.height, self.alignment) = (length(width), length(height), alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
         if height != nil { (traits.top, traits.bottom) = (nil, nil) }
@@ -367,6 +369,13 @@ extension View {
     /// The content keeps clear of the bar, but what scrolls inside, and backgrounds, still reach under it.
     nonisolated public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         SafeAreaInsetView(content: self, bar: content(), edge: edge, alignment: alignment, spacing: spacing ?? 8, isBar: false)
+    }
+    /// The same at a side. The bar is offered the full height.
+    nonisolated public func safeAreaInset<V: View>(edge: HorizontalEdge, alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+        SideInsetView(content: self, bar: content(), edge: edge, alignment: alignment, spacing: spacing ?? 8)
+    }
+    nonisolated public func safeAreaBar<V: View>(edge: HorizontalEdge, alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+        SideInsetView(content: self, bar: content(), edge: edge, alignment: alignment, spacing: spacing ?? 0)
     }
     /// On iOS 26 and later, what scrolls under the bar is blurred and fades out. The space is 0, measured on iOS 27.2.
     nonisolated public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {

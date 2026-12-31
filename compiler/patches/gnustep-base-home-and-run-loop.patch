@@ -1168,7 +1168,7 @@ index 465a814..fb9f654 100644
  }
  
 diff --git a/Source/NSAttributedString.m b/Source/NSAttributedString.m
-index 04331b6..945f185 100644
+index 04331b6..f10f7b4 100644
 --- a/Source/NSAttributedString.m
 +++ b/Source/NSAttributedString.m
 @@ -366,6 +366,14 @@ appendUIntData(NSMutableData *d, NSUInteger i)
@@ -1186,6 +1186,19 @@ index 04331b6..945f185 100644
    return [self initWithString: @"" attributes: nil];
  }
  
+@@ -661,6 +669,12 @@ appendUIntData(NSMutableData *d, NSUInteger i)
+   return result;
+ }
+ 
++/* Equal texts must have equal hashes. */
++- (NSUInteger) hash
++{
++  return [[self string] hash];
++}
++
+ - (BOOL) isEqual: (id)anObject
+ {
+   if (anObject == self)
 diff --git a/Source/NSBundle.m b/Source/NSBundle.m
 index 1762a8e..6478d0d 100644
 --- a/Source/NSBundle.m
@@ -1272,7 +1285,7 @@ index 1762a8e..6478d0d 100644
  
  - (NSArray *) localizations
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 867b155..46314d0 100644
+index 867b155..14bc545 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -25,6 +25,7 @@
@@ -1352,7 +1365,7 @@ index 867b155..46314d0 100644
  }
  
  - (BOOL) rangeOfUnit: (NSCalendarUnit) unit
-@@ -879,7 +921,194 @@ do \
+@@ -879,11 +921,205 @@ do \
              interval: (NSTimeInterval *)tip
               forDate: (NSDate *)date
  {
@@ -1545,9 +1558,37 @@ index 867b155..46314d0 100644
 +{
 +  return HAS_SWIFT(sim_date:matchesComponents:)
 +    ? [self sim_date: date matchesComponents: comps] : NO;
++}
++
++- (NSUInteger) hash
++{
++  return [[self calendarIdentifier] hash];
  }
  
  - (BOOL) isEqual: (id) obj
+ {
++  if (obj == self) return YES;
++  if (NO == [obj isKindOfClass: [NSCalendar class]]) return NO;
+ #if GS_USE_ICU == 1
+   return (BOOL)ucal_equivalentTo(my->cal, [obj _UCalendar]);
+ #else
+diff --git a/Source/NSCharacterSet.m b/Source/NSCharacterSet.m
+index 7cf2350..ba22f55 100644
+--- a/Source/NSCharacterSet.m
++++ b/Source/NSCharacterSet.m
+@@ -1085,6 +1085,12 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+   return AUTORELEASE(c);
+ }
+ 
++/* Equal sets can be stored in different ways, so nothing cheap tells more. */
++- (NSUInteger) hash
++{
++  return 1;
++}
++
+ - (BOOL) isEqual: (id)anObject
+ {
+   if (anObject == self)
 diff --git a/Source/NSData.m b/Source/NSData.m
 index 08c891c..6fb0d9d 100644
 --- a/Source/NSData.m
@@ -2647,7 +2688,7 @@ index 1507267..653ffa6 100644
  
  + (id) JSONObjectWithData: (NSData *)data
 diff --git a/Source/NSLocale.m b/Source/NSLocale.m
-index 5c2744b..74223ff 100644
+index 5c2744b..1d53f7f 100644
 --- a/Source/NSLocale.m
 +++ b/Source/NSLocale.m
 @@ -408,8 +408,20 @@ static NSRecursiveLock *classLock = nil;
@@ -2673,6 +2714,18 @@ index 5c2744b..74223ff 100644
        [classLock lock];
        if (currentLocale == nil)
          currentLocale = [[NSLocale alloc] initWithLocaleIdentifier: localeId];
+@@ -866,6 +878,11 @@ static NSRecursiveLock *classLock = nil;
+   return _localeId;
+ }
+ 
++- (NSUInteger) hash
++{
++  return [_localeId hash];
++}
++
+ - (BOOL) isEqual: (id)obj
+ {
+   if ([obj isKindOfClass: [self class]])
 diff --git a/Source/NSNumber.m b/Source/NSNumber.m
 index da05e41..6094e3e 100644
 --- a/Source/NSNumber.m
@@ -3306,6 +3359,111 @@ index 77f84ad..a800135 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
+diff --git a/Source/NSPersonNameComponents.m b/Source/NSPersonNameComponents.m
+index 0d18261..3a801ea 100644
+--- a/Source/NSPersonNameComponents.m
++++ b/Source/NSPersonNameComponents.m
+@@ -43,29 +43,34 @@
+   return self;
+ }
+ 
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
+ - (instancetype) initWithCoder: (NSCoder *)aCoder
+ {
+   if((self = [self init]) != nil)
+     {
+       if([aCoder allowsKeyedCoding])
+         {
+-          _namePrefix = [aCoder decodeObjectForKey: @"namePrefix"];
+-          _givenName =  [aCoder decodeObjectForKey: @"givenName"];
+-          _middleName = [aCoder decodeObjectForKey: @"middleName"];
+-          _familyName = [aCoder decodeObjectForKey: @"familyName"];
+-          _nameSuffix = [aCoder decodeObjectForKey: @"nameSuffix"];
+-          _nickname =   [aCoder decodeObjectForKey: @"nickname"];
+-          _phoneticRepresentation = [aCoder decodeObjectForKey: @"phoneticRepresentation"];
++          ASSIGN(_namePrefix, [aCoder decodeObjectForKey: @"namePrefix"]);
++          ASSIGN(_givenName, [aCoder decodeObjectForKey: @"givenName"]);
++          ASSIGN(_middleName, [aCoder decodeObjectForKey: @"middleName"]);
++          ASSIGN(_familyName, [aCoder decodeObjectForKey: @"familyName"]);
++          ASSIGN(_nameSuffix, [aCoder decodeObjectForKey: @"nameSuffix"]);
++          ASSIGN(_nickname, [aCoder decodeObjectForKey: @"nickname"]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObjectForKey: @"phoneticRepresentation"]);
+         }
+       else
+         {
+-          _namePrefix = [aCoder decodeObject];
+-          _givenName =  [aCoder decodeObject];
+-          _middleName = [aCoder decodeObject];
+-          _familyName = [aCoder decodeObject];
+-          _nameSuffix = [aCoder decodeObject];
+-          _nickname =   [aCoder decodeObject];
+-          _phoneticRepresentation = [aCoder decodeObject];
++          ASSIGN(_namePrefix, [aCoder decodeObject]);
++          ASSIGN(_givenName, [aCoder decodeObject]);
++          ASSIGN(_middleName, [aCoder decodeObject]);
++          ASSIGN(_familyName, [aCoder decodeObject]);
++          ASSIGN(_nameSuffix, [aCoder decodeObject]);
++          ASSIGN(_nickname, [aCoder decodeObject]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObject]);
+         }
+     }
+   return self;
+@@ -85,8 +90,8 @@
+                     forKey: @"familyName"];
+       [aCoder encodeObject: _nameSuffix
+                     forKey: @"nameSuffix"];
+-      [aCoder encodeObject: _nameSuffix
+-                    forKey: @"nameSuffix"];
++      [aCoder encodeObject: _nickname
++                    forKey: @"nickname"];
+       [aCoder encodeObject: _phoneticRepresentation
+                     forKey: @"phoneticRepresentation"];
+     }
+@@ -97,7 +102,7 @@
+       [aCoder encodeObject: _middleName];
+       [aCoder encodeObject: _familyName];
+       [aCoder encodeObject: _nameSuffix];
+-      [aCoder encodeObject: _nameSuffix];
++      [aCoder encodeObject: _nickname];
+       [aCoder encodeObject: _phoneticRepresentation];
+     }
+ }
+@@ -200,6 +205,31 @@
+   ASSIGNCOPY(_phoneticRepresentation, pr);
+ }
+ 
++static BOOL
++sameOrNil(id a, id b)
++{
++  return a == b || [a isEqual: b];
++}
++
++- (BOOL) isEqual: (id)other
++{
++  if (other == self) return YES;
++  if (NO == [other isKindOfClass: [NSPersonNameComponents class]]) return NO;
++  return sameOrNil([self namePrefix], [other namePrefix])
++    && sameOrNil([self givenName], [other givenName])
++    && sameOrNil([self middleName], [other middleName])
++    && sameOrNil([self familyName], [other familyName])
++    && sameOrNil([self nameSuffix], [other nameSuffix])
++    && sameOrNil([self nickname], [other nickname])
++    && sameOrNil([self phoneticRepresentation],
++      [other phoneticRepresentation]);
++}
++
++- (NSUInteger) hash
++{
++  return [[self givenName] hash] ^ ([[self familyName] hash] << 1);
++}
++
+ @end
+ 
+ 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
 index d07557d..8aabdc6 100644
 --- a/Source/NSPredicate.m

@@ -258,17 +258,26 @@ extension ChartSymbolShape where Self == BasicChartSymbolShape {
   public static var cross: Self { .init(kind: .cross) }
   public static var asterisk: Self { .init(kind: .asterisk) }
 }
-struct OutlinedSymbolShape<Base: ChartSymbolShape>: ChartSymbolShape {
+private protocol OutlinedSymbol { var full: AnyShape { get } }
+struct OutlinedSymbolShape<Base: ChartSymbolShape>: ChartSymbolShape, OutlinedSymbol {
+  fileprivate var full: AnyShape { AnyShape(base) }
   let base: Base, style: StrokeStyle
   nonisolated var perceptualUnitRect: CGRect { base.perceptualUnitRect }
-  nonisolated func path(in rect: CGRect) -> Path { base.path(in: rect.insetBy(dx: style.lineWidth / 2, dy: style.lineWidth / 2)).strokedPath(style) }
+  nonisolated func path(in rect: CGRect) -> Path { style.lineWidth <= 0 ? Path() : base.path(in: rect.insetBy(dx: style.lineWidth / 2, dy: style.lineWidth / 2)).strokedPath(style) }
 }
 extension ChartSymbolShape {
+  /// The shape with what is inside its outline.
+  fileprivate var inside: AnyShape {
+    if let outlined = self as? any OutlinedSymbol { return outlined.full }
+    guard var basic = self as? BasicChartSymbolShape else { return AnyShape(self) }
+    basic.lineWidth = nil
+    return AnyShape(basic)
+  }
   public func strokeBorder(lineWidth: CGFloat = 1) -> some ChartSymbolShape { OutlinedSymbolShape(base: self, style: StrokeStyle(lineWidth: lineWidth)) }
   public func strokeBorder(style: StrokeStyle) -> some ChartSymbolShape { OutlinedSymbolShape(base: self, style: style) }
 }
 extension Circle: ChartSymbolShape { nonisolated public var perceptualUnitRect: CGRect { CGRect(x: 0, y: 0, width: 1, height: 1) } }
-enum ChartSymbol { case shape(AnyShape), view(AnyView) }
+enum ChartSymbol { case shape(AnyShape, inside: AnyShape), view(AnyView) }
 
 // MARK: - Modifiers
 
@@ -296,7 +305,7 @@ extension ChartContent {
   public func lineStyle(_ style: StrokeStyle) -> some ChartContent { change { $0.stroke = style } }
   public func lineStyle<D: Plottable>(by value: PlottableValue<D>) -> some ChartContent { change { $0.strokeBy = value.datum } }
   public func interpolationMethod(_ method: InterpolationMethod) -> some ChartContent { change { $0.interpolation = method } }
-  public func symbol<S: ChartSymbolShape>(_ shape: S) -> some ChartContent { change { $0.symbol = .shape(AnyShape(shape)) } }
+  public func symbol<S: ChartSymbolShape>(_ shape: S) -> some ChartContent { change { $0.symbol = .shape(AnyShape(shape), inside: shape.inside) } }
   public func symbol<D: Plottable>(by value: PlottableValue<D>) -> some ChartContent { change { $0.symbolBy = value.datum } }
   public func symbol<V: View>(@ViewBuilder symbol: () -> V) -> some ChartContent { let view = AnyView(symbol()); return change { $0.symbol = .view(view) } }
   /// The area of the symbol in square points.

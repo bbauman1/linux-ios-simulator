@@ -102,9 +102,22 @@ private struct BorderlessLook: ButtonStyle {
     /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
+            // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
+            .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
+            .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
+}
+private extension View {
+    /// The app's color, or the button's, which only the label has and nothing that is presented from inside it.
+    func buttonForeground(_ own: AnyShapeStyle?, _ standard: AnyShapeStyle) -> some View {
+        let style: AnyShapeStyle = own ?? { var style = standard; style.isButtons = true; return style }()
+        return environment(\.foregroundStyle, style)
+    }
+}
+private extension RenderNode {
+    /// Whether the view, inside the nodes that its modifiers add, was given a shape for touches.
+    var hasOwnShape: Bool { contentShape != nil || children.contains { $0.frame == bounds && $0.hasOwnShape } }
 }
 public typealias DefaultButtonStyle = BorderlessButtonStyle
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
@@ -157,7 +170,7 @@ struct FilledButtonBody: View {
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
             .frame(maxWidth: isFlexible ? .infinity : nil)
-            .foregroundStyle(label)
+            .buttonForeground(own, label)
             .opacity(!isEnabled ? 0.75 : !configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
             .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: shape)

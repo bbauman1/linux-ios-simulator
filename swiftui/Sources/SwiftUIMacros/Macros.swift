@@ -104,6 +104,6 @@ public struct AnimatableMacro: MemberMacro, ExtensionMacro {
             """]
     }
     public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
-        protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type.trimmed): SwiftUI.Animatable {}")]
+        protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type.trimmed): nonisolated SwiftUI.Animatable {}")]
     }
 }

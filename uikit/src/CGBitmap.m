@@ -469,5 +469,15 @@ CGImageRef SIMImageMake(SrImage *i, BOOL opaque) {
   image->_opaque = opaque;
   return REF(CGImageRef, image);
 }
+/// Takes over the renderer's context.
+CGContextRef SIMContextMake(SrContext *c) { return c ? REF(CGContextRef, [[SIMCGContext alloc] initTaking:c]) : NULL; }
+/// Goes on with an empty page of a PDF, which it takes over. The y axis points up from the page's lower edge.
+void SIMContextTurnPage(CGContextRef c, SrContext *page, CGFloat x, CGFloat y, CGFloat width, CGFloat height) {
+  SIMCGContext *o = Retain(c);
+  sr_release(o->_c); o->_c = page;
+  o->_paints = nil; o->_savedPaints = nil; o->_path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable();
+  o->_text = CGAffineTransformIdentity; o->_textModes = [NSMutableArray arrayWithObject:@(kCGTextFill)]; o->_flipped = height;
+  sr_context_concat(page, (SrAffine){1, 0, 0, -1, -x, y + height});
+}
 /// Takes over the path.
 CGPathRef SIMPathMake(SrPath *p) { return p ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:p]) : NULL; }
