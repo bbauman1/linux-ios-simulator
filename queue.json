@@ -132,6 +132,14 @@
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798685839.6571777
+  },
+  {
+   "pr": 1000153,
+   "branch": "frameworks/twice-declared",
+   "sha": "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba",
+   "title": "Names that Foundation has already aren't declared again",
+   "body": "Unwrap, an open source app that built with the last release, no longer did: `NSCalendarDayChanged` was ambiguous, because FoundationAdditions declared it and Swift's Foundation has it too.\n\nComparing the exported names of both libraries showed 21 that appear twice. Code that uses them compiles, except for three: this one, `NSExceptionName.decimalNumberExactnessException` and `NSString.EnumerationOptions.localized`. FoundationAdditions leaves those to Foundation now, and its test uses all three. Unwrap builds and opens again.",
+   "since": 1798686051.0862927
   }
  ],
  "refused": {
@@ -147,8 +155,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686046.7483087,
-  "beat": 1798686046.748309
+  "since": 1798686052.8841233,
+  "beat": 1798686052.8841233
  },
  "limit": 8,
  "runs": [
@@ -475,7 +483,7 @@
   1000130,
   1000141
  ],
- "last": 1000152,
+ "last": 1000153,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
