@@ -663,6 +663,7 @@ export const actions: Record<string, Action> = {
       increase_contrast: z.boolean().optional(),
       differentiate_without_color: z.boolean().optional(),
       button_shapes: z.boolean().optional(),
+      bold_text: z.boolean().optional().describe("For apps that choose heavier fonts themselves. The system font stays as it is"),
       voice_over: z.boolean().optional().describe("Only says that VoiceOver runs. Nothing is read aloud"),
       settle_timeout: settleTimeout,
     },
