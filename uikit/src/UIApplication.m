@@ -519,7 +519,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateBackground;
       if ([s.delegate respondsToSelector:@selector(sceneDidEnterBackground:)]) [s.delegate sceneDidEnterBackground:s];
       Tell(UISceneDidEnterBackgroundNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
+    }
+    // An app without scenes of its own has one that UIKit made, and its delegate still hears everything.
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:self];
     return;
   }
@@ -527,7 +529,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [s.delegate sceneWillEnterForeground:s];
     Tell(UISceneWillEnterForegroundNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification object:self];
   self.applicationState = UIApplicationStateInactive;
   [self simSetActive:YES];

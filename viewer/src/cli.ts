@@ -82,6 +82,7 @@ async function main(): Promise<void> {
       landscape: { type: "boolean", default: false },
       ios: { type: "string", default: "18" },
       port: { type: "string", default: "0" },
+      id: { type: "string" }, // which app this is, for commands that change from run to run
       out: { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
       background: { type: "boolean", default: false },
@@ -91,6 +92,7 @@ async function main(): Promise<void> {
   if (options.ios !== "18" && options.ios !== "27") throw new Error(`Unknown iOS version ${options.ios}. Choose 18 or 27`);
   const look = { SIM_IOS: options.ios };
   const app = split < 0 ? [] : argv.slice(split + 1);
+  const id = options.id ?? app.join(" ");
   const [command, ...rest] = positionals;
   if (options.help || !command || command === "help") {
     const topic = command === "help" ? rest[0] : command;
@@ -107,7 +109,7 @@ async function main(): Promise<void> {
   };
 
   const forTests = command === "uitest";
-  const alreadyRunning = () => new Error(`Session "${options.session}" is already running an app. Stop it with "${me} stop${sessionOption}", or use --session <name> to run another beside it`);
+  const alreadyRunning = (what = "an app") => new Error(`Session "${options.session}" is already running ${what}. Stop it with "${me} stop${sessionOption}", or use --session <name> to run another beside it`);
 
   const end = async ({ pid }: Session) => {
     process.kill(pid, "SIGTERM");
@@ -125,7 +127,7 @@ async function main(): Promise<void> {
     if (findSession(options.session)) throw alreadyRunning();
     const sim = new Simulator(command, device, options.dark, look);
     const server = await serve(sim, { host: options.host, port: Number(options.port) });
-    const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid, app: app.join(" ") });
+    const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid, app: id });
     let stopping: Promise<void> | undefined;
     const stop = () => stopping ??= (async () => {
       forget();
@@ -143,8 +145,8 @@ async function main(): Promise<void> {
     chosenDevice();
     if (!app.length) throw new Error("Name an app to run in the background");
     const old = findSession(options.session);
-    // Running the same app again shows its new version, as in Xcode.
-    if (old && old.app !== app.join(" ")) throw alreadyRunning();
+    // Running the same app again shows its new version, as in Xcode, also with other arguments.
+    if (old && old.app !== id) throw alreadyRunning("another app");
     if (old) await end(old);
     const session = await runInBackground(argv.filter((a, i) => a !== "--background" || (split >= 0 && i > split)), options.session);
     console.log(`Running. Viewer: ${session.viewerUrl}`);
