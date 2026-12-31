@@ -100,7 +100,8 @@
    "body": "Pushes, delayed animations, margins and paging now behave as measured on Apple's simulator.\n\n- **Pushes and pops** follow Apple's spring. On iOS 18 the large title turns into the back button's text, the title comes in from the side, the search field leaves with its page, and the page below gets 10% darker. Checked against the recording of `03-contacts-swiftui`.\n- **Delayed animations**: a second animation of the same property with a delay no longer replaces the one that runs. Messages that slide in, stay and leave by themselves never showed before.\n- **Margins**: `layoutMargins` tells of the safe area, and setting it adds the safe area again. Views that override `safeAreaInsetsDidChange` or `layoutMarginsDidChange` hear of changes. HorizonCalendar's first month no longer starts under the bar.\n- **Right-to-left apps**: with the on-screen keyboard, an empty text field keeps its side after it was tapped.\n- `test-apps/27-parts-uikit` also drags its third and fourth paged rows.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798696609.604764,
    "ok": "f072a38f44341311df6fb8acbd09e581d1d8a28f",
-   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d"
+   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d",
+   "pull": 659
   },
   {
    "pr": 1000209,
@@ -547,7 +548,8 @@
   "1000196": 655,
   "1000202": 656,
   "1000204": 657,
-  "1000203": 658
+  "1000203": 658,
+  "1000208": 659
  },
  "clashed": [
   "mapkit/shared-names"
