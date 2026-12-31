@@ -1598,6 +1598,62 @@ static void TestFlow(void) {
   CHECK([c cellForItemAtIndexPath:at(0, 20)] != nil && ![c cellForItemAtIndexPath:at(0, 0)]);
 }
 
+// The labels in the viewer's tree that can be used, or those that something in front covers
+static void CollectLabels(NSDictionary *d, BOOL covered, BOOL want, NSMutableArray *to) {
+  covered |= [d[@"covered"] boolValue];
+  if (covered == want && [d[@"label"] isKindOfClass:[NSString class]] && [d[@"role"] isEqual:@"button"]) [to addObject:d[@"label"]];
+  for (NSDictionary *k in d[@"children"]) CollectLabels(k, covered, want, to);
+}
+static NSString *Buttons(BOOL covered) {
+  SIMHostAdvance(1);
+  NSMutableArray *a = [NSMutableArray new];
+  CollectLabels(SIMHostTreeForViewer(), NO, covered, a);
+  return [a componentsJoinedByString:@","];
+}
+static UIButton *Plain(NSString *title, CGFloat y, UIView *in) {
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b setTitle:title forState:UIControlStateNormal]; b.frame = CGRectMake(20, y, 200, 44); [in addSubview:b];
+  return b;
+}
+static void TestCovered(void) {
+  UIViewController *page = [UIViewController new], *sheet = [UIViewController new];
+  gWindow.rootViewController = page;
+  UIButton *menu = Plain(@"Save", 200, page.view);
+  Plain(@"Send", 100, sheet.view);
+  CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
+  UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Sure?" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [a addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:nil]];
+  [page presentViewController:a animated:YES completion:nil];
+  CHECK([Buttons(NO) isEqual:@"Save"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
+  CHECK(![[SIMHostAccessibilityTree() description] containsString:@"covered"]);  // only the viewer's
+  [page dismissViewControllerAnimated:YES completion:nil];
+  CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
+  // A sheet, and an alert over it
+  [page presentViewController:sheet animated:YES completion:nil];
+  CHECK([Buttons(NO) isEqual:@"Send"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
+  a = [UIAlertController alertControllerWithTitle:@"Sure?" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+  [sheet presentViewController:a animated:YES completion:nil];
+  CHECK([Buttons(NO) isEqual:@"OK"] && [Buttons(YES) isEqual:@"Save,Send"], "%@ / %@", Buttons(NO), Buttons(YES));
+  [page dismissViewControllerAnimated:NO completion:nil];
+  // One that leaves the page usable at half its height
+  sheet = [UIViewController new]; Plain(@"Send", 100, sheet.view);
+  UISheetPresentationController *c = sheet.sheetPresentationController;
+  c.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
+  c.largestUndimmedDetentIdentifier = UISheetPresentationControllerDetentIdentifierMedium;
+  [page presentViewController:sheet animated:YES completion:nil];
+  CHECK([Buttons(NO) isEqual:@"Save,Send"] && ![Buttons(YES) length], "%@ / %@", Buttons(NO), Buttons(YES));
+  c.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
+  CHECK([Buttons(NO) isEqual:@"Send"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
+  [page dismissViewControllerAnimated:NO completion:nil];
+  menu.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]];
+  menu.showsMenuAsPrimaryAction = YES;
+  CHECK([Buttons(NO) isEqual:@"Save"]);
+  SIMHostTap(CGPointMake(120, 222));
+  CHECK([Buttons(NO) isEqual:@"Copy"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
+  SIMHostTap(CGPointMake(120, 700));
+  CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
+}
 static void TestPresenting(NSString *dir) {
   Recorder *a = [Recorder new], *b = [Recorder new];
   a.view.backgroundColor = UIColor.systemTealColor;
@@ -10421,7 +10477,7 @@ int main(int argc, char **argv) {
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
-      TestKeyboardOfKeyWindow(); TestOldLinks();
+      TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);

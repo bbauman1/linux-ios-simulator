@@ -288,6 +288,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simUpdateTraits;
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+// Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
+@property(nonatomic, readonly) BOOL simBlocksBehind;
 /// The frame to report, in own coordinates; the bounds unless a control says otherwise.
 @property(nonatomic, readonly) CGRect simAccessibilityRect;
 @property(nonatomic) UIEdgeInsets simBarInsets;

@@ -328,6 +328,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   CGRect _anchor;
   CGSize _screen;
 }
+- (BOOL)simBlocksBehind { return !_shut; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _open = [NSMutableArray new]; self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; }
   return self;

@@ -1127,6 +1127,30 @@ static void AddRows(NSMutableArray *kids, UITableView *t, UIWindow *w) {
     return fabs(d) < 1 ? NSOrderedSame : d < 0 ? NSOrderedAscending : NSOrderedDescending;
   }];
 }
+// The frontmost view that keeps fingers from all behind it.
+static UIView *Blocker(UIView *v) {
+  if (v.hidden || v.alpha < 0.01) return nil;
+  for (UIView *s in v.subviews.reverseObjectEnumerator) { UIView *b = Blocker(s); if (b) return b; }
+  return v.simBlocksBehind ? v : nil;
+}
+static NSHashTable<UIView *> *gCovered;  // while the viewer's tree is made: the topmost views behind that one
+static NSHashTable<UIView *> *Covered(void) {
+  NSArray<UIWindow *> *all = gApp.simWindows;
+  UIView *b = nil;
+  NSInteger i = (NSInteger)all.count;
+  while (!b && --i >= 0) b = Blocker(all[(NSUInteger)i]);
+  if (!b) return nil;
+  NSHashTable *covered = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  CGRect area = CGRectInset([b convertRect:b.bounds toView:nil], -1, -1), screen = SIMWindowBounds();
+  void (^add)(UIView *) = ^(UIView *v) {
+    CGRect r = CGRectIntersection([v convertRect:v.bounds toView:nil], screen);
+    if (CGRectIsEmpty(r) || CGRectContainsRect(area, r)) [covered addObject:v];
+  };
+  for (UIView *v = b; v.superview; v = v.superview)
+    for (UIView *s in v.superview.subviews) { if (s == v) break; add(s); }
+  while (--i >= 0) add(all[(NSUInteger)i]);
+  return covered;
+}
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
   // An element speaks for what is inside it, except that a control's parts stay visible.
@@ -1165,7 +1189,14 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     d[@"activationPoint"] = @[ Rounded(p.x), Rounded(p.y) ];
   }
   if (gFull) AddDetails(d, v, w, f);
+  if (gCovered && [gCovered containsObject:v]) d[@"covered"] = @YES;
   return d;
+}
+NSDictionary *SIMHostTreeForViewer(void) {
+  if (!gFull) gCovered = Covered();
+  NSDictionary *t = SIMHostAccessibilityTree();
+  gCovered = nil;
+  return t;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
   NSMutableArray *kids = [NSMutableArray new];

@@ -201,6 +201,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGPoint)anchorPoint { return self.layer.anchorPoint; }
 - (void)setAnchorPoint:(CGPoint)p { self.layer.anchorPoint = p; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
+- (BOOL)simBlocksBehind { return NO; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
