@@ -580,7 +580,6 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)simSetParent:(UITabGroup *)parent;
 - (void)simSetOwner:(UITabBarController *)owner;
 - (UITab *)simFind:(NSString *)identifier;
-- (UIView *)simButton;
 @end
 @implementation UITab { @package UITabViewControllerProvider _provider; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n viewControllerProvider:(UITabViewControllerProvider)p {
