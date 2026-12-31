@@ -301,6 +301,9 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     same([missing.localizedDescription, refused.localizedDescription, NSError(domain: "a.b", code: 3).localizedDescription, URLError(.timedOut).localizedDescription],
          ["The file “b.txt” couldn’t be opened because there is no such file.", "Could not connect to the server.", "The operation couldn’t be completed. (a.b error 3.)", "The operation couldn’t be completed. (NSURLErrorDomain error -1001.)"], "texts of errors")
     same("\(NSError(domain: "a.b", code: 3, userInfo: [NSLocalizedDescriptionKey: "Own"]))", "Error Domain=a.b Code=3 \"Own\" UserInfo={NSLocalizedDescription=Own}", "an error's description")
+    let copied = NSError(domain: NSCocoaErrorDomain, code: 516, userInfo: [NSFilePathErrorKey: "/a/b.txt", "NSDestinationFilePath": "/c/d.txt", "NSUserStringVariant": ["Copy"]])
+    same([copied.localizedDescription, copied.localizedFailureReason, copied.localizedRecoverySuggestion], ["“b.txt” couldn’t be copied to “c” because an item with the same name already exists.", "A file with the name “b.txt” already exists.",
+         "To save the file, either provide a different name, or move aside or delete the existing file, and try again."], "an error of a copy")
     let objc = NSAttributedString(anchor)
     check(objc.string == "a link" && AttributedString(objc).runs.first?.link == anchor.link, "attributed strings both ways, without UIKit")
     let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])

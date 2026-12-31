@@ -26,35 +26,79 @@ extension NSError {
 
   @_silgen_name("tapsim_error_description") public func _summary() -> String {
     let info = userInfo, text = info[NSLocalizedDescriptionKey] as? String ?? fileText(info) ?? localizedFailureReason ?? "(null)"
-    return "Error Domain=\(domain) Code=\(code) \"\(text)\"" + (info.isEmpty ? "" : " UserInfo={\(info.map { "\($0)=\($1 is any Error ? "{\($1)}" : "\($1)")" }.joined(separator: ", "))}")
+    return "Error Domain=\(domain) Code=\(code) \"\(text)\"" + (info.isEmpty ? "" : " UserInfo={\(info.map { "\($0)=\($1 is NSError ? "0x\(String(UInt(bitPattern: ObjectIdentifier($1 as! NSError)), radix: 16)) {\($1)}" : "\($1)")" }.joined(separator: ", "))}")
   }
 
+  @_silgen_name("$s10Foundation7NSErrorC22localizedFailureReasonSSSgvg") private func foundationsReason() -> String?
+  @_silgen_name("tapsim_error_reason") public func _reason() -> String? {
+    if domain == NSCocoaErrorDomain, code == 516, let file = file(userInfo), userInfo[NSLocalizedFailureReasonErrorKey] == nil { return "A file with the name “\(file.name)” already exists." }
+    return foundationsReason()
+  }
+  @_silgen_name("tapsim_error_suggestion") public func _suggestion() -> String? {
+    userInfo[NSLocalizedRecoverySuggestionErrorKey] as? String ?? (domain == NSCocoaErrorDomain ? Self.fileTexts[code]?.suggestion : nil)
+  }
+
+  private func file(_ info: [String: Any]) -> (name: String, folder: String)? {
+    guard let path = info[NSFilePathErrorKey] as? String ?? (info[NSURLErrorKey] as? URL)?.path else { return nil }
+    return ((path as NSString).lastPathComponent, ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
+  }
   /// Errors about files name the file, if they know it.
   private func fileText(_ info: [String: Any]) -> String? {
-    guard domain == NSCocoaErrorDomain else { return nil }
-    let path = info[NSFilePathErrorKey] as? String ?? (info[NSURLErrorKey] as? URL)?.path
-    let file = path.map { "The file “\(($0 as NSString).lastPathComponent)”" }, any = file ?? "The file"
-    switch code {
-    case 4: return any + " doesn’t exist."
-    case 255: return any + " couldn’t be locked."
-    case 256: return any + " couldn’t be opened."
-    case 257: return any + " couldn’t be opened because you don’t have permission to view it."
-    case 258: return any + " couldn’t be opened because the file name is invalid."
-    case 259, 264: return any + " couldn’t be opened because it isn’t in the correct format."
-    case 260: return file.map { $0 + " couldn’t be opened because there is no such file." } ?? "The file couldn’t be opened because it doesn’t exist."
-    case 261: return any + " couldn’t be opened because the text encoding of its contents can’t be determined."
-    case 263: return any + " couldn’t be opened because it is too large."
-    case 512: return any + " couldn’t be saved."
-    case 513: return file == nil ? "You don’t have permission to save the file." : "You don’t have permission to save \(any.prefix(1).lowercased() + any.dropFirst())."
-    case 516: return any + " couldn’t be saved because a file with the same name already exists."
-    case 640: return any + " couldn’t be saved because there isn’t enough space."
-    case 642: return any + " couldn’t be saved because the volume is read only."
-    case 3840, 4864: return "The data couldn’t be read because it isn’t in the correct format."
-    case 4865: return "The data couldn’t be read because it is missing."
-    case 3851, 4866: return "The data couldn’t be written because it isn’t in the correct format."
-    default: return nil
+    guard domain == NSCocoaErrorDomain, let texts = Self.fileTexts[code] else { return nil }
+    guard let file = file(info) else { return texts.plain }
+    let action = (info["NSUserStringVariant"] as? [String])?.first
+    if code == 4, action == "Remove" { return "“\(file.name)” couldn’t be removed." }
+    if code == 516, action == "Copy" || action == "Move", let target = info["NSDestinationFilePath"] as? String {
+      let folder = ((target as NSString).deletingLastPathComponent as NSString).lastPathComponent
+      return "“\(file.name)” couldn’t be \(action == "Copy" ? "copied" : "moved") to “\(folder)” because an item with the same name already exists."
     }
+    return (texts.named ?? texts.plain).split(separator: "%", omittingEmptySubsequences: false).enumerated().map { part in
+      if part.offset > 0, part.element.hasPrefix("file") { return file.name + part.element.dropFirst(4) }
+      if part.offset > 0, part.element.hasPrefix("folder") { return file.folder + part.element.dropFirst(6) }
+      return String(part.element)
+    }.joined()
   }
+
+  /// By the code of a Cocoa error: the text alone, the text with a file, and what to do about it. Measured on iOS 18.0 and 27.2.
+  private static let fileTexts: [Int: (plain: String, named: String?, suggestion: String?)] = [
+    4: ("The file doesn’t exist.", "The file “%file” doesn’t exist.", nil),
+    255: ("The file couldn’t be locked.", "The file “%file” couldn’t be locked.", "The file might already be locked, or you may not have permission to lock it."),
+    256: ("The file couldn’t be opened.", "The file “%file” couldn’t be opened.", nil),
+    257: ("The file couldn’t be opened because you don’t have permission to view it.", "The file “%file” couldn’t be opened because you don’t have permission to view it.", "To view or change permissions, select the item in the Finder and choose File > Get Info."),
+    258: ("The file name is invalid.", "The item couldn’t be opened because the file name “%file” is invalid.", nil),
+    259: ("The file couldn’t be opened because it isn’t in the correct format.", "The file “%file” couldn’t be opened because it isn’t in the correct format.", "The file might be corrupted, truncated, or in an unexpected format."),
+    260: ("The file couldn’t be opened because it doesn’t exist.", "The file “%file” couldn’t be opened because there is no such file.", nil),
+    261: ("The file couldn’t be opened using the specified text encoding.", nil, "The file may have been saved using a different text encoding, or it may not be a text file."),
+    262: ("The file couldn’t be opened because the specified URL type isn’t supported.", nil, nil),
+    263: ("The item couldn’t be opened because it is too large.", "The item “%file” couldn’t be opened because it is too large.", nil),
+    264: ("The file couldn’t be opened because the text encoding of the contents couldn’t be determined.", "The file “%file” couldn’t be opened because the text encoding of its contents can’t be determined.", "You may be able to open the file by specifying a text encoding."),
+    512: ("The file couldn’t be saved.", "The file “%file” couldn’t be saved in the folder “%folder”.", nil),
+    513: ("The file couldn’t be saved because you don’t have permission.", "You don’t have permission to save the file “%file” in the folder “%folder”.", "To view or change permissions, select the item in the Finder and choose File > Get Info."),
+    514: ("The item couldn’t be saved because the file name is invalid.", "The item couldn’t be saved because the file name “%file” is invalid.", nil),
+    516: ("The file couldn’t be saved because a file with the same name already exists.", "The file “%file” couldn’t be saved in the folder “%folder” because a file with the same name already exists.", "To save the file, either provide a different name, or move aside or delete the existing file, and try again."),
+    517: ("The file couldn’t be saved using the specified text encoding.", nil, "If possible, select a different text encoding."),
+    518: ("The file couldn’t be saved because the specified URL type isn’t supported.", nil, nil),
+    640: ("The file couldn’t be saved because there isn’t enough space.", "You can’t save the file “%file” because there isn’t enough space.", "Remove some files from the volume, and then try again."),
+    642: ("The file couldn’t be saved because the volume is read only.", "You can’t save the file “%file” because the volume is read only.", "Try saving the file to another volume."),
+    1024: ("The value is invalid.", nil, "Please provide a valid value."),
+    2048: ("The value is invalid.", nil, "Please provide a valid value."),
+    3072: ("The operation was cancelled.", nil, nil),
+    3328: ("The requested operation couldn’t be completed because the feature is not supported.", nil, nil),
+    3840: ("The data couldn’t be read because it isn’t in the correct format.", nil, nil),
+    3841: ("The data couldn’t be read because it is in a format that this application doesn’t understand.", nil, nil),
+    3842: ("The data couldn’t be read because of an error in the source of the data.", nil, nil),
+    3851: ("The data couldn’t be written because of an error in the destination for the data.", nil, nil),
+    4097: ("Couldn’t communicate with a helper application.", nil, "Try your operation again. If that fails, quit and relaunch the application and try again."),
+    4099: ("Couldn’t communicate with a helper application.", nil, "Try your operation again. If that fails, quit and relaunch the application and try again."),
+    4101: ("Couldn’t communicate with a helper application.", nil, "Try your operation again. If that fails, quit and relaunch the application and try again."),
+    4353: ("Couldn’t retrieve the contents of the file because it is not available on iCloud yet.", "Couldn’t retrieve the contents of “%file” because it is not available on iCloud yet.", "Please wait for the device which created this document to upload it to iCloud."),
+    4354: ("Couldn’t upload the file to iCloud because there isn’t enough space in your account.", "Couldn’t upload “%file” to iCloud because there isn’t enough space in your account.", "Please visit iCloud settings to make more space available on your account."),
+    4355: ("Couldn’t access your iCloud account. The iCloud servers might be unreachable or your settings might be incorrect.", nil, "Please check your network and your iCloud settings."),
+    4608: ("Handoff couldn’t be completed.", nil, nil),
+    4864: ("The data couldn’t be read because it isn’t in the correct format.", nil, nil),
+    4865: ("The data couldn’t be read because it is missing.", nil, nil),
+    4866: ("The data couldn’t be written because it isn’t in the correct format.", nil, nil),
+  ]
 
   private static let requestTexts = [
     -999: "cancelled", -1000: "bad URL", -1001: "The request timed out.", -1002: "unsupported URL", -1003: "A server with the specified hostname could not be found.",
