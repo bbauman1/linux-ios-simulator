@@ -138,15 +138,6 @@
    "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
   },
   {
-   "pr": 1000122,
-   "branch": "xcode-build/libraries",
-   "sha": "82d79448840ec3d805cfef6bb0b408b7b1251dae",
-   "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
-   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798680365.6062562,
-   "hurry": false
-  },
-  {
    "pr": 1000124,
    "branch": "frameworks/web-elements",
    "sha": "1356c3573059a0ca7c87d8a1d89da5df474ae11f",
@@ -188,13 +179,14 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000122": "setup or the test apps fail on your branch together with main at d5db1ce. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt simbuild in 152 s\nBuilt frameworks in 192 s\nBuilt swiftui in 79 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\ntypedef NSString *NSAttributedStringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/simrewrite/main.swift:990:19: error: 'visit' has already been overridden\n 703 |     }\n 704 |     /// Objective-C asks any object for its items: `table[\"error\"]?[\"code\"]`, where the table holds AnyObject.\n 705 |     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {\n     |                   `- note: 'visit' previously overridden here\n 706 |         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),\n 707 |            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {\n     :\n 988 |         return [\"\\(name): AnyObject\", \"{ \\(name) in\", \"{ (\\(name)) in\", \"for \\(name) in \"].contains(where: file.contains)\n 989 |     }\n 990 |     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {\n     |                   `- error: 'visit' has already been overridden\n 991 |         if asksUnknownObject(n) {\n 992 |             let start = range(n).lowerBound\n\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/simrewrite/main.swift:644:9: warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown value\n 642 |             let place = range(value); edits.append((place.lowerBound..<place.lowerBound, \"Optional(\")); edits.append((place.upperBound..<place.upperBound, \")\"))\n 643 |         }\n 644 |         switch b.accessorBlock?.accessors {\n     |         |- warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 langua\n     |         `- note: add missing case: '.some(_)'\n 645 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 646 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/simrewrite/main.swift:990:19: error: 'visit' has already been overridden"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798681143.453715,
-  "beat": 1798681143.453715
+  "since": 1798681146.1028183,
+  "beat": 1798681146.1028183
  },
  "limit": 8,
  "runs": [
@@ -303,18 +295,6 @@
    ],
    "since": 1798680805.0528908,
    "beat": 1798681034.551837
-  },
-  {
-   "by": "a1753100",
-   "kind": "check",
-   "prs": [
-    1000122
-   ],
-   "shas": [
-    "82d79448840ec3d805cfef6bb0b408b7b1251dae"
-   ],
-   "since": 1798680807.3771396,
-   "beat": 1798681135.7730772
   },
   {
    "by": "f3ed1a54",
