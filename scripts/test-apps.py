@@ -18,11 +18,17 @@ DEVICES = {"ios18": ("iphone-16", "18", "reference/iphone16-ios18.0"), "ios27": 
 def difference(mine, theirs):
     """Percent of pixels that differ by more than 16 of 255, without the home indicator."""
     a, b = Image.open(mine).convert("RGB"), Image.open(theirs).convert("RGB")
+    # A narrower window: Apple's picture has the gray desktop around it, and its corners are round.
+    window = a.width < b.width and a.height == b.height
+    if window: b = b.crop(((b.width - a.width) // 2, 0, (b.width + a.width) // 2, b.height))
     if a.size != b.size: return 100.0
-    isPad = min(a.size) > 1400
+    isPad = window or min(a.size) > 1400
     off = ImageChops.difference(a, b).convert("L").crop((0, 0, a.width, a.height - (20 * 2 if isPad else 34 * 3)))
     # Under Apple's clock there can be a link back to the app that was open before.
     if not isPad: off.paste(0, (0, 40 * 3, 130 * 3, 59 * 3))
+    if window:
+        for x in (0, a.width - 90):
+            for y in (0, a.height - 90): off.paste(0, (x, y, x + 90, y + 90))
     counts = off.histogram()
     return sum(counts[17:]) / sum(counts) * 100
 

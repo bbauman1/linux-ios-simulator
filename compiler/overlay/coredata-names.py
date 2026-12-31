@@ -157,6 +157,8 @@ def source(text):
         name = m[1]
         kind = "" if name == "NSManagedObject" or name not in SELECTORS else "@objcMembers "
         return f"@objc({name}) {kind}open class {name}:"
+    # Every NSObject can be observed there. This one is the better match for stored objects, which tell more exactly.
+    text = text.replace("extension NSObjectProtocol where Self: NSManagedObject {", "extension _KeyValueCodingAndObserving where Self: NSManagedObject {")
     text = text.replace("  func find(", "  @nonobjc func find(").replace("  @_disfavoredOverload public class func fetchRequest()", "  @objc @_disfavoredOverload public class func fetchRequest()")
     out = []
     for part in re.split(r"(?=^open class )", text, flags=re.M):

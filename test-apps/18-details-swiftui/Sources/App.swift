@@ -54,6 +54,14 @@ import SwiftUI
             case "subtitle-views": SubtitlePage(mode: .large, isOwn: true)
             case "subtitle-views-inline": SubtitlePage(mode: .inline, isOwn: true)
             case "tilted": TiltedPage()
+            case "layout-stacks": LayoutStacksPage()
+            case "layout-guides": LayoutGuidesPage()
+            case "layout-grids": LayoutGridsPage()
+            case "layout-fits": LayoutFitsPage()
+            case "layout-safe": LayoutSafePage()
+            case "layout-scrolls": LayoutScrollsPage()
+            case "layout-texts": LayoutTextsPage()
+            case "layout-forms": LayoutFormsPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1165,6 +1173,308 @@ struct SubtitlePage: View {
                     }
                 } else { content.navigationSubtitle("12 boats, 3 at sea") }
             } else { content }
+        }
+    }
+}
+
+// MARK: - How containers share out their room
+
+/// A named box, whose frame can be read in the accessibility tree.
+private struct Box: View {
+    let name: String, color: Color
+    init(_ name: String, _ color: Color) { (self.name, self.color) = (name, color) }
+    var body: some View { color.opacity(0.6).accessibilityElement().accessibilityLabel(name) }
+}
+extension View {
+    /// A container with a gray background, whose own frame can be read too.
+    fileprivate func measured(_ name: String) -> some View { background { Box(name, .gray.opacity(0.4)) } }
+}
+
+private struct LayoutStacksPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                Box("a limits", .red).frame(minWidth: 50, maxWidth: 80)
+                Box("a free", .green)
+                Box("a at least", .blue).frame(minWidth: 140)
+            }.frame(width: 300, height: 20).measured("a")
+            HStack(spacing: 4) {
+                Box("b first", .red).frame(minWidth: 20, maxWidth: 200).layoutPriority(1)
+                Box("b second", .green).frame(minWidth: 40)
+                Box("b third", .blue).frame(minWidth: 10, idealWidth: 60, maxWidth: 60)
+            }.frame(width: 300, height: 20).measured("b")
+            HStack {
+                Text("Short").border(.red)
+                Text("Something much longer than the others").border(.green)
+                Text("Medium length").border(.blue)
+            }.lineLimit(1).frame(width: 300).measured("c")
+            HStack {
+                Text("Kept whole").layoutPriority(1).border(.red)
+                Text("Gives way because it is less important").border(.green)
+            }.lineLimit(1).frame(width: 200).measured("d")
+            HStack(spacing: 0) {
+                Box("e left", .red).frame(width: 100, height: 20)
+                Spacer(minLength: 30)
+                Box("e right", .blue).frame(width: 100, height: 20)
+            }.frame(width: 200).measured("e")
+            HStack(spacing: -10) {
+                ForEach(0..<4) { Box("f \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 40, height: 20) }
+            }.measured("f")
+            HStack {
+                Box("g wide", .red).aspectRatio(3, contentMode: .fit)
+                Box("g square", .green).aspectRatio(1, contentMode: .fit)
+                Box("g free", .blue)
+            }.frame(width: 300, height: 40).measured("g")
+            HStack {
+                Box("h fill", .red).aspectRatio(2, contentMode: .fill)
+                Box("h free", .blue)
+            }.frame(width: 300, height: 30).measured("h")
+            HStack { Divider(); Text("Beside a line"); Divider() }.fixedSize().measured("i")
+            VStack(spacing: 4) {
+                Box("j top", .red).frame(maxHeight: 15)
+                Box("j middle", .green).frame(minHeight: 30)
+                Spacer(minLength: 5)
+                Box("j bottom", .blue)
+            }.frame(width: 120, height: 90).measured("j")
+            HStack { EmptyView(); Box("k only", .red).frame(width: 30, height: 10); if false { Text("no") } }.measured("k")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Large").font(.largeTitle).border(.red)
+                Text("two\nlines").border(.green)
+                Box("l box", .blue).frame(width: 20, height: 20)
+            }.measured("l")
+        }.padding()
+    }
+}
+
+extension HorizontalAlignment {
+    private enum Mark: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d[HorizontalAlignment.center] } }
+    fileprivate static let mark = HorizontalAlignment(Mark.self)
+}
+private struct LayoutGuidesPage: View {
+    private func dot(_ name: String) -> some View { Box(name, .red).frame(width: 10, height: 10) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack(alignment: .topLeading) {
+                Box("a big", .green).frame(width: 100, height: 40)
+                Box("a moved", .blue).frame(width: 40, height: 20).alignmentGuide(.leading) { _ in -30 }.alignmentGuide(.top) { _ in 5 }
+            }.measured("a").overlay(alignment: .topLeading) { dot("a dot") }
+            ZStack(alignment: .bottomTrailing) {
+                Box("b big", .green).frame(width: 100, height: 40)
+                Box("b moved", .blue).frame(width: 40, height: 20).alignmentGuide(.trailing) { $0.width + 15 }.alignmentGuide(.bottom) { $0[.top] }
+            }.measured("b").overlay(alignment: .bottomTrailing) { dot("b dot") }
+            HStack(alignment: .center) {
+                Box("c one", .green).frame(width: 40, height: 40)
+                Box("c two", .blue).frame(width: 40, height: 20).alignmentGuide(VerticalAlignment.center) { _ in 0 }
+            }.measured("c").overlay(alignment: .center) { dot("c dot") }
+            HStack(alignment: .top) {
+                Box("d one", .green).frame(width: 40, height: 30)
+                Box("d two", .blue).frame(width: 40, height: 20).alignmentGuide(.top) { _ in 12 }
+            }.measured("d").overlay(alignment: .top) { dot("d dot") }
+            HStack(alignment: .bottom) {
+                Box("e one", .green).frame(width: 40, height: 30)
+                Box("e two", .blue).frame(width: 40, height: 20).alignmentGuide(.bottom) { _ in 8 }
+            }.measured("e").overlay(alignment: .bottom) { dot("e dot") }
+            VStack(alignment: .trailing, spacing: 2) {
+                Box("f one", .green).frame(width: 90, height: 14)
+                Box("f two", .blue).frame(width: 40, height: 14).alignmentGuide(.trailing) { _ in 60 }
+            }.measured("f").overlay(alignment: .trailing) { dot("f dot") }
+            VStack(alignment: .mark, spacing: 2) {
+                Box("g one", .green).frame(width: 90, height: 14).alignmentGuide(.mark) { _ in 10 }
+                Box("g two", .blue).frame(width: 40, height: 14).alignmentGuide(.mark) { _ in 40 }
+                Box("g three", .orange).frame(width: 60, height: 14)
+            }.measured("g").overlay(alignment: Alignment(horizontal: .mark, vertical: .center)) { dot("g dot") }
+            // Two children that disagree about a guide the container doesn't align by.
+            VStack(alignment: .leading, spacing: 2) {
+                Box("h one", .green).frame(width: 90, height: 14).alignmentGuide(.mark) { _ in 10 }
+                Box("h two", .blue).frame(width: 40, height: 14).alignmentGuide(.mark) { _ in 40 }
+            }.measured("h").overlay(alignment: Alignment(horizontal: .mark, vertical: .center)) { dot("h dot") }
+            Text("Padded").padding(20).measured("i").overlay(alignment: .topLeading) { Text("on the baseline").font(.caption).alignmentGuide(.top) { $0[.firstTextBaseline] }.border(.red) }
+            HStack(alignment: .lastTextBaseline) {
+                Text("one\ntwo").border(.red).background(alignment: .bottom) { dot("j dot") }
+                Text("Large").font(.title).border(.green)
+            }.measured("j")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutGridsPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Grid {
+                GridRow { Box("a1", .red).frame(width: 40, height: 20); Box("a2", .green).frame(width: 80, height: 10); Box("a3", .blue).frame(width: 20, height: 30) }
+                GridRow { Box("b1", .red).frame(width: 60, height: 20); Box("b2", .green).frame(width: 30, height: 20).gridCellColumns(2) }
+                GridRow(alignment: .bottom) { Box("c1", .red).frame(width: 20, height: 10).gridColumnAlignment(.trailing); Box("c2", .green).frame(width: 20, height: 30); Box("c3", .blue).frame(width: 20, height: 10).gridCellAnchor(.topTrailing) }
+            }.measured("first")
+            Grid(alignment: .leading, horizontalSpacing: 2, verticalSpacing: 3) {
+                GridRow { Text("Name"); Text("A longer value here") }
+                Divider()
+                GridRow { Text("Total"); Text("12").gridColumnAlignment(.trailing) }
+                Divider().gridCellUnsizedAxes(.horizontal)
+                GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); Text("under") }
+            }.measured("second")
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow { Box("free 1", .red); Box("free 2", .green); Box("free 3", .blue).frame(width: 50) }
+                GridRow { Box("free 4", .orange).gridCellColumns(3) }
+                GridRow { Box("free 5", .purple).frame(maxWidth: 40); Box("free 6", .yellow).gridCellColumns(2) }
+            }.frame(width: 300, height: 120).measured("third")
+            Grid {
+                GridRow { Text("One"); Text("Two"); Text("Three") }
+                GridRow { Text("Spans two, and is wide").gridCellColumns(2).border(.red); Text("x") }
+                GridRow { Text("y"); Text("z") }
+            }.measured("fourth")
+            Grid(alignment: .topLeading) {
+                GridRow { Text("Wraps because there is a lot of it to read").border(.red); Text("Short").border(.green) }
+                GridRow { Text("x").border(.red); Text("Also wraps, being long as well").border(.green) }
+            }.frame(width: 220).measured("fifth")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutFitsPage: View {
+    private func choice(_ name: String, _ width: CGFloat) -> some View {
+        ViewThatFits {
+            HStack { Text("A long title for wide places"); Text("and more") }.measured(name + " long")
+            Text("A shorter title").measured(name + " short")
+            Text("Tiny").measured(name + " tiny")
+        }.frame(width: width).border(.red)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            choice("a", 340); choice("b", 150); choice("c", 60); choice("d", 20)
+            ViewThatFits(in: .vertical) {
+                Text("This one has several lines when the room is narrow").measured("e lines")
+                Text("One line").measured("e one")
+            }.frame(width: 120, height: 45).border(.red)
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    Box("f half", .red).containerRelativeFrame(.horizontal, count: 2, spacing: 10).frame(height: 20)
+                    Box("f two of three", .green).containerRelativeFrame(.horizontal, count: 3, span: 2, spacing: 10).frame(height: 20)
+                    Box("f own", .blue).containerRelativeFrame(.horizontal) { length, _ in length * 0.25 }.frame(height: 20)
+                }
+            }.contentMargins(.horizontal, 16, for: .scrollContent).frame(width: 300).measured("f")
+            HStack { Text("Next to"); GeometryReader { Box("g reader \(Int($0.size.width))", .red).frame(width: 30, height: 10) }.measured("g reader") }.frame(width: 200, height: 24)
+            HStack {
+                Box("h ideal", .red).frame(minWidth: 20, idealWidth: 70, maxWidth: 200, idealHeight: 16).fixedSize()
+                Box("h default", .green).fixedSize()
+                Text("Never wraps although it is long").fixedSize(horizontal: true, vertical: false).frame(width: 60).border(.blue)
+            }.measured("h")
+            Box("i negative", .red).frame(width: 60, height: 20).padding(-6).measured("i")
+            Box("j moved", .red).frame(width: 30, height: 10).position(x: 50, y: 5).frame(width: 100, height: 20).measured("j")
+            HStack {
+                Box("k fit", .red).aspectRatio(CGSize(width: 4, height: 3), contentMode: .fit).frame(width: 80, height: 30).border(.black)
+                Box("k fill", .green).aspectRatio(CGSize(width: 4, height: 3), contentMode: .fill).frame(width: 80, height: 30).border(.black)
+                Box("k any", .blue).aspectRatio(contentMode: .fit).frame(width: 80, height: 30).border(.black)
+            }.padding(.vertical, 20).measured("k")
+            HStack { Box("l low", .red).frame(width: 30, height: 60).frame(height: 20, alignment: .bottom); Box("l wide", .blue).frame(width: 60).frame(width: 30, height: 20, alignment: .trailing) }.measured("l").padding(.top, 40)
+            Text("Three words here").frame(minWidth: 0, maxWidth: 70).measured("m")
+            Text("No more room").frame(maxWidth: .infinity, alignment: .trailing).measured("n")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutSafePage: View {
+    var body: some View {
+        ZStack {
+            Box("whole", .yellow).ignoresSafeArea()
+            Box("top only", .orange).frame(width: 60).ignoresSafeArea(edges: .top).frame(maxWidth: .infinity, alignment: .leading)
+            Box("bottom only", .orange).frame(width: 60).ignoresSafeArea(edges: .bottom).frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(spacing: 6) {
+                Box("inside", .green)
+                    .safeAreaInset(edge: .top, spacing: 4) { Box("inset top", .red).frame(height: 30) }
+                    .safeAreaInset(edge: .bottom) { Box("inset bottom", .blue).frame(height: 24) }
+                    .safeAreaInset(edge: .leading, spacing: 0) { Box("inset leading", .purple).frame(width: 20) }
+                    .frame(width: 220, height: 150)
+                Box("reaches out", .green).ignoresSafeArea()
+                    .safeAreaInset(edge: .top) { Box("over it", .red).frame(height: 30) }
+                    .frame(width: 220, height: 100)
+                Box("padded", .green).safeAreaPadding(12).frame(width: 220, height: 60)
+                ZStack { Box("padded, out", .gray).ignoresSafeArea(); Box("padded, in", .green) }.safeAreaPadding(.horizontal, 30).frame(width: 220, height: 60)
+                ScrollView { Box("in a scroll view", .green).frame(height: 300) }.safeAreaPadding(.vertical, 20).frame(width: 220, height: 80)
+                ScrollView { Box("with an inset", .green).frame(height: 300) }.safeAreaInset(edge: .bottom) { Box("its inset", .red).frame(height: 20) }.frame(width: 220, height: 80)
+                GeometryReader { space in
+                    Box("insets \(Int(space.safeAreaInsets.top.rounded())) \(Int(space.safeAreaInsets.bottom.rounded()))", .blue)
+                }.frame(width: 220, height: 20)
+            }
+        }
+        .safeAreaInset(edge: .bottom) { GeometryReader { Box("bar \(Int($0.safeAreaInsets.bottom.rounded()))", .red) }.frame(height: 40) }
+    }
+}
+
+private struct LayoutScrollsPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) { HStack { ForEach(0..<8) { Box("a \($0)", .red).frame(width: 60, height: 24) } } }.measured("a")
+            ScrollView(.horizontal) { LazyHStack { ForEach(0..<8) { Box("b \($0)", .green).frame(width: 60, height: 24) } } }.frame(height: 40).measured("b")
+            ScrollView(.horizontal) { HStack { Box("c short", .blue).frame(width: 60, height: 24) } }.measured("c")
+            ScrollView { Box("d short", .blue).frame(width: 60, height: 14) }.frame(height: 40).measured("d")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("e \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.trailing).measured("e")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("f \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.center).measured("f")
+            ScrollView { VStack { ForEach(0..<9) { Box("g \($0)", $0 % 2 == 0 ? .green : .orange).frame(width: 100, height: 20) } } }.contentMargins(.top, 16, for: .scrollContent).frame(width: 160, height: 70).measured("g")
+            ScrollView { VStack(alignment: .leading) { Text("Texts in a scroll view wrap at its width").border(.red); Box("h free", .blue).frame(height: 10) } }.frame(width: 150, height: 60).measured("h")
+            ScrollView([.horizontal, .vertical]) { Text("Along both axes a text has all the room that it wants").border(.red) }.frame(width: 150, height: 40).measured("i")
+            ScrollView([.horizontal, .vertical]) { Box("j small", .blue).frame(width: 40, height: 10) }.frame(width: 150, height: 40).measured("j")
+            HStack {
+                LazyVStack(alignment: .leading) { Text("k lazy").border(.red); Text("k").border(.red) }.measured("k")
+                VStack(alignment: .leading) { Text("l not lazy").border(.red); Text("l").border(.red) }.measured("l")
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(maximum: 60)), GridItem(.adaptive(minimum: 50), spacing: 4)], spacing: 4) {
+                ForEach(0..<7) { Box("m \($0)", .purple).frame(width: $0 == 0 ? 20 : nil, height: 14) }
+            }.measured("m")
+            LazyHGrid(rows: [GridItem(.fixed(14)), GridItem(.flexible(minimum: 10, maximum: 20))], spacing: 6) { ForEach(0..<5) { Box("n \($0)", .orange).frame(width: 30) } }.frame(height: 60).measured("n")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutTextsPage: View {
+    private let long = "The quick brown fox jumps over the lazy dog"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(long).lineLimit(1).truncationMode(.head).frame(width: 200).measured("a")
+            Text(long).lineLimit(1).truncationMode(.middle).frame(width: 200).measured("b")
+            Text(long).lineLimit(1).minimumScaleFactor(0.5).frame(width: 260).measured("c")
+            Text(long).lineLimit(1).minimumScaleFactor(0.9).frame(width: 260).measured("d")
+            Text("Short").lineLimit(3, reservesSpace: true).measured("e")
+            Text(long).lineLimit(2...3).frame(width: 120).measured("f")
+            Text("Short").lineLimit(2...3).measured("g")
+            Text(long).multilineTextAlignment(.trailing).lineSpacing(6).frame(width: 200).measured("h")
+            HStack(alignment: .firstTextBaseline) { Text("Kerned").kerning(3).border(.red); Text("Tracked").tracking(3).border(.red); Text("Raised").baselineOffset(6).border(.red); Text("Low").baselineOffset(-6).border(.red) }.measured("i")
+            (Text("One ").font(.caption) + Text("text ").font(.title).bold() + Text("of three").italic()).measured("j")
+            Text("With \(Image(systemName: "star.fill")) a star").measured("k")
+            HStack { Text("AV").allowsTightening(true).border(.red); Text("Upper").textCase(.uppercase).border(.red); Text("small Caps").font(.body.smallCaps()).border(.red); Text("1:11").monospacedDigit().border(.red) }.measured("l")
+            HStack { Text("Rounded").fontDesign(.rounded).border(.red); Text("Serif").fontDesign(.serif).border(.red); Text("Mono").fontDesign(.monospaced).border(.red) }.measured("m")
+            HStack { Text("Tight").font(.body.leading(.tight)).border(.red); Text("Loose\nleading").font(.body.leading(.loose)).border(.red); Text("Tight\nleading").font(.body.leading(.tight)).border(.red) }.measured("n")
+            Text("**Bold**, *slanted*, `code` and [a link](https://example.com)").measured("o")
+            Text("Trailing space   ").measured("p")
+            Text(verbatim: "").measured("q")
+            Text(" ").measured("r")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutFormsPage: View {
+    @State private var name = ""
+    @State private var isOn = true
+    @State private var amount = 3
+    @State private var level = 0.4
+    @State private var choice = 1
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Labeled", value: "Value")
+                LabeledContent("A label that is so long that it has to wrap", value: "And a long value too")
+                LabeledContent { Text("Own value") } label: { Text("Title"); Text("Subtitle") }
+                TextField("Placeholder", text: $name)
+                Toggle(isOn: $isOn) { Text("Toggle"); Text("With a second line") }
+                Stepper("Amount \(amount)", value: $amount)
+            } header: { Text("Header") } footer: { Text("A footer that is long enough to need a second line on a phone's screen.") }
+            Section("Second") {
+                Picker("Picker", selection: $choice) { Text("One").tag(1); Text("Two").tag(2) }
+                Slider(value: $level) { Text("Level") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("1") }
+                Button("Button") {}
+                Label("Label", systemImage: "star")
+                HStack { Text("Left"); Spacer(); Text("Right").foregroundStyle(.secondary) }
+                ProgressView(value: 0.3)
+            }
         }
     }
 }

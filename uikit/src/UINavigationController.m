@@ -11,7 +11,7 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 // A phone on its side, where titles are always small.
 static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
 // Of the pieces of glass in a bar, not of titles.
-static CGFloat BarSide(CGFloat w) { return SIMIsPad() ? 10 : SIMSideMargin(w); }
+static CGFloat BarSide(CGFloat w) { return SIMOnPad() ? 10 : SIMSideMargin(w); }
 static CGFloat BarHeight(void) { return Glass() ? 54 : SIMIsPad() ? 50 : 44; }
 static const CGFloat kInlineSearch = 240, kActiveSearch = 344 /* with its button */, kInlineGap = 8, kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
@@ -19,7 +19,7 @@ static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }
 static CGFloat SearchHeight(void) { return SIMSystemVersion() >= 26 ? 54 : 52; }
 // Measured at 34 and 48 points on iOS 18.0: the baseline stays 15.9 points above the bar's end, and the bar grows once the title needs it.
 static UIFont *LargeFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleLargeTitle].pointSize weight:UIFontWeightBold]; }
-static CGFloat LargeBottom(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 23.0 / 3 : MAX(0, round((15.9 + f.descender) * 3) / 3); }
+static CGFloat LargeBottom(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 23.0 / 3 : MAX(0, SIMIsPad() ? floor((15.9 + f.descender) * 2) / 2 : round((15.9 + f.descender) * 3) / 3); }
 static CGFloat LargeHeight(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 52 : MAX(52, SIMCeilToPixel(f.lineHeight) + LargeBottom()); }
 static CGFloat PxRound(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return round(v * k) / k; }
 CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
@@ -563,6 +563,8 @@ static CGSize TitleViewSize(UIView *v) {
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
+  // The buttons of a window that doesn't fill the screen come first.
+  if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
   if (_taken > 0) r = m + _taken + kInlineGap;
   if (l == 0) {
@@ -601,15 +603,15 @@ static CGSize TitleViewSize(UIView *v) {
   CGFloat own = t.width;
   t.width = MAX(t.width, u.width);  // the two are placed as one
   BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
-  if (_titleRow > 0) l = r = m;
+  if (_titleRow > 0) { l = r = m; blocked = NO; }
   l += 4; r += 4;
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
   if (blocked) x = _lefts.count ? l : m;
-  if (_leads) { x = _lefts.count ? l : _panel ? 16 : m; blocked = YES; }
+  if (_leads) { x = _lefts.count || l > 77 ? l : _panel ? 16 : m; blocked = YES; }
   CGRect place = CGRectMake(round((x + (blocked ? 0 : (t.width - own) / 2)) * k) / k, floor(((Glass() ? 44 : h) - t.height - u.height) / 2 * k) / k, own, t.height);
-  if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((_titleRow - t.height) / 2) : 3.5);
+  if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((_titleRow - t.height) / 2) : Glass() ? floor((44 - t.height - u.height) / 2 * k) / k : 3.5);
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
@@ -667,7 +669,42 @@ static void FitCustomView(UIView *v) {
   b.size = [v systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
   v.bounds = b;
 }
-@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
+// iOS 27.2, under tabs at the top: a page stays sharp beside them. Only behind the status bar it is a little blurred, and mixed with a very
+// wide blur of itself. The mix is measured from the store's grid, evenly spaced from the screen's edge to the end of the status bar.
+@interface _SIMBackdropView : UIView
+@end
+@implementation _SIMBackdropView
++ (Class)layerClass { return CABackdropLayer.class; }
+@end
+@interface SIMStatusFade : UIView
+@end
+@implementation SIMStatusFade { UIView *_near, *_wide; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    self.userInteractionEnabled = NO; self.clipsToBounds = YES;
+    static const double kMix[] = {0.63, 0.63, 0.63, 0.6, 0.48, 0.29, 0.135, 0.03, 0};
+    for (int i = 0; i < 2; i++) {
+      UIView *v = [_SIMBackdropView new];
+      id blur = SIMFilter(@"gaussianBlur");
+      [blur setValue:i ? @25 : @2.5 forKey:@"inputRadius"];
+      v.layer.filters = @[ blur ];
+      CAGradientLayer *mask = [CAGradientLayer layer];
+      NSMutableArray *colors = [NSMutableArray new];
+      for (int k = 0; k < 9; k++) [colors addObject:(id)[UIColor colorWithWhite:0 alpha:i ? kMix[k] : MIN(1, kMix[k] / 0.3)].CGColor];
+      mask.colors = colors; v.layer.mask = mask;
+      [self addSubview:v];
+      if (i) _wide = v; else _near = v;
+    }
+  }
+  return self;
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  for (UIView *v in @[ _near, _wide ]) { v.frame = self.bounds; v.layer.mask.frame = v.bounds; }
+}
+@end
+
+@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
 - (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
@@ -823,14 +860,18 @@ static void FitCustomView(UIView *v) {
   UITraitCollection *t = black ? [UITraitCollection simStyle:UIUserInterfaceStyleDark elevated:NO] : self.traitCollection;
   SrMaterialKind kind = Glass() ? SR_MATERIAL_SCROLL_EDGE : SR_MATERIAL_BAR;
   SIMApplyBarLook(_back, _line, look, kind, t);
-  if (look) return;
+  if (look) { _fade.hidden = YES; return; }
   _back.backgroundColor = _barTintColor ?: black && !on ? UIColor.blackColor : nil;
+  BOOL fades = on && Glass() && self.simUnderTabs && !self.simTitleRow && !_barTintColor;
+  if (fades && !_fade) { _fade = [[SIMStatusFade alloc] initWithFrame:CGRectMake(0, _back.frame.origin.y, _back.frame.size.width, -_back.frame.origin.y)]; [self insertSubview:_fade aboveSubview:_back]; }
+  _fade.hidden = !fades;
+  if (fades) on = NO;
   SIMSetMaterial(_back.layer, kind, t, on && !_barTintColor);
   _line.backgroundColor = Glass() ? [UIColor.labelColor colorWithAlphaComponent:0.1] : UIColor.separatorColor;
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
-  if (!_prefersLargeTitles || Low() || self.simPanel || self.simTabSaysTitle) return NO;
+  if (!_prefersLargeTitles || Low() || self.simPanel || (!Glass() && self.simTabSaysTitle)) return NO;
   for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
     if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
   return YES;
@@ -838,11 +879,12 @@ static void FitCustomView(UIView *v) {
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
 - (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? self.simTitleRow > 0 : _content->_titleView || (_simLarge < 10 && !(self.simSearchesInline && self.simWantsLarge)) ? 1 : 0; }
 // Measured on iOS 18.0 with test-apps/06-store-uikit: a title that only repeats its tab is left out, also a large one. Another gets a row under the tabs.
+// iOS 27.2 keeps the large one, and its row is as high as a bar.
 - (BOOL)simTabSaysTitle {
   UINavigationItem *i = self.topItem;
-  return self.simUnderTabs && !Glass() && !i.titleView && (!i.title.length || [i.title isEqual:_simOwner.tabBarItem.title]);
+  return self.simUnderTabs && !i.titleView && (!i.title.length || [i.title isEqual:_simOwner.tabBarItem.title]);
 }
-- (CGFloat)simTitleRow { return self.simUnderTabs && !Glass() && !self.simTabSaysTitle && !self.simWantsLarge ? 40.5 : 0; }
+- (CGFloat)simTitleRow { return self.simUnderTabs && !self.simTabSaysTitle && !self.simWantsLarge ? (Glass() ? BarHeight() : 40.5) : 0; }
 // The row of the tabs is taller than a bar, and the buttons stay at its top.
 - (CGFloat)simRow { return BarHeight() + ((self.simUnderTabs || self.simTallRow) && !Glass() ? SIMTopTabsRow - BarHeight() : 0) + self.simTitleRow; }
 - (BOOL)simTallRow { return [objc_getAssociatedObject(self, @selector(simTallRow)) boolValue]; }
@@ -1061,6 +1103,7 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   [super layoutSubviews];
   CGFloat top = self.frame.origin.y, w = self.bounds.size.width, h = self.bounds.size.height;
   _back.frame = CGRectMake(0, -top, w, top + h);
+  _fade.frame = CGRectMake(0, -top, w, top);
   CGFloat px = 1 / UIScreen.mainScreen.scale;
   _line.frame = CGRectMake(0, top + h - (Glass() ? px : 0), w, px);
   UIEdgeInsets e = self.safeAreaInsets;  // the sides, on a phone on its side

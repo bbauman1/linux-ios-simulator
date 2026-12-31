@@ -52,11 +52,9 @@ extension CHHapticPatternPlayer {
   public func scheduleParameterCurve(_ a: CHHapticParameterCurve, atTime: TimeInterval) throws { throw _unavailable() }
 }
 extension CHHapticAdvancedPatternPlayer {
-  public var loopEnd: TimeInterval { 0 }
   public func pause(atTime: TimeInterval) throws { throw _unavailable() }
   public func resume(atTime: TimeInterval) throws { throw _unavailable() }
   public func seek(toOffset: TimeInterval) throws { throw _unavailable() }
-  public var isMuted: Bool { false }
 }
 extension CHHapticError {
   public static var engineStartTimeout: CHHapticError.Code { .engineStartTimeout }
