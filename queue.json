@@ -23,30 +23,6 @@
    "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
   },
   {
-   "pr": 1000117,
-   "branch": "rendering/engine",
-   "sha": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
-   "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
-   "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
-   "since": 1798680083.5946126,
-   "hurry": false,
-   "ok": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
-   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749",
-   "pull": 591
-  },
-  {
-   "pr": 1000119,
-   "branch": "compiler/interop",
-   "sha": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
-   "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
-   "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
-   "since": 1798680171.5486786,
-   "hurry": false,
-   "ok": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
-   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749",
-   "pull": 592
-  },
-  {
    "pr": 1000094,
    "branch": "ipad/oss-look",
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
@@ -78,30 +54,6 @@
    "hurry": false,
    "ok": "38a9da2c71ff14c4a535dda83d8bef081da3a9db",
    "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
-  },
-  {
-   "pr": 1000116,
-   "branch": "xcode-build/sqlite",
-   "sha": "0ce6e21b42c84652615aea23eb89d5410e56afa8",
-   "title": "SQLite with snapshots, which GRDB needs",
-   "body": "Apps that use GRDB link and run.\n\nGRDB calls `sqlite3_snapshot_get` and its siblings. Apple's SQLite has them, Ubuntu's was built without, so linking failed with \"undefined symbol: sqlite3_snapshot_open\".\n\n`frameworks/scripts/sqlite.sh` now fetches SQLite 3.54.0 at a pinned commit, from the Swift project's copy on GitHub, and builds it once with the options that Apple's has: snapshots, the preupdate hook, sessions, full-text search and others. It has the name of Ubuntu's library, so apps, Core Data and SwiftData find it first. The first setup takes about 50 seconds of one core longer.\n\nTried with a small app on GRDB 7.9.0: a `DatabasePool` with migrations, full-text search, a snapshot, and a `ValueObservation` that updates SwiftUI's list after each tap. `SQLiteTests` checks the functions; it doesn't link with Ubuntu's library.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798679767.40454,
-   "hurry": false,
-   "ok": "0ce6e21b42c84652615aea23eb89d5410e56afa8",
-   "on": "44d0409521cf892ca7670ab7cfa6684d46610933",
-   "pull": 593
-  },
-  {
-   "pr": 1000118,
-   "branch": "metal/color-motion",
-   "sha": "a6f545cc7915e7317258d32c9efb1190338f6a05",
-   "title": "SwiftUI: colors mix in Oklab, Display P3 colors, transitions frame by frame",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree things that move in SwiftUI. The colors were compared with numbers read on iOS 18.0 and 27.2.\n\n- **Animated colors mix in Oklab**, with the opacity multiplied in. They mixed in plain sRGB before, so red to green went through a dark olive instead of orange. This holds for fills, strokes, backgrounds, text, symbols, gradient stops and `colorMultiply`. A color that fades in from clear keeps its own color.\n- **`Color(.displayP3, \u2026)`** was read as if its numbers were sRGB, so these colors came out too pale, also those from asset catalogs. They are converted now. Strong ones keep parts outside sRGB until they are drawn, as in Apple's `Color.Resolved`.\n- **Transitions made of animatable modifiers** run the modifier's body for each frame, as SwiftUI does for `Animatable`. They only blended the first and last picture before, so whatever is decided along the way was missing. Masks move in transitions too, they jumped. Found with Pow, an open source package of transitions.\n\nThe colors are tested with Apple's readings for five pairs of colors, each within 2 of 255, and with the whole SwiftUI suite.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798680132.1679964,
-   "hurry": false,
-   "ok": "a6f545cc7915e7317258d32c9efb1190338f6a05",
-   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749",
-   "pull": 594
   },
   {
    "pr": 1000120,
@@ -352,10 +304,6 @@
  ],
  "failed": [],
  "landed": [
-  485,
-  481,
-  485,
-  466,
   466,
   487,
   488,
@@ -551,7 +499,11 @@
   1000108,
   1000115,
   1000110,
-  1000106
+  1000106,
+  1000117,
+  1000119,
+  1000116,
+  1000118
  ],
  "last": 1000131,
  "pulls": {
