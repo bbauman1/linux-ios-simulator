@@ -113,6 +113,14 @@ import Testing
 }
 
 @Suite struct SubmoduleImportTests {
+    @Test func entitiesBelongToNoActor() {
+        let mood = "@frozen public enum Mood: String { case a }\nstruct Moody {}", other = "extension Mood: AppEnum {\n}\n@AppEntity(schema: .audio.album)\nstruct Album {\n}\n@AppEnum(schema: .a.b) enum C: String {}\nstruct D: AppEntity {}"
+        let changed = Dictionary(uniqueKeysWithValues: ToolSteps.freeEntities([("a", mood), ("b", other), ("c", "struct Plain {}")]))
+        #expect(changed["a"] == "@frozen nonisolated public enum Mood: String { case a }\nstruct Moody {}")
+        #expect(changed["b"] == "nonisolated extension Mood: AppEnum {\n}\n@AppEntity(schema: .audio.album)\nstruct Album: AppEntity {\n}\n@AppEnum(schema: .a.b) enum C: String, AppEnum {}\nstruct D: AppEntity {}")
+        #expect(changed["c"] == nil)
+    }
+
     @Test func importsTheWholeModule() {
         let text = "import UIKit.UIImage // image\n@preconcurrency import Foundation.NSURL\nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()"
         #expect(ToolSteps.rewriteSubmoduleImports(text)

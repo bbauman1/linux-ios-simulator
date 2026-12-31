@@ -59,6 +59,9 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     precondition(write(pair[0], "abc", 3) == 3 && getsockopt(pair[1], SOL_SOCKET, SO_NREAD, &waiting, &size) == 0 && waiting == 3)
     shutdown(pair[1], SHUT_RDWR); close(pair[1]); precondition(send(pair[0], "abc", 3, 0) == -1 && errno == EPIPE)
     precondition(setsockopt(pair[0], SOL_SOCKET, SO_SNDBUF, &on, size) == 0 && Int32(SOCK_STREAM.rawValue) == 1 && Int32(IPPROTO_TCP) == 6); close(pair[0])
+    let progress = Progress(totalUnitCount: 4); progress.completedUnitCount = 1
+    precondition(progress.localizedDescription == "25% completed" && progress.localizedAdditionalDescription == "1 of 4")
+    progress.localizedDescription = "Working"; precondition(progress.localizedDescription == "Working"); progress.localizedDescription = nil; precondition(progress.localizedDescription == "25% completed")
     print("Types of an app with Foundation's names: passed")
   }
 }

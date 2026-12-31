@@ -104,28 +104,6 @@ public protocol UndoableIntent: SystemIntent {
 extension UndoableIntent {
   public var undoManager: UndoManager? { nil }
 }
-public protocol CancellableIntent: AppIntent {
-  @discardableResult func withIntentCancellationHandler<T>(operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void, isolation: isolated (any Actor)?) async rethrows -> T
-}
-public struct IntentCancellationReason: @unchecked Sendable {
-  private var _which = ""
-  public static var timeout: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "timeout"; return it }
-  public static var userCancelled: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "userCancelled"; return it }
-  init() {}
-}
-public protocol LongRunningIntent: ProgressReportingIntent {
-  @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T
-  @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T
-}
-extension LongRunningIntent {
-  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T { throw _unavailable() }
-  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T { throw _unavailable() }
-}
-public struct LongRunningTaskOptions: @unchecked Sendable {
-  private var _which = ""
-  public static var requiresGPU: LongRunningTaskOptions { var it = LongRunningTaskOptions(); it._which = "requiresGPU"; return it }
-  init() {}
-}
 extension IntentParameter {
   public convenience init<OptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, optionsProvider: OptionsProvider) { self.init() }
   public convenience init<Spec, OptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, optionsProvider: OptionsProvider, resolvers: @escaping () -> Spec) { self.init() }

@@ -305,6 +305,11 @@ public enum ToolSteps {
             try Files.writeIfChanged(text, to: copy)
             copies[path] = copy
         }
+        for (path, text) in freeEntities(paths.lazy.compactMap { path in readText(copies[path] ?? path).map { (path, $0) } }) {
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-entities-\(path.lastPathComponent)")
+            try Files.writeIfChanged(text, to: copy)
+            copies[path] = copy
+        }
         // One file of the module declares what the version checks of all of them ask.
         if let first = paths.first(where: { copies[$0].flatMap(readText)?.contains("_SimIOS.runs(") == true }), let copy = copies[first], let text = readText(copy) {
             let declared = folder.appending(path: "\(stableHash(Data(first.utf8)))-versions-\(first.lastPathComponent)")
@@ -584,6 +589,32 @@ public enum ToolSteps {
             needed = needed || text.contains(#/\b(?:uiImage|uiColor):|\bColor\([a-z]\w*[.)]|\bColor\.init\b/#)
         }
         return needed ? first : nil
+    }
+
+    /// Entities and enumerations of App Intents belong to no actor, also in a module that puts everything else on the main actor. Swift sees
+    /// that by itself if the type names the protocol where it is declared, but not if an extension or a macro such as `@AppEntity(schema:)`
+    /// does. So a type with the macro gets the protocol, and one with an extension the word `nonisolated`.
+    static func freeEntities(_ files: some Sequence<(String, String)>) -> [(String, String)] {
+        let extended = #/(?m)^[ \t]*(?:public )?extension ([A-Z]\w*)\s*:[^\{\n]*\bApp(?:Enum|Entity)\b/#
+        let marked = #/@(App(?:Enum|Entity))\(schema:[^)]*\)\s+(?:@\w+\s+)*(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|enum|class)\s+\w+\s*(:[^\{]*[^\{\s])?(?=\s*\{)/#
+        var files = Array(files), names: Set<String> = [], changed: Set<Int> = []
+        for (index, (_, text)) in files.enumerated() where text.contains("AppEn") {
+            for match in text.matches(of: extended) { names.insert(String(match.1)) }
+            for match in text.matches(of: marked).reversed() where !(match.2?.contains(match.1) ?? false) && !match.0.contains("@MainActor") {
+                files[index].1.insert(contentsOf: (match.2 == nil ? ": " : ", ") + match.1, at: match.range.upperBound)
+                changed.insert(index)
+            }
+        }
+        let list = names.sorted().joined(separator: "|")
+        if !names.isEmpty, let places = try? Regex(#"(?m)^([ \t]*(?:@\w+(?:\([^()\n]*\))?[ \t]+)*)(?=(?:(?:public|internal|private|fileprivate|final|indirect) )*(?:(?:struct|enum|class) (?:\#(list))\b|extension (?:\#(list))\s*:[^\{\n]*\bApp(?:Enum|Entity)\b))"#) {
+            for (index, (_, text)) in files.enumerated() where names.contains(where: text.contains) {
+                for match in text.matches(of: places).reversed() where !text[match.range].contains("@MainActor") {
+                    files[index].1.insert(contentsOf: "nonisolated ", at: match.range.upperBound)
+                    changed.insert(index)
+                }
+            }
+        }
+        return changed.sorted().map { files[$0] }
     }
 
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.
