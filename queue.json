@@ -167,6 +167,14 @@
    "title": "Metal layers with Apple's sizes, pictures with 16 and 32 bits per color, HDR files",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Satin, an open source 3D engine on Metal. It now builds unmodified, and 42 of its pages draw. Before, they were black.\n\nMetal layers and views, as measured on Apple's simulator with iOS 18.0 and 27.2:\n- The size of a layer's drawables is 0 until it is set or the first one is asked for. Later it doesn't follow the layer.\n- A view on a Metal layer has scale 1, unless it has a `draw(_ rect:)`. `draw(_ rect:)` isn't called on it, and `display(_ layer:)` only where both exist.\n\nShaders:\n- `saturate`, `min`, `max` and `clamp` leave out what isn't a number, as graphics chips do. 0 / 0 used to turn whole pages black. It costs about 1% more time.\n- `bool2`, `bool3` and `bool4` in buffers take one byte for each value.\n\nCore Graphics and Image I/O:\n- `CGImage` and `CGContext` take 16 bits per component, and 16 or 32 bits as floating point numbers. Pictures drawn into such a context keep all their bits and their light beyond white. Paths and text are still drawn with 8 bits and laid over.\n- Radiance files (.hdr) open as pictures with 16-bit floating point numbers in linear light.\n- Core Text: a text always fits in the size that was suggested for it.\n\nNot measured on Apple's side yet: the properties of a Radiance picture, and the byte order when a bitmap format names none (the higher byte comes first here).\n\nTests: new ones for Metal layers (8), what isn't a number (3), bools in buffers (3) and deep pictures (26). The Metal, Core Graphics and Core Text tests pass too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798691422.3262842
+  },
+  {
+   "pr": 1000187,
+   "branch": "rendering/engine",
+   "sha": "5323fa32a09fab8f326def38b163d33d1b0989b7",
+   "title": "Less work while scrolling: kept blurs, and cards that reuse their picture",
+   "body": "Scrolling pages need less work per picture.\n\n- **Blurred columns and bars keep their pixels.** A material, blur or glass whose own look and all that lies behind it stay the same is no longer worked out again, and what it covers isn't drawn. On an iPad with a sidebar and a list, scrolling the list took 23.6 ms of work over all cores for each picture, now 18.4.\n- **Cards that scroll keep their picture.** The rectangle behind a gradient and the bounds of a shadow's layer changed by parts of a pixel while a card moved, so its picture never counted as the same.\n- **Cards that shrink or grow a little reuse one picture**, as a graphics chip does, and are drawn exactly once they rest. This is common with `scrollTransition`. A list of three such cards took 29 ms of work a picture, now 18.\n- **Shadows of SwiftUI views follow the view.** With `scaleEffect` and `rotationEffect` they kept their size and direction, as Core Graphics shadows do. New call: `sr_context_set_view_shadow`. This follows from how layer transforms work and wasn't compared with Apple's simulator.\n\nTests: `cards_that_shrink` compares each picture with one drawn from scratch: 0.21 of 255 off on average while the card shrinks, at most 1 at rest. `only_what_changed` covers the kept blurs with random pages.",
+   "since": 1798691425.9750104
   }
  ],
  "refused": {
@@ -183,8 +191,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691425.8015223,
-  "beat": 1798691425.8015225
+  "since": 1798691429.6234746,
+  "beat": 1798691429.6234748
  },
  "limit": 8,
  "runs": [
@@ -561,7 +569,7 @@
   1000173,
   1000166
  ],
- "last": 1000186,
+ "last": 1000187,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
