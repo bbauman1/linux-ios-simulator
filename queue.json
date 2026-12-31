@@ -123,6 +123,14 @@
    "title": "SwiftUI shaders move with animations and read anywhere in their view; asset names as in Xcode",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Inferno, an open source package of shaders for SwiftUI, needed, and what turned up on the way.\n\n- **Shaders move with animations.** A shader's numbers, vectors and colors now go from the old to the new value, also in transitions, where the view jumped before. Which ones move, and how, was measured on Apple's simulator (iOS 18.0): arrays jump, colors mix in linear light, and it goes on even when another shader takes over.\n- **Shaders can read anywhere in their view.** One that reads far from its own place, as in a swirl, came out in bands when a page was drawn in strips on several cores.\n- **Shaders with default parameters** can be used as SwiftUI effects. Inferno's Wind transition had no compiled shader.\n- **Asset names in Swift** follow Xcode's rules for all 89 names that were tried with Xcode's own tool: `IMG7587` is `.IMG_7587`, `HOMEIcon` is `.homeIcon`, `LogoImage` is `.logo`. Of two assets with the same name, the first keeps it.\n- **Metal Performance Shaders** read and write common picture formats in whole rows. All numbers stay the same.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798675732.0097532
+  },
+  {
+   "pr": 1000086,
+   "branch": "xcode-build/one-build-per-folder",
+   "sha": "16c25001cfea9f5a457dd071ffadd555f02ad0c2",
+   "title": "Test builds have their own folder, and builds in one folder wait for each other",
+   "body": "`tapsim test` could fail with \"undefined symbol: main\" while `tapsim run` was starting on the same project.\n\nTest builds give the app's main function another name, because the tests bring their own. Both commands built in the same folder, so each could link the object files of the other.\n\n- Tests are built in a folder of their own (`.sim/apps/<id>-tests`). Switching between `run` and `test` also no longer compiles the app again each time.\n- simbuild locks its output folder while it builds, so two builds there wait for each other.\n\nChecked by building and testing one project at the same time in one folder: before, 5 of 12 rounds failed, now none of 12. There is a test for the lock.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798675861.3065984
   }
  ],
  "refused": {
@@ -136,8 +144,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675860.137472,
-  "beat": 1798675860.1374722
+  "since": 1798675864.6968865,
+  "beat": 1798675864.6968865
  },
  "limit": 8,
  "runs": [
@@ -500,7 +508,7 @@
   1000067,
   1000068
  ],
- "last": 1000085,
+ "last": 1000086,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
