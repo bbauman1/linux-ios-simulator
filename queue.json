@@ -87,7 +87,9 @@
    "title": "The More tab, split view sidebars, large titles and narrow iPad windows as on Apple's",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nApps with more than five tabs, and iPad apps in a narrow window, now look and behave as in Apple's simulator.\n\n**Large titles (iPhone too).** A SwiftUI page opened from a page with a large title now has a large title as well, unless the app sets its own. Until now it was small.\n\n**The More tab**\n- iOS 18 shows the first four tabs and More. iOS 27 keeps pinned tabs and search in the bar.\n- The list has Apple's icons, lines and spacing.\n- SwiftUI pages from the list keep their own bar below the one that leads back.\n- The tab returns to the page that was open, and a second tap leads to the list.\n- Tabs hidden by default in the tab bar still show on an iPhone.\n- On iOS 18, UIKit fills the symbols of `UITab`, as Apple does.\n\n**Narrow iPad windows, iOS 27**\n- Sheets and popovers start below the window's buttons.\n- An inspector closes when the window gets narrow.\n- Toolbar buttons are in Apple's order.\n\n**Split view sidebars**\n- The chosen row keeps its colors when the sidebar opens again. It had blue icons on blue and black text on iOS 27.\n- Links in a sidebar show white text in the chosen row and no arrows on iOS 27.\n- The button is named \"Show Sidebar\" or \"Hide Sidebar\" on iOS 18 too.\n\n- Links written one by one count as rows of the list, so the chosen one is marked (Food Truck had white text without a box).\n- On iOS 27 the sidebar is open at first, unless the app has a binding for the columns.\n\n**Split views inside tabs**\n- On iOS 27 the bars of the columns are a row of their own below the tabs. They were hidden behind them, for example in Unwrap and MovieSwiftUI.\n- On iOS 18 they have Apple's height.\n- An older `NavigationView` with one view has its sidebar button at the end.\n\n**UIKit**\n- The share sheet is a popover at its button on an iPad. It was a sheet over the whole width.\n- The baseline of a button is that of its title, wherever the button's height puts it. Two buttons lined up by it could lose their height, on iPhones too (Hacking with Swift, project 13).\n\n**Tools.** `simview play` reads positions in narrow windows as the capture script does, and a swipe in the test runner also reaches views that follow a finger without scrolling.\n\n**Checked:** 514 SwiftUI tests, 2,539 UIKit checks, the viewer's tests. The 40 iPhone pictures of these pages are within 2.7% of Apple's, SwiftUI's narrow windows within 1.1%, and split views in tabs within 0.7%, on both iOS versions, upright and on its side. Screens of 7 SwiftUI and 8 UIKit test apps on iPhones look as before.\n\n**Not done:** UIKit's Edit button in the More list shows but opens nothing, and a SwiftUI page from the list appears without sliding in. SwiftUI's `ShareLink` still opens a sheet on an iPad. There is no picture from Apple of a UIKit sheet in a narrow window; it follows SwiftUI's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798684531.0416512,
-   "hurry": false
+   "hurry": false,
+   "ok": "c9b2b4f3cb2329bedd29dcf0f923b202019bf697",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000143,
@@ -148,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685088.9628909,
-  "beat": 1798685088.962891
+  "since": 1798685111.0165818,
+  "beat": 1798685111.0165818
  },
  "limit": 8,
  "runs": [
@@ -193,18 +195,6 @@
    "clashing": [
     1000135
    ]
-  },
-  {
-   "by": "a9c38213",
-   "kind": "check",
-   "prs": [
-    1000142
-   ],
-   "shas": [
-    "c9b2b4f3cb2329bedd29dcf0f923b202019bf697"
-   ],
-   "since": 1798684535.9822319,
-   "beat": 1798685077.2838023
   },
   {
    "by": "10ed18bd",
