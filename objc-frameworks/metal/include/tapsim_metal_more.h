@@ -162,6 +162,21 @@ TM_STORED(tm_half2, float2, 2, 2, 4, TM_M2) TM_STORED(tm_half3, float3, 3, 4, 8,
 TM_STORED(tm_packed_half2, float2, 2, 2, 2, TM_M2) TM_STORED(tm_packed_half3, float3, 3, 3, 2, TM_M3) TM_STORED(tm_packed_half4, float4, 4, 4, 2, TM_M4)
 #define TM_STORED_TRAITS(NAME, n) template <> struct tm_traits<NAME> { typedef float T; enum { N = n }; };
 TM_STORED_TRAITS(tm_half2, 2) TM_STORED_TRAITS(tm_half3, 3) TM_STORED_TRAITS(tm_half4, 4) TM_STORED_TRAITS(tm_packed_half2, 2) TM_STORED_TRAITS(tm_packed_half3, 3) TM_STORED_TRAITS(tm_packed_half4, 4)
+// Bools where buffers hold them: a byte each. Reading gives numbers that are 1 for true, as comparing does.
+template <int N, int Align> struct alignas(Align) tm_bytes;
+#define TM_STORED_BOOL(N, ...) \
+  template <int Align> struct alignas(Align) tm_bytes<N, Align> { \
+    bool __VA_ARGS__; \
+    tm_bytes() = default; \
+    tm_bytes(int##N a) { for (int i = 0; i < N; i++) (&x)[i] = a[i] != 0; } \
+    operator int##N() const { return {__VA_ARGS__}; } \
+    bool &operator[](int i) { return (&x)[i]; } \
+    bool operator[](int i) const { return (&x)[i]; } \
+  };
+TM_STORED_BOOL(2, x, y) TM_STORED_BOOL(3, x, y, z) TM_STORED_BOOL(4, x, y, z, w)
+template <int M, int A> struct tm_traits<tm_bytes<M, A>> { typedef int T; enum { N = M }; };
+typedef tm_bytes<2, 2> tm_bool2; typedef tm_bytes<3, 4> tm_bool3; typedef tm_bytes<4, 4> tm_bool4;
+typedef tm_bytes<2, 1> tm_packed_bool2; typedef tm_bytes<3, 1> tm_packed_bool3; typedef tm_bytes<4, 1> tm_packed_bool4;
 // A stored value with a vector, or a stored vector with a number. Plain numbers and stored numbers work as they are.
 template <class> using tm_void = void;
 template <class T, class = void> struct tm_unstored { typedef T V; enum { stored = 0, wide = !__is_class(T) && (int)tm_traits<T>::N > 1 }; };
