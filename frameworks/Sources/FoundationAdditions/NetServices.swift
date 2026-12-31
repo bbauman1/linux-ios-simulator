@@ -204,7 +204,7 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
       for (i, service) in there.enumerated() { add(service, more: i + 1 < there.count) }
     }
   }
-  private func start(_ body: @escaping () -> Void) {
+  private func start(_ body: @escaping @Sendable () -> Void) {
     guard !busy else { DispatchQueue.main.async { [self] in delegate?.netServiceBrowser(self, didNotSearch: problem(.activityInProgress)) }; return }
     busy = true; run += 1; let mine = run
     DispatchQueue.main.async { [self] in delegate?.netServiceBrowserWillSearch(self); if run == mine { body() } }
