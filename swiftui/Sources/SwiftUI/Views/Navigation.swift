@@ -828,17 +828,30 @@ private struct BarButtonLook: ViewModifier {
 private final class BarTouchItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let nodes = super.render(in: rect, p, context)
-        // Where the app puts several buttons into one item, each keeps its own size.
-        let found = nodes.flatMap(\.outerInteractions)
-        guard found.count == 1, let interaction = found.first else { return nodes }
+        guard let chain = RenderNode.interactions(in: nodes), !chain.isEmpty else { return nodes }
         var room = RenderNode(id: id, frame: rect)
-        room.interaction = interaction
         room.contentShape = Path(room.bounds.insetBy(dx: -8, dy: min(0, (rect.height - 44) / 2)))
+        room.interaction = chain.last
+        for interaction in chain.dropLast().reversed() {
+            var outer = RenderNode(id: id, frame: rect)
+            room.frame.origin = .zero
+            (outer.interaction, outer.children) = (interaction, [room])
+            room = outer
+        }
         return [room] + nodes  // below them, for what misses them
     }
 }
 private extension RenderNode {
-    var outerInteractions: [Interaction] { interaction.map { [$0] } ?? children.flatMap(\.outerInteractions) }
+    /// The handlers of the one control in these nodes, outermost first. Nil if there are several: where the app puts them into one item, each keeps its own size.
+    static func interactions(in nodes: [RenderNode]) -> [Interaction]? {
+        var found: [Interaction] = []
+        for node in nodes {
+            guard var inner = interactions(in: node.children) else { return nil }
+            if let own = node.interaction { inner.insert(own, at: 0) }
+            if !inner.isEmpty { guard found.isEmpty else { return nil }; found = inner }
+        }
+        return found
+    }
 }
 private struct BarButtons<Content: View>: View {
     let isTrailing: Bool

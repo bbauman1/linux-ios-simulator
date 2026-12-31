@@ -56,6 +56,9 @@ import Foundation
         let h = phone(Page()), frame = h.element(label: "small")!.frame, middle = frame[1] + frame[3] / 2
         for (i, place) in [(0.0, 0.0), (0, 20), (-7, -20), (0, 24), (-20, 0)].enumerated() { h.tap(at: CGPoint(x: frame[0] + place.0 + 1, y: middle + place.1)); h.advance(to: Double(i) + 1) }
         #expect(frame[3] < 10 && h.labels.contains("Count 3"), "\(h.labels)")
+        let menu = phone(NavigationStack { Text("x").toolbar { Menu { Button("One") {} } label: { Color.red.frame(width: 24, height: 5) }.accessibilityLabel("small") } })
+        menu.tap(at: CGPoint(x: menu.element(label: "small")!.frame[0], y: menu.element(label: "small")!.frame[1] + 20)); menu.advance(to: 1)
+        #expect(menu.labels.contains("One"))
     }
     @Test func usablePagesBehindASheetAreNotMarked() {
         let h = phone(Text("page").sheet(isPresented: .constant(true)) { Text("in").presentationDetents([.medium]).presentationBackgroundInteraction(.enabled) })
