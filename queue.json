@@ -100,7 +100,7 @@
   {
    "pr": 1000120,
    "branch": "apps/untried-swiftui-2",
-   "sha": "a71e5f492927b088bce4fe09fa9e28f502ca5343",
+   "sha": "4c9a40a3aa33b0c7dbfb3acc4258bc7cd3a3b1c9",
    "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
    "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798680224.7025208,
@@ -166,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798681350.24137,
-  "beat": 1798681350.2413702
+  "since": 1798681354.6490607,
+  "beat": 1798681354.6490607
  },
  "limit": 8,
  "runs": [
