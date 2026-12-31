@@ -41,6 +41,15 @@
     {"args": ["-page", "menus"], "steps": [{"tap": "left-5"}, {"wait": 1.2}, {"shot": "menus-left-5"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "left-6"}, {"wait": 1.2}, {"shot": "menus-left-6"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]},
-    {"args": ["-page", "menus"], "steps": [{"tap": "right-3"}, {"wait": 1.2}, {"shot": "menus-right-3"}]}
+    {"args": ["-page", "menus"], "steps": [{"tap": "right-3"}, {"wait": 1.2}, {"shot": "menus-right-3"}]},
+    {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "sections-sidebar"}, {"tapLabel": "Archive"}, {"wait": 1.2}, {"shot": "sections-archive"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"tapLabel": "Closed"}, {"wait": 1.2}, {"shot": "sections-opened"}, {"tapLabel": "Hidden Row"}, {"wait": 1.2}, {"shot": "sections-hidden-row"}]},
+    {"args": ["-page", "tabs-many"], "steps": [{"shot": "many"}, {"swipe": [600, 46, 250, 46]}, {"wait": 1.2}, {"shot": "many-scrolled"}, {"tapLabel": "Account"}, {"wait": 1.2}, {"shot": "many-picked"}]},
+    {"args": ["-page", "tabs-many"], "steps": [{"tapLabel": "Next Page"}, {"wait": 1.2}, {"shot": "many-next"}, {"tapLabel": "Previous Page"}, {"wait": 1.2}, {"shot": "many-previous"}]},
+    {"args": ["-page", "tabs-only-sidebar"], "steps": [{"shot": "only-sidebar"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "only-sidebar-open"}, {"tapLabel": "Settings"}, {"wait": 1.2}, {"shot": "only-sidebar-picked"}]},
+    {"args": ["-page", "navigation-view"], "steps": [{"shot": "older-one"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-one-sidebar"}]},
+    {"args": ["-page", "navigation-view-two"], "steps": [{"shot": "older-two"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-two-sidebar"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-two-picked"}]},
+    {"args": ["-page", "navigation-view-three"], "steps": [{"shot": "older-three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-three-sidebar"}]},
+    {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-stack-picked"}]},
+    {"args": ["-page", "canvas"], "steps": [{"shot": "canvas"}]}
   ]
 }
