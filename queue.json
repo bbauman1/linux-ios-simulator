@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000123,
+   "branch": "viewer/setup-limits",
+   "sha": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
+   "title": "Setup and releases don't wait forever",
+   "body": "The setup of the release that started at 00:34 UTC on 31 December ran for more than 50 minutes, where 12 to 17 are normal. Its log can't be read while it runs, so this closes every way we found in which it can wait forever:\n\n- The Swift download had no time limit. It now gives up on a connection that stands still for a minute and tries three times.\n- Git gives up on a download that stands still for a minute. What it left half done no longer breaks the next try.\n- In the frameworks' build, a module can wait for another one. If the step before that one failed, it waited forever. Now any failure ends the wait.\n- The release gives setup 40 minutes and then tries once more, which carries on with the parts that are ready. If both fail, the run shows the end of the logs as a note.",
+   "since": 1798680426.568197,
+   "hurry": true
+  },
+  {
    "pr": 1000117,
    "branch": "rendering/engine",
    "sha": "2e8ee3b146e3d0c33557623f5d16bc883fc3a886",
    "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
    "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
    "since": 1798680083.5946126,
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000115,
@@ -154,7 +163,8 @@
    "sha": "a6f545cc7915e7317258d32c9efb1190338f6a05",
    "title": "SwiftUI: colors mix in Oklab, Display P3 colors, transitions frame by frame",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree things that move in SwiftUI. The colors were compared with numbers read on iOS 18.0 and 27.2.\n\n- **Animated colors mix in Oklab**, with the opacity multiplied in. They mixed in plain sRGB before, so red to green went through a dark olive instead of orange. This holds for fills, strokes, backgrounds, text, symbols, gradient stops and `colorMultiply`. A color that fades in from clear keeps its own color.\n- **`Color(.displayP3, \u2026)`** was read as if its numbers were sRGB, so these colors came out too pale, also those from asset catalogs. They are converted now. Strong ones keep parts outside sRGB until they are drawn, as in Apple's `Color.Resolved`.\n- **Transitions made of animatable modifiers** run the modifier's body for each frame, as SwiftUI does for `Animatable`. They only blended the first and last picture before, so whatever is decided along the way was missing. Masks move in transitions too, they jumped. Found with Pow, an open source package of transitions.\n\nThe colors are tested with Apple's readings for five pairs of colors, each within 2 of 255, and with the whole SwiftUI suite.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798680132.1679964
+   "since": 1798680132.1679964,
+   "hurry": false
   },
   {
    "pr": 1000119,
@@ -162,7 +172,8 @@
    "sha": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
    "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
    "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
-   "since": 1798680171.5486786
+   "since": 1798680171.5486786,
+   "hurry": false
   },
   {
    "pr": 1000120,
@@ -170,7 +181,8 @@
    "sha": "44bef4af9c632d2f3689395b7d71692007f639a9",
    "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
    "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798680224.7025208
+   "since": 1798680224.7025208,
+   "hurry": false
   },
   {
    "pr": 1000121,
@@ -178,7 +190,8 @@
    "sha": "901609811fa6335eeeed59c32fa983ddcd7c50a4",
    "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, sound packets, and true constants",
    "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that still need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.\n- Vision and `CIDetector` find faces with their eyes, nose and mouth, with libfacedetection (BSD, half a megabyte of source in `frameworks/Sources/CoreImage/faces/`).\n- HomeExtensions, every Core Data error code, more `AVError` codes, keys of metadata items, channel layouts of sound descriptions, `Scanner`'s older character methods. MediaPlayer brings AVFoundation along, as on iOS.\n- `frameworks/COVERAGE.md` counts 262 frameworks now.\n- The compiler for Objective-C gets the C modules that notifications with places need.\n\n**Sound that arrives in pieces**\n- `AudioFileStream` takes MP3, AAC (ADTS), WAVE, AIFF and CAF apart as they arrive. `AudioConverter` and audio queues play MP3, AAC, AC-3 and Apple Lossless when ffmpeg's libraries are installed.\n- `AVSampleBufferAudioRenderer` and `AVSampleBufferRenderSynchronizer` play, with one clock for sound and pictures.\n\n**Contacts**: groups can be made, renamed, filled, nested and deleted.\n\n**Also in this change**\n- **`tapsim logs` names the setting** when a simulated service gives nothing for want of one: `SIM_APPLE_ID` for Sign in with Apple, and the same for passwords and passkeys, Game Center, Bluetooth, iCloud, weather, the language model, speech, NFC, location, the camera, VPN, sound classification and missing StoreKit products.\n- **Sound**: packets of AAC, ALAC, Opus and FLAC, `AVAudioConverter` with compressed buffers, and the sound thread's quick players.\n- **Core Media**: real buffer queues, attachments and format extensions.\n- **Speech**: `DictationTranscriber`, `SpeechDetector` and the results of modules.\n- **HealthKit**: attachments and queries with several descriptors.\n- **SwiftData**: undo and redo. A context with an `undoManager` registers every change, insertion and deletion.",
-   "since": 1798680304.8611798
+   "since": 1798680304.8611798,
+   "hurry": false
   },
   {
    "pr": 1000122,
@@ -186,15 +199,8 @@
    "sha": "82d79448840ec3d805cfef6bb0b408b7b1251dae",
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798680365.6062562
-  },
-  {
-   "pr": 1000123,
-   "branch": "viewer/setup-limits",
-   "sha": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
-   "title": "Setup and releases don't wait forever",
-   "body": "The setup of the release that started at 00:34 UTC on 31 December ran for more than 50 minutes, where 12 to 17 are normal. Its log can't be read while it runs, so this closes every way we found in which it can wait forever:\n\n- The Swift download had no time limit. It now gives up on a connection that stands still for a minute and tries three times.\n- Git gives up on a download that stands still for a minute. What it left half done no longer breaks the next try.\n- In the frameworks' build, a module can wait for another one. If the step before that one failed, it waited forever. Now any failure ends the wait.\n- The release gives setup 40 minutes and then tries once more, which carries on with the parts that are ready. If both fail, the run shows the end of the logs as a note.",
-   "since": 1798680426.568197
+   "since": 1798680365.6062562,
+   "hurry": false
   }
  ],
  "refused": {
