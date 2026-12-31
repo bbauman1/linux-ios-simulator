@@ -34,11 +34,6 @@ public struct AVAssetReferenceRestrictions: OptionSet, @unchecked Sendable {
   public static let defaultPolicy = AVAssetReferenceRestrictions(rawValue: 1 << 5)
 }
 extension AVURLAsset {
-  public static var audiovisualContentTypes: [UTType] { [] }
-  public func findCompatibleTrack(for a: AVCompositionTrack, completionHandler: @escaping (AVAssetTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public static func audiovisualMIMETypes() -> [String] { _idle(); return [] }
-  public func compatibleTrack(for a: AVCompositionTrack) -> AVAssetTrack? { _idle(); return nil }
-  public func findCompatibleTrack(for a: AVCompositionTrack) async throws -> AVAssetTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVAssetTrack, any Error>) in findCompatibleTrack(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 open class AVMediaExtensionProperties: NSObject, @unchecked Sendable {
   open var extensionName: String = ""
@@ -49,16 +44,8 @@ open class AVMediaExtensionProperties: NSObject, @unchecked Sendable {
 }
 extension AVAssetTrack {
   public func loadMetadata(for a: AVMetadataFormat, completionHandler: @escaping ([AVMetadataItem]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func loadSegment(forTrackTime: CMTime, completionHandler: @escaping (AVAssetTrackSegment?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func loadSamplePresentationTime(forTrackTime: CMTime, completionHandler: @escaping (CMTime, (any Error)?) -> Void) { _idle(); return completionHandler(.invalid, _unavailable()) }
-  public func makeSampleCursor(presentationTimeStamp: CMTime) -> AVSampleCursor? { _idle(); return nil }
-  public func makeSampleCursorAtFirstSampleInDecodeOrder() -> AVSampleCursor? { _idle(); return nil }
-  public func makeSampleCursorAtLastSampleInDecodeOrder() -> AVSampleCursor? { _idle(); return nil }
   public func metadata(forFormat: AVMetadataFormat) -> [AVMetadataItem] { _idle(); return [] }
-  public func samplePresentationTime(forTrackTime: CMTime) -> CMTime { _idle(); return .invalid }
   public func loadMetadata(for a: AVMetadataFormat) async throws -> [AVMetadataItem] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMetadataItem], any Error>) in loadMetadata(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func loadSegment(forTrackTime: CMTime) async throws -> AVAssetTrackSegment { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVAssetTrackSegment, any Error>) in loadSegment(forTrackTime: forTrackTime, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func loadSamplePresentationTime(forTrackTime: CMTime) async throws -> CMTime { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CMTime, any Error>) in loadSamplePresentationTime(forTrackTime: forTrackTime, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 open class AVAssetTrackGroup: NSObject, @unchecked Sendable {
   open var trackIDs: [NSNumber] = []
@@ -66,12 +53,6 @@ open class AVAssetTrackGroup: NSObject, @unchecked Sendable {
 extension AVMetadataItem {
   public convenience init(propertiesOfMetadataItem: AVMetadataItem, valueLoadingHandler: @escaping (AVMetadataItemValueRequest) -> Void) { self.init() }
   public convenience init(propertiesOf: AVMetadataItem, valueLoadingHandler: @escaping (AVMetadataItemValueRequest) -> Void) { self.init() }
-  public static func metadataItems(from: [AVMetadataItem], with: Locale) -> [AVMetadataItem] { _idle(); return [] }
-  public static func metadataItems(from: [AVMetadataItem], filteredAndSortedAccordingToPreferredLanguages: [String]) -> [AVMetadataItem] { _idle(); return [] }
-  public static func metadataItems(from: [AVMetadataItem], filteredBy: AVMetadataItemFilter) -> [AVMetadataItem] { _idle(); return [] }
-  public static func identifier(forKey: Any, keySpace: AVMetadataKeySpace) -> AVMetadataIdentifier? { _idle(); return nil }
-  public static func key(forIdentifier: AVMetadataIdentifier) -> Any? { _idle(); return nil }
-  public static func keySpace(forIdentifier: AVMetadataIdentifier) -> AVMetadataKeySpace? { _idle(); return nil }
 }
 open class AVMetadataItemValueRequest: NSObject, @unchecked Sendable {
   open var metadataItem: AVMetadataItem? = nil
@@ -103,9 +84,6 @@ public struct AVMetadataFormat: RawRepresentable, Hashable, @unchecked Sendable 
   public static let quickTimeUserData = AVMetadataFormat(rawValue: "com.apple.quicktime.udta")
   public static let unknown = AVMetadataFormat(rawValue: "public.unknown")
 }
-open class AVMetadataItemFilter: NSObject, @unchecked Sendable {
-  public static func forSharing() -> AVMetadataItemFilter { _idle(); return AVMetadataItemFilter() }
-}
 extension AVAsynchronousKeyValueLoading {
   public func loadValuesAsynchronously(forKeys: [String], completionHandler: (() -> Void)?) { completionHandler?() }
   public func statusOfValue(forKey: String, error: UnsafeMutablePointer<NSError?>?) -> AVKeyValueStatus { .unknown }
@@ -131,12 +109,6 @@ extension AVFragmentMinding {
   public var isAssociatedWithFragmentMinder: Bool { false }
 }
 extension AVAssetExportSession {
-  public func states(updateInterval: TimeInterval) -> some Sendable & AsyncSequence<AVAssetExportSession.State, Never> { AsyncStream<AVAssetExportSession.State> { _idle(); return $0.finish() } }
-  public func estimateOutputFileLength(completionHandler: @escaping (Int64, (any Error)?) -> Void) { _idle(); return completionHandler(0, _unavailable()) }
-  public func estimateMaximumDuration(completionHandler: @escaping (CMTime, (any Error)?) -> Void) { _idle(); return completionHandler(.invalid, _unavailable()) }
-  public func configureForResumableExport() async -> AVAssetExportSession.ResumptionState { _missing("configureForResumableExport") }
-  public func estimateOutputFileLength() async throws -> Int64 { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int64, any Error>) in estimateOutputFileLength(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  public func estimateMaximumDuration() async throws -> CMTime { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CMTime, any Error>) in estimateMaximumDuration(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   public func exportAsynchronously() async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in exportAsynchronously(completionHandler: { _idle(); return done.resume(returning: ()) }) } }
 }
 public struct AVAssetTrackGroupOutputHandling: OptionSet, @unchecked Sendable {
@@ -278,14 +250,8 @@ public struct AVOutputSettingsPreset: RawRepresentable, Hashable, @unchecked Sen
 extension AVAssetWriter {
   public func inputReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.SampleBufferReceiver { _idle(); return AVAssetWriterInput.SampleBufferReceiver() }
   public func inputCaptionReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.CaptionReceiver { _idle(); return AVAssetWriterInput.CaptionReceiver() }
-  public func inputCaptionReceiverRequestingMultiPass(for a: AVAssetWriterInput) -> (AVAssetWriterInput.CaptionReceiver, AVAssetWriterInput.MultiPassController) { _missing("inputCaptionReceiverRequestingMultiPass") }
   public func inputMetadataReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.MetadataReceiver { _idle(); return AVAssetWriterInput.MetadataReceiver() }
-  public func inputMetadataReceiverRequestingMultiPass(for a: AVAssetWriterInput) -> (AVAssetWriterInput.MetadataReceiver, AVAssetWriterInput.MultiPassController) { _missing("inputMetadataReceiverRequestingMultiPass") }
-  public func inputPixelBufferReceiver(for a: AVAssetWriterInput, pixelBufferAttributes: CVPixelBufferCreationAttributes? = nil) -> AVAssetWriterInput.PixelBufferReceiver { _idle(); return AVAssetWriterInput.PixelBufferReceiver() }
-  public func inputPixelBufferReceiverRequestingMultiPass(for a: AVAssetWriterInput, pixelBufferAttributes: CVPixelBufferCreationAttributes? = nil) -> (AVAssetWriterInput.PixelBufferReceiver, AVAssetWriterInput.MultiPassController) { _missing("inputPixelBufferReceiverRequestingMultiPass") }
-  public func inputReceiverRequestingMultiPass(for a: AVAssetWriterInput) -> (AVAssetWriterInput.SampleBufferReceiver, AVAssetWriterInput.MultiPassController) { _missing("inputReceiverRequestingMultiPass") }
   public func inputTaggedPixelBufferGroupReceiver(for a: AVAssetWriterInput, pixelBufferAttributes: CVPixelBufferCreationAttributes? = nil) -> AVAssetWriterInput.TaggedPixelBufferGroupReceiver { _idle(); return AVAssetWriterInput.TaggedPixelBufferGroupReceiver() }
-  public func inputTaggedPixelBufferGroupReceiverRequestingMultiPass(for a: AVAssetWriterInput, pixelBufferAttributes: CVPixelBufferCreationAttributes? = nil) -> (AVAssetWriterInput.TaggedPixelBufferGroupReceiver, AVAssetWriterInput.MultiPassController) { _missing("inputTaggedPixelBufferGroupReceiverRequestingMultiPass") }
   public func flushSegment() { _idle() }
 }
 public protocol AVAssetWriterDelegate: NSObjectProtocol {
@@ -333,13 +299,6 @@ extension AVAssetWriterInput { public struct MediaDataLocation: RawRepresentable
 extension AVAssetWriterInput { open class SampleBufferReceiver: NSObject, @unchecked Sendable {
   open func finish() { _idle() }
 } }
-extension AVAssetWriterInput { open class PixelBufferReceiver: NSObject, @unchecked Sendable {
-  open var pixelBufferPool: CVMutablePixelBuffer.Pool? = nil
-  open var sourcePixelBufferAttributes: CVPixelBufferCreationAttributes? = nil
-  open func append(_ a: CVReadOnlyPixelBuffer, with: CMTime) async throws { throw _unavailable() }
-  open func appendImmediately(_ a: CVReadOnlyPixelBuffer, with: CMTime) throws -> Bool { throw _unavailable() }
-  open func finish() { _idle() }
-} }
 extension AVAssetWriterInput { open class TaggedPixelBufferGroupReceiver: NSObject, @unchecked Sendable {
   open var pixelBufferPool: CVMutablePixelBuffer.Pool? = nil
   open var sourcePixelBufferAttributes: CVPixelBufferCreationAttributes? = nil
@@ -362,8 +321,6 @@ extension AVAssetWriterInput { open class CaptionReceiver: NSObject, @unchecked 
 open class AVAssetWriterInputPassDescription: NSObject, @unchecked Sendable {
   open var sourceTimeRanges: [NSValue] = []
 }
-extension AVAssetWriterInput { open class MultiPassController: NSObject, @unchecked Sendable {
-} }
 open class AVAssetWriterInputTaggedPixelBufferGroupAdaptor: NSObject, @unchecked Sendable {
   open var sourcePixelBufferAttributes: [String : any Sendable]? = nil
   open var pixelBufferPool: CVPixelBufferPool? = nil
@@ -1587,17 +1544,6 @@ public enum AVExternalContentProtectionStatus: Int, Sendable {
   case sufficient = 1
   case insufficient = 2
 }
-open class AVSampleBufferRequest: NSObject, @unchecked Sendable {
-  open var direction: AVSampleBufferRequest.Direction = .none
-  open var limitCursor: AVSampleCursor? = nil
-  open var maxSampleCount: Int = 0
-  open var mode: AVSampleBufferRequest.Mode = .immediate
-  open var overrideTime: CMTime = .invalid
-  open var preferredMinSampleCount: Int = 0
-  private var _startCursor: AVSampleCursor?; open var startCursor: AVSampleCursor { get { if let it = _startCursor { return it }; let it: AVSampleCursor = AVSampleCursor(); _startCursor = it; return it } set { _startCursor = newValue } }
-  public convenience init(start: AVSampleCursor) { self.init() }
-  public convenience init(startCursor: AVSampleCursor) { self.init(); self.startCursor = startCursor }
-}
 extension AVSampleBufferRequest { public enum Direction: Int, Sendable {
   case forward = 1
   case none = 0
@@ -1608,20 +1554,6 @@ extension AVSampleBufferRequest { public enum Mode: Int, Sendable {
   case scheduled = 1
   case opportunistic = 2
 } }
-open class AVSampleBufferGenerator: NSObject, @unchecked Sendable {
-  public convenience init(asset: AVAsset, timebase: CMTimebase? = nil) { self.init() }
-  open func makeSampleBuffer(for a: AVSampleBufferRequest) throws -> CMSampleBuffer { throw _unavailable() }
-  open func makeBatch() -> AVSampleBufferGeneratorBatch { _idle(); return AVSampleBufferGeneratorBatch() }
-  open func makeSampleBuffer(for a: AVSampleBufferRequest, addTo: AVSampleBufferGeneratorBatch) throws -> CMSampleBuffer { throw _unavailable() }
-  open func createSampleBuffer(for a: AVSampleBufferRequest) -> CMSampleBuffer? { _idle(); return nil }
-  public static func notifyOfDataReady(for a: CMSampleBuffer, completionHandler: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completionHandler(false, _unavailable()) }
-  @discardableResult public static func notifyOfDataReady(for a: CMSampleBuffer) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in notifyOfDataReady(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-}
-open class AVSampleBufferGeneratorBatch: NSObject, @unchecked Sendable {
-  open func makeDataReady(completionHandler: @escaping ((any Error)?) -> Void) { _idle(); return completionHandler(_unavailable()) }
-  open func cancel() { _idle() }
-  open func makeDataReady() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in makeDataReady(completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-}
 extension AVSampleBufferVideoRenderer {
   public static var requiresFlushToResumeDecodingDidChangeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotification") }
   public static var didFailToDecodeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererDidFailToDecodeNotification") }
@@ -2271,29 +2203,6 @@ open class AVFragmentedMovieMinder: AVFragmentedAssetMinder, @unchecked Sendable
   public convenience init(movie: AVFragmentedMovie, mindingInterval: TimeInterval) { self.init(); self.mindingInterval = mindingInterval }
   open func add(_ a: AVFragmentedMovie) { _idle() }
   open func remove(_ a: AVFragmentedMovie) { _idle() }
-}
-open class AVSampleCursor: NSObject, @unchecked Sendable {
-  open var decodeTimeStamp: CMTime = .invalid
-  open var presentationTimeStamp: CMTime = .invalid
-  private var _currentChunkInfo: AVSampleCursorChunkInfo?; open var currentChunkInfo: AVSampleCursorChunkInfo { get { if let it = _currentChunkInfo { return it }; let it: AVSampleCursorChunkInfo = AVSampleCursorChunkInfo(); _currentChunkInfo = it; return it } set { _currentChunkInfo = newValue } }
-  private var _currentChunkStorageRange: AVSampleCursorStorageRange?; open var currentChunkStorageRange: AVSampleCursorStorageRange { get { if let it = _currentChunkStorageRange { return it }; let it: AVSampleCursorStorageRange = AVSampleCursorStorageRange(); _currentChunkStorageRange = it; return it } set { _currentChunkStorageRange = newValue } }
-  open var currentChunkStorageURL: URL? = nil
-  private var _currentSampleDependencyInfo: AVSampleCursorDependencyInfo?; open var currentSampleDependencyInfo: AVSampleCursorDependencyInfo { get { if let it = _currentSampleDependencyInfo { return it }; let it: AVSampleCursorDependencyInfo = AVSampleCursorDependencyInfo(); _currentSampleDependencyInfo = it; return it } set { _currentSampleDependencyInfo = newValue } }
-  open var currentSampleDuration: CMTime = .invalid
-  open var currentSampleIndexInChunk: Int64 = 0
-  private var _currentSampleStorageRange: AVSampleCursorStorageRange?; open var currentSampleStorageRange: AVSampleCursorStorageRange { get { if let it = _currentSampleStorageRange { return it }; let it: AVSampleCursorStorageRange = AVSampleCursorStorageRange(); _currentSampleStorageRange = it; return it } set { _currentSampleStorageRange = newValue } }
-  private var _currentSampleSyncInfo: AVSampleCursorSyncInfo?; open var currentSampleSyncInfo: AVSampleCursorSyncInfo { get { if let it = _currentSampleSyncInfo { return it }; let it: AVSampleCursorSyncInfo = AVSampleCursorSyncInfo(); _currentSampleSyncInfo = it; return it } set { _currentSampleSyncInfo = newValue } }
-  private var _currentSampleAudioDependencyInfo: AVSampleCursorAudioDependencyInfo?; open var currentSampleAudioDependencyInfo: AVSampleCursorAudioDependencyInfo { get { if let it = _currentSampleAudioDependencyInfo { return it }; let it: AVSampleCursorAudioDependencyInfo = AVSampleCursorAudioDependencyInfo(); _currentSampleAudioDependencyInfo = it; return it } set { _currentSampleAudioDependencyInfo = newValue } }
-  open var currentSampleDependencyAttachments: [AnyHashable : Any]? = nil
-  open var samplesRequiredForDecoderRefresh: Int = 0
-  open func step(byDecodeTime: CMTime, wasPinned: UnsafeMutablePointer<ObjCBool>? = nil) -> CMTime { _idle(); return .invalid }
-  open func step(byPresentationTime: CMTime, wasPinned: UnsafeMutablePointer<ObjCBool>? = nil) -> CMTime { _idle(); return .invalid }
-  open func stepInDecodeOrder(byCount: Int64) -> Int64 { _idle(); return 0 }
-  open func stepInPresentationOrder(byCount: Int64) -> Int64 { _idle(); return 0 }
-  open func copyCurrentSampleFormatDescription() -> CMFormatDescription { _missing("copyCurrentSampleFormatDescription") }
-  open func maySamplesWithEarlierDecodeTimeStampsHavePresentationTimeStamps(laterThan: AVSampleCursor) -> Bool { _idle(); return false }
-  open func maySamplesWithLaterDecodeTimeStampsHavePresentationTimeStamps(earlierThan: AVSampleCursor) -> Bool { _idle(); return false }
-  open func comparePositionInDecodeOrder(withPositionOf: AVSampleCursor) -> ComparisonResult { _missing("comparePositionInDecodeOrder") }
 }
 public struct AVSampleCursorChunkInfo: @unchecked Sendable {
   public var chunkSampleCount: Int64 = 0
