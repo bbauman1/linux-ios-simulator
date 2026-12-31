@@ -386,6 +386,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
+            let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
+            if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral
