@@ -750,17 +750,19 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
+    private var isOnBarGlass: Bool { isInBar && isWideWindow && usesGlass }
+    @Environment(\.isWideWindow) private var isWideWindow
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? isOnBarGlass ? .system(size: 15) : .system(size: 13, weight: .medium) : .system(size: 13) } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
-                GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
+                GlassSegments(children: Array(children), current: children.firstIndex(where: matches), isGlass: isOnBarGlass) { choose(children[$0]) }
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:

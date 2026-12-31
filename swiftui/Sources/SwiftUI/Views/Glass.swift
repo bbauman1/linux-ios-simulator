@@ -499,7 +499,10 @@ extension Animation {
 }
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
-    let children: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
+    let children: [ChildView], current: Int?
+    /// In the bar of a wide window the control is a piece of glass itself, measured on an iPad with iOS 27.2.
+    var isGlass = false
+    let choose: @MainActor (Int) -> Void
     @State private var pressed: Int?
     @State private var drag: (from: Int, distance: CGFloat)?
     @Environment(\.colorScheme) private var scheme
@@ -508,8 +511,13 @@ struct GlassSegments: View {
             let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0))
             let x = drag.map { min(max(step * CGFloat($0.from) + $0.distance, 0), last) } ?? (pressed ?? current).map { step * CGFloat($0) }
             ZStack(alignment: .topLeading) {
-                Capsule().fill(Color.tertiaryFill)
-                if let x {
+                if isGlass {
+                    if let x {
+                        Capsule().fill(.black).glassBlend(isFill: true).frame(width: step - 8, height: space.size.height - 8).offset(x: x + 4, y: 4)
+                            .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
+                    }
+                } else { Capsule().fill(Color.tertiaryFill) }
+                if !isGlass, let x {
                     GlassKnob(color: scheme == .dark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white, isLifted: pressed != nil || drag != nil, reach: CGSize(width: 9, height: 5))
                         .frame(width: step - 4, height: space.size.height - 4).offset(x: x + 2, y: 2)
                         .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
@@ -530,7 +538,8 @@ struct GlassSegments: View {
                 choose(end)
             })
         }
-        .frame(height: 32)
+        .frame(height: isGlass ? 48 : 32)
+        .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
     }
     private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(Int((x / step).rounded()), 0), max(children.count - 1, 0)) }
 }
