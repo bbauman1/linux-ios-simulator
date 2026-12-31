@@ -135,7 +135,9 @@
    "sha": "021dae25ad2851a80866a4bafa8ccbf4557e421f",
    "title": "Objective-C code that runs while a program loads can use its Swift classes",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nTwo repairs in the Objective-C libraries that the next compiler release needs. With them Wikipedia's iOS app opens.\n\n- libobjc2: a `+load` method can use the Swift classes of its own image. Swift's runtime registers an image's Objective-C classes before the Swift ones, so libobjc2 now keeps the `+load` messages until the image's own later call for the same record.\n- GNUstep Base: a URL session keeps the queue that it was given. It used to go away when the caller let go of it, and the app crashed at the end of a request. The cancel handler of its timer no longer reads from the freed session.\n\nBoth have a test in `compiler/tests` that fails with the old libraries.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798676435.1101198
+   "since": 1798676435.1101198,
+   "ok": "021dae25ad2851a80866a4bafa8ccbf4557e421f",
+   "on": "458be701e6a7b438602634fef07402043ba3f435"
   },
   {
    "pr": 1000091,
@@ -157,23 +159,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677199.5425222,
-  "beat": 1798677199.5425222
+  "since": 1798677210.4593325,
+  "beat": 1798677210.4593327
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7d37f918",
-   "kind": "check",
-   "prs": [
-    1000090
-   ],
-   "shas": [
-    "021dae25ad2851a80866a4bafa8ccbf4557e421f"
-   ],
-   "since": 1798676442.3371933,
-   "beat": 1798677189.3187342
-  },
   {
    "by": "118963b6",
    "kind": "check",
