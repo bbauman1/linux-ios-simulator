@@ -161,6 +161,14 @@
    "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
    "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
    "since": 1798680171.5486786
+  },
+  {
+   "pr": 1000120,
+   "branch": "apps/untried-swiftui-2",
+   "sha": "44bef4af9c632d2f3689395b7d71692007f639a9",
+   "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
+   "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798680224.7025208
   }
  ],
  "refused": {
@@ -174,8 +182,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680229.1045978,
-  "beat": 1798680229.1045978
+  "since": 1798680234.8675294,
+  "beat": 1798680234.8675296
  },
  "limit": 8,
  "runs": [
@@ -536,7 +544,7 @@
   1000085,
   1000101
  ],
- "last": 1000119,
+ "last": 1000120,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
