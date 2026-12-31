@@ -121,6 +121,14 @@
    "title": "Methods made of blocks, nil in predicates, and observed objects that go away",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nThree repairs in the Objective-C libraries, for the next compiler release. Wikipedia's feed needs them.\n\n- libobjc2: `imp_implementationWithBlock` adds a page when all pages are full. After a few hundred methods it used to return a wrong address.\n- GNUstep Base: `predicateWithFormat:` accepts nil as an argument.\n- GNUstep Base: an object may go away while it is observed, as on iOS since version 11. It used to raise an exception.\n\nTests: `compiler/tests/mixed/Legacy.m` and `compiler/tests/interop_memory.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798679105.823688
+  },
+  {
+   "pr": 1000109,
+   "branch": "swiftui/merge",
+   "sha": "de63cfd7925349322c6eb3954425419579560305",
+   "title": "Named pictures, covered elements, undo, menus for chosen rows and the share sheet",
+   "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.",
+   "since": 1798679307.4004493
   }
  ],
  "refused": {
@@ -135,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679300.2490723,
-  "beat": 1798679300.2490726
+  "since": 1798679309.2300599,
+  "beat": 1798679309.23006
  },
  "limit": 8,
  "runs": [
@@ -510,7 +518,7 @@
   1000093,
   1000095
  ],
- "last": 1000108,
+ "last": 1000109,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
