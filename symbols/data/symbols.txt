@@ -1369,7 +1369,7 @@ arrow.right.to.line.compact arrow-line-right|at=128,128,176
 arrow.left.to.line.compact arrow-line-left|at=128,128,176
 arrow.up.trash trash-simple|with=arrow-up@128,144,88 f
 button.horizontal.top.press own:button_pressed f
-cable.connector own:wire_plugs
+cable.connector own:wire_plugs s
 cable.connector.horizontal own:wire_across
 calendar.day.timeline.leading own:day_timeline
 calendar.day.timeline.trailing own:day_timeline|flipx
@@ -1459,3 +1459,29 @@ figure.handball own:sport_throw
 figure.hockey own:sport_hockey
 figure.fall own:sport_fall
 figure.skating own:sport_skating
+# Seen in open source apps, not measured yet
+door.garage.closed garage f size=door.left.hand.closed
+door.garage.closed.trianglebadge.exclamationmark garage|front=-own:warning_badge!@200,192,96 f size=externaldrive.trianglebadge.exclamationmark
+arrow.down.circle.dotted own:circle_dotted|with=arrow-down@128,128,132 size=circle.dotted
+arrow.up.circle.dotted own:circle_dotted|with=arrow-up@128,128,132 size=circle.dotted
+arrow.up.left.and.down.right.magnifyingglass magnifying-glass|with=arrows-out-simple^flipx@112,112,96 size=magnifyingglass
+arrowshape.turn.up.backward.2 arrow-bend-double-up-left f=arrow-bend-double-up-left! size=arrowshape.turn.up.left.2
+bolt.horizontal.icloud cloud|with=lightning!^rot=90@140,140,104 f=cloud!|with=lightning!^rot=90@140,140,104 size=icloud
+bolt.trianglebadge.exclamationmark lightning|front=-own:warning_badge!@192,192,96 f size=externaldrive.trianglebadge.exclamationmark
+button.horizontal own:capsule f size=capsule
+chart.bar.horizontal.page soft:page|with=text-align-left@128,140,112 f size=text.page
+externaldrive.badge.icloud soft:drive|front=-cloud!@200,192,100 size=externaldrive.badge.plus
+externaldrive.fill.badge.icloud soft:drive!|front=-cloud!@200,192,100 size=externaldrive.badge.plus
+iphone.gen3.badge.play device-mobile-camera|round=38|front=-play!@188,192,96 size=iphone.gen3
+list.and.film soft:film|at=160,136,176|over=-list@52,136,96 size=film
+lock.open.rotation own:skip|flipx|with=lock-simple-open!@128,136,88 size=lock.rotation
+menubar.arrow.down.rectangle soft:screen_menu|with=arrow-down@128,152,84 size=menubar.rectangle
+menubar.arrow.up.rectangle soft:screen_menu|with=arrow-up@128,152,84 size=menubar.rectangle
+printer.inverse printer!|round=22 size=printer.fill
+rectangle.center.inset.filled.badge.plus soft:part_center|badge=plus size=rectangle.badge.plus
+richtext.page soft:page|with=soft:photo!@128,96,72|with=text-align-left@128,176,84 f size=text.page
+speaker.2 soft:speaker|at=84,128,150|over=soft:speaker@184,128,150 f size=speaker.3
+speaker.wave.2.bubble soft:bubble|with=soft:speaker_2!@128,116,116 f size=bubble
+tv.badge.wifi soft:television|front=-wifi-high@200,180,100 f size=tv
+waveform.and.mic waveform|at=104,128,200|front=-microphone!@200,160,132 size=waveform.badge.mic
+waveform.path.badge.minus own:wave_path|badge=minus size=waveform.badge.plus
