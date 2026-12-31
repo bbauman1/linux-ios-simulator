@@ -21,6 +21,8 @@ UIKIT_EXTERN NSString *const UIKeyboardAnimationDurationUserInfoKey, *const UIKe
 @interface UIKeyboardLayoutGuide : UITrackingLayoutGuide
 @property(nonatomic) BOOL followsUndockedKeyboard;  // the keyboard never floats here
 @property(nonatomic) BOOL usesBottomSafeArea;
+/// How far above the keyboard a finger already moves it. Kept only: scrolling closes the keyboard here from anywhere.
+@property(nonatomic) CGFloat keyboardDismissPadding;
 @end
 @interface UIView (UIKeyboardLayoutGuide)
 @property(nonatomic, readonly, strong) UIKeyboardLayoutGuide *keyboardLayoutGuide;
