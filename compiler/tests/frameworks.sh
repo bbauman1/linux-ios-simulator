@@ -18,6 +18,7 @@ one() {
     -Xlinker -rpath-link -Xlinker "$LIBS" Support/*.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return; }
   [[ " SpriteKitTests GameSceneTests " != *" $n "* ]] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
   [ "$n" != SceneKitTests ] || python3 -I OnUIKit/make-3d-scene.py "$d/Small.scn"
+  [ "$n" != SceneKitParticleTests ] || python3 -I OnUIKit/make-particles.py "$d/Fire.scnp"
   LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 "$d/test" > "$d/log" 2>&1; local status=$?
   [ $status = 0 ] && echo "ok $n" || echo "FAIL $n: exit $status, see $d/log"
 }

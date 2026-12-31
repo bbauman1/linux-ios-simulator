@@ -24,6 +24,8 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     var overloaded: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
+    /// It has an `@objc init()` that overrides nothing in Swift. Objective-C's `init` still means this one.
+    var hasOwnInit = false
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
@@ -213,7 +215,11 @@ final class Collector: SyntaxVisitor {
         let around = condition(n), line = "UIKit._simExtend(\(key).self, " + line + "\n"
         types[key]!.extended.append(around.isEmpty ? line : "#if \(around)\n\(line)#endif\n")
     }
-    private func isObjC(_ a: AttributeListSyntax) -> Bool { argument(of: a, "objc") != nil || argument(of: a, "IBAction") != nil || argument(of: a, "IBSegueAction") != nil || (objcMembers.last ?? false) }
+    private func isObjC(_ a: AttributeListSyntax) -> Bool {
+        // For Objective-C only. Swift code may not even name it.
+        if a.contains(where: { $0.trimmedDescription.contains(#/swift, *obsoleted/#) }) { return false }
+        return argument(of: a, "objc") != nil || argument(of: a, "IBAction") != nil || argument(of: a, "IBSegueAction") != nil || (objcMembers.last ?? false)
+    }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
@@ -281,7 +287,10 @@ final class Collector: SyntaxVisitor {
         return .skipChildren
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
+        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause)))
+            let isPlain = n.signature.parameterClause.parameters.isEmpty && n.signature.effectSpecifiers == nil && n.optionalMark == nil && n.genericParameterClause == nil
+            if isPlain, argument(of: n.attributes, "objc") != nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasOwnInit = true }
+        }
         return .skipChildren
     }
 }
@@ -655,13 +664,21 @@ final class Rewriter: SyntaxVisitor {
         let owner = n.parent?.parent?.parent?.parent
         return owner?.as(ClassDeclSyntax.self)?.attributes.isEmpty ?? owner?.as(ActorDeclSyntax.self)?.attributes.isEmpty ?? false
     }
+    /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
+    private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
+        guard n.bindingSpecifier.text == "let", n.modifiers.contains(where: { $0.name.text == "static" }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), n.attributes.isEmpty else { return false }
+        return n.bindings.allSatisfy { b in
+            guard let value = b.initializer?.value, b.typeAnnotation.map({ ["String", "Int", "Double", "Bool", "CGFloat", "TimeInterval"].contains($0.type.trimmedDescription) }) ?? true else { return false }
+            if let text = value.as(StringLiteralExprSyntax.self) { return text.representedLiteralValue != nil }
+            return value.is(IntegerLiteralExprSyntax.self) || value.is(FloatLiteralExprSyntax.self) || value.is(BooleanLiteralExprSyntax.self)
+        }
+    }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
         // `let window = delegate?.window`, which the code after it takes as optional twice
-        if let value = b.initializer?.value, isDelegatesWindow(value), ["??", "!!", "?!"].contains(where: { n.root.description.contains(id.text + $0) }) {
-            let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
-        }
+        if let value = b.initializer?.value { keepOptionalTwice(value, id.text, ["??", "!!", "?!"], n) }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == "get" }?.body?.statements)
@@ -722,6 +739,11 @@ final class Rewriter: SyntaxVisitor {
            [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\]\??$/#) }) { objectTables.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
+    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
+        // `guard let window = delegate?.window` leaves one of the two.
+        if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
+    }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
@@ -732,8 +754,11 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
     private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
+    private func keepOptionalTwice(_ value: ExprSyntax, _ name: String, _ marks: [String], _ n: some SyntaxProtocol) {
+        guard isDelegatesWindow(value), marks.contains(where: { n.root.description.contains(name + $0) }) else { return }
+        let place = range(value); edits.append((place.lowerBound..<place.lowerBound, "Optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+    }
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
@@ -1251,6 +1276,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        if t.hasOwnInit, !generic, isClass {
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
+            calls.append(when(t.condition, "\(name).\(f)_new()"))
+        }
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
     let uikit = internalImports && out.contains(": UIKit._SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"

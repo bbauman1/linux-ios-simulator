@@ -110,7 +110,7 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
 }
 
 open class AVTimedMetadataGroup: NSObject, @unchecked Sendable {
-  public let items: [AVMetadataItem], timeRange: CMTimeRange
+  open var items: [AVMetadataItem], timeRange: CMTimeRange
   public init(items: [AVMetadataItem], timeRange: CMTimeRange) { self.items = items; self.timeRange = timeRange }
 }
 /// Files' timed notes aren't read here, so nothing comes.

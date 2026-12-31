@@ -234,6 +234,26 @@ extension UITextView {
     }
 }
 
+extension UITabBarController.Sidebar {
+    public typealias Delegate = UITabBarControllerSidebarDelegate
+    public typealias Animating = UITabBarControllerSidebarAnimating
+    public enum ScrollTarget { case header, footer, tab(UITab) }
+    @MainActor public func scroll(to target: ScrollTarget, animated: Bool) {
+        switch target {
+        case .header: _scrollToHeader(animated: animated)
+        case .footer: _scrollToFooter(animated: animated)
+        case .tab(let t): _scroll(toTab: t, animated: animated)
+        }
+    }
+}
+extension UITabSidebarItem {
+    /// What a row of the sidebar is for.
+    public enum Content { case tab(UITab), action(UIAction) }
+    @MainActor public var content: Content { tab.map { .tab($0) } ?? .action(action!) }
+}
+extension UITabSidebarItem.Request {
+    @MainActor public var content: UITabSidebarItem.Content { tab.map { .tab($0) } ?? .action(action!) }
+}
 #if !SIM_OBJC_RUNTIME
 /// Saved as text, in the same form as `string(for:)`.
 extension NSCoder {

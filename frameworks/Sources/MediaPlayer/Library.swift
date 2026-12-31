@@ -1,6 +1,7 @@
 @_spi(Simulator) import AudioToolbox
 import Foundation
 import FoundationAdditions
+@_exported import AVFoundation
 @_exported import UIKit
 
 var isAllowed: Bool { SimulatorMusic.isAllowed }
@@ -161,10 +162,10 @@ open class MPMediaLibrary: NSObject, @unchecked Sendable {
   open func beginGeneratingLibraryChangeNotifications() {}
   open func endGeneratingLibraryChangeNotifications() {}
   open class func authorizationStatus() -> MPMediaLibraryAuthorizationStatus { switch SimulatorMusic.access { case .notAsked: .notDetermined; case .refused: .denied; case .allowed: .authorized } }
-  open class func requestAuthorization(_ handler: @escaping @Sendable (MPMediaLibraryAuthorizationStatus) -> Void) {
+  @preconcurrency open class func requestAuthorization(_ handler: @escaping @Sendable (MPMediaLibraryAuthorizationStatus) -> Void) {
     SimulatorMusic.ask({ simulatorAsk(forAccessTo: "music", purposes: ["NSAppleMusicUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Apple Music, Your Music and Video Activity, and Your Media Library", answer: $0) }) { _ in DispatchQueue.global().async { handler(authorizationStatus()) } }
   }
   open class func requestAuthorization() async -> MPMediaLibraryAuthorizationStatus { await withCheckedContinuation { done in requestAuthorization { done.resume(returning: $0) } } }
   open func addItem(withProductID productID: String) async throws -> [MPMediaEntity] { throw MPError(.cloudServiceCapabilityMissing) }
-  open func addItem(withProductID productID: String, completionHandler: (@Sendable ([MPMediaEntity], (any Error)?) -> Void)? = nil) { completionHandler?([], MPError(.cloudServiceCapabilityMissing)) }
+  @preconcurrency open func addItem(withProductID productID: String, completionHandler: (@Sendable ([MPMediaEntity], (any Error)?) -> Void)? = nil) { completionHandler?([], MPError(.cloudServiceCapabilityMissing)) }
 }

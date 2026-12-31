@@ -86,7 +86,7 @@ public final class ModelBacking: @unchecked Sendable {
   public func setValue<V>(_ name: String, of model: any PersistentModel, to value: V) {
     settle(model)
     let property = entity.byName[name]!
-    if property.target == nil { values[name] = .value(value) } else { replace(property, with: property.split(value), model) }
+    if property.target == nil { context?.willChange(model, .value(name, values[name])); values[name] = .value(value) } else { replace(property, with: property.split(value), model) }
     context?.noteChange(model)
   }
 
@@ -114,7 +114,7 @@ public final class ModelBacking: @unchecked Sendable {
   private func replace(_ property: PropertyInfo, with new: [any PersistentModel], _ model: any PersistentModel) {
     let old = models(property)
     var seen = Set<PersistentIdentifier>(); let new = new.filter { !property.isMany || seen.insert($0.persistentModelID).inserted }
-    values[property.name] = .links(new.map { .object($0) })
+    context?.willChange(model, .value(property.name, values[property.name])); values[property.name] = .links(new.map { .object($0) })
     if let inverse = property.inverse {
       for other in old where !new.contains(where: { $0 === other }) { other.persistentBackingData.unlink(inverse, model, other) }
       for other in new where !old.contains(where: { $0 === other }) { other.persistentBackingData.link(inverse, model, other) }
@@ -125,6 +125,7 @@ public final class ModelBacking: @unchecked Sendable {
   private func link(_ property: PropertyInfo, _ other: any PersistentModel, _ model: any PersistentModel) {
     settle(model); let current = models(property)
     guard !current.contains(where: { $0 === other }) else { return }
+    context?.willChange(model, .value(property.name, values[property.name]))
     if property.isMany { values[property.name] = .links(links(property) + [.object(other)]) } else {
       values[property.name] = .links([.object(other)])
       if let inverse = property.inverse { for old in current { old.persistentBackingData.unlink(inverse, model, old) } }
@@ -134,7 +135,7 @@ public final class ModelBacking: @unchecked Sendable {
   func unlink(_ property: PropertyInfo, _ other: any PersistentModel, _ model: any PersistentModel) {
     let current = links(property), rest = current.filter { $0.id != other.persistentModelID }
     guard rest.count != current.count else { return }
-    values[property.name] = .links(rest); changed(property, model)
+    context?.willChange(model, .value(property.name, values[property.name])); values[property.name] = .links(rest); changed(property, model)
   }
   private func changed(_ property: PropertyInfo, _ model: any PersistentModel) { context?.noteChange(model); model.notifyChange(of: property.name) }
 

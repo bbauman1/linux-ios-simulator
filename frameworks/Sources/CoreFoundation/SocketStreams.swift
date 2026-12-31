@@ -5,7 +5,6 @@ import Glibc
 // Streams over sockets. libFoundation leaves them to CFNetwork, which Linux doesn't have, so they are made here with its
 // functions for streams of one's own. Each direction has its own copy of the socket and its own CFSocket for the run loop.
 
-private typealias Made = UnsafeMutableRawPointer
 
 /// One connection, shared by its two streams.
 private final class Connection: @unchecked Sendable {
@@ -192,12 +191,12 @@ private func pair(_ connection: Connection, _ reading: UnsafeMutablePointer<Unma
   if let reading {
     let end = End(connection, reads: true)
     var calls = ReadCallBacks(create: create, finalize: finalize, open: open, openCompleted: openCompleted, read: read, canRead: can, close: shut, copyProperty: copyProperty, setProperty: setProperty, schedule: schedule, unschedule: unschedule)
-    reading.pointee = newReadStream(nil, &calls, Unmanaged.passUnretained(end).toOpaque()).map { Unmanaged.passRetained(CFReadStream($0, owned: true)) }
+    reading.pointee = newReadStream(nil, &calls, Unmanaged.passUnretained(end).toOpaque()).map { Unmanaged.passRetained(_ReadStream($0, owned: true)) }
   }
   if let writing {
     let end = End(connection, reads: false)
     var calls = WriteCallBacks(create: create, finalize: finalize, open: open, openCompleted: openCompleted, write: write, canWrite: can, close: shut, copyProperty: copyProperty, setProperty: setProperty, schedule: schedule, unschedule: unschedule)
-    writing.pointee = newWriteStream(nil, &calls, Unmanaged.passUnretained(end).toOpaque()).map { Unmanaged.passRetained(CFWriteStream($0, owned: true)) }
+    writing.pointee = newWriteStream(nil, &calls, Unmanaged.passUnretained(end).toOpaque()).map { Unmanaged.passRetained(_WriteStream($0, owned: true)) }
   }
 }
 public func CFStreamCreatePairWithSocket(_ allocator: CFAllocator!, _ socket: CFSocketNativeHandle, _ read: UnsafeMutablePointer<Unmanaged<CFReadStream>?>!, _ write: UnsafeMutablePointer<Unmanaged<CFWriteStream>?>!) { pair(Connection(native: socket), read, write) }

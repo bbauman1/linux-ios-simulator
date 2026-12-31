@@ -259,6 +259,8 @@ public struct SecAccessControlCreateFlags: OptionSet, Sendable {
     public init(rawValue: CFOptionFlags) { self.rawValue = rawValue }
     public static let userPresence = Self(rawValue: 1 << 0)
     public static let biometryAny = Self(rawValue: 1 << 1)
+    @available(*, deprecated, renamed: "biometryAny") public static var touchIDAny: Self { biometryAny }
+    @available(*, deprecated, renamed: "biometryCurrentSet") public static var touchIDCurrentSet: Self { biometryCurrentSet }
     public static let biometryCurrentSet = Self(rawValue: 1 << 3)
     public static let devicePasscode = Self(rawValue: 1 << 4)
     public static let or = Self(rawValue: 1 << 14)
@@ -267,10 +269,12 @@ public struct SecAccessControlCreateFlags: OptionSet, Sendable {
     public static let applicationPassword = Self(rawValue: 1 << 31)
 }
 
-public final class SecAccessControl: Sendable {
+public final class SecAccessControl: Hashable, @unchecked Sendable {
     let protection: String
     let flags: SecAccessControlCreateFlags
     init(protection: String, flags: SecAccessControlCreateFlags) { self.protection = protection; self.flags = flags }
+    public static func == (a: SecAccessControl, b: SecAccessControl) -> Bool { a.protection == b.protection && a.flags == b.flags }
+    public func hash(into hasher: inout Hasher) { hasher.combine(protection); hasher.combine(flags.rawValue) }
 }
 
 public func SecAccessControlCreateWithFlags(

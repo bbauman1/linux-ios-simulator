@@ -58,13 +58,18 @@ open class SCNMaterialProperty: NSObject {
   public convenience init(contents: Any) { self.init(); self.contents = contents }
   init(_ first: Any?) { given = first; super.init() }
   public override init() { given = nil; super.init() }
-  private var given: Any?, made: Texture??, tweens = Tweens()
+  private var given: Any?, made: Texture??, tweens = Tweens(), bright: CGFloat = 1
+  public let _moves = _SCNMoves(["contents": "color", "intensity": "intensity"])
   var plain = false   // a normal map or a number, not a color
   open var contents: Any? {
     get { given }
     set { let old = seen; given = newValue; if color != nil { tweens.change("color", from: old) } else { Changes.note() }; made = nil }
   }
-  open var intensity: CGFloat = 1 { didSet { Changes.note() } }
+  open var intensity: CGFloat {
+    get { bright }
+    set { let old = tweens.seen("intensity", SIMD4(repeating: Float(bright))); bright = newValue; tweens.change("intensity", from: old) }
+  }
+  var seenIntensity: Float { _moves.seen("intensity", tweens.seen("intensity", SIMD4(repeating: Float(bright)))).x }
   open var minificationFilter = SCNFilterMode.linear
   open var magnificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
   open var mipFilter = SCNFilterMode.nearest { didSet { Changes.note() } }
@@ -86,8 +91,8 @@ open class SCNMaterialProperty: NSObject {
     default: nil
     }
   }
-  var seen: SIMD4<Float> { let c = tweens.seen("color", color ?? texture?.average ?? SIMD4(0, 0, 0, 1)); return SIMD4(c.xyz * Float(intensity), c.w) }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
+  var seen: SIMD4<Float> { let c = _moves.seen("color", tweens.seen("color", color ?? texture?.average ?? SIMD4(0, 0, 0, 1))); return SIMD4(c.xyz * seenIntensity, c.w) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
   var texture: Texture? {
     if let made { return made }
     guard color == nil else { made = .some(nil); return nil }
@@ -137,11 +142,12 @@ open class SCNMaterial: NSObject, NSCopying {
   open var shininess: CGFloat = 1 { didSet { Changes.note() } }
   open var locksAmbientWithDiffuse = true, fresnelExponent: CGFloat = 0, isLitPerPixel = true
   private var alpha: CGFloat = 1, tweens = Tweens()
+  public let _moves = _SCNMoves(["transparency": "t"])
   open var transparency: CGFloat {
     get { alpha }
     set { let old = tweens.seen("t", SIMD4(repeating: Float(alpha))); alpha = newValue; tweens.change("t", from: old) }
   }
-  var seenTransparency: Float { tweens.seen("t", SIMD4(repeating: Float(alpha))).x }
+  var seenTransparency: Float { _moves.seen("t", tweens.seen("t", SIMD4(repeating: Float(alpha)))).x }
   open var transparencyMode = SCNTransparencyMode.aOne { didSet { Changes.note() } }
   open var isDoubleSided = false { didSet { Changes.note() } }
   open var fillMode = SCNFillMode.fill { didSet { Changes.note() } }
@@ -150,17 +156,24 @@ open class SCNMaterial: NSObject, NSCopying {
   open var writesToDepthBuffer = true { didSet { Changes.note() } }
   open var readsFromDepthBuffer = true { didSet { Changes.note() } }
   open var colorBufferWriteMask = SCNColorMask.all { didSet { Changes.note() } }
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { if shaderModifiers?.isEmpty == false { Missing.tell("shader modifiers aren't drawn yet. The material looks as if it had none.") }; Changes.note() } }
+  open var program: Any?
+  /// What the shader modifiers' own arguments are.
+  var arguments: [String: Any] = [:]
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { set(value, key) }
+  /*override*/ open func value(forKey key: String) -> Any? { get(key) }
+  /*override*/ open func setValue(_ value: Any?, forKeyPath path: String) { set(value, path: path) }
   public override init() { super.init(); normal.plain = true; metalness.plain = true; roughness.plain = true; ambientOcclusion.plain = true }
   public required init?(coder: NSCoder) { nil }
-  private var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) || all.contains { $0.moving } }
+  var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
+  var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any }
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNMaterial()
     for (a, b) in zip(all, c.all) {
       b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.magnificationFilter, a.mipFilter)
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
+    (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
     (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
     return c
   }
@@ -177,14 +190,15 @@ open class SCNLight: NSObject, NSCopying {
     public static let IES = Self(rawValue: "ies"), probe = Self(rawValue: "probe"), area = Self(rawValue: "area")
   }
   private var tweens = Tweens(), strength: CGFloat = 1000, tint: Any = UIColor.white
+  public let _moves = _SCNMoves(["color": "color", "intensity": "i"])
   open var name: String?
   open var type = LightType.omni { didSet { Changes.note() } }
   open var color: Any { get { tint } set { let old = seenColor; tint = newValue; tweens.change("color", from: old) } }
   open var intensity: CGFloat { get { strength } set { let old = tweens.seen("i", SIMD4(repeating: Float(strength))); strength = newValue; tweens.change("i", from: old) } }
-  var seenColor: SIMD4<Float> { tweens.seen("color", (tint as? UIColor).map { linear($0.cgColor) } ?? linear(tint as! CGColor)) }
+  var seenColor: SIMD4<Float> { _moves.seen("color", tweens.seen("color", (tint as? UIColor).map { linear($0.cgColor) } ?? linear(tint as! CGColor))) }
   /// Its light, where 1 is the usual 1000 lumens.
-  var light: SIMD3<Float> { seenColor.xyz * (tweens.seen("i", SIMD4(repeating: Float(strength))).x / 1000) }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
+  var light: SIMD3<Float> { seenColor.xyz * (_moves.seen("i", tweens.seen("i", SIMD4(repeating: Float(strength)))).x / 1000) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
   open var temperature: CGFloat = 6500
   open var castsShadow = false { didSet { Changes.note() } }
   open var shadowColor: Any = UIColor(white: 0, alpha: 0.5) { didSet { Changes.note() } }
@@ -210,6 +224,7 @@ open class SCNLight: NSObject, NSCopying {
 public enum SCNCameraProjectionDirection: Int, Sendable { case vertical, horizontal }
 open class SCNCamera: NSObject, NSCopying {
   private var tweens = Tweens(), view: CGFloat = 60, scale = 1.0, fixed: simd_float4x4?
+  public let _moves = _SCNMoves(["fieldOfView": "fov", "yFov": "fov", "xFov": "fov", "orthographicScale": "scale"])
   open var name: String?
   open var fieldOfView: CGFloat { get { view } set { let old = tweens.seen("fov", SIMD4(repeating: Float(view))); view = newValue; fixed = nil; tweens.change("fov", from: old) } }
   open var orthographicScale: Double { get { scale } set { let old = tweens.seen("scale", SIMD4(repeating: Float(scale))); scale = newValue; fixed = nil; tweens.change("scale", from: old) } }
@@ -222,13 +237,22 @@ open class SCNCamera: NSObject, NSCopying {
   open var focalLength: CGFloat { get { sensorHeight / 2 / tan(view * .pi / 360) } set { fieldOfView = 360 / .pi * atan(sensorHeight / 2 / newValue) } }
   open var sensorHeight: CGFloat = 24
   open var categoryBitMask = -1 { didSet { Changes.note() } }
-  open var wantsDepthOfField = false, focusDistance: CGFloat = 2.5, fStop: CGFloat = 5.6, apertureBladeCount = 6, motionBlurIntensity: CGFloat = 0, wantsHDR = false, exposureOffset: CGFloat = 0, averageGray: CGFloat = 0.18, whitePoint: CGFloat = 1
-  open var wantsExposureAdaptation = true, minimumExposure: CGFloat = -15, maximumExposure: CGFloat = 15, bloomIntensity: CGFloat = 0, bloomThreshold: CGFloat = 1, bloomBlurRadius: CGFloat = 4, vignettingPower: CGFloat = 0, vignettingIntensity: CGFloat = 0
-  open var colorFringeStrength: CGFloat = 0, colorFringeIntensity: CGFloat = 1, saturation: CGFloat = 1, contrast: CGFloat = 0, screenSpaceAmbientOcclusionIntensity: CGFloat = 0, screenSpaceAmbientOcclusionRadius: CGFloat = 5
+  open var wantsDepthOfField = false { didSet { if wantsDepthOfField { lacks("depth of field") } } }
+  open var focusDistance: CGFloat = 2.5, fStop: CGFloat = 5.6, apertureBladeCount = 6, wantsHDR = false, exposureOffset: CGFloat = 0, averageGray: CGFloat = 0.18, whitePoint: CGFloat = 1
+  open var wantsExposureAdaptation = true, minimumExposure: CGFloat = -15, maximumExposure: CGFloat = 15, bloomThreshold: CGFloat = 1, bloomBlurRadius: CGFloat = 4, vignettingPower: CGFloat = 0
+  open var colorFringeIntensity: CGFloat = 1, screenSpaceAmbientOcclusionRadius: CGFloat = 5
+  open var bloomIntensity: CGFloat = 0 { didSet { if bloomIntensity != 0 { lacks("bloom") } } }
+  open var vignettingIntensity: CGFloat = 0 { didSet { if vignettingIntensity != 0 { lacks("vignetting") } } }
+  open var saturation: CGFloat = 1 { didSet { if saturation != 1 { lacks("saturation") } } }
+  open var contrast: CGFloat = 0 { didSet { if contrast != 0 { lacks("contrast") } } }
+  open var colorFringeStrength: CGFloat = 0 { didSet { if colorFringeStrength != 0 { lacks("color fringes") } } }
+  open var screenSpaceAmbientOcclusionIntensity: CGFloat = 0 { didSet { if screenSpaceAmbientOcclusionIntensity != 0 { lacks("ambient occlusion on the screen") } } }
+  open var motionBlurIntensity: CGFloat = 0 { didSet { if motionBlurIntensity != 0 { lacks("motion blur") } } }
+  private func lacks(_ what: String) { Missing.tell("a camera's \(what) isn't drawn yet.") }
   public let colorGrading = SCNMaterialProperty()
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
   open var projectionTransform: SCNMatrix4 { get { SCNMatrix4(projection(1)) } set { fixed = simd_float4x4(newValue); Changes.note() } }
   open func projectionTransform(withViewportSize size: CGSize) -> SCNMatrix4 { SCNMatrix4(projection(size.height > 0 ? Float(size.width / size.height) : 1)) }
   /// To a cube from -1 to 1. `reach` is how near and far there is something to see.
@@ -237,10 +261,10 @@ open class SCNCamera: NSObject, NSCopying {
     var near = Float(zNear), far = Float(zFar)
     if automaticallyAdjustsZRange, let reach { far = max(reach.1 * 1.01, 0.001); near = usesOrthographicProjection ? reach.0 : max(reach.0 * 0.99, far / 5000) }
     if usesOrthographicProjection {
-      let s = tweens.seen("scale", SIMD4(repeating: Float(scale))).x, (x, y) = projectionDirection == .vertical ? (s * aspect, s) : (s, s / aspect)
+      let s = _moves.seen("scale", tweens.seen("scale", SIMD4(repeating: Float(scale)))).x, (x, y) = projectionDirection == .vertical ? (s * aspect, s) : (s, s / aspect)
       return simd_float4x4(columns: (SIMD4(1 / x, 0, 0, 0), SIMD4(0, 1 / y, 0, 0), SIMD4(0, 0, -2 / (far - near), 0), SIMD4(0, 0, -(far + near) / (far - near), 1)))
     }
-    let f = 1 / tan(tweens.seen("fov", SIMD4(repeating: Float(view))).x * .pi / 360), (x, y) = projectionDirection == .vertical ? (f / aspect, f) : (f, f * aspect)
+    let f = 1 / tan(_moves.seen("fov", tweens.seen("fov", SIMD4(repeating: Float(view)))).x * .pi / 360), (x, y) = projectionDirection == .vertical ? (f / aspect, f) : (f, f * aspect)
     return simd_float4x4(columns: (SIMD4(x, 0, 0, 0), SIMD4(0, y, 0, 0), SIMD4(0, 0, -(far + near) / (far - near), -1), SIMD4(0, 0, -2 * far * near / (far - near), 0)))
   }
   open func copy(with zone: NSZone? = nil) -> Any {

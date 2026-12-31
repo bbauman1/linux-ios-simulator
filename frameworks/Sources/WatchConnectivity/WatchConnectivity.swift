@@ -9,9 +9,10 @@ public struct WCError: CustomNSError, Hashable, Sendable {
     case payloadUnsupportedTypes, messageReplyFailed, messageReplyTimedOut, fileAccessDenied, deliveryFailed, insufficientSpace, sessionInactive, transferTimedOut, companionAppNotInstalled, watchOnlyApp
   }
   public let code: Code
-  public init(_ code: Code) { self.code = code }
+  public init(_ code: Code, userInfo: [String: Any] = [:]) { self.code = code }
   public static var errorDomain: String { WCErrorDomain }
   public var errorCode: Int { code.rawValue }
+  public static let genericError = Code.genericError, sessionNotSupported = Code.sessionNotSupported, sessionMissingDelegate = Code.sessionMissingDelegate, watchAppNotInstalled = Code.watchAppNotInstalled, invalidParameter = Code.invalidParameter, payloadTooLarge = Code.payloadTooLarge, payloadUnsupportedTypes = Code.payloadUnsupportedTypes, messageReplyFailed = Code.messageReplyFailed, messageReplyTimedOut = Code.messageReplyTimedOut, fileAccessDenied = Code.fileAccessDenied, deliveryFailed = Code.deliveryFailed, insufficientSpace = Code.insufficientSpace, sessionInactive = Code.sessionInactive, transferTimedOut = Code.transferTimedOut, companionAppNotInstalled = Code.companionAppNotInstalled, watchOnlyApp = Code.watchOnlyApp
   public static var deviceNotPaired: Code { .deviceNotPaired }
   public static var notReachable: Code { .notReachable }
   public static var sessionNotActivated: Code { .sessionNotActivated }

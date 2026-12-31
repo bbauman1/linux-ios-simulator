@@ -160,7 +160,9 @@ extension CLLocationManagerDelegate {
   private func report() {
     switch Device.status {
     case .notDetermined: break  // iOS waits for the answer too
-    case .authorizedAlways, .authorizedWhenInUse: location = Device.location; if let location { tell { $0.locationManager($1, didUpdateLocations: [location]) } } else { tell { $0.locationManager($1, didFailWithError: CLError(.locationUnknown)) } }
+    case .authorizedAlways, .authorizedWhenInUse: location = Device.location; if let location { tell { $0.locationManager($1, didUpdateLocations: [location]) } } else {
+        simulatorHint("SIM_LOCATION", "The device's place is unknown. Start the app with SIM_LOCATION=<latitude>,<longitude>, or move it with tapsim set_location."); tell { $0.locationManager($1, didFailWithError: CLError(.locationUnknown)) }
+      }
     default: tell { $0.locationManager($1, didFailWithError: CLError(.denied)) }
     }
   }
