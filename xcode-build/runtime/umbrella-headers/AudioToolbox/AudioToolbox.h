@@ -35,7 +35,8 @@ typedef uint32_t AUAudioFrameCount _SIM_FOR_C(AUAudioFrameCount);
 typedef uint32_t AUAudioChannelCount _SIM_FOR_C(AUAudioChannelCount);
 typedef float AUValue _SIM_FOR_C(AUValue);
 typedef uint64_t AUParameterAddress _SIM_FOR_C(AUParameterAddress);
-#define AUEventSampleTimeImmediate ((AUEventSampleTime)0xffffffff00000000LL)
+// The word in front keeps Swift from taking this one too.
+#define AUEventSampleTimeImmediate (__extension__ ((AUEventSampleTime)0xffffffff00000000LL))
 
 enum { noErr _SIM_FOR_C(noErr) = 0 };
 enum { kAudioUnitErr_InvalidProperty _SIM_FOR_C(InvalidProperty) = -10879, kAudioUnitErr_InvalidParameter _SIM_FOR_C(InvalidParameter) = -10878,
