@@ -28,6 +28,7 @@ static void Relaunch(int step, int failures) {
   for (NSUInteger i = 0; i < args.count; i++) argv[i] = strdup([args[i] UTF8String]);
   setenv("SIM_FLOW_STEP", [NSString stringWithFormat:@"%d", step].UTF8String, 1);
   setenv("SIM_FLOW_FAILURES", [NSString stringWithFormat:@"%d", failures].UTF8String, 1);
+  SIMHostLeave();
   [NSUserDefaults.standardUserDefaults synchronize];
   fflush(NULL);
   execv("/proc/self/exe", argv);

@@ -40,6 +40,13 @@ quiet "$SWIFTC" "${F[@]}" -O -I "$O" -Xcc "$S" -Xcc '-DSWIFT_CLASS_NAMED(name)='
 LD_LIBRARY_PATH=$O:$LD_LIBRARY_PATH "$O/heirs"
 # A library that showed this name would take the place of another library's class.
 if nm -D "$O/libFamily.so" | grep -E "_OBJC_(REF_)?CLASS_Quiet"; then echo "FAIL a class without a name for Objective-C shows its short name"; exit 1; fi
+echo "== names that iOS versions take away"
+mkdir "$O/versions"; V=(-Xfrontend -simulate-ios -Xfrontend -simulate-ios-version -Xfrontend)
+quiet "$SWIFTC" "${F[@]}" "${V[@]}" 13.0 -parse-as-library -emit-library -emit-module -module-name Older versions/Older.swift -emit-module-path "$O/versions/Older.swiftmodule" -o "$O/versions/libOlder.so"
+quiet "$SWIFTC" "${F[@]}" "${V[@]}" 17.0 -parse-as-library -emit-library -emit-module -module-name Newer versions/Newer.swift -emit-module-path "$O/versions/Newer.swiftmodule" -o "$O/versions/libNewer.so"
+M=("$SWIFTC" "${F[@]}" -swift-version 6 -Xfrontend -import-module -Xfrontend ObjectiveC -I "$O/versions" -L "$O/versions" -lOlder -lNewer versions/main.swift -o "$O/versions/main")
+quiet "${M[@]}" "${V[@]}" 17.0; LD_LIBRARY_PATH=$O/versions:$LD_LIBRARY_PATH "$O/versions/main"
+if "${M[@]}" "${V[@]}" 16.4 > "$O/log" 2>&1 || ! grep -q "'Bindable' is ambiguous" "$O/log"; then echo "FAIL the name must still be there on iOS 16"; exit 1; fi
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
   -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$ov/lib" -lswiftFoundation -L"$G/lib" -Wl,-rpath,"$ov/lib:$G/lib:$(dirname "$SWIFTC")/../usr/lib/swift/linux" -Wl,--allow-shlib-undefined -ldispatch -lgnustep-base -lobjc
