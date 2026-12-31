@@ -46,7 +46,7 @@ private protocol EditableRows {
     func onMove(perform action: ((IndexSet, Int) -> Void)?) -> Self
     func onDelete(perform action: ((IndexSet) -> Void)?) -> Self
 }
-extension ForEach: EditableRows {}
+extension ForEach: EditableRows where Content: View {}
 extension View {
     /// Keeps a row where it is.
     nonisolated public func moveDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isMoveDisabled = true } } }
