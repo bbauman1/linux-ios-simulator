@@ -9,7 +9,7 @@ prepared="$work/prepared-3"
 if [ ! -e "$prepared/done" ]; then
   exec 3>&1 1>&2
   mkdir -p "$work"
-  if [ ! -d "$work/src/.git" ]; then
+  if ! git --git-dir="$work/src/.git" rev-parse -q --verify HEAD > /dev/null 2>&1; then  # also after a download that was cut off
     git init -q "$work/src"
     git -C "$work/src" fetch -q --depth 1 https://github.com/apple/swift-crypto "$commit"
     git -C "$work/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
