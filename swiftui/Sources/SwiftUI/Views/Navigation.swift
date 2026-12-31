@@ -740,7 +740,7 @@ struct NavigationBar: View {
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content })
+                    if !items(.leading).isEmpty { BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content }) }
                     if isEditor { titleView(isTitle: true).environment(\.labelStyle, AnyLabelStyle()) }
                 }
                 .modifier(BarButtonLook())
@@ -754,6 +754,8 @@ struct NavigationBar: View {
                 ZStack { titleView }
             }
             } }
+            // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)

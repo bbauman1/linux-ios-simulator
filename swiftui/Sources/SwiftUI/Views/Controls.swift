@@ -71,18 +71,30 @@ public struct Toggle<Label: View>: View {
     }
 }
 extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
-/// In a bar a switch is a button, filled with the tint while it is on.
+/// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
 private struct BarToggle: View {
     let configuration: ToggleStyleConfiguration
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.barButtonSize) private var size
+    @Environment(\.tintColor) private var tint
+    @Environment(\.prominentTint) private var prominent
     var body: some View {
         let isOn = configuration.isOn
         Button { configuration.isOn.toggle() } label: {
-            if isOn {
-                configuration.label.foregroundStyle(.background).padding(.horizontal, 6).frame(minWidth: 30, minHeight: 30)
-                    .background(.tint, in: RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6)
-            } else { configuration.label }
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+                let isText = children.first?.traits.textLeading != nil, room = room(isText)
+                ForEach(children) { $0 }
+                    .background {
+                        if isOn { RoundedRectangle(cornerRadius: usesGlass ? 100 : isText ? 6 : 5).fill(Color(prominent ?? tint)).padding(.horizontal, -room.side).frame(height: room.height) }
+                    }
+            }
         }
         .accessible { $0.value = isOn ? "1" : "0"; $0.role = "switch" }
+    }
+    private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
+        let isBelow = size > 44
+        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
     }
 }
 struct SwitchToggle: View {

@@ -690,19 +690,26 @@ private final class RowRoomItem: UnaryItem {
         return base.render(in: CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: rect.width, height: size.height), room, context)
     }
 }
+/// The number that a row is drawn under.
+@MainActor private final class RowPlace { var id = 0 }
 private struct ListRow: View {
     let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
-    @State private var asksToDelete = false
+    @Environment(\.editing) private var editing
     @State private var swipe = RowSwipe()
+    @State private var place = RowPlace()
     @Environment(\.layoutDirection) private var direction
     private var aside: RowSwiping { RowSwiping(swipe: $swipe, traits: row.traits, direction: direction) }
     private var choose: (@MainActor () -> Void)? {
         guard let selection, let tag = row.traits.tag, !row.traits.list.isNotSelectable else { return nil }
         if !isEditing, let open = menu?.open { return { if !open(tag), !selection.isMultiple { selection.toggle(tag) } } }
-        guard !selection.isMultiple || isEditing else { return nil }
+        if selection.isMultiple, !isEditing {
+            guard column?.isStacked == true else { return nil }
+            return { if !selection.chosen.isEmpty { selection.clear() }; selection.toggle(tag) }
+        }
         return { selection.toggle(tag) }
     }
     @Environment(\.selectionMenu) private var menu
+    @Environment(\.splitColumn) private var column
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
     @Environment(\.usesGlass) private var usesGlass
     @ViewBuilder private func content(picks: Bool, deletes: Bool, isChosen: Bool) -> some View {
@@ -710,7 +717,7 @@ private struct ListRow: View {
             if picks {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).accessibilityHidden(true)
             } else if deletes {
-                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen).frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
@@ -718,7 +725,6 @@ private struct ListRow: View {
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
             }
-            if deletes, asksToDelete { Text("Delete").foregroundStyle(Color.red).onTapGesture { asksToDelete = false; withAnimation { row.traits.delete?() } } }
         }
     }
     @Environment(\.isFirstOfThree) private var isFirstOfThree
@@ -744,7 +750,8 @@ private struct ListRow: View {
             .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)
-            .modifyItems { [aside] in
+            .modifyItems { [aside, place] in
+                place.id = $1
                 let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass && !reachesEdges ? (isPlain && (!isRegular || look.isMiddle) ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
                 (item.cardRadius, item.reachesEdges) = (cardRadius, reachesEdges)
                 item.tint(traits.list, endsSection: endsSection, $2)
