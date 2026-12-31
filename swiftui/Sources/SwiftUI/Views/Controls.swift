@@ -69,19 +69,21 @@ extension View { nonisolated public func labelsHidden() -> some View { environme
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
+    /// It stands for several values that differ.
+    var isMixed = false
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
     @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
-        let isOn = isOn, binding = $isOn
+        let isOn = isOn && !isMixed, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
-            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
+            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding, isMixed: isMixed)
             if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
-extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label }; isMixed = configuration.isMixed } }
 /// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
 private struct BarToggle: View {
     let configuration: ToggleStyleConfiguration
@@ -720,6 +722,10 @@ extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[Pic
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Binding var selection: SelectionValue
     let label: Label, content: Content
+    /// Shown instead of the choice where the choices are in a menu or on a screen of their own.
+    var currentLabel: AnyView?
+    /// It stands for several values that differ, so nothing is chosen.
+    var isMixed = false
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
@@ -735,7 +741,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
+    private func matches(_ child: ChildView) -> Bool { !isMixed && child.traits.isTagged(selection) }
+    @ViewBuilder private func current(_ children: [ChildView]) -> some View { if let currentLabel { currentLabel } else { ForEach(children.filter(matches)) { $0 } } }
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
@@ -746,7 +753,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = !isMixed && child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -765,7 +772,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.isTagged(selection) }
+                let current = children.firstIndex(where: matches)
                 SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
@@ -798,13 +805,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .frame(maxWidth: .infinity).wheelBand().wheelPicker()
             case .navigationLink:
                 NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
-                    LabeledRow(title: label, control: ForEach(children.filter(matches)) { $0 }.foregroundStyle(Color.secondary))
+                    LabeledRow(title: label, control: current(children).foregroundStyle(Color.secondary))
                 }
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
-                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
+                            current(children).modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.

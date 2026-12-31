@@ -3,13 +3,13 @@ import Foundation
 /// One tab of a `TabView`.
 public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     let value: Value?, content: Content, label: Label
-    var role: TabRole?, badge: Text?, isHidden = false, places = TabPlaces()
+    var role: TabRole?, badge: Text?, isHidden = false, places = TabPlaces(), customID: String?
     @Environment(\.isWideWindow) private var isWide
     nonisolated init(_ value: Value?, _ content: Content, _ label: Label, _ role: TabRole?) { (self.value, self.content, self.label, self.role) = (value, content, label, role) }
     nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
     nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
-        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } }; places.apply(to: &items) }
+        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].customID = customID }; if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } }; places.apply(to: &items) }
         if isHidden || places.isInBar == false && !isWide { EmptyView() } else if let value { item.tag(value) } else { item }
     }
 }
@@ -141,7 +141,7 @@ struct TabPlaces {
 }
 extension Tab {
     nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { var tab = self; tab.places.placement = placement; return tab }
-    nonisolated public func customizationID(_ id: String) -> Self { self }
+    nonisolated public func customizationID(_ id: String) -> Self { var tab = self; tab.customID = id; return tab }
     /// A narrow window has only the bar, at the bottom.
     nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> Self { var tab = self; tab.places.show(visibility, in: placements); return tab }
 }
@@ -273,14 +273,36 @@ public struct TabSection<Header: View, Content: View>: View {
     nonisolated public func customizationID(_ id: String) -> Self { self }
     nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { var section = self; section.places.placement = placement; return section }
 }
-/// Where the tabs would be after someone rearranged them, which is not possible here.
-public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
-extension AppStorage where Value == TabViewCustomization {
-    /// Nobody can rearrange the tabs of a phone, so there is nothing to keep.
-    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) { self.init(key: key, store: store, read: { _, _ in wrappedValue }, write: { _, _, _ in }) }
+/// Which tabs an app hides in the sidebar. Nobody can rearrange them here, so what people would change stays as it is.
+public struct TabViewCustomization: Equatable, Codable, Sendable {
+    var tabs: [String: TabCustomization] = [:]
+    public init() {}
+    public mutating func resetSectionOrder() {}
+    public mutating func resetVisibility() { tabs = [:] }
+    public struct TabCustomization: Equatable, Codable, Sendable {
+        var isShown: Bool?
+        public var sidebarVisibility: Visibility { get { isShown.map { $0 ? .visible : .hidden } ?? .automatic } set { isShown = newValue == .automatic ? nil : newValue == .visible } }
+        public var tabBarVisibility: Visibility { .automatic }
+    }
+    public struct SectionCustomization: Equatable, Codable, Sendable {
+        public var tabOrder: [String]? { nil }
+        public mutating func resetTabOrder() {}
+    }
+    public subscript(tab id: String) -> TabCustomization { get { tabs[id] ?? TabCustomization() } set { tabs[id] = newValue.isShown == nil ? nil : newValue } }
+    public subscript(section id: String) -> SectionCustomization { get { SectionCustomization() } set {} }
+    func apply(to items: inout [TabItemKey.Item]) {
+        for i in items.indices { if let id = items[i].customID, let isShown = tabs[id]?.isShown { items[i].isInSidebar = isShown } }
+    }
 }
+extension AppStorage where Value == TabViewCustomization {
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) {
+        self.init(key: key, store: store, read: { store, key in store.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } ?? wrappedValue }, write: { $0.set(try? JSONEncoder().encode($2), forKey: $1) })
+    }
+}
+private struct TabCustomizationKey: EnvironmentKey { static var defaultValue: TabViewCustomization? { nil } }
+extension EnvironmentValues { var tabCustomization: TabViewCustomization? { get { self[TabCustomizationKey.self] } set { self[TabCustomizationKey.self] = newValue } } }
 extension View {
-    nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
+    nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { environment(\.tabCustomization, customization?.wrappedValue) }
     nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.header = content } }
     nonisolated public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.footer = content } }
     nonisolated public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.bottomBar = content } }

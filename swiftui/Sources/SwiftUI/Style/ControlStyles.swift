@@ -123,7 +123,8 @@ public struct ToggleStyleConfiguration {
     public typealias Label = StyleContent
     public let label: Label
     @Binding public var isOn: Bool
-    public var isMixed: Bool { false }
+    /// It stands for several values that differ.
+    public var isMixed = false
 }
 @MainActor @preconcurrency public protocol ToggleStyle {
     associatedtype Body: View

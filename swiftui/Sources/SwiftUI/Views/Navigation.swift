@@ -1499,6 +1499,8 @@ struct TabItemKey: PreferenceKey {
     struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
         /// Asked for by the app. iOS 27.2 shows the tab in the bar of a wide window all the same.
         var isHiddenInBar = false, isMore = false
+        /// Set by modifiers on the tab, see TabContent.swift. The changes are for its button in a bar, or in the sidebar.
+        var isDisabled = false, customID: String?, changes: [@MainActor (AnyView, _ isInSidebar: Bool) -> AnyView] = []
     }
     static var defaultValue: [Item] { [] }
     static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
@@ -1568,6 +1570,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isWideWindow) private var isWideWindow
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.tabPlacement) private var placement
+    @Environment(\.tabCustomization) private var customization
     /// The sidebar is beside the page in a window that is wider than high, and at first open there. Otherwise it lies over the page.
     @State private var opensSidebar: Bool?
     @State private var isSideways: Bool?
@@ -1602,7 +1605,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     /// What the pages know about the bar around them.
     private var tabPages: some View {
         let row: CGFloat = isWide && !isBarHidden ? TopTabsLook.of(usesGlass).rowHeight : 0
-        return content.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
+        return content.transformPreference(TabItemKey.self) { [customization] in customization?.apply(to: &$0) }.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
             .environment(\.tabBarEdge, isWide ? nil : edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)
     }
     /// The tabs of a narrow bar, which one is current there, and what a tap does.
@@ -1642,7 +1645,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityValue(item.badge ?? Text(verbatim: ""))
-                        .testDetails(.init(selected: offset == current))
+                        .testDetails(.init(selected: offset == current)).tabChanges(item)
                     }
                 }
                 .padding(.bottom, isLow ? 2 : 0).frame(maxWidth: .infinity).frame(height: isLow ? 32 : 49)

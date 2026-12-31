@@ -99,7 +99,7 @@ struct TopTabs<Pages: View>: View {
                             .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge).offset(y: -2) } }
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: ""))
+                    .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: "")).tabChanges(item)
             }
     }
     private var sidebar: some View {
@@ -163,7 +163,7 @@ struct TopTabs<Pages: View>: View {
             .padding(.trailing, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
             .background { if offset == current, usesGlass { Capsule().fill(Color.primary.opacity(0.087)) } else if offset == current { ChosenRowBox(fill: .adaptive(0xFFFFFF, 0xFFFFFF, 1, 0.1)) } }
         }
-        .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: ""))
+        .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: "")).tabChanges(labels[offset], isInSidebar: true)
     }
 }
 /// Buttons that an app adds to a section of the sidebar.
