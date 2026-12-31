@@ -754,6 +754,13 @@ final class Rewriter: SyntaxVisitor {
         }
         return nil
     }
+    /// Whether the function around it has nothing but objects of any class as parameters.
+    private func comparesObjects(_ n: some SyntaxProtocol) -> Bool {
+        var p = n.parent
+        while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
+        guard let all = p?.as(FunctionDeclSyntax.self)?.signature.parameterClause.parameters, !all.isEmpty else { return false }
+        return all.allSatisfy { ["AnyObject", "AnyObject?"].contains($0.type.trimmedDescription) }
+    }
     /// Variables that hold a class of UIKit's or one derived from it, and lists of such.
     var viewTypes: [String: String] = [:]
     private func viewType(_ text: String, list: Bool = false) -> String? {
@@ -822,6 +829,8 @@ final class Rewriter: SyntaxVisitor {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) || parameter(object, of: n) == "AnyObject" { edits.append((range(base), "(\(object) as\(text.hasSuffix("?") ? "?" : "!") NSObject)\(text.hasSuffix("?") ? "?" : "")")) }
         }
+        // `case (let a?, let b?): a.isEqual(b)`, where the function's parameters are AnyObject
+        if name == "isEqual", base.is(DeclReferenceExprSyntax.self), objects.contains(text) || comparesObjects(n) { edits.append((range(base), "(\(text) as! NSObject)")) }
         if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }

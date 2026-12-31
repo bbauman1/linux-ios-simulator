@@ -125,6 +125,11 @@ public struct FocusedValues {
         set { values[ObjectIdentifier(key)] = newValue }
     }
 }
+struct ObjectName<T>: Hashable { init(_: T.Type) {} }
+private struct FocusedObjectKey<T>: FocusedValueKey { typealias Value = T }
+extension FocusedValues {
+    subscript<T>(object _: ObjectName<T>) -> T? { get { self[FocusedObjectKey<T>.self] } set { self[FocusedObjectKey<T>.self] = newValue } }
+}
 private struct FocusedValuesKey: EnvironmentKey { static var defaultValue: FocusedValues { .init() } }
 extension EnvironmentValues { var focusedValues: FocusedValues { get { self[FocusedValuesKey.self] } set { self[FocusedValuesKey.self] = newValue } } }
 /// Has a value only in menus and commands whose shortcut is pressed. In views on the screen it is nil.
@@ -132,6 +137,8 @@ extension EnvironmentValues { var focusedValues: FocusedValues { get { self[Focu
     private let keyPath: KeyPath<FocusedValues, Value?>
     @Environment(\.focusedValues) private var values
     nonisolated public init(_ keyPath: KeyPath<FocusedValues, Value?>) { self.keyPath = keyPath }
+    /// An object that a view gave with `focusedValue(_:)`, found by its class.
+    nonisolated public init(_ type: Value.Type) where Value: AnyObject, Value: Observable { keyPath = \.[object: ObjectName(type)] }
     public var wrappedValue: Value? { values[keyPath: keyPath] }
 }
 @propertyWrapper public struct FocusedBinding<Value>: DynamicProperty {
@@ -149,4 +156,6 @@ extension View {
     nonisolated public func focusedValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value?) -> some View { provides(isForScene: false) { if let value { $0[keyPath: keyPath] = value } } }
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value) -> some View { provides(isForScene: true) { $0[keyPath: keyPath] = value } }
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value?) -> some View { provides(isForScene: true) { if let value { $0[keyPath: keyPath] = value } } }
+    nonisolated public func focusedValue<T: AnyObject & Observable>(_ object: T?) -> some View { focusedValue(\.[object: ObjectName(T.self)], object) }
+    nonisolated public func focusedSceneValue<T: AnyObject & Observable>(_ object: T?) -> some View { focusedSceneValue(\.[object: ObjectName(T.self)], object) }
 }

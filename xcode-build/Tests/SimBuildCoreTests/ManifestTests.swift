@@ -174,6 +174,11 @@ import Testing
         #expect(Files.walk(folder) == ["Shop/Package.swift"])
     }
 
+    @Test func compiledLibrariesWithSource() {
+        let found = PackageLoader.libraryRelease("https://github.com/airbnb/lottie-ios/releases/download/4.4.0/Lottie-Xcode-15.2.xcframework.zip")
+        #expect(found?.repository == "airbnb/lottie-ios" && found?.tag == "4.4.0")
+        #expect(PackageLoader.libraryRelease("https://github.com/other/library/releases/download/1.0/Library.xcframework.zip") == nil)
+    }
     @Test func packagesOfTestsAreLeftOut() {
         let graph = BuildGraph(diagnostics: Diagnostics()), app = BuildTarget(id: "P/App", name: "App", kind: .application, container: "", settings: SettingsScope(context: SettingsContext(), layers: [])), tests = BuildTarget(id: "P/Tests", name: "Tests", kind: .unitTestBundle, container: "", settings: SettingsScope(context: SettingsContext(), layers: []))
         graph.add(app); graph.add(tests)

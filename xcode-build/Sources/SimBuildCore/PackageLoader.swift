@@ -385,6 +385,9 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", let own = librarySource(json) {
+            return addTarget(["name": name, "type": "regular", "path": own.sources], identity: identity, packageName: packageName, directory: own.folder, package: package, traits: traits)
+        }
         var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
@@ -519,6 +522,26 @@ final class PackageLoader {
         // SwiftPM puts what it downloads beside the folder with the packages.
         let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
         return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
+    }
+
+    /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.
+    static let libraryRepositories = ["airbnb/lottie-ios": "Sources"]
+    /// The repository and the tag of a library that is attached to a release on GitHub, if the source is known to be there.
+    static func libraryRelease(_ address: String) -> (repository: String, tag: String, sources: String)? {
+        guard let m = address.wholeMatch(of: #/https://github\.com/([\w.-]+/[\w.-]+)/releases/download/([\w.-]+)/[^/]+/#), let sources = libraryRepositories[String(m.1)] else { return nil }
+        return (String(m.1), String(m.2), sources)
+    }
+    private func librarySource(_ json: [String: Any]) -> (folder: String, sources: String)? {
+        guard let release = (json["url"] as? String).flatMap(Self.libraryRelease) else { return nil }
+        let folder = options.locations.packages.appending(path: "library-sources/\(release.repository.replacingOccurrences(of: "/", with: "-"))-\(release.tag)")
+        if !Files.exists(folder) {
+            // Under another name until it is complete
+            let partial = folder + ".partial"
+            try? FileManager.default.removeItem(atPath: partial)
+            guard let result = try? runProcess(["git", "clone", "-q", "--depth", "1", "--branch", release.tag, "https://github.com/\(release.repository)", partial]), result.status == 0,
+                  (try? FileManager.default.moveItem(atPath: partial, toPath: folder)) != nil else { return nil }
+        }
+        return (folder, release.sources)
     }
 
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.

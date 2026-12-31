@@ -33,7 +33,7 @@ public struct ModelConfiguration: Identifiable, Hashable, Sendable {
 
 public protocol VersionedSchema: SendableMetatype { static var models: [any PersistentModel.Type] { get }; static var versionIdentifier: Schema.Version { get } }
 public protocol SchemaMigrationPlan: SendableMetatype { static var schemas: [any VersionedSchema.Type] { get }; static var stages: [MigrationStage] { get } }
-public enum MigrationStage {
+public enum MigrationStage: @unchecked Sendable {
   case lightweight(fromVersion: any VersionedSchema.Type, toVersion: any VersionedSchema.Type)
   case custom(fromVersion: any VersionedSchema.Type, toVersion: any VersionedSchema.Type, willMigrate: ((ModelContext) throws -> Void)?, didMigrate: ((ModelContext) throws -> Void)?)
   var versions: (from: any VersionedSchema.Type, to: any VersionedSchema.Type) { switch self { case .lightweight(let a, let b), .custom(let a, let b, _, _): (a, b) } }

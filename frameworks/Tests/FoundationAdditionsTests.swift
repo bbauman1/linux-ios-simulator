@@ -216,6 +216,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let store = QueueStore()
     await withTaskGroup(of: Void.self) { group in for _ in 0..<100 { group.addTask { await store.add() } } }
     same(await store.count, 100, "an actor on a serial queue"); same(store.countOnQueue(), 100, "an actor from its queue")
+    let set: NSSet? = ["a", "b", "a"], growing: NSMutableSet = [1, 2]; growing.add(3)
+    same([set!.count, growing.count], [2, 3], "sets from a list")
   }
   static func process() async {
     same(ProcessInfo.processInfo.thermalState, .nominal, "thermal state"); check(!ProcessInfo.processInfo.isLowPowerModeEnabled, "low power")

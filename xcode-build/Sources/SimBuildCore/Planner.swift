@@ -330,10 +330,15 @@ public final class Planner {
             swift.append(output)
         }
 
+        // Swift takes a file name only once, and the app may have a file for its own part of the class.
+        func generatedName(_ path: String) -> String {
+            let name = path.lastPathComponent.deletingPathExtension
+            return name + (swift.contains { $0.lastPathComponent == name + ".swift" } ? "+Generated" : "") + ".swift"
+        }
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
-            let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
+            let output = layout.derived.appending(path: "CoreMLGenerated/" + generatedName(path))
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
             swift.append(output)
@@ -341,7 +346,7 @@ public final class Planner {
         // An extension that shares the file with a framework can leave the classes to it, which Xcode calls "No Generated Classes".
         for source in sources where source.path.pathExtension == "intentdefinition" && !source.flags.contains("no_codegen") && !swift.isEmpty && !key.host {
             guard !["None", "Objective-C"].contains(settings.string("INTENTS_CODEGEN_LANGUAGE")) else { continue }
-            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + source.path.lastPathComponent.deletingPathExtension + ".swift")
+            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + generatedName(source.path))
             add("Generate classes for \(source.path.lastPathComponent)", tool("intent-classes", ["--output", output, source.path]), inputs: [source.path], outputs: [output])
             swift.append(output)
         }
