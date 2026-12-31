@@ -18,7 +18,7 @@ open class ACAccountStore: NSObject {
   open func accountType(withAccountTypeIdentifier identifier: String!) -> ACAccountType! { ACAccountType(identifier) }
   open func accounts(with type: ACAccountType!) -> [Any]! { [] }
   open func account(withIdentifier identifier: String!) -> ACAccount! { nil }
-  open func requestAccessToAccounts(with type: ACAccountType!, options: [AnyHashable: Any]! = nil, completion: (@Sendable (Bool, (any Error)?) -> Void)!) {
+  @preconcurrency open func requestAccessToAccounts(with type: ACAccountType!, options: [AnyHashable: Any]! = nil, completion: (@Sendable (Bool, (any Error)?) -> Void)!) {
     DispatchQueue.global().async { completion(false, NSError(domain: ACErrorDomain, code: 6)) }
   }
 }

@@ -119,7 +119,13 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (void)makeKeyWindow { if (self.canBecomeKeyWindow) [UIApplication.sharedApplication simMakeKey:self]; }
-- (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
+- (void)makeKeyAndVisible {
+  // Pages that load while the window appears find it as the key window already. It is told after it appeared.
+  if (self.canBecomeKeyWindow) UIApplication.sharedApplication.simNextKeyWindow = self;
+  self.hidden = NO;
+  UIApplication.sharedApplication.simNextKeyWindow = nil;
+  [self makeKeyWindow];
+}
 - (void)endEditingForPresentation {
   UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
   if ([f isKindOfClass:[UIView class]] && ((UIView *)f).window == self) [f resignFirstResponder];
@@ -403,7 +409,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (BOOL)simHasTasks { @synchronized(self) { return _tasks.count > 0; } }
 - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)i { @synchronized(self) { if (i && i != NSNotFound) [_tasks removeIndex:i]; } }
 - (NSTimeInterval)backgroundTimeRemaining { return _applicationState == UIApplicationStateBackground ? MAX(0, 30 - (SIMNow() - _leftAt)) : DBL_MAX; }
-- (UIWindow *)keyWindow { return _key; }
+- (UIWindow *)keyWindow { return _simNextKeyWindow ?: _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
@@ -419,6 +425,10 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
+  UIResponder *f = self.simFirstResponder;
+  self.simTouched = nil;
+  if (!w || w == self.simSetAside) self.simSetAside = nil;
+  else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
   _key = w;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
@@ -436,7 +446,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSMutableOrderedSet<UIWindow *> *ws = [NSMutableOrderedSet new];
   if (_ignoring > 0 && !_ignored) _ignored = [NSHashTable weakObjectsHashTable];
   for (UITouch *t in e.allTouches)
-    if (t.phase == UITouchPhaseBegan) { if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
+    if (t.phase == UITouchPhaseBegan) { self.simTouched = t.window; if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
   for (UITouch *t in e.allTouches) if (![_ignored containsObject:t]) if (t.window) [ws addObject:t.window];
   for (UIWindow *w in ws) [w sendEvent:e];
 }
@@ -513,7 +523,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateBackground;
       if ([s.delegate respondsToSelector:@selector(sceneDidEnterBackground:)]) [s.delegate sceneDidEnterBackground:s];
       Tell(UISceneDidEnterBackgroundNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
+    }
+    // An app without scenes of its own has one that UIKit made, and its delegate still hears everything.
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:self];
     return;
   }
@@ -521,7 +533,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [s.delegate sceneWillEnterForeground:s];
     Tell(UISceneWillEnterForegroundNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification object:self];
   self.applicationState = UIApplicationStateInactive;
   [self simSetActive:YES];

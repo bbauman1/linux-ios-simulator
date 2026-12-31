@@ -27,6 +27,7 @@ SPACE(nil)
 - (id<UICoordinateSpace>)fixedCoordinateSpace { return self; }
 @end
 @implementation UIWindow (UIWindowConversion)
+- (id<UICoordinateSpace>)coordinateSpace { return self; }
 - (CGPoint)convertPoint:(CGPoint)p toWindow:(UIWindow *)w { return ConvertPoint(p, self, w); }
 - (CGPoint)convertPoint:(CGPoint)p fromWindow:(UIWindow *)w { return ConvertPoint(p, w, self); }
 - (CGRect)convertRect:(CGRect)r toWindow:(UIWindow *)w { return Convert(r, self, w); }

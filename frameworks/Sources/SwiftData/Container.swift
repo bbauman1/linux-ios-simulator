@@ -58,6 +58,9 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
       if let migrationPlan { try Self.migrate(store, migrationPlan, to: schema) }
       try store.transaction { for entity in schema.models where stores[entity.name]?.store === store { try store.prepare(entity) } }
       try store.setMetadata("version", schema.version.description)
+      // Core Data reads these to say which models a store fits.
+      let hashes = Dictionary(uniqueKeysWithValues: schema.models.filter { stores[$0.name]?.store === store }.map { ($0.name, $0.versionHash) })
+      try store.setMetadata("hashes", String(decoding: JSONEncoder().encode(hashes), as: UTF8.self))
     }
   }
   public convenience init(for schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)? = nil, configurations: ModelConfiguration...) throws { try self.init(for: schema, migrationPlan: migrationPlan, configurations: configurations as [ModelConfiguration]) }
