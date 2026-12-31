@@ -96,8 +96,8 @@
    "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n**Fonts, text and images of apps**\n- Every weight of an app's own variable font is found by its PostScript name, such as `Newsreader16pt-Regular`. Such fonts can be made bold or italic.\n- Text of several paragraphs in an app's own font is no longer cut off with \"\u2026\".\n- Images that the asset catalog marks as templates take the color around them in SwiftUI.\n- Bars that an app places over a grouped list fade into the list's gray, not into white.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798682454.9389677,
    "hurry": false,
-   "ok": "5c6b2eeac2a91dd7bb0a07213cc5113d802fe4fe",
-   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3"
+   "ok": "09e625572bb92d773a0b19c9cc4837b0e48be373",
+   "on": "13d8387f06b98ee165ebe8b69793f8229798280a"
   },
   {
    "pr": 1000136,
@@ -150,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798684175.319678,
-  "beat": 1798684175.319678
+  "since": 1798684180.081501,
+  "beat": 1798684180.0815012
  },
  "limit": 8,
  "runs": [
@@ -166,18 +166,6 @@
    ],
    "since": 1798683286.0951045,
    "beat": 1798684171.3760726
-  },
-  {
-   "by": "f231bde0",
-   "kind": "check",
-   "prs": [
-    1000135
-   ],
-   "shas": [
-    "09e625572bb92d773a0b19c9cc4837b0e48be373"
-   ],
-   "since": 1798683386.5566602,
-   "beat": 1798684160.9037035
   },
   {
    "by": "d989aa62",
