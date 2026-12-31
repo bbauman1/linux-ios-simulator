@@ -25,9 +25,12 @@ if [ -n "${UIKIT_LIB:-}" ]; then
 fi
 echo "== many network requests"
 quiet "$SWIFTC" "${F[@]}" -O requests/main.swift -o "$O/requests"
+quiet "$SWIFTC" "${F[@]}" -swift-version 5 requests/protocols.swift -o "$O/protocols"
+quiet "$SWIFTC" "${F[@]}" -swift-version 5 -typecheck optionals.swift && echo "ok   optional members"
 python3 -I requests/server.py > "$O/port" & server=$!
 for _ in $(seq 50); do [ -s "$O/port" ] && break; sleep 0.1; done
 "$O/requests" "$(cat "$O/port")" || { kill $server; exit 1; }
+"$O/protocols" "$(cat "$O/port")" || { kill $server; exit 1; }
 kill $server
 echo "== mixed Swift and Objective-C"
 C=("$SWIFTC" "${F[@]}" -module-name Mixed -parse-as-library -import-objc-header mixed/Legacy.h)

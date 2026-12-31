@@ -18,9 +18,11 @@ do {
   let list = CFArrayCreateMutable(nil, 0, &kCFTypeArrayCallBacks)!
   let words = ["pear", "apple", "fig"].map { $0 as NSString }; for word in words { CFArrayAppendValue(list, p(word)) }
   CFArraySortValues(list, CFRange(location: 0, length: 3), { a, b, _ in CFStringCompare(Unmanaged<NSString>.fromOpaque(a!).takeUnretainedValue(), Unmanaged<NSString>.fromOpaque(b!).takeUnretainedValue(), []).rawValue }, nil)
-  check(list as? [String] == ["apple", "fig", "pear"], "sorted"); check(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), p("fig" as NSString)) == 1, "index")
+  let fig = "fig" as NSString, pear = "pear" as NSString  // kept to the end, for their addresses
+  defer { withExtendedLifetime((fig, pear)) {} }
+  check(list as? [String] == ["apple", "fig", "pear"], "sorted"); check(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), p(fig)) == 1, "index")
   var new: [UnsafeRawPointer?] = [p(words[0])]; CFArrayReplaceValues(list, CFRangeMake(0, 2), &new, 1); check(list as? [String] == ["pear", "pear"], "replaced")
-  check(CFArrayContainsValue(list, CFRangeMake(0, 2), p("pear" as NSString)) && CFArrayGetCountOfValue(list, CFRangeMake(0, 2), p("pear" as NSString)) == 2, "contains")
+  check(CFArrayContainsValue(list, CFRangeMake(0, 2), p(pear)) && CFArrayGetCountOfValue(list, CFRangeMake(0, 2), p(pear)) == 2, "contains")
 }
 do {
   let data = CFDataCreateMutable(nil, 0)!, bytes: [UInt8] = [1, 2, 3, 4]; CFDataAppendBytes(data, bytes, 4); CFDataReplaceBytes(data, CFRangeMake(1, 2), [9], 1)
