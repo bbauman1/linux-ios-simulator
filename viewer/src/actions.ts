@@ -1,12 +1,13 @@
 // Every action an agent can take. HTTP, the command line and MCP all use this table.
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
+import { Film } from "./film.ts";
 import type { Simulator } from "./simulator.ts";
 import {
   describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
-/** `image` is a PNG and `video` an MP4. `settled` is false if the app was still busy when we stopped waiting. */
+/** With both `image` and `text`, the image is a sheet of pictures taken during the action. `image` is a PNG and `video` an MP4. `settled` is false if the app was still busy when we stopped waiting. */
 export interface Result { text?: string; image?: Buffer; video?: Buffer; data?: unknown; settled?: boolean }
 
 export interface Action<S extends z.ZodRawShape = z.ZodRawShape> {
@@ -31,6 +32,11 @@ const point = {
 };
 const settleTimeout = z.number().min(0).max(60_000).default(5000)
   .describe("How long to wait for animations to finish, in ms");
+
+const film = {
+  frames: z.number().int().min(1).max(60).optional().describe("Also take this many pictures, from the moment the finger lifts, and put them on one sheet"),
+  interval: z.number().int().min(16).max(5000).default(100).describe("With frames: ms from one picture to the next"),
+};
 
 function pickQuery(input: Query): Query | null {
   const { identifier, label, text, role, index } = input;
@@ -214,7 +220,7 @@ export const actions: Record<string, Action> = {
 
   tap: action({
     description: "Tap an element or a point, then return the new screen",
-    input: { ...query, ...point, settle_timeout: settleTimeout },
+    input: { ...query, ...point, ...film, settle_timeout: settleTimeout },
     run: async (sim, input) => {
       await press(sim, await locate(sim, input), 50);
       return afterwards(sim, input.settle_timeout);
@@ -223,7 +229,7 @@ export const actions: Record<string, Action> = {
 
   long_press: action({
     description: "Press and hold an element or a point",
-    input: { ...query, ...point, duration: z.number().min(100).max(10_000).default(700).describe("ms"), settle_timeout: settleTimeout },
+    input: { ...query, ...point, duration: z.number().min(100).max(10_000).default(700).describe("ms"), ...film, settle_timeout: settleTimeout },
     run: async (sim, input) => {
       await press(sim, await locate(sim, input), input.duration);
       return afterwards(sim, input.settle_timeout);
@@ -236,7 +242,7 @@ export const actions: Record<string, Action> = {
       direction, ...query,
       distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross"),
       duration: z.number().min(50).max(5000).default(250).describe("ms"),
-      settle_timeout: settleTimeout,
+      ...film, settle_timeout: settleTimeout,
     },
     run: async (sim, input) => {
       const wanted = pickQuery(input);
@@ -255,7 +261,7 @@ export const actions: Record<string, Action> = {
       scale: z.number().min(0.1).max(10).default(1).describe("Above 1 the fingers move apart (zoom in), below 1 together"),
       rotation: z.number().min(-360).max(360).default(0).describe("Degrees, clockwise"),
       duration: z.number().min(100).max(5000).default(500).describe("ms"),
-      settle_timeout: settleTimeout,
+      ...film, settle_timeout: settleTimeout,
     },
     run: async (sim, input) => {
       if (input.scale === 1 && !input.rotation) throw new Error("Give scale, rotation or both");
@@ -521,12 +527,25 @@ export async function perform(sim: Simulator, name: string, input: unknown): Pro
   const parsed = z.strictObject(chosen.input).safeParse(input ?? {});
   if (!parsed.success) throw new InputError(z.prettifyError(parsed.error));
   if (chosen.readOnly) return chosen.run(sim, parsed.data);
+  const filmed = parsed.data as { frames?: number; interval?: number };
   const turn = (queues.get(sim) ?? Promise.resolve()).then(() => {
     if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error("The app is in the background. Bring it back with foreground");
-    return chosen.run(sim, parsed.data);
+    return filmed.frames ? withFilm(sim, filmed.frames, filmed.interval!, () => chosen.run(sim, parsed.data)) : chosen.run(sim, parsed.data);
   });
   queues.set(sim, turn.catch(() => {}));
   return turn;
+}
+
+async function withFilm(sim: Simulator, frames: number, interval: number, run: () => Promise<Result>): Promise<Result> {
+  const pictures = new Film(sim, frames, interval);
+  try {
+    const result = await run();
+    const { image, columns, times } = await pictures.sheet();
+    const about = `${times.length} pictures, ${columns} in a row, taken ${times.join(", ")} ms after the finger lifted`;
+    return { ...result, image, text: `${about}\n${result.text}` };
+  } finally {
+    pictures.stop();
+  }
 }
 
 export class InputError extends Error {}
