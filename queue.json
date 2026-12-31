@@ -170,7 +170,9 @@
    "title": "Share sheet: files, Save to Files and gray close buttons",
    "body": "The share sheet, from reports by apps built with tapsim.\n\n- Shared items that can be files are written into the app's folder for temporary files, and the log says where. The sheet says what they are, such as \"PDF Document \u00b7 695 KB\".\n- \"Save to Files\" opens the Files panel in the same sheet and copies the files to the chosen folder.\n- The close buttons of the share sheet and the color picker are gray and don't take on the app's tint.\n- The preview of a held list row no longer hands its own menu to the page, which made the page update without end (since #626).\n\nTests: ShareSheetTests saves a file through the sheet. Also tried in a running app, together with sharing from inside a menu.",
    "since": 1798691265.6821246,
-   "hurry": false
+   "hurry": false,
+   "ok": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
+   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294"
   },
   {
    "pr": 1000186,
@@ -207,23 +209,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798692329.8169549,
-  "beat": 1798692329.816955
+  "since": 1798692334.632334,
+  "beat": 1798692334.6323342
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0c26ddbd",
-   "kind": "check",
-   "prs": [
-    1000185
-   ],
-   "shas": [
-    "0acca11062ea83f1735aad749dca99d3c3dc57e0"
-   ],
-   "since": 1798691280.7571912,
-   "beat": 1798692256.955806
-  },
   {
    "by": "150c440b",
    "kind": "check",
