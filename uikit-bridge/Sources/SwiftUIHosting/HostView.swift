@@ -50,7 +50,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         return kept
     }()
     private var isDark = false, needsRender = true, isRendering = false
-    private var elements: [ElementView] = []
+    private var elements: [ElementView] = [], elementsAreOld = false
     var sizesContent = false
     /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
     var embedded: [String: UIView] = [:]
@@ -83,6 +83,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
+        NotificationCenter.default.addObserver(forName: Notification.Name("UISimWillReadAccessibilityTree"), object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.showElements() } }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     isolated deinit { if isMade { host.close() } }
@@ -249,7 +250,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
-            showElements()
+            elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
@@ -363,7 +364,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Accessibility
 
+    /// The views for the elements are made when someone reads the tree. That is too much work for each frame.
     private func showElements() {
+        guard elementsAreOld, isMade else { return }
+        elementsAreOld = false
         let tree = host.accessibilityElements().filter { !($0.identifier.map { embedded[$0] != nil } ?? false) }
         while elements.count > tree.count { elements.removeLast().removeFromSuperview() }
         while elements.count < tree.count { let e = ElementView(frame: .zero); _simUseRole(e); elements.append(e); addSubview(e) }
