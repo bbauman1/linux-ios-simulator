@@ -106,7 +106,11 @@ private extension Path {
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
-        if inner.alpha != p.opacity { inner.alpha = p.opacity }
+        // The view may have an alpha of its own.
+        if inner.alpha != fadedAlpha { ownAlpha = inner.alpha }
+        fadedAlpha = ownAlpha * p.opacity
+        if inner.alpha != fadedAlpha { inner.alpha = fadedAlpha }
+        fadedAlpha = inner.alpha
         clipsToBounds = cuts
         if !p.masks.isEmpty, !area.isEmpty { fade(p, area) } else if let o = p.outline, !area.isEmpty {
             shownMask = nil
@@ -116,6 +120,7 @@ private extension Path {
         } else if layer.mask != nil { layer.mask = nil; shownMask = nil }
         cast(p.shadows, cuts || p.outline != nil ? p : nil)
     }
+    private var ownAlpha: CGFloat = 1, fadedAlpha: CGFloat = 1
     private var shownMask: String?
     /// Draws the masks, one inside the other, as a picture that says how much of the view shows.
     private func fade(_ p: EmbeddedPlace, _ area: CGRect) {
