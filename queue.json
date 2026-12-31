@@ -122,15 +122,6 @@
    "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc"
   },
   {
-   "pr": 1000129,
-   "branch": "xcode-build/libraries",
-   "sha": "04a05c32f587e0ea6cec54ae1094e6c96473a3f8",
-   "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
-   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798681467.9035172,
-   "hurry": false
-  },
-  {
    "pr": 1000130,
    "branch": "viewer/new-app",
    "sha": "8cc2b1120b68624e3c89e5aa5d3dfc82ef4a7814",
@@ -155,13 +146,14 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000129": "setup or the test apps fail on your branch together with main at aeaf84e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt simbuild in 319 s\nBuilt frameworks in 335 s\nBuilt swiftui in 125 s\nCould not build uikit. The end of /home/claude/lib-wt/.sim/merge/.sim/logs/uikit.log:\n 646 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:114: error: cannot find '_simItem' in scope\n140 |             guard let from = from as? [String: Any], let attribute = from[\"attribute\"] else { return nil }\n141 |             let out = GKDecisionNode((attribute as? String).map { $0 as NSString } ?? attribute)\n142 |             for one in from[\"branches\"] as? [[String: Any]] ?? [] { if let next = node(one[\"node\"]) { if let w = _simItem(one, \"weight\") as? Int { out.branches.append((.weight(w), next)) } else \n    |                                                                                                                  `- error: cannot find '_simItem' in scope\n143 |             return out\n144 |         }\n\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:206: error: cannot find '_simItem' in scope\n140 |             guard let from = from as? [String: Any], let attribute = from[\"attribute\"] else { return nil }\n141 |             let out = GKDecisionNode((attribute as? String).map { $0 as NSString } ?? attribute)\n142 |             for one in from[\"branches\"] as? [[String: Any]] ?? [] { if let next = node(one[\"node\"]) { if let w = _simItem(one, \"weight\") as? Int { out.branches.append((.weight(w), next)) } else \n    |                                                                                                                                                                                                   \n143 |             return out\n144 |         }\n\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:246: error: cannot find '_simItem' in scope\n140 |             guard let from = from as? [String: Any], let attribute = from[\"attribute\"] else { return nil }\n141 |             let out = GKDecisionNode((attribute as? String).map { $0 as NSString } ?? attribute)\n142 |             for one in from[\"branches\"] as? [[String: Any]] ?? [] { if let next = node(one[\"node\"]) { if let w = _simItem(one, \"weight\") as? Int { out.branches.append((.weight(w), next)) } else \n    |                                                                                                                                                                                                   \n143 |             return out\n144 |         }\nbuild-on-uikit.sh: GameplayKit failed\nThe first errors in it:\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:114: error: cannot find '_simItem' in scope\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:206: error: cannot find '_simItem' in scope\n/tmp/tmp.Gqj7bSAK0I/GameplayKit/home/claude/lib-wt/.sim/merge/frameworks/Sources/GameplayKit/Rules.swift:142:246: error: cannot find '_simItem' in scope"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682195.0044413,
-  "beat": 1798682195.0044415
+  "since": 1798682199.4487784,
+  "beat": 1798682199.4487784
  },
  "limit": 8,
  "runs": [
@@ -200,18 +192,6 @@
    ],
    "since": 1798681360.122648,
    "beat": 1798682150.3224423
-  },
-  {
-   "by": "62f208f2",
-   "kind": "check",
-   "prs": [
-    1000129
-   ],
-   "shas": [
-    "04a05c32f587e0ea6cec54ae1094e6c96473a3f8"
-   ],
-   "since": 1798681474.025585,
-   "beat": 1798682127.6816497
   },
   {
    "by": "6a61cab0",
