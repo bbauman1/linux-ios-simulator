@@ -5,6 +5,11 @@ module ObjectiveC [system] {
   header "Foundation/NSObjCRuntime.h"
   header "Foundation/NSZone.h"
   export *
+  // Apps import these by name. All of it is in the module itself.
+  module runtime {}
+  module message {}
+  module objc {}
+  module NSObject {}
 }
 module CoreFoundation [system] {
   header "CoreFoundation/CFCGTypes.h"
