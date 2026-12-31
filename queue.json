@@ -43,18 +43,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000159,
-   "branch": "apps/third",
-   "sha": "ef8b585daf8522b5ccb59a243db14f2e5a8ee809",
-   "title": "Sheets over half-height sheets, and more names that open source apps need",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nSwiftUI\n- Sheets, alerts and covers opened from a half-height sheet go over the whole window instead of staying inside it\n- Preference overlays know their value the first time they are drawn\n- No keyboard for views that take the focus only for keys\n- `Font.scaled(by:)`, `windowBackground`, a slider's step of its value's stride, `Namespace` as Sendable\n\nUIKit and the bridge\n- `frame(in:)` for views, bar buttons and tabs; popovers can point at a tab\n- `UITextDirection.storage` and `.layout`, `UICornerConfiguration` with uniform corners, behavioral style of sliders, `superclass` and `accessibilityActivate()` of any object, legibility weights between the two frameworks\n- The source rewriter lets a `deinit` cancel a stored dispatch source\n\nFrameworks\n- Charts: marks whose ends are moved, `offset(x:yStart:yEnd:)` and the like\n- SwiftData models with `let` properties, Markdown with an app's own attributes, `NSAttributedString()` without UIKit\n\nIcons for routes, shoe prints, walking and a heart rate, with measured sizes.\n\nEach has a check in the tests of its part where it does something visible.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798687464.9370008,
-   "ok": "ef8b585daf8522b5ccb59a243db14f2e5a8ee809",
-   "on": "998eac91292a9810dec73dd98bff0ea6c210b6ef",
-   "hurry": false,
-   "pull": 626
-  },
-  {
    "pr": 1000160,
    "branch": "swiftui/merge",
    "sha": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
@@ -302,8 +290,6 @@
  ],
  "failed": [],
  "landed": [
-  1000007,
-  1000004,
   1000005,
   1000007,
   1000010,
@@ -501,7 +487,9 @@
   1000155,
   1000156,
   1000156,
-  1000157
+  1000157,
+  1000157,
+  1000159
  ],
  "last": 1000173,
  "pulls": {
