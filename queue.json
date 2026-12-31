@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000103,
+   "branch": "xcode-build/field-lab",
+   "sha": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
+   "title": "Unit tests that use only Swift Testing build, and failed builds show the line of code",
+   "body": "Fixes for what the first new test apps reported.\n\n- **Unit tests that use only Swift Testing build.** This is what Xcode's template for a new project makes. The program that runs the tests needs our additions to XCTest, but got them only if a test file imported XCTest, or on a second run, when its own file was already there. The error was \"cannot find 'XCTestHost' in scope\".\n- **A failed build shows the line of code** with each error. Unknown members of the app's own types, and unknown names in lower case, are no longer listed as \"Names that tapsim does not know\", but with the errors of the app's own code.\n- **No warning \"folder is missing\" for a test target without files.** Git keeps no empty folders, so this is common, and the app's log repeated it at each start.\n\nTests were added for the first two.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798678913.801483
+  },
+  {
    "pr": 1000101,
    "branch": "viewer/clear-help",
    "sha": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
@@ -109,14 +117,6 @@
    "title": "Run KiedyBus, a transit app, and show one tip at a time",
    "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived.\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
    "since": 1798678828.010881
-  },
-  {
-   "pr": 1000103,
-   "branch": "xcode-build/field-lab",
-   "sha": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
-   "title": "Unit tests that use only Swift Testing build, and failed builds show the line of code",
-   "body": "Fixes for what the first new test apps reported.\n\n- **Unit tests that use only Swift Testing build.** This is what Xcode's template for a new project makes. The program that runs the tests needs our additions to XCTest, but got them only if a test file imported XCTest, or on a second run, when its own file was already there. The error was \"cannot find 'XCTestHost' in scope\".\n- **A failed build shows the line of code** with each error. Unknown members of the app's own types, and unknown names in lower case, are no longer listed as \"Names that tapsim does not know\", but with the errors of the app's own code.\n- **No warning \"folder is missing\" for a test target without files.** Git keeps no empty folders, so this is common, and the app's log repeated it at each start.\n\nTests were added for the first two.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798678913.801483
   }
  ],
  "refused": {
