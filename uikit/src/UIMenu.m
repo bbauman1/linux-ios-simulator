@@ -40,7 +40,7 @@
 + (instancetype)menuWithTitle:(NSString *)t children:(NSArray *)c { return [self menuWithTitle:t image:nil identifier:nil options:0 children:c]; }
 + (instancetype)menuWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n options:(UIMenuOptions)o children:(NSArray *)c {
   UIMenu *m = [self new];
-  m->_title = [t copy] ?: @""; m->_image = i; m->_identifier = [n copy] ?: NSUUID.UUID.UUIDString; m->_options = o; m->_children = [c copy];
+  m->_title = [t copy] ?: @""; m->_image = i; m->_identifier = [n copy] ?: NSUUID.UUID.UUIDString; m->_options = o; m->_children = [c copy]; m->_preferredElementSize = UIMenuElementSizeAutomatic;
   return m;
 }
 + (instancetype)menuWithTitle:(NSString *)t subtitle:(NSString *)s image:(UIImage *)i identifier:(NSString *)n options:(UIMenuOptions)o children:(NSArray *)c {
@@ -48,7 +48,12 @@
   m.subtitle = s;
   return m;
 }
-- (UIMenu *)menuByReplacingChildren:(NSArray *)c { return [UIMenu menuWithTitle:self.title subtitle:self.subtitle image:self.image identifier:_identifier options:_options children:c]; }
+- (UIMenu *)menuByReplacingChildren:(NSArray *)c { 
+  UIMenu *m = [UIMenu menuWithTitle:self.title subtitle:self.subtitle image:self.image identifier:_identifier options:_options children:c];
+  m.preferredElementSize = _preferredElementSize;
+  m.displayPreferences = self.displayPreferences;
+  return m;
+}
 - (NSArray<UIMenuElement *> *)selectedElements {
   NSMutableArray *a = [NSMutableArray new];
   for (UIAction *x in self.simActions) if (x.state == UIMenuElementStateOn) [a addObject:x];

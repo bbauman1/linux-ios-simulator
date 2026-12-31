@@ -3,7 +3,9 @@
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 NS_ASSUME_NONNULL_BEGIN
-@interface UIBarItem : NSObject
+@interface UIBarItem : NSObject <NSCoding>
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 /// Moves the image on a phone on its side, where tabs are lower.
 @property(nonatomic) UIEdgeInsets landscapeImagePhoneInsets;
 @property(nullable, nonatomic, strong) UIImage *landscapeImagePhone;

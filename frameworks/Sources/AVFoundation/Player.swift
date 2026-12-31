@@ -34,8 +34,10 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   open var videoComposition: AVVideoComposition? { didSet { composer = nil; jumps += 1; let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.shows() } } }
   open var audioMix: AVAudioMix? { didSet {
     if sounds != nil { DispatchQueue.global().async { self.mixSound(); DispatchQueue.main.async { (self.owner as? AVPlayer)?.sounds() } } }
-    else { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mix() } }
+    else { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mixed() } }
   } }
+  /// Of a composition, the tap gets all tracks at once.
+  var tap: MTAudioProcessingTap? { audioMix?.tap(sounds == nil ? asset.info?.tracks.first { $0.kind == .audio }?.id : nil) }
   open var customVideoCompositor: (any AVVideoCompositing)? { compose()?.custom }
   private var composer: Composer?
   /// All sound tracks of a composition in one file. Then the volumes are already in it.
@@ -126,12 +128,12 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   public override init() { super.init() }
   public init(playerItem: AVPlayerItem?) { super.init(); currentItem = playerItem; attach(nil) }
   public convenience init(url: URL) { self.init(playerItem: AVPlayerItem(url: url)) }
-  deinit { simsound_player_close(sound); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
+  deinit { quiet(); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
 
   open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }
   open var error: (any Error)? { currentItem?.error }
   open var defaultRate: Float = 1
-  open var rate: Float { get { wanted } set { guard newValue != wanted else { return }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
+  open var rate: Float { get { wanted } set { guard newValue != wanted, newValue == 0 || !SoundEvents.onCall else { return }; if newValue != 0 { SoundEvents.join(self) }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
   open var timeControlStatus: TimeControlStatus { wanted == 0 ? .paused : currentItem?.status == .readyToPlay ? .playing : .waitingToPlayAtSpecifiedRate }
   open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
   open var volume: Float = 1 { didSet { mix(); changed() } }
@@ -175,7 +177,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     currentItem?.owner = self
     currentItem?.prepare()
     last = nil; frames?.stop(); frames = nil; framesFor = nil
-    simsound_player_close(sound); sound = nil; soundFor = nil
+    quiet(); sound = nil; soundFor = nil
     update()
   }
   override func changed() {
@@ -227,14 +229,18 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
 
   // MARK: Sound
 
+  private var tap: MTAudioProcessingTap?
+  private func quiet() { simsound_player_close(sound); tap?._unprepare(); tap = nil }
   private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
   func mix() {
     guard sound != nil else { return }
     let own = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
     simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
   }
+  /// Another mix. A tap needs a new start, but only if the sound doesn't have it yet.
+  func mixed() { if sound != nil, currentItem?.tap !== tap { sounds() } else { mix() } }
   /// Another file with sound
-  func sounds() { simsound_player_close(sound); sound = nil; soundFor = nil; if timeControlStatus == .playing { sing() } }
+  func sounds() { quiet(); sound = nil; soundFor = nil; if timeControlStatus == .playing { sing() } }
   /// Another composition: the picture is made again.
   func shows() { draw(); changed() }
   /// Starts the sound at the picture's place, or keeps it there. Backwards there is none.
@@ -243,6 +249,10 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     if sound == nil {
       guard let url = item.sounds ?? item.asset.source.location() else { return }
       sound = simsound_player_open(url.isFileURL ? url.path : url.absoluteString); mix()
+      if let tap = item.tap {
+        self.tap = tap; tap._prepare(4096)
+        simsound_player_set_filter(sound, { Unmanaged<MTAudioProcessingTap>.fromOpaque($0!).takeUnretainedValue()._process($1!, Int($2), at: $3, begins: $4 & Int32(SIMSOUND_BEGINS) != 0, ends: $4 & Int32(SIMSOUND_ENDS) != 0) }, Unmanaged.passUnretained(tap).toOpaque())
+      }
     }
     if soundFor?.jumps == item.jumps, soundFor?.rate == wanted { return simsound_player_follow(sound, item.at) }
     soundFor = (item.jumps, wanted)
