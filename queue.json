@@ -29,7 +29,9 @@
    "title": "Setup and releases don't wait forever",
    "body": "The setup of the release that started at 00:34 UTC on 31 December ran for more than 50 minutes, where 12 to 17 are normal. Its log can't be read while it runs, so this closes every way we found in which it can wait forever:\n\n- The Swift download had no time limit. It now gives up on a connection that stands still for a minute and tries three times.\n- Git gives up on a download that stands still for a minute. What it left half done no longer breaks the next try.\n- In the frameworks' build, a module can wait for another one. If the step before that one failed, it waited forever. Now any failure ends the wait.\n- The release gives setup 40 minutes and then tries once more, which carries on with the parts that are ready. If both fail, the run shows the end of the logs as a note.",
    "since": 1798680426.568197,
-   "hurry": false
+   "hurry": false,
+   "ok": "0bd4cc52b2cca5559c92015c2035b9f8987db39b",
+   "on": "434e26ae2f2835ccb10564edd0f88acf8e88e336"
   },
   {
    "pr": 1000117,
@@ -178,23 +180,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798681651.7236564,
-  "beat": 1798681651.7236564
+  "since": 1798681655.2515712,
+  "beat": 1798681655.2515712
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "d14001a3",
-   "kind": "check",
-   "prs": [
-    1000123
-   ],
-   "shas": [
-    "0bd4cc52b2cca5559c92015c2035b9f8987db39b"
-   ],
-   "since": 1798680432.5155644,
-   "beat": 1798681631.0285795
-  },
   {
    "by": "a4d5904e",
    "kind": "check",
