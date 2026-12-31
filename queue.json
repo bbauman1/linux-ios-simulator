@@ -192,6 +192,14 @@
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798680365.6062562,
    "hurry": false
+  },
+  {
+   "pr": 1000124,
+   "branch": "frameworks/web-elements",
+   "sha": "635860e4e23b40963a6378ad24abc8d238a2a6cd",
+   "title": "Web pages in the accessibility tree, and iOS's fonts in pages",
+   "body": "**Web pages in the accessibility tree.** `tapsim tree` lists a page's links, buttons, fields, switches, headings, named pictures and texts, and `tapsim tap label=\u2026` finds them. They have the same roles as native elements, an element's id is its identifier, and frames are screen points. Shadow DOM and frames of the same site are included, hidden parts and covered buttons are left out. A page is asked only when somebody reads the tree, for at most half a second.\n\nNative elements with the `notEnabled` trait now also say that they are disabled.\n\n**Fonts in web pages.** Pages use the same open stand-ins as native text: `ui-serif`, `ui-monospace`, `ui-rounded`, SF Mono, Menlo, New York and others came out in a Times-like font before.\n\nTests: `WebPageTests`.",
+   "since": 1798680534.2373278
   }
  ],
  "refused": {
@@ -206,8 +214,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680532.3295202,
-  "beat": 1798680532.3295202
+  "since": 1798680537.6213582,
+  "beat": 1798680537.6213582
  },
  "limit": 8,
  "runs": [
@@ -600,7 +608,7 @@
   1000085,
   1000101
  ],
- "last": 1000123,
+ "last": 1000124,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
