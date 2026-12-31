@@ -102,8 +102,8 @@
    "title": "Drag, draw, several fingers, steps and shorter answers for agents",
    "body": "Agents that built five apps with tapsim asked for these. All are actions of the command line, the MCP server and the HTTP API; `tapsim help` lists them.\n\n- `drag` from one element or point to another, with a hold first for drag and drop and for moving rows. `draw` follows free strokes. `touches` puts several fingers down at once, for chords and games.\n- `press_key` takes letters and modifiers, such as `key=s modifiers=command`. `type_text replace=true` replaces what a field holds. `keyboard` shows or hides the software keyboard. In SwiftUI, Command with A, X, C and V now edits text.\n- `steps` runs several actions in one call. `performance` counts the pictures a second.\n- Shorter answers: `tree=changes` or `tree=none` on every action, and the keyboard is one line.\n- What lies behind a sheet or an alert is marked, and tapping it is refused instead of hitting what is on top. A name that doesn't match says when scrolling may help.\n- Commands no longer wait 5 seconds each time in an app that never stops moving.\n- `logs` can filter, and counts repeated lines. `data` tells where an app keeps its files, and `restart fresh=true` starts it as if just installed.\n- A swipe can start at a point, an empty text field answers to its placeholder, and after a crash only the first command shows the whole stack.\n- Errors name the value that is missing or unknown. A swipe that starts under the home bar is kept inside the safe area.",
    "since": 1798680973.467013,
-   "ok": "5cf333a07936551e25c1270401919e3d662ebf57",
-   "on": "d5db1cec91b3cbc2099d48c76aa1b4ef1e7001dc",
+   "ok": "b179bc82b602e784e19de8881dd0cc3da05eadfc",
+   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3",
    "hurry": false
   },
   {
@@ -198,8 +198,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798683109.6685107,
-  "beat": 1798683109.668511
+  "since": 1798683115.4560883,
+  "beat": 1798683115.4560885
  },
  "limit": 8,
  "runs": [
@@ -252,18 +252,6 @@
    ],
    "since": 1798682401.3626857,
    "beat": 1798683056.4267595
-  },
-  {
-   "by": "ff032607",
-   "kind": "check",
-   "prs": [
-    1000127
-   ],
-   "shas": [
-    "b179bc82b602e784e19de8881dd0cc3da05eadfc"
-   ],
-   "since": 1798682408.5318089,
-   "beat": 1798683043.4819226
   },
   {
    "by": "3b5578c3",
