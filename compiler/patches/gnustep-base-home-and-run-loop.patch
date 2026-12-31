@@ -5183,7 +5183,7 @@ index ca33bdb..f3761ef 100644
  
  @end
 diff --git a/Source/NSProgress.m b/Source/NSProgress.m
-index d910b9c..1264414 100644
+index d910b9c..caad17b 100644
 --- a/Source/NSProgress.m
 +++ b/Source/NSProgress.m
 @@ -49,7 +49,9 @@
@@ -5264,7 +5264,7 @@ index d910b9c..1264414 100644
        RELEASE(internal->_kind);
        RELEASE(internal->_estimatedTimeRemaining);
        RELEASE(internal->_fileCompletedCount);
-@@ -142,56 +171,154 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -142,56 +171,170 @@ static NSMutableDictionary *__subscribers = nil;
  
  + (NSProgress *) progressWithTotalUnitCount: (int64_t)unitCount
  {
@@ -5294,14 +5294,30 @@ index d910b9c..1264414 100644
  
  // Private methods
 -- (void) _setParent: (NSProgress *)p
--{
--  internal->_parent = p; // Not retained since this is defined in docs as a weak reference
 +
 +/* Works out the fraction again, and tells the parent.  A child that is done
 + * counts as completed units of its parent.
 + */
++/* Several children may finish at once, so this adds under the lock. */
++- (void) _addUnits: (int64_t)units without: (NSProgress *)child
+ {
+-  internal->_parent = p; // Not retained since this is defined in docs as a weak reference
++  [self willChangeValueForKey: @"completedUnitCount"];
++  [__treeLock lock];
++  internal->_completedUnitCount += units;
++  if (child != nil)
++    {
++      [internal->_children removeObjectIdenticalTo: child];
++    }
++  [__treeLock unlock];
++  [self didChangeValueForKey: @"completedUnitCount"];
++  [self _update];
+ }
+ 
+-- (NSProgress *) _parent
 +- (void) _update
-+{
+ {
+-  return internal->_parent;
 +  double	fraction = 0.0;
 +  BOOL		finished;
 +  BOOL		changed;
@@ -5309,6 +5325,7 @@ index d910b9c..1264414 100644
 +  NSProgress	*child;
 +  NSEnumerator	*e;
 +
++  [self willChangeValueForKey: @"fractionCompleted"];
 +  [__treeLock lock];
 +  e = [internal->_children objectEnumerator];
 +  while ((child = [e nextObject]) != nil)
@@ -5327,6 +5344,7 @@ index d910b9c..1264414 100644
 +  finished = (internal->_completedUnitCount >= internal->_totalUnitCount
 +    && internal->_totalUnitCount > 0) ? YES : NO;
 +  changed = (finished != internal->_finished) ? YES : NO;
++  internal->_fractionCompleted = fraction;
 +  parent = AUTORELEASE(RETAIN(internal->_parent));
 +  AUTORELEASE(RETAIN(self));
 +  if (finished && parent != nil)
@@ -5335,37 +5353,35 @@ index d910b9c..1264414 100644
 +    }
 +  [__treeLock unlock];
 +
-+  [self willChangeValueForKey: @"fractionCompleted"];
-+  if (changed) [self willChangeValueForKey: @"finished"];
-+  internal->_fractionCompleted = fraction;
-+  internal->_finished = finished;
-+  if (changed) [self didChangeValueForKey: @"finished"];
++  if (changed)
++    {
++      [self willChangeValueForKey: @"finished"];
++      /* Looked at again, since another thread may have come between. */
++      [__treeLock lock];
++      internal->_finished
++	= (internal->_completedUnitCount >= internal->_totalUnitCount
++	&& internal->_totalUnitCount > 0) ? YES : NO;
++      [__treeLock unlock];
++      [self didChangeValueForKey: @"finished"];
++    }
 +  [self didChangeValueForKey: @"fractionCompleted"];
 +
 +  if (parent != nil)
 +    {
 +      if (finished)
 +	{
-+	  int64_t	units;
-+
-+	  [__treeLock lock];
-+	  units = GSIVar(parent, _completedUnitCount) + internal->_parentUnits;
-+	  [GSIVar(parent, _children) removeObjectIdenticalTo: self];
-+	  [__treeLock unlock];
-+	  [parent setCompletedUnitCount: units];
++	  [parent _addUnits: internal->_parentUnits without: self];
 +	}
 +      else
 +	{
 +	  [parent _update];
 +	}
 +    }
- }
- 
--- (NSProgress *) _parent
++}
++
 +/* A progress made while another one is current becomes its child, once. */
 +- (void) _attachToCurrent
- {
--  return internal->_parent;
++{
 +  NSMutableArray	*top = [currentStack() lastObject];
 +
 +  if (top != nil && [[top objectAtIndex: 2] boolValue] == NO)
@@ -5433,13 +5449,12 @@ index d910b9c..1264414 100644
 +  [stack removeLastObject];
 +  if ([[top objectAtIndex: 2] boolValue] == NO)
 +    {
-+      [self setCompletedUnitCount: [self completedUnitCount]
-+	+ [[top objectAtIndex: 1] longLongValue]];
++      [self _addUnits: [[top objectAtIndex: 1] longLongValue] without: nil];
 +    }
  }
  
  // Reporting progress
-@@ -203,6 +330,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -203,6 +346,7 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setTotalUnitCount: (int64_t)count
  {
    internal->_totalUnitCount = count;
@@ -5447,7 +5462,7 @@ index d910b9c..1264414 100644
  }
  
  - (int64_t) completedUnitCount
-@@ -213,18 +341,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -213,18 +357,7 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setCompletedUnitCount: (int64_t)count
  {
    internal->_completedUnitCount = count;
@@ -5467,7 +5482,7 @@ index d910b9c..1264414 100644
  }
  
  - (NSString *) localizedDescription
-@@ -259,6 +376,11 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -259,6 +392,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_cancellable;
  }
  
@@ -5479,7 +5494,7 @@ index d910b9c..1264414 100644
  - (BOOL) isCancelled
  {
    return internal->_cancelled;
-@@ -271,15 +393,22 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -271,15 +409,22 @@ static NSMutableDictionary *__subscribers = nil;
  
  - (void) cancel
  {
@@ -5503,7 +5518,7 @@ index d910b9c..1264414 100644
  }
  
  - (BOOL) isPausable
-@@ -287,6 +416,11 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -287,6 +432,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_pausable;
  }
  
@@ -5515,7 +5530,7 @@ index d910b9c..1264414 100644
  - (BOOL) isPaused
  {
    return internal->_paused;
-@@ -302,7 +436,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -302,7 +452,7 @@ static NSMutableDictionary *__subscribers = nil;
  
  - (void) setPausingHandler: (GSProgressPausingHandler) handler
  {
@@ -5524,7 +5539,7 @@ index d910b9c..1264414 100644
  }
  
  - (void) resume
-@@ -312,7 +446,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -312,7 +462,7 @@ static NSMutableDictionary *__subscribers = nil;
  
  - (void) setResumingHandler: (GSProgressResumingHandler) handler
  {
@@ -5533,7 +5548,7 @@ index d910b9c..1264414 100644
  }
  
  // Progress Information
-@@ -448,11 +582,9 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -448,11 +598,9 @@ static NSMutableDictionary *__subscribers = nil;
    usingBlock: (GSProgressPendingUnitCountBlock)work
  {
    

@@ -34,3 +34,10 @@ run("colors, paths and gradients", 1500) { i in
   let c = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }.resolvedColor(with: UITraitCollection(userInterfaceStyle: i % 2 == 0 ? .dark : .light)); var w: CGFloat = 0; c.getWhite(&w, alpha: nil)
   let p = CGMutablePath(); p.addEllipse(in: CGRect(x: 0, y: 0, width: 10 + i % 9, height: 10)); return w == (i % 2 == 0 ? 0 : 1) && p.contains(CGPoint(x: 5, y: 5)) && UIColor.systemBlue.withAlphaComponent(0.5).cgColor.alpha == 0.5
 }
+do {
+  let made = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20), format: format).image { c in
+    UIColor.green.setFill(); c.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+    UIColor(patternImage: pngs.first.flatMap { UIImage(data: $0) }!).setFill(); UIRectFillUsingBlendMode(CGRect(x: 0, y: 0, width: 10, height: 20), .copy)
+  }
+  print(pixel(made, 15, 10) == [0, 255, 0, 255] && pixel(made, 5, 10) != [0, 255, 0, 255] ? "ok  " : "FAIL", "a copied pattern stays in its area", pixel(made, 15, 10), pixel(made, 5, 10))
+}
