@@ -8,6 +8,8 @@ struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     var disappear: (@MainActor () -> Void)?
     var change: (@MainActor (V, V) -> Void)?
     var isInitial = false
+    /// The older `onChange(of:perform:)`: its closure is the one from before the change, with what it captured then.
+    var asBefore = false
     /// For our own use: hidden tabs and covered screens count as shown.
     var ignoresHiding = false
     /// Runs for as long as the content is shown, and restarts when `value` changes.
@@ -36,7 +38,7 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
             guard old.value != new.value else { return }
             host.schedule(.change, of: self) { [weak self] in
                 guard self?.isMounted == true else { return }
-                new.change?(old.value, new.value)
+                (new.asBefore ? old : new).change?(old.value, new.value)
                 if new.task != nil, self?.hasAppeared == true { self?.startTask() }
             }
         } else {
@@ -106,7 +108,7 @@ extension View {
         LifecycleView(content: self, value: value, change: { _, _ in action() }, isInitial: initial)
     }
     nonisolated public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some View {
-        LifecycleView(content: self, value: value, change: { _, new in action(new) })
+        LifecycleView(content: self, value: value, change: { _, new in action(new) }, asBefore: true)
     }
     nonisolated public func task(priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
         LifecycleView(content: self, value: 0, task: action, priority: priority)

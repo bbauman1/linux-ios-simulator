@@ -59,7 +59,11 @@ private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool
 /// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
 extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
-extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
+extension EnvironmentValues {
+    var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } }
+    /// What `labelsVisibility(_:)` asked for around this view
+    public var labelsVisibility: Visibility { labelsAreHidden ? .hidden : .automatic }
+}
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
 public struct Toggle<Label: View>: View {

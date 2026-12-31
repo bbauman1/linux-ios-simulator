@@ -207,6 +207,10 @@ extension Timer {
         let target = target as AnyObject
         self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
     }
+    public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
+        let target = target as AnyObject
+        self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
+    }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {
         let t = Timer(timeInterval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
