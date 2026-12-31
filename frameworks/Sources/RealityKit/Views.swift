@@ -32,7 +32,7 @@ open class ARView: UIView, SCNSceneRendererDelegate {
   private func start() {
     eye.camera = SCNCamera(); eye.camera!.fieldOfView = 60; eye.camera!.zNear = 0.01; eye.camera!.zFar = 1000; eye.simdPosition = [0, 0, 2]; scene.stage.rootNode.addChildNode(eye)
     canvas.scene = scene.stage; canvas.delegate = self; canvas.autoenablesDefaultLighting = true; canvas.antialiasingMode = .multisampling4X; canvas.isUserInteractionEnabled = false; canvas.frame = bounds; canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]; addSubview(canvas)
-    scene.changed = { [weak self] in self?.look() }; surround(); look()
+    scene.changed = { [weak self] in self?.look() }; scene.ear = { [weak self] in self?.cameraTransform.matrix }; surround(); look()
   }
   open override func layoutSubviews() { super.layoutSubviews(); canvas.frame = bounds }
   private func surround() {

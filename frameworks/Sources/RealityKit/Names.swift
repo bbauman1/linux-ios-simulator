@@ -27,12 +27,8 @@ extension Entity {
   public static func animate(_ a: Animation, body: @escaping () -> Void, completion: (() -> Void)?) { completion?() }
   public func moveCharacter(by: SIMD3<Float>, deltaTime: Float, relativeTo: Entity?, collisionHandler: ((CharacterControllerComponent.Collision) -> Void)?) -> CharacterControllerComponent.CollisionFlags { [] }
   public func teleportCharacter(to: SIMD3<Float>, relativeTo: Entity?) {  }
-  public func playAudio(_ a: AudioResource) -> AudioPlaybackController { _missing("playAudio") }
-  public func prepareAudio(_ a: AudioResource) -> AudioPlaybackController { _missing("prepareAudio") }
-  public func stopAllAudio() {  }
   public func attach(_ a: GeometricPin?, to: GeometricPin) {  }
   public func applyTapForBehaviors() -> Bool { false }
-  public func playAudio(_ a: AudioResource, at: AVAudioTime) throws -> AudioPlaybackController { throw _unavailable() }
 }
 public protocol Resource: Sendable {
 }
@@ -829,16 +825,6 @@ extension AnimationEvents { public struct RootMotionDidUpdate: @unchecked Sendab
   public var suppressesAutomaticApplication: Bool = false
   public var deltaTime: TimeInterval = 0
   private var _entity: Entity?; public var entity: Entity { get { _entity ?? _missing() } set { _entity = newValue } }
-  init() {}
-} }
-public enum AudioEvents: Sendable {
-}
-extension AudioEvents { public struct PlaybackCompleted: @unchecked Sendable {
-  private var _playbackController: AudioPlaybackController?; public var playbackController: AudioPlaybackController { get { _playbackController ?? _missing() } set { _playbackController = newValue } }
-  init() {}
-} }
-extension AudioEvents { public struct PlaybackGroupCompleted: @unchecked Sendable {
-  private var _playbackController: AudioPlaybackGroupController?; public var playbackController: AudioPlaybackGroupController { get { _playbackController ?? _missing() } set { _playbackController = newValue } }
   init() {}
 } }
 public enum VideoPlayerEvents: Sendable {
@@ -2691,210 +2677,6 @@ extension NetworkCompatibilityToken { public enum Compatibility: Sendable {
 } }
 public protocol TransientComponent: Component {
 }
-public struct SpatialAudioComponent: Component, @unchecked Sendable {
-  private var _directivity: Audio.Directivity?; public var directivity: Audio.Directivity { get { _directivity ?? _missing() } set { _directivity = newValue } }
-  private var _distanceAttenuation: Audio.DistanceAttenuation?; public var distanceAttenuation: Audio.DistanceAttenuation { get { _distanceAttenuation ?? _missing() } set { _distanceAttenuation = newValue } }
-  init() {}
-}
-public struct AmbientAudioComponent: Component, @unchecked Sendable {
-  init() {}
-}
-public struct ChannelAudioComponent: Component, @unchecked Sendable {
-  init() {}
-}
-open class AudioPlaybackController: NSObject, @unchecked Sendable {
-  private var _resource: AudioResource?; open var resource: AudioResource { get { _resource ?? _missing() } set { _resource = newValue } }
-  open var speed: Double = 0
-  open var isPlaying: Bool = false
-  open var completionHandler: (() -> Void)? = nil
-  open var entity: Entity? = nil
-  open func play() {  }
-  open func pause() {  }
-  open func stop() {  }
-  open func seek(to: Duration) {  }
-  open func play(at: AVAudioTime) throws { throw _unavailable() }
-}
-open class AudioGeneratorController: NSObject, @unchecked Sendable {
-  private var _configuration: AudioGeneratorConfiguration?; open var configuration: AudioGeneratorConfiguration { get { _configuration ?? _missing() } set { _configuration = newValue } }
-  open var entity: Entity? = nil
-  open var isPlaying: Bool = false
-  open func play() {  }
-  open func stop() {  }
-}
-public struct AudioGeneratorConfiguration: @unchecked Sendable {
-  private var _layoutTag: AudioChannelLayoutTag?; public var layoutTag: AudioChannelLayoutTag { get { _layoutTag ?? _missing() } set { _layoutTag = newValue } }
-  public var mixGroupName: String? = nil
-  public init(layoutTag: AudioChannelLayoutTag, mixGroupName: String?) { self.layoutTag = layoutTag; self.mixGroupName = mixGroupName }
-  init() {}
-}
-open class AudioFileResource: AudioResource, @unchecked Sendable {
-  private var _configuration: AudioFileResource.Configuration?; open var configuration: AudioFileResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
-  private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
-  open var name: String = ""
-  open var loadingStrategy: AudioFileResource.LoadingStrategy = .preload
-  open var shouldLoop: Bool = false
-  public convenience init(named: String, from: String, in c: Bundle?) async throws { self.init() }
-  public convenience init(named: String, in b: Bundle?, configuration: AudioFileResource.Configuration) async throws { self.init(); self.configuration = configuration }
-  public convenience init(contentsOf: URL, withName: String?, configuration: AudioFileResource.Configuration) async throws { self.init(); self.configuration = configuration }
-  public convenience init(from: Data, configuration: AudioFileResource.Configuration) async throws { self.init(); self.configuration = configuration }
-  public static func load(named: String, from: String, in c: Bundle?) throws -> AudioFileResource { throw _unavailable() }
-  public static func load(named: String, in b: Bundle?, configuration: AudioFileResource.Configuration) throws -> AudioFileResource { throw _unavailable() }
-  public static func load(contentsOf: URL, withName: String?, configuration: AudioFileResource.Configuration) throws -> AudioFileResource { throw _unavailable() }
-  public static func load(named: String, in b: Bundle?, inputMode: AudioResource.InputMode, loadingStrategy: AudioFileResource.LoadingStrategy, shouldLoop: Bool) throws -> AudioFileResource { throw _unavailable() }
-  public static func load(contentsOf: URL, withName: String?, inputMode: AudioResource.InputMode, loadingStrategy: AudioFileResource.LoadingStrategy, shouldLoop: Bool) throws -> AudioFileResource { throw _unavailable() }
-}
-extension AudioFileResource { public struct Configuration: @unchecked Sendable {
-  public var loadingStrategy: AudioFileResource.LoadingStrategy = .preload
-  public var normalization: AudioResource.Normalization? = nil
-  public var calibration: AudioResource.Calibration? = nil
-  public var shouldRandomizeStartTime: Bool = false
-  public var shouldLoop: Bool = false
-  public var mixGroupName: String? = nil
-  public init(loadingStrategy: AudioFileResource.LoadingStrategy, shouldLoop: Bool, shouldRandomizeStartTime: Bool, normalization: AudioResource.Normalization?, calibration: AudioResource.Calibration?, mixGroupName: String?) { self.loadingStrategy = loadingStrategy; self.shouldLoop = shouldLoop; self.shouldRandomizeStartTime = shouldRandomizeStartTime; self.normalization = normalization; self.calibration = calibration; self.mixGroupName = mixGroupName }
-  init() {}
-} }
-extension AudioFileResource { public enum LoadingStrategy: Sendable {
-  case preload
-  case stream
-} }
-open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
-  open var resources: [AudioFileResource] = []
-  public convenience init(_ a: [AudioFileResource]) throws { self.init() }
-  public convenience init(named: String, from: String, in c: Bundle) async throws { self.init() }
-  public static func load(named: String, from: String, in c: Bundle?) throws -> AudioFileGroupResource { throw _unavailable() }
-}
-open class AudioBufferResource: AudioResource, @unchecked Sendable {
-  private var _configuration: AudioBufferResource.Configuration?; open var configuration: AudioBufferResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
-  private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
-  open var shouldLoop: Bool = false
-  public convenience init(buffer: AVAudioBuffer, configuration: AudioBufferResource.Configuration) throws { self.init(); self.configuration = configuration }
-  public convenience init(buffer: AVAudioBuffer, inputMode: AudioResource.InputMode, shouldLoop: Bool) throws { self.init(); self.shouldLoop = shouldLoop }
-}
-extension AudioBufferResource { public struct Configuration: @unchecked Sendable {
-  public var calibration: AudioResource.Calibration? = nil
-  public var mixGroupName: String? = nil
-  public var normalization: AudioResource.Normalization? = nil
-  public var shouldLoop: Bool = false
-  public var shouldRandomizeStartTime: Bool = false
-  public init(shouldLoop: Bool, shouldRandomizeStartTime: Bool, normalization: AudioResource.Normalization?, calibration: AudioResource.Calibration?, mixGroupName: String?) { self.shouldLoop = shouldLoop; self.shouldRandomizeStartTime = shouldRandomizeStartTime; self.normalization = normalization; self.calibration = calibration; self.mixGroupName = mixGroupName }
-  init() {}
-} }
-public struct AudioLibraryComponent: Component, @unchecked Sendable {
-  public var resources: [String : AudioResource] = [:]
-  public init(resources: [String : AudioResource]) { self.resources = resources }
-  init() {}
-}
-open class AudioResource: NSObject, @unchecked Sendable {
-  open var inputMode: AudioResource.InputMode = .nonSpatial
-}
-extension AudioResource { public enum InputMode: Sendable {
-  case nonSpatial
-  case spatial
-  case ambient
-} }
-extension AudioResource { public struct Calibration: @unchecked Sendable {
-  init() {}
-} }
-extension AudioResource { public struct Normalization: @unchecked Sendable {
-  public static var dynamic: AudioResource.Normalization { _missing() }
-  init() {}
-} }
-public struct Reverb: @unchecked Sendable {
-  public static var anechoic: Reverb { _missing() }
-  init() {}
-  public static func simulated(mesh: ReverbMeshResource, materials: [Audio.Material]) -> Reverb { _missing("simulated") }
-  public static func preset(_ a: Reverb.Preset) -> Reverb { _missing("preset") }
-}
-extension Reverb { public struct Preset: @unchecked Sendable {
-  public static var concertHall: Reverb.Preset { _missing() }
-  public static var largeRoom: Reverb.Preset { _missing() }
-  public static var largeRoomTreated: Reverb.Preset { _missing() }
-  public static var mediumRoomDry: Reverb.Preset { _missing() }
-  public static var mediumRoomTreated: Reverb.Preset { _missing() }
-  public static var outside: Reverb.Preset { _missing() }
-  public static var smallRoom: Reverb.Preset { _missing() }
-  public static var smallRoomBright: Reverb.Preset { _missing() }
-  public static var veryLargeRoom: Reverb.Preset { _missing() }
-  public static var verySmallRoomBright: Reverb.Preset { _missing() }
-  init() {}
-} }
-public struct ReverbComponent: Component, @unchecked Sendable {
-  private var _reverb: Reverb?; public var reverb: Reverb { get { _reverb ?? _missing() } set { _reverb = newValue } }
-  public init(reverb: Reverb) { self.reverb = reverb }
-  init() {}
-}
-public struct AudioMixGroup: @unchecked Sendable {
-  public var isMuted: Bool = false
-  public var name: String = ""
-  public var speed: Double = 0
-  public init(name: String) { self.name = name }
-  init() {}
-}
-public struct AudioMixGroupsComponent: Component, @unchecked Sendable {
-  public init(mixGroups: [AudioMixGroup]) {  }
-  init() {}
-  public func mixGroup(named: String) -> AudioMixGroup? { nil }
-  public func remove(named: String) {  }
-  public func set(_ a: AudioMixGroup) {  }
-}
-public enum Audio: Sendable {
-  public static func playAudio(_ a: [(AudioResource, Entity)]) throws -> AudioPlaybackGroupController { throw _unavailable() }
-  public static func playAudio(_ a: [(AudioResource, Entity)], at: AVAudioTime) throws -> AudioPlaybackGroupController { throw _unavailable() }
-  public static func prepareAudio(_ a: [(AudioResource, Entity)]) throws -> AudioPlaybackGroupController { throw _unavailable() }
-}
-extension Audio { public struct Material: @unchecked Sendable {
-  public static var `default`: Audio.Material { _missing() }
-  public var name: String? = nil
-  public static var concrete: Audio.Material { _missing() }
-  public static var brick: Audio.Material { _missing() }
-  public static var glass: Audio.Material { _missing() }
-  public static var metal: Audio.Material { _missing() }
-  public static var tile: Audio.Material { _missing() }
-  public static var marble: Audio.Material { _missing() }
-  public static var wood: Audio.Material { _missing() }
-  public static var parquet: Audio.Material { _missing() }
-  public static var dryWall: Audio.Material { _missing() }
-  public static var plaster: Audio.Material { _missing() }
-  public static var carpet: Audio.Material { _missing() }
-  public static var curtain: Audio.Material { _missing() }
-  public static var mattress: Audio.Material { _missing() }
-  public static var seatingUpholstered: Audio.Material { _missing() }
-  public static var seatingHard: Audio.Material { _missing() }
-  public static var water: Audio.Material { _missing() }
-  public static var ice: Audio.Material { _missing() }
-  public static var snow: Audio.Material { _missing() }
-  public static var sand: Audio.Material { _missing() }
-  public static var soil: Audio.Material { _missing() }
-  public static var gravel: Audio.Material { _missing() }
-  public static var trees: Audio.Material { _missing() }
-  public init(name: String?, absorption: Audio.Absorption, scattering: Audio.Scattering) { self.name = name }
-  init() {}
-  @discardableResult public func scalingAbsorption(by: @escaping (Float) -> Float) -> Audio.Material { _missing("scalingAbsorption") }
-  @discardableResult public func scalingScattering(by: @escaping (Float) -> Float) -> Audio.Material { _missing("scalingScattering") }
-  public func absorption(_ a: Audio.Absorption) -> Audio.Material { _missing("absorption") }
-  public func scattering(_ a: Audio.Scattering) -> Audio.Material { _missing("scattering") }
-} }
-extension Audio { public struct Absorption: @unchecked Sendable {
-  public static var `default`: Audio.Absorption { _missing() }
-  public init(dictionaryLiteral: (Float, Float)...) {  }
-  init() {}
-  public static func uniform(_ a: Float) -> Audio.Absorption { _missing("uniform") }
-  @discardableResult public func scaled(by: @escaping (Float) -> Float) -> Audio.Absorption { _missing("scaled") }
-} }
-extension Audio { public struct Scattering: @unchecked Sendable {
-  public static var `default`: Audio.Scattering { _missing() }
-  public init(dictionaryLiteral: (Float, Float)...) {  }
-  init() {}
-  public static func uniform(_ a: Float) -> Audio.Scattering { _missing("uniform") }
-  @discardableResult public func scaled(by: @escaping (Float) -> Float) -> Audio.Scattering { _missing("scaled") }
-} }
-extension Audio { public enum Directivity: Sendable {
-  case beam(focus: Double)
-} }
-extension Audio { public enum DistanceAttenuation: Sendable {
-  case rolloff(factor: Double)
-  public static var `default`: Audio.DistanceAttenuation { _missing() }
-} }
 open class ReverbMeshResource: NSObject, @unchecked Sendable {
   public convenience init(positions: [SIMD3<Float>], triangleIndices: [UInt32], materials: [UInt32]) throws { self.init() }
   public convenience init(from: [MeshDescriptor]) throws { self.init() }
@@ -2902,16 +2684,6 @@ open class ReverbMeshResource: NSObject, @unchecked Sendable {
   public static func shoebox(size: SIMD3<Float>) -> Self { _missing("shoebox") }
   public static func box(size: SIMD3<Float>) -> Self { _missing("box") }
   public static func plane(width: Float, depth: Float) -> Self { _missing("plane") }
-}
-open class AudioPlaybackGroupController: NSObject, @unchecked Sendable {
-  open var speed: Double = 0
-  open var resourcesAndEntities: [(AudioResource, Entity)] = []
-  open var isPlaying: Bool = false
-  open func play(at: AVAudioTime) throws { throw _unavailable() }
-  open func seek(to: Duration) {  }
-  open func play() {  }
-  open func pause() {  }
-  open func stop() {  }
 }
 public struct VideoPlayerComponent: Component, @unchecked Sendable {
   public var isPassthroughTintingEnabled: Bool = false

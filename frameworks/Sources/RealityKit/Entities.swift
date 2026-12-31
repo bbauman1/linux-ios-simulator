@@ -100,6 +100,7 @@ open class Entity: Identifiable, Hashable, CustomDebugStringConvertible, @unchec
   private(set) var kids: [Entity] = []
   public private(set) weak var parent: Entity?
   weak var home: Scene?
+  var sounds: [WeakSound] = []
   public var scene: Scene? { home ?? parent?.scene }
   public var children: ChildCollection { get { ChildCollection(entity: self) } set {} }
   open func addChild(_ child: Entity, preservingWorldTransform keep: Bool = false) { insert(child, kids.count, keep) }
@@ -237,9 +238,10 @@ extension Entity: HasHierarchy, HasTransform, HasSynchronization {}
 
 public final class LoadRequest<Output>: Publisher, @unchecked Sendable {
   public typealias Failure = any Error
-  let error: any Error
-  init(_ error: any Error) { self.error = error }
-  public func receive<S: Subscriber>(subscriber: S) where S.Input == Output, S.Failure == any Error { Fail<Output, any Error>(error: error).receive(on: DispatchQueue.main).receive(subscriber: subscriber) }
+  let result: Result<Output, any Error>
+  init(_ error: any Error) { result = .failure(error) }
+  init(_ make: () throws -> Output) { result = Result(catching: make) }
+  public func receive<S: Subscriber>(subscriber: S) where S.Input == Output, S.Failure == any Error { result.publisher.receive(on: DispatchQueue.main).receive(subscriber: subscriber) }
 }
 
 // MARK: Models
