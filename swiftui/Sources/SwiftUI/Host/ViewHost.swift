@@ -21,6 +21,8 @@ import Foundation
     var passesSameViews = false
     /// Set below a view or a closure of the app that has just run. Below views of ours that were made again, the app's views can still be the same.
     var passesNewAppViews = false
+    /// The kinds of nodes that have read an `@Observable` model.
+    var readsModels: Set<ObjectIdentifier> = []
     private var knownAsOurs: [ObjectIdentifier: Bool] = [:]
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {

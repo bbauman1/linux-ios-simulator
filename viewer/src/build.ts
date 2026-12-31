@@ -5,14 +5,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 export interface Problem { message: string; places: string[] }
 export interface Report { steps: string[]; packages: Problem[]; frameworks: Problem[]; names: Problem[]; other: Problem[] }
 
 const MISSING_MODULE = /^(?:no such module '([\w.]+)'|unable to resolve module dependency: '([\w.]+)')/;
-const MISSING_NAME = /^(cannot find |value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute|no exact matches in call to)/;
+const MISSING_NAME = /^(cannot find |value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute)/;
+/** A variable or function of the app is more likely than one of Apple's, whose functions mostly start with their framework. */
+const OWN_NAME = /^cannot find '(?!k[A-Z]|with[A-Z]|[a-z]+_)[a-z]\w*' in scope/;
 
 const PACKAGE = "package: ";
 const WAY_OUT = "https://github.com/bbauman1/tapsim/issues";
@@ -42,8 +44,14 @@ function knownSteps(output: string, base: string): string[] {
 }
 const KNOWN = /source file is missing$|The sandbox is not in sync with the Podfile\.lock|contains Objective-C .*could not be set up/;
 
+/** Whether a name that the compiler doesn't know was probably meant to be the app's own: `own` has the types that its sources declare. */
+function isOwn(message: string, own: Set<string>): boolean {
+  const type = /^(?:value of )?type '(?:any |some )?(\w+)(?:\.Type|[?!])?' has no/.exec(message);
+  return OWN_NAME.test(message) || !!type && own.has(type[1]!);
+}
+
 /** Groups the errors in compiler output. Each error counts once per place, although compilers repeat them. */
-export function report(output: string, base: string): Report {
+export function report(output: string, base: string, own = new Set<string>()): Report {
   const all = new Map<string, Set<string>>();
   const add = (message: string, place: string) => {
     const places = all.get(message) ?? new Set();
@@ -76,7 +84,7 @@ export function report(output: string, base: string): Report {
     }
     const module = MISSING_MODULE.exec(message);
     const problem = { message: module ? (module[1] ?? module[2])! : message, places: [...set] };
-    (module ? result.frameworks : MISSING_NAME.test(message) ? result.names : result.other).push(problem);
+    (module ? result.frameworks : MISSING_NAME.test(message) && !isOwn(message, own) ? result.names : result.other).push(problem);
   }
   // A module of a package that could not be read is missing for that reason only.
   result.frameworks = result.frameworks.filter((problem) => !products.has(problem.message));
@@ -101,8 +109,16 @@ function shorten(file: string, base: string): string {
 }
 const IN_PACKAGE = "package ";
 
+/** The line of the app that a place names. */
+function codeAt(place: string | undefined, base: string): string {
+  const found = /^(.+):(\d+)$/.exec(place ?? ""), file = found && resolve(base, found[1]!);
+  if (!file || !existsSync(file)) return "";
+  const line = (readFileSync(file, "utf8").split("\n")[Number(found![2]) - 1] ?? "").trim();
+  return line.length > 160 ? `${line.slice(0, 160)}…` : line;
+}
+
 /** What stands in the way, in a few lines. `whole` lists everything, for the file that the short form points to. */
-export function text(found: Report, log: string, whole = "", all = false): string {
+export function text(found: Report, log: string, whole = "", all = false, base = process.cwd()): string {
   const lines: string[] = [];
   let cut = false;
   const section = (title: string, problems: Problem[], limit: number) => {
@@ -114,6 +130,8 @@ export function text(found: Report, log: string, whole = "", all = false): strin
       const more = places.length > shown ? ` and ${places.length - shown} more` : "";
       if (more) cut = true;
       lines.push(`  ${message}${places.length ? `   ${places.slice(0, shown).join(", ")}${more}` : ""}`);
+      const code = title.startsWith("Frameworks") ? "" : codeAt(places[0], base);
+      if (code) lines.push(`      ${code}`);
     }
     if (problems.length > limit) { cut = true; lines.push(`  and ${problems.length - limit} more`); }
   };
@@ -125,8 +143,8 @@ export function text(found: Report, log: string, whole = "", all = false): strin
   const missing = found.frameworks.length + found.names.length > 0;
   section("Swift packages of the app that could not be read. Fix this first, because the rest may follow from it:", found.packages, 10);
   section("Frameworks that tapsim does not have:", found.frameworks, 20);
-  section("Names that tapsim does not know. They may belong to a framework above, or be missing here, or be mistakes in the app:", found.names, 12);
-  section(missing ? "Other errors. Some may only follow from the ones above:" : "Other errors:", found.other, missing ? 4 : 12);
+  section("Names that tapsim does not know. They may belong to a framework above, or be missing here:", found.names, 12);
+  section(missing ? "Other errors, in the app's own code or following from the ones above:" : "Errors in the app's own code, or of the build:", found.other, missing ? 6 : 12);
   const places = [...found.frameworks, ...found.names, ...found.other].flatMap((problem) => problem.places);
   const packages = [...new Set(places.filter((place) => place.startsWith(IN_PACKAGE)).map((place) => place.slice(IN_PACKAGE.length).split(":")[0]!))];
   if (missing && places.some((place) => !place.startsWith(IN_PACKAGE))) lines.push("",
@@ -149,6 +167,14 @@ function failedCompiles(output: string): { swiftc: string; files: string[] }[] {
     if (found) steps.set(line, { swiftc: found[1]!, files: found[2]!.split(" ").map((f) => f.slice(1)) });
   }
   return [...steps.values()];
+}
+
+/** The types that the app and its packages declare. */
+function declaredTypes(steps: { files: string[] }[]): Set<string> {
+  const found = new Set<string>();
+  for (const file of new Set(steps.flatMap((step) => step.files.flatMap(readArguments)).filter((argument) => argument.endsWith(".swift") && existsSync(argument))))
+    for (const match of readFileSync(file, "utf8").matchAll(/\b(?:struct|class|enum|actor|protocol|typealias)\s+([A-Z]\w*)/g)) found.add(match[1]!);
+  return found;
 }
 
 const readArguments = (file: string) =>
@@ -211,12 +237,13 @@ async function main() {
     file.end(); return;
   }
   const steps = failedCompiles(output);
-  let found = report(output, base);
+  const own = declaredTypes(steps);
+  let found = report(output, base, own);
   if (found.frameworks.length && steps.length) {
     const again = steps.map(checkAgain).join("\n");
     file.write(`\nChecked again, with empty modules in place of missing frameworks:\n${again}`);
     // What has no place in a source file, such as a package that could not be read, is only in the first output.
-    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /source file is missing$|build tool plugin.*not run$|cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
+    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /source file is missing$|build tool plugin.*not run$|cannot read manifest/.test(line)).join("\n") + "\n" + again, base, own);
   }
   file.end();
   if (found.steps.length + found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(lastWords(output));
