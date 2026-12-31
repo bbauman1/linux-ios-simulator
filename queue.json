@@ -126,7 +126,9 @@
    "title": "Give a release's build more time",
    "body": "Compiling everything for release 7e8e4af took 34 minutes on GitHub, after 20 minutes two hours before it, and is stopped after 40. A stopped build is tried again from where it was, but that costs time and could fail twice. The limit is now 60 minutes, and 70 for the package for Objective-C apps.",
    "since": 1798690559.6234083,
-   "hurry": false
+   "hurry": false,
+   "ok": "90f359142f89f24b8d967b1e1a9e96a877d35c1b",
+   "on": "5afa62a912fad1878d1bb39814bb25cb57f14ee0"
   },
   {
    "pr": 1000181,
@@ -203,23 +205,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691884.6573215,
-  "beat": 1798691884.6573217
+  "since": 1798691887.2092192,
+  "beat": 1798691887.2092197
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ae6756ef",
-   "kind": "check",
-   "prs": [
-    1000180
-   ],
-   "shas": [
-    "90f359142f89f24b8d967b1e1a9e96a877d35c1b"
-   ],
-   "since": 1798690765.5126677,
-   "beat": 1798691856.9584641
-  },
   {
    "by": "0c26ddbd",
    "kind": "check",
