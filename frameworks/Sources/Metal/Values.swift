@@ -324,7 +324,7 @@ public struct _MTLPackedFloat3: Sendable {
   public var elements: (Float, Float, Float) { get { (x, y, z) } set { (x, y, z) = newValue } }
   public init(_ x: Float, _ y: Float, _ z: Float) { self.x = x; self.y = y; self.z = z }
   public init() { self.init(0, 0, 0) }
-  public subscript(i: Int) -> Float { get { i == 0 ? x : i == 1 ? y : z } set { if i == 0 { x = newValue } else if i == 1 { y = newValue } else { z = newValue } } }
+  @_disfavoredOverload public subscript(i: Int) -> Float { get { i == 0 ? x : i == 1 ? y : z } set { if i == 0 { x = newValue } else if i == 1 { y = newValue } else { z = newValue } } }
 }
 public struct _MTLPackedFloat4x3: Sendable {
   public var columns: (MTLPackedFloat3, MTLPackedFloat3, MTLPackedFloat3, MTLPackedFloat3)
