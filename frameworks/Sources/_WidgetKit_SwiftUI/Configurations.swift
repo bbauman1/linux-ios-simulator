@@ -1,6 +1,6 @@
 @_exported import WidgetKit
 @_spi(Host) import SwiftUI
-import AppIntents
+import _AppIntents_SwiftUI  // also loads its `Button(intent:)` for files that only import WidgetKit
 import Intents
 import ActivityKit
 
