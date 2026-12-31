@@ -58,7 +58,8 @@ extension MKOverlay {
   open internal(set) var location: CLLocation?
   open var coordinate: CLLocationCoordinate2D { location?.coordinate ?? kCLLocationCoordinate2DInvalid }
   open var isUpdating: Bool { false }
-  open var heading: CLHeading? { nil }
+  /// Only while the map turns with the device.
+  open internal(set) var heading: CLHeading?
   open var title: String? = "My Location", subtitle: String?
   override init() {}
 }
@@ -173,16 +174,22 @@ public struct MKTileOverlayPath: Hashable, Sendable {
 
 /// Apple's renderers draw in a space of their own, whose unit is a map point. A subclass of the app does that here too.
 /// The shapes below are drawn directly on the view instead, which also works on a map that leans back.
-/*@objc(MKOverlayRenderer)*/ @preconcurrency @MainActor open class MKOverlayRenderer: NSObject {
-  public nonisolated(unsafe) let overlay: any MKOverlay
+/*@objc(MKOverlayRenderer)*/ open class MKOverlayRenderer: NSObject {
+  public let overlay: any MKOverlay
   open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var blendMode = CGBlendMode.normal
-  open private(set) var contentScaleFactor: CGFloat = 3
+  /// Measured on iOS 18.0 and 27.2: the screen's scale once the renderer is on a map, and 1 before.
+  open private(set) var contentScaleFactor: CGFloat = 1
   weak var map: MKMapView?
-  public nonisolated init(overlay: any MKOverlay) { self.overlay = overlay }
+  @MainActor func attach(to map: MKMapView) { self.map = map; let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
+  public init(overlay: any MKOverlay) { self.overlay = overlay }
   /// Draws nothing. Apps return it where they have no other answer.
-  public nonisolated convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
-  open func setNeedsDisplay() { map?.redrawShapes() }
+  public convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
+  /// Apps draw and change their own renderers on any thread, as this class is on none.
+  open func setNeedsDisplay() {
+    guard map != nil else { return }
+    if Thread.isMainThread { MainActor.assumeIsolated { map?.redrawShapes() } } else { nonisolated(unsafe) let me = self; DispatchQueue.main.async { me.setNeedsDisplay() } }
+  }
   open func setNeedsDisplay(_ mapRect: MKMapRect) { setNeedsDisplay() }
   open func setNeedsDisplay(_ mapRect: MKMapRect, zoomScale: MKZoomScale) { setNeedsDisplay() }
 
@@ -199,22 +206,23 @@ public struct MKTileOverlayPath: Hashable, Sendable {
   /// Whether the app may have changed how this draws.
   var isOwn: Bool { String(reflecting: type(of: self)).hasPrefix("MapKit.") }
   func paint(_ context: CGContext, _ projection: Projection) {
-    let zoom = 1 / projection.scale, shown = projection.bounds
-    guard canDraw(shown, zoomScale: zoom) else { return }
+    // Apps hear the next power of two, as measured. Apple draws tiles of that scale and then fits them to the map, so widths come out a little off.
+    let zoom = 1 / projection.scale, told = exp2((log2(zoom) - 1e-9).rounded(.up)), shown = projection.bounds
+    guard canDraw(shown, zoomScale: told) else { return }
     let zero = projection.point(origin)
     context.saveGState()
     context.setAlpha(alpha); context.setBlendMode(blendMode)
     context.translateBy(x: zero.x, y: zero.y); context.rotate(by: -projection.heading * .pi / 180); context.scaleBy(x: zoom, y: zoom)
     UIGraphicsPushContext(context)
-    draw(shown, zoomScale: zoom, in: context)
+    draw(shown, zoomScale: told, in: context)
     UIGraphicsPopContext()
     context.restoreGState()
   }
 }
 public typealias MKZoomScale = CGFloat
-public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / max(zoomScale, 1e-9) }
+public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 9 / max(zoomScale, 1e-9) }
 
-/*@objc(MKOverlayPathRenderer)*/ @preconcurrency @MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
+/*@objc(MKOverlayPathRenderer)*/ open class MKOverlayPathRenderer: MKOverlayRenderer {
   open var fillColor: UIColor? { didSet { setNeedsDisplay() } }
   open var strokeColor: UIColor? { didSet { setNeedsDisplay() } }
   open var lineWidth: CGFloat = 0 { didSet { setNeedsDisplay() } }
@@ -228,7 +236,8 @@ public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / ma
     made = path(Projection(center: .init(x: bounds.minX, y: bounds.minY), scale: 1, size: .zero))
   }
   open func invalidatePath() { made = nil; setNeedsDisplay() }
-  open func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { stroke(context, 1 / zoomScale) }
+  /// With the screen's scale, as measured: a subclass that calls super.draw gets lines three times as thick as a plain renderer's on a 3x screen.
+  open func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { stroke(context, contentScaleFactor / zoomScale) }
   open func applyFillProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { if let fillColor { context.setFillColor(fillColor.cgColor) } }
   open func strokePath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.strokePath() }
   open func fillPath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.fillPath(using: .evenOdd) }
@@ -284,12 +293,12 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
   add(places.map(MKMapPoint.init), closed: closed, to: path, projection)
   return path
 }
-/*@objc(MKPolylineRenderer)*/ @preconcurrency @MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
+/*@objc(MKPolylineRenderer)*/ open class MKPolylineRenderer: MKOverlayPathRenderer {
   open var strokeStart: CGFloat = 0 { didSet { setNeedsDisplay() } }
   open var strokeEnd: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var polyline: MKPolyline { overlay as! MKPolyline }
-  public nonisolated init(polyline: MKPolyline) { super.init(overlay: polyline) }
-  public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  public init(polyline: MKPolyline) { super.init(overlay: polyline) }
+  public override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPoint).map { [$0.places] } ?? [] }
   override func path(_ projection: Projection) -> CGPath? {
     let path = CGMutablePath()
@@ -313,12 +322,12 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return result
   }
 }
-/*@objc(MKMultiPolylineRenderer)*/ @preconcurrency @MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
+/*@objc(MKMultiPolylineRenderer)*/ open class MKMultiPolylineRenderer: MKPolylineRenderer {
   open var multiPolyline: MKMultiPolyline { overlay as! MKMultiPolyline }
-  public nonisolated init(multiPolyline: MKMultiPolyline) { super.init(overlay: multiPolyline) }
+  public init(multiPolyline: MKMultiPolyline) { super.init(overlay: multiPolyline) }
   override var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPolyline)?.polylines.map(\.places) ?? [] }
 }
-/*@objc(MKGradientPolylineRenderer)*/ @preconcurrency @MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
+/*@objc(MKGradientPolylineRenderer)*/ open class MKGradientPolylineRenderer: MKPolylineRenderer {
   open private(set) var locations: [CGFloat] = [], colors: [UIColor] = []
   open func setColors(_ colors: [UIColor], locations: [CGFloat]) { self.colors = colors; self.locations = locations; strokeColor = colors.first }
   /// In short pieces, each with the color of its place.
@@ -334,11 +343,11 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     }
   }
 }
-/*@objc(MKPolygonRenderer)*/ @preconcurrency @MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
+/*@objc(MKPolygonRenderer)*/ open class MKPolygonRenderer: MKOverlayPathRenderer {
   open var polygon: MKPolygon { overlay as! MKPolygon }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
-  public nonisolated init(polygon: MKPolygon) { super.init(overlay: polygon) }
-  public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  public init(polygon: MKPolygon) { super.init(overlay: polygon) }
+  public override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   var polygons: [MKPolygon] { (overlay as? MKPolygon).map { [$0] } ?? [] }
   override func path(_ projection: Projection) -> CGPath? {
     let path = CGMutablePath()
@@ -349,23 +358,23 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return path
   }
 }
-/*@objc(MKMultiPolygonRenderer)*/ @preconcurrency @MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
+/*@objc(MKMultiPolygonRenderer)*/ open class MKMultiPolygonRenderer: MKPolygonRenderer {
   open var multiPolygon: MKMultiPolygon { overlay as! MKMultiPolygon }
-  public nonisolated init(multiPolygon: MKMultiPolygon) { super.init(overlay: multiPolygon) }
+  public init(multiPolygon: MKMultiPolygon) { super.init(overlay: multiPolygon) }
   override var polygons: [MKPolygon] { (overlay as? MKMultiPolygon)?.polygons ?? [] }
 }
-/*@objc(MKCircleRenderer)*/ @preconcurrency @MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
+/*@objc(MKCircleRenderer)*/ open class MKCircleRenderer: MKOverlayPathRenderer {
   open var circle: MKCircle { overlay as! MKCircle }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
-  public nonisolated init(circle: MKCircle) { super.init(overlay: circle) }
-  public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  public init(circle: MKCircle) { super.init(overlay: circle) }
+  public override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   override func path(_ projection: Projection) -> CGPath? { (overlay as? MKCircle).map { MapKit.circle($0.coordinate, $0.radius, projection) } }
 }
-/*@objc(MKTileOverlayRenderer)*/ @preconcurrency @MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
+/*@objc(MKTileOverlayRenderer)*/ open class MKTileOverlayRenderer: MKOverlayRenderer {
   private enum Slot { case loading, ready(CGImage), failed }
   private var tiles: [MKTileOverlayPath: Slot] = [:]
-  public nonisolated init(tileOverlay: MKTileOverlay) { super.init(overlay: tileOverlay) }
-  public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  public init(tileOverlay: MKTileOverlay) { super.init(overlay: tileOverlay) }
+  public override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   open func reloadData() { tiles = [:]; setNeedsDisplay() }
   override func paint(_ context: CGContext, _ projection: Projection) {
     guard isOwn else { return super.paint(context, projection) }

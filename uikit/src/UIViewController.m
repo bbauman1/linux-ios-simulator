@@ -124,7 +124,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { CGFloat side = SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact ? 20 : 16; return NSDirectionalEdgeInsetsMake(0, side, 0, side); }
 - (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
-- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
+- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.simOwnMargins; }
 - (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   UISplitViewController *s = self.splitViewController;
