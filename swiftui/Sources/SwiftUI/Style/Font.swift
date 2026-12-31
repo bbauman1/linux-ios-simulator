@@ -89,6 +89,34 @@ public struct Font: Hashable, Sendable {
     }
 }
 
+extension Font {
+    /// What decides which font a text style is: the reader's text size.
+    public struct Context: Hashable, Sendable { let size: DynamicTypeSize }
+
+    /// A font with its final size and weight. With UIKit it also has `ctFont`.
+    public struct Resolved: Hashable, Sendable {
+        @_spi(Host) public let font: ResolvedFont
+        public let leading: Leading
+        let capitals: SmallCaps?
+        public var pointSize: CGFloat { font.size }
+        public var weight: Weight { Weight(value: font.weight) }
+        public var isBold: Bool { font.weight >= Weight.semibold.value }
+        public var isItalic: Bool { font.isItalic }
+        public var isMonospaced: Bool { font.design == .monospaced }
+        public var isLowercaseSmallCaps: Bool { capitals == .all || capitals == .lowercase }
+        public var isUppercaseSmallCaps: Bool { capitals == .all || capitals == .uppercase }
+    }
+
+    public func resolve(in context: Context) -> Resolved {
+        var env = EnvironmentValues()
+        env.dynamicTypeSize = context.size
+        return Resolved(font: resolve(in: env), leading: spacing, capitals: capitals)
+    }
+}
+extension EnvironmentValues {
+    public var fontResolutionContext: Font.Context { Font.Context(size: dynamicTypeSize) }
+}
+
 @_spi(Host) public struct ResolvedFont: Hashable, Sendable {
     /// Nil for the system font.
     public var family: String?

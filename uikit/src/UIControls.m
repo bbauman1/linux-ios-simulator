@@ -103,7 +103,7 @@ NSString *SIMFirstText(UIView *v) {
 - (CGSize)intrinsicContentSize { CGSize s = [self simSize]; return CGSizeMake(s.width - 2, s.height); }
 - (CGSize)sizeThatFits:(CGSize)z { return [self simSize]; }
 - (NSString *)simAccessibilityRole { return @"checkBox"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 // Named after the row it is in.
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
@@ -312,7 +312,7 @@ NSString *SIMFirstText(UIView *v) {
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g.view == self || !self.tracking; }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; return Now() ? b : CGRectMake(-2, 5.0 / 3, b.size.width + 4, 31); }
 - (NSString *)simAccessibilityRole { return @"slider"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%g", _value]; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
@@ -325,7 +325,7 @@ NSString *SIMFirstText(UIView *v) {
 @implementation _UIStepperButton
 - (void)layoutSubviews { [super layoutSubviews]; _glyph.frame = self.bounds; }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 - (void)simStateChanged {
   [super simStateChanged];
@@ -439,7 +439,7 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 - (NSString *)simAccessibilityRole { return @"radioButton"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: _label.text; }
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -773,7 +773,7 @@ NSString *SIMFirstText(UIView *v) {
   _fill.frame = CGRectMake(0, 0, b.size.width * _progress, b.size.height);
 }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; return CGRectMake(0, -10, b.size.width, b.size.height + 20); }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Progress"; }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }
 @end

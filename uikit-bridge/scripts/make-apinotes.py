@@ -10,6 +10,7 @@ import pathlib, sys
 TYPES = """
 UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
 UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
+UIInterpolatingMotionEffectType UIInterpolatingMotionEffect.EffectType
 UISwitchStyle UISwitch.Style
 UISegmentedControlSegment UISegmentedControl.Segment
 UISheetPresentationControllerPlacement UISheetPresentationController.Placement
@@ -282,7 +283,7 @@ UICalendarViewDecoration +decorationWithColor:size: default(color:size:)
 UICalendarViewDecoration +decorationWithImage:color:size: image(_:color:size:)
 UICalendarViewDecoration initWithCustomViewProvider: init(customViewProvider:)
 UICalendarViewDelegate calendarView:decorationForDateComponents: calendarView(_:decorationFor:)
-UICalendarView setVisibleDateComponents:animated: setVisible(_:animated:)
+UICalendarView setVisibleDateComponents:animated: setVisibleDateComponents(_:animated:)
 UICalendarSelectionMultiDate setSelectedDates:animated: setSelectedDates(_:animated:)
 UICalendarSelectionSingleDate setSelectedDate:animated: setSelected(_:animated:)
 NSCollectionLayoutDimension +fractionalWidthDimension: fractionalWidth(_:)
@@ -438,6 +439,8 @@ UIKeyboardIsLocalUserInfoKey UIResponder.keyboardIsLocalUserInfoKey
 UIApplicationOpenURLOptionsSourceApplicationKey UIApplication.OpenURLOptionsKey.sourceApplication
 UIApplicationOpenURLOptionsAnnotationKey UIApplication.OpenURLOptionsKey.annotation
 UIApplicationOpenURLOptionsOpenInPlaceKey UIApplication.OpenURLOptionsKey.openInPlace
+UIApplicationStatusBarFrameUserInfoKey UIApplication.statusBarFrameUserInfoKey
+UIApplicationStatusBarOrientationUserInfoKey UIApplication.statusBarOrientationUserInfoKey
 UIApplicationOpenSettingsURLString UIApplication.openSettingsURLString
 UIApplicationOpenNotificationSettingsURLString UIApplication.openNotificationSettingsURLString
 UITableViewAutomaticDimension UITableView.automaticDimension

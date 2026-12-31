@@ -8,6 +8,7 @@
 // Nothing has focus, so a view or view controller only says what it would like.
 #define SIM_FOCUS(empty) \
   - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (UIView *)preferredFocusedView { id first = self.preferredFocusEnvironments.firstObject; return [first isKindOfClass:[UIView class]] ? first : nil; } \
   - (void)setNeedsFocusUpdate {} \
   - (void)updateFocusIfNeeded {} \
   - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
@@ -299,6 +300,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simUpdateTraits;
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+// Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
+@property(nonatomic, readonly) BOOL simBlocksBehind;
 /// The frame to report, in own coordinates; the bounds unless a control says otherwise.
 @property(nonatomic, readonly) CGRect simAccessibilityRect;
 @property(nonatomic) UIEdgeInsets simBarInsets;
@@ -308,6 +311,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+/// The constraints in a subview that is solved alone have to be solved again. A view that gives it its size may have to do so again.
+- (void)simPartChanged:(UIView *)part;
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
 - (void)simLayoutMaskChanged;
 - (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
@@ -393,6 +398,8 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
+/// Ends a transition that is running, at its end.
+- (void)simFinishNow;
 - (CGFloat)simBottomFor:(UIViewController *)c;
 @end
 @interface UIBarItem ()
@@ -768,6 +775,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
+- (void)simFindKeyWindow;  // after the key window went away
 @property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
 // The window with the first responder, while another one is key. The field keeps the caret, but the keyboard is away until its window is key.
@@ -837,6 +845,8 @@ extern NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *provider, 
 
 #pragma mark Right to left
 extern BOOL SIMAppIsRightToLeft(void);
+/// What the app set for isAccessibilityElement, or else `usual`.
+extern BOOL SIMSpeaks(id view, BOOL usual);
 @interface UIView (SIMRightToLeft)
 @property(nonatomic, readonly) BOOL simRTL;
 /// For views that place their parts by hand, counting from the left. Runs `layout`, then mirrors the subviews that it placed

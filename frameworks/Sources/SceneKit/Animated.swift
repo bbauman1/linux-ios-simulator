@@ -9,13 +9,16 @@ public final class _SCNMoves {
   private var all: [Move] = []
   /// The names of the values that can move, by the path that an app uses
   private let names: [String: String]
-  init(_ names: [String: String]) { self.names = names }
-  func knows(_ path: String) -> Bool { names[path] != nil }
+  /// Whether any other path is the name of a value too, such as an argument of a shader modifier
+  private let rest: Bool
+  init(_ names: [String: String], rest: Bool = false) { self.names = names; self.rest = rest }
+  func knows(_ path: String) -> Bool { rest || names[path] != nil }
+  private func name(_ path: String) -> String? { names[path] ?? (rest ? path : nil) }
 
   func seen(_ name: String, _ model: SIMD4<Float>, at time: Double = CACurrentMediaTime()) -> SIMD4<Float> {
     guard !all.isEmpty else { return model }
     var out = model
-    for m in all { Playing.follow(m.playing.animation, (m.held ?? time) - m.playing.start, nil, { self.names[$0] == name ? out : nil }) { if self.names[$0] == name { out = $1 } } }
+    for m in all { Playing.follow(m.playing.animation, (m.held ?? time) - m.playing.start, nil, { self.name($0) == name ? out : nil }) { if self.name($0) == name { out = $1 } } }
     return out
   }
   /// Takes out what has ended, and tells its delegate. Returns whether something still moves.
