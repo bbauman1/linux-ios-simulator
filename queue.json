@@ -60,7 +60,9 @@
    "title": "Read and write more kinds of image files, and faster distortion effects",
    "body": "**Image files**\n- Read: animated PNG, TIFF (all common kinds: grey, colours, tables, CMYK, 1 to 32 bits; plain, LZW, PackBits and Deflate; strips, tiles and pages), BMP with runs, and icons with all their sizes. They work in ImageIO for Swift and Objective-C, and in `UIImage`.\n- Write: animated PNG, TIFF, HEIC and AVIF, and `UIImage.heicData()`.\n- Pillow, ImageMagick and FFmpeg read 60 test files next to ours: at most one level apart. 6,000 damaged files don't crash it.\n- `setup.sh` and `install.sh` add libheif's two encoder plugins (about 60 KB each; the libraries behind them come with FFmpeg already). Without them only writing HEIC and AVIF fails, with a line that says what to install.\n\n**Text**\n- Raised and lowered text makes its line taller on its side and keeps the room on the other, as measured in SwiftUI on iOS 18.0 and 27.2.\n\n**Shaders**\n- Metal functions with an index inside an index (`a[b[0]]`) run on eight pixels at once.\n- Distortion effects: a full page takes about 6 ms on four cores, was 17.\n- Effects that twist a page (swirls) read the page ahead: about 19 ms for two pages at once, was 24.\n\n**Metal**\n- With four samples a pixel, edges on targets with 16 or 32 bits a channel could count a wrong sample since #613. `metal_shader_tests` found it.\n\nTests: renderer, ImageIO in both languages, an index inside an index in a Metal shader.",
    "since": 1798688613.0174263,
-   "hurry": false
+   "hurry": false,
+   "ok": "9c3b37480fe22eed1660471d75894cc074318c4d",
+   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
    "pr": 1000166,
@@ -150,8 +152,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689556.43557,
-  "beat": 1798689556.4355702
+  "since": 1798689558.4180794,
+  "beat": 1798689558.4180799
  },
  "limit": 8,
  "runs": [
@@ -166,18 +168,6 @@
    ],
    "since": 1798688513.5357335,
    "beat": 1798689504.5092878
-  },
-  {
-   "by": "f07d4e12",
-   "kind": "check",
-   "prs": [
-    1000165
-   ],
-   "shas": [
-    "9c3b37480fe22eed1660471d75894cc074318c4d"
-   ],
-   "since": 1798688620.1021175,
-   "beat": 1798689498.3839176
   },
   {
    "by": "8dab7efa",
