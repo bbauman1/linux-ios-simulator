@@ -33,7 +33,7 @@ BADGES = {  # name: (icon, on a disc?)
     "questionmark": ("question-mark", True), "exclamationmark": ("exclamation-mark", True),
     "ellipsis": ("dots-three", True), "clock": ("clock", False), "key": ("key", False), "moon": ("moon", False),
     "gearshape": ("gear", False), "gear": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
-    "person.crop": ("user", False), ".": (None, True),
+    "person.crop": ("user", False), "arrow.up": ("arrow-up", True), "pause": ("pause", True), ".": (None, True),
 }
 
 
