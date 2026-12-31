@@ -207,6 +207,9 @@ check(iconItem.set == 1 && namedItem.set == 1 && namedItem.title == "T" && named
 namedItem.setBackButtonBackgroundVerticalPositionAdjustment(3, for: .default)
 check(namedItem.backButtonBackgroundVerticalPositionAdjustment(for: .default) == 3 && UIApplication.statusBarOrientationUserInfoKey != UIApplication.statusBarFrameUserInfoKey, "old names")
 check(OldLinks().responds(to: Selector(("textView:shouldInteractWithURL:inRange:"))) && OldLinks().responds(to: Selector(("textView:shouldInteractWithTextAttachment:inRange:"))), "links and pictures as before iOS 10")
+let literal: UIColor = #colorLiteral(red: 1, green: 0.5, blue: 0, alpha: 1)
+check(literal.cgColor.components?[1] == 0.5, "color literals")
+let pictureLiteral = { UIColor(patternImage: #imageLiteral(resourceName: "none")) }; _ = pictureLiteral
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
 // On iOS an action may take nothing, the sender, or the sender and the event.
