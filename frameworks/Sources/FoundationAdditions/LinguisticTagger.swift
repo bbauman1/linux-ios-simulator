@@ -55,7 +55,7 @@ open class NSLinguisticTagger: NSObject {
     }
   }
   /// A part without a tag has an empty one here, because the list can't have gaps.
-  open func tags(in range: NSRange, unit: NSLinguisticTaggerUnit, scheme: NSLinguisticTagScheme, options: Options = [], tokenRanges: AutoreleasingUnsafeMutablePointer<NSArray?>? = nil) -> [NSLinguisticTag] {
+  open func tags(in range: NSRange, unit: NSLinguisticTaggerUnit, scheme: NSLinguisticTagScheme, options: Options = [], tokenRanges: UnsafeMutablePointer<NSArray?>? = nil) -> [NSLinguisticTag] {
     var tags: [NSLinguisticTag] = [], ranges: [NSValue] = []
     enumerateTags(in: range, unit: unit, scheme: scheme, options: options) { tag, part, _ in tags.append(tag ?? NSLinguisticTag("")); ranges.append(NSValue(range: part)) }
     tokenRanges?.pointee = ranges as NSArray

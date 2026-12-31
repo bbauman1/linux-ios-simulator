@@ -247,6 +247,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   for (int i = 0; i < 3; i++) v[i] += (1 - v[i]) * k;
   return [UIColor colorWithRed:v[0] green:v[1] blue:v[2] alpha:v[3]];
 }
+- (UIBehavioralStyle)behavioralStyle { return UIBehavioralStylePad; }
 - (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; if (_configuration) [self simUpdate]; }
 // One item is always on: the picked one, else the one that was, else the first.
 - (void)simPick:(UIAction *)a {

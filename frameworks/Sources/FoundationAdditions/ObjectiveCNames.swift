@@ -22,6 +22,8 @@ extension Progress {
 extension URLError.Code {
   /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
   public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+  /// The source rewriter calls this one, because in a `switch` the other two are equally good.
+  public init(_number rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
 }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }

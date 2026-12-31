@@ -11,8 +11,16 @@ struct SimBuild: ParsableCommand {
 
     static func main() {
         // The package manager can't read the quoted form that git uses for file names in other alphabets.
-        if getenv("GIT_CONFIG_COUNT") == nil {
-            for (name, value) in [("GIT_CONFIG_KEY_0", "core.quotePath"), ("GIT_CONFIG_VALUE_0", "false"), ("GIT_CONFIG_COUNT", "1")] { setenv(name, value, 1) }
+        // It removes GIT_CONFIG_COUNT and the like, so this is a file that takes in the user's own.
+        if getenv("GIT_CONFIG_GLOBAL") == nil, let home = getenv("HOME").map({ String(cString: $0) }) {
+            let xdg = getenv("XDG_CONFIG_HOME").map { String(cString: $0) } ?? home + "/.config"
+            let folder = home + "/.cache/tapsim", file = folder + "/gitconfig"
+            let text = "[include]\n\tpath = \"\(xdg)/git/config\"\n\tpath = \"\(home)/.gitconfig\"\n[core]\n\tquotePath = false\n"
+            if (try? String(contentsOfFile: file, encoding: .utf8)) != text {
+                try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                try? text.write(toFile: file, atomically: true, encoding: .utf8)
+            }
+            if (try? String(contentsOfFile: file, encoding: .utf8)) == text { setenv("GIT_CONFIG_GLOBAL", file, 1) }
         }
         // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
         if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
