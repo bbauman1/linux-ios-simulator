@@ -115,6 +115,12 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   if (!h) [self simInstallRoot];
   [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
+// A window without a scene isn't on any screen. Some libraries take their windows away like this.
+- (void)setWindowScene:(UIWindowScene *)s {
+  UIWindowScene *old = _windowScene;
+  _windowScene = s;
+  if (old && !s && !self.hidden) self.hidden = YES;
+}
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (BOOL)canBecomeKeyWindow { return YES; }
@@ -348,7 +354,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<UIWindow *> *_visible;
-  __weak UIWindow *_key, *_keyBefore;
+  __weak UIWindow *_earlierKey;
+  __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
@@ -419,20 +426,27 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    // The one before is the key window again, for example once an alert with a text field has closed.
-    UIWindow *before = _keyBefore;
-    if (_key == w) [self simMakeKey:before && [_visible indexOfObjectIdenticalTo:before] != NSNotFound ? before : nil];
+    if (_key == w) [self simMakeKey:[self simKeyAfter:w]];
   }
+}
+// When the key window goes away, the one before it is key again, or else the one in front.
+- (UIWindow *)simKeyAfter:(UIWindow *)gone {
+  NSArray<UIWindow *> *all = self.windows;
+  if (_earlierKey && _earlierKey != gone && [all containsObject:_earlierKey]) return _earlierKey;
+  UIWindow *front = nil;
+  for (UIWindow *w in all) if (w != gone && w.canBecomeKeyWindow && (!front || w.windowLevel >= front.windowLevel)) front = w;
+  return front;
 }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
+  if (old) _earlierKey = old;
   UIResponder *f = self.simFirstResponder;
   self.simTouched = nil;
   if (!w || w == self.simSetAside) self.simSetAside = nil;
   else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
-  _key = w; _keyBefore = old;
+  _key = w;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
   if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
