@@ -47,6 +47,8 @@ struct RareTraits {
     var hasNoGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
+    /// In the middle of the bar at the bottom, whatever else is there.
+    var isBarStatus = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?

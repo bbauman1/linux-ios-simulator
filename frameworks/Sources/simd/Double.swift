@@ -499,7 +499,7 @@ extension simd_quatd: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Coda
   public var conjugate: simd_quatd { .init(real: real, imag: -imag) }
   public var inverse: simd_quatd { .init(vector: conjugate.vector / simd_length_squared(vector)) }
   public var length: Double { simd_length(vector) }
-  public var normalized: simd_quatd { .init(vector: simd_normalize(vector)) }
+  public var normalized: simd_quatd { vector == .zero ? .init(vector: .init(0, 0, 0, 1)) : .init(vector: simd_normalize(vector)) }
   public func act(_ v: simd_double3) -> simd_double3 { let t = 2 * simd_cross(imag, v); return v + real * t + simd_cross(imag, t) }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(vector: a.vector + b.vector) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(vector: a.vector - b.vector) }

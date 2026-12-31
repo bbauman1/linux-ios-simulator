@@ -92,6 +92,7 @@ extension TextField where Label == Text {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, onEditingChanged: @escaping (Bool) -> Void) { self.init(prompt: Text(title), text: text, events: FieldEvents(editingChanged: onEditingChanged)) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, onCommit: @escaping () -> Void) { self.init(prompt: Text(title), text: text, events: FieldEvents(commit: onCommit)) }
     public init<V>(_ title: LocalizedStringKey, value: Binding<V>, formatter: Formatter, onEditingChanged: @escaping (Bool) -> Void = { _ in }, onCommit: @escaping () -> Void) { self.init(prompt: Text(title), value: FieldValue(value, formatter), events: FieldEvents(editingChanged: onEditingChanged, commit: onCommit)) }
+    @_disfavoredOverload public init<S: StringProtocol, V>(_ title: S, value: Binding<V>, formatter: Formatter, onEditingChanged: @escaping (Bool) -> Void = { _ in }, onCommit: @escaping () -> Void) { self.init(prompt: Text(title), value: FieldValue(value, formatter), events: FieldEvents(editingChanged: onEditingChanged, commit: onCommit)) }
 }
 extension SecureField where Label == Text {
     public init(_ title: LocalizedStringKey, text: Binding<String>, onCommit: @escaping () -> Void) { self.init(title, text: text); onReturn = onCommit }

@@ -488,17 +488,22 @@ open class MXSignpostIntervalData: NSObject, @unchecked Sendable {
 extension MXMetaData {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }
 }
-open class MXAverage: NSObject, @unchecked Sendable {
+open class MXAverage<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var averageMeasurement: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
   open var sampleCount: Int = 0
   open var standardDeviation: Double = 0
 }
-open class MXHistogram: NSObject, @unchecked Sendable {
-  private var _bucketEnumerator: NSEnumerator?; open var bucketEnumerator: NSEnumerator { get { _bucketEnumerator ?? _missing() } set { _bucketEnumerator = newValue } }
-  open var totalBucketCount: Int = 0
+/// How often a value lay in each range. Reports come from Apple's servers a day later, so here there are none.
+open class MXHistogram<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var bucketEnumerator: NSEnumerator { NSArray().objectEnumerator() }
+  open var totalBucketCount: Int { 0 }
 }
-open class MXHistogramBucket: NSObject, @unchecked Sendable {
-  open var bucketCount: Int = 0
+open class MXHistogramBucket<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var bucketStart: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
+  open var bucketEnd: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
+  open var bucketCount: Int { 0 }
 }
+private func _baseUnit<U: Unit>() -> U { ((U.self as? Dimension.Type)?.baseUnit() as? U) ?? U(symbol: "") }
 extension MXMetric {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }
 }

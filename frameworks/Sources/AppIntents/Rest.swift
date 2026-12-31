@@ -579,13 +579,11 @@ extension IntentValueExpressing {
 public protocol IntentValueQuery: PersistentlyIdentifiable, Sendable {
   associatedtype Input
   associatedtype Result
-  associatedtype ResultValue
+  associatedtype ResultValue = Self.Result
   func values(for a: Self.Input) async throws -> Self.Result
   static var allowedExecutionTargets: IntentExecutionTargets { get }
 }
-extension IntentValueQuery {
-  public func values(for a: Self.Input) async throws -> Self.Result { throw _unavailable() }
-}
+extension IntentValueQuery { public static var allowedExecutionTargets: IntentExecutionTargets { .default } }
 public struct IntentValueContainer: Equatable, @unchecked Sendable {
   init() {}
   public func makeExpression() -> IntentValueExpression { _idle(); return IntentValueExpression() }

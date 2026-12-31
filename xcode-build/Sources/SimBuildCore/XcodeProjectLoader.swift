@@ -252,7 +252,12 @@ final class XcodeProjectLoader {
             }
         }
 
-        for product in object.strings("packageProductDependencies") { addPackageProduct(product, to: target, in: file) }
+        // The target's list doesn't say that a product is only linked on the Mac, its entry in a build phase does.
+        let uses = object.strings("buildPhases").flatMap { file.object($0)?.strings("files") ?? [] }.compactMap { file.object($0) }
+        for product in object.strings("packageProductDependencies") {
+            let own = uses.filter { $0.string("productRef") == product }
+            if own.isEmpty || own.contains(where: \.appliesToIOS) { addPackageProduct(product, to: target, in: file) }
+        }
         for dependency in object.strings("dependencies") { addDependency(dependency, to: target, in: file) }
 
         var reachedSources = false

@@ -226,6 +226,8 @@ public enum ToolSteps {
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
+            // A plain constant of a type on the main actor, which code outside of it reads
+            || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
@@ -239,10 +241,11 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, hideDarwin: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, hideDarwin: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
+        let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
         // Each file by itself, so they are spread over the cores.
         let made = Mutex<[Result<(String, String), Error>]>([])
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
@@ -264,7 +267,8 @@ public enum ToolSteps {
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
-            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
+            let bundles = nameBundle(versions ?? text, hasOwn: hasOwnBundle) ?? versions
+            guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
@@ -436,6 +440,13 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
+    static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
+        guard text.contains("#bundle") else { return nil }
+        let result = text.replacing(#/#bundle\b/#) { _ in hasOwn ? "Foundation.Bundle.module" : "Foundation.Bundle._simOwn(#dsohandle)" }
+        return result == text ? nil : result
+    }
+
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
     /// iOS the app runs as, so that an app with the look of iOS 18 takes the way that it takes there.
     static func rewriteVersionChecks(_ text: String) -> String? {
@@ -473,8 +484,10 @@ public enum ToolSteps {
 
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
     /// the same line.
-    static func importUIKit(_ text: String) -> String? {
-        let frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+    /// Files that only import SwiftUI see UIKit's names anyway, but not its members in apps with Swift's MemberImportVisibility (`checksMembers`).
+    static func importUIKit(_ text: String, checksMembers: Bool = false) -> String? {
+        var frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+        if checksMembers { frameworks.insert("SwiftUI") }
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }

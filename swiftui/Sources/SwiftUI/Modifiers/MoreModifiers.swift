@@ -81,7 +81,10 @@ private struct VisibilityReporter: ViewModifier {
     func body(content: Content) -> some View {
         let window = CGRect(origin: .zero, size: editing?.host.size ?? .zero)
         content.onGeometryChange(for: Bool.self) { [threshold] proxy in
-            let frame = proxy.frame(in: .global), seen = frame.intersection(window)
+            let frame = proxy.frame(in: .global)
+            var seen = frame.intersection(window)
+            // What a scroll view cuts off isn't seen, though it may lie inside the window.
+            if let shown = proxy.bounds(of: .scrollView) { seen = seen.intersection(shown.offsetBy(dx: frame.minX, dy: frame.minY)) }
             guard !seen.isNull, frame.width > 0, frame.height > 0 else { return false }
             return seen.width * seen.height >= frame.width * frame.height * threshold && seen.width * seen.height > 0
         } action: { isSeen in
@@ -217,7 +220,7 @@ extension View {
     nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
     nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { self }
     /// A phone has no sidebar that would show them.
-    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { let actions = AnyView(content()); return transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } } }
 }
 extension Image {
     public struct DynamicRange: Hashable, Sendable { let name: String; public static let standard = Self(name: "standard"), constrainedHigh = Self(name: "constrainedHigh"), high = Self(name: "high") }

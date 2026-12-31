@@ -170,7 +170,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - An app's own symbols (`.symbolset`) have one layer, so palette and hierarchical colors draw them in the first color.
 - Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. How far a swipe
+- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Several fingers at once each belong to the view below them. Two on the same view, or on a view with a magnify or rotate gesture above both, are a pinch; scripts have a `pinch` step too (x, y, scale, degrees). How far a swipe
   back from the edge has to go is a guess.
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.

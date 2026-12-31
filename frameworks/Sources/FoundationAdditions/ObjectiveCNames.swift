@@ -27,6 +27,8 @@ extension Progress {
 extension URLError.Code {
   /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
   public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+  /// The source rewriter calls this one, because in a `switch` the other two are equally good.
+  public init(_number rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
 }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
@@ -92,6 +94,18 @@ extension Formatter {
   }
 }
 
+/// The framework or app that holds the code at an address
+public func simulatorBundle(_ code: UnsafeRawPointer) -> Bundle {
+  var info = (file: UnsafePointer<CChar>?.none, base: UnsafeRawPointer?.none, symbol: UnsafePointer<CChar>?.none, address: UnsafeRawPointer?.none)
+  guard withUnsafeMutablePointer(to: &info, { _whereIs(code, $0) }) != 0, let file = info.file else { return .main }
+  var place = URL(fileURLWithPath: String(cString: file)).deletingLastPathComponent()
+  for _ in 0..<4 {
+    if ["framework", "app", "appex", "bundle"].contains(place.pathExtension) { return place == Bundle.main.bundleURL ? .main : Bundle(url: place) ?? .main }
+    place.deleteLastPathComponent()
+  }
+  return .main
+}
+@_silgen_name("dladdr") private func _whereIs(_ address: UnsafeRawPointer?, _ info: UnsafeMutableRawPointer?) -> Int32
 /// Linux Foundation doesn't know what kind of file one is. UniformTypeIdentifiers tells it from the name, so that is read too.
 public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues {
   var keys = keys

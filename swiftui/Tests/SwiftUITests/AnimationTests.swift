@@ -52,6 +52,59 @@ import Testing
         #expect(!player.animator.isAnimating && player.color(12)[0].frame.width == 50)
     }
 
+    /// Something new that is changed in an animation at once starts from what it was made with.
+    @Test func newThingsMoveFromTheirFirstValues() throws {
+        struct Ring: Identifiable { let id = UUID(); var opacity = 1.0, scale: CGFloat = 0 }
+        struct Page: View {
+            let color: Color
+            @State private var rings: [Ring] = []
+            var body: some View {
+                ZStack {
+                    Color.black
+                    ForEach(rings) { ring in
+                        Circle().stroke(color, lineWidth: 2).frame(width: 100 * ring.scale, height: 100 * ring.scale).position(x: 200, y: 200)
+                            .opacity(ring.opacity).animation(.linear(duration: 1), value: ring.scale)
+                    }
+                }
+                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                    guard rings.isEmpty else { return }
+                    rings.append(Ring())
+                    withAnimation(.linear(duration: 1)) { rings[0].scale = 1; rings[0].opacity = 0 }
+                })
+            }
+        }
+        let player = Player(phone(Page(color: .red)))
+        player.commit(at: 9)
+        player.host.touchBegan(at: CGPoint(x: 200, y: 400), time: 10)
+        player.commit(at: 10)
+        let half = try #require(player.color(10.5).first)
+        #expect(abs(half.opacity - 0.5) < 0.01 && abs(half.frame.width - 50) < 1)
+    }
+
+    /// Bars learn their titles and buttons from their content. That comes before `onAppear`, so an endless animation started there leaves them alone.
+    @Test func barsDontJoinTheFirstAnimation() {
+        struct Page: View {
+            @State private var isOn = false
+            var body: some View {
+                VStack {
+                    NavigationStack { Color.clear.navigationTitle("Title").navigationBarTitleDisplayMode(.inline).toolbar { Button("Right") {} } }
+                    Color.red.frame(width: 50, height: 50).opacity(isOn ? 0 : 1)
+                        .onAppear { withAnimation(.linear(duration: 1).repeatForever()) { isOn = true } }
+                    TabView { Color.clear.tabItem { Label("One", systemImage: "star") }; Color.clear.tabItem { Label("Two", systemImage: "person") } }.frame(height: 80)
+                }
+            }
+        }
+        let player = Player(phone(Page()))
+        player.commit(at: 0)
+        func strength(_ text: String, _ node: RenderNode, _ above: Double = 1) -> Double? {
+            let now = above * node.opacity
+            if case .text(let layout) = node.content, layout.string == text { return now }
+            return node.children.lazy.compactMap { strength(text, $0, now) }.first
+        }
+        let half = player.animator.frame(at: 0.5)
+        for text in ["Title", "Right", "One", "Two"] { #expect(strength(text, half) == 1, "\(text)") }
+    }
+
     @Test func interruptionContinuesFromTheCurrentPlace() {
         let model = Model()
         struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.other) } }
@@ -369,6 +422,88 @@ import Testing
         #expect(wave?[1] == .array([8]), "arrays jump")
         if case .colors(let c)? = wave?[2] { #expect(abs(c[0].red * 255 - 127) < 1, "colors mix in linear light") } else { Issue.record("no color") }
         #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
+    }
+    /// As packages such as Pow write them: the body of an animatable modifier runs for each frame, and masks move too.
+    @Test func transitionsOfAnimatableModifiers() {
+        struct Slats: Shape {
+            let open: Double
+            func path(in rect: CGRect) -> Path { Path(CGRect(x: 0, y: 0, width: rect.width * open, height: rect.height)) }
+        }
+        struct Steps: ViewModifier, Animatable {
+            var animatableData: Double
+            func body(content: Content) -> some View {
+                content.opacity(animatableData * animatableData).mask { Slats(open: animatableData) }
+                    .overlay { if animatableData > 0.4, animatableData < 0.6 { Color.green.frame(width: 7, height: 7) } }
+            }
+        }
+        struct Reveal: ViewModifier {
+            let part: Double
+            func body(content: Content) -> some View { content.mask { Color.black.frame(width: 100 * part, height: 20) } }
+        }
+        struct Example: View {
+            let model: Model, transition: AnyTransition
+            var body: some View { ZStack { if model.isOn { Color.red.frame(width: 100, height: 20).transition(transition) } } }
+        }
+        func look(_ transition: AnyTransition, _ part: Double, isLeaving: Bool) -> (opacity: Double, mask: CGFloat, hasMark: Bool) {
+            let model = Model(); model.isOn = isLeaving
+            let player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, transition: transition)))
+            withAnimation(.linear(duration: 1)) { model.isOn.toggle() }
+            player.commit(at: 0)
+            var result = (opacity: 0.0, mask: CGFloat(-1), hasMark: false)
+            func walk(_ node: RenderNode, _ opacity: Double) {
+                let opacity = opacity * node.opacity
+                if case .shape(let path, .color(let c), _) = node.content {
+                    if c.red > 0.9, node.frame.width == 100 { result.opacity = opacity }
+                    if path.boundingRect.width == 7 { result.hasMark = true }
+                }
+                func width(_ node: RenderNode) -> CGFloat? {
+                    if case .shape(let path, _, _) = node.content { return path.boundingRect.width }
+                    return node.children.lazy.compactMap(width).first
+                }
+                if let mask = node.mask, let w = mask.lazy.compactMap(width).first { result.mask = w }
+                node.children.forEach { walk($0, opacity) }
+            }
+            walk(player.animator.frame(at: part), 1)
+            return result
+        }
+        for isLeaving in [false, true] {
+            let half = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.5, isLeaving: isLeaving)
+            #expect(abs(half.opacity - 0.25) < 1e-3 && abs(half.mask - 50) < 1e-3 && half.hasMark, "\(half)")
+            let early = look(.modifier(active: Steps(animatableData: 0), identity: Steps(animatableData: 1)), 0.3, isLeaving: isLeaving)
+            #expect(abs(early.mask - (isLeaving ? 70 : 30)) < 1e-3 && !early.hasMark, "\(early)")
+            #expect(abs(look(.modifier(active: Reveal(part: 0), identity: Reveal(part: 1)), 0.25, isLeaving: isLeaving).mask - (isLeaving ? 75 : 25)) < 1e-3, "other modifiers move by their ends")
+        }
+    }
+    /// The numbers were read on iOS 18.0, a third of the way.
+    @Test func colorsMixInOklab() {
+        let pairs: [(Color, Color, [Int])] = [
+            (.black, .white, [54, 54, 54]), (Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0), [229, 135, 0]),
+            (Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 0, blue: 1), [179, 79, 128]), (Color(white: 0.2), Color(white: 0.8), [98, 98, 98]),
+            (Color(.displayP3, red: 1, green: 0, blue: 0), Color(.displayP3, red: 0, green: 1, blue: 0), [237, 134, 0]),
+        ]
+        struct Example: View {
+            let model: Model, from: Color, to: Color
+            var body: some View { Rectangle().fill(model.isOn ? to : from).frame(width: 20, height: 20) }
+        }
+        func third(_ from: Color, _ to: Color) -> Color.Resolved? {
+            let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model, from: from, to: to)))
+            withAnimation(.linear(duration: 1)) { model.isOn = true }
+            player.commit(at: 0)
+            func all(_ node: RenderNode) -> [Color.Resolved] {
+                var found = node.children.flatMap(all)
+                if case .shape(_, .color(let c), _) = node.content, node.frame.width == 20 { found.append(c) }
+                return found
+            }
+            return all(player.animator.frame(at: 85 / 255)).first
+        }
+        for (from, to, wanted) in pairs {
+            let c = third(from, to), read = [c?.red, c?.green, c?.blue].map { Int((min(max($0 ?? -1, 0), 1) * 255).rounded()) }
+            #expect(zip(read, wanted).allSatisfy { abs($0 - $1) <= 2 }, "\(read), not \(wanted)")
+        }
+        for clear in [Color.clear, .black.opacity(0)] {
+            let c = third(clear, .white)
+            #expect(abs((c?.opacity ?? 0) - 1 / 3) < 0.01 && (c?.red ?? 0) > 0.99, "a color fades in from clear as itself")
+        }
     }
     /// As the package Inferno writes its transitions: the old view waits under the new one.
     @Test func oneSidedShaderTransitions() {

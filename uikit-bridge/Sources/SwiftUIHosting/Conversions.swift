@@ -32,7 +32,8 @@ extension UIColor {
             var env = EnvironmentValues()
             env.colorScheme = traits.userInterfaceStyle == .dark ? .dark : .light
             let c = color.resolve(in: env)
-            return UIColor(red: CGFloat(c.red), green: CGFloat(c.green), blue: CGFloat(c.blue), alpha: CGFloat(c.opacity))
+            func shown(_ v: Float) -> CGFloat { CGFloat(min(max(v, 0), 1)) }
+            return UIColor(red: shown(c.red), green: shown(c.green), blue: shown(c.blue), alpha: CGFloat(c.opacity))
         }
     }
 }

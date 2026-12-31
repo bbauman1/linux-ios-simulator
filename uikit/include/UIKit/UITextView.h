@@ -40,6 +40,9 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @end
 @interface UITextView : UIScrollView <UITextInput, UIContentSizeCategoryAdjusting>
 - (instancetype)initWithFrame:(CGRect)frame textContainer:(nullable NSTextContainer *)textContainer NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)usingTextLayoutManager;
 @property(nullable, nonatomic, weak) id<UITextViewDelegate> delegate;

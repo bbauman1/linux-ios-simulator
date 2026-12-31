@@ -228,6 +228,19 @@ fragment float4 grain(S in [[stage_in]]) { return float4(fract(in.position.xy * 
 fragment float4 holed(S in [[stage_in]]) { if (length(in.uv - float2(0.3, 0.2)) < 0.02) discard_fragment(); return float4(in.uv * 0.5 + 0.5, 0.2, 1); }\n\
 fragment float4 marks(S in [[stage_in]], device uint *seen [[buffer(1)]]) { seen[uint(in.position.y) * 700 + uint(in.position.x)] = 1; return float4(in.uv * 0.5 + 0.5, 0.2, 1); }";
 
+static NSString *const Lights = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+constant bool on [[function_constant(0)]];\n\
+constant int kind [[function_constant(1)]];\n\
+constant bool dark = !on, both = on && kind > 1, odd = max(kind, 2) == 2;\n\
+struct Light { float4 color; float2 at; };\n\
+struct Scene { float2 size; int count; Light lights[4]; float weights[3]; };\n\
+kernel void lit(device float4 *o [[buffer(0)]], constant Scene &s [[buffer(1)]], constant Scene *all [[buffer(2)]], uint i [[thread_position_in_grid]]) {\n\
+  float sum = i; for (int l = 0; l < s.count; l++) sum += s.lights[l].color.y * s.lights[l].at.x * s.weights[l % 3];\n\
+  Light mine = s.lights[i % 4];\n\
+  o[i] = float4(sum, mine.color.z, all[i / 4 % 2].lights[(i + 1) % 4].at.y, (dark ? 1 : 0) + (both ? 2 : 0) + (odd ? 4 : 0)); }\n";
+
 int main(void) {
   @autoreleasepool {
     device = MTLCreateSystemDefaultDevice(); queue = [device newCommandQueue];
@@ -770,6 +783,41 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       if (bad || !changed) printf("%s: %d wrong, %d changed\n", name.UTF8String, bad, changed), wrong++;
     }
     CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // A struct that holds an array of structs, and several constants worked out in one line
+    NSError *problem = nil;
+    id<MTLLibrary> lights = [device newLibraryWithSource:Lights options:nil error:&problem];
+    if (!lights) printf("%s\n", problem.localizedDescription.UTF8String);
+    struct Light { float color[4], at[2], pad[2]; };
+    struct { float size[2]; int count, pad; struct Light lights[4]; float weights[3], end; } scenes[2];
+    for (int n = 0; n < 2; n++) {
+      scenes[n].count = 3 + n;
+      for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) scenes[n].lights[i].color[k] = n * 100 + i * 10 + k, scenes[n].lights[i].at[k / 2] = i + k / 2 * .5f;
+      for (int i = 0; i < 3; i++) scenes[n].weights[i] = i + 1;
+    }
+    for (int k = 0; k < 6; k++) {
+      const BOOL lit = k % 2;
+      const int kind = 1 + k / 2;
+      MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
+      [v setConstantValue:&lit type:MTLDataTypeBool atIndex:0]; [v setConstantValue:&kind type:MTLDataTypeInt atIndex:1];
+      id<MTLBuffer> out = [device newBufferWithLength:16 * 32 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[lights newFunctionWithName:@"lit" constantValues:v error:NULL] error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0]; [e setBytes:&scenes[0] length:sizeof scenes[0] atIndex:1]; [e setBytes:scenes length:sizeof scenes atIndex:2];
+      [e dispatchThreads:MTLSizeMake(32, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      const float *o = out.contents;
+      int wrong = 0;
+      for (int i = 0; i < 32; i++) {
+        float sum = 0;
+        for (int l = 0; l < scenes[0].count; l++) sum += scenes[0].lights[l].color[1] * scenes[0].lights[l].at[0] * scenes[0].weights[l % 3];
+        wrong += fabsf(o[i * 4] - (sum + i)) > .01f || o[i * 4 + 1] != scenes[0].lights[i % 4].color[2] || o[i * 4 + 2] != scenes[i / 4 % 2].lights[(i + 1) % 4].at[1]
+          || o[i * 4 + 3] != !lit + 2 * (lit && kind > 1) + 4 * (MAX(kind, 2) == 2);
+      }
+      CHECK(wrong == 0);
+    }
   }
   @autoreleasepool {
     // Function constants, tables, layers and a depth picture with a stencil: eight pixels at once and one by one draw the same.

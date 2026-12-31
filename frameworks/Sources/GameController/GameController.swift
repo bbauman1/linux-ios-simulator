@@ -163,7 +163,7 @@ open class GCController: NSObject, GCDevice {
   open class func withExtendedGamepad() -> GCController { withExtendedGamepad(as: GCController()) }
   static func withExtendedGamepad(as c: GCController) -> GCController { let pad = GCExtendedGamepad(); pad.controller = c; pad.device = c; c.extendedGamepad = pad; return c }
   open class func withMicroGamepad() -> GCController { let c = GCController(), pad = GCMicroGamepad(); pad.device = c; c.microGamepad = pad; return c }
-  open class func startWirelessControllerDiscovery(completionHandler: (@Sendable () -> Void)? = nil) { if let completionHandler { DispatchQueue.main.async(execute: completionHandler) } }
+  @preconcurrency open class func startWirelessControllerDiscovery(completionHandler: (@Sendable () -> Void)? = nil) { if let completionHandler { DispatchQueue.main.async(execute: completionHandler) } }
   open class func stopWirelessControllerDiscovery() {}
 }
 public struct GCKeyCode: RawRepresentable, Hashable, Sendable {
