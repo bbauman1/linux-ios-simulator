@@ -231,6 +231,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   if ((self = [super initWithFrame:f])) {
     _datePickerMode = UIDatePickerModeDateAndTime;
     _minuteInterval = 1;
+    _roundsToMinuteInterval = YES;
     _countDownDuration = 60;
     _date = [NSDate date];
     [self setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];  // labels beside it hug first
