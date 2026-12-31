@@ -32,6 +32,8 @@ public var stderr: UnsafeMutablePointer<FILE> { errors }
 
 // MARK: Offsets
 @_disfavoredOverload @discardableResult public func lseek(_ fd: Int32, _ offset: Int64, _ from: Int32) -> Int64 { Int64(Glibc.lseek(fd, Int(offset), from)) }
+@_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int64, _ from: Int32) -> Int32 { Glibc.fseeko(file, Int(offset), from) }
+@_disfavoredOverload public func ftello(_ file: UnsafeMutablePointer<FILE>!) -> Int64 { Int64(Glibc.ftello(file)) }
 @_disfavoredOverload @discardableResult public func ftruncate(_ fd: Int32, _ size: Int64) -> Int32 { Glibc.ftruncate(fd, Int(size)) }
 @_disfavoredOverload @discardableResult public func truncate(_ path: UnsafePointer<CChar>!, _ size: Int64) -> Int32 { Glibc.truncate(path, Int(size)) }
 @_disfavoredOverload @discardableResult public func pread(_ fd: Int32, _ data: UnsafeMutableRawPointer!, _ count: Int, _ offset: Int64) -> Int { Glibc.pread(fd, data, count, Int(offset)) }

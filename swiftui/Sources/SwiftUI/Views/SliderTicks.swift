@@ -43,31 +43,48 @@ public struct _SliderTicks<V: BinaryFloatingPoint>: SliderTickContent { public t
     }
 }
 extension Slider {
-    private init<V: BinaryFloatingPoint, L: View, H: View>(_ value: Binding<V>, _ bounds: ClosedRange<V>, _ step: V.Stride?, _ neutral: V?, _ enabled: ClosedRange<V>?, _ ticks: [SliderTick<V>], _ label: () -> Label,
-                                                           _ low: () -> L, _ high: () -> H, _ editing: @escaping (Bool) -> Void) where V.Stride: BinaryFloatingPoint {
+    fileprivate init<V: BinaryFloatingPoint>(_ value: Binding<V>, _ bounds: ClosedRange<V>, _ step: V.Stride?, _ neutral: V?, _ enabled: ClosedRange<V>?, _ ticks: [SliderTick<V>], _ label: () -> Label,
+                                                           _ low: () -> ValueLabel, _ high: () -> ValueLabel, _ editing: @escaping (Bool) -> Void) where V.Stride: BinaryFloatingPoint {
         let limited = Binding<V>(get: { value.wrappedValue }, set: { new in value.wrappedValue = enabled.map { min(max(new, $0.lowerBound), $0.upperBound) } ?? new })
         func fraction(_ v: V) -> Double { min(max(Double(v - bounds.lowerBound) / max(Double(bounds.upperBound - bounds.lowerBound), .leastNonzeroMagnitude), 0), 1) }
-        if L.self == EmptyView.self, H.self == EmptyView.self { self.init(value: limited, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: editing) }
-        else { self.init(value: limited, in: bounds, step: step, label: label, minimumValueLabel: { AnyView(low()) }, maximumValueLabel: { AnyView(high()) }, onEditingChanged: editing) }
+        self.init(limited, bounds, step: step.map { Double($0) }, label: label(), ends: ValueLabel.self == EmptyView.self ? nil : (low(), high()), editing)
         self.ticks = ticks.map { fraction($0.value) }
         self.neutral = neutral.map(fraction) ?? 0
         if let enabled { self.enabled = fraction(enabled.lowerBound)...max(fraction(enabled.lowerBound), fraction(enabled.upperBound)) }
         snapsToTicks = step == nil && !ticks.isEmpty
     }
-    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
-        @ViewBuilder currentValueLabel: () -> some View, @ViewBuilder minimumValueLabel: () -> ValueLabel = { EmptyView() }, @ViewBuilder maximumValueLabel: () -> ValueLabel = { EmptyView() },
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View, @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
         onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value, bounds, nil, neutralValue, enabledBounds, [], label, minimumValueLabel, maximumValueLabel, onEditingChanged)
     }
-    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
-        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() }, @ViewBuilder minimumValueLabel: () -> ValueLabel = { EmptyView() }, @ViewBuilder maximumValueLabel: () -> ValueLabel = { EmptyView() },
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() }, @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
         @SliderTickBuilder<V> ticks: () -> some SliderTickContent<V>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value, bounds, nil, neutralValue, enabledBounds, Array(ticks().body), label, minimumValueLabel, maximumValueLabel, onEditingChanged)
     }
-    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
-        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() }, @ViewBuilder minimumValueLabel: () -> ValueLabel = { EmptyView() }, @ViewBuilder maximumValueLabel: () -> ValueLabel = { EmptyView() },
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() }, @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
         tick: (V) -> SliderTick<V>?, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         let ticks = step > 0 ? Swift.stride(from: bounds.lowerBound, through: bounds.upperBound, by: step).compactMap(tick) : []
         self.init(value, bounds, step, neutralValue, enabledBounds, ticks, label, minimumValueLabel, maximumValueLabel, onEditingChanged)
+    }
+}
+extension Slider where ValueLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, neutralValue, enabledBounds, [], label, { EmptyView() }, { EmptyView() }, onEditingChanged)
+    }
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() },
+        @SliderTickBuilder<V> ticks: () -> some SliderTickContent<V>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, neutralValue, enabledBounds, Array(ticks().body), label, { EmptyView() }, { EmptyView() }, onEditingChanged)
+    }
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> some View = { EmptyView() },
+        tick: (V) -> SliderTick<V>?, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        let ticks = step > 0 ? Swift.stride(from: bounds.lowerBound, through: bounds.upperBound, by: step).compactMap(tick) : []
+        self.init(value, bounds, step, neutralValue, enabledBounds, ticks, label, { EmptyView() }, { EmptyView() }, onEditingChanged)
     }
 }

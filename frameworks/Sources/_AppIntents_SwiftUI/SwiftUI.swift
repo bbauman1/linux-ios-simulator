@@ -6,6 +6,10 @@ extension IntentResult {
   public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
   public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: view) }
   public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
+  public static func result<S: View>(@ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<Never, Never, S, Never> { Self(_value: nil, view: content()) }
+  public static func result<S: View>(dialog: IntentDialog, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, view: content()) }
+  public static func result<V, S: View>(value: V, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: content()) }
+  public static func result<V, S: View>(value: V, dialog: IntentDialog, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: content()) }
 }
 @MainActor private func run(_ intent: some AppIntent) {
   OpenURLIntent._open = { EnvironmentValues().openURL($0) }

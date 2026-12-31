@@ -27,6 +27,11 @@ public struct KeyboardShortcut: Hashable, Sendable {
     public static let defaultAction = Self(.return, modifiers: []), cancelAction = Self(.escape, modifiers: [])
 }
 extension EventModifiers: Hashable {}
+private struct KeyboardShortcutKey: EnvironmentKey { static var defaultValue: KeyboardShortcut? { nil } }
+extension EnvironmentValues {
+    /// The one that a button gets, which styles can show.
+    public internal(set) var keyboardShortcut: KeyboardShortcut? { get { self[KeyboardShortcutKey.self] } set { self[KeyboardShortcutKey.self] = newValue } }
+}
 extension View {
     nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
     nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic, isEnabled: Bool) -> some View { self }
@@ -39,7 +44,7 @@ extension View {
     @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers, localization: localization)) }
-    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut } }
+    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut }.environment(\.keyboardShortcut, shortcut) }
 
     nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { accessible {
         for (trait, role) in [(AccessibilityTraits.isButton, "button"), (.isHeader, "heading"), (.isImage, "image")] where traits.contains(trait) { $0.removedRoles.insert(role) }
