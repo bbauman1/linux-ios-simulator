@@ -219,4 +219,49 @@ extension ViewHost {
         #expect(DateFormats(calendar: Self.calendar, locale: Locale(identifier: "de_DE"), timeZone: .gmt).dateOrder == ["d", "M", "y"])
     }
 }
+@MainActor @Suite struct MenuGroupTests {
+    private func window(_ view: some View) -> ViewHost { let host = phone(view, ios: 27); _ = host.render(); return host }
+    private func open(_ host: ViewHost, _ label: String) { host.tap(host.element(label: label)); for t in 1...40 { host.advance(to: Double(t) / 10); _ = host.render() } }
+    @Test func linesSetPickersApart() {
+        let host = window(Menu("Sort") {
+            Button("Reset") {}
+            Picker("Order", selection: .constant(1)) { Text("New").tag(1); Text("Old").tag(2) }.pickerStyle(.inline)
+            Picker("Kind", selection: .constant(1)) { Text("All").tag(1); Text("Some").tag(2) }.pickerStyle(.inline)
+            Picker("Size", selection: .constant(1)) { Text("Big").tag(1); Text("Small").tag(2) }.pickerStyle(.menu)
+        })
+        open(host, "Sort")
+        let tops = ["Reset", "New", "Old", "All", "Some", "Size"].compactMap { host.frame(label: $0)?[1] }
+        #expect(tops.count == 6 && host.frame(label: "Big") == nil)
+        guard tops.count == 6 else { return }
+        let steps = zip(tops.dropFirst(), tops).map { abs($0 - $1) }, row = steps[1]
+        #expect(steps[3] == row && [steps[0], steps[2], steps[4]].allSatisfy { $0 > row + 10 })
+    }
+    private struct Nested: View {
+        let n: Int
+        @State var next = false
+        var body: some View { VStack { Text("Sheet \(n)"); Button("Open \(n + 1)") { next = true }; Spacer() }.sheet(isPresented: $next) { Nested(n: n + 1) } }
+    }
+    @Test func aSheetOverASheetBeginsLower() {
+        do {
+            let host = phone(Nested(n: 0), ios: 27); _ = host.render()
+            open(host, "Open 1"); guard let first = host.frame(label: "Sheet 1") else { Issue.record("no sheet"); return }
+            open(host, "Open 2"); guard let second = host.frame(label: "Sheet 2") else { Issue.record("no second sheet"); return }
+            #expect(abs(second[1] - first[1] - 10) < 0.5)
+            open(host, "Open 3"); #expect(host.frame(label: "Sheet 3")?[1] == second[1])
+        }
+    }
+    private struct Asks: View {
+        let title: String
+        @State var isShown = false
+        var body: some View { Button("Ask") { isShown = true }.alert("Really?", isPresented: $isShown) { Button(title) {}; Button("OK", role: .cancel) {} } }
+    }
+    @Test func longTitlesStackTheButtonsOfAnAlert() {
+        for (title, stacks) in [("Go", false), ("Manage on the website", true)] {
+            let host = window(Asks(title: title))
+            open(host, "Ask")
+            guard let go = host.frame(label: title), let ok = host.frame(label: "OK") else { Issue.record("no buttons"); continue }
+            if stacks { #expect(go[1] + 48 < ok[1]) } else { #expect(abs(go[1] - ok[1]) < 1 && ok[0] < go[0]) }
+        }
+    }
+}
 extension ViewHost { func frame(label: String) -> [Double]? { element(label: label)?.frame } }
