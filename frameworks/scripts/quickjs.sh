@@ -7,7 +7,7 @@ work=${FRAMEWORKS_CACHE:-$HOME/.cache/simulator-frameworks}/quickjs-$commit
 if [ ! -e "$work/done" ]; then
   exec 3>&1 1>&2
   mkdir -p "$work/objects"
-  if [ ! -d "$work/src/.git" ]; then
+  if ! git --git-dir="$work/src/.git" rev-parse -q --verify HEAD > /dev/null 2>&1; then  # also after a download that was cut off
     git init -q "$work/src"
     git -C "$work/src" fetch -q --depth 1 https://github.com/quickjs-ng/quickjs "$commit"
     git -C "$work/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
