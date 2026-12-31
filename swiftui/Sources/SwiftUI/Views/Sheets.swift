@@ -121,9 +121,19 @@ private struct PresentationBackground<Content: View>: View {
 
 // MARK: - Sheet
 
-/// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
+extension PresentationSettings {
+    /// Whether the screen behind a sheet of this height can be used.
+    func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
+        switch interaction.kind {
+        case .enabled: true
+        case .upThrough(let top): rest <= (heights.first { $0.detent == top }?.height ?? 0)
+        case .automatic, .disabled: false
+        }
+    }
+}
 /// Whether what is behind a sheet can still be used.
 struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
+/// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
 struct SheetView: View {
     let item: Presentation
     /// Of two full sheets, the lower one is narrower and darker, and the upper one begins 10 points further down.
@@ -167,8 +177,8 @@ struct SheetView: View {
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
-                .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
+            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+                .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
@@ -203,15 +213,8 @@ struct SheetView: View {
                 .animation(.present, value: resting)
                 .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         }
-        .preference(key: OpenBehindKey.self, value: letsTouchesThrough(heights, rest))
+        .preference(key: OpenBehindKey.self, value: settings.letsTouchesThrough(heights, rest))
         .onChange(of: isFull, initial: true) { setFull($1) }
-    }
-    private func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
-        switch settings.interaction.kind {
-        case .enabled: true
-        case .upThrough(let top): rest <= (heights.first { $0.detent == top }?.height ?? 0)
-        case .automatic, .disabled: false
-        }
     }
 }
 struct SheetGrabber: View {

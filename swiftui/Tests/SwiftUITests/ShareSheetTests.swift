@@ -84,6 +84,34 @@ import UniformTypeIdentifiers
         h.advance(to: 2)
         #expect(h.element(label: "page")?.covered == nil && h.labels.contains("page") && h.labels.contains("in"))
     }
+    @Test func aCardOnAnIPadIsPulledUpAndLetsTouchesThrough() {
+        struct Page: View {
+            @State var count = 0
+            @State var detent = PresentationDetent.height(200)
+            var body: some View {
+                VStack { Button("Count \(count)") { count += 1 }; Spacer() }.sheet(isPresented: .constant(true)) {
+                    Text("in").frame(maxHeight: .infinity, alignment: .top).presentationDetents([.height(200), .height(500)], selection: $detent).presentationBackgroundInteraction(.enabled(upThrough: .height(200)))
+                }
+            }
+        }
+        var environment = EnvironmentValues()
+        (environment.horizontalSizeClass, environment.verticalSizeClass) = (.regular, .regular)
+        let h = ViewHost(size: CGSize(width: 834, height: 1210), environment: environment, rootView: Page())
+        h.update(); h.advance(to: 1)
+        let button = CGPoint(x: 417, y: h.element(label: "Count 0")!.frame[1] + 5)
+        #expect(h.element(label: "Count 0")?.covered == nil && !h.labels.contains("dismiss popup"))
+        h.tap(at: button); h.advance(to: 2)
+        #expect(h.labels.contains("Count 1"))
+        func top() -> Double { h.element(label: "in")!.frame[1] }
+        let low = top()
+        h.touchBegan(at: CGPoint(x: 417, y: low + 60), time: 3)
+        for i in 1...10 { h.touchMoved(at: CGPoint(x: 417, y: low + 60 - Double(i) * 20), time: 3 + Double(i) * 0.05); h.advance(to: 3 + Double(i) * 0.05) }
+        #expect(top() < low - 150, "\(low) \(top())")
+        h.touchEnded(at: CGPoint(x: 417, y: low - 140), time: 3.6); h.advance(to: 5)
+        #expect(abs(low - top() - 300) < 1, "\(low) \(top())")
+        h.tap(at: button); h.advance(to: 6)
+        #expect(!h.labels.contains("Count 2"))
+    }
     #if canImport(CoreTransferable)
     private struct Paper: Transferable {
         static var transferRepresentation: some TransferRepresentation { DataRepresentation(exportedContentType: .pdf) { _ in Data(repeating: 65, count: 5000) }.suggestedFileName("Plan.pdf") }

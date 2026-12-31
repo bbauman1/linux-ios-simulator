@@ -41,14 +41,17 @@ struct CardSheet: View {
         let place = hasHeights || !usesGlass || (editing?.coveredHeight ?? 0) > 0 ? 0 : isAttached ? (screen?.bottom ?? 0) / 2 : ((screen?.bottom ?? 0) - (screen?.top ?? 0)) / 2
         let full = hasHeights ? size(in: window).map { CGSize(width: $0.width, height: window.height) } : isAttached ? CGSize(width: window.width, height: window.height + (screen?.bottom ?? 0)) : size(in: window), isLocked = settings.isLocked, heights = full.map(heights) ?? []
         let current = heights.first { $0.detent == settings.selection?.wrappedValue ?? chosen } ?? heights.first
-        let size = full.map { CGSize(width: $0.width, height: current?.height ?? $0.height) }, lower = (full?.height ?? 0) - (size?.height ?? 0)
+        // Pulled up, a card with a larger height to go to grows with the finger.
+        let grown = max(0, min(-distance, (heights.last?.height ?? 0) - (current?.height ?? 0)))
+        let size = full.map { CGSize(width: $0.width, height: current.map { $0.height + grown } ?? $0.height) }, lower = (full?.height ?? 0) - (size?.height ?? 0)
         let hasGrabber = settings.indicator == .visible || settings.indicator == .automatic && heights.count > 1
         func rest(_ detent: PresentationDetent) { withAnimation(.present) { distance = 0; chosen = detent; settings.selection?.wrappedValue = detent } }
         let radius = settings.cornerRadius ?? (usesGlass ? 34 : 10), foot: CGFloat? = isAttached ? 0 : nil
         let isClear = hasHeights || usesGlass && size == nil, shape = SheetShape(radius: radius, bottomRadius: foot ?? radius, extra: 0)
+        let isOpenBehind = settings.letsTouchesThrough(heights, current?.height ?? full?.height ?? 0)
         return ZStack {
-            Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
-                .accessibilityElement().accessibilityLabel("dismiss popup")
+            Color.black.opacity(isOpenBehind ? 0 : scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+                .accessibilityElement().accessibilityLabel("dismiss popup").accessibilityHidden(isOpenBehind).allowsHitTesting(!isOpenBehind)
             item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.hasWindowButtons, false).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
                 .frame(maxWidth: size == nil ? nil : .infinity, maxHeight: size == nil ? nil : .infinity)
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).clipShape(shape) } else if isClear, size == nil { shape.fill(Color.adaptive(0xF4F4F2, 0x1C1C1E)) } else if isClear { Color.clear.glassEffect(.frosted, in: shape) } else if usesGlass { shape.fill(Color.systemBackground) } else { RoundedRectangle(cornerRadius: radius).fill(Color.systemBackground) } }
@@ -61,6 +64,7 @@ struct CardSheet: View {
                 .offset(y: isLocked ? TouchTracker.rubberBand(max(distance, 0), 300) : max(distance, 0))
                 .observePreference(PresentationSettingsKey.self) { settings = $0 }
                 .interactive {
+                    $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
                     $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in distance = drag.location.y - drag.start.y }, ended: { drag, _ in
                         let end = drag.location.y - drag.start.y + drag.velocity.height * 0.1
                         if let current, let index = heights.firstIndex(where: { $0.detent == current.detent }) {
@@ -74,6 +78,7 @@ struct CardSheet: View {
                 .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         }
         .frame(width: window.width, height: window.height)
+        .preference(key: OpenBehindKey.self, value: isOpenBehind)
     }
 }
 /// For what is in the card, the card is the window, and no bars of the window cover it.
