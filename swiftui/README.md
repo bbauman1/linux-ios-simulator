@@ -140,7 +140,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - Menu `commands` are never shown. Their keyboard shortcuts work, and so do those in closed menus, but not in `contextMenu`.
 - `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
-- The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
+- The share sheet shows what is shared, and can copy texts and links or save files, since there are no other apps. The log says where the shared files are. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - Symbol effects and `.contentTransition(.symbolEffect)` move the parts of a symbol (`Host/SymbolPlay.swift`; the motion is in
