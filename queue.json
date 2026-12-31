@@ -84,7 +84,9 @@
    "sha": "6c6af30c6f9716c6ce046668db8039ba96f00048",
    "title": "Urgent branches don't wait for the groups before them",
    "body": "`scripts/merge.sh --first <branch>` moved a branch to the front of the line, but groups that were already being tested didn't have it. So an urgent change still waited for them, and longer when one of them failed.\n\nA branch that was moved to the front and has passed its check now gets a group of its own at once, tested by the next free machine. New cases are in `scripts/test-merge.py`, and all of it passes.",
-   "since": 1798677314.3711495
+   "since": 1798677314.3711495,
+   "ok": "6c6af30c6f9716c6ce046668db8039ba96f00048",
+   "on": "c0c98ecb6528b3fd7d16707ad4fcd933e2d39921"
   },
   {
    "pr": 1000094,
@@ -118,23 +120,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678288.3434093,
-  "beat": 1798678288.3434098
+  "since": 1798678292.2138164,
+  "beat": 1798678292.2138166
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "374b5558",
-   "kind": "check",
-   "prs": [
-    1000093
-   ],
-   "shas": [
-    "6c6af30c6f9716c6ce046668db8039ba96f00048"
-   ],
-   "since": 1798677331.425528,
-   "beat": 1798678231.4715195
-  },
   {
    "by": "e5dc0d86",
    "kind": "check",
