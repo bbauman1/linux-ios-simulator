@@ -1,12 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000153,
+   "branch": "frameworks/twice-declared",
+   "sha": "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba",
+   "title": "Names that Foundation has already aren't declared again",
+   "body": "Unwrap, an open source app that built with the last release, no longer did: `NSCalendarDayChanged` was ambiguous, because FoundationAdditions declared it and Swift's Foundation has it too.\n\nComparing the exported names of both libraries showed 21 that appear twice. Code that uses them compiles, except for three: this one, `NSExceptionName.decimalNumberExactnessException` and `NSString.EnumerationOptions.localized`. FoundationAdditions leaves those to Foundation now, and its test uses all three. Unwrap builds and opens again.",
+   "since": 1798686051.0862927,
+   "hurry": true
+  },
+  {
    "pr": 1000150,
    "branch": "glass/speed",
    "sha": "c5a00a93ed5e8e838c3a00c5b533bf7e4d91f9f6",
    "title": "Colors, names and builds of apps made around Liquid Glass",
    "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n**Fonts, text and images of apps**\n- Every weight of an app's own variable font is found by its PostScript name, such as `Newsreader16pt-Regular`. Such fonts can be made bold or italic.\n- Text of several paragraphs in an app's own font is no longer cut off with \"\u2026\".\n- Images that the asset catalog marks as templates take the color around them in SwiftUI.\n- Bars that an app places over a grouped list fade into the list's gray, not into white.\n- Monospaced system text no longer joins signs such as `->` and `!=` into one.\n\n**UIKit views in SwiftUI**\n- They follow `preferredColorScheme` and `environment(\\.colorScheme, \u2026)` of the views around them.\n- A `UITextView` with a text container that the app made gives it its width, so the text has lines.\n\n**Menus (iOS 27 look)**\n- The second text of a menu row is small and gray.\n- The page behind a held view is darkened as much as in dark mode when the app itself chose dark mode.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798685541.6028206
+   "since": 1798685541.6028206,
+   "hurry": false
   },
   {
    "pr": 1000148,
@@ -15,7 +25,7 @@
    "title": "Apps can have their own types called Notification, Timer or Bundle",
    "body": "An app or package with a type of its own called `Notification` no longer built: `FoundationShadow.swift`, which is compiled into every module that uses Foundation, wrote Foundation's types without the module's name. Since the version of `addObserver` for blocks was added there, Ice Cubes failed in its first module, and that stopped the release of 02:37 UTC.\n\nAll of Foundation's types in that file now have the module's name in front. A new test, `OwnNamesTests`, compiles the file next to an app's own `Notification`, `Timer`, `Bundle`, `Date`, `URL` and nine others, then uses the replaced functions. It fails without the change.\n\nTested: the new test, and Ice Cubes builds again, unedited, all 117 steps. That was with libraries slightly older than main; the merge check builds the newest.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798684899.3753324,
-   "hurry": true,
+   "hurry": false,
    "ok": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
@@ -115,7 +125,8 @@
    "body": "Until now every new picture was drawn in full, also when only a small part of the page moved. Now the engine works out, for each strip of 96 rows, a number for everything a frame draws there. A strip with the same number as before keeps its pixels, or gets them from the picture before, since the viewer's link takes turns with three buffers.\n\n- `sr_pixels_stay` in `simrender.h`: the host promises that memory keeps what was drawn into it. `simlink_frame_life` tells when the link's memory is new. Both hosts, for SwiftUI and UIKit, use it for each frame.\n- Glass, materials and other things that read the page count as changed when anything they can see changed. What can't be known, such as a shader effect, is drawn each time.\n- Pictures that are drawn only near their places while they move are drawn again once they rest, as before. Rows beside them stay.\n- Working out what changed takes 0.1 to 0.2 ms.\n\nDrawing per picture on four cores, iPhone 17, debug apps:\n\n| | before | now |\n| --- | --- | --- |\n| a music app's page where a waveform moves | 5.6 ms | 0.6 ms |\n| processor time of that whole app | 147% of a core | 50% |\n| scrolling the SwiftUI store | 7 to 8 ms | 4 to 5 ms |\n| scrolling the UIKit store | 4 to 7 ms | 4 to 5 ms |\n\n**Tests:** a new one draws 720 frames of random pages with glass, materials, shadows, blurs, soft edges, clips, layers and turned gradients into three buffers in turn, and compares each with a picture drawn in full. It was also run over 12,000 frames.",
    "since": 1798685021.0971386,
    "ok": "f4172520dbe70eccbf322792fe09240dec403cac",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
+   "hurry": false
   },
   {
    "pr": 1000151,
@@ -123,7 +134,8 @@
    "sha": "f6abfe7f990f015292f9b6f02196f05f64e57e97",
    "title": "Free removed views, place status items, and fix faults that reviews found",
    "body": "SwiftUI and Swift Charts: smaller faults that reviews of earlier pull requests found, and places measured on Apple's simulator.\n\n- Views that were removed from the screen are freed. Before, they stayed in memory for as long as the app ran.\n- Status items are in the middle of the bottom bar, the first other item is at the start and the rest at the end, on iOS 18 and 27.\n- On iOS 27, a value that doesn't fit beside its label in a form goes below it.\n- Scrolling charts choose their date labels and number steps by the part that is visible.\n- Items in a toolbar keep their state when another item before them comes or goes.\n- Several scroll views flash their bars at once. Keys are offered to key handlers once, and a view that leaves gives up the keyboard focus.\n- A change that is taken back in the same moment without an animation stops the motion. The push transition leaves towards the opposite edge.\n- Menu styles with own state, slider ticks, color picker order, time texts, file export, document scenes, and names of exported files are corrected too.",
-   "since": 1798685679.5799093
+   "since": 1798685679.5799093,
+   "hurry": false
   },
   {
    "pr": 1000152,
@@ -131,15 +143,8 @@
    "sha": "6c23c0832affd568ee575eec197eec107e823c91",
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798685839.6571777
-  },
-  {
-   "pr": 1000153,
-   "branch": "frameworks/twice-declared",
-   "sha": "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba",
-   "title": "Names that Foundation has already aren't declared again",
-   "body": "Unwrap, an open source app that built with the last release, no longer did: `NSCalendarDayChanged` was ambiguous, because FoundationAdditions declared it and Swift's Foundation has it too.\n\nComparing the exported names of both libraries showed 21 that appear twice. Code that uses them compiles, except for three: this one, `NSExceptionName.decimalNumberExactnessException` and `NSString.EnumerationOptions.localized`. FoundationAdditions leaves those to Foundation now, and its test uses all three. Unwrap builds and opens again.",
-   "since": 1798686051.0862927
+   "since": 1798685839.6571777,
+   "hurry": false
   }
  ],
  "refused": {
