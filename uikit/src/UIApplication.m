@@ -994,10 +994,23 @@ void SIMHostLeave(void) {
   void (*save)(void) = dlsym(RTLD_DEFAULT, "sim_save_defaults");  // Swift apps have UserDefaults of their own
   if (save) save();
 }
+@interface SIMShakeEvent : UIEvent
+@end
+@implementation SIMShakeEvent
+- (UIEventType)type { return UIEventTypeMotion; }
+- (UIEventSubtype)subtype { return UIEventSubtypeMotionShake; }
+@end
+static void Shake(void) {
+  UIResponder *to = gApp.simFirstResponder ?: gApp.keyWindow;
+  UIEvent *e = [SIMShakeEvent new];
+  [to motionBegan:UIEventSubtypeMotionShake withEvent:e];
+  [to motionEnded:UIEventSubtypeMotionShake withEvent:e];
+}
 void SIMHostKey(NSString *k) {
   if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
   if ([k isEqualToString:@"foreground"]) { SIMHostSetInBackground(NO); return; }
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
+  if ([k isEqualToString:@"shake"]) { Shake(); return; }
   UIKeyModifierFlags flags = 0;
   k = SplitKey(k, &flags);
   id f = gApp.simFirstResponder;

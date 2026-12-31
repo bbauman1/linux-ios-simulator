@@ -3177,6 +3177,46 @@ static void TestLooseWindows(void) {
 }
 static UIAction *Small(NSString *t, NSString *symbol) { return [UIAction actionWithTitle:t image:symbol ? [UIImage systemImageNamed:symbol] : nil identifier:nil handler:^(UIAction *a) {}]; }
 // What the chat app built with tapsim ran into.
+@interface ShakenView : UIView
+@property(nonatomic) NSInteger began, ended;
+@end
+@implementation ShakenView
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)motionBegan:(UIEventSubtype)m withEvent:(UIEvent *)e { _began += m == UIEventSubtypeMotionShake && e.type == UIEventTypeMotion; }
+- (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { _ended += e.subtype == UIEventSubtypeMotionShake; }
+@end
+@interface ShakenWindow : UIWindow
+@property(nonatomic) NSInteger ended;
+@end
+@implementation ShakenWindow
+- (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { _ended++; }
+@end
+static void TestLinksAndShaking(void) {
+  NSURL *u = [NSURL URLWithString:@"trip://paris?day=2"];
+  CHECK(u && [u.absoluteString isEqual:@"trip://paris?day=2"] && [u.host isEqual:@"paris"] && [u.query isEqual:@"day=2"] && u.path.length == 0, "a link without a path");
+  u = [NSURL URLWithString:@"https://a.com:80?x=1#top"];
+  CHECK([u.absoluteString isEqual:@"https://a.com:80?x=1#top"] && u.port.intValue == 80 && [u.query isEqual:@"x=1"] && [u.fragment isEqual:@"top"], "its port and fragment");
+  CHECK([[NSURL URLWithString:@"https://a.com#x/y"].fragment isEqual:@"x/y"], "a slash after the fragment's start");
+  CHECK([[NSURL URLWithString:@"https://a.com?x=1"] isEqual:[NSURL URLWithString:@"https://a.com?x=1"]], "equal links");
+  CHECK([[NSURL URLWithString:@"next" relativeToURL:[NSURL URLWithString:@"https://a.com?x=1"]].absoluteString isEqual:@"https://a.com/next"], "a link relative to one");
+  NSURL *base = [NSURL URLWithString:@"https://a.com/b/c?x=1#top"];
+  CHECK([[NSURL URLWithString:@"d" relativeToURL:base].absoluteString isEqual:@"https://a.com/b/d"], "a relative link leaves the query");
+  CHECK([[NSURL URLWithString:@"?y=2" relativeToURL:base].absoluteString isEqual:@"https://a.com/b/c?y=2"], "a new query");
+  CHECK([[NSURL URLWithString:@"#end" relativeToURL:base].absoluteString isEqual:@"https://a.com/b/c?x=1#end"], "a new fragment keeps the query");
+  CHECK([[NSURL URLWithString:@"https://a.com/b?x=1"].path isEqual:@"/b"] && ![NSURL URLWithString:@"https://a b.com?x"], "other links as before");
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  ShakenWindow *w = [[ShakenWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  ShakenView *v = [ShakenView new];
+  w.rootViewController = page; [page.view addSubview:v]; [w makeKeyAndVisible];
+  SIMHostKey(@"shake");
+  CHECK(w.ended == 1 && v.ended == 0, "a shake reaches the window");
+  [v becomeFirstResponder];
+  SIMHostKey(@"shake");
+  CHECK(v.began == 1 && v.ended == 1 && w.ended == 1, "and the first responder before it");
+  [v resignFirstResponder];
+  w.hidden = YES; [before makeKeyWindow];
+}
 static void TestChatFeedback(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -3347,7 +3387,8 @@ static void TestLongSubtitles(void) {
 static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
-    TestFirstLayout(); TestTabDuringPop(); TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
+    TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
+  TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
