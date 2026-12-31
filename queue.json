@@ -21,18 +21,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000130,
-   "branch": "viewer/new-app",
-   "sha": "450087ccb472b2f18a1454a69e2fdf8d56231152",
-   "title": "tapsim new, restart in another language or text size, tilt and shake",
-   "body": "More of what agents asked for while they built five apps with tapsim.\n\n- `tapsim new <name>` makes a folder with an Xcode project, an app and a unit test, for SwiftUI or with `--uikit`. The project takes in new files by itself, so nobody has to write project.pbxproj by hand.\n- `restart` takes a `language`, a `region`, a `text_size` and any of the settings in `tapsim help settings`. They stay for later restarts.\n- `tilt` moves the phone for apps that use its motion sensors, and `shake` shakes it. UIKit's part of shaking comes from another branch.\n- The tree shows what a picker's wheel says, not only its row number.\n- `merge.py` makes its test checkout anew if git forgot it, for example after `.sim` was copied.",
-   "since": 1798681743.8457265,
-   "hurry": false,
-   "ok": "450087ccb472b2f18a1454a69e2fdf8d56231152",
-   "on": "13d8387f06b98ee165ebe8b69793f8229798280a",
-   "pull": 610
-  },
-  {
    "pr": 1000138,
    "branch": "viewer/notifications",
    "sha": "837f6c458a5bea0db09d3beabd7be74607ad4bc8",
@@ -53,18 +41,6 @@
    "hurry": false,
    "ok": "f287232ba87507abbe875bd0ffaa06e997b74dde",
    "on": "13d8387f06b98ee165ebe8b69793f8229798280a"
-  },
-  {
-   "pr": 1000141,
-   "branch": "mixed-apps/first-response",
-   "sha": "c4e3ba9505a176b7165fc035ce788ddffd2005be",
-   "title": "The first response that an app hears of is the server's, not the proxy's",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nBehind a proxy, a `URLSession` task with a delegate got the proxy's answer to `CONNECT` as its response, with status 0, on the first https request to each host. Apps took that for an error. The same happened with interim answers such as 103 Early Hints. Now the first response that an app hears of is the server's own.\n\n- `compiler/patches/gnustep-base-home-and-run-loop.patch`: only `NSURLSessionTask.m` changes. curl keeps the answer to `CONNECT` to itself, and header blocks with a status below 200, except 101, are skipped.\n- `compiler/tests/interop_apps.swift`: two checks, which fail with the current package (`[103]` and `[0]`) and pass with this change.\n\nThis reaches apps with the next release of the compiler package.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798684125.2535665,
-   "hurry": false,
-   "ok": "c4e3ba9505a176b7165fc035ce788ddffd2005be",
-   "on": "58cfe048656362389feb7bdf25f56b8e0f1eee83",
-   "pull": 611
   },
   {
    "pr": 1000142,
@@ -270,9 +246,6 @@
  ],
  "failed": [],
  "landed": [
-  494,
-  495,
-  497,
   499,
   460,
   503,
@@ -469,7 +442,10 @@
   1000121,
   1000121,
   1000121,
-  1000136
+  1000136,
+  1000136,
+  1000130,
+  1000141
  ],
  "last": 1000149,
  "pulls": {
