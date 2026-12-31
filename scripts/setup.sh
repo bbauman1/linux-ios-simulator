@@ -69,7 +69,11 @@ icons() {
   cp -r symbols/include "$sim/symbols/include"
   install -m 755 "$sim/build/symbols/libsimsymbols.so" "$sim/symbols/lib/"
 }
-viewer() { cd viewer && npm ci --no-audit --no-fund; }
+viewer() {
+  mkdir -p "$sim/render/lib"
+  /usr/bin/clang -O2 -Wall -fPIC -shared -o "$sim/render/lib/libsimdate.so" viewer/clock/simdate.c
+  cd viewer && npm ci --no-audit --no-fund
+}
 swift_toolchain() { python3 -I scripts/fetch-swift.py "$sim/swift" && "$sim/swift/usr/bin/swift" --version; }
 simbuild() {
   swift build --package-path xcode-build --scratch-path "$sim/build/simbuild" -c release --product simbuild
@@ -109,7 +113,7 @@ uikit() {
 part swift scripts/fetch-swift.py swift_toolchain
 part renderer "rendering objc-frameworks/metal" renderer & a=$!
 part icons symbols icons & b=$!
-part viewer "viewer/package.json viewer/package-lock.json" viewer & c=$!
+part viewer "viewer/package.json viewer/package-lock.json viewer/clock" viewer & c=$!
 part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
 finish $a $b $c $d
 export PATH=$sim/swift/usr/bin:$PATH
