@@ -126,7 +126,9 @@
    "sha": "a0a427c20d5910f9c7904d40a238a4ee59c82891",
    "title": "SwiftUI: letters at the side of lists, pictures that go on under bars, one blur behind sticky headers",
    "body": "SwiftUI, fitted to new captures of iOS 27.2:\n\n- `sectionIndexLabel` and `listSectionIndexVisibility`: letters at the side of a list that jump to its sections by tap or drag. 0.5% of pixels differ from iOS.\n- `backgroundExtensionEffect`: the mirrored copy is sharp at the view's edge and gets blurrier outwards, and there is none above or below in a page that scrolls. 0.1 to 0.2% of pixels differ. The renderer has a new `sr_context_begin_side_blur_layer` for it.\n- Plain lists, iOS 27 look: only the section at the top draws the blur behind the bar and its header (before, every section above did), and a jump leaves no old header behind.\n- Rounded lists under a small title: the first header sits 20 points higher.\n- A `Canvas` cuts its drawing at its own edges.\n\nTests: 513 SwiftUI tests, the renderer's tests with a new one for the sideways blur, and all pages of test apps 03, 04, 05, 06, 09, 10, 11, 13, 14 and 16 compared.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798675600.346334
+   "since": 1798675600.346334,
+   "ok": "a0a427c20d5910f9c7904d40a238a4ee59c82891",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
    "pr": 1000085,
@@ -164,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676216.3214686,
-  "beat": 1798676216.3214686
+  "since": 1798676218.2769299,
+  "beat": 1798676218.2769299
  },
  "limit": 8,
  "runs": [
@@ -192,18 +194,6 @@
    ],
    "since": 1798675519.3928874,
    "beat": 1798676193.3144412
-  },
-  {
-   "by": "478cfeb5",
-   "kind": "check",
-   "prs": [
-    1000084
-   ],
-   "shas": [
-    "a0a427c20d5910f9c7904d40a238a4ee59c82891"
-   ],
-   "since": 1798675611.1650586,
-   "beat": 1798676152.1102705
   },
   {
    "by": "54bc2889",
