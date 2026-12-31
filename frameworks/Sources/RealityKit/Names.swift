@@ -36,7 +36,7 @@ extension Entity {
 }
 public protocol Resource: Sendable {
 }
-public struct ReferenceComponent: @unchecked Sendable {
+public struct ReferenceComponent: Component, @unchecked Sendable {
   public var loadingPolicy: ReferenceComponent.LoadingPolicy = .immediate
   public var reference: Entity? = nil
   public var state: ReferenceComponent.ReferenceState = .loaded
@@ -93,7 +93,7 @@ extension Entity { public enum CoordinateSpaceReference: Sendable {
 extension Entity.ChildCollection { public struct IndexingIterator: @unchecked Sendable {
   init() {}
 } }
-public struct SynchronizationComponent: Equatable, @unchecked Sendable {
+public struct SynchronizationComponent: Component, Equatable, @unchecked Sendable {
   public var identifier: UInt64 = 0
   public var isOwner: Bool = false
   public var ownershipTransferMode: SynchronizationComponent.OwnershipTransferMode = .autoAccept
@@ -254,13 +254,13 @@ public struct RealityViewAttachments: @unchecked Sendable {
 open class ViewAttachmentEntity: Entity, @unchecked Sendable {
   private var _attachment: ViewAttachmentComponent?; open var attachment: ViewAttachmentComponent { get { _attachment ?? _missing() } set { _attachment = newValue } }
 }
-public struct ViewAttachmentComponent: Identifiable, @unchecked Sendable {
+public struct ViewAttachmentComponent: Component, Identifiable, @unchecked Sendable {
   private var _bounds: BoundingBox?; public var bounds: BoundingBox { get { _bounds ?? _missing() } set { _bounds = newValue } }
   private var _id: AnyHashable?; public var id: AnyHashable { get { _id ?? _missing() } set { _id = newValue } }
   public init<Content>(rootView: Content) {  }
   init() {}
 }
-public struct PresentationComponent: @unchecked Sendable {
+public struct PresentationComponent: Component, @unchecked Sendable {
   public var isPresented: Bool = false
   public init<Content>(configuration: PresentationComponent.Configuration, content: Content) {  }
   public init<Content>(isPresented: Binding<Bool>, configuration: PresentationComponent.Configuration, content: Content) {  }
@@ -270,7 +270,7 @@ extension PresentationComponent { public struct Configuration: @unchecked Sendab
   init() {}
   public static func popover(arrowEdge: Edge?) -> PresentationComponent.Configuration { _missing("popover") }
 } }
-public struct TextComponent: @unchecked Sendable {
+public struct TextComponent: Component, @unchecked Sendable {
   public var backgroundColor: CGColor? = nil
   public var cornerRadius: Float = 0
   public var size: CGSize = .zero
@@ -332,7 +332,7 @@ extension ARView.RenderOptions {
   public static var disableFaceOcclusions: ARView.RenderOptions { .init(rawValue: 1 << 20) }
   public static var disableAutomaticLighting: ARView.RenderOptions { .init(rawValue: 1 << 21) }
 }
-public struct BloomComponent: @unchecked Sendable {
+public struct BloomComponent: Component, @unchecked Sendable {
   private var _scope: BloomComponent.BloomScope?; public var scope: BloomComponent.BloomScope { get { _scope ?? _missing() } set { _scope = newValue } }
   public init() {  }
   public init(scope: BloomComponent.BloomScope) { self.scope = scope }
@@ -342,13 +342,13 @@ extension BloomComponent { public struct BloomScope: @unchecked Sendable {
   public static var unbounded: BloomComponent.BloomScope { _missing() }
   init() {}
 } }
-public struct BloomOptionsComponent: @unchecked Sendable {
+public struct BloomOptionsComponent: Component, @unchecked Sendable {
   public var strength: Float = 0
   public var threshold: Float = 0
   public var blurRadius: Float = 0
   public init() {  }
 }
-public struct ToneMappingComponent: @unchecked Sendable {
+public struct ToneMappingComponent: Component, @unchecked Sendable {
   public var exposure: Float = 0
   public var toeStrength: Float = 0
   public var toeLength: Float = 0
@@ -448,7 +448,7 @@ extension ARView {
   public func viewDidChangeBackingProperties() {  }
   public func viewDidMoveToSuperview() {  }
 }
-public struct LevelOfDetailComponent: @unchecked Sendable {
+public struct LevelOfDetailComponent: Component, @unchecked Sendable {
   private var _strategy: LevelOfDetailComponent.SelectionStrategy?; public var strategy: LevelOfDetailComponent.SelectionStrategy { get { _strategy ?? _missing() } set { _strategy = newValue } }
   private var _levelSelection: LevelOfDetailComponent.LevelSelection?; public var levelSelection: LevelOfDetailComponent.LevelSelection { get { _levelSelection ?? _missing() } set { _levelSelection = newValue } }
   init() {}
@@ -485,7 +485,7 @@ extension EntityTranslationGestureRecognizer {
   public func velocity(in a: Entity?) -> SIMD3<Float> { .zero }
 }
 // typealias ARViewBase
-public struct ManipulationComponent: @unchecked Sendable {
+public struct ManipulationComponent: Component, @unchecked Sendable {
   private var _audioConfiguration: ManipulationComponent.AudioConfiguration?; public var audioConfiguration: ManipulationComponent.AudioConfiguration { get { _audioConfiguration ?? _missing() } set { _audioConfiguration = newValue } }
   private var _dynamics: ManipulationComponent.Dynamics?; public var dynamics: ManipulationComponent.Dynamics { get { _dynamics ?? _missing() } set { _dynamics = newValue } }
   private var _releaseBehavior: ManipulationComponent.ReleaseBehavior?; public var releaseBehavior: ManipulationComponent.ReleaseBehavior { get { _releaseBehavior ?? _missing() } set { _releaseBehavior = newValue } }
@@ -560,11 +560,11 @@ extension ManipulationComponent { public struct ReleaseBehavior: @unchecked Send
   public static var stay: ManipulationComponent.ReleaseBehavior { _missing() }
   init() {}
 } }
-public struct GestureComponent: @unchecked Sendable {
+public struct GestureComponent: Component, @unchecked Sendable {
   public init(_ a: some Gesture) {  }
   init() {}
 }
-public struct AccessibilityComponent: @unchecked Sendable {
+public struct AccessibilityComponent: Component, @unchecked Sendable {
   public var isAccessibilityElement: Bool = false
   public var label: LocalizedStringResource? = nil
   public var value: LocalizedStringResource? = nil
@@ -621,7 +621,7 @@ extension AccessibilityEvents { public struct RotorNavigation: @unchecked Sendab
   private var _rotorType: AccessibilityComponent.RotorType?; public var rotorType: AccessibilityComponent.RotorType { get { _rotorType ?? _missing() } set { _rotorType = newValue } }
   init() {}
 } }
-public struct HoverEffectComponent: @unchecked Sendable {
+public struct HoverEffectComponent: Component, @unchecked Sendable {
   private var _hoverEffect: HoverEffectComponent.HoverEffect?; public var hoverEffect: HoverEffectComponent.HoverEffect { get { _hoverEffect ?? _missing() } set { _hoverEffect = newValue } }
   public init() {  }
   public init(_ a: HoverEffectComponent.HoverEffect) {  }
@@ -665,7 +665,7 @@ extension HoverEffectComponent { public enum OpacityFunction: Sendable {
   case full
   case mask
 } }
-public struct EnvironmentBlendingComponent: @unchecked Sendable {
+public struct EnvironmentBlendingComponent: Component, @unchecked Sendable {
   private var _preferredBlendingMode: EnvironmentBlendingComponent.BlendingMode?; public var preferredBlendingMode: EnvironmentBlendingComponent.BlendingMode { get { _preferredBlendingMode ?? _missing() } set { _preferredBlendingMode = newValue } }
   public init() {  }
   public init(preferredBlendingMode: EnvironmentBlendingComponent.BlendingMode) { self.preferredBlendingMode = preferredBlendingMode }
@@ -684,7 +684,7 @@ public struct LensDistortionData: @unchecked Sendable {
   public init(center: SIMD2<Float>, radialLookupTable: [Float]) { self.center = center; self.radialLookupTable = radialLookupTable }
   init() {}
 }
-public struct ImagePresentationComponent: @unchecked Sendable {
+public struct ImagePresentationComponent: Component, @unchecked Sendable {
   private var _viewingMode: ImagePresentationComponent.ViewingMode?; public var viewingMode: ImagePresentationComponent.ViewingMode { get { _viewingMode ?? _missing() } set { _viewingMode = newValue } }
   private var _desiredViewingMode: ImagePresentationComponent.ViewingMode?; public var desiredViewingMode: ImagePresentationComponent.ViewingMode { get { _desiredViewingMode ?? _missing() } set { _desiredViewingMode = newValue } }
   public var availableViewingModes: Set<ImagePresentationComponent.ViewingMode> = []
@@ -737,7 +737,7 @@ extension SceneEvents.TrackingStateUpdate { public enum State: Sendable {
   case tracked
   case untracked
 } }
-public struct SceneUnderstandingComponent: @unchecked Sendable {
+public struct SceneUnderstandingComponent: Component, @unchecked Sendable {
   public var entityType: SceneUnderstandingComponent.EntityType? = nil
   public var origin: SceneUnderstandingComponent.Origin = .system
   public init() {  }
@@ -1133,7 +1133,7 @@ public struct SpinAction: @unchecked Sendable {
   public init(revolutions: Float, localAxis: SIMD3<Float>, timingFunction: AnimationTimingFunction, isAdditive: Bool) { self.revolutions = revolutions; self.localAxis = localAxis; self.timingFunction = timingFunction; self.isAdditive = isAdditive }
   init() {}
 }
-public struct BehaviorTreeComponent: @unchecked Sendable {
+public struct BehaviorTreeComponent: Component, @unchecked Sendable {
   public var behaviorTree: BehaviorTreeResource? = nil
   public var availableBehaviorTrees: [String : BehaviorTreeResource] = [:]
   public init(behaviorTree: BehaviorTreeResource?, availableBehaviorTrees: [String : BehaviorTreeResource]) { self.behaviorTree = behaviorTree; self.availableBehaviorTrees = availableBehaviorTrees }
@@ -1470,7 +1470,7 @@ extension MeshResource.ShapeExtrusionOptions { public enum ExtrusionMethod: Send
   case tracePositions([SIMD3<Float>])
   case traceTransforms([simd_float4x4])
 } }
-public struct ModelSortGroupComponent: @unchecked Sendable {
+public struct ModelSortGroupComponent: Component, @unchecked Sendable {
   private var _group: ModelSortGroup?; public var group: ModelSortGroup { get { _group ?? _missing() } set { _group = newValue } }
   public var order: Int32 = 0
   public init(group: ModelSortGroup, order: Int32) { self.group = group; self.order = order }
@@ -1494,11 +1494,11 @@ extension ModelSortGroup { public enum PlanarUIPlacement: Sendable {
   case alwaysInFront
   case inlineUI
 } }
-public struct AdaptiveResolutionComponent: @unchecked Sendable {
+public struct AdaptiveResolutionComponent: Component, @unchecked Sendable {
   public var pixelsPerMeter: Float = 0
   public init() {  }
 }
-public struct ModelDebugOptionsComponent: @unchecked Sendable {
+public struct ModelDebugOptionsComponent: Component, @unchecked Sendable {
   public var visualizationMode: ModelDebugOptionsComponent.VisualizationMode = .none
   public init(visualizationMode: ModelDebugOptionsComponent.VisualizationMode) { self.visualizationMode = visualizationMode }
   init() {}
@@ -1524,7 +1524,7 @@ extension ModelDebugOptionsComponent { public enum VisualizationMode: Sendable {
   case lightingDiffuse
   case lightingSpecular
 } }
-public struct MeshInstancesComponent: @unchecked Sendable {
+public struct MeshInstancesComponent: Component, @unchecked Sendable {
   public init() {  }
   public init(mesh: MeshResource, modelID: String?, instances: LowLevelInstanceData, bounds: BoundingBox?) throws {  }
 }
@@ -1645,7 +1645,7 @@ public struct MeshJointInfluence: @unchecked Sendable {
   public init() {  }
   public init(jointIndex: Int, weight: Float) { self.jointIndex = jointIndex; self.weight = weight }
 }
-public struct BlendShapeWeightsComponent: @unchecked Sendable {
+public struct BlendShapeWeightsComponent: Component, @unchecked Sendable {
   private var _weightSet: BlendShapeWeightsSet?; public var weightSet: BlendShapeWeightsSet { get { _weightSet ?? _missing() } set { _weightSet = newValue } }
   public init(weightsMapping: BlendShapeWeightsMapping) {  }
   init() {}
@@ -1776,7 +1776,7 @@ extension PortalMaterial.Program { public struct Descriptor: @unchecked Sendable
   public var inputValues: [String : MaterialParameters.Value] = [:]
   init() {}
 } }
-public struct PortalComponent: @unchecked Sendable {
+public struct PortalComponent: Component, @unchecked Sendable {
   public var targetEntity: Entity? = nil
   public var lightingBlendDistance: Float = 0
   public var clippingMode: PortalComponent.ClippingMode = .disabled
@@ -1850,10 +1850,10 @@ extension PortalComponent { public struct Portal: @unchecked Sendable {
   private var _worldEntity: Entity?; public var worldEntity: Entity { get { _worldEntity ?? _missing() } set { _worldEntity = newValue } }
   init() {}
 } }
-public struct WorldComponent: @unchecked Sendable {
+public struct WorldComponent: Component, @unchecked Sendable {
   public init() {  }
 }
-public struct PortalCrossingComponent: @unchecked Sendable {
+public struct PortalCrossingComponent: Component, @unchecked Sendable {
   public init() {  }
 }
 extension TextureResource {
@@ -2362,7 +2362,7 @@ extension MaterialParameters { public enum Value: Sendable {
   case textureResource(TextureResource)
   public var colorValue: UIColor? { nil }
 } }
-public struct RenderLayerComponent: @unchecked Sendable {
+public struct RenderLayerComponent: Component, @unchecked Sendable {
   private var _layers: RenderLayer.Set?; public var layers: RenderLayer.Set { get { _layers ?? _missing() } set { _layers = newValue } }
   public static var defaultLayer: RenderLayerComponent { _missing() }
   public init(layer: RenderLayer) {  }
@@ -2384,7 +2384,7 @@ extension RenderLayer { public struct Set: @unchecked Sendable {
   public func insert(_ a: RenderLayer) -> (inserted: Bool, memberAfterInsert: RenderLayer) { _missing("insert") }
   public func remove(_ a: RenderLayer) -> RenderLayer? { nil }
 } }
-public struct ClippingComponent: @unchecked Sendable {
+public struct ClippingComponent: Component, @unchecked Sendable {
   public var shouldClipChildren: Bool = false
   public var shouldClipSelf: Bool = false
   private var _bounds: BoundingBox?; public var bounds: BoundingBox { get { _bounds ?? _missing() } set { _bounds = newValue } }
@@ -2404,12 +2404,12 @@ extension ClippingComponent.FeatheredEdge { public enum Falloff: Sendable {
   case linear
   case cubic
 } }
-public struct OcclusionCullingComponent: @unchecked Sendable {
+public struct OcclusionCullingComponent: Component, @unchecked Sendable {
   public var isEnabled: Bool = false
   public init(isEnabled: Bool) { self.isEnabled = isEnabled }
   init() {}
 }
-public struct PhysicallyBasedDecalComponent: @unchecked Sendable {
+public struct PhysicallyBasedDecalComponent: Component, @unchecked Sendable {
   public var opacity: PhysicallyBasedMaterial.Opacity? = nil
   public var baseColor: PhysicallyBasedMaterial.BaseColor? = nil
   public var emissive: PhysicallyBasedMaterial.EmissiveColor? = nil
@@ -2493,7 +2493,7 @@ extension AnchoringComponent { public struct ObjectAnchoringSource: @unchecked S
   public init(name: String, in b: Bundle) {  }
   init() {}
 } }
-public struct ARKitAnchorComponent: @unchecked Sendable {
+public struct ARKitAnchorComponent: Component, @unchecked Sendable {
   private var _arAnchor: ARAnchor?; public var arAnchor: ARAnchor { get { _arAnchor ?? _missing() } set { _arAnchor = newValue } }
   init() {}
 }
@@ -2540,7 +2540,7 @@ extension SpatialTrackingSession { public struct UnavailableCapabilities: @unche
   public var sceneUnderstanding: Set<SpatialTrackingSession.Configuration.SceneUnderstandingCapability> = []
   public init() {  }
 } }
-public struct BodyTrackingComponent: @unchecked Sendable {
+public struct BodyTrackingComponent: Component, @unchecked Sendable {
   public var isPaused: Bool = false
   public var target: BodyTrackingComponent.Target = .`any`
   public init() {  }
@@ -2555,7 +2555,7 @@ open class BodyTrackedEntity: Entity, @unchecked Sendable {
 public protocol HasBodyTracking: HasTransform {
   var bodyTracking: BodyTrackingComponent { get }
 }
-public struct ProjectiveTransformCameraComponent: @unchecked Sendable {
+public struct ProjectiveTransformCameraComponent: Component, @unchecked Sendable {
   private var _transform: float4x4?; public var transform: float4x4 { get { _transform ?? _missing() } set { _transform = newValue } }
   public init(projectionMatrix: float4x4) {  }
   init() {}
@@ -2593,24 +2593,7 @@ extension SpotLightComponent.Shadow { public enum ShadowClippingPlane: Sendable 
   case automatic
   case fixed(Float)
 } }
-public struct ImageBasedLightComponent: @unchecked Sendable {
-  public var inheritsRotation: Bool = false
-  public var intensityExponent: Float = 0
-  public var source: ImageBasedLightComponent.Source = .none
-  public init(source: ImageBasedLightComponent.Source, intensityExponent: Float) { self.source = source; self.intensityExponent = intensityExponent }
-  init() {}
-}
-extension ImageBasedLightComponent { public enum Source: Sendable {
-  case blend(EnvironmentResource, EnvironmentResource, Float)
-  case none
-  case single(EnvironmentResource)
-} }
-public struct ImageBasedLightReceiverComponent: @unchecked Sendable {
-  private var _imageBasedLight: Entity?; public var imageBasedLight: Entity { get { _imageBasedLight ?? _missing() } set { _imageBasedLight = newValue } }
-  public init(imageBasedLight: Entity) { self.imageBasedLight = imageBasedLight }
-  init() {}
-}
-public struct GroundingShadowComponent: @unchecked Sendable {
+public struct GroundingShadowComponent: Component, @unchecked Sendable {
   public var castsShadow: Bool = false
   public var fadeBehaviorNearPhysicalObjects: GroundingShadowComponent.FadeBehaviorNearPhysicalObjects = .constant
   public var receivesShadow: Bool = false
@@ -2624,7 +2607,7 @@ extension GroundingShadowComponent { public enum FadeBehaviorNearPhysicalObjects
   case `default`
   case fade
 } }
-public struct DynamicLightShadowComponent: @unchecked Sendable {
+public struct DynamicLightShadowComponent: Component, @unchecked Sendable {
   public var castsShadow: Bool = false
   public init(castsShadow: Bool) { self.castsShadow = castsShadow }
   init() {}
@@ -2646,12 +2629,12 @@ extension EnvironmentResource { public struct SkyboxMode: @unchecked Sendable {
   public static var discard: EnvironmentResource.SkyboxMode { _missing() }
   init() {}
 } }
-public struct EnvironmentLightingConfigurationComponent: Equatable, @unchecked Sendable {
+public struct EnvironmentLightingConfigurationComponent: Component, Equatable, @unchecked Sendable {
   public var environmentLightingWeight: Float = 0
   public init(environmentLightingWeight: Float) { self.environmentLightingWeight = environmentLightingWeight }
   init() {}
 }
-public struct VirtualEnvironmentProbeComponent: @unchecked Sendable {
+public struct VirtualEnvironmentProbeComponent: Component, @unchecked Sendable {
   public var source: VirtualEnvironmentProbeComponent.Source = .none
   private var _influence: VirtualEnvironmentProbeComponent.Influence?; public var influence: VirtualEnvironmentProbeComponent.Influence { get { _influence ?? _missing() } set { _influence = newValue } }
   public init(source: VirtualEnvironmentProbeComponent.Source, influence: VirtualEnvironmentProbeComponent.Influence) { self.source = source; self.influence = influence }
@@ -2708,15 +2691,15 @@ extension NetworkCompatibilityToken { public enum Compatibility: Sendable {
 } }
 public protocol TransientComponent: Component {
 }
-public struct SpatialAudioComponent: @unchecked Sendable {
+public struct SpatialAudioComponent: Component, @unchecked Sendable {
   private var _directivity: Audio.Directivity?; public var directivity: Audio.Directivity { get { _directivity ?? _missing() } set { _directivity = newValue } }
   private var _distanceAttenuation: Audio.DistanceAttenuation?; public var distanceAttenuation: Audio.DistanceAttenuation { get { _distanceAttenuation ?? _missing() } set { _distanceAttenuation = newValue } }
   init() {}
 }
-public struct AmbientAudioComponent: @unchecked Sendable {
+public struct AmbientAudioComponent: Component, @unchecked Sendable {
   init() {}
 }
-public struct ChannelAudioComponent: @unchecked Sendable {
+public struct ChannelAudioComponent: Component, @unchecked Sendable {
   init() {}
 }
 open class AudioPlaybackController: NSObject, @unchecked Sendable {
@@ -2796,7 +2779,7 @@ extension AudioBufferResource { public struct Configuration: @unchecked Sendable
   public init(shouldLoop: Bool, shouldRandomizeStartTime: Bool, normalization: AudioResource.Normalization?, calibration: AudioResource.Calibration?, mixGroupName: String?) { self.shouldLoop = shouldLoop; self.shouldRandomizeStartTime = shouldRandomizeStartTime; self.normalization = normalization; self.calibration = calibration; self.mixGroupName = mixGroupName }
   init() {}
 } }
-public struct AudioLibraryComponent: @unchecked Sendable {
+public struct AudioLibraryComponent: Component, @unchecked Sendable {
   public var resources: [String : AudioResource] = [:]
   public init(resources: [String : AudioResource]) { self.resources = resources }
   init() {}
@@ -2835,7 +2818,7 @@ extension Reverb { public struct Preset: @unchecked Sendable {
   public static var verySmallRoomBright: Reverb.Preset { _missing() }
   init() {}
 } }
-public struct ReverbComponent: @unchecked Sendable {
+public struct ReverbComponent: Component, @unchecked Sendable {
   private var _reverb: Reverb?; public var reverb: Reverb { get { _reverb ?? _missing() } set { _reverb = newValue } }
   public init(reverb: Reverb) { self.reverb = reverb }
   init() {}
@@ -2847,7 +2830,7 @@ public struct AudioMixGroup: @unchecked Sendable {
   public init(name: String) { self.name = name }
   init() {}
 }
-public struct AudioMixGroupsComponent: @unchecked Sendable {
+public struct AudioMixGroupsComponent: Component, @unchecked Sendable {
   public init(mixGroups: [AudioMixGroup]) {  }
   init() {}
   public func mixGroup(named: String) -> AudioMixGroup? { nil }
@@ -2930,7 +2913,7 @@ open class AudioPlaybackGroupController: NSObject, @unchecked Sendable {
   open func pause() {  }
   open func stop() {  }
 }
-public struct VideoPlayerComponent: @unchecked Sendable {
+public struct VideoPlayerComponent: Component, @unchecked Sendable {
   public var isPassthroughTintingEnabled: Bool = false
   public var desiredViewingMode: VideoPlaybackController.ViewingMode = .mono
   public var avPlayer: AVPlayer? = nil
@@ -2974,11 +2957,11 @@ extension VideoPlaybackController { public enum ViewingMode: Sendable {
   case mono
   case stereo
 } }
-public struct DockingRegionComponent: @unchecked Sendable {
+public struct DockingRegionComponent: Component, @unchecked Sendable {
   public var width: Float = 0
   public init() {  }
 }
-public struct GaussianSplatComponent: @unchecked Sendable {
+public struct GaussianSplatComponent: Component, @unchecked Sendable {
   private var _splatResource: GaussianSplatResource?; public var splatResource: GaussianSplatResource { get { _splatResource ?? _missing() } set { _splatResource = newValue } }
   public init(_ a: GaussianSplatResource) {  }
   init() {}
@@ -3028,7 +3011,7 @@ extension GaussianSplatResource { public enum SphericalHarmonicDegree: Sendable 
   case third
   case zero
 } }
-public struct MeshDeformerComponent: @unchecked Sendable {
+public struct MeshDeformerComponent: Component, @unchecked Sendable {
   public var deformations: [MeshDeformationStack] = []
   public init(from: [MeshDeformationStack]) throws {  }
   init() {}
@@ -3328,7 +3311,7 @@ extension LightmapResource { public enum BakeType: Sendable {
   case indirectDiffuseIrradiance
   case ambientOcclusion
 } }
-public struct LightmapComponent: @unchecked Sendable {
+public struct LightmapComponent: Component, @unchecked Sendable {
   public var indirectIrradianceContributionScale: Float = 0
   private var _lightmap: LightmapResource?; public var lightmap: LightmapResource { get { _lightmap ?? _missing() } set { _lightmap = newValue } }
   public init(resource: LightmapResource) {  }
@@ -3348,12 +3331,12 @@ extension LightmapComponent { public struct FinalShadedColorBakeMaterial: @unche
 open class DiffuseProbeResource: NSObject, @unchecked Sendable {
   public convenience init(positions: [SIMD3<Float>], coefficients: [InlineArray<3, SIMD4<Float>>], tetrahedronIndices: [SIMD4<UInt16>]) throws { self.init() }
 }
-public struct DiffuseLightProbeGroupComponent: @unchecked Sendable {
+public struct DiffuseLightProbeGroupComponent: Component, @unchecked Sendable {
   private var _resource: DiffuseProbeResource?; public var resource: DiffuseProbeResource { get { _resource ?? _missing() } set { _resource = newValue } }
   public init(resource: DiffuseProbeResource) { self.resource = resource }
   init() {}
 }
-public struct DiffuseLightProbeReceiverComponent: @unchecked Sendable {
+public struct DiffuseLightProbeReceiverComponent: Component, @unchecked Sendable {
   private var _probeGroup: Entity?; public var probeGroup: Entity { get { _probeGroup ?? _missing() } set { _probeGroup = newValue } }
   public init(probeGroup: Entity) { self.probeGroup = probeGroup }
   init() {}
@@ -3541,7 +3524,7 @@ open class AnimationGraphResource: NSObject, @unchecked Sendable {
   public convenience init(definition: Data, nodeResourceMapping: [Int : AnimationResource], skeletonResource: SkeletonResource) throws { self.init() }
   public static func validate(definition: Data, nodeResourceMapping: [Int : AnimationResource], skeletonResource: SkeletonResource) -> [String] { [] }
 }
-public struct AnimationGraphComponent: @unchecked Sendable {
+public struct AnimationGraphComponent: Component, @unchecked Sendable {
   private var _graph: AnimationGraphResource?; public var graph: AnimationGraphResource { get { _graph ?? _missing() } set { _graph = newValue } }
   public var activeNodes: [any AnimationGraphComponent.ActiveNode] = []
   public var activeClipNodes: [AnimationGraphComponent.ActiveClipNode] = []
@@ -3581,7 +3564,7 @@ extension AnimationGraphComponent { public struct ActiveTag: @unchecked Sendable
   public var name: String = ""
   init() {}
 } }
-public struct CharacterControllerComponent: @unchecked Sendable {
+public struct CharacterControllerComponent: Component, @unchecked Sendable {
   public var height: Float = 0
   public var radius: Float = 0
   public var skinWidth: Float = 0
@@ -3623,12 +3606,12 @@ extension CharacterControllerComponent { public struct CollisionFlags: OptionSet
   public static let side = CollisionFlags(rawValue: 1 << 2)
   public static let top = CollisionFlags(rawValue: 1 << 3)
 } }
-public struct CharacterControllerStateComponent: @unchecked Sendable {
+public struct CharacterControllerStateComponent: Component, @unchecked Sendable {
   public var isOnGround: Bool = false
   public var velocity: SIMD3<Float> = .zero
   public init() {  }
 }
-public struct SkeletalPosesComponent: @unchecked Sendable {
+public struct SkeletalPosesComponent: Component, @unchecked Sendable {
   private var _poses: SkeletalPoseSet?; public var poses: SkeletalPoseSet { get { _poses ?? _missing() } set { _poses = newValue } }
   public init(poses: [SkeletalPose]) {  }
   init() {}
@@ -3648,7 +3631,7 @@ public struct SkeletalPoseSet: @unchecked Sendable {
   public init() {  }
   public func contains(_ a: SkeletalPose.ID) -> Bool { false }
 }
-public struct IKComponent: @unchecked Sendable {
+public struct IKComponent: Component, @unchecked Sendable {
   public var resource: IKResource? = nil
   private var _solvers: IKComponent.SolverCollection?; public var solvers: IKComponent.SolverCollection { get { _solvers ?? _missing() } set { _solvers = newValue } }
   public init(resource: IKResource?) { self.resource = resource }
@@ -3933,12 +3916,12 @@ extension NavigationMeshResource.PathNode { public enum Category: Sendable {
   case meshPoint
   case offMeshConnection
 } }
-public struct NavigationMeshComponent: @unchecked Sendable {
+public struct NavigationMeshComponent: Component, @unchecked Sendable {
   public var navigationMeshes: [NavigationMeshResource] = []
   public init(navigationMeshes: [NavigationMeshResource]) { self.navigationMeshes = navigationMeshes }
   init() {}
 }
-public struct NavigationComponent: @unchecked Sendable {
+public struct NavigationComponent: Component, @unchecked Sendable {
   public var layer: NavigationMeshResource.Layer? = nil
   public var filter: NavigationComponent.Filter? = nil
   public init(layer: NavigationMeshResource.Layer?, filter: NavigationComponent.Filter?) { self.layer = layer; self.filter = filter }
@@ -3976,7 +3959,7 @@ extension CollisionCastHit { public struct TriangleHit: @unchecked Sendable {
   public var uv: SIMD2<Float> = .zero
   init() {}
 } }
-public struct PhysicsSimulationComponent: @unchecked Sendable {
+public struct PhysicsSimulationComponent: Component, @unchecked Sendable {
   private var _collisionOptions: PhysicsSimulationComponent.CollisionOptions?; public var collisionOptions: PhysicsSimulationComponent.CollisionOptions { get { _collisionOptions ?? _missing() } set { _collisionOptions = newValue } }
   public var gravity: SIMD3<Float> = .zero
   private var _solverIterations: PhysicsSimulationComponent.SolverIterations?; public var solverIterations: PhysicsSimulationComponent.SolverIterations { get { _solverIterations ?? _missing() } set { _solverIterations = newValue } }
@@ -3996,7 +3979,7 @@ extension PhysicsSimulationComponent { public struct SolverIterations: @unchecke
   public init(positionIterations: Int, velocityIterations: Int) { self.positionIterations = positionIterations; self.velocityIterations = velocityIterations }
   init() {}
 } }
-public struct ParticleEmitterComponent: @unchecked Sendable {
+public struct ParticleEmitterComponent: Component, @unchecked Sendable {
   public var birthDirection: ParticleEmitterComponent.BirthDirection = .local
   public var birthLocation: ParticleEmitterComponent.BirthLocation = .surface
   public var burstCount: Int = 0
@@ -4162,7 +4145,7 @@ extension ParticleEmitterComponent.Timing { public struct VariableDuration: @unc
   public init(duration: TimeInterval, variation: TimeInterval?) { self.duration = duration; self.variation = variation }
   init() {}
 } }
-public struct ComputeGraphComponent: @unchecked Sendable {
+public struct ComputeGraphComponent: Component, @unchecked Sendable {
   public var randomSeed: UInt32? = nil
   public var resource: ComputeGraphResource? = nil
   public var state: ComputeGraphComponent.SimulationState = .paused
@@ -4201,13 +4184,13 @@ extension ComputeGraphResource { public struct BufferInfo: @unchecked Sendable {
 extension ComputeGraphResource { public struct Dependencies: @unchecked Sendable {
   public init() {  }
 } }
-public struct ComputeGraphOutputComponent: @unchecked Sendable {
+public struct ComputeGraphOutputComponent: Component, @unchecked Sendable {
   init() {}
 }
-public struct ComputeGraphRuntimeComponent: @unchecked Sendable {
+public struct ComputeGraphRuntimeComponent: Component, @unchecked Sendable {
   init() {}
 }
-public struct ComputeGraphViewpointComponent: @unchecked Sendable {
+public struct ComputeGraphViewpointComponent: Component, @unchecked Sendable {
   public var viewDirection: SIMD3<Float>? = nil
   public var viewPosition: SIMD3<Float>? = nil
   public init() {  }
@@ -4218,7 +4201,7 @@ open class ComputeGraphSharedUniforms: NSObject, @unchecked Sendable {
   open func setUniformTransform<V>(type: V.Type, transform: @escaping (inout MutableRawSpan, Entity) -> Void) {  }
   open func uniform<V>(_ a: V.Type) -> V? { nil }
 }
-public struct ForceEffectComponent: @unchecked Sendable {
+public struct ForceEffectComponent: Component, @unchecked Sendable {
   public var effects: [any ForceEffectBase] = []
   public var simulationState: ForceEffectComponent.SimulationState? = nil
   public init(effect: any ForceEffectBase) {  }
@@ -4384,7 +4367,7 @@ public struct GeometricPin: Hashable, @unchecked Sendable {
   public func orientation(relativeTo: Entity?) -> simd_quatf? { nil }
   public func position(relativeTo: Entity?) -> SIMD3<Float>? { nil }
 }
-public struct GeometricPinsComponent: @unchecked Sendable {
+public struct GeometricPinsComponent: Component, @unchecked Sendable {
   public var pins: Set<GeometricPin> = []
   public init() {  }
   public func removePin(named: String) -> GeometricPin? { nil }
@@ -4402,7 +4385,7 @@ extension PhysicsJoint {
   public var isActive: Bool { false }
   public func addToSimulation() throws -> Entity { throw _unavailable() }
 }
-public struct PhysicsJointsComponent: @unchecked Sendable {
+public struct PhysicsJointsComponent: Component, @unchecked Sendable {
   private var _joints: PhysicsJoints?; public var joints: PhysicsJoints { get { _joints ?? _missing() } set { _joints = newValue } }
   public init() {  }
 }
@@ -4420,7 +4403,7 @@ public struct EntityGeometricPins: @unchecked Sendable {
 extension EntityGeometricPins { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-public struct AttachedTransformComponent: @unchecked Sendable {
+public struct AttachedTransformComponent: Component, @unchecked Sendable {
   public var source: GeometricPin? = nil
   private var _target: GeometricPin?; public var target: GeometricPin { get { _target ?? _missing() } set { _target = newValue } }
   public init(source: GeometricPin?, target: GeometricPin) { self.source = source; self.target = target }
@@ -4471,7 +4454,7 @@ public struct PhysicsJoints: @unchecked Sendable {
   public init(_ a: any Sequence<any PhysicsJoint>) {  }
   init() {}
 }
-public struct ClothSimulationComponent: @unchecked Sendable {
+public struct ClothSimulationComponent: Component, @unchecked Sendable {
   private var _solver: ClothSimulationComponent.Solver?; public var solver: ClothSimulationComponent.Solver { get { _solver ?? _missing() } set { _solver = newValue } }
   public var gravity: SIMD3<Float> = .zero
   public var wind: SIMD3<Float> = .zero
@@ -4522,7 +4505,7 @@ extension ClothSimulationComponent { public struct SpeedLimit: @unchecked Sendab
   public static var automatic: ClothSimulationComponent.SpeedLimit { _missing() }
   init() {}
 } }
-public struct ClothBodyComponent: @unchecked Sendable {
+public struct ClothBodyComponent: Component, @unchecked Sendable {
   private var _mesh: ClothMeshResource?; public var mesh: ClothMeshResource { get { _mesh ?? _missing() } set { _mesh = newValue } }
   public var initialMeshDraping: ClothPoseResource? = nil
   public var visualMesh: LowLevelMesh? = nil
@@ -4581,7 +4564,7 @@ public struct ClothBodyMaterial: @unchecked Sendable {
   public var kineticFriction: Float = 0
   public init() {  }
 }
-public struct ClothGrabComponent: @unchecked Sendable {
+public struct ClothGrabComponent: Component, @unchecked Sendable {
   private var _mode: ClothGrabComponent.GrabMode?; public var mode: ClothGrabComponent.GrabMode { get { _mode ?? _missing() } set { _mode = newValue } }
   private var _falloff: ClothGrabComponent.Falloff?; public var falloff: ClothGrabComponent.Falloff { get { _falloff ?? _missing() } set { _falloff = newValue } }
   public var isGrabbing: Bool = false
@@ -4598,7 +4581,7 @@ extension ClothGrabComponent { public struct Falloff: @unchecked Sendable {
   public static var enabled: ClothGrabComponent.Falloff { _missing() }
   init() {}
 } }
-public struct ClothForceVolumeComponent: @unchecked Sendable {
+public struct ClothForceVolumeComponent: Component, @unchecked Sendable {
   public var windForce: SIMD3<Float> = .zero
   public var constantForce: SIMD3<Float> = .zero
   private var _shape: ClothVolumeShape?; public var shape: ClothVolumeShape { get { _shape ?? _missing() } set { _shape = newValue } }
@@ -4608,7 +4591,7 @@ public struct ClothForceVolumeComponent: @unchecked Sendable {
   public init(shape: ClothVolumeShape) { self.shape = shape }
   init() {}
 }
-public struct ClothQueryVolumeComponent: @unchecked Sendable {
+public struct ClothQueryVolumeComponent: Component, @unchecked Sendable {
   private var _shape: ClothVolumeShape?; public var shape: ClothVolumeShape { get { _shape ?? _missing() } set { _shape = newValue } }
   public var queryEntities: [Entity] = []
   public init(shape: ClothVolumeShape) { self.shape = shape }
@@ -4665,7 +4648,7 @@ public enum ClothVolumeShape: Sendable {
   case capsule(ClothCapsuleShape)
   case plane(ClothPlaneShape)
 }
-public struct ClothColliderComponent: @unchecked Sendable {
+public struct ClothColliderComponent: Component, @unchecked Sendable {
   private var _shape: ClothColliderShape?; public var shape: ClothColliderShape { get { _shape ?? _missing() } set { _shape = newValue } }
   public var materialNames: [String] = []
   private var _collisionFilter: ClothCollisionFilter?; public var collisionFilter: ClothCollisionFilter { get { _collisionFilter ?? _missing() } set { _collisionFilter = newValue } }

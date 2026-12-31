@@ -101,3 +101,13 @@ extension NSRegularExpression {
     }
   }
 }
+
+#if !SIM_OBJC_RUNTIME
+public let NSMultipleUnderlyingErrorsKey = "NSMultipleUnderlyingErrorsKey"
+extension NSError {
+  /// The one error behind this one, then the others
+  public var underlyingErrors: [any Error] {
+    ((userInfo[NSUnderlyingErrorKey] as? any Error).map { [$0] } ?? []) + (userInfo[NSMultipleUnderlyingErrorsKey] as? [any Error] ?? [])
+  }
+}
+#endif

@@ -560,6 +560,8 @@ public enum ToolSteps {
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
                   modules.contains(String(match.2)) else { return String(line) }
             changed = true
+            // These parts are what connects the module with another one, and bring that along.
+            if ["SceneKit.ModelIO", "MetalKit.ModelIO"].contains(match.2 + match.3) { return "\(match.1); import ModelIO" + line[match.range.upperBound...] }
             return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil
