@@ -236,6 +236,7 @@ func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P
 }
 
 extension NSObject {
+    public var superclass: AnyClass? { _getSuperclass(type(of: self)) }
     /// `init()` of the class it is called with, found by name in the library and called with any NSObject class.
     public convenience init(y: ()) { self.init() }
 }
