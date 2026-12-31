@@ -247,9 +247,12 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public func applyingGaussianBlur(sigma: Double) -> CIImage { blurred(Float(sigma)) }
   func blurred(_ sigma: Float) -> CIImage {
     guard sigma > 0.01 else { return self }
-    let reach = Int((3 * sigma).rounded(.up)), render = render
+    let reach = Int((3 * sigma).rounded(.up)), render = render, lines = lines
     let weights = (-reach...reach).map { exp(-Float($0 * $0) / (2 * sigma * sigma)) }, sum = weights.reduce(0, +), kernel = weights.map { $0 / sum }
-    return CIImage(extent.isInfinite ? extent : extent.insetBy(dx: -CGFloat(reach), dy: -CGFloat(reach))) { area in convolved(render(area.grown(reach)), kernel, area) }
+    return CIImage(extent.isInfinite ? extent : extent.insetBy(dx: -CGFloat(reach), dy: -CGFloat(reach))) { area in
+      let large = coarse(sigma)
+      return large > 1 ? softened(lines, large, kernel, area) : convolved(render(area.grown(reach)), kernel, area)
+    }
   }
   public func applyingFilter(_ name: String, parameters: [String: Any] = [:]) -> CIImage {
     guard let filter = CIFilter(name: name, parameters: parameters) else { return self }

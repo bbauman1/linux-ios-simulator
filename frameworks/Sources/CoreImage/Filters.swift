@@ -102,23 +102,22 @@ struct Tone {
 }
 /// Three tones, for red, green and blue, worked out together. One tone is for all three colors.
 struct Tones {
-  private let shares: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>), bends: (Float, Float, Float), ends: SIMD4<Float>, points: [SIMD4<Float>], same: Bool
+  private let shares: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>), bends: (Float, Float, Float), same: Bool, steps: Steps
   init(_ tones: [Tone]) {
     let t = tones.count == 1 ? [tones[0], tones[0], tones[0]] : tones
     shares = (.init(t[0].share, 0), .init(t[1].share, 0), .init(t[2].share, 0)); bends = (t[0].bend, t[1].bend, t[2].bend)
-    ends = .init(1 / (2.2 * bends.0), 1 / (2.2 * bends.1), 1 / (2.2 * bends.2), 1)
-    points = t[0].curve.indices.map { .init(t[0].curve[$0], t[1].curve[$0], t[2].curve[$0], 0) }
     same = bends.0 == bends.1 && bends.1 == bends.2
+    steps = Steps { sums in
+      let places = pointwiseMin(power(sums, .init(1 / (2.2 * t[0].bend), 1 / (2.2 * t[1].bend), 1 / (2.2 * t[2].bend), 1)), .one)
+      func at(_ c: Int) -> Float { let curve = t[c].curve, p = places[c] * Float(curve.count - 1), i = min(Int(p), curve.count - 2); return curve[i] + (curve[i + 1] - curve[i]) * (p - Float(i)) }
+      return linear(pointwiseMin(pointwiseMax(.init(at(0), at(1), at(2), 0), .zero), .one))
+    }
   }
   func callAsFunction(_ v: SIMD4<Float>) -> SIMD4<Float> {
     var c = pointwiseMax(v, .zero); c.w = 0
     func bent(_ by: Float) -> SIMD4<Float> { by == 1 ? c : power(c, .init(repeating: by)) }
     let r = bent(bends.0), g = same ? r : bent(bends.1), b = same ? r : bent(bends.2)
-    let sums = SIMD4((r * shares.0).sum(), (g * shares.1).sum(), (b * shares.2).sum(), 0)
-    let t = pointwiseMin(power(sums, ends), .one) * Float(points.count - 1)
-    func at(_ c: Int) -> Float { let i = min(Int(t[c]), points.count - 2), low = points[i][c]; return low + (points[i + 1][c] - low) * (t[c] - Float(i)) }
-    var new = linear(pointwiseMin(pointwiseMax(.init(at(0), at(1), at(2), 0), .zero), .one)); new.w = v.w
-    return new
+    return keepAlpha(steps(.init((r * shares.0).sum(), (g * shares.1).sum(), (b * shares.2).sum(), 0)), v.w)
   }
 }
 /// Fitted to pictures of colors that Apple's filters made

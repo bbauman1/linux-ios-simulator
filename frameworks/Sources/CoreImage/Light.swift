@@ -30,3 +30,20 @@ func encoded(_ v: Float) -> Float { v <= 0.0031308 ? v * 12.92 : power(.init(rep
 // The standard library's own look at one number after the other. These four at once, and pass over what isn't a number as those do.
 @inline(__always) func pointwiseMax(_ a: SIMD4<Float>, _ b: SIMD4<Float>) -> SIMD4<Float> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
 @inline(__always) func pointwiseMin(_ a: SIMD4<Float>, _ b: SIMD4<Float>) -> SIMD4<Float> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+
+/// A change of single amounts of light between 0 and 1, kept as a table. The steps are finer where it is dark.
+struct Steps {
+  private let points: [SIMD4<Float>], last: Int32
+  /// `make` gets four amounts at once, and may treat each of the four differently.
+  init(_ make: (SIMD4<Float>) -> SIMD4<Float>) {
+    let count = 4096
+    points = (0...count).map { let t = Float($0) / Float(count); return make(.init(repeating: t * t)) }; last = Int32(count - 1)
+  }
+  func callAsFunction(_ v: SIMD4<Float>) -> SIMD4<Float> {
+    let t = pointwiseMin(pointwiseMax(v, .zero), .one).squareRoot() * Float(last + 1)
+    return points.withUnsafeBufferPointer { points in
+      func at(_ c: Int) -> Float { let i = min(Int32(t[c]), last), p = points.baseAddress! + Int(i), low = p[0][c]; return low + (p[1][c] - low) * (t[c] - Float(i)) }
+      return .init(at(0), at(1), at(2), at(3))
+    }
+  }
+}

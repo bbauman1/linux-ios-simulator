@@ -63,7 +63,12 @@ private func lamp(_ v: CIVector) -> SIMD3<Float> {
 
 func addColors(_ all: inout [String: Recipe]) {
   all["CIToneCurve"] = onColor(["inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 0.25, y: 0.25), "inputPoint2": CIVector(x: 0.5, y: 0.5), "inputPoint3": CIVector(x: 0.75, y: 0.75), "inputPoint4": CIVector(x: 1, y: 1), "inputExtrapolate": false]) { f in
-    let c = curve((0..<5).map { f.spot("inputPoint\($0)") }, goesOn: f.number("inputExtrapolate") != 0); return { v in let s = seen(v); return unseen(.init(c(s.x), c(s.y), c(s.z), 1), v.w) }
+    let c = curve((0..<5).map { f.spot("inputPoint\($0)") }, goesOn: f.number("inputExtrapolate") != 0)
+    let steps = Steps { let s = encoded($0); return linear(pointwiseMax(.init(repeating: c(s.x)), .zero)) }
+    return { v in
+      let p = plain(v); if max(p.x, p.y, p.z) <= 1 { return keepAlpha(steps(p) * v.w, v.w) }
+      let s = seen(v); return unseen(.init(c(s.x), c(s.y), c(s.z), 1), v.w)
+    }
   }
   all["CIColorCurves"] = Recipe(["inputCurvesDomain": CIVector(x: 0, y: 1)], images: [kCIInputImageKey, "inputCurvesData", "inputColorSpace"]) { f in
     guard let image = f.image(), let data = f.value(forKey: "inputCurvesData") as? Data, data.count >= 24 else { return f.image() }
