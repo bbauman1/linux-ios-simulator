@@ -5812,6 +5812,44 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+@interface FilesPicked : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic, copy) NSArray<NSURL *> *URLs;
+@end
+@implementation FilesPicked
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _URLs = u; }
+@end
+static void TestFilePicker(UIViewController *top) {
+  NSFileManager *files = NSFileManager.defaultManager;
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString], *inside = [folder stringByAppendingPathComponent:@"Songs"];
+  [files createDirectoryAtPath:inside withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"one" writeToFile:[folder stringByAppendingPathComponent:@"Notes.txt"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"two" writeToFile:[inside stringByAppendingPathComponent:@"Wave.mp3"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  setenv("SIM_FILES", folder.fileSystemRepresentation, 1);
+  FilesPicked *d = [FilesPicked new];
+  // One file is picked by a tap, here a copy of one in a folder.
+  UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport];
+  p.delegate = d;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Songs")); SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Wave.mp3")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Wave.mp3"] && ![d.URLs[0].path hasPrefix:folder]);
+  CHECK([[NSString stringWithContentsOfURL:d.URLs[0] encoding:NSUTF8StringEncoding error:NULL] isEqual:@"two"]);
+  // With more than one, a tap only marks a file.
+  p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeOpen];
+  p.delegate = d; p.allowsMultipleSelection = YES; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Notes.txt")); SIMHostAdvance(0.3);
+  CHECK(top.presentedViewController && !d.URLs);
+  SIMHostTap(Center(@"Open")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].path isEqual:[folder stringByAppendingPathComponent:@"Notes.txt"]]);
+  // What the app hands out goes into the folder, under a name of its own.
+  p = [[UIDocumentPickerViewController alloc] initForExportingURLs:d.URLs asCopy:YES];
+  p.delegate = d; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Save")); SIMHostAdvance(0.7);
+  CHECK(d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Notes 2.txt"] && [files fileExistsAtPath:d.URLs[0].path]);
+  unsetenv("SIM_FILES"); [files removeItemAtPath:folder error:NULL];
+}
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -5852,9 +5890,10 @@ static void TestMoreNames(NSString *root) {
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
   [top presentViewController:[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport] animated:YES completion:nil]; SIMHostAdvance(0.7);
-  CHECK(SIMHostFindElement(@"No Files"));
+  CHECK(SIMHostFindElement(@"Folder is Empty"));
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
+  TestFilePicker(top);
   // A half height sheet goes up by the keyboard's height, and back.
   c = [UIViewController new];
   c.sheetPresentationController.detents = @[ [UISheetPresentationControllerDetent mediumDetent] ];

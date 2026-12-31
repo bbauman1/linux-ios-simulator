@@ -54,7 +54,7 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     }
     public mutating func addRoundedRect(in r: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) {
         let radii = RectangleCornerRadii(topLeading: cornerSize.width, bottomLeading: cornerSize.width, bottomTrailing: cornerSize.width, topTrailing: cornerSize.width)
-        addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1, style: style)
+        addCorners(r, radii, verticalScale: cornerSize.width > 0 && cornerSize.width != cornerSize.height ? cornerSize.height / cornerSize.width : 1, style: style)
     }
     /// Corners as cubic curves. The points and their order are those that iOS 18.0 gives (test-apps/path-probe): from the middle
     /// of the right side down. Where a path starts decides what a trimmed shape, such as a progress ring, shows.
