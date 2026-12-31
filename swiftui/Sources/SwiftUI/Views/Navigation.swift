@@ -619,7 +619,9 @@ struct NavigationBar: View {
     @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.columnKind) private var column
+    @Environment(\.columnKind) private var columnKind
+    @Environment(\.isLoneColumn) private var isLoneColumn
+    private var column: ColumnKind { isLoneColumn ? .sidebar : columnKind }
     private var toggle: SplitToggle? { bar.hidesSplitToggle ? nil : splitToggle }
     /// The measures of an iPad's bar on iOS 18.
     @Environment(\.hasWindowButtons) private var hasWindowButtons
@@ -662,7 +664,7 @@ struct NavigationBar: View {
         .environment(\.prominentTint, tintColor)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
-    private var hasLeadingTitle: Bool { usesGlass && column == .sidebar && isWide && isRoot }
+    private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
