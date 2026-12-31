@@ -92,7 +92,7 @@ private struct BarToggle: View {
     var body: some View {
         let isOn = configuration.isOn
         Button { configuration.isOn.toggle() } label: {
-            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white).environment(\.barIconStyle, nil) } else { configuration.label } }) { children in
                 let isText = children.first?.traits.textLeading != nil, room = room(isText)
                 ForEach(children) { $0 }
                     .background {
@@ -104,7 +104,7 @@ private struct BarToggle: View {
     }
     private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
         let isBelow = size > 44
-        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        if usesGlass { return isText ? (isBelow ? 11 : 12, 36) : isBelow ? (8, 38) : (7, 36) }
         return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
     }
 }

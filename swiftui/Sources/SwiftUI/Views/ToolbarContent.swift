@@ -114,11 +114,20 @@ private struct ToolbarContentHost<C: ToolbarContent>: View {
 }
 
 extension View {
-    nonisolated func toolbarEntries(_ entries: [ToolbarEntry]) -> some View {
+    nonisolated func toolbarEntries(_ entries: [ToolbarEntry]) -> some View { modifier(ToolbarEntries(entries: entries)) }
+}
+private struct ToolbarEntries: ViewModifier {
+    let entries: [ToolbarEntry]
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.tint) private var tint
+    @Environment(\.tintColor) private var tintColor
+    func body(content: Content) -> some View {
+        // On glass, buttons have the tint of the page that they come with, and none without one. Measured on iOS 27.2.
+        let own = usesGlass && tint?.isAccent == false ? tint.map { ($0, tintColor) } : nil
         // With an app's own content among them, all go through the background, which keeps their order.
-        let hasCustom = entries.contains(where: \.isCustom), direct = hasCustom ? [] : entries
+        let hasCustom = entries.contains(where: \.isCustom), direct: [ToolbarEntry] = hasCustom ? [] : entries.map { (entry: ToolbarEntry) -> ToolbarEntry in var entry = entry; entry.tint = own; return entry }
         let bar = direct.filter { $0.placement.side != .keyboard }, keyboard = direct.filter { $0.placement.side == .keyboard }
-        return transformPreference(BarKey.self) { value in
+        return content.transformPreference(BarKey.self) { value in
                 // Which views they came with, from the innermost out.
                 let layer = (value.items.last?.layer ?? 0) + 1
                 value.items += bar.map { var entry = $0; entry.layer = layer; return entry }

@@ -198,10 +198,13 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "", tint: (AnyShapeStyle, Color.Resolved)? }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
-    @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
+    @MainActor var barContent: some View {
+        content.transformEnvironment(\.prominentTint) { [tint] in if let tint { $0 = tint.1 } }.transformEnvironment(\.tint) { [tint] in if let tint { $0 = tint.0 } }
+            .trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } }
+    }
 }
 extension [ChildView] {
     /// Neighbors that share the bar's glass, and those that don't, in order.
@@ -708,7 +711,7 @@ struct NavigationBar: View {
             }
             HStack(spacing: 12) {
                 glassGroups(.trailing)
-                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
+                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { MainAction(content: $0.element.barContent) }
                 if hasInlineSearch, let content = bar.search {
                     SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
                 }
@@ -716,8 +719,8 @@ struct NavigationBar: View {
             }
             ZStack { if !hasLeadingTitle { titleView } }
         }
-        .tint(Color.primary)
         .environment(\.prominentTint, tintColor)
+        .tint(Color.primary)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
     private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
@@ -821,18 +824,33 @@ struct NavigationBar: View {
     }
 }
 
+/// The button that confirms: a symbol lies on glass in the tint, as on iOS 27.2, and a text looks like other buttons.
+private struct MainAction<Content: View>: View {
+    let content: Content
+    var body: some View {
+        ChildrenReader(content.environment(\.fontWeight, .medium)) { plain in
+            ChildrenReader(content.buttonStyle(.glassProminent)) { filled in
+                ForEach(Array(plain.enumerated()), id: \.element.id) { index, child in
+                    if child.traits.textLeading != nil || child.traits.drawsOwnGlass || !filled.indices.contains(index) { if child.traits.drawsOwnGlass { child } else { SharedBarGlass(children: [child]) } } else { filled[index] }
+                }
+            }
+        }
+    }
+}
 /// Bar buttons next to each other on one piece of glass.
 struct SharedBarGlass: View {
     let children: [ChildView]
     @Environment(\.barButtonSize) private var size
     static func padding(_ children: [ChildView], size: CGFloat) -> CGFloat {
-        if size > 44, children.count > 1 { return 13 }
-        if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return size > 44 ? 16 : 16.5 }
+        if children.count > 1 { return size > 44 ? 13 : 11 }
+        // The buttons in a stack bring their own room.
+        if size > 44, children.allSatisfy({ !$0.traits.isButton }) { return 5 }
+        if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return 16 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
-        return children.count > 1 ? 12 + 1 / 3 : 10
+        return 10
     }
     var body: some View {
-        HStack(spacing: 32) { ForEach(children, id: \.id) { $0 } }
+        HStack(spacing: 30) { ForEach(children, id: \.id) { $0 } }
             .padding(.horizontal, Self.padding(children, size: size)).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
@@ -895,8 +913,10 @@ struct GlassBarLayout: Layout {
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: any)
         subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
         let start = widths[0] > 0 ? bounds.minX + widths[0] + 12 : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - 12 : bounds.maxX
-        if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
-            subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: any)
+        // Less than a point too wide for the middle, it moves over by that.
+        let over = (max(start - bounds.midX + widths[2] / 2, 0), max(bounds.midX + widths[2] / 2 - end, 0))
+        if over.0 + over.1 < 1 {
+            subviews[2].place(at: CGPoint(x: bounds.midX + over.0 - over.1, y: bounds.midY), anchor: .center, proposal: any)
         } else {
             subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
         }

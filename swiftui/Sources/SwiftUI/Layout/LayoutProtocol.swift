@@ -151,6 +151,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
             childEnv = known.env
         } else {
             if childEnv.stackAxis == .vertical, env.isInList { childEnv.stacksControls = true }
+            if env.barRow == .item { childEnv.barRow = .stack }
             childEnvironment = (env.id, childEnv.stackAxis, childEnv)
         }
         child = reconcile(child, content, childEnv)

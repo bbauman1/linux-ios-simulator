@@ -23,9 +23,10 @@ struct BottomBar: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .environment(\.barButtonSize, isWide ? 44 : 48)
             .environment(\.leavesGlassToBar, usesGlass)
+            .environment(\.barRow, usesGlass ? .item : nil)
             .imageScale(.large)
-            .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
             .environment(\.prominentTint, tintColor)
+            .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
         }
     }
     /// The items at the start, the status in the middle and the items at the end. Without a spacer only the first item is at the
@@ -93,8 +94,12 @@ private struct BarPiece {
     var ownGlass: Glass?, isBare = false
 }
 private struct BarPart: LayoutValueKey { static var defaultValue: Int { 0 } }
+/// Whether a view is an item of a glass bar at the bottom, or in a stack that is one.
+enum BarRow { case item, stack }
+private struct BarRowKey: EnvironmentKey { static var defaultValue: BarRow? { nil } }
 private struct LeavesGlassKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    var barRow: BarRow? { get { self[BarRowKey.self] } set { self[BarRowKey.self] = newValue } }
     /// Buttons with a glass style leave it to the bar to draw the glass, and only tell which.
     var leavesGlassToBar: Bool { get { self[LeavesGlassKey.self] } set { self[LeavesGlassKey.self] = newValue } }
 }
