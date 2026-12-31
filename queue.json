@@ -122,7 +122,9 @@
    "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
    "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
    "since": 1798680171.5486786,
-   "hurry": false
+   "hurry": false,
+   "ok": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
+   "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
   {
    "pr": 1000120,
@@ -182,8 +184,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680847.6341531,
-  "beat": 1798680847.6341531
+  "since": 1798680851.891511,
+  "beat": 1798680851.891511
  },
  "limit": 8,
  "runs": [
@@ -198,18 +200,6 @@
    ],
    "since": 1798680136.702343,
    "beat": 1798680780.6022003
-  },
-  {
-   "by": "016cf52e",
-   "kind": "check",
-   "prs": [
-    1000119
-   ],
-   "shas": [
-    "3df2838b6f680ebf94a638f56eca6a067df0bdcb"
-   ],
-   "since": 1798680179.1751235,
-   "beat": 1798680827.5694413
   },
   {
    "by": "35c9250f",
