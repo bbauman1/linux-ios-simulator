@@ -20,6 +20,11 @@ final class Seen: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendabl
     await move(41); same(seen.now, ["in"], "entered"); same(await center.pendingNotificationRequests().map(\.identifier), ["out"], "the repeated one waits")
     await move(42); same(seen.now, ["in", "out"], "left"); await move(41); await move(42); same(seen.now, ["in", "out", "out"], "left again"); same(await center.pendingNotificationRequests().map(\.identifier), ["out"], "still waits")
     let shown = await center.deliveredNotifications(); check(shown.first { $0.request.identifier == "in" }?.request.trigger is UNLocationNotificationTrigger, "keeps its trigger")
+    // An app that was left isn't asked: the system shows the notification.
+    let before = seen.now.count; NotificationCenter.default.post(name: .init("UIApplicationDidEnterBackgroundNotification"), object: nil)
+    await move(41); await move(42); same(seen.now.count, before, "not asked while away"); let kept = await center.deliveredNotifications(); check(kept.contains { $0.request.identifier == "out" }, "shown by the system")
+    NotificationCenter.default.post(name: .init("UIApplicationWillEnterForegroundNotification"), object: nil)
+    await move(41); await move(42); same(seen.now.count, before + 1, "asked again")
     finish("Notifications at places")
   }
 }

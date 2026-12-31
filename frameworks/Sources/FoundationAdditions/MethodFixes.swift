@@ -35,7 +35,8 @@ extension Progress {
 
 // With an InfoPlist.strings for the current language, Foundation looks only there, and every value that isn't translated is nil.
 extension Bundle {
-  @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { localizedInfoDictionary?[key] ?? infoDictionary?[key] }
+  @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { _localizedInfo?[key] ?? infoDictionary?[key] }
+  public var _localizedInfo: [String: Any]? { @_silgen_name("tapsim_bundle_localized_info") get { Translations.info(self) } }
 }
 
 // Linux has no Library folder, so apps that take the first of these found an empty list. The app's home has one, as on iOS.
@@ -74,8 +75,14 @@ extension NSKeyedUnarchiver {
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
+    (Bundle.self, "$s10Foundation6BundleC23localizedInfoDictionarySDySSypGSgvg", "tapsim_bundle_localized_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
     (NSKeyedUnarchiver.self, "$s10Foundation17NSKeyedUnarchiverC14allowedClassesSayyXlXpGSgvg", "tapsim_unarchiver_allowed"),
+    (NSError.self, "$s10Foundation7NSErrorC8userInfoSDySSypGvg", "tapsim_error_info"),
+    (NSError.self, "$s10Foundation7NSErrorC20localizedDescriptionSSvg", "tapsim_error_text"),
+    (NSError.self, "$s10Foundation7NSErrorC11descriptionSSvg", "tapsim_error_description"),
+    (NSError.self, "$s10Foundation7NSErrorC22localizedFailureReasonSSSgvg", "tapsim_error_reason"),
+    (NSError.self, "$s10Foundation7NSErrorC27localizedRecoverySuggestionSSSgvg", "tapsim_error_suggestion"),
   ]
   let objectHash = "$s10Foundation8NSObjectC4hashSivg"
   let hashes: [(type: AnyClass, old: String, new: String)] = [

@@ -102,6 +102,7 @@ func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
     so_forward_notifications { name, object, info in
         NotificationCenter.default.post(name: NSNotification.Name(_string(name)), object: _fromAny(object), userInfo: info.flatMap { _fromAny($0) as? [AnyHashable: Any] })
     }
+    _postMessages()
     so_each_frame({ MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }, { MainActor.assumeIsolated { _SIMFrames.isBusy } })
     _classes.makeAll()
     _useSwiftUndo()
