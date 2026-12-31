@@ -121,6 +121,14 @@
    "body": "Apps show `error.localizedDescription` to people, and Linux Foundation has its own words: \"Failed to connect to localhost port 1 after 0 ms: Couldn't connect to server\" where iOS says \"Could not connect to the server.\", or \"The operation could not be completed. The file doesn\u2019t exist.\" where iOS names the file.\n\nTexts, reasons, suggestions and descriptions of NSError are Apple's now, also for copying, moving and removing files. Compared with iOS 18.0 and 27.2 by `test-apps/scripts/error-texts.swift` in 123 cases: all texts are the same, except where the systems themselves differ (the numbers of POSIX errors, a folder that Linux doesn't have). Also adds `NSLocalizedFailureErrorKey`.",
    "since": 1798693005.9046316,
    "hurry": false
+  },
+  {
+   "pr": 1000194,
+   "branch": "viewer/release-order",
+   "sha": "103b03d4fcab91c4c296a1113f0802418cfd5244",
+   "title": "Open the release's test apps before trying an update",
+   "body": "The release tried an update before opening the open source apps without a network. An update drops the source of the packages that were downloaded for an app, so seven of the twelve apps could no longer be opened. This was hidden so far, because the update check stopped before it.\n\nThe apps are now opened first, and the update is tried last.",
+   "since": 1798693161.8481438
   }
  ],
  "refused": {
@@ -137,8 +145,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798693160.8712058,
-  "beat": 1798693160.8712058
+  "since": 1798693163.8621697,
+  "beat": 1798693163.8621697
  },
  "limit": 8,
  "runs": [
@@ -430,7 +438,7 @@
   1000186,
   1000187
  ],
- "last": 1000193,
+ "last": 1000194,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
