@@ -2394,7 +2394,7 @@ static void TestMissedMembers(void) {
   int first = page->margins;
   page.view.layoutMargins = UIEdgeInsetsMake(5, 0, 0, 40);
   UIEdgeInsets m = page.view.layoutMargins;
-  CHECK(m.left == 16 && m.right == 40 && m.top == 5 && page->margins == first + 1, "least margins: %g %g %d", m.left, m.right, page->margins - first);
+  CHECK(m.left == 16 && m.right == 40 && fabs(m.top - page.view.safeAreaInsets.top - 5) < 0.001 && page->margins == first + 1, "least margins: %g %g %d", m.left, m.right, page->margins - first);
   page.viewRespectsSystemMinimumLayoutMargins = NO;
   page.view.layoutMargins = UIEdgeInsetsZero;
   CHECK(page.view.layoutMargins.left == 0, "own margins");
@@ -5620,6 +5620,40 @@ static void TestLabelSecondPass(void) {
 @implementation PushesOnce
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; UIViewController *n = _next; _next = nil; if (n) [self.navigationController pushViewController:n animated:YES]; }
 @end
+// layoutMargins tells of the safe area, and setting adds it again: the numbers of Apple's simulator, uikit/margins-probe.
+@interface MarginTeller : UIView
+@property(nonatomic) int told;
+@end
+@implementation MarginTeller
+- (void)layoutMarginsDidChange { [super layoutMarginsDidChange]; self.told++; }
+@end
+static void TestMarginsWithSafeArea(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UIViewController *page = [UIViewController new];
+  MarginTeller *full = [[MarginTeller alloc] initWithFrame:w.bounds];
+  full.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [page.view addSubview:full];
+  CHECK(full.layoutMargins.top == 8 && full.layoutMargins.left == 8 && full.told == 0);
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0);
+  UIEdgeInsets s = page.view.safeAreaInsets, m = full.layoutMargins;
+  CHECK(s.top > 0 && full.told >= 1);
+  NEAR(m.top, s.top + 8, 0.001); NEAR(m.bottom, s.bottom + 8, 0.001);
+  NEAR(page.view.layoutMargins.top, s.top, 0.001); NEAR(page.view.directionalLayoutMargins.leading, 16, 0.001);
+  int told = full.told;
+  m.left = 30;
+  full.layoutMargins = m;
+  CHECK(full.told == told + 1);
+  NEAR(full.layoutMargins.top, 2 * s.top + 8, 0.001); NEAR(full.layoutMargins.left, 30, 0.001);
+  full.layoutMargins = UIEdgeInsetsMake(1, 2, 3, 4);
+  NEAR(full.layoutMargins.top, s.top + 1, 0.001); NEAR(full.layoutMargins.bottom, s.bottom + 3, 0.001);
+  full.insetsLayoutMarginsFromSafeArea = NO;
+  CHECK(full.layoutMargins.top == 1 && full.layoutMargins.bottom == 3);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 // Presentations move as measured on Apple's simulator: what is left of the way after t is (1 + w t) e^(-w t).
 static void TestPresentationMotion(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11270,7 +11304,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
