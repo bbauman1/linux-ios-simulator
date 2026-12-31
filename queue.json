@@ -125,6 +125,14 @@
    "title": "Run KiedyBus, a transit app, and show one tip at a time",
    "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived.\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
    "since": 1798678828.010881
+  },
+  {
+   "pr": 1000105,
+   "branch": "apps/package-gaps",
+   "sha": "c73e6380495884d7237ee4e8098a3bcea0aaf232",
+   "title": "Optional pointers in C functions, optional delegate methods of every framework, and Swift Crypto on CryptoKit",
+   "body": "Found by building open source apps with the packages that many apps share: Lottie, Supabase, Swift Crypto, Swift Sharing and OAuthSwift. All of them compile now.\n\n- **C functions with optional pointers.** `fclose`, `fread`, `fseek`, `strlen`, `memset` and 30 others take what may be nil, as they do with Apple's headers. Linux's headers refuse it. (Lottie)\n- **Swift Crypto** hands its work to CryptoKit, as on iOS. A file for Linux asked for a library that isn't built then.\n- **Optional delegate methods.** `delegate?.done?(self)` works for the delegates of all our frameworks, about 700 methods; before, it did for UIKit and MapKit. (OAuthSwift)\n- **Items of AnyObject:** `table[\"error\"]?[\"code\"]`, where the table is a `[String: AnyObject]`. (OAuthSwift)\n- `SSLCipherSuite` comes with Foundation, and a source that watches a file can go to other threads. (Supabase, Swift Sharing)\n\nTests: `FileEventsTests`, `any-items.swift`, `SettingsTests`.\n- `perror` in converted libraries prints the right error.",
+   "since": 1798678987.071845
   }
  ],
  "refused": {
@@ -139,8 +147,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678988.8533237,
-  "beat": 1798678988.8533237
+  "since": 1798678993.1666403,
+  "beat": 1798678993.1666403
  },
  "limit": 8,
  "runs": [
@@ -500,7 +508,7 @@
   1000078,
   1000092
  ],
- "last": 1000104,
+ "last": 1000105,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
