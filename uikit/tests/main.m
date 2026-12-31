@@ -3083,6 +3083,31 @@ extern void SIMStartApp(NSString *principal, NSString *delegate);
   return YES;
 }
 @end
+static void TestLooseWindows(void) {
+  UIApplication *app = UIApplication.sharedApplication;
+  NSUInteger before = app.windows.count;
+  __weak UIWindow *gone;
+  @autoreleasepool {
+    UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    BarPage *page = [BarPage new];
+    page.hides = YES;
+    w.rootViewController = page;
+    w.windowLevel = 5; w.hidden = NO;  // in front, though it isn't the key window
+    gone = w;
+    CHECK([BarNow() isEqual:@"hidden"] && !w.keyWindow);
+    CHECK(app.windows.count == before + 1);
+    UIWindowScene *s = w.windowScene;
+    if (s) {
+      w.windowScene = nil;
+      CHECK(app.windows.count == before && !w.hidden);
+      w.windowScene = s;
+      CHECK(app.windows.count == before + 1);
+    }
+  }
+  SIMHostAdvance(0.1);
+  CHECK(!gone && app.windows.count == before);
+  CHECK(![BarNow() isEqual:@"hidden"]);
+}
 static void TestFirstLayout(void) {
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 0, 44)];
   UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Top", @"Center", @"Bottom" ]];
@@ -3157,7 +3182,7 @@ static void TestLongSubtitles(void) {
 static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
-    TestFirstLayout(); TestEarlyBarLook();
+    TestFirstLayout(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();

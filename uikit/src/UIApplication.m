@@ -70,7 +70,17 @@ NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBec
 NSNotificationName const UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
 NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification";
 NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
-@implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
+@implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
+// Nothing here keeps a window: one that its app lets go of leaves the screen.
+- (void)dealloc { if (!self.hidden) [self.layer removeFromSuperlayer]; }
+- (UIWindowScene *)windowScene { return _windowScene; }
+// A window without a scene isn't on the screen, though it isn't hidden either. Libraries take their windows away like this.
+- (void)setWindowScene:(UIWindowScene *)s {
+  UIWindowScene *old = _windowScene;
+  if (s == old) return;
+  _windowScene = s;
+  if (!self.hidden && !(s && old)) [UIApplication.sharedApplication simWindow:self visible:s != nil];
+}
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -338,11 +348,15 @@ NOTE(WillEnterForegroundNotification) NOTE(WillTerminateNotification) NOTE(DidRe
 NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNotification) NOTE(ProtectedDataWillBecomeUnavailable) NOTE(ProtectedDataDidBecomeAvailable)
 
 static void Layout(void);
+@interface _SIMShownWindow : NSObject { @package __weak UIWindow *window; }
+@end
+@implementation _SIMShownWindow
+@end
 @implementation UIApplication {
   NSUInteger _lastTask;
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
-  NSMutableArray<UIWindow *> *_visible;
+  NSMutableArray<_SIMShownWindow *> *_visible;
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
@@ -370,10 +384,14 @@ static void Layout(void);
   }
   return self;
 }
-- (NSArray *)simWindows { return [_visible copy]; }
+- (NSArray *)simWindows {
+  NSMutableArray *a = [NSMutableArray new];
+  for (_SIMShownWindow *s in _visible) { UIWindow *w = s->window; if (w) [a addObject:w]; }
+  return a;
+}
 // The keyboard's window is the system's.
 - (NSArray *)windows {
-  NSMutableArray *a = [_visible mutableCopy];
+  NSMutableArray *a = [self.simWindows mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
   if (SIMQuestionWindow()) [a removeObjectIdenticalTo:SIMQuestionWindow()];
@@ -408,12 +426,15 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    for (_SIMShownWindow *s in _visible) if (s->window == w) return;
+    _SIMShownWindow *shown = [_SIMShownWindow new];
+    shown->window = w;
+    [_visible addObject:shown];
     if (!w.windowScene) w.windowScene = self.simOwnScene;
-    [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
     [w.layer removeFromSuperlayer];
-    [_visible removeObjectIdenticalTo:w];
+    [_visible filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(_SIMShownWindow *s, id b) { UIWindow *one = s->window; return one && one != w; }]];
     if (_key == w) [self simMakeKey:nil];
   }
 }
