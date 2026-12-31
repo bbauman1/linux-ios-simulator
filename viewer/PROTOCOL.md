@@ -89,6 +89,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |
+| `sound` | yes | `event`: `call_start`, `call_end`, `headphones_in` or `headphones_out`. A call stops the app's sound until it ends. |
 | `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
 | `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 
@@ -123,9 +124,10 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 `checkBox`. Scrolling containers are `scrollView`.
 
 `role` and `frame` are required, the rest may be left out. Extra fields pass
-through untouched. The server reads two of them: `enabled: false` makes an
-element refuse taps, and `activationPoint` [x, y] says where to tap when that is
-not the middle.
+through untouched. The server reads three of them: `enabled: false` makes an
+element refuse taps, `activationPoint` [x, y] says where to tap when that is
+not the middle, and `covered: true` says that it and its children are behind an
+alert, a sheet or a menu, where nothing can be tapped until that is closed.
 
 ### For UI tests
 

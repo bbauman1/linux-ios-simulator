@@ -1,11 +1,11 @@
 // Runs one app process and gives it input. Everything else is built on this.
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { explain } from "./crash.ts";
 import { type Device, isPad, turned, windowed } from "./devices.ts";
@@ -88,6 +88,7 @@ export class Simulator extends EventEmitter<Events> {
 
   /** Resolves when the app has drawn its first frame. */
   async start(): Promise<void> {
+    this.#restless = 0;
     if (!this.#server) {
       this.#server = createServer((socket) => this.#accept(socket));
       await new Promise<void>((resolve, reject) => {
@@ -121,9 +122,15 @@ export class Simulator extends EventEmitter<Events> {
     });
   }
 
-  async restart(): Promise<void> {
+  async restart(fresh = false): Promise<void> {
     if (!this.#command.length) throw new Error("This app was not started by simview, so it cannot restart it");
+    const folder = fresh ? this.dataFolder() : "";
     await this.#stopApp();
+    // Only a folder that simbuild made for this app: <build folder>/Data/<bundle id>.
+    if (fresh) {
+      if (basename(dirname(folder)) !== "Data") throw new Error(`${folder} doesn't look like an app's own folder, so nothing was deleted`);
+      rmSync(folder, { recursive: true, force: true });
+    }
     await this.start();
     await this.waitUntilRunning();
   }
@@ -135,6 +142,39 @@ export class Simulator extends EventEmitter<Events> {
     this.#appEnvironment = environment;
     await this.start();
     await this.waitUntilRunning();
+  }
+
+  /** Where the app keeps its files, also after a crash. simbuild gives each app a home folder of its own. */
+  dataFolder(): string {
+    if (this.#child?.pid && this.state.status === "running") this.#noteDataFolder(this.#child.pid);
+    if (!this.#dataFolder) throw new Error("This app has no folder of its own");
+    return this.#dataFolder;
+  }
+  #dataFolder = "";
+  #noteDataFolder(pid: number): void {
+    try {
+      const home = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").find((line) => line.startsWith("CFFIXED_USER_HOME="));
+      this.#dataFolder = home ? home.slice(home.indexOf("=") + 1) : "";
+    } catch { /* it has just ended, and the folder is the one from before */ }
+  }
+
+  /** Seconds of processor time that the app has used, on all cores. */
+  processorTime(): number {
+    const pid = this.state.status === "running" ? this.#child?.pid : undefined;
+    if (!pid) throw new Error(this.#notRunning());
+    // The name in the second field can hold spaces and brackets.
+    const fields = readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\) /s, "").split(" ");
+    return (Number(fields[11]) + Number(fields[12])) / 100;
+  }
+
+  /** Before looking for an element, so that it isn't read on its way. On a screen that never rests, that can't be avoided. */
+  async rest(): Promise<void> {
+    if (this.#restless) { await this.settle(100); return; }
+    const start = performance.now();
+    await this.settle();
+    // The action before this one has waited already, and yet something moves. So it is a game or a clock, which never rests or only
+    // by chance. Waiting as long again around each action would only cost time.
+    if (performance.now() - start > 1500) this.#restless = 3;
   }
 
   async terminate(): Promise<void> { await this.#stopApp(); }
@@ -186,6 +226,9 @@ export class Simulator extends EventEmitter<Events> {
   /** When the app could be heard, oldest first. */
   get heard(): readonly Heard[] { return this.#sound?.heard ?? []; }
 
+  /** What was heard lately as a WAV file, with the silence between sounds. Undefined if there was nothing. */
+  recentSound(seconds: number): Buffer | undefined { return this.#sound?.wave(seconds); }
+
   touch(touch: Touch): void {
     this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
     this.emit("touch", touch);
@@ -213,13 +256,20 @@ export class Simulator extends EventEmitter<Events> {
   /** Everything a UI test can ask for, as the app wrote it. See PROTOCOL.md. */
   async fullTree(): Promise<unknown> { return (await this.request("tree")).tree; }
 
+  /** How many times in a row the app has to come to rest until we wait for it as long as usual again. */
+  #restless = 0;
   /** False when the app was still busy at the timeout, for example showing a spinner. */
-  async settle(timeout = 5000): Promise<boolean> {
+  async settle(timeout?: number): Promise<boolean> {
+    const limit = timeout ?? (this.#restless ? 700 : 5000);
     try {
-      await this.request("idle", {}, timeout);
+      await this.request("idle", {}, limit);
+      if (this.#restless) this.#restless--;
       return true;
     } catch (error) {
-      if (error instanceof TimeoutError) return false;
+      if (error instanceof TimeoutError) {
+        if (limit >= 5000 || this.#restless && limit > 100) this.#restless = 3;
+        return false;
+      }
       throw error;
     }
   }
@@ -270,11 +320,16 @@ export class Simulator extends EventEmitter<Events> {
     this.emit("log", line);
   }
 
+  #explained = -1;
   #notRunning(): string {
     const { status, exit } = this.state;
     if (status === "starting") return "The app is still starting";
     const errors = explain(this.logs.filter((l) => l.stream === "stderr" && l.n >= this.#firstLog).map((l) => l.text), 5);
-    return [`The app is not running${exit ? `: it ${exit}` : ""}`, ...errors].join("\n");
+    const said = `The app is not running${exit ? `: it ${exit}` : ""}`;
+    // The whole stack once is enough. The log keeps it.
+    if (this.#explained === this.#firstLog) return [said, ...errors.filter((line) => /fatal|error|crashed/i.test(line)).slice(0, 1)].join("\n");
+    this.#explained = this.#firstLog;
+    return [said, ...errors].join("\n");
   }
 
   #requireRunning(): Socket {
@@ -365,6 +420,7 @@ export class Simulator extends EventEmitter<Events> {
   /** The app runs once it has drawn something. */
   #shown(): void {
     if (this.state.status !== "starting") return;
+    if (this.#child?.pid) this.#noteDataFolder(this.#child.pid);
     this.#update({ status: "running" });
     const wanted = this.#wantedTurn;
     this.#wantedTurn = undefined;

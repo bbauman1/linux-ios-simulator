@@ -205,6 +205,14 @@ extension ViewHost {
     public func advance(to time: Double) {
         if let touch, case .scrolling(let id) = touch.phase { showScrollBars(id, at: time) } else if let coasting { showScrollBars(coasting.node, at: time) } else if scrollBars.advance(to: time) { layoutAgain() }
         if let (interaction, end) = releasing, time >= end { releasing = nil; interaction.onPress?(false) }
+        advanceTouch(to: time)
+        forOtherTouches { advanceTouch(to: time) }
+        advanceCoasting(to: time)
+        scrollWhileCarrying(at: time)
+        advanceValues(to: time)
+        settleTree()
+    }
+    private func advanceTouch(to time: Double) {
         if let touch { for side in touch.sides { side.advanced(time - touch.startTime) } }
         if let touch, case .pending = touch.phase {
             let held = time - touch.startTime
@@ -215,6 +223,8 @@ extension ViewHost {
                 if touch.held == nil { release(touch, at: time) }
             }
         }
+    }
+    private func advanceCoasting(to time: Double) {
         if let moving = coasting, let bounce = moving.bounce {
             // A critically damped spring that starts at the end of the content.
             let t = max(time - bounce.start, 0), rate = 12.0, factor = t * exp(-rate * t)
@@ -242,15 +252,13 @@ extension ViewHost {
                 }
             }
         }
-        scrollWhileCarrying(at: time)
-        advanceValues(to: time)
-        settleTree()
     }
     /// Whether `advance` has something to do as time passes, even when no more input comes.
     public var isAdvancing: Bool { coasting != nil || scrollBars.isShown && touch == nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
-    private var pendingLongPress: Bool {
-        if touch?.sides.contains(where: \.waitsForPress) == true { return true }
-        guard let touch, case .pending = touch.phase else { return false }
+    private var pendingLongPress: Bool { ([touch].compactMap { $0 } + fingers.otherTouches).contains(where: isWaiting) }
+    private func isWaiting(_ touch: TouchTracker) -> Bool {
+        if touch.sides.contains(where: \.waitsForPress) { return true }
+        guard case .pending = touch.phase else { return false }
         return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
 
@@ -334,6 +342,8 @@ extension ViewHost {
             if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) {
                 if interaction.dismissesKeyboard { editing.focus(nil) }
                 closeRow()
+                // One finger is enough to scroll it.
+                if fingers.otherTouches.contains(where: { if case .scrolling(id) = $0.phase { true } else { false } }) { return choose(.spent) }
                 return choose(.scrolling(node: id))
             }
             if let swipe = interaction.swipe, isHorizontal, swipe.canMove(moved.width < 0 ? -1 : 1) { return choose(.dragging(swipe.handler, origin: .zero)) }

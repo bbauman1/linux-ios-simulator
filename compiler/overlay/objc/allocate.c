@@ -11,6 +11,6 @@ struct rect { double x, y, width, height; };
 extern void *objc_msgSend(void), *sel_registerName(const char *);
 void *SIMMakeWebView(void *class, const struct rect *frame, void *settings) {
   const uintptr_t *c = class; if (c[0] == 0x305) class = (void *)c[1];
-  void *new = ((void *(*)(void *, void *))objc_msgSend)(class, sel_registerName("alloc"));
-  return ((void *(*)(void *, void *, struct rect, void *))objc_msgSend)(new, sel_registerName("initWithFrame:configuration:"), *frame, settings);
+  void *new = ((void *(*)(void *, void *))(void *)objc_msgSend)(class, sel_registerName("alloc"));
+  return ((void *(*)(void *, void *, struct rect, void *))(void *)objc_msgSend)(new, sel_registerName("initWithFrame:configuration:"), *frame, settings);
 }

@@ -35,6 +35,15 @@ import Testing
         editing.perform(.paste); editing.perform(.paste)
         #expect(has(host, "[onex\ny2 threeonex\ny2 three]"))
     }
+    @Test func commandKeysSelectCutAndPaste() {
+        let host = phone(Page())
+        host.tap(host.element(identifier: "notes"))
+        for key in ["command+a", "command+x"] { #expect(host.pressKey(key)) }
+        #expect(has(host, "[]"))
+        for key in ["command+v", "command+a", "command+c", "command+v", "command+v"] { #expect(host.pressKey(key)) }
+        #expect(has(host, "[one two threeone two three]"))
+        #expect(!host.pressKey("command+k"))
+    }
     @Test func tapsPlaceTheCursorBetweenWords() {
         let host = phone(Page()), editing = host.editing!
         let frame = host.element(identifier: "notes")!.frame
