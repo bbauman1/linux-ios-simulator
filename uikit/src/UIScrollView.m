@@ -441,7 +441,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL can = _maximumZoomScale > _minimumZoomScale;
   if (can && !_pinchGestureRecognizer) {
     _pinchGestureRecognizer = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(simPinch:)];
-    _pinchGestureRecognizer.delegate = self;
+    _pinchGestureRecognizer.delegate = (id<UIGestureRecognizerDelegate>)self;  // As on Apple, apps aren't told that it is one: their own views declare it themselves.
     [self addGestureRecognizer:_pinchGestureRecognizer];
   } else if (!can && _pinchGestureRecognizer) { [self removeGestureRecognizer:_pinchGestureRecognizer]; _pinchGestureRecognizer = nil; }
 }

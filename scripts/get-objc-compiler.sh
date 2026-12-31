@@ -133,7 +133,7 @@ fi
   clang -O2 -fPIC -c -I "$S/gnustep/include" "$root/compiler/overlay/ProtocolReferences.c" -o "$to/ProtocolReferences.o"
 
 python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
-import json, os, sys
+import json, os, subprocess, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
@@ -141,9 +141,11 @@ stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
+frontend = s + '/usr/bin/swift-frontend'
+versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
-    'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
+    'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
