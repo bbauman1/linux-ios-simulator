@@ -334,7 +334,7 @@ public struct NavigationStack<Data, Root: View>: View {
             store.closed = []
             for tell in closed { tell() }
         }
-        .animation(.push, value: screens.map(\.id))
+        .animation(.push(onGlass: usesGlass), value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))

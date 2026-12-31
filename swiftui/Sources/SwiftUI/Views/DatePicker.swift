@@ -173,7 +173,7 @@ struct CalendarPicker: View {
     }
     private func arrow(_ symbol: String, _ name: String, _ months: Int) -> some View {
         let target = moved(months)
-        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
+        return Button { movesForward = months > 0; withAnimation(.push(onGlass: usesGlass)) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
             .disabled(target == nil).accessibilityLabel(Text(verbatim: name))
     }
     private func day(_ number: Int, height: CGFloat) -> some View {

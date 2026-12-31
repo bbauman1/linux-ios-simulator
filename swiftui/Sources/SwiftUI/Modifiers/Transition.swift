@@ -110,8 +110,10 @@ extension Animation {
     static let present = Animation.spring(response: 2 * .pi / 18, dampingFraction: 1)
     /// Alerts and choices, measured on iOS 18.0
     static let question = Animation.spring(response: 2 * .pi / 22.5, dampingFraction: 1)
-    // Estimates by eye of how long iOS takes. There is no reference recording yet.
-    static let push = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
+    /// A page that comes or goes in a navigation stack: like a sheet on iOS 18.0, and quicker on 27.2.
+    static func push(onGlass: Bool) -> Animation { onGlass ? .spring(response: 2 * .pi / 22, dampingFraction: 1) : .present }
+    /// An estimate by eye.
+    static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
     /// Fitted to a recording of a pull-down menu on iOS 18.0. Apple's also shows its lower rows a little later than it grows.

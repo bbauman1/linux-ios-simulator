@@ -662,4 +662,24 @@ import Testing
             for (t, y) in zip(times, tops) where t > 0 && t < 1 { #expect(abs((y - end) / start - (1 + w * t) * exp(-w * t)) < 0.01, "\(kind) \(t): \(tops)") }
         }
     }
+    @Test(arguments: [(18, 18.0), (27, 22)]) func pagesMoveAsOnIOS(ios: Int, w: Double) {
+        struct Page: View { let model: Model
+            var body: some View { NavigationStack { Color.clear.navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here") } } }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: ios))
+        model.isOn = true
+        player.commit(at: 1)
+        func leading(_ time: Double) -> CGFloat? {
+            var found: CGFloat?
+            func walk(_ node: RenderNode, _ x: CGFloat) {
+                if case .text(let text) = node.content, text.string == "Here" { found = found ?? x + node.frame.minX }
+                node.children.forEach { walk($0, x + node.frame.minX) }
+            }
+            walk(player.animator.frame(at: time), 0)
+            return found
+        }
+        let times = [0, 0.05, 0.1, 0.2, 3], places = times.map { leading(1 + $0)! }, end = places[4], way = places[0] - end
+        #expect(abs(way - 402) < 1)
+        for (t, x) in zip(times, places) where t > 0 && t < 1 { #expect(abs((x - end) / way - (1 + w * t) * exp(-w * t)) < 0.01, "\(t): \(places)") }
+    }
 }
