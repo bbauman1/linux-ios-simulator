@@ -86,7 +86,9 @@
    "sha": "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd",
    "title": "Run KiedyBus, a transit app, and show one tip at a time",
    "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived, `UISceneSession.stateRestorationActivity` (kept, not yet restored).\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
-   "since": 1798675090.2111924
+   "since": 1798675090.2111924,
+   "ok": "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd",
+   "on": "b0bf7eee3224c293cee3ec99fc9f4baf621c64d4"
   },
   {
    "pr": 1000081,
@@ -132,8 +134,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675771.169733,
-  "beat": 1798675771.169733
+  "since": 1798675774.5370448,
+  "beat": 1798675774.537045
  },
  "limit": 8,
  "runs": [
@@ -148,18 +150,6 @@
    ],
    "since": 1798675061.4764059,
    "beat": 1798675713.9954464
-  },
-  {
-   "by": "f7500754",
-   "kind": "check",
-   "prs": [
-    1000079
-   ],
-   "shas": [
-    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd"
-   ],
-   "since": 1798675096.8792274,
-   "beat": 1798675759.221931
   },
   {
    "by": "eb31a121",
