@@ -23,9 +23,9 @@
   {
    "pr": 1000168,
    "branch": "uikit/core",
-   "sha": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
-   "title": "Lists, paged groups, small menus and close buttons as measured",
-   "body": "Sizes and looks that were guesses now follow Apple's iOS 18.0 simulator, measured with `test-apps/27-parts-uikit`. All 38 pages of that app, light and dark, differ from Apple's in less than 1% of their pixels.\n\n- Lists made by a section provider get their own background: gray behind grouped ones, far above the first and below the last section.\n- Headers and footers of lists: heights, margins, fonts, capital letters in grouped ones, 22 points above each header of a plain list, and lines above the first and below the last row.\n- A separator with an inset on one side only keeps the automatic insets, as on iOS.\n- `groupPagingCentered` rests in the middle from the start, and paging follows the finger's speed.\n- Menus: rows of small, medium and palette elements, a fifth small element as a row of its own, and a menu under the middle of its button when it can't line up with the title.\n- Close buttons fill their shorter side, and the close item in a bar is a round gray button.\n- New: `UIListContentConfiguration.TextProperties.transform`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "sha": "1fecc1ef8507bb8606f78fe662d863794e90f9a7",
+   "title": "UIKit as measured, and fixes from three more example apps",
+   "body": "Sizes that were guesses now follow Apple's iOS 18.0 simulator, and three more open source examples run unedited: HorizonCalendar, SideMenu and most pages of IGListKit.\n\n**As measured.** All 38 pages of `test-apps/27-parts-uikit`, light and dark, differ from Apple's in less than 1% of their pixels.\n- Lists made by a section provider: backgrounds, headers, footers and separators.\n- `groupPagingCentered` rests in the middle from the start, and paging follows the finger's speed.\n- Menus: rows of small, medium and palette elements. Close buttons, also in a bar.\n- Sheets, covers, alerts and action sheets move along Apple's springs. An alert only fades when it goes.\n\n**Fixes that the examples led to**\n- A label subclass that overrides `intrinsicContentSize` is asked again once its width is known.\n- A view that a custom transition moves into the container stays there until the page is dismissed, unless the presentation covers it.\n- Pushes made while another push is starting wait for it. A transition ends only once.\n- A narrow split view shows a navigation controller's pages in the common one, and its `viewControllers` answers only the primary.\n- Values that an app sets on a view itself win over `UIAppearance`.\n- Pattern images are drawn behind a view's own layers.\n\n**New names**: the transition coordinator's `percentComplete`, `completionVelocity`, `completionCurve`, `isInterruptible` and `targetTransform`, `UIListContentConfiguration.TextProperties.transform`, and 40 older availability macros, as no-ops.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798688998.3427234,
    "hurry": false,
    "ok": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
@@ -129,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798693449.2407868,
-  "beat": 1798693449.2407868
+  "since": 1798693453.1131613,
+  "beat": 1798693453.1131616
  },
  "limit": 8,
  "runs": [
