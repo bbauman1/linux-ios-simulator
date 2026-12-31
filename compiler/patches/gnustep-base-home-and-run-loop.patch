@@ -648,6 +648,40 @@ index 36ce47a..6619729 100644
  
  // Allocating and Initializing 
  
+diff --git a/Source/Additions/GSObjCRuntime.m b/Source/Additions/GSObjCRuntime.m
+index 9145544..ebc761a 100644
+--- a/Source/Additions/GSObjCRuntime.m
++++ b/Source/Additions/GSObjCRuntime.m
+@@ -1979,7 +1979,8 @@ GSAutoreleasedBuffer(unsigned size)
+ #endif
+ #define ALIGN __alignof__(double)
+ 
+-  static Class	buffer_class = 0;
++  static Class	ready = 0;
++  static Class	buffer_class;
+   static Class	autorelease_class;
+   static SEL	autorelease_sel;
+   static id	(*autorelease_imp)(Class, SEL, id);
+@@ -1987,7 +1988,10 @@ GSAutoreleasedBuffer(unsigned size)
+   static int	offset;
+   NSObject	*o;
+ 
+-  if (buffer_class == 0)
++  /* Several threads may get here first: each stores the same values, and
++   * nobody uses them before all are there.
++   */
++  if (__atomic_load_n((void**)&ready, __ATOMIC_ACQUIRE) == 0)
+     {
+       buffer_class = [GSAutoreleasedMemory class];
+       instance_size = class_getInstanceSize(buffer_class);
+@@ -1996,6 +2000,7 @@ GSAutoreleasedBuffer(unsigned size)
+       autorelease_sel = @selector(addObject:);
+       autorelease_imp = (id (*)(Class, SEL, id))
+         [autorelease_class methodForSelector: autorelease_sel];
++      __atomic_store_n((void**)&ready, (void*)buffer_class, __ATOMIC_RELEASE);
+     }
+   o = (NSObject*)NSAllocateObject(buffer_class,
+     size + offset, NSDefaultMallocZone());
 diff --git a/Source/GNUmakefile b/Source/GNUmakefile
 index 8bca407..2ca503c 100644
 --- a/Source/GNUmakefile
@@ -1199,6 +1233,29 @@ index 04331b6..f10f7b4 100644
  - (BOOL) isEqual: (id)anObject
  {
    if (anObject == self)
+diff --git a/Source/NSAutoreleasePool.m b/Source/NSAutoreleasePool.m
+index 9a37e52..47e953c 100644
+--- a/Source/NSAutoreleasePool.m
++++ b/Source/NSAutoreleasePool.m
+@@ -173,12 +173,15 @@ pop_pool_from_cache(struct autorelease_thread_vars *tv)
+   static IMP	initImp = 0;
+   id		arp;
+ 
+-  if (0 == allocImp)
++  /* The one that is checked is stored last, for other threads.
++   */
++  if (0 == __atomic_load_n(&allocImp, __ATOMIC_ACQUIRE))
+     {
+-      allocImp
+-	= [NSAutoreleasePool methodForSelector: @selector(allocWithZone:)];
+       initImp
+ 	= [NSAutoreleasePool instanceMethodForSelector: @selector(init)];
++      __atomic_store_n(&allocImp,
++	[NSAutoreleasePool methodForSelector: @selector(allocWithZone:)],
++	__ATOMIC_RELEASE);
+     }
+   arp = (*allocImp)(self, @selector(allocWithZone:), NSDefaultMallocZone());
+   return (*initImp)(arp, @selector(init));
 diff --git a/Source/NSBundle.m b/Source/NSBundle.m
 index 1762a8e..6478d0d 100644
 --- a/Source/NSBundle.m
@@ -2687,11 +2744,233 @@ index 1507267..653ffa6 100644
  }
  
  + (id) JSONObjectWithData: (NSData *)data
+diff --git a/Source/NSKVOInternal.h b/Source/NSKVOInternal.h
+index 60b3dd0..04bef5b 100644
+--- a/Source/NSKVOInternal.h
++++ b/Source/NSKVOInternal.h
+@@ -76,12 +76,14 @@
+                  restOfKeypath:(NSString *)restOfKeypath
+              affectedObservers:(NSArray *)affectedObservers;
+ @property (nonatomic, retain) _NSKVOKeypathObserver *keypathObserver;
+-@property (nonatomic, retain) _NSKVOKeyObserver     *restOfKeypathObserver;
+-@property (nonatomic, retain) NSArray               *dependentObservers;
++/* Atomic, because these change while other threads tell observers.
++ */
++@property (atomic, retain) _NSKVOKeyObserver        *restOfKeypathObserver;
++@property (atomic, retain) NSArray                  *dependentObservers;
+ @property (nonatomic, assign) id                     object;
+ @property (nonatomic, copy) NSString                *key;
+ @property (nonatomic, copy) NSString                *restOfKeypath;
+-@property (nonatomic, retain) NSArray               *affectedObservers;
++@property (atomic, retain) NSArray                  *affectedObservers;
+ @property (nonatomic, assign) BOOL                   root;
+ @property (nonatomic, readonly) BOOL                 isRemoved;
+ @end
+@@ -98,7 +100,12 @@
+ @property (nonatomic, assign) NSKeyValueObservingOptions options;
+ @property (nonatomic, assign) void                      *context;
+ 
++/* The change that the current thread is making.
++ */
+ @property (atomic, retain) NSMutableDictionary *pendingChange;
++/* The observer, or nil once it's being deallocated.
++ */
++- (id) liveObserver;
+ @end
+ 
+ @interface _NSKVOObservationInfo : NSObject
 diff --git a/Source/NSKVOSupport.m b/Source/NSKVOSupport.m
-index f3bbd6a..5f9998e 100644
+index f3bbd6a..bb96cbc 100644
 --- a/Source/NSKVOSupport.m
 +++ b/Source/NSKVOSupport.m
-@@ -179,26 +179,9 @@ _NSKVOKeypathObserver ()
+@@ -53,6 +53,41 @@
+ 
+ typedef void (^DispatchChangeBlock)(_NSKVOKeyObserver *);
+ 
++/* Protects how observers are connected: which exist for an object, and which
++ * depend on which, also between objects.  Observers aren't told of changes
++ * while it is held.  It is recursive because getters and
++ * +keyPathsForValuesAffecting... of the program are called with it.
++ */
++static gs_mutex_t	registrationLock;
++
++static void
++_initRegistrationLock(void)
++{
++  GS_MUTEX_INIT_RECURSIVE(registrationLock);
++}
++
++static gs_mutex_t	*
++_registrationLock(void)
++{
++  static pthread_once_t	once = PTHREAD_ONCE_INIT;
++
++  pthread_once(&once, _initRegistrationLock);
++  return &registrationLock;
++}
++
++/* Leaves the lock also when the program's code throws.
++ */
++static void
++_unlockRegistration(gs_mutex_t **lock)
++{
++  GS_MUTEX_UNLOCK(**lock);
++}
++
++#define LOCK_REGISTRATION() \
++  __attribute__((cleanup(_unlockRegistration), unused)) \
++  gs_mutex_t *_registration = _registrationLock(); \
++  GS_MUTEX_LOCK(*_registration)
++
+ static NSString *
+ _NSKVCSplitKeypath(NSString *keyPath, NSString *__autoreleasing *pRemainder)
+ {
+@@ -119,7 +154,17 @@ _NSKVOKeyObserver ()
+ @interface
+ _NSKVOKeypathObserver ()
+ {
+-  _Atomic(int) _changeDepth;
++  /* One for each thread that is changing the value.
++   */
++  struct pending
++  {
++    struct pending	*next;
++    pthread_t		thread;
++    int			depth;
++    NSMutableDictionary	*change;
++  }			*_pending;
++  gs_mutex_t		_pendingLock;
++  id			_weakObserver;
+ }
+ @end
+ 
+@@ -134,6 +179,8 @@ _NSKVOKeypathObserver ()
+     {
+       _object = object;
+       _observer = observer;
++      objc_initWeak(&_weakObserver, observer);
++      GS_MUTEX_INIT(_pendingLock);
+       _keypath = [keypath copy];
+       _options = options;
+       _context = context;
+@@ -143,8 +190,17 @@ _NSKVOKeypathObserver ()
+ 
+ - (void) dealloc
+ {
++  while (_pending != NULL)
++    {
++      struct pending	*p = _pending;
++
++      _pending = p->next;
++      [p->change release];
++      free(p);
++    }
++  GS_MUTEX_DESTROY(_pendingLock);
++  objc_destroyWeak(&_weakObserver);
+   [_keypath release];
+-  [_pendingChange release];
+   [super dealloc];
+ }
+ 
+@@ -153,14 +209,95 @@ _NSKVOKeypathObserver ()
+   return _observer;
+ }
+ 
++- (id) liveObserver
++{
++  return objc_loadWeak(&_weakObserver);
++}
++
++/* Call with the lock.
++ */
++- (struct pending **) _pendingOfThread
++{
++  struct pending	**p = &_pending;
++  pthread_t		me = pthread_self();
++
++  while (*p != NULL && !pthread_equal((*p)->thread, me))
++    {
++      p = &(*p)->next;
++    }
++  return p;
++}
++
+ - (BOOL) pushWillChange
+ {
+-  return atomic_fetch_add(&_changeDepth, 1) == 0;
++  struct pending	**p;
++  BOOL			first;
++
++  GS_MUTEX_LOCK(_pendingLock);
++  p = [self _pendingOfThread];
++  if (*p == NULL)
++    {
++      *p = calloc(1, sizeof(struct pending));
++      (*p)->thread = pthread_self();
++    }
++  first = ((*p)->depth++ == 0);
++  GS_MUTEX_UNLOCK(_pendingLock);
++  return first;
+ }
+ 
++/* NO also if this thread announced no change, for example because the observer
++ * was added after that.
++ */
+ - (BOOL) popDidChange
+ {
+-  return atomic_fetch_sub(&_changeDepth, 1) == 1;
++  struct pending	*p;
++  BOOL			last;
++
++  GS_MUTEX_LOCK(_pendingLock);
++  p = *[self _pendingOfThread];
++  last = (p != NULL && p->depth > 0 && --p->depth == 0);
++  GS_MUTEX_UNLOCK(_pendingLock);
++  return last;
++}
++
++- (NSMutableDictionary *) pendingChange
++{
++  struct pending	*p;
++  NSMutableDictionary	*change;
++
++  GS_MUTEX_LOCK(_pendingLock);
++  p = *[self _pendingOfThread];
++  change = (p == NULL) ? nil : [p->change retain];
++  GS_MUTEX_UNLOCK(_pendingLock);
++  return [change autorelease];
++}
++
++- (void) setPendingChange: (NSMutableDictionary *)change
++{
++  struct pending	**p;
++  struct pending	*done = NULL;
++  NSMutableDictionary	*old = nil;
++
++  [change retain];
++  GS_MUTEX_LOCK(_pendingLock);
++  p = [self _pendingOfThread];
++  if (*p == NULL)
++    {
++      old = change;
++    }
++  else
++    {
++      old = (*p)->change;
++      (*p)->change = change;
++      if (change == nil && (*p)->depth == 0)
++	{
++	  done = *p;
++	  *p = done->next;
++	}
++    }
++  GS_MUTEX_UNLOCK(_pendingLock);
++  free(done);
++  [old release];
+ }
+ @end
+ #pragma endregion
+@@ -179,26 +316,9 @@ _NSKVOKeypathObserver ()
  
  - (void) dealloc
  {
@@ -2721,6 +3000,170 @@ index f3bbd6a..5f9998e 100644
    [_keyObserverMap release];
    [_existingDependentKeys release];
  
+@@ -433,6 +553,17 @@ _addKeyObserver(_NSKVOKeyObserver *keyObserver)
+   [observationInfo addObserver:keyObserver];
+ }
+ 
++/* Most observers stand for a plain key: nothing has to be taken apart and
++ * connected again when its value changes, so that no lock is needed.
++ */
++static inline BOOL
++_isConnected(_NSKVOKeyObserver *keyObserver)
++{
++  return keyObserver.restOfKeypath != nil
++    || keyObserver.dependentObservers != nil
++    || keyObserver.affectedObservers != nil;
++}
++
+ static _NSKVOKeyObserver *
+ _addKeypathObserver(id object, NSString *keypath,
+   _NSKVOKeypathObserver *keyPathObserver, NSArray *affectedObservers)
+@@ -751,9 +882,12 @@ static void *s_kvoObservationInfoAssociationKey; // has no value; pointer used
+                                            keyPath:keyPath
+                                            options:options
+                                            context:context] autorelease];
+-  _NSKVOKeyObserver *rootObserver
+-    = _addKeypathObserver(self, keyPath, keypathObserver, nil);
+-  rootObserver.root = true;
++  {
++    LOCK_REGISTRATION();
++    _NSKVOKeyObserver *rootObserver
++      = _addKeypathObserver(self, keyPath, keypathObserver, nil);
++    rootObserver.root = true;
++  }
+ 
+   if ((options & NSKeyValueObservingOptionInitial))
+     {
+@@ -779,6 +913,7 @@ static void *s_kvoObservationInfoAssociationKey; // has no value; pointer used
+                 context: (void *)context
+ {
+   _NSKVOObservationInfo *observationInfo;
++  LOCK_REGISTRATION();
+ 
+   _removeKeypathObserver(self, keyPath, observer, context);
+   observationInfo = (__bridge _NSKVOObservationInfo *) [self observationInfo];
+@@ -872,7 +1007,7 @@ _dispatchWillChange(id notifyingObject, NSString *key,
+ 
+               [change setObject:@(YES)
+                          forKey:NSKeyValueChangeNotificationIsPriorKey];
+-              [keypathObserver.observer
++              [[keypathObserver liveObserver]
+                 observeValueForKeyPath:keypathObserver.keypath
+                               ofObject:keypathObserver.object
+                                 change:change
+@@ -883,7 +1018,14 @@ _dispatchWillChange(id notifyingObject, NSString *key,
+         }
+ 
+       // This must happen regardless of whether we are currently notifying.
+-      _removeNestedObserversAndOptionallyDependents(keyObserver, false);
++      if (_isConnected(keyObserver))
++        {
++          LOCK_REGISTRATION();
++          if (!keyObserver.isRemoved)
++            {
++              _removeNestedObserversAndOptionallyDependents(keyObserver, false);
++            }
++        }
+     }
+ }
+ 
+@@ -904,7 +1046,14 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
+         }
+ 
+       // This must happen regardless of whether we are currently notifying.
+-      _addNestedObserversAndOptionallyDependents(keyObserver, false);
++      if (_isConnected(keyObserver))
++        {
++          LOCK_REGISTRATION();
++          if (!keyObserver.isRemoved)
++            {
++              _addNestedObserversAndOptionallyDependents(keyObserver, false);
++            }
++        }
+ 
+       // Skip any keypaths that are in the process of changing.
+       keypathObserver = keyObserver.keypathObserver;
+@@ -920,7 +1069,7 @@ _dispatchDidChange(id notifyingObject, NSString *key, DispatchChangeBlock block)
+           // dictionary
+           block(keyObserver);
+ 
+-          observer = keypathObserver.observer;
++          observer = [keypathObserver liveObserver];
+           keypath = keypathObserver.keypath;
+           rootObject = keypathObserver.object;
+           change = keypathObserver.pendingChange;
+diff --git a/Source/NSKVOSwizzling.m b/Source/NSKVOSwizzling.m
+index 2837210..8dc9979 100644
+--- a/Source/NSKVOSwizzling.m
++++ b/Source/NSKVOSwizzling.m
+@@ -126,6 +126,10 @@ _NSKVOEnsureObjectIsKVOAware(id object)
+ // mappings on the class is that, through the lifetime of said class, it can
+ // never lose selectors. This mapping will be pertinent to every instance of the
+ // class.
++static gs_mutex_t	selectorMappingsLock = GS_MUTEX_INIT_STATIC;
++
++/* Call with the lock, and use the table with it.
++ */
+ static inline NSMapTable *
+ _selectorMappingsForObject(id object)
+ {
+@@ -136,7 +140,6 @@ _selectorMappingsForObject(id object)
+   // (non-hidden) class associated with the object.
+   cls = object_getClass(object);
+ 
+-  @synchronized(cls)
+   {
+     NSMapTable *selMappings
+       = (NSMapTable *) objc_getAssociatedObject(cls, &s_selMapKey);
+@@ -157,8 +160,15 @@ _selectorMappingsForObject(id object)
+ static inline NSString *
+ _keyForSelector(id object, SEL selector)
+ {
+-  return (NSString *) NSMapGet(_selectorMappingsForObject(object),
++  NSString	*key;
++
++  /* The table changes when another thread observes another key.
++   */
++  GS_MUTEX_LOCK(selectorMappingsLock);
++  key = (NSString *) NSMapGet(_selectorMappingsForObject(object),
+     sel_getName(selector));
++  GS_MUTEX_UNLOCK(selectorMappingsLock);
++  return key;
+ }
+ 
+ static inline void
+@@ -172,8 +182,10 @@ _associateSelectorWithKey(id object, SEL selector, NSString *key)
+    * came time to call didChangeValueForKey (because apparently ARC doesn't take
+    * care of this properly)
+    */
++  GS_MUTEX_LOCK(selectorMappingsLock);
+   NSMapInsertIfAbsent(_selectorMappingsForObject(object),
+     sel_getName(selector), key);
++  GS_MUTEX_UNLOCK(selectorMappingsLock);
+ }
+ 
+ static void
+@@ -694,13 +706,13 @@ _NSKVOEnsureKeyWillNotify(id object, NSString *key)
+   rawKey = mutableBufferFromString(key);
+   rawKey[0] = toupper(rawKey[0]);
+ 
+-  @synchronized(object)
+-  {
+-    _NSKVOEnsureObjectIsKVOAware(object);
+-    _NSKVOEnsureSimpleKeyWillNotify(object, key, rawKey);
+-    _NSKVOEnsureOrderedCollectionWillNotify(object, key, rawKey);
+-    _NSKVOEnsureUnorderedCollectionWillNotify(object, key, rawKey);
+-  }
++  /* The caller has the lock for registration.  Not @synchronized(object),
++   * because the program may use that too, and in the other order.
++   */
++  _NSKVOEnsureObjectIsKVOAware(object);
++  _NSKVOEnsureSimpleKeyWillNotify(object, key, rawKey);
++  _NSKVOEnsureOrderedCollectionWillNotify(object, key, rawKey);
++  _NSKVOEnsureUnorderedCollectionWillNotify(object, key, rawKey);
+ 
+   free(rawKey);
+ }
 diff --git a/Source/NSLocale.m b/Source/NSLocale.m
 index 5c2744b..1d53f7f 100644
 --- a/Source/NSLocale.m
@@ -2760,6 +3203,33 @@ index 5c2744b..1d53f7f 100644
  - (BOOL) isEqual: (id)obj
  {
    if ([obj isKindOfClass: [self class]])
+diff --git a/Source/NSLog.m b/Source/NSLog.m
+index b06c03c..abc6357 100644
+--- a/Source/NSLog.m
++++ b/Source/NSLog.m
+@@ -99,16 +99,18 @@ static IMP              unlockImp = 0;
+ NSRecursiveLock *
+ GSLogLock()
+ {
+-  if (myLock == nil)
++  if (__atomic_load_n((void**)&myLock, __ATOMIC_ACQUIRE) == nil)
+     {
+       static gs_mutex_t	setupLock = GS_MUTEX_INIT_STATIC;
+ 
+       GS_MUTEX_LOCK(setupLock);
+       if (myLock == nil)
+ 	{
+-	  myLock = [NSRecursiveLock new];
+-          lockImp = [myLock methodForSelector: @selector(lock)];
+-          unlockImp = [myLock methodForSelector: @selector(unlock)];
++	  NSRecursiveLock	*l = [NSRecursiveLock new];
++
++          lockImp = [l methodForSelector: @selector(lock)];
++          unlockImp = [l methodForSelector: @selector(unlock)];
++	  __atomic_store_n((void**)&myLock, (void*)l, __ATOMIC_RELEASE);
+ 	}
+       GS_MUTEX_UNLOCK(setupLock);
+     }
 diff --git a/Source/NSNumber.m b/Source/NSNumber.m
 index da05e41..6094e3e 100644
 --- a/Source/NSNumber.m
@@ -6616,7 +7086,7 @@ index 2f41722..1d51c7b 100644
  
    return copy;
 diff --git a/Source/NSURLSessionTask.m b/Source/NSURLSessionTask.m
-index 0f0ccef..961504f 100644
+index 0f0ccef..0ad4f62 100644
 --- a/Source/NSURLSessionTask.m
 +++ b/Source/NSURLSessionTask.m
 @@ -400,6 +400,12 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
@@ -6632,6 +7102,43 @@ index 0f0ccef..961504f 100644
        [headerFields setObject: value forKey: key];
        /* Used for line unfolding */
        [taskData setObject: key forKey: @"lastHeaderKey"];
+@@ -426,15 +432,25 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+       NSInteger 	numberOfRedirects = 0;
+       NSInteger 	statusCode = 0;
+ 
++      handle = [task _easyHandle];
++      curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &statusCode);
++      /* Interim responses such as 100 Continue come before the real one.
++       */
++      if (statusCode < 200 && statusCode != 101)
++        {
++          [task _setHeaderCallbackCount: 0];
++          [headerFields removeAllObjects];
++          [taskData removeObjectForKey: @"lastHeaderKey"];
++          return size * nitems;
++        }
++
+       session = [task _session];
+       delegate = [task delegate];
+-      handle = [task _easyHandle];
+       numberOfRedirects = [task _numberOfRedirects] + 1;
+ 
+       [task _setNumberOfRedirects: numberOfRedirects];
+       [task _setHeaderCallbackCount: 0];
+ 
+-      curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &statusCode);
+       curl_easy_getinfo(handle, CURLINFO_EFFECTIVE_URL, &effURL);
+ 
+       if (nil == (version = [taskData objectForKey: @"version"]))
+@@ -1005,6 +1021,8 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+        * we can notify it about the header response.
+        */
+       curl_easy_setopt(_easyHandle, CURLOPT_HEADERFUNCTION, header_callback);
++      // A proxy's answer to CONNECT is not the server's.
++      curl_easy_setopt(_easyHandle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
+       curl_easy_setopt(_easyHandle, CURLOPT_HEADERDATA, self);
+ 
+       curl_easy_setopt(_easyHandle, CURLOPT_ERRORBUFFER, _curlErrorBuffer);
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m

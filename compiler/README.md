@@ -44,6 +44,7 @@ Known gaps:
 - Bridging a collection copies it. Apple's doesn't.
 - Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
 - `os(iOS)` and `targetEnvironment(simulator)` are true only with `-Xfrontend -simulate-ios`. `os(Linux)` is false then.
+- `-Xfrontend -simulate-ios-version -Xfrontend 17.0` beside it takes away what is marked unavailable on iOS, or obsoleted up to that version. Pass each module's own minimum version. What a later iOS brings is always there.
 
 ## Pieces
 - `patches/00*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
