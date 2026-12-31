@@ -97,7 +97,9 @@
    "title": "Glass that has gone leaves memory in apps with UIKit",
    "body": "In an app that uses UIKit, every SwiftUI glass effect kept its pictures for good. All views draw with one shared `Drawing`, whose cleanup only ran for whole frames, so the blurred backgrounds of closed pages and sheets stayed, some megabytes each.\n\nEach view now keeps the glass that it draws itself and lets go of what its last drawings didn't use. When a piece of glass moves to another view of the same page, that view takes over what is there.\n\nTest in `hosted-cells`: 60 pages with glass, one after another, added 479 MB before and add 18 MB now.",
    "since": 1798684863.4174047,
-   "hurry": false
+   "hurry": false,
+   "ok": "694476458db6a1bd18821898a82567342afa0153",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000149,
@@ -121,8 +123,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685560.1787653,
-  "beat": 1798685560.1787655
+  "since": 1798685573.5400934,
+  "beat": 1798685573.5400937
  },
  "limit": 8,
  "runs": [
@@ -149,18 +151,6 @@
    ],
    "since": 1798684854.989698,
    "beat": 1798685505.144194
-  },
-  {
-   "by": "8cbcd337",
-   "kind": "check",
-   "prs": [
-    1000147
-   ],
-   "shas": [
-    "694476458db6a1bd18821898a82567342afa0153"
-   ],
-   "since": 1798684870.2479827,
-   "beat": 1798685537.962886
   },
   {
    "by": "ae17a524",
