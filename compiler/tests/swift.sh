@@ -38,6 +38,8 @@ quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE
   -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString "$S" '-DSWIFT_CLASS_NAMED(name)=' -Iheirs -I"$O" -I"$G/include" -c heirs/Kid.m -o "$O/Kid.o"
 quiet "$SWIFTC" "${F[@]}" -O -I "$O" -Xcc "$S" -Xcc '-DSWIFT_CLASS_NAMED(name)=' -import-objc-header heirs/Kid.h heirs/main.swift "$O/Kid.o" -L "$O" -lFamily -o "$O/heirs"
 LD_LIBRARY_PATH=$O:$LD_LIBRARY_PATH "$O/heirs"
+# A library that showed this name would take the place of another library's class.
+if nm -D "$O/libFamily.so" | grep -E "_OBJC_(REF_)?CLASS_Quiet"; then echo "FAIL a class without a name for Objective-C shows its short name"; exit 1; fi
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
   -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$ov/lib" -lswiftFoundation -L"$G/lib" -Wl,-rpath,"$ov/lib:$G/lib:$(dirname "$SWIFTC")/../usr/lib/swift/linux" -Wl,--allow-shlib-undefined -ldispatch -lgnustep-base -lobjc
