@@ -32,7 +32,8 @@
    "body": "SwiftUI pages in apps that also use UIKit can hide the status bar, grids share out their room as Apple's do, and charts with many dots are faster.\n\n- `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` had no effect where SwiftUI runs inside a `UIHostingController`. The controller now tells UIKit. New test: uikit-bridge/Tests/status-bar.swift.\n- `Grid`: a flexible cell over several columns makes its columns flexible, columns are as wide as their cells became, and what a wide cell lacks goes to its columns evenly. `ViewThatFits(in: .vertical)` measures at the width it has. All frames of the pages `layout-stacks`, `layout-guides`, `layout-grids` and `layout-fits` now match iOS 18.0 and 27.2 to within a point.\n- Charts: 100 or more plain dots of one opaque color are drawn as one shape. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots still move one by one, also when some leave a sliding chart.",
    "since": 1798675055.8827164,
    "ok": "5c71d6ba7de1484778d98b02560dadccb7173909",
-   "on": "458be701e6a7b438602634fef07402043ba3f435"
+   "on": "458be701e6a7b438602634fef07402043ba3f435",
+   "pull": 573
   },
   {
    "pr": 1000079,
@@ -92,7 +93,8 @@
    "body": "Gradients in SwiftUI's Canvas follow uneven transforms, and Core Image works on all cores.\n\n**Gradients**\n- After `scaleBy(x: 1.5, y: 1)` a radial gradient in `Canvas` stayed round while its ellipse stretched, so it was cut off at the top and bottom and ended early at the sides. The radii were multiplied by the average scale. Linear and conic gradients, repeated ones, gradient styles and strokes had the same fault. Gradients that a transform stretches or slants are now drawn in the context's own coordinates.\n- Core Graphics was right for linear and radial gradients, and has tests for that now. `CGContextDrawConicGradient` did nothing; it draws, in Swift and Objective-C.\n\n**Core Image**\n- Changes of colors go over the picture row by row, on all cores, and several filters in a row take one pass. The curve of sRGB is worked out for four numbers at once. Tones and curves come from tables, and wide blurs are worked out in cells of 2 to 8 pixels.\n- On 1200 x 1200 pixels, four cores, in ms: color controls, sepia and a vignette together 266, now 29; sepia 256, now 21; tone curve 142, now 20; bloom 102, now 18; a blur of 10 points 70, now 24; a photo without filters 35, now 9.\n- All 246 filters were compared with their old results, with and without a working color space. The largest difference is 0.03 of 255 steps, and up to 1.3 where a wide blur is part of the filter.",
    "since": 1798677237.324757,
    "ok": "20c183a39edb7cace68432970deb353075eb2055",
-   "on": "c0c98ecb6528b3fd7d16707ad4fcd933e2d39921"
+   "on": "c0c98ecb6528b3fd7d16707ad4fcd933e2d39921",
+   "pull": 574
   },
   {
    "pr": 1000093,
@@ -482,7 +484,9 @@
   "1000084": 569,
   "1000086": 570,
   "1000089": 571,
-  "1000090": 572
+  "1000090": 572,
+  "1000078": 573,
+  "1000092": 574
  },
  "clashed": [
   "frameworks/system-modules",
