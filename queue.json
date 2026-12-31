@@ -59,14 +59,6 @@
    "on": "6b97afda0a80943c2eb1a6ac6c468559b95d481c"
   },
   {
-   "pr": 1000161,
-   "branch": "swiftui/scoped-animatable",
-   "sha": "aa4a6c732d35266ed30893c048dc5576a84a536e",
-   "title": "Animations inside modifiers, blend modes with opacity, and C++ in Swift frameworks",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound by building two open source projects unmodified: Pow, a library of SwiftUI effects, and Satin, a 3D engine on Metal.\n\nSwiftUI:\n- An animation set inside a view modifier reaches the animatable data of the views it changes. Such values used to jump to their end.\n- A view with a blend mode and an opacity or shadow mixes with the page behind it. It used to mix with an empty layer, so the blend mode had no effect.\n\nBuilding:\n- A framework of Swift and C++ builds with the normal compiler when its `.mm` files hold no Objective-C.\n- `<CoreText/CoreText.h>`, `<CoreGraphics/CoreGraphics.h>` and `<CoreFoundation/CoreFoundation.h>` can be included from C++.\n\nFrameworks:\n- simd: every `simd_make_\u2026` function, `simd_equal` and `simd_matrix`, written by a script for all vector types.\n- ARKit: the camera's matrices for an orientation and a view size, and points projected on the screen. There is still no AR camera.\n- MetalKit: async loading of several textures at once. Also `Thread.main` and an empty `NSRegularExpression`.\n\nNot solved here: Satin's example builds, but its pages stay black. The size of its Metal layer is the reason, and Apple's rule for it is being measured first.\n\nTests: all 555 SwiftUI tests, 63 simd checks, the compiler choice, and a new check for blend modes pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798688191.0075285
-  },
-  {
    "pr": 1000165,
    "branch": "rendering/engine",
    "sha": "9c3b37480fe22eed1660471d75894cc074318c4d",
@@ -92,13 +84,14 @@
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
   "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000126": "setup or the test apps fail on your branch together with main at 13d8387. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s",
-  "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again"
+  "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
+  "1000161": "setup or the test apps fail on your branch together with main at 7e8e4af. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  frameworks/Sources/FoundationAdditions/Threads.swift:44:52: error: 'mainThread' has been renamed to 'main'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /tmp/mq/.sim/merge/.sim/objc/check/log"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688842.1555092,
-  "beat": 1798688842.1555092
+  "since": 1798688871.7724185,
+  "beat": 1798688871.7724187
  },
  "limit": 8,
  "runs": [
@@ -113,18 +106,6 @@
    ],
    "since": 1798687251.476695,
    "beat": 1798688802.630531
-  },
-  {
-   "by": "54dcf47a",
-   "kind": "check",
-   "prs": [
-    1000161
-   ],
-   "shas": [
-    "aa4a6c732d35266ed30893c048dc5576a84a536e"
-   ],
-   "since": 1798688195.7053852,
-   "beat": 1798688842.1555068
   },
   {
    "by": "ce2f60da",
