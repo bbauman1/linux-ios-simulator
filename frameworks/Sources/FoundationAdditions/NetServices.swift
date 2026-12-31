@@ -1,5 +1,4 @@
 #if !SIM_OBJC_RUNTIME // GNUstep has these classes
-import Dispatch
 import Foundation
 import Glibc
 
@@ -53,7 +52,15 @@ private func withDot(_ s: String) -> String { s.isEmpty || s.hasSuffix(".") ? s 
 private func domainName(_ s: String) -> String { s.isEmpty ? "local." : withDot(s) }
 private func problem(_ code: NetService.ErrorCode) -> [String: NSNumber] { [NetService.errorCode: NSNumber(value: code.rawValue), NetService.errorDomain: 10] }
 
-/// What the app has announced, and who is looking. Everything here happens on the main thread.
+/// Delegates hear from the run loop of the thread that made the object.
+private struct Teller: @unchecked Sendable {
+  private let loop = RunLoop.current
+  func callAsFunction(_ delay: TimeInterval = 0, _ body: @escaping @Sendable () -> Void) {
+    if delay == 0, loop === RunLoop.current { loop.perform(body) } else { loop.add(Timer(timeInterval: delay, repeats: false) { _ in body() }, forMode: .common) }
+  }
+}
+
+/// What the app has announced, and who is looking.
 private final class Announced: @unchecked Sendable {
   static let shared = Announced()
   var services: [NetService] = [], searches: [() -> NetServiceBrowser?] = []
@@ -75,6 +82,7 @@ open class NetService: NSObject, @unchecked Sendable {
     public static let noAutoRename = Options(rawValue: 1), listenForConnections = Options(rawValue: 2)
   }
   open weak var delegate: (any NetServiceDelegate)?
+  private let later = Teller()
   open var includesPeerToPeer = false
   open private(set) var name: String
   public let type: String, domain: String
@@ -97,7 +105,7 @@ open class NetService: NSObject, @unchecked Sendable {
   open func publish() { publish(options: []) }
   open func publish(options: Options) {
     run += 1; let mine = run
-    DispatchQueue.main.async { [self] in
+    later { [self] in
       guard run == mine else { return }
       delegate?.netServiceWillPublish(self)
       guard !published else { delegate?.netService(self, didNotPublish: problem(.activityInProgress)); return }
@@ -117,7 +125,7 @@ open class NetService: NSObject, @unchecked Sendable {
   open func resolve() { resolve(withTimeout: 5) }
   open func resolve(withTimeout timeout: TimeInterval) {
     run += 1; let mine = run
-    DispatchQueue.main.async { [self] in
+    later { [self] in
       guard run == mine else { return }
       delegate?.netServiceWillResolve(self); look(mine, until: timeout > 0 ? Date() + timeout : nil)
     }
@@ -136,23 +144,23 @@ open class NetService: NSObject, @unchecked Sendable {
     } else if let end, end <= Date() {
       delegate?.netService(self, didNotResolve: problem(.timeoutError))
     } else {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.look(mine, until: end) }
+      later(0.1) { [weak self] in self?.look(mine, until: end) }
     }
   }
   open func stop() {
     run += 1; let was = published; published = false
-    DispatchQueue.main.async { [self] in
+    later { [self] in
       if was { Announced.shared.services.removeAll { $0 === self }; Announced.shared.tell(self, added: false) }
       delegate?.netServiceDidStop(self)
     }
   }
 
-  open func startMonitoring() { watching = true; if let text { DispatchQueue.main.async { [self] in delegate?.netService(self, didUpdateTXTRecord: text) } } }
+  open func startMonitoring() { watching = true; if let text { later { [self] in delegate?.netService(self, didUpdateTXTRecord: text) } } }
   open func stopMonitoring() { watching = false }
   open func txtRecordData() -> Data? { text }
   @discardableResult open func setTXTRecord(_ recordData: Data?) -> Bool {
     text = recordData
-    if published { DispatchQueue.main.async { [self] in Announced.shared.tell(self, text: recordData ?? Data()) } }
+    if published { later { [self] in Announced.shared.tell(self, text: recordData ?? Data()) } }
     return true
   }
   fileprivate func changed(_ new: Data) { text = new; if watching { delegate?.netService(self, didUpdateTXTRecord: new) } }
@@ -187,6 +195,7 @@ extension Announced {
 
 open class NetServiceBrowser: NSObject, @unchecked Sendable {
   open weak var delegate: (any NetServiceBrowserDelegate)?
+  private let later = Teller()
   open var includesPeerToPeer = false
   fileprivate var found: [NetService] = []
   private var type: String?, domain = "local.", busy = false, run = 0
@@ -205,14 +214,14 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
     }
   }
   private func start(_ body: @escaping @Sendable () -> Void) {
-    guard !busy else { DispatchQueue.main.async { [self] in delegate?.netServiceBrowser(self, didNotSearch: problem(.activityInProgress)) }; return }
+    guard !busy else { later { [self] in delegate?.netServiceBrowser(self, didNotSearch: problem(.activityInProgress)) }; return }
     busy = true; run += 1; let mine = run
-    DispatchQueue.main.async { [self] in delegate?.netServiceBrowserWillSearch(self); if run == mine { body() } }
+    later { [self] in delegate?.netServiceBrowserWillSearch(self); if run == mine { body() } }
   }
   open func stop() {
     guard busy else { return }
     busy = false; run += 1; type = nil
-    DispatchQueue.main.async { [self] in
+    later { [self] in
       if !busy { Announced.shared.searches.removeAll { $0() === self } }
       delegate?.netServiceBrowserDidStopSearch(self)
     }
