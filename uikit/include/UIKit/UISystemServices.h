@@ -52,7 +52,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UIImageReaderConfiguration : NSObject <NSCopying>
 @property(nonatomic) BOOL prefersHighDynamicRange, preparesImagesForDisplay;
-@property(nonatomic) CGSize preparedThumbnailSize;
+@property(nonatomic) CGSize preferredThumbnailSize;
 @property(nonatomic) CGFloat pixelsPerInch;
 @end
 @interface UIImageReader : NSObject
