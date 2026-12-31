@@ -73,6 +73,16 @@ extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
+  public convenience init(value: Int8) { self.init(string: "\(value)") }
+  public convenience init(value: Int16) { self.init(string: "\(value)") }
+  public convenience init(value: Int32) { self.init(string: "\(value)") }
+  public convenience init(value: Int64) { self.init(string: "\(value)") }
+  public convenience init(value: UInt) { self.init(string: "\(value)") }
+  public convenience init(value: UInt8) { self.init(string: "\(value)") }
+  public convenience init(value: UInt16) { self.init(string: "\(value)") }
+  public convenience init(value: UInt32) { self.init(string: "\(value)") }
+  public convenience init(value: UInt64) { self.init(string: "\(value)") }
+  public convenience init(value: Bool) { self.init(string: value ? "1" : "0") }
 }
 
 // MARK: Numbers out of NSNumber
@@ -189,6 +199,9 @@ extension Scanner {
     guard let text = scanUpToString(string) else { return false }
     result?.pointee = text as NSString; return true
   }
+  // GNUstep names these after C's types.
+  @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { if let result { return scanHexInt(result) }; var ignored: UInt32 = 0; return scanHexInt(&ignored) }
+  @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool { if let result { return scanHexLongLong(result) }; var ignored: UInt64 = 0; return scanHexLongLong(&ignored) }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }

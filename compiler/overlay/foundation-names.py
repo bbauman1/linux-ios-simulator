@@ -80,7 +80,8 @@ NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
 NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
-NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
+NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full
+NSDateIntervalFormatterNoStyle none|NSDateIntervalFormatterShortStyle short|NSDateIntervalFormatterMediumStyle medium|NSDateIntervalFormatterLongStyle long|NSDateIntervalFormatterFullStyle full'''
 # Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
 METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)

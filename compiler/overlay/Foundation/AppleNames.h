@@ -259,10 +259,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
-#endif
