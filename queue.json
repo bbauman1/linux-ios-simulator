@@ -80,7 +80,8 @@
    "body": "`tapsim set_accessibility bold_text=true` turns on Settings > Accessibility > Bold Text while an app runs, and `SIM_ACCESSIBILITY=bold_text` does it at launch. Apps with fonts of their own read this and choose a heavier one.\n\nThey find it in SwiftUI's `legibilityWeight`, in the trait of the same name, in `UIAccessibility.isBoldTextEnabled` and in its notification. An app can also set `legibilityWeight` for a part of its views, which did nothing before.\n\nThe system font stays as it is, because its heavier weights haven't been measured on iOS yet.\n\nTested in a running SwiftUI app: switching on and off, after a restart, and with a view that sets its own value.",
    "since": 1798695702.2745523,
    "ok": "cd55a8c6e4c4ea734d2016eb0713dddd66709107",
-   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d"
+   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d",
+   "pull": 657
   },
   {
    "pr": 1000205,
@@ -576,7 +577,8 @@
   "1000168": 653,
   "1000181": 654,
   "1000196": 655,
-  "1000202": 656
+  "1000202": 656,
+  "1000204": 657
  },
  "clashed": [
   "mapkit/shared-names"
