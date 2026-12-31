@@ -348,6 +348,8 @@ struct DrawingStep {
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
 @_spi(Host) public struct SoftEdge: Hashable, Sendable {
     public var area: CGRect, towardsEnd: Bool, fade: CGFloat, blurs: [Double], strengths: [Double], glows: [Double], glowRadius: CGFloat
+    /// From left to right (or back) in place of down. The blur then grows evenly from none to the last one, and nothing fades or glows.
+    public var isSideways = false
 }
 
 /// What a node does with input.
@@ -740,7 +742,17 @@ extension RenderNode {
                 let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
-            case .rotation3D: return point
+            case .rotation3D(let angle, let axis, let anchor, let z, let perspective):
+                // The plane's projection as a matrix, from where its origin and its two directions go.
+                let distance = max(frame.width, frame.height) / max(perspective, 1e-6)
+                let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
+                let origin = Self.rotate(.zero, z, angle, axis)
+                func row(_ p: CGPoint) -> [CGFloat] {
+                    let q = Self.rotate(p, z, angle, axis)
+                    return [q.x - origin.x, q.y - origin.y, -(q.z - origin.z) / distance]
+                }
+                let matrix = row(CGPoint(x: 1, y: 0)) + row(CGPoint(x: 0, y: 1)) + [origin.x, origin.y, 1 - (origin.z + z) / distance]
+                return inverse(of: matrix.map { Double($0) }).map { (point - c).applying($0) + c } ?? CGPoint(x: -1e9, y: -1e9)
             case .matrix(let m): return inverse(of: m).map { (point - frame.origin).applying($0) + frame.origin } ?? CGPoint(x: -1e9, y: -1e9)
             case .wheel(let place):
                 let c = CGPoint(x: frame.midX, y: frame.midY)

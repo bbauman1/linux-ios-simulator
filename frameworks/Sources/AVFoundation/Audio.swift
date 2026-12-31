@@ -55,6 +55,9 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setMode(_ m: Mode) throws { mode = m; _watchers.tell() }
   open func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
+  @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
+  open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
+  @preconcurrency open func deactivate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
   open var isOtherAudioPlaying: Bool { false }
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }
@@ -115,7 +118,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   open var rate: Float = 1 { willSet { at = currentTime; since = Date() } didSet { if isPlaying, enableRate { begin() } } }
   /// Where it was at a moment, and how often it starts again after that
   private var at = 0.0, since = Date(), left = 0, run = 0, levels = [Float](repeating: 0, count: 4)
-  private let sound: OpaquePointer, end: End, copy: URL?
+  private let sound: OpaquePointer, end: End, copy: SoundInMemory?
   open private(set) var isPlaying = false
   /// The mixer keeps this instead of the player, which may go at any time.
   private final class End: @unchecked Sendable { weak var player: AVAudioPlayer?; var run = 0 }
@@ -127,13 +130,12 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   }
   public convenience init(data: Data) throws { try self.init(data: data, fileTypeHint: nil) }
   public convenience init(data: Data, fileTypeHint: String?) throws {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("sound-" + UUID().uuidString)
-    try data.write(to: file)
-    do { try self.init(file, url: nil, data: data) } catch { try? FileManager.default.removeItem(at: file); throw error }
+    guard let copy = SoundInMemory.of(data) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    try self.init(copy.url, url: nil, data: data, copy)
   }
-  private init(_ file: URL, url: URL?, data: Data?) throws {
-    guard let info = Media.probe(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
-    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); copy = url == nil ? file : nil
+  private init(_ file: URL, url: URL?, data: Data?, _ copy: SoundInMemory? = nil) throws {
+    guard let info = Media.sound(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); self.copy = copy
     settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
     format = AVAudioFormat(standardFormatWithSampleRate: track.sampleRate, channels: UInt32(max(track.channels, 1)))!
     sound = simsound_player_open(file.path); end = End()
@@ -143,7 +145,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
       DispatchQueue.main.async { end.player?.finished(run) }
     }, Unmanaged.passUnretained(end).toOpaque())
   }
-  deinit { simsound_player_close(sound); if let copy { try? FileManager.default.removeItem(at: copy) } }
+  deinit { simsound_player_close(sound) }
 
   private var speed: Double { enableRate ? Double(max(rate, 0.01)) : 1 }
   open var currentTime: TimeInterval {

@@ -74,6 +74,7 @@ struct FileFolder: View {
         guard let type = entry.type else { return false }
         return types.contains { type.conforms(to: $0) }
     }
+    private var isBrowsing: Bool { if case .browse = purpose { return true }; return false }
     private var isMultiple: Bool { if case .open(_, let many) = purpose { return many }; return false }
     /// Folders that can themselves be picked have a button for it once they are open.
     private var picksFolders: Bool { if case .open(let types, _) = purpose { return types.contains { UTType.folder.conforms(to: $0) } }; return false }
@@ -109,7 +110,7 @@ struct FileFolder: View {
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if case .browse = purpose {} else { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(nil) } } }
+            if !isBrowsing { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(nil) } } }
             ToolbarItem(placement: .confirmationAction) {
                 switch purpose {
                 case .save(let name): Button("Save") { finish([folder.appendingPathComponent(name)]) }

@@ -49,7 +49,7 @@ struct CardSheet: View {
         return ZStack {
             Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .accessibilityElement().accessibilityLabel("dismiss popup")
-            item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
+            item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.hasWindowButtons, false).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
                 .frame(maxWidth: size == nil ? nil : .infinity, maxHeight: size == nil ? nil : .infinity)
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).clipShape(shape) } else if isClear, size == nil { shape.fill(Color.adaptive(0xF4F4F2, 0x1C1C1E)) } else if isClear { Color.clear.glassEffect(.frosted, in: shape) } else if usesGlass { shape.fill(Color.systemBackground) } else { RoundedRectangle(cornerRadius: radius).fill(Color.systemBackground) } }
                 .frame(width: size?.width, height: size?.height)

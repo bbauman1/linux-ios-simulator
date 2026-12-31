@@ -257,6 +257,10 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h'}
 FIXES = {
+    # A delegate that takes [String: String] as the attributes is only called with exactly this type.
+    'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
+    'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
+                      (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
     'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
                       (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
@@ -271,6 +275,9 @@ FIXES = {
     'NSURL.h': [(r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
+    'NSHashTable.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;'),
+                      (r'^- \((GS_GENERIC_TYPE\(ElementT\))\) anyObject;', r'@property (readonly, nonatomic, nullable) \1 anyObject;'),
+                      (r'^- \((GS_GENERIC_CLASS\(NSSet, ElementT\)\*)\) setRepresentation;', r'@property (readonly, nonatomic, copy) \1 setRepresentation;')],
     'NSSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
     'NSEnumerator.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, IterT\) \*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
     'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
@@ -281,7 +288,8 @@ FIXES = {
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSOCKSProxyVersion[45];)', 'GS_EXPORT NSStreamSOCKSProxyVersion const '),
                    (r'^- \(id\) propertyForKey: \(NSString \*\)', '- (nullable id) propertyForKey: (NSStreamPropertyKey)'), (r'^- \(BOOL\) setProperty: \(id\)property forKey: \(NSString \*\)', '- (BOOL) setProperty: (nullable id)property forKey: (NSStreamPropertyKey)'),
                    (r'(?<=forMode: \()NSString \*', 'NSRunLoopMode'), (r'^- \(id\)(?= init(With(FileAtPath|URL)|ToFileAtPath):)', '- (nullable instancetype)')],
-    'NSKeyedArchiver.h': [(r'^\+ \([^)]*\) unarchivedObjectOfClasses: \(GS_GENERIC_CLASS\(NSSet,Class\)\*\)', '+ (nullable id) unarchivedObjectOfClasses: (id)')],  # A Swift Set can't hold classes.
+    'NSKeyedArchiver.h': [(r'^- \(Class\) (?=unarchiver:)', '- (nullable Class) '), (r'originalClasses: \(NSArray ?\*\)', 'originalClasses: (NSArray<NSString *> *)'),
+                          (r'^\+ \([^)]*\) unarchivedObjectOfClasses: \(GS_GENERIC_CLASS\(NSSet,Class\)\*\)', '+ (nullable id) unarchivedObjectOfClasses: (id)')],  # A Swift Set can't hold classes.
     'NSOrderedSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\) \*)\) array;', r'@property (readonly, nonatomic, copy) \1 array;')],
     'NSExpression.h': [(r'(expressionForEvaluatedObject);', r'\1 __attribute__((swift_name("expressionForEvaluatedObject()")));'), (r'^- \(id\)(?= expressionValueWithObject:)', '- (nullable id)'), (r'(?<=expressionValueWithObject: \()id(?=\)object)', 'nullable id'), (r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
     'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
@@ -313,7 +321,7 @@ FIXES = {
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^(- \(BOOL\) isEqual: \()id(\) *anObject;)', r'#ifdef __swift__\n\1nullable id\2\n#else  // where code overrides it as either kind\n\1id\2\n#endif'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -326,7 +334,8 @@ FIXES = {
                         # Generic for Objective-C, as Apple's. Swift's isn't.
                         (r'^@interface NSDirectoryEnumerator : NSEnumerator$', '#ifdef __swift__\n#define SIM_ELEMENT\n#else\n#define SIM_ELEMENT <ObjectType>\n#endif\n@interface NSDirectoryEnumerator SIM_ELEMENT : NSEnumerator'),
                         (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
-    'NSKeyValueObserving.h': [(r'^typedef NSString \*NSKeyValueChangeKey;', ''), (r'(?=^GS_EXPORT NSString \*const NSKeyValueChangeIndexesKey)', 'typedef NSString *NSKeyValueChangeKey;\n'),
+    'NSKeyValueObserving.h': [(r'^\+ \(NSSet ?\*\) (?=keyPathsForValuesAffecting)', '+ (NSSet<NSString *> *) '),
+                              (r'^typedef NSString \*NSKeyValueChangeKey;', ''), (r'(?=^GS_EXPORT NSString \*const NSKeyValueChangeIndexesKey)', 'typedef NSString *NSKeyValueChangeKey;\n'),
                               (r'^GS_EXPORT NSString \*const (?=NSKeyValueChange\w+Key;)', 'GS_EXPORT NSKeyValueChangeKey const '),
                               (r'(?<=change: \()NSDictionary\s*\*', 'nullable NSDictionary<NSKeyValueChangeKey, id> *'), (r'(?<=observeValueForKeyPath: \()NSString\s*\*', 'nullable NSString *'),
                               (r'(?<=ofObject: \()id(?=\)anObject)', 'nullable id')],
@@ -364,6 +373,7 @@ FIXES = {
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [
+                       (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
                        (r'^@property NSInteger networkServiceType;', '@property NSInteger networkServiceType __attribute__((swift_private));'),
                        (r'^@property \([^)]*\) NSArray\s*\*\s*protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),
                        # Nothing collects metrics or caches yet, but apps and packages pass these messages on.

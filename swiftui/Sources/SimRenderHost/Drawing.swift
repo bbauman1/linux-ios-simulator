@@ -250,7 +250,7 @@ import Foundation
             layers += 1
         }
         if let edge = node.softEdge {
-            sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count))
+            if edge.isSideways { sr_context_begin_side_blur_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs.last ?? 0) } else { sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count)) }
             layers += 1
         }
         for effect in node.shaders.reversed() {
@@ -554,7 +554,7 @@ import Foundation
         }
         for value in shader.values {
             switch value {
-            case .floats(let v): add(SR_SHADER_FLOATS, v, count: v.count)
+            case .floats(let v), .array(let v): add(SR_SHADER_FLOATS, v, count: v.count)
             case .boundingRect: add(SR_SHADER_FLOATS, [0, 0, Float(size.width), Float(size.height)], count: 4)
             case .colors(let colors): add(SR_SHADER_COLORS, colors.flatMap { [$0.red * $0.opacity, $0.green * $0.opacity, $0.blue * $0.opacity, $0.opacity] }, count: colors.count)
             case .data(let data):

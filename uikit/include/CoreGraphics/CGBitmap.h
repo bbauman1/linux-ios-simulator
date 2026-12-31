@@ -41,6 +41,9 @@ CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateExtended(CGColorSpaceRef _
 CG_EXTERN bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef _Nullable s);
 CG_EXTERN NSString *const kCGColorSpaceGenericGrayGamma2_2;
 /// For the Swift half: a space of `count` numbers with a conversion of its own, from numbers with alpha last to four of sRGB. `more` is kept for it.
+/// The space that a color was made in and its numbers there. NULL for plain RGB, whose numbers CGColorGetComponents has.
+CG_EXTERN CGColorSpaceRef _Nullable SIMColorGetSpace(CGColorRef _Nullable c);
+CG_EXTERN const CGFloat *_Nullable SIMColorGetOwnComponents(CGColorRef _Nullable c);
 CG_EXTERN CGColorSpaceRef SIMColorSpaceCreate(CGColorSpaceModel model, size_t count, NSString *_Nullable name, id _Nullable more, void (^toSRGB)(const CGFloat *numbers, CGFloat *srgb));
 CG_EXTERN id _Nullable SIMColorSpaceGetMore(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
@@ -164,6 +167,7 @@ CG_EXTERN CGGradientRef _Nullable CGGradientRetain(CGGradientRef _Nullable g);
 CG_EXTERN void CGGradientRelease(CGGradientRef _Nullable g);
 CG_EXTERN void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
 CG_EXTERN void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint c0, CGFloat r0, CGPoint c1, CGFloat r1, CGGradientDrawingOptions options);
+CG_EXTERN void CGContextDrawConicGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint center, CGFloat angle);
 
 #pragma mark Patterns and layers
 

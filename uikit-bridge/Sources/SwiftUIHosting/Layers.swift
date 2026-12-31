@@ -64,7 +64,15 @@ extension RenderNode {
             for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered) }
         }
         visit(self, .zero, 1, .infinite, nil, [], [], nil)
+        // An outline around all of a view cuts nothing off, such as the one of a whole screen.
+        for i in found.indices { if let outline = found[i].outline, outline.holds(found[i].frame) { found[i].outline = nil } }
         return found
+    }
+}
+private extension Path {
+    func holds(_ r: CGRect) -> Bool {
+        let corners = [r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+        return boundingRect.contains(r) && corners.allSatisfy { contains($0) } && Path(r).subtracting(self).isEmpty
     }
 }
 /// Holds a UIKit view, and cuts off what the SwiftUI views around it don't show.
@@ -73,8 +81,15 @@ extension RenderNode {
     init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
-    private var covered: UIEdgeInsets?, told = UIEdgeInsets.zero
-    override var safeAreaInsets: UIEdgeInsets { covered ?? super.safeAreaInsets }
+    private var covered: UIEdgeInsets?
+    /// Without bars, a view that is still sliding in from outside of the screen has at most the screen's own edges.
+    override var safeAreaInsets: UIEdgeInsets {
+        if let covered { return covered }
+        let own = super.safeAreaInsets, most = window?.safeAreaInsets ?? .zero
+        return UIEdgeInsets(top: min(own.top, most.top), left: min(own.left, most.left), bottom: min(own.bottom, most.bottom), right: min(own.right, most.right))
+    }
+    /// What the view inside was last told. It changes with the place, which UIKit doesn't look at when only a superview moves.
+    private var told: UIEdgeInsets?
     func move(to p: EmbeddedPlace) {
         // Without the part that is cut off, which `safeAreaInsets` of the view inside puts back.
         let shown = p.visible.intersection(p.frame), cuts = shown != p.frame && !p.visible.contains(p.frame)
@@ -86,12 +101,11 @@ extension RenderNode {
         }
         if frame != area { _simPlace(self, area) }
         covered = reach
+        let insets = safeAreaInsets
+        if insets != told { told = insets; _simSafeAreaChanged(self) }
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
-        // A place that moved can be under the bars, or no longer.
-        let safe = safeAreaInsets
-        if safe != told { told = safe; _simSafeAreaChanged(self) }
         if inner.alpha != p.opacity { inner.alpha = p.opacity }
         clipsToBounds = cuts
         if !p.masks.isEmpty, !area.isEmpty { fade(p, area) } else if let o = p.outline, !area.isEmpty {

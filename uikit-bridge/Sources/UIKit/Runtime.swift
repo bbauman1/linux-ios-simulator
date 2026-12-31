@@ -336,10 +336,27 @@ final class _Classes: @unchecked Sendable {
         var s: AnyClass? = _getSuperclass(t)
         while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list, from: nil) }; s = _getSuperclass(k) }
         for p in conformances.candidates(t).map({ _generatedProtocols[$0] }) where p.matches(t) {
-            take(p.entries, from: p.name)
+            take(reached(p, from: t), from: p.name)
             so_add_protocol(c, p.name)
         }
+        if t is any _SIMAnswering.Type {
+            so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
+            so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
+        }
         addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+    }
+    /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only
+    /// a subclass has is out of reach, as on iOS, unless it is marked @objc with its Objective-C name.
+    private func reached(_ p: _GeneratedProtocol, from t: AnyClass) -> [_Entry] {
+        guard let mine = own(t), let parent = _getSuperclass(t), p.matches(parent) else { return p.entries }
+        var names: Set<String> = [], s: AnyClass? = parent
+        while let k = s, k != NSObject.self, bySwift[ObjectIdentifier(k)].map({ byClass[$0] == nil }) ?? true {
+            guard let m = own(k) else { return p.entries }
+            s = _getSuperclass(k)
+            if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
+        }
+        if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

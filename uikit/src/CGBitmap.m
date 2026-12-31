@@ -11,6 +11,13 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 @end
 @implementation SIMCGColorSpace
 SIM_TYPE_ID(SIMTypeColorSpace)
+- (BOOL)isEqual:(id)other {
+  if (self == other) return YES;
+  if (![other isKindOfClass:[SIMCGColorSpace class]]) return NO;
+  SIMCGColorSpace *o = other;
+  return _model == o->_model && (_name == o->_name || [_name isEqual:o->_name]) && (_base == o->_base || [_base isEqual:o->_base]) && (_more == o->_more || [_more isEqual:o->_more]);
+}
+- (NSUInteger)hash { return _name.hash ^ _model; }
 @end
 static CGColorSpaceRef Space(CGColorSpaceModel m) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = m; return REF(CGColorSpaceRef, s); }
 NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB", *const kCGColorSpaceExtendedLinearSRGB = @"kCGColorSpaceExtendedLinearSRGB",
@@ -59,9 +66,18 @@ size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef s) {
 CGColorRef CGColorCreate(CGColorSpaceRef s, const CGFloat *k) {
   if (!s || !k) return NULL;
   void (^toSRGB)(const CGFloat *, CGFloat *) = ((SIMCGColorSpace *)Retain(s))->_toSRGB;
-  if (toSRGB) { CGFloat out[4] = {0, 0, 0, 1}; toSRGB(k, out); return CGColorCreateSRGB(out[0], out[1], out[2], out[3]); }
-  return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : IsP3(s) ? FromP3(k) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
+  CGFloat out[4] = {0, 0, 0, 1};
+  if (toSRGB) toSRGB(k, out);
+  CGColorRef c = toSRGB ? CGColorCreateSRGB(out[0], out[1], out[2], out[3])
+    : CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : IsP3(s) ? FromP3(k) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
+  if (toSRGB || CGColorSpaceGetName(s) || CGColorSpaceGetModel(s) != kCGColorSpaceModelRGB) {
+    SIMCGColor *o = (__bridge SIMCGColor *)(void *)c;
+    o->_space = Retain(s); memcpy(o->_own, k, MIN(CGColorSpaceGetNumberOfComponents(s) + 1, 5) * sizeof(CGFloat));
+  }
+  return c;
 }
+CGColorSpaceRef SIMColorGetSpace(CGColorRef c) { return c ? (__bridge CGColorSpaceRef)((__bridge SIMCGColor *)(void *)c)->_space : NULL; }
+const CGFloat *SIMColorGetOwnComponents(CGColorRef c) { return SIMColorGetSpace(c) ? ((__bridge SIMCGColor *)(void *)c)->_own : NULL; }
 static CGColorSpaceRef RGB(void) {
   static CGColorSpaceRef rgb; static dispatch_once_t once;
   dispatch_once(&once, ^{ rgb = CGColorSpaceCreateDeviceRGB(); });
@@ -334,7 +350,13 @@ size_t CGBitmapContextGetBitsPerComponent(CGContextRef c) { return Bitmap(c) ? 8
 CGColorSpaceRef CGBitmapContextGetColorSpace(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? (__bridge CGColorSpaceRef)b->_space : NULL; }
 CGBitmapInfo CGBitmapContextGetBitmapInfo(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_format : 0; }
 CGImageAlphaInfo CGBitmapContextGetAlphaInfo(CGContextRef c) { return (CGImageAlphaInfo)(CGBitmapContextGetBitmapInfo(c) & kCGBitmapAlphaInfoMask); }
-CGImageRef CGBitmapContextCreateImage(CGContextRef c) { return Bitmap(c) ? Image(sr_context_copy_image(SIMContext(c))) : NULL; }
+CGImageRef CGBitmapContextCreateImage(CGContextRef c) {
+  if (!Bitmap(c)) return NULL;
+  CGImageRef i = Image(sr_context_copy_image(SIMContext(c)));
+  CGImageAlphaInfo a = CGBitmapContextGetAlphaInfo(c);
+  if (i && (a == kCGImageAlphaNone || a == kCGImageAlphaNoneSkipLast || a == kCGImageAlphaNoneSkipFirst)) ((__bridge SIMCGImage *)(void *)i)->_opaque = YES;
+  return i;
+}
 CGContextRef CGContextRetain(CGContextRef c) { return c ? REF(CGContextRef, Retain(c)) : NULL; }
 void CGContextRelease(CGContextRef c) { Release(c); }
 
@@ -436,6 +458,7 @@ void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGP
 void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, CGGradientDrawingOptions o) {
   Fill(c, g, SR_GRADIENT_RADIAL, a, r0, b, r1, o);
 }
+void CGContextDrawConicGradient(CGContextRef c, CGGradientRef g, CGPoint center, CGFloat angle) { Fill(c, g, SR_GRADIENT_CONIC, center, angle, center, 0, 0); }
 
 #pragma mark For compiler/overlay/CoreGraphics, which gives Swift code CGFont, CGPDFDocument and what CoreText and ImageIO need
 
@@ -446,6 +469,16 @@ CGImageRef SIMImageMake(SrImage *i, BOOL opaque) {
   SIMCGImage *image = [[SIMCGImage alloc] initTaking:i];
   image->_opaque = opaque;
   return REF(CGImageRef, image);
+}
+/// Takes over the renderer's context.
+CGContextRef SIMContextMake(SrContext *c) { return c ? REF(CGContextRef, [[SIMCGContext alloc] initTaking:c]) : NULL; }
+/// Goes on with an empty page of a PDF, which it takes over. The y axis points up from the page's lower edge.
+void SIMContextTurnPage(CGContextRef c, SrContext *page, CGFloat x, CGFloat y, CGFloat width, CGFloat height) {
+  SIMCGContext *o = Retain(c);
+  sr_release(o->_c); o->_c = page;
+  o->_paints = nil; o->_savedPaints = nil; o->_path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable();
+  o->_text = CGAffineTransformIdentity; o->_textModes = [NSMutableArray arrayWithObject:@(kCGTextFill)]; o->_flipped = height;
+  sr_context_concat(page, (SrAffine){1, 0, 0, -1, -x, y + height});
 }
 /// Takes over the path.
 CGPathRef SIMPathMake(SrPath *p) { return p ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:p]) : NULL; }

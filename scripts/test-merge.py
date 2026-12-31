@@ -68,7 +68,7 @@ def last_suspect():
     """A short train landed before the longer one reported its failure: the one that is left gets tested alone."""
     spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     now = time.time()
-    entry = lambda pr: {"pr": pr, "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
+    entry = lambda pr: {"pr": pr, "branch": f"b{pr}", "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
     run = lambda by, *prs: {"by": by, "kind": "train", "prs": list(prs), "shas": [f"s{pr}" for pr in prs], "since": now, "beat": now}
     queue = {"waiting": [entry(9), entry(10)], "landed": [6, 7, 8], "runs": [], "failed": [{"prs": [6, 7, 8, 9], "shas": ["s6", "s7", "s8", "s9"], "onto": "x", "error": "e"}]}
     kind, chosen = m.choose(queue, 10)
@@ -114,6 +114,44 @@ def lists():
                      (lines("```", "x", "```"), lines("```", "x", "- (int)v;", "```"), lines("```", "x", "- (id)v;", "```"))):
             status, text = merge(*case)
             assert status == 1 and "<<<<<<<" in text, (case, status, text)
+
+    def flow(*pages, end="\n"):
+        rows = [page if page.startswith("{") else f'{{ "args": ["-page", "{page}"], "steps": [{{ "shot": "{page}" }}] }}' for page in pages]
+        return end.join(['{', '  "scenarios": [', *(f"    {row}{',' if n < len(rows) else ''}" for n, row in enumerate(rows, 1)), "  ]", "}", ""])
+    for end in ("\n", "\r\n"):
+        assert merge(flow("a", end=end), flow("a", "b", end=end), flow("a", "c", "d", end=end)) == (0, flow("a", "b", "c", "d", end=end))
+    assert merge(flow("a", "z"), flow("a", "x", "z", "o"), flow("a", "z", "t", "x")) == (0, flow("a", "x", "z", "o", "t"))
+    assert merge(flow("a", "z"), flow("z", "o"), flow("a", "z", "t")) == (0, flow("z", "o", "t"))
+    other = '{ "args": ["-page", "b"], "steps": [{ "wait": 1 }] }'
+    for case in ((flow("a"), flow("a", "b"), flow("a", other)), (flow("a", "b"), flow("a", other), flow("a", other.replace("1", "2")))):
+        status, text = merge(*case)
+        assert status == 1 and "<<<<<<<" in text, (case, status, text)
+
+def at_odds():
+    """The first in line gets its own train if a later one, with which it clashes, is in the others."""
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    now = time.time()
+    entry = lambda pr: {"pr": pr, "branch": f"b{pr}", "sha": str(pr), "ok": str(pr)}
+    run = lambda *prs, **more: {"by": str(prs), "kind": "train", "prs": list(prs), "shas": [str(pr) for pr in prs], "since": now, "beat": now, **more}
+    queue = {"waiting": [entry(pr) for pr in (1, 2, 3)], "runs": [run(2, 3, clashing=[1]), run(2, clashing=[1])]}
+    def next_one():
+        chosen = m.choose(queue, None)
+        return chosen and [e["pr"] for e in chosen[1]]
+    assert next_one() == [1]
+    queue["runs"].append(run(1))
+    assert next_one() != [1]
+    # One that is moved to the front doesn't wait for the trains without it.
+    queue.update(runs=[run(1), run(1, 2)])
+    assert next_one() == [1, 2, 3]
+    m.hurry(queue, "3"); assert [e["pr"] for e in queue["waiting"]] == [3, 1, 2] and next_one() == [3]
+    queue["runs"].append(run(3)); assert next_one() == [1, 2, 3]
+    queue["waiting"] = [entry(pr) for pr in (1, 2, 3)]
+    # 3 lets 1 go first, but only as long as that is the same version, waits, and is earlier in line.
+    queue.update(runs=[], behind=[[3, "3", 1, "1"]])
+    assert next_one() == [1, 2]
+    queue["waiting"].reverse(); assert next_one() == [3, 2, 1]
+    queue["waiting"].reverse(); queue["waiting"][0].update(sha="new", ok="new"); assert next_one() == [1, 2, 3]
+    queue["waiting"].pop(0); assert next_one() == [2, 3]
 
 def main(few):
     count = 14
@@ -170,5 +208,5 @@ def main(few):
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
     if "--older" in sys.argv: os.environ["OLDER"] = os.path.abspath(sys.argv[sys.argv.index("--older") + 1])
-    last_suspect(); front(); stopped(); lists()
+    last_suspect(); front(); stopped(); lists(); at_odds()
     for few in (False, True): main(few)

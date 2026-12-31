@@ -33,11 +33,22 @@ public struct BuildPlan: Codable, Sendable {
     public var productsDirectory: String
     public var tasks: [BuildTask] = []
     public var products: [BuiltProduct] = []
+    /// The targets that were asked for. The products are also of the ones that those need.
+    public var roots: [String]? = nil
     public var diagnostics: [Diagnostic] = []
+    /// What the scheme starts the app with. Not in plan.json, because people keep keys there.
+    public var launch = LaunchSettings()
+    private enum CodingKeys: CodingKey { case version, configuration, productsDirectory, tasks, products, diagnostics }
 
     public init(configuration: String, productsDirectory: String) {
         self.configuration = configuration
         self.productsDirectory = productsDirectory
+    }
+
+    /// The apps to choose from when one is to be started.
+    public var startingApps: [BuiltProduct] {
+        let apps = products.filter { $0.kind == .application }, asked = apps.filter { roots?.contains($0.target) == true }
+        return asked.isEmpty ? apps : asked
     }
 
     public func ninjaFile() -> String {

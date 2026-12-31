@@ -8,14 +8,15 @@ export LIBS=$SWIFT_LIB:$OV/lib:$UIKIT_LIB:$RENDERING/lib:$SYMBOLS/lib:$G/lib; cd
 export TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) TAPSIM_CLANG=$(command -v clang)   # some compile shaders
 one() {
   local n=$1 f d=$OUT/$1; f=$n.swift; [ -e "$f" ] || f=OnUIKit/$n.swift; rm -rf "$d"; mkdir -p "$d/home"; mapfile -t F < "$OV/flags"
-  local more=(); [ "$n" != DarwinTests ] || more=(-I "$OV/darwin/include")
+  local more=(); [ "$n" != FilterTests ] || more=(Shared/FilterExamples.swift)
+  [ "$n" != DarwinTests ] || more=(-I "$OV/darwin/include")
   # As for the modules: our Foundation has what stock Swift takes from these.
   sed -E 's/^(@testable )?import (FoundationAdditions|FoundationNetworking|Glibc)$/import Foundation/; s/\b(FoundationAdditions|FoundationNetworking|Glibc)\.([A-Za-z_])/Foundation.\2/g' "$f" > "$d/$n.swift"
   # Three things that the source rewriter does with stock Swift; the last needs MKAnnotation to be a protocol of Objective-C. Here a protocol's optional methods have defaults, and nothing rewrites calls to them.
   [ "$n" != MapKitAppsTests ] || sed -i -E 's/\.mapView\?\(/.mapView(/; s/\btype\.init\(annotation: /_simMake(type, annotation: /; /\.subtracted\(/d' "$d/$n.swift"
   "$SWIFTC" "${F[@]}" "${more[@]}" -D SIM_OBJC_RUNTIME -swift-version 5 -enable-bare-slash-regex -suppress-warnings -parse-as-library -module-name Tests ${MACROS:+-plugin-path "$MACROS"} -L "$UIKIT_LIB" -lUIKit \
     -Xlinker -rpath-link -Xlinker "$LIBS" Support/*.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return; }
-  [ "$n" != SpriteKitTests ] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
+  [[ " SpriteKitTests GameSceneTests " != *" $n "* ]] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
   [ "$n" != SceneKitTests ] || python3 -I OnUIKit/make-3d-scene.py "$d/Small.scn"
   LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 "$d/test" > "$d/log" 2>&1; local status=$?
   [ $status = 0 ] && echo "ok $n" || echo "FAIL $n: exit $status, see $d/log"

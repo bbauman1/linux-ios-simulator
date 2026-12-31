@@ -34,6 +34,8 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public init<S: StringProtocol>(_ content: S) { storage = .verbatim(String(content)) }
     nonisolated public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) { storage = .localized(key, table: tableName, bundle: bundle) }
     nonisolated public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { storage = .verbatim(format.format(input)) }
+    /// Apple has one for value types and one for objects.
+    nonisolated public init<Subject>(_ subject: Subject, formatter: Formatter) { storage = .verbatim(formatter.string(for: subject) ?? "") }
     nonisolated public init(_ date: Date, style: DateStyle) { storage = .date(date, style) }
     /// Counts through the range, once a second, and stands still at its end or at `pauseTime`.
     nonisolated public init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) {
@@ -181,7 +183,7 @@ public struct Text: View, Equatable, Sendable {
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
-                     lineSpacing: max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
+                     lineSpacing: env.lineHeight?.spacing(for: largest.size) ?? max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
         text.minimumLines = env.minimumLines
         return text
     }

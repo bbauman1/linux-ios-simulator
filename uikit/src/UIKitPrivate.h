@@ -67,6 +67,11 @@ extern CGFloat SIMCeilToPixel(CGFloat v);
 /// The container that text is laid out for, and where in the storage that text begins, for the pictures in it.
 extern __thread __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
 extern __thread NSUInteger SIMLaidOutFrom;
+// How wide a text is with the spaces at the ends of its paragraphs, which sr_text_layout_size leaves out. Measured on
+// iOS 27.2: they count in full. In a paragraph that wraps, only text views and layout managers count the ones at its end
+// (`always`), while the space at which a line wraps counts everywhere; on iOS 18 it did only in attributed text.
+// `limit` is the widest it may get, or 0.
+extern double SIMTextWidth(const SrTextLayout *l, NSString *s, double limit, BOOL always);
 extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
                                          NSTextAlignment align, NSLineBreakMode lineBreak);
 
@@ -228,6 +233,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simTick:(NSTimeInterval)now;
 @end
 
+@class SIMReadInsets;
 /// Auto Layout state, made only for views that take part.
 @interface SIMLayoutState : NSObject {
  @public
@@ -235,8 +241,12 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   NSMutableArray<UILayoutGuide *> *_guides;
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
-  BOOL _dirty;  // on the root: solve again
-  NSUInteger _changes;  // on the root: how often it became dirty
+  BOOL _dirty;    // on a root: solve again
+  BOOL _alone;    // on a root: has been solved as one
+  CGPoint _between;  // and how far it lay from a whole pixel then
+  BOOL _crossed;  // a constraint from further up reaches into this view, so it can't be solved alone
+  NSArray<SIMReadInsets *> *_read;  // on a root: the insets that its solution depends on
+  NSUInteger _changes;  // on the window or what is topmost: how often anything in it became dirty
   CGRect _solved;
 }
 @end
@@ -262,6 +272,9 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// The same for the view's own colours other than the background.
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+@property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
+@property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
+@property(nonatomic) BOOL simInsetsMoved;  // on the topmost view: those may have changed
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
 @property(nonatomic, readonly, nullable) NSString *simTestDetails;  // JSON with more fields for UI tests, from views that stand for a SwiftUI element
@@ -283,8 +296,12 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+- (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
+- (void)simLayoutMaskChanged;
+- (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
 - (NSUInteger)simLayoutChanges;  // grows with every change to the layout of its window
 - (void)simSolveIfNeeded;
+- (void)simLookAtPlace;  // before a layout
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
@@ -293,6 +310,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
+- (BOOL)simWrapsText;  // over several lines, where its width allows less than one
 @end
 @interface UIView (SIMSafeArea)
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
@@ -735,7 +753,12 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
+@property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
+// The window with the first responder, while another one is key. The field keeps the caret, but the keyboard is away until its window is key.
+@property(nonatomic, weak) UIWindow *simSetAside;
+// The last window that was touched since the key window changed. A field that a finger asks for makes its window key.
+@property(nonatomic, weak) UIWindow *simTouched;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
@@ -756,6 +779,8 @@ extern BOOL SIMOnPad(void);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// iOS 26 and later: whether the app's window is narrower than the iPad's screen. It then has three buttons at its leading end and no status bar.
+extern BOOL SIMHasWindowButtons(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
 extern void SIMAdaptPresentations(UIViewController *_Nullable below);
 extern void SIMUnshrink(UIViewController *_Nullable below);

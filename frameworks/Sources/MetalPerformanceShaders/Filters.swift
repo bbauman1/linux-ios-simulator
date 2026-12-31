@@ -1,22 +1,57 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 import Metal
+
+#if !canImport(CoreGraphics)
+// Built without the renderer there are no color spaces, and so nothing to convert.
+public final class CGColorConversionInfo { let source = 0, destination = 0 }
+private final class _SimColorMapping: Sendable { init?(_ a: Int, _ b: Int) { return nil }; let isIdentity = true; func map(_ v: SIMD4<Float>) -> SIMD4<Float> { v } }
+#endif
 
 // MARK: Blurs
 
 /// Runs `line` over the rows, then over the columns. A line comes with `pad` more pixels at both ends.
 private func twice(_ s: Pixels, _ j: Job, _ padX: Int, _ padY: Int, _ line: @escaping @Sendable (_ from: UnsafePointer<SIMD4<Float>>, _ to: UnsafeMutablePointer<SIMD4<Float>>, _ n: Int, _ vertical: Bool) -> Void) -> Pixels {
-  func pass(_ s: Pixels, _ start: Int, _ n: Int, _ pad: Int, _ vertical: Bool) -> Pixels {
-    var out = Pixels(n, s.height)
-    out.data.withUnsafeMutableBufferPointer { nonisolated(unsafe) let o = $0; parallel(s.height, n * 8) { y in
-      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: n + 2 * pad) { t in
-        for i in 0..<n + 2 * pad { t[i] = s.at(start - pad + i, y, j.edge) }
-        line(t.baseAddress! + pad, o.baseAddress! + y * n, n, vertical)
+  let clear = j.edge == .zero || j.edge == .constant
+  /// Where each pixel of a line comes from, -1 for a clear one
+  func places(_ start: Int, _ n: Int, _ pad: Int, _ size: Int) -> [Int] { (start - pad..<start + n + pad).map { $0 >= 0 && $0 < size ? $0 : clear ? -1 : place($0, size, j.edge) } }
+  let w = j.width, h = j.height, xs = places(j.x, w, padX, s.width), ys = places(j.y, h, padY, s.height)
+  // Only the rows that the second pass reads
+  guard let top = ys.lazy.filter({ $0 >= 0 }).min(), let bottom = ys.max() else { return Pixels(w, h) }
+  var half = Pixels(w, bottom - top + 1), out = Pixels(w, h)
+  let first = min(max(padX - j.x, 0), xs.count), last = max(first, min(xs.count, s.width - j.x + padX))
+  half.data.withUnsafeMutableBufferPointer { o in s.data.withUnsafeBufferPointer { d in
+    nonisolated(unsafe) let o = o.baseAddress!, d = d.baseAddress!
+    parallel(half.height, w * 8) { y in
+      let row = d + (top + y) * s.width
+      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: xs.count) { t in
+        let t = t.baseAddress!
+        for i in 0..<first { t[i] = xs[i] < 0 ? .zero : row[xs[i]] }
+        if last > first { (t + first).update(from: row + xs[first], count: last - first) }
+        for i in last..<xs.count { t[i] = xs[i] < 0 ? .zero : row[xs[i]] }
+        line(t + padX, o + y * w, w, false)
       }
-    } }
-    return out
-  }
-  // The rows above and below are needed too, but only those that exist: the second pass knows the edges itself.
-  return pass(pass(s, j.x, j.width, padX, false).turned, j.y, j.height, padY, true).turned
+    }
+  } }
+  // A few columns at a time, since those lie beside each other in memory
+  let some = 8
+  out.data.withUnsafeMutableBufferPointer { o in half.data.withUnsafeBufferPointer { d in
+    nonisolated(unsafe) let o = o.baseAddress!, d = d.baseAddress!
+    parallel((w + some - 1) / some, h * some * 8) { k in
+      let x = k * some, m = min(some, w - x), long = ys.count
+      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: some * (long + h)) { t in
+        let t = t.baseAddress!, done = t + some * long
+        for i in 0..<long {
+          if ys[i] < 0 { for c in 0..<m { t[c * long + i] = .zero } } else { let row = d + (ys[i] - top) * w + x; for c in 0..<m { t[c * long + i] = row[c] } }
+        }
+        for c in 0..<m { line(t + c * long + padY, done + c * h, h, true) }
+        for y in 0..<h { let row = o + y * w + x; for c in 0..<m { row[c] = done[c * h + y] } }
+      }
+    }
+  } }
+  return out
 }
 private func weighted(_ x: [Float], _ y: [Float]) -> Work {
   { s, j in twice(s, j, x.count / 2, y.count / 2) { from, to, n, vertical in
@@ -252,17 +287,24 @@ private func sums(_ value: @escaping @Sendable (SIMD4<Float>) -> SIMD4<Float>) -
 public final class MPSImageConversion: MPSUnaryImageKernel {
   public let sourceAlpha: MPSAlphaType, destinationAlpha: MPSAlphaType
   private let back: SIMD4<Float>
-  /// Colors are taken as they are; conversions between color spaces are left out.
-  public init(device: any MTLDevice, srcAlpha: MPSAlphaType, destAlpha: MPSAlphaType, backgroundColor: UnsafeMutablePointer<CGFloat>?, conversionInfo: AnyObject?) {
-    sourceAlpha = srcAlpha; destinationAlpha = destAlpha; back = backgroundColor.map { SIMD4(Float($0[0]), Float($0[1]), Float($0[2]), 1) } ?? SIMD4(0, 0, 0, 1); super.init(device: device)
+  private let colors: _SimColorMapping?
+  public init(device: any MTLDevice, srcAlpha: MPSAlphaType, destAlpha: MPSAlphaType, backgroundColor: UnsafeMutablePointer<CGFloat>?, conversionInfo: CGColorConversionInfo?) {
+    colors = conversionInfo.flatMap { _SimColorMapping($0.source, $0.destination) }.flatMap { $0.isIdentity ? nil : $0 }; sourceAlpha = srcAlpha; destinationAlpha = destAlpha; back = backgroundColor.map { SIMD4(Float($0[0]), Float($0[1]), Float($0[2]), 1) } ?? SIMD4(0, 0, 0, 1); super.init(device: device)
   }
   /// Copies, also between kinds of pixels
   public override convenience init(device: any MTLDevice) { self.init(device: device, srcAlpha: .nonPremultiplied, destAlpha: .nonPremultiplied, backgroundColor: nil, conversionInfo: nil) }
   override var work: Work {
-    let from = sourceAlpha, to = destinationAlpha, back = back; if from == to { return { s, j in Pixels(j.width, j.height) { s.at($0 + j.x, $1 + j.y, j.edge) } } }
+    let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors
+    if from == to, colors == nil { return { s, j in Pixels(j.width, j.height) { s.at($0 + j.x, $1 + j.y, j.edge) } } }
     return { s, j in Pixels(j.width, j.height) {
-      var c = s.at($0 + j.x, $1 + j.y, j.edge); let a = from == .alphaIsOne ? 1 : c.w; c.w = 1
-      var full = from == .nonPremultiplied ? c * a : c; full.w = a  // premultiplied
+      var c = s.at($0 + j.x, $1 + j.y, j.edge); let a = from == .alphaIsOne ? 1 : c.w
+      if let colors {  // curves apply to colors before the alpha is multiplied in
+        if from == .premultiplied { c = a == 0 ? .zero : c / a }
+        let m = colors.map(SIMD4(1, c.x, c.y, c.z)); c = SIMD4(m.y, m.z, m.w, 1)
+        if from == .premultiplied { c *= a }
+      }
+      if from == to { c.w = a; return c }
+      c.w = 1; var full = from == .nonPremultiplied ? c * a : c; full.w = a  // premultiplied
       switch to {
       case .premultiplied: return full
       case .alphaIsOne: var r = full + back * (1 - a); r.w = 1; return r

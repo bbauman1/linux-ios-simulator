@@ -113,7 +113,7 @@ public final class BuildTarget {
 
     public var sources: [SourceFile] = []
     public var headers: [HeaderFile] = []
-    /// Headers anywhere in the project, which every target can include by name as in Xcode
+    /// Headers that the project only shows. As in Xcode, every target finds them by name.
     public var projectHeaders: [String] = []
     public var resources: [ResourceFile] = []
     public var copyPhases: [CopyPhase] = []
@@ -171,6 +171,9 @@ public struct PackageTargetInfo: Sendable {
     public var directory: String
     public var publicHeaders: String?
     public var defaultLocalization: String?
+    /// SwiftPM tells the compiler which package a module belongs to only from tools version 5.9 on. Older packages may rely on that:
+    /// swift-syntax 600 says `@retroactive` between its own modules.
+    public var namesItself = true
 }
 
 public struct Scheme: Codable, Sendable {
@@ -179,6 +182,18 @@ public struct Scheme: Codable, Sendable {
     /// Target that the Run button launches.
     public var launchTarget: String?
     public var buildTargets: [String]
+    public var launch = LaunchSettings()
+}
+
+/// What a scheme gives to the app that it runs.
+public struct LaunchSettings: Codable, Sendable, Equatable {
+    public var arguments: [String] = []
+    public var environment: [String: String] = [:]
+    /// The .storekit file with the products that the app can sell.
+    public var storeKitFile: String?
+    /// The target whose settings stand in for $(NAME) in the texts above.
+    public var expansionTarget: String?
+    public init() {}
 }
 
 /// Everything that was read, with dependencies resolved to target ids.
@@ -186,6 +201,19 @@ public final class BuildGraph {
     public internal(set) var targets: [String: BuildTarget] = [:]
     public internal(set) var order: [String] = []
     public internal(set) var schemes: [Scheme] = []
+
+    /// What a target is started with: by the scheme with this name, or else by the target's own, which Xcode names after it.
+    public func launchSettings(scheme name: String?, target id: String) -> LaunchSettings {
+        let short = targets[id]?.name
+        guard var found = schemes.first(where: { $0.name == name ?? short && (name != nil || $0.launchTarget == id) })?.launch else { return LaunchSettings() }
+        if let settings = (found.expansionTarget.flatMap { try? target(named: $0) } ?? targets[id])?.settings {
+            found.arguments = found.arguments.map(settings.expand)
+            found.environment = found.environment.mapValues(settings.expand)
+        }
+        // One line of the list can hold several, as in a shell.
+        found.arguments = found.arguments.flatMap(splitWords)
+        return found
+    }
     var plugins: [String: BuildToolPlugin] = [:]
     var packages: [String: PackageSummary] = [:]
     public let diagnostics: Diagnostics
@@ -197,6 +225,12 @@ public final class BuildGraph {
     }
 
     public var allTargets: [BuildTarget] { order.compactMap { targets[$0] } }
+
+    /// The apps of a project, without App Clips and others that are part of another app.
+    public var startingApps: [BuildTarget] {
+        let apps = allTargets.filter { $0.kind == .application }, inner = Set(apps.flatMap { $0.dependencies.map(\.id) })
+        return apps.filter { !inner.contains($0.id) }
+    }
 
     /// Targets needed to build `roots`, dependencies first.
     public func closure(of roots: [String]) throws -> [BuildTarget] {

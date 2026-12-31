@@ -38,7 +38,9 @@ public struct SCNetworkReachabilityContext {
     }
 }
 
-public final class SCNetworkReachability: @unchecked Sendable {
+public final class SCNetworkReachability: @unchecked Sendable, Hashable {
+    public static func == (a: SCNetworkReachability, b: SCNetworkReachability) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     let isLoopback: Bool
     fileprivate let lock = NSLock()
     fileprivate var callback: SCNetworkReachabilityCallBack?
@@ -89,7 +91,7 @@ public func SCNetworkReachabilityCreateWithAddress(_ allocator: CFAllocator?, _ 
 }
 
 public func SCNetworkReachabilityGetFlags(_ target: SCNetworkReachability, _ flags: UnsafeMutablePointer<SCNetworkReachabilityFlags>) -> Bool {
-    flags.pointee = target.flags(for: NWPathMonitor().currentPath)
+    flags.pointee = target.flags(for: NWPathMonitor().currentPath); fail(Int(kSCStatusOK))
     return true
 }
 

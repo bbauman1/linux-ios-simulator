@@ -133,10 +133,16 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
-  _view.simViewController = nil;
+  UIView *old = _view, *parent = v && v != old && ![v isDescendantOfView:old] && ![old isDescendantOfView:v] ? old.superview : nil;
+  old.simViewController = nil;
   _view = v;
   v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
   v.simViewController = self;
+  if (parent) {  // on screen already: the new one takes its place
+    v.frame = old.frame; v.autoresizingMask = old.autoresizingMask; v.simBarInsets = old.simBarInsets;
+    [parent insertSubview:v aboveSubview:old];
+    [old removeFromSuperview];
+  }
   if (_overrideUserInterfaceStyle || SIMAnyOverrides) [v simUpdateTraits];
 }
 - (UIView *)viewIfLoaded { return _view; }

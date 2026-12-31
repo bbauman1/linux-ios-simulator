@@ -32,6 +32,9 @@
 #ifndef __used
 #define __used __attribute__((__used__))
 #endif
+#if __clang_major__ < 19  // `@available(iOS 18, visionOS 2, *)` stops an older Clang, which knows this one
+#define visionOS driverkit
+#endif
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
@@ -160,7 +163,29 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #else
 #include <SimDarwin/Darwin.h>
 #endif
-// In a file with modules, glibc's macro of this name wins over the one that Foundation's AppleNames.h defines.
+// Apple's compiler knows __nonnull as an older spelling of _Nonnull. In glibc it is a macro with another meaning, so all of its headers that use it come first.
+#include <aio.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <ftw.h>
+#include <mqueue.h>
+#include <pwd.h>
+#include <semaphore.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/time.h>
+#include <time.h>
+#include <utime.h>
+#include <wchar.h>
 #undef __nonnull
 #define __nonnull _Nonnull
 #endif
@@ -171,4 +196,10 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #include <functional>
 #include <mutex>
 #include <string>
+#endif
+// C++ that also has versions for Linux, such as Firestore, looks here for Apple's system. After the headers above, which would
+// look for more of it. simbuild defines the same for the plain C++ files next to them.
+#if defined(SIM_APPLE_CXX) && !defined(__APPLE__)
+#define __APPLE__ 1
+#define __APPLE_CC__ 6000
 #endif

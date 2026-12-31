@@ -104,7 +104,8 @@ final class Browser: @unchecked Sendable {
         let end = buffer[from..<n].firstIndex(of: 0)
         message += buffer[from..<(end ?? n)]
         guard let end else { break }
-        handle(message); message.removeAll(keepingCapacity: true); from = end + 1
+        // This thread never ends, so nothing else would let go of a picture that UIKit unpacked here.
+        autoreleasepool { handle(message) }; message.removeAll(keepingCapacity: true); from = end + 1
       }
     }
     if Self.logs { Self.log("the browser stopped", []) }

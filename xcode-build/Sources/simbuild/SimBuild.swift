@@ -152,8 +152,12 @@ struct PlanningOptions: ParsableArguments {
             graph = try Workspace.load(project.path, options: options)
         }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
-        let plan: BuildPlan
-        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
+        var plan: BuildPlan
+        do {
+            let roots = try tests ? testTargets(graph) : roots(graph)
+            plan = try planner.plan(targets: roots)
+            if !tests, let app = roots.first { plan.launch = graph.launchSettings(scheme: scheme, target: app) }
+        } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -199,7 +203,7 @@ struct PlanningOptions: ParsableArguments {
             }
             return try (found.launchTarget.map { [$0] } ?? found.buildTargets).map { try graph.target(named: $0).id }
         }
-        let applications = graph.allTargets.filter { $0.kind == .application }
+        let applications = graph.startingApps
         if applications.count == 1 { return [applications[0].id] }
         if applications.isEmpty {
             // For a package, everything in it except its dependencies.
@@ -219,6 +223,8 @@ struct Plan: ParsableCommand {
     @OptionGroup var options: PlanningOptions
 
     func run() throws {
+        let lock = try FolderLock(options.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, _) = try options.makePlan()
         print("\(plan.tasks.count) steps written to \(folder)/plan.json and build.ninja")
         if plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
@@ -247,6 +253,9 @@ struct BuildingOptions: ParsableArguments {
 
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        // Two builds in one folder would replace each other's files.
+        let lock = try FolderLock(planning.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
@@ -292,7 +301,7 @@ struct Run: ParsableCommand {
 
     func run() throws {
         let (plan, folder, toolchain) = try options.build(quiet: true)
-        var apps = plan.products.filter { $0.kind == .application }
+        var apps = plan.startingApps
         // --target can name an app's widgets or share extension. They run with the app's home folder: its identifier is the first part of theirs.
         if apps.isEmpty {
             apps = plan.products.filter { $0.kind == .appExtension && $0.showsItself == true }.map {
@@ -310,7 +319,7 @@ struct Run: ParsableCommand {
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
-        try launcher.start(arguments: arguments)
+        try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
 
@@ -533,11 +542,12 @@ struct Tool: ParsableCommand {
         @Flag var hasDarwin = false
         @Flag var hasCamera = false
         @Flag var separateNetworking = false
+        @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }

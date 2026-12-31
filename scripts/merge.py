@@ -164,6 +164,31 @@ def build(entries):
     for entry in entries: (joined if join(entry) else clashing).append(entry)
     return base, joined, clashing
 
+def at_odds(a, b):
+    """Whether two commits conflict. Run in the test checkout, because git takes its rules for lists from there."""
+    return git("merge-tree", "--write-tree", "--name-only", a, b, cwd=TREE, check=False).returncode == 1
+
+def make_way(entries):
+    """Who of a train has to wait, because an earlier one in the line that isn't in the train conflicts with it.
+    Without this, one that touches much and takes long to check finds a new conflict with main each time."""
+    ours, result = {e["pr"] for e in entries}, []
+    waiting = read()[0]["waiting"]
+    last = max((n for n, e in enumerate(waiting) if e["pr"] in ours), default=0)
+    earlier = {}
+    for n, other in enumerate(waiting[:last]):
+        if other["pr"] in ours: continue
+        with contextlib.suppress(RuntimeError):
+            fetch(other["sha"])
+            # One that conflicts with main has to be changed first, so nobody waits for it.
+            if not at_odds("origin/main", other["sha"]): earlier[n] = other
+    place = {e["pr"]: n for n, e in enumerate(waiting)}
+    for entry in entries:
+        with contextlib.suppress(RuntimeError):
+            if earlier: fetch(entry["sha"])
+            before = next((o for n, o in earlier.items() if n < place.get(entry["pr"], 0) and at_odds(o["sha"], entry["sha"])), None)
+            if before: result.append([entry["pr"], entry["sha"], before["pr"], before["sha"]])
+    return result
+
 running = set()
 def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
@@ -229,7 +254,7 @@ def test_apps(changed_parts):
     slow = {"web", "video", "movies", "system-pages", "signin"}
     names = sorted(f.stem for f in (TREE / "uikit-bridge/Tests").glob("*.swift") if f.stem not in slow)
     sim = TREE / ".sim"
-    error = error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    error = error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui", "26-saving-swiftui", "26-saving-uikit")
     error = error or run("env", "RETRY=1", f"SWIFT_USR={sim}/swift/usr", f"GNUSTEP={sim}/gnustep", f"RENDERING={sim}/render", f"SYMBOLS={sim}/symbols",
                          "uikit-bridge/scripts/test.sh", ".sim/build/uikit", *names)
     if error or not changed_parts - {"viewer"}: return error
@@ -242,6 +267,7 @@ def test_apps(changed_parts):
 #   runs:    what is being tested: by, kind (check or train), prs, shas, since, beat
 #   failed:  trains that failed: prs, shas, onto (what the last one was merged into), error
 #   landed:  numbers of the last ones on main
+#   behind:  which let an earlier one go first, because they conflict: number, sha, and those of the earlier one
 #   clashed: branches that were refused for a conflict. They come back to the front
 #   pulls:   the pull requests that were opened for the queue's own numbers
 
@@ -263,6 +289,12 @@ def failures(queue):
     """The pull requests of which one is at fault, for each train that failed. The shortest first."""
     return sorted(filter(None, (still(queue, f) for f in queue.get("failed", []))), key=len)
 
+def held(queue):
+    """Those that let an earlier one land first, because the two are at odds: see make_way."""
+    order = {e["pr"]: (n, e["sha"]) for n, e in enumerate(queue["waiting"])}
+    return {pr for pr, sha, other, theirs in queue.get("behind", [])
+            if pr in order and other in order and order[pr][1] == sha and order[other][1] == theirs and order[other][0] < order[pr][0]}
+
 def pointless(queue, run):
     left = still(queue, run)
     if not left: return True
@@ -282,17 +314,27 @@ def choose(queue, own):
     if length: return "train", [waiting[pr] for pr in length]
     if unchecked: return "check", [waiting[unchecked[0]]]
 
+def hurry(queue, wanted):
+    """Moves a branch to the front. It doesn't wait for the trains that began before it, either."""
+    for entry in queue["waiting"]: entry["hurry"] = wanted in (entry["branch"], str(number(entry)))
+    queue["waiting"].sort(key=lambda e: not e["hurry"])
+
 def next_train(queue, waiting, runs, unchecked):
     trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
-    if len(trains) >= TRAINS: return None
     bad = failures(queue)
+    behind = held(queue)
+    clashing = {pr for run in runs for pr in run.get("clashing", [])} | behind
+    # The first in line may be at odds with a later one that is in the trains already. It gets its own, or it would lose every time.
+    # So does one that somebody moved to the front.
+    first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
+    if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
+    if len(trains) >= TRAINS: return None
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
         line, steps = bad[0], (2, 4, 4 / 3)
         sizes = [max(1, int(len(line) / step)) for step in steps]
     else:
         line = max(trains, key=len, default=[])
-        clashing = {pr for run in runs for pr in run.get("clashing", [])}
         ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing]
         # With few machines, checking all of them first would take longer than testing them together.
         unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1)
@@ -454,6 +496,23 @@ def do(kind, entries):
     started = time.time()
     try:
         prepare_tree()
+        fetch("main")
+        git("checkout", "-q", "-f", "--detach", "origin/main", cwd=TREE)
+        # While a fault is being searched, exactly the chosen ones are needed.
+        behind = make_way(entries) if kind == "train" and not failures(read()[0]) else []
+        if behind:
+            say(f"{names([e for e in entries if e['pr'] in {pr for pr, *_ in behind}])} can't join: earlier ones in line that conflict go first")
+            entries = [e for e in entries if e["pr"] not in {pr for pr, *_ in behind}]
+            def step_back(queue):
+                run = mine_in(queue)
+                if not run: raise Lost
+                there = {e["pr"] for e in queue["waiting"]}
+                queue["behind"] = [b for b in queue.get("behind", []) if b[0] in there and b[2] in there and b[0] not in {pr for pr, *_ in behind}] + behind
+                if entries: run.update(prs=[e["pr"] for e in entries], shas=[e["sha"] for e in entries])
+                else: queue["runs"].remove(run)
+                hold_older(queue)
+            change(step_back)
+            if not entries: return
         base, joined, clashing = build(entries)
         if kind == "check" and clashing:
             return end(lambda queue: refuse(queue, entries[0], conflict(entries[0])))
@@ -579,7 +638,7 @@ def main():
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
     if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
-        if sys.argv[1] == "--first": return change(lambda queue: queue["waiting"].sort(key=lambda e: sys.argv[2].lstrip("#") not in (e["branch"], str(number(e))))) and None
+        if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()

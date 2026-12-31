@@ -133,9 +133,6 @@ extension UIWindow.Level: @retroactive Comparable {
   public static func += (a: inout Self, b: CGFloat) { a = a + b }
   public static func -= (a: inout Self, b: CGFloat) { a = a - b }
 }
-extension UIFontDescriptor.FeatureKey {
-  public static let type = featureIdentifier, selector = typeIdentifier
-}
 extension NSValue {
   public func getValue(_ value: UnsafeMutableRawPointer, size: Int) { getValue(value) }
 }

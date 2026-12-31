@@ -7,7 +7,7 @@ mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
 one() { local t=$1; shift; { "$SWIFTC" "${F[@]}" -O "$@" "$t.swift" -o "$O/$t" > "$O/$t.log" 2>&1 && "$O/$t" > "$O/$t.out" 2>&1; } || echo "$t" >> "$O/failed"; }
-names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols)
+names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates)
 whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop)
 for t in "${names[@]}" "${whole[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do wait -n || true; done
@@ -38,6 +38,8 @@ quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE
   -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString "$S" '-DSWIFT_CLASS_NAMED(name)=' -Iheirs -I"$O" -I"$G/include" -c heirs/Kid.m -o "$O/Kid.o"
 quiet "$SWIFTC" "${F[@]}" -O -I "$O" -Xcc "$S" -Xcc '-DSWIFT_CLASS_NAMED(name)=' -import-objc-header heirs/Kid.h heirs/main.swift "$O/Kid.o" -L "$O" -lFamily -o "$O/heirs"
 LD_LIBRARY_PATH=$O:$LD_LIBRARY_PATH "$O/heirs"
+# A library that showed this name would take the place of another library's class.
+if nm -D "$O/libFamily.so" | grep -E "_OBJC_(REF_)?CLASS_Quiet"; then echo "FAIL a class without a name for Objective-C shows its short name"; exit 1; fi
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
   -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$ov/lib" -lswiftFoundation -L"$G/lib" -Wl,-rpath,"$ov/lib:$G/lib:$(dirname "$SWIFTC")/../usr/lib/swift/linux" -Wl,--allow-shlib-undefined -ldispatch -lgnustep-base -lobjc

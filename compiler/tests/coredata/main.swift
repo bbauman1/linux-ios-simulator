@@ -44,3 +44,12 @@ context.delete(new); try context.save()
 precondition(results.fetchedObjects?.count == 2)
 precondition(watcher.seen == ["3", "true [0, 2]", "2", "end true"], "\(watcher.seen)")
 print("ok Objective-C's stored classes in Swift")
+// An observer the way Objective-C adds it, which RxSwift uses too
+final class Seen: NSObject {
+  var titles: [String?] = []
+  override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) { titles.append(change?[.newKey] as? String) }
+}
+let seen = Seen(); last.addObserver(seen, forKeyPath: "title", options: .new, context: nil); last.title = "renamed"; last.extra = "x"
+last.removeObserver(seen, forKeyPath: "title"); last.title = "unseen"
+precondition(seen.titles == ["renamed"], "\(seen.titles)")
+print("ok observing a stored object")

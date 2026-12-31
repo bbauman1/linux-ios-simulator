@@ -95,6 +95,10 @@ extension UIInterfaceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
 }
+/// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
+public func _optional<T>(_ value: T) -> T? { value }
+public func _optional<T>(_ value: T?) -> T? { value }
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
 extension UIDeviceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
@@ -148,6 +152,14 @@ extension CIColor { public convenience init(color: UIColor) { self.init(cgColor:
 extension UIColor {
     public convenience init(ciColor: CIColor) { self.init(red: ciColor.red, green: ciColor.green, blue: ciColor.blue, alpha: ciColor.alpha) }
     public var ciColor: CIColor { CIColor(color: self) }
+}
+
+extension UIDocumentPickerViewController {
+    public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool = false) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
+}
+extension UIScene.ConnectionOptions {
+    /// Nothing hands work over here.
+    public var userActivities: Set<NSUserActivity> { [] }
 }
 
 extension Bundle {
@@ -221,5 +233,13 @@ extension NSObjectProtocol where Self: NSObject {
     public var accessibilityTraits: UIAccessibilityTraits {
         get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityTraits) }.value }; return _Descriptions.all.get(self, #function) as? UIAccessibilityTraits ?? .none }
         set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityTraits = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+}
+extension UIApplication {
+    @discardableResult public func open(_ url: URL, options: [OpenExternalURLOptionsKey: Any] = [:]) async -> Bool {
+        await withCheckedContinuation { c in open(url, options: options) { c.resume(returning: $0) } }
+    }
+    public func setAlternateIconName(_ name: String?) async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
     }
 }

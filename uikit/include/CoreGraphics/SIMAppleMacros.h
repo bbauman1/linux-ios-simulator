@@ -68,6 +68,10 @@
 #ifndef UIKIT_STATIC_INLINE
 #define UIKIT_STATIC_INLINE static inline
 #endif
+#ifndef CF_ASSUME_NONNULL_BEGIN
+#define CF_ASSUME_NONNULL_BEGIN _Pragma("clang assume_nonnull begin")
+#define CF_ASSUME_NONNULL_END _Pragma("clang assume_nonnull end")
+#endif
 #ifndef CF_BRIDGED_TYPE
 #define CF_BRIDGED_TYPE(t) __attribute__((objc_bridge(t)))
 #endif
@@ -79,4 +83,19 @@
 #endif
 #ifndef __used
 #define __used __attribute__((__used__))
+#endif
+#ifndef __deprecated
+#define __deprecated __attribute__((__deprecated__))
+#endif
+#ifndef __deprecated_msg
+#define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
+#ifndef __unavailable
+#define __unavailable __attribute__((__unavailable__))
+#endif
+#ifndef DEPRECATED_ATTRIBUTE
+#define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
+#endif
+#ifndef DEPRECATED_MSG_ATTRIBUTE
+#define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
 #endif

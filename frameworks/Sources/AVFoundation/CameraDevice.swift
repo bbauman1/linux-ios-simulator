@@ -455,9 +455,9 @@ public final class AVCaptureSlider: AVCaptureControl, @unchecked Sendable {
   private let range: ClosedRange<Float>
   public var value: Float { didSet { precondition(range.contains(value), "The value is outside of the slider's range") } }
   public var prominentValues: [Float] = [], localizedValueFormat: String?
-#if !SIM_OBJC_RUNTIME  // Otherwise every NSObject has it.
+  #if !SIM_OBJC_RUNTIME  // there every object has it
   public var accessibilityIdentifier: String?
-#endif
+  #endif
   public init(_ title: String, symbolName: String, in range: ClosedRange<Float>) { localizedTitle = title; self.symbolName = symbolName; self.range = range; value = range.lowerBound; super.init() }
   public convenience init(_ title: String, symbolName: String, in range: ClosedRange<Float>, step: Float) { self.init(title, symbolName: symbolName, in: range) }
   public convenience init(_ title: String, symbolName: String, values: [Float]) { self.init(title, symbolName: symbolName, in: (values.min() ?? 0)...(values.max() ?? 0)); if let v = values.first { value = v } }
@@ -466,9 +466,9 @@ public final class AVCaptureSlider: AVCaptureControl, @unchecked Sendable {
 public final class AVCaptureIndexPicker: AVCaptureControl, @unchecked Sendable {
   public let localizedTitle: String, symbolName: String, numberOfIndexes: Int, localizedIndexTitles: [String]
   public var selectedIndex = 0
-#if !SIM_OBJC_RUNTIME  // Otherwise every NSObject has it.
+  #if !SIM_OBJC_RUNTIME  // there every object has it
   public var accessibilityIdentifier: String?
-#endif
+  #endif
   private init(_ t: String, _ s: String, _ n: Int, _ all: [String]) { localizedTitle = t; symbolName = s; numberOfIndexes = n; localizedIndexTitles = all; super.init() }
   public convenience init(_ title: String, symbolName: String, numberOfIndexes n: Int) { self.init(title, symbolName, n, []) }
   public convenience init(_ title: String, symbolName: String, numberOfIndexes n: Int, localizedTitleTransform: @escaping (Int) -> String) { self.init(title, symbolName, n, (0..<n).map(localizedTitleTransform)) }

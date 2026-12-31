@@ -46,7 +46,7 @@ extension CGImage {
   /// The pixels in that form
   public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
 }
-extension CGColor { public var _simComponents: [Double] { (components ?? [0, 0, 0, 0]).map(Double.init) } }
+extension CGColor { public var _simComponents: [Double] { CGColorGetComponents(self).map { k in (0..<4).map { Double(k[$0]) } } ?? [0, 0, 0, 0] } }
 
 public typealias CGFontIndex = UInt16
 private struct TextState { var font: CGFont?, size: CGFloat = 0, spacing: CGFloat = 0 }

@@ -76,6 +76,9 @@ class Node {
 
     /// Reuses `node` if it already shows this type of view, otherwise replaces it.
     final func reconcile(_ node: Node?, _ view: any View, _ env: EnvironmentValues) -> Node {
+        // What one node finds out about its own views says nothing about those beside it.
+        let passes = (host.passesSameViews, host.passesNewAppViews)
+        defer { (host.passesSameViews, host.passesNewAppViews) = passes }
         if let node, let old = node.view, type(of: old) == type(of: view) {
             node.update(view, env)
             return node
@@ -122,11 +125,17 @@ class Node {
 
     /// The keys that this node or one below it sets, as bits.
     private var preferencesBelow: UInt64 = 0
+    /// While only one of a node's children counts, by the node. See `ShownScreens`.
+    static var onlyChild: [ObjectIdentifier: Node] = [:]
+    private func counts(_ child: Node, _ bit: UInt64) -> Bool {
+        guard child.preferencesBelow & bit != 0 else { return false }
+        return Node.onlyChild.isEmpty || Node.onlyChild[ObjectIdentifier(self)].map { $0 === child } ?? true
+    }
 
     func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
         var result: K.Value?
         let bit = preferenceBit(key)
-        for child in children where child.preferencesBelow & bit != 0 {
+        for child in children where counts(child, bit) {
             guard let next = child.preference(key) else { continue }
             if var value = result {
                 K.reduce(value: &value) { next }
@@ -141,7 +150,7 @@ class Node {
     func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
         let bit = preferenceBit(key)
         var result: [Int] = []
-        for child in children where child.preferencesBelow & bit != 0 { result += child.preferenceRevisions(key) }
+        for child in children where counts(child, bit) { result += child.preferenceRevisions(key) }
         return result
     }
     /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
@@ -176,6 +185,8 @@ func makeNode(for view: any View, _ context: NodeContext) -> Node {
 @MainActor
 class EvaluatingNode: Node {
     private(set) var needsEvaluation = true
+    /// Whether what it evaluates is the app's.
+    var runsAppCode: Bool { false }
     private var dependencies: [ObjectIdentifier: StateLocationBase] = [:]
 
     final func invalidate() {
@@ -187,6 +198,8 @@ class EvaluatingNode: Node {
     /// Runs `work`, recording the state and observable properties it reads.
     final func evaluate<T>(_ work: () -> T) -> T {
         needsEvaluation = false
+        host.passesSameViews = false
+        if runsAppCode { host.passesNewAppViews = true }
         for location in dependencies.values { location.removeDependent(self) }
         dependencies = [:]
         let previous = StateTracking.current
@@ -252,10 +265,15 @@ final class CompositeNode<V: View>: EvaluatingNode {
     private var content: (any View)?
     private var child: Node?
     private var animated: AnimatedValue?
+    private var evaluations = 0
+    override var runsAppCode: Bool { !host.isOurs(V.self) }
     override var children: [Node] { child.map { [$0] } ?? [] }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        if let content = apart({ take(view, env) }) { child = reconcile(child, content, env) }
+        let runs = needsEvaluation, count = evaluations
+        guard let content = apart({ take(view, env) }) else { return }
+        if !runs, count == evaluations { (host.passesSameViews, host.passesNewAppViews) = (true, false) }
+        child = reconcile(child, content, env)
     }
     /// The content if it, or what is around it, is new.
     private func take(_ view: any View, _ env: EnvironmentValues) -> (any View)? {
@@ -288,6 +306,7 @@ final class CompositeNode<V: View>: EvaluatingNode {
         }
         properties.install(into: &view, node: self, env: env)
         host.bodyCounts[ObjectIdentifier(V.self), default: 0] += 1
+        evaluations &+= 1
         let content = evaluate { view.body }
         self.content = content
         return content

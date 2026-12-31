@@ -109,7 +109,7 @@ final class FloatingItem: UnaryItem {
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let isMenu = anchor.style != .popover, isPreview = anchor.style == .preview
-        var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : 16, dy: 8)
+        var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : isPad && usesGlass ? 20 : 16, dy: 8)
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
@@ -229,7 +229,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
-        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && style == .popover && gap < 0 ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
+        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && style == .popover && gap < 0 && (isInList || !usesGlass) ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
         // A menu that shows the current choice keeps its order, and so does one among rows.
         let _ = anchor.isNearestFirst = style == .menu && (order == .priority || order == .automatic && !isInList && anchor.titleEnd == nil)
@@ -579,6 +579,29 @@ private final class MenuHighlightItem: UnaryItem {
         return [light] + super.render(in: rect, p, context)
     }
 }
+/// A row is one title, a smaller text below it and one icon, also when the button's label only lists them.
+private struct MenuRowLabel<Label: View>: View {
+    let label: Label
+    private static func isText(_ part: ChildView) -> Bool {
+        var item = part.item
+        while let next = (item as? UnaryItem)?.base { item = next }
+        return item is TextItem
+    }
+    var body: some View {
+        ChildrenReader(label) { parts in
+            let texts = parts.filter(Self.isText), icon = parts.first { !Self.isText($0) }
+            if parts.count < 2 || texts.isEmpty { ForEach(parts) { $0 } } else if let icon {
+                SwiftUI.Label { title(texts) } icon: { icon }
+            } else { title(texts) }
+        }
+    }
+    private func title(_ texts: [ChildView]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            texts[0]
+            if texts.count > 1 { texts[1].font(.footnote).foregroundStyle(Color.secondary) }
+        }
+    }
+}
 private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
@@ -586,7 +609,7 @@ private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isWideWindow) private var isWide
     @ViewBuilder func makeBody(configuration: Configuration) -> some View { if usesGlass { glass(configuration) } else { opaque(configuration) } }
     private func glass(_ configuration: Configuration) -> some View {
-        configuration.label.font(isWide ? .subheadline : .body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(isWide ? .subheadline : .body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red.steady : Color.primary.opacity(0.96))
             .glassBlend(isEnabled: isEnabled && configuration.role == .destructive)
             .padding(EdgeInsets(top: isWide ? 10 : 65 / 6, leading: 0, bottom: isWide ? 10 : 65 / 6, trailing: isWide ? 20 : 24))
@@ -595,7 +618,7 @@ private struct MenuRowStyle: ButtonStyle {
             .modifyItems { [isPressed = configuration.isPressed] in MenuHighlightItem($0, id: $1, env: $2, indent: isPressed ? indent : nil) }
     }
     private func opaque(_ configuration: Configuration) -> some View {
-        configuration.label.font(.body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(.body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padRow : FloatingMetrics.rowHeight, alignment: .leading)
@@ -639,6 +662,7 @@ extension Menu where Label == Text {
 }
 extension Menu where Label == SwiftUI.Label<Text, Image> {
     public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 private struct PreviewShapeKey: PreferenceKey {
     static var defaultValue: PreviewShape? { nil }

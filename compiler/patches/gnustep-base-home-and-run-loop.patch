@@ -5684,7 +5684,7 @@ index 7846133..726e7b8 100644
  }
  
 diff --git a/Source/NSString.m b/Source/NSString.m
-index 5d06cc0..43a4485 100644
+index 5d06cc0..14ac7bb 100644
 --- a/Source/NSString.m
 +++ b/Source/NSString.m
 @@ -545,6 +545,71 @@ static unsigned rootOf(NSString *s, unsigned l)
@@ -6070,7 +6070,7 @@ index 5d06cc0..43a4485 100644
        UErrorCode 	errorCode = U_ZERO_ERROR;
        const char	*locale;
        UBreakIterator	*breakIterator;
-@@ -6559,38 +6649,40 @@ static NSFileManager *fm = nil;
+@@ -6559,38 +6649,46 @@ static NSFileManager *fm = nil;
  	&errorCode);
        GS_U_HANDLE_ERROR(errorCode, @"opening ICU break iterator");
  
@@ -6133,17 +6133,23 @@ index 5d06cc0..43a4485 100644
 +	  }
 +	for (i = 0; NO == stop && i < count; i++)
 +	  {
-+	    NSRange	r = ranges[isReverse ? count - 1 - i : i];
++	    NSUInteger	n = isReverse ? count - 1 - i : i;
++	    NSRange	r = ranges[n];
++	    /* What follows a word belongs to it, and what comes before the
++	     * first word belongs to that. */
++	    NSUInteger	first = n == 0 ? range.location : r.location;
++	    NSUInteger	next = n + 1 < count
++	      ? ranges[n + 1].location : NSMaxRange(range);
 +
 +	    CALL_BLOCK(block,
 +	      substringNotRequired ? nil : [self substringWithRange: r],
-+	      r, r, &stop);
++	      r, NSMakeRange(first, next - first), &stop);
 +	  }
 +      }
        ubrk_close(breakIterator);
  #else
        NSWarnLog(@"NSStringEnumerationByWords and NSStringEnumerationBySentences"
-@@ -6720,7 +6812,7 @@ static NSFileManager *fm = nil;
+@@ -6720,7 +6818,7 @@ static NSFileManager *fm = nil;
   */
  - (id) initWithCapacity: (NSUInteger)capacity
  {
@@ -6152,7 +6158,7 @@ index 5d06cc0..43a4485 100644
    return self;
  }
  
-@@ -6905,3 +6997,12 @@ static NSFileManager *fm = nil;
+@@ -6905,3 +7003,12 @@ static NSFileManager *fm = nil;
  
  @end
  

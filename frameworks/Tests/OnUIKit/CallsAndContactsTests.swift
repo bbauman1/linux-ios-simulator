@@ -70,8 +70,8 @@ final class Box: @unchecked Sendable { var errors: [Int?] = [] }
     let siri = INUIAddVoiceShortcutViewController(shortcut: INShortcut(userActivity: activity)); siri.delegate = chooser; window.rootViewController = siri; window.layoutIfNeeded(); run()
     for button in all(UIButton.self, in: siri.view) where button.title(for: .normal) != "Delete Shortcut" { send(button, .touchUpInside) }
     same(chooser.log, ["cancelled", "Open mail"], "shortcut"); chooser.log = []
-    let add = INUIAddVoiceShortcutButton(style: .blackOutline), added = Presenter(); add.shortcut = INShortcut(userActivity: activity); add.delegate = added; send(add, .touchUpInside); run()
-    same(added.log, ["edit Open mail"], "the button knows it was added"); add.shortcut = INShortcut(userActivity: NSUserActivity(activityType: "b")); send(add, .touchUpInside); run(); same(added.log.last, "add", "a new one")
+    let add = INUIAddVoiceShortcutButton(style: .blackOutline), added = Presenter(); add.shortcut = INShortcut(userActivity: activity); add.delegate = added; run(); send(add, .touchUpInside); run()
+    same(added.log, ["edit Open mail"], "the button knows it was added"); add.shortcut = INShortcut(userActivity: NSUserActivity(activityType: "b")); run(); send(add, .touchUpInside); run(); same(added.log.last, "add", "a new one")
     check(!DataScannerViewController.isSupported && !VNDocumentCameraViewController.isSupported, "no camera"); let camera = VNDocumentCameraViewController(); camera.delegate = chooser; window.rootViewController = camera; run(); if chooser.log.isEmpty { camera.viewDidAppear(false) }
     same(chooser.log, ["no camera"], "says so")
     finish("Calls, contacts, shortcuts and scanners")
