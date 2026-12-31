@@ -77,7 +77,9 @@
    "sha": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
    "title": "SwiftUI cells as high as their text, casts between UIFont and CTFont with Objective-C, and Eureka's framework",
    "body": "- SwiftUI in table cells (`UIHostingConfiguration`) and in Auto Layout is as high as its text needs at the width that it gets. Text over two lines was cut off. The new test `uikit-bridge/Tests/hosted-cells.swift` fails without the change.\n- Apps built with the compiler that knows Objective-C can cast between `UIFont` and `CTFont`. The source rewriter has a mode for only those casts, `--only-casts`, and simbuild uses it for targets that name `CTFont`.\n- Swift that calls `mutableArrayValue(forKey:)` and its relatives, as Eureka does, also makes simbuild pick that compiler. With it a framework's generated header for its Swift classes goes into the framework's `Headers` folder, where its module map looks for it. Eureka's framework compiles unedited.\n- Traits that SwiftUI's environment no longer sets are taken off the UIKit views inside.\n- `#available` inside a text stays as it is, and without `SIM_IOS` version checks follow the version that UIKit chose for the device.\n- `.toolbar(.hidden, for: .tabBar)` and the like on a `Group` of tabs count.\n\nTested: all of the bridge's tests, the 464 tests of SwiftUI and the 109 of the build tool pass. UIKit, Core Data and SwiftUI compile with the compiler for Objective-C apps.\n\nNot tested: the other frameworks with that compiler, and Eureka's example app, which needs MapKit from it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798675338.185945
+   "since": 1798675338.185945,
+   "ok": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
+   "on": "458be701e6a7b438602634fef07402043ba3f435"
   },
   {
    "pr": 1000082,
@@ -185,23 +187,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677578.8082235,
-  "beat": 1798677578.8082235
+  "since": 1798677593.9527316,
+  "beat": 1798677593.9527316
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "478cfeb5",
-   "kind": "check",
-   "prs": [
-    1000081
-   ],
-   "shas": [
-    "0d603db85fc4d829e2bbef5ee7d448186a527a28"
-   ],
-   "since": 1798676785.560618,
-   "beat": 1798677561.1359227
-  },
   {
    "by": "eb472176",
    "kind": "train",
