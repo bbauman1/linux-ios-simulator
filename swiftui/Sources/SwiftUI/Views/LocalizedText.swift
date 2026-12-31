@@ -1,6 +1,8 @@
 import Foundation
 #if canImport(FoundationAdditions)
 import FoundationAdditions
+#else
+private func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] { Bundle.preferredLocalizations(from: available, forPreferences: wanted) }
 #endif
 
 /// Text to look up in the app's translations. `"\(count) posts"` has the key "%lld posts".
@@ -190,7 +192,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         guard locale.identifier != start else { return bundle }
         let key = bundle.bundlePath + "|" + locale.identifier
         if let known = bundles[key] { return known }
-        let name = Bundle.preferredLocalizations(from: bundle.localizations.filter { $0 != "Base" }, forPreferences: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
+        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
         var found = bundle
         if let name, name.prefix(2) == locale.identifier.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
         bundles[key] = found

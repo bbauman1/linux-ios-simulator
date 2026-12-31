@@ -107,12 +107,11 @@ public struct AccountBalance: @unchecked Sendable {
   init() {}
 }
 public struct AccountBalanceQuery: @unchecked Sendable {
-  public init(sortDescriptors: [SortDescriptor<AccountBalance>], predicate: Predicate<AccountBalance>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
-  init() {}
+  public init(sortDescriptors: [SortDescriptor<AccountBalance>] = [], predicate: Predicate<AccountBalance>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
   public static func predicate(availableSince: Date, until: Date? = nil) -> Predicate<AccountBalance> { _missing("predicate") }
   public static func predicate(bookedSince: Date, until: Date? = nil) -> Predicate<AccountBalance> { _missing("predicate") }
 }
-public struct Balance: @unchecked Sendable {
+public struct Balance: Hashable, @unchecked Sendable {
   private var _amount: CurrencyAmount?; public var amount: CurrencyAmount { get { _amount ?? CurrencyAmount() } set { _amount = newValue } }
   public var asOfDate: Date = Date(timeIntervalSince1970: 0)
   public var creditDebitIndicator: CreditDebitIndicator = .credit
@@ -134,8 +133,7 @@ public struct FullyQualifiedOrderIdentifier: @unchecked Sendable {
   init() {}
 }
 public struct AccountQuery: @unchecked Sendable {
-  public init(sortDescriptors: [SortDescriptor<Account>], predicate: Predicate<Account>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
-  init() {}
+  public init(sortDescriptors: [SortDescriptor<Account>] = [], predicate: Predicate<Account>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
 }
 public struct AccountCreditInformation: @unchecked Sendable {
   public var creditLimit: CurrencyAmount? = nil
@@ -144,7 +142,7 @@ public struct AccountCreditInformation: @unchecked Sendable {
   public var overduePaymentAmount: CurrencyAmount? = nil
   init() {}
 }
-public struct CurrencyAmount: @unchecked Sendable {
+public struct CurrencyAmount: Hashable, @unchecked Sendable {
   public var amount: Decimal = 0
   public var currencyCode: String = ""
   init() {}
@@ -167,8 +165,7 @@ public struct Transaction: @unchecked Sendable {
   init() {}
 }
 public struct TransactionQuery: @unchecked Sendable {
-  public init(sortDescriptors: [SortDescriptor<Transaction>], predicate: Predicate<Transaction>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
-  init() {}
+  public init(sortDescriptors: [SortDescriptor<Transaction>] = [], predicate: Predicate<Transaction>? = nil, limit: Int? = nil, offset: Int? = nil) {  }
   public static func predicate(forMerchantCategoryCodes: [MerchantCategoryCode]) -> Predicate<Transaction> { _missing("predicate") }
   public static func predicate(forStatuses: [TransactionStatus]) -> Predicate<Transaction> { _missing("predicate") }
   public static func predicate(forTransactionTypes: [TransactionType]) -> Predicate<Transaction> { _missing("predicate") }
