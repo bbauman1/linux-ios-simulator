@@ -160,7 +160,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   private func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () throws -> Void) {
     database.queue.async { do { try body(); completion(true, nil) } catch { completion(false, error) } }
   }
-  open func requestAuthorization(toShare share: Set<HKSampleType>?, read: Set<HKObjectType>?, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func requestAuthorization(toShare share: Set<HKSampleType>?, read: Set<HKObjectType>?, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     database.ask(share: share ?? [], read: read ?? []) { completion($0 == nil, $0) }
   }
   open func requestAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
@@ -173,12 +173,12 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func statusForAuthorizationRequest(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws -> HKAuthorizationRequestStatus {
     try await withCheckedThrowingContinuation { done in getRequestStatusForAuthorization(toShare: share, read: read) { status, error in if let error { done.resume(throwing: error) } else { done.resume(returning: status) } } }
   }
-  open func save(_ object: HKObject, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { save([object], withCompletion: completion) }
-  open func save(_ objects: [HKObject], withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try Database.shared.save(objects.compactMap { $0 as? HKSample }) } }
+  @preconcurrency open func save(_ object: HKObject, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { save([object], withCompletion: completion) }
+  @preconcurrency open func save(_ objects: [HKObject], withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try Database.shared.save(objects.compactMap { $0 as? HKSample }) } }
   open func save(_ object: HKObject) async throws { try database.save([object].compactMap { $0 as? HKSample }) }
   open func save(_ objects: [HKObject]) async throws { try database.save(objects.compactMap { $0 as? HKSample }) }
-  open func delete(_ object: HKObject, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { delete([object], withCompletion: completion) }
-  open func delete(_ objects: [HKObject], withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try Database.shared.delete(objects.compactMap { $0 as? HKSample }) } }
+  @preconcurrency open func delete(_ object: HKObject, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { delete([object], withCompletion: completion) }
+  @preconcurrency open func delete(_ objects: [HKObject], withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try Database.shared.delete(objects.compactMap { $0 as? HKSample }) } }
   open func delete(_ object: HKObject) async throws { try database.delete([object].compactMap { $0 as? HKSample }) }
   open func delete(_ objects: [HKObject]) async throws { try database.delete(objects.compactMap { $0 as? HKSample }) }
   private func matching(_ type: HKObjectType, _ predicate: NSPredicate) throws -> [HKSample] { guard let type = type as? HKSampleType else { throw HKError(.errorInvalidArgument) }; return try database.find(type, predicate) }
@@ -190,10 +190,10 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func execute(_ query: HKQuery) { query.start() }
   open func stop(_ query: HKQuery) { database.lock.withLock { _ = database.watchers.removeValue(forKey: ObjectIdentifier(query)) } }
   /// Nothing wakes an app in the background.
-  open func enableBackgroundDelivery(for type: HKObjectType, frequency: HKUpdateFrequency, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
+  @preconcurrency open func enableBackgroundDelivery(for type: HKObjectType, frequency: HKUpdateFrequency, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   open func enableBackgroundDelivery(for type: HKObjectType, frequency: HKUpdateFrequency) async throws {}
-  open func disableBackgroundDelivery(for type: HKObjectType, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
-  open func disableAllBackgroundDelivery(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
+  @preconcurrency open func disableBackgroundDelivery(for type: HKObjectType, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
+  @preconcurrency open func disableAllBackgroundDelivery(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   /// The unit that people in the device's region use.
   open func preferredUnits(for types: Set<HKQuantityType>, completion: @escaping @Sendable ([HKQuantityType: HKUnit], (any Error)?) -> Void) { let units = Self.units(types); database.queue.async { completion(units, nil) } }
   open func preferredUnits(for types: Set<HKQuantityType>) async throws -> [HKQuantityType: HKUnit] { Self.units(types) }

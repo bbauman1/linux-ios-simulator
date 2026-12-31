@@ -4818,6 +4818,40 @@ static void DragRow(CGPoint a, CGPoint b) {
   for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10)); SIMHostAdvance(1 / 60.0); }
   SIMHostAdvance(0.4);
 }
+// Contents that change by themselves, as an IOSurface does
+@interface LivePicture : NSObject { @public uint64_t _changes; NSMutableArray *_asked; } @end
+@implementation LivePicture
+- (instancetype)init { if ((self = [super init])) _asked = [NSMutableArray new]; return self; }
+- (uint64_t)simChanges { return _changes; }
+- (CGImageRef)simCopyImageIn:(CGRect)unit { [_asked addObject:NSStringFromCGRect(unit)]; return NULL; }
+@end
+static void TestLiveContents(NSString *root) {
+  UIView *r = FreshRoot();
+  LivePicture *p = [LivePicture new];
+  CALayer *l = [CALayer layer];
+  l.frame = CGRectMake(0, 0, 50, 50);
+  l.contentsRect = CGRectMake(0, 0, 0.5, 1);
+  l.contents = (id)p;
+  [r.layer addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([p->_asked isEqual:@[ @"{{0, 0}, {0.5, 1}}" ]] && l.contents == (id)p, "%@", p->_asked);  // once, as nothing changed
+  p->_changes++; SIMHostAdvance(0.1);
+  l.contentsRect = CGRectMake(0.5, 0, 0.5, 1); SIMHostAdvance(0.1);
+  CHECK(p->_asked.count == 3 && [p->_asked[2] isEqual:@"{{0.5, 0}, {0.5, 1}}"], "%@", p->_asked);
+  l.contents = nil; p->_changes++; SIMHostAdvance(0.1);
+  CHECK(p->_asked.count == 3 && CGRectEqualToRect(l.contentsRect, CGRectMake(0.5, 0, 0.5, 1)));
+  [l removeFromSuperlayer];
+  // Glass that goes away while a finger is on it
+  @autoreleasepool {
+    UIGlassEffect *e = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]; e.interactive = YES;
+    UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:e];
+    v.frame = CGRectMake(100, 300, 60, 60);
+    [r addSubview:v]; SIMHostAdvance(0.1);
+    SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(130, 330)); SIMHostAdvance(0.1);
+    [v removeFromSuperview]; v = nil; SIMHostAdvance(0.5);
+  }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(130, 330)); SIMHostAdvance(0.5);
+}
 static void TestTableEditing(NSString *root) {
   UIView *r = FreshRoot();
   EditRows *v = [[EditRows alloc] initWithStyle:UITableViewStylePlain];
@@ -5372,6 +5406,45 @@ static NSUInteger CountKind(NSArray<UIView *> *views, NSString *kind) {
   NSUInteger n = 0;
   for (UIView *v in views) n += [NSStringFromClass([v class]) isEqualToString:kind] + CountKind(v.subviews, kind);
   return n;
+}
+// The keyboard belongs to the key window. It leaves when another window becomes key, and comes back with the old one.
+static void TestKeyboardOfKeyWindow(void) {
+  SIMHostSetHardwareKeyboard(NO);
+  __block BOOL shown = NO;
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillShowNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = YES; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillHideNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = NO; }];
+  UIView *root = FreshRoot();
+  UITextField *under = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)], *over = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
+  over.accessibilityIdentifier = @"over";
+  [root addSubview:under]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(shown);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:gWindow.bounds];
+  w.rootViewController = [UIViewController new];
+  [w.rootViewController.view addSubview:over];
+  [w makeKeyAndVisible]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(under.isFirstResponder);
+  // Focus that code gives to a field below doesn't bring it back, a finger on a field in front does.
+  [under resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(w.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(over.isFirstResponder);
+  [over resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  w.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  CHECK(shown);
+  [under resignFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  // A field in a window that isn't key takes the keyboard when it is tapped.
+  UIWindow *part = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, gWindow.bounds.size.width, 300)];
+  part.rootViewController = [UIViewController new];
+  [part.rootViewController.view addSubview:over];
+  part.hidden = NO; SIMHostAdvance(0.1);
+  CHECK(!part.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(part.isKeyWindow);
+  [over resignFirstResponder]; part.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
+  SIMHostSetHardwareKeyboard(YES);
 }
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
@@ -9814,6 +9887,7 @@ static void TestPadWindows(void) {
   CHECK(s.collapsed && s.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && s.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular);
   CHECK([list.navigationController.viewControllers isEqual:(@[ list, detail, more ])]);
   Window(700);  // wide enough for columns
+  if (SIMSystemVersion() >= 26) CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);  // but the list waits for its button
   CHECK(!s.collapsed && detail.navigationController == own && [own.viewControllers isEqual:(@[ detail, more ])] && [list.navigationController.viewControllers isEqual:@[ list ]]);
   Window(834);
   CHECK(w.bounds.size.width == 834 && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
@@ -9873,7 +9947,27 @@ static void TestPadWindows(void) {
     [store popViewControllerAnimated:NO];
     SIMHostAdvance(0.1);
     CHECK(store.navigationBar.bounds.size.height == 64);
+  } else {
+    // iOS 27.2 keeps a large title.
+    CHECK(store.navigationBar.bounds.size.height == 106);
+    [store pushViewController:mug animated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 108);
+    mug.title = @"Shop";
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 54);
+    [store popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
   }
+  // The search tab is last at the bottom too, wherever the app has it. A page's margins are a wide window's.
+  UISearchTab *look = [[UISearchTab alloc] initWithViewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITab *first = [[UITab alloc] initWithTitle:@"First" image:nil identifier:@"first" viewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITabBarController *found = [UITabBarController new];
+  found.tabs = @[ look, first ];
+  w.rootViewController = found;
+  Window(504);
+  CHECK(found.viewControllers.count == 2 && found.viewControllers.lastObject == look.viewController && found.selectedViewController.view.layoutMargins.left == 20);
+  Window(834);
 
   // Grids are laid out again for the new width.
   NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
@@ -10204,7 +10298,8 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestKeyboardOfKeyWindow();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);

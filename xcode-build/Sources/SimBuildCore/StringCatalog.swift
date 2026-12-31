@@ -22,7 +22,8 @@ enum StringCatalog {
                     plural[language, default: [:]][key] = dictionary
                     if !plurals { plain[language, default: [:]][key] = otherForm(dictionary) }
                 }
-                else if let text = text(entry) { plain[language, default: [:]][key] = text }
+                // Left empty, the source language's text is the key too.
+                else if let text = text(entry) { plain[language, default: [:]][key] = text.isEmpty && language == source ? key : text }
             }
         }
         var result: [String: Data] = [:]

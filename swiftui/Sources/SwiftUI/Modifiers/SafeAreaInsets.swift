@@ -72,6 +72,58 @@ final class SafeAreaInsetItem: UnaryItem {
     }
 }
 
+/// A bar at a side. The content keeps clear of it, while backgrounds and what scrolls reach under it.
+struct SideInsetView<Content: View, Bar: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, bar: Bar, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
+    func makeNode(_ context: NodeContext) -> Node { SideInsetNode<Content, Bar>(context) }
+}
+final class SideInsetNode<Content: View, Bar: View>: Node {
+    private var content: Node?, bar: Node?
+    override var children: [Node] { [content, bar].compactMap { $0 } }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let views: (any View, any View) = apart { let view = view as! SideInsetView<Content, Bar>; return (view.content, view.bar) }
+        content = reconcile(content, views.0, env)
+        bar = reconcile(bar, views.1, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] {
+        guard let content = content?.singleItem() else { return [] }
+        let view = view as! SideInsetView<Content, Bar>
+        return [SideInsetItem(content, id: host.itemID(id, 0), env: env, bar: bar?.singleItem(alignment: Alignment(horizontal: .center, vertical: view.alignment)), edge: view.edge, alignment: view.alignment, spacing: view.spacing)]
+    }
+}
+final class SideInsetItem: UnaryItem {
+    let bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat) {
+        (self.bar, self.edge, self.alignment, self.spacing) = (bar, edge, alignment, spacing)
+        super.init(base, id: id, env: env)
+    }
+    /// Without a bar there is no gap either.
+    private func room(_ height: CGFloat?) -> CGFloat { bar.map { $0.size(ProposedViewSize(width: nil, height: height)).width + spacing } ?? 0 }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width.map { max(0, $0 - room(p.height)) }, height: p.height) }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint {
+        let height = bar?.size(ProposedViewSize(width: nil, height: p.height)).height ?? 0
+        return CGPoint(x: edge == .leading ? room(p.height) : 0, y: max(0, height - base.size(childProposal(p)).height) / 2)
+    }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let size = base.size(childProposal(p)), height = bar?.size(ProposedViewSize(width: nil, height: p.height)).height ?? 0
+        return CGSize(width: size.width + room(p.height), height: max(size.height, height))
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard let bar else { return super.render(in: rect, p, context) }
+        let offer = ProposedViewSize(width: nil, height: rect.height), size = bar.size(offer), room = size.width + spacing, safe = context.safeArea
+        let isLeft = (edge == .leading) != isRightToLeft
+        let y = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
+        let barNodes = bar.render(in: CGRect(x: isLeft ? rect.minX : rect.maxX - size.width, y: rect.minY + y, width: size.width, height: size.height), offer, context)
+        var inner = context
+        let left = isLeft ? max(safe.minX, context.origin.x + rect.minX + room) : safe.minX, right = isLeft ? safe.maxX : min(safe.maxX, context.origin.x + rect.maxX - room)
+        inner.safeArea = CGRect(x: left, y: safe.minY, width: max(0, right - left), height: safe.height)
+        return super.render(in: rect, p, inner) + barNodes
+    }
+}
+
 private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 private struct SoftEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 extension EnvironmentValues { var softEdgeEffects: Edge.Set { get { self[SoftEdgeEffectKey.self] } set { self[SoftEdgeEffectKey.self] = newValue } } }
@@ -135,8 +187,11 @@ enum EdgeFade {
     static let strengths = (top: start + [0.17, 0.14, 0.1, 0.07, 0.05], bottom: start + [0.17, 0.15, 0.13, 0.12, 0.12])
     static let glows = (top: startGlows + [0.365, 0.365, 0.385, 0.41, 0.43], bottom: startGlows + [0.36, 0.36, 0.345, 0.34, 0.34])
     private static let start = [1, 0.95, 0.81, 0.64, 0.47, 0.305, 0.205], startGlows = [0, 0.035, 0.12, 0.2, 0.265, 0.34, 0.38]
+    /// Behind the status bar of an iPad with tabs at the top the content doesn't fade. It is a little blurred, and mixed with a very wide
+    /// blur of itself. How much of that, evenly spaced from the end of the status bar to the edge of the screen, measured on iOS 27.2.
+    static let mix = [0, 0.03, 0.135, 0.29, 0.48, 0.6, 0.63, 0.63, 0.63]
     /// How far a fade reaches from the end of the scroll view, and how much it is compressed.
-    struct Reach { var length: CGFloat, scale: CGFloat = 1 }
+    struct Reach { var length: CGFloat, scale: CGFloat = 1, isMix = false }
     /// The fade keeps its place at the edge of the screen under bars of any height. Only low bars compress it, and what is in a
     /// bar pushes it further in.
     static func reach(under bar: CGFloat, safeArea: CGFloat, push: CGFloat) -> Reach? {
@@ -185,7 +240,9 @@ enum EdgeFade {
             }
             strip.clip = Path(CGRect(x: 0, y: from, width: area.width, height: to - from))
             var faded = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame)
-            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(towardsEnd ? strengths.bottom : strengths.top), glows: values(towardsEnd ? glows.bottom : glows.top), glowRadius: glowRadius)
+            if !towardsEnd, top?.isMix == true {
+                faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: false, fade: to - from, blurs: mix.map { min($0 * 9, 2.5) }, strengths: mix.map { 1 - $0 }, glows: mix, glowRadius: glowRadius)
+            } else { faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(towardsEnd ? strengths.bottom : strengths.top), glows: values(towardsEnd ? glows.bottom : glows.top), glowRadius: glowRadius) }
             faded.children = children.compactMap { $0.echo(step + 1, from: towardsEnd ? from - 2 * glowRadius : from, to: towardsEnd ? to : to + 2 * glowRadius) }
             strip.children = [faded]
             return strip

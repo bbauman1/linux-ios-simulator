@@ -867,6 +867,8 @@ void SIMUpdateKeyboard(void) {
   static BOOL typedInBar;
   if (!r && typedInBar && gBarOwner.canBecomeFirstResponder) { [gBarOwner becomeFirstResponder]; r = UIApplication.sharedApplication.simFirstResponder; }
   typedInBar = r && gHost && InBar(r);
+  UIWindow *aside = UIApplication.sharedApplication.simSetAside;
+  if (aside && [r isKindOfClass:[UIView class]] && ((UIView *)r).window == aside) r = nil;
   if (!r && !gHeight) return;
   static UIInputViewController *shown;
   UIInputViewController *keysOwner = r.inputView ? nil : r.inputViewController;

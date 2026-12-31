@@ -227,6 +227,59 @@ index 081feab..cbc67e3 100644
 +}
 +
  #endif //__OBJC_CLASS_H_INCLUDED
+diff --git a/class_table.c b/class_table.c
+index 3b3d871..8fe6269 100644
+--- a/class_table.c
++++ b/class_table.c
+@@ -42,8 +42,48 @@ PRIVATE void objc_init_load_messages_table(void)
+ 	loadSel = sel_registerName("load");
+ }
+ 
++/*
++ * Swift registers its own classes after the Objective-C classes of the same
++ * image, and a +load method may use them. So these messages wait here.
++ */
++static struct objc_init *waiting_image;
++static Class *waiting;
++static size_t waiting_count, waiting_space;
++
++PRIVATE void objc_hold_load_messages(struct objc_init *image)
++{
++	waiting_image = image;
++}
++
++PRIVATE void objc_send_load_message(Class class);
++
++PRIVATE void objc_send_held_load_messages(struct objc_init *image)
++{
++	if (waiting_image != image) { return; }
++	Class *classes = waiting;
++	size_t count = waiting_count;
++	waiting_image = NULL;
++	waiting = NULL;
++	waiting_count = waiting_space = 0;
++	for (size_t i=0 ; i<count ; i++)
++	{
++		objc_send_load_message(classes[i]);
++	}
++	free(classes);
++}
++
+ PRIVATE void objc_send_load_message(Class class)
+ {
++	if (waiting_image != NULL)
++	{
++		if (waiting_count == waiting_space)
++		{
++			waiting_space = waiting_space * 2 + 64;
++			waiting = realloc(waiting, waiting_space * sizeof(Class));
++		}
++		waiting[waiting_count++] = class;
++		return;
++	}
+ 	Class meta = class->isa;
+ 	for (struct objc_method_list *l=meta->methods ; NULL!=l ; l=l->next)
+ 	{
 diff --git a/dtable.c b/dtable.c
 index a6f1641..8a3f57a 100644
 --- a/dtable.c
@@ -318,6 +371,70 @@ index f263f37..1433b22 100644
  #endif
  }
  
+diff --git a/loader.c b/loader.c
+index 449d7a7..cfd90b5 100644
+--- a/loader.c
++++ b/loader.c
+@@ -1,3 +1,7 @@
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE // dladdr
++#endif
++#include <dlfcn.h>
+ #include <stdlib.h>
+ #include <assert.h>
+ #include "objc/runtime.h"
+@@ -133,6 +137,10 @@ struct nsstr
+ };
+ 
+ // begin: objc_init
++struct objc_init;
++void objc_hold_load_messages(struct objc_init *image);
++void objc_send_held_load_messages(struct objc_init *image);
++
+ struct objc_init
+ {
+ 	uint64_t version;
+@@ -167,6 +175,15 @@ static enum {
+ 
+ void registerProtocol(Protocol *proto);
+ 
++/**
++ * Swift registers its own classes with a record on the stack, which isn't loaded a second time.
++ */
++static BOOL isTemporary(struct objc_init *init, void *runtime)
++{
++	Dl_info image;
++	return !dladdr(init, &image) || (image.dli_fbase == runtime);
++}
++
+ OBJC_PUBLIC void __objc_load(struct objc_init *init)
+ {
+ 	init_runtime();
+@@ -199,9 +216,24 @@ OBJC_PUBLIC void __objc_load(struct objc_init *init)
+ 	// If we've already loaded this module, don't load it again.
+ 	if (init->version == ULONG_MAX)
+ 	{
++		objc_send_held_load_messages(init);
+ 		return;
+ 	}
+ 
++	// Swift's runtime loads the image's classes before the image does it itself.
++	// The second call comes when Swift's classes are there too.
++	static void *swift;
++	Dl_info caller, runtime;
++	if (swift == NULL)
++	{
++		swift = dlsym(RTLD_DEFAULT, "swift_gnustep_registerImage");
++	}
++	if ((swift != NULL) && dladdr(swift, &runtime) && dladdr(__builtin_return_address(0), &caller) &&
++	    (caller.dli_fbase == runtime.dli_fbase) && !isTemporary(init, runtime.dli_fbase))
++	{
++		objc_hold_load_messages(init);
++	}
++
+ 	assert(init->version == 0);
+ 	assert((((uintptr_t)init->sel_end-(uintptr_t)init->sel_begin) % sizeof(*init->sel_begin)) == 0);
+ 	assert((((uintptr_t)init->cls_end-(uintptr_t)init->cls_begin) % sizeof(*init->cls_begin)) == 0);
 diff --git a/runtime.c b/runtime.c
 index be03c3f..dff5ea1 100644
 --- a/runtime.c
