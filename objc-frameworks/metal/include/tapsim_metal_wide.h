@@ -498,6 +498,42 @@ template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) sta
   const uint8_t *base = t->bytes[level];
   const size_t stride = t->stride[level];
   const i8 count = {0, 1, 2, 3, 4, 5, 6, 7};
+#ifdef __AVX2__
+  if constexpr (Smooth && (Format == 70 || Format == 80)) {
+    if (!any_of((i8)(x[1] != x[0] + 1)) && any_of((i8)(x[0] != x[0][0] + count) | (i8)(y[0] != y[0][0]))) {
+      // Two neighbors at once for each pixel, mixed in steps of a 64th of a color's level: about half the work
+      typedef short S16 __attribute__((ext_vector_type(16)));
+      typedef long L4 __attribute__((ext_vector_type(4)));
+      typedef long L2 __attribute__((ext_vector_type(2)));
+      typedef char C16 __attribute__((ext_vector_type(16)));
+      typedef unsigned char B16 __attribute__((ext_vector_type(16)));
+      const L4 ax = __builtin_convertvector(x[0].lo, L4) * Bytes, bx = __builtin_convertvector(x[0].hi, L4) * Bytes;
+      const auto part = [&](const L4 &left, int4 up, int4 down, float4 fx, float4 fy, int first) {
+        const L4 from = left + __builtin_convertvector(up, L4) * (long)stride, to = left + __builtin_convertvector(down, L4) * (long)stride;
+        const auto two = [&](long i, long j) {
+          L2 v;
+          __builtin_memcpy(&v, base + i, 8), __builtin_memcpy((char *)&v + 8, base + j, 8);
+          return (S16)(__builtin_convertvector((B16)v, S16) << 6);
+        };
+        const auto weights = [](float a, float b) {
+          const short p = (short)(a * 32767.f + 0.5f), q = (short)(b * 32767.f + 0.5f);
+          return S16{p, p, p, p, p, p, p, p, q, q, q, q, q, q, q, q};
+        };
+        const auto mix = [](S16 a, S16 b, S16 f) { typedef short G __attribute__((vector_size(32))); return a + (S16)__builtin_ia32_pmulhrsw256((G)(b - a), (G)f); };
+        const S16 v = mix(two(from[0], from[1]), two(to[0], to[1]), weights(fy[0], fy[1])), w = mix(two(from[2], from[3]), two(to[2], to[3]), weights(fy[2], fy[3]));
+        const L4 l = __builtin_shufflevector((L4)v, (L4)w, 0, 2, 4, 6), r = __builtin_shufflevector((L4)v, (L4)w, 1, 3, 5, 7);
+        const short a = (short)(fx[0] * 32767.f + 0.5f), b = (short)(fx[1] * 32767.f + 0.5f), c = (short)(fx[2] * 32767.f + 0.5f), d = (short)(fx[3] * 32767.f + 0.5f);
+        return mix((S16)l, (S16)r, S16{a, a, a, a, b, b, b, b, c, c, c, c, d, d, d, d});
+      };
+      const S16 lo = part(ax, y[0].lo, y[1].lo, f[0].lo, f[1].lo, 0), hi = part(bx, y[0].hi, y[1].hi, f[0].hi, f[1].hi, 4);
+#define TM_PLANE(k) (__builtin_convertvector(__builtin_shufflevector(lo, hi, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28), f8) * (1 / (64 * 255.f)))
+      constexpr int red = Format == 80 ? 2 : 0;
+      out->v[0] = TM_PLANE(red), out->v[1] = TM_PLANE(1), out->v[2] = TM_PLANE(2 - red), out->v[3] = TM_PLANE(3);
+#undef TM_PLANE
+      return;
+    }
+  }
+#endif
   auto row = [&](int a, int b) {
     if (!any_of((i8)(x[a] != x[a][0] + count) | (i8)(y[b] != y[b][0]))) {  // side by side, as they mostly are
       const uint8_t *p = base + (size_t)y[b][0] * stride + (size_t)x[a][0] * Bytes;

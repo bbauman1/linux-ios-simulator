@@ -77,6 +77,27 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
     return over;
 }
 
+// Turns places in a picture, x and y of every four floats, into its colors there, mixed from the four pixels around. `red` is the byte
+// that red is in. Leaves the pixels on the picture's edge, and tells where the first of them is: goes on from there next time.
+typedef float Four __attribute__((ext_vector_type(4)));
+SR_CLONES int moved(float *__restrict at, int from, int n, const uint8_t *picture, size_t stride, int w, int h, float scale, float left, float top, int red) {
+    typedef uint8_t Bytes4 __attribute__((ext_vector_type(4)));
+    for (int i = from; i < n; i++) {
+        float *c = at + i * 4;
+        const float x = c[0] * scale + left - .5f, y = c[1] * scale + top - .5f;
+        if (!(x >= 0 && y >= 0 && x < (float)(w - 1) && y < (float)(h - 1))) return i;
+        const int ix = (int)x, iy = (int)y;
+        const float fx = x - (float)ix, fy = y - (float)iy;
+        const uint8_t *p = picture + (size_t)iy * stride + (size_t)ix * 4;
+        const auto color = [](const uint8_t *q) { Bytes4 b; __builtin_memcpy(&b, q, 4); return __builtin_convertvector(b, Four); };
+        const Four a = color(p), b = color(p + stride), up = a + (color(p + 4) - a) * fx, low = b + (color(p + stride + 4) - b) * fx;
+        Four v = (up + (low - up) * fy) * (1 / 255.f);
+        if (red) v = v.zyxw;
+        __builtin_memcpy(c, &v, 16);
+    }
+    return n;
+}
+
 // Whether numbers some rows apart go on in a nearly straight line, so that the rows between are known to a fraction of a level.
 SR_CLONES bool in_line(const float *__restrict a, const float *__restrict b, const float *__restrict c, int n) {
     int off = 0;
@@ -264,7 +285,9 @@ private:
                 }
                 f->effect(&s, result);
                 if (f->moves) {
-                    for (int x = 0; x < w; x++) {
+                    const bool plain = layer.levels && layer.format != 115;
+                    const auto fast = [&](int x) { return plain ? moved(result, x, w, layer.bytes[0], layer.stride[0], in.width(), in.height(), scale, s.layerX, s.layerY, layer.format == 80 ? 2 : 0) : x; };
+                    for (int x = fast(0); x < w; x = fast(x + 1)) {
                         const float px = result[x * 4] * scale + s.layerX - .5f, py = result[x * 4 + 1] * scale + s.layerY - .5f;
                         float c[4][4] = {}, fx = 0, fy = 0;
                         if (std::fabs(px) < 1e6f && std::fabs(py) < 1e6f) {
