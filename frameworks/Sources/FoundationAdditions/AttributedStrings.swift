@@ -27,6 +27,9 @@ private func container(_ attributes: [NSAttributedString.Key: Any]) -> Attribute
   return result
 }
 extension NSAttributedString {
+  /// `NSAttributedString()` and `NSMutableAttributedString()`, which Linux doesn't have. An extension can't add an initializer that NSObject has,
+  /// but one that needs no argument is called in the same way.
+  public convenience init(_ nothing: Void = ()) { self.init(string: "") }
   public convenience init(_ text: AttributedString) {
     let all = NSMutableAttributedString(string: "")
     for run in text.runs { all.append(NSAttributedString(string: String(text[run.range].characters), attributes: objcAttributes(run.attributes))) }
