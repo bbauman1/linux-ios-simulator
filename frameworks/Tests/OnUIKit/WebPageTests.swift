@@ -62,6 +62,27 @@ import _WebKit_SwiftUI
       try await wait("safe area \(top)") { try await view.evaluateJavaScript("document.getElementById('a').offsetHeight") as? Int == top }
       view.removeFromSuperview()
     }
+    // What is in a page has names and places in the accessibility tree. It is looked up when the tree is read.
+    let named = ahead[0]
+    page0.view.addSubview(named); screen.layoutIfNeeded()
+    named.loadHTMLString("""
+      <meta name=viewport content='width=device-width'><body style='margin:0'><h1>Plans</h1><a href='#x'>Terms</a> <button id=go disabled>Start <b>now</b></button>
+      <input type=checkbox checked aria-label=Yearly><input placeholder=Mail><div style='cursor:pointer;height:50px'><p>Weekly</p></div><p style='display:none'>Gone</p>
+      """, baseURL: nil)
+    func parts(_ view: UIView) -> [UIView] { view.accessibilityLabel != nil && view.isAccessibilityElement ? [view] : view.subviews.flatMap(parts) }
+    func read() -> [String] {
+      NotificationCenter.default.post(name: Notification.Name("SIMWillReadAccessibilityTree"), object: nil)
+      return parts(named).map { "\(($0 as? any _SIMAccessibilityRole)?._role ?? "") \($0.accessibilityLabel ?? "")\($0.accessibilityValue.map { "=" + $0 } ?? "")\($0.accessibilityTraits.contains(.notEnabled) ? " off" : "")" }
+    }
+    let wanted = ["heading Plans", "link Terms", "button Start now off", "switch Yearly=1", "textField Mail=Mail", "button Weekly"]
+    try await wait("names") { !named.isLoading && read() == wanted }
+    same(read(), wanted, "elements")
+    same(parts(named).first { $0.accessibilityIdentifier == "go" }?.accessibilityLabel, "Start now", "identifier")
+    same(parts(named).last?.bounds.height, 50, "place")
+    // A page that shows an alert or is busy doesn't hold the app up for long.
+    named.evaluateJavaScript("setTimeout(() => { const end = Date.now() + 1500; while (Date.now() < end); }, 0)", completionHandler: nil)
+    try await Task.sleep(for: .milliseconds(300))
+    let start = Date(); _ = read(); check(Date().timeIntervalSince(start) < 1, "a busy page")
     finish("WebPageTests")
   }
 }
