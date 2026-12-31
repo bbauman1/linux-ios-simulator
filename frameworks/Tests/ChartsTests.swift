@@ -66,8 +66,10 @@ private struct Sliding: View {
       return found
     }
     let space = Chart3D(0..<5, id: \.self) { PointMark(x: .value("Wide", $0), y: .value("High", $0 * 10), z: .value("Deep", $0 * 100)) }
-    func has(_ pose: Chart3DPose) -> [Bool] { let text = names(space.chart3DPose(pose)).joined(separator: " "); return ["Wide", "High", "Deep"].map(text.contains) }
+    func has(_ pose: Chart3DPose) -> [Bool] { let text = names(space.chart3DPose(pose)).joined(separator: " "); return ["X", "Y", "Z"].map(text.contains) }
     same(has(.default), [true, true, true], "three axes"); same(has(.front), [true, true, false], "no depth from the front"); same(has(.top), [true, false, true], "no height from above")
+    same(names(space.chartXAxisLabel("Wide").chart3DPose(.front)).joined(separator: " ").contains("Wide"), true, "a name of one's own")
+    same([Chart3DPose.default, .left, .top].map { [$0.azimuth.degrees.rounded(), $0.inclination.degrees.rounded()] }, [[-30, 15], [90, 0], [0, 90]], "the angles of iOS 27.2")
 
     func pixel(_ data: Data, _ x: Int, _ y: Int) -> [UInt8] { Array(data[(y * 8 + x) * 4..<(y * 8 + x) * 4 + 4]) }
     func triangle(_ depth: Float, _ color: SIMD4<Float>) -> [Raster3D.Vertex] { [(0, 0), (32, 0), (0, 32)].map { .init(x: $0.0, y: $0.1, depth: depth, color: color) } }
