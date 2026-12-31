@@ -25,7 +25,9 @@
    "title": "Clear help, a version command, and the app folder anywhere",
    "body": "Three agents that built apps with tapsim tripped over the same things. Now:\n\n- `tapsim run --help`, `build --help` and `test --help` print the help. They started a build.\n- `tapsim --version` and `tapsim version` say which version it is.\n- The app folder can stand anywhere before `--`. `tapsim run --background myapp` ignored the folder and built the current one.\n- `tapsim help <something unknown>` says so, an unknown command mentions that the installed version may be older than the README, and the help names `tapsim` everywhere, not `simview`.\n- `tapsim help settings` lists the settings for camera, photos, location, permissions and more, such as `SIM_CAMERA=allow`. They were only in the frameworks' README.\n\nTried with stand-in build tools: each kind of command line gets its folder, options and app arguments to the right place.",
    "since": 1798678744.5305488,
-   "hurry": false
+   "hurry": false,
+   "ok": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
+   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
    "pr": 1000098,
@@ -167,8 +169,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679435.6385558,
-  "beat": 1798679435.6385558
+  "since": 1798679438.1569011,
+  "beat": 1798679438.1569011
  },
  "limit": 8,
  "runs": [
@@ -183,18 +185,6 @@
    ],
    "since": 1798678658.0647337,
    "beat": 1798679331.604209
-  },
-  {
-   "by": "70d48da8",
-   "kind": "check",
-   "prs": [
-    1000101
-   ],
-   "shas": [
-    "0069126b8ca1ee8378aea5b0491a3421c006ee38"
-   ],
-   "since": 1798678760.317612,
-   "beat": 1798679422.0650532
   },
   {
    "by": "fd4b30a1",
