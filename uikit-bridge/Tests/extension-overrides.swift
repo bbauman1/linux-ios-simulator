@@ -59,6 +59,7 @@ extension Split {
         precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
         precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
         precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
+        precondition(Driver().debugDescription == "driver" && (Driver() as NSObject).debugDescription == "driver")
         print("extension-overrides: all passed")
     }
 }

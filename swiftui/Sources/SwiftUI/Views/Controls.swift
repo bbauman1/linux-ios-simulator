@@ -745,13 +745,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         if let value = child.traits.tag?.base as? SelectionValue { selection = value }
     }
     public var body: some View {
-        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
     fileprivate var options: some View {
         let selection = selection
-        return ChildrenReader(content) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -771,7 +771,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
-                HStack(spacing: 1) {
+                SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
@@ -853,4 +853,18 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
 extension Picker where Label == Text {
     public init(_ title: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+}
+/// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
+struct SegmentRow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
+        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + max(count - 1, 0)
+        return CGSize(width: proposal.width ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - count + 1) / count, 0)
+        for (i, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + 1), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+        }
+    }
 }

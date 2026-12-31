@@ -23,9 +23,9 @@ import Glibc
 @_disfavoredOverload public func OSAtomicCompareAndSwap64(_ old: Int64, _ new: Int64, _ value: UnsafeMutablePointer<Int64>!) -> Bool { sim_swap64(old, new, value) }
 @_disfavoredOverload public func OSAtomicCompareAndSwap64Barrier(_ old: Int64, _ new: Int64, _ value: UnsafeMutablePointer<Int64>!) -> Bool { sim_swap64(old, new, value) }
 
-/// The one in libDarwin.so, which is next to this library.
+/// The one in libDarwin.so, which is next to this library. On the compiler for Objective-C it has another name.
 private typealias Sysctl = @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?, UnsafeMutablePointer<Int>?, UnsafeMutableRawPointer?, Int) -> Int32
-private let darwinSysctl: Sysctl? = dlopen("libDarwin.so", RTLD_NOW).flatMap { dlsym($0, "sysctlbyname") }.map { unsafeBitCast($0, to: Sysctl.self) }
+private let darwinSysctl: Sysctl? = (dlopen("libDarwin.so", RTLD_NOW) ?? dlopen("libswiftSimDarwin.so", RTLD_NOW)).flatMap { dlsym($0, "sysctlbyname") }.map { unsafeBitCast($0, to: Sysctl.self) }
 @_disfavoredOverload
 public func sysctlbyname(_ name: UnsafePointer<CChar>!, _ old: UnsafeMutableRawPointer!, _ oldLength: UnsafeMutablePointer<Int>!, _ new: UnsafeMutableRawPointer!, _ newLength: Int) -> Int32 {
   guard let darwinSysctl else { errno = ENOENT; return -1 }

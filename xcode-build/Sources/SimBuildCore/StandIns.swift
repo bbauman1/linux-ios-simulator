@@ -251,7 +251,7 @@ enum SwiftInterface {
 
     struct Kind {
         var name: String, keyword: String, parents: [String], rawEnum = false, stored: [(name: String, type: String, isConstant: Bool)] = [], hasInit = false, hasPlainInit = false
-        var firstCase: String?, hasPayload = false, comparesItself = false, takesRawValue = false
+        var firstCase: String?, inits: [Node] = [], hasPayload = false, comparesItself = false, takesRawValue = false
     }
     struct Writer {
         let module: String, hasHeaders: Bool, superclasses: [String: String]
@@ -282,7 +282,7 @@ enum SwiftInterface {
                         let halves = SwiftInterface.pieces(child.rest, at: ":")
                         if halves.count > 1 { kind.stored.append((halves[0], halves[1], child.keyword == "let")) }
                     case "init":
-                        kind.hasInit = true
+                        kind.hasInit = true; kind.inits.append(child)
                         if child.rest == "()" { kind.hasPlainInit = true }
                         if child.rest.hasPrefix("(rawValue: ") { kind.takesRawValue = true }
                     case "case":
@@ -335,6 +335,20 @@ enum SwiftInterface {
             return value(type) ?? "_standIn(\"\(name)\")"
         }
 
+        /// An object of one of the library's own types, from an initializer whose arguments can all be empty
+        private func made(_ type: String, for user: Node) -> String? {
+            guard let kind = kinds[own(type)], ["class", "struct"].contains(kind.keyword) else { return nil }
+            func isOnMain(_ node: Node) -> Bool { (node.attributes + [node.line]).contains { $0.contains("MainActor") } }
+            for node in kind.inits where !node.hasBlock && !node.rest.hasPrefix("?") && !node.rest.hasPrefix("!") && (!isOnMain(node) || isOnMain(user)) {
+                let s = Signature(node.rest)
+                if s.fails || node.rest.contains(" async") || initializer(node, kind, "").contains("_standIn(") { continue }
+                let needed = s.parameters.filter { SwiftInterface.pieces($0.type, at: "=").count == 1 }, values = needed.map { value($0.type) }
+                if values.contains(where: { $0 == nil }) { continue }
+                return type + "(" + zip(needed, values).map { ($0.names[0] == "_" ? "" : $0.names[0] + ": ") + $1! }.joined(separator: ", ") + ")"
+            }
+            return nil
+        }
+
         mutating func write(_ nodes: [Node], in kind: Kind?, path: String, indent: String, isProtocol: Bool = false) {
             for node in nodes { write(node, in: kind, path: path, indent: indent, isProtocol: isProtocol) }
         }
@@ -373,6 +387,8 @@ enum SwiftInterface {
                     let isClass = kind.map { $0.keyword == "class" || $0.keyword == "actor" } ?? false
                     put(node.line + (isClass ? " { \(both[0]) === \(both[1]) }" : " { Swift.String(reflecting: \(both[0])) == Swift.String(reflecting: \(both[1])) }"))
                 } else if name == "hash", kind?.comparesItself == true { return }
+                else if !s.fails, !node.modifiers.contains("static"), !node.modifiers.contains("class"), !path.isEmpty, own(s.result) == path { put(node.line + " { self }") }
+                else if !s.fails, value(s.result) == nil, let new = made(s.result, for: node) { put(node.line + " { \(new) }") }
                 else { put(node.line + " { \(body(s.result, fails: s.fails, label(name))) }") }
             case "init":
                 if isProtocol { put(node.line); return }

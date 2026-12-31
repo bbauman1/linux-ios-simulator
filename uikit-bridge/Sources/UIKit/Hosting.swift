@@ -52,8 +52,8 @@ public protocol _SIMTypedText: UIView {
     add("keyboardType") { o, _ in wanted(o)?.type.rawValue ?? 0 }
     add("returnKeyType") { o, _ in wanted(o)?.returnKey.rawValue ?? 0 }
     add("autocapitalizationType") { o, _ in wanted(o)?.capitalization.rawValue ?? UITextAutocapitalizationType.sentences.rawValue }
-    add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
     add("keyboardAppearance") { o, _ in (wanted(o)?.isDark == true ? UIKeyboardAppearance.dark : .default).rawValue }
+    add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
     let wants: @convention(c) (_P, _P) -> UInt8 = { o, _ in (_live(o) as? any _SIMTypedText).map { v in MainActor.assumeIsolated { v._wantsKeyboard } } == false ? 0 : 1 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("simWantsKeyboard"), unsafeBitCast(wants, to: _P.self), "C@:", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }

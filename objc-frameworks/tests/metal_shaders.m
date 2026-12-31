@@ -239,7 +239,9 @@ struct Scene { float2 size; int count; Light lights[4]; float weights[3]; };\n\
 kernel void lit(device float4 *o [[buffer(0)]], constant Scene &s [[buffer(1)]], constant Scene *all [[buffer(2)]], uint i [[thread_position_in_grid]]) {\n\
   float sum = i; for (int l = 0; l < s.count; l++) sum += s.lights[l].color.y * s.lights[l].at.x * s.weights[l % 3];\n\
   Light mine = s.lights[i % 4];\n\
-  o[i] = float4(sum, mine.color.z, all[i / 4 % 2].lights[(i + 1) % 4].at.y, (dark ? 1 : 0) + (both ? 2 : 0) + (odd ? 4 : 0)); }\n";
+  o[i] = float4(sum, mine.color.z, all[i / 4 % 2].lights[(i + 1) % 4].at.y, (dark ? 1 : 0) + (both ? 2 : 0) + (odd ? 4 : 0)); }\n\
+kernel void slide(device float *o [[buffer(0)]], device const float *heights [[buffer(1)]], device const int *next [[buffer(2)]], uint i [[thread_position_in_grid]]) {\n\
+  float here = heights[i], change = 0; for (uint n = 0; n < 3; n++) { float d = heights[next[i * 3 + n]] - here; if (abs(d) > 2) { change += d; } } o[i] = here + change + heights[next[i]]; }\n";
 
 int main(void) {
   @autoreleasepool {
@@ -818,6 +820,25 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       }
       CHECK(wrong == 0);
     }
+    // An index that is read from another buffer: a[b[i]] ends in two brackets
+    float heights[32];
+    int next[96];
+    for (int i = 0; i < 32; i++) heights[i] = i * 7 % 13;
+    for (int i = 0; i < 96; i++) next[i] = i * 11 % 32;
+    id<MTLBuffer> out = [device newBufferWithLength:4 * 32 options:0];
+    id<MTLCommandBuffer> b = [queue commandBuffer];
+    id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+    [e setComputePipelineState:[device newComputePipelineStateWithFunction:[lights newFunctionWithName:@"slide"] error:NULL]];
+    [e setBuffer:out offset:0 atIndex:0]; [e setBytes:heights length:sizeof heights atIndex:1]; [e setBytes:next length:sizeof next atIndex:2];
+    [e dispatchThreads:MTLSizeMake(32, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+    [e endEncoding]; [b commit]; [b waitUntilCompleted];
+    int wrong = 0;
+    for (int i = 0; i < 32; i++) {
+      float change = 0;
+      for (int n = 0; n < 3; n++) { const float d = heights[next[i * 3 + n]] - heights[i]; if (fabsf(d) > 2) change += d; }
+      wrong += ((const float *)out.contents)[i] != heights[i] + change + heights[next[i]];
+    }
+    CHECK(wrong == 0);
   }
   @autoreleasepool {
     // Function constants, tables, layers and a depth picture with a stencil: eight pixels at once and one by one draw the same.

@@ -89,6 +89,15 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("notifications are listed, delivered early and opened", async () => {
+  assert.equal(await go("notifications"), 'Waiting:\n  tea  "Tea" "Tea is ready"  at 2030-01-01T09:00:00Z, repeats\nNone is in the list of those shown');
+  await assert.rejects(go("notifications", { deliver: "nope" }), /No waiting notification has the identifier nope\nWaiting:\n {2}tea/);
+  await assert.rejects(go("notifications", { button: "Stop" }), /need open/);
+  assert.match(await go("notifications", { deliver: "tea" }), /notification "Tea is ready"/);
+  assert.match(await go("notifications"), /^No notification waits\nShown:\n {2}tea .*actions: Stop$/);
+  await go("wait_for", { identifier: "push-banner", gone: true });
+});
+
 test("shortcuts are listed and run", async () => {
   assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
   assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
