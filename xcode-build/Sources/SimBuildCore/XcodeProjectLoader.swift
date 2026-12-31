@@ -470,7 +470,8 @@ final class XcodeProjectLoader {
             if !isMember && listed.isEmpty { continue }
             guard let root = file.path(of: groupID) else { continue }
             guard Files.isDirectory(root) else {
-                graph.diagnostics.warn("folder is missing: \(root)", path: file.path)
+                // Git keeps no empty folders, so a test target without tests has none.
+                if !target.kind.isTest { graph.diagnostics.warn("folder is missing: \(root)", path: file.path) }
                 continue
             }
             let folders = Set(group.strings("explicitFolders"))

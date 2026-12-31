@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -270,6 +271,16 @@ static clip *open_clip(const char *location, double from, double rate, int again
     return c;
 }
 
+int simsound_memory_file(const void *bytes, size_t count) {
+    int file = memfd_create("sound", MFD_CLOEXEC);
+    for (size_t at = 0; file >= 0 && at < count;) {
+        ssize_t n = write(file, (const char *)bytes + at, count - at);
+        if (n > 0) at += (size_t)n;
+        else if (n == 0 || errno != EINTR) { close(file); file = -1; }
+    }
+    return file;
+}
+
 // ---- Players ----
 
 /// Whether the clip has, or will soon have, this second. Then `place` is where.
@@ -418,7 +429,7 @@ void simsound_player_play(simsound_player *p, double seconds, double rate, int l
     pthread_mutex_unlock(&lock);
     if (!start) return;
     const char *slash = strrchr(p->location, '/');
-    simsound_note(slash ? slash + 1 : p->location);
+    simsound_note(!strncmp(p->location, "/proc/", 6) ? "sound without a name" : slash ? slash + 1 : p->location);
     // Two threads that start one player at once would be the app's mistake.
     simsound_voice *voice = simsound_voice_start(render, p);
     pthread_mutex_lock(&lock);
