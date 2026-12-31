@@ -145,7 +145,9 @@
    "sha": "7a24167aeb58647b79ace2af227aeda7d48a880d",
    "title": "Objective-C compiler: what Wikipedia needs, and Core Data observers after a rollback",
    "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
-   "since": 1798676661.8783226
+   "since": 1798676661.8783226,
+   "ok": "7a24167aeb58647b79ace2af227aeda7d48a880d",
+   "on": "458be701e6a7b438602634fef07402043ba3f435"
   },
   {
    "pr": 1000092,
@@ -175,23 +177,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677393.2753272,
-  "beat": 1798677393.2753272
+  "since": 1798677418.8580067,
+  "beat": 1798677418.8580067
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "118963b6",
-   "kind": "check",
-   "prs": [
-    1000091
-   ],
-   "shas": [
-    "7a24167aeb58647b79ace2af227aeda7d48a880d"
-   ],
-   "since": 1798676669.268717,
-   "beat": 1798677322.8209603
-  },
   {
    "by": "478cfeb5",
    "kind": "check",
