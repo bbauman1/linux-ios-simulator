@@ -30,18 +30,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000144,
-   "branch": "uikit/core",
-   "sha": "90068c38bb52f963316d0659363e5ddbe224b788",
-   "title": "One look from Info.plist, traits of window scenes, and what a chat app and libraries were missing in UIKit",
-   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\nFinds of a chat app that was built with the released tapsim:\n\n- A title view that only its constraints or its content give a size shows, and grows with its text.\n- Tabs can be tapped right after going back, while the tab bar slides in. The keyboard leaves together with the page, and takes no touches on its way out.\n- Menus show small and medium elements beside each other, and palettes. `UIButton(type: .close)` is the round gray button of 30 points.\n- Swipe actions show in list cells with a background configuration. A separator inset on one side only no longer hides the line.\n- Swift: `UICalendarView.fontDesign`, `setVisibleDateComponents(_:animated:)` under its right name, `UITextDirection.layout(_:)` and `.storage(_:)`.\n- What an app sets for `isAccessibilityElement` counts in every class, and a row that is one element has no parts in the tree. Date wheels give their words as `valueText`.\n- A long press or double tap between two words selects a word.\n- Constraints that don't fit are named once each, together with the ones they conflict with.\n- Links whose host is followed by `?` or `#` at once, as in `trip://paris?day=2`, open. A relative link no longer takes over the query of its base.\n- The key `shake` shakes the phone: `motionBegan` and `motionEnded` reach the first responder, or the key window.\n- Focus methods of table and collection view delegates, and the macros of Apple's headers about async and direct methods, which IGListKit uses.\n- `test-apps/27-parts-uikit` holds what still has to be measured on Apple's simulator.\n\nTested with all Objective-C tests of `uikit/`, the Swift tests of `uikit-bridge/`, and both Swift compilers.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798684787.052054,
-   "hurry": false,
-   "ok": "90068c38bb52f963316d0659363e5ddbe224b788",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "pull": 612
-  },
-  {
    "pr": 1000138,
    "branch": "viewer/notifications",
    "sha": "837f6c458a5bea0db09d3beabd7be74607ad4bc8",
@@ -84,18 +72,6 @@
    "hurry": false,
    "ok": "629135fa3fc15f23dcb7d95fdfe3b789200ebd5c",
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
-  },
-  {
-   "pr": 1000145,
-   "branch": "scenekit/tiny-planet",
-   "sha": "d8576b0aa987bbab2cbe25e2aad4500f23abe63b",
-   "title": "SceneKit draws with Metal: shader modifiers, camera effects, Apple's light, and several times the speed",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nSceneKit draws with tapsim's own Metal now, so 3D apps get much closer to iOS, and run several times as fast.\n\n- Shader modifiers work, at all four entry points, with arguments, pictures and `scn_frame`/`scn_node`. One with a mistake draws magenta and logs the compiler's message.\n- Cameras draw bloom, exposure and its adaptation, vignetting, saturation, contrast, color tables, color fringes and depth of field.\n- Physically based materials, all light types, shadows, reflections, cube maps and panoramas follow numbers measured on Apple's iOS 18.0 and 27.2 simulators.\n- Speed, iPhone 17 at 1179 x 2556 pixels with four cores: a full-screen ball at 60 frames a second in all cases of the report, which had 31, and 15 with a cube map; the planet of a real 3D game draws in 17 to 25 ms, from about 110. While something moves, a view that needs more than 25 ms uses coarser pixels.\n- Metal itself: depth tests with several samples, triangle edges and sRGB rows are worked out eight pixels at a time.\n- Views that give their layer its picture with `display(_:)` are asked again after `setNeedsDisplay`.\n\nNot exact: the light on metals where a scene has nothing around it, and depth of field on very large pictures. In a scene with automatic shadow projection Apple's simulator sometimes shows no shadow at all; tapsim shows it.\n\nChecked with 50 new checks against Apple's numbers, and SceneKit's, Collada's and Metal's own.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798684799.8681002,
-   "hurry": false,
-   "ok": "d8576b0aa987bbab2cbe25e2aad4500f23abe63b",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "pull": 613
   },
   {
    "pr": 1000146,
@@ -341,10 +317,6 @@
  ],
  "failed": [],
  "landed": [
-  499,
-  460,
-  503,
-  503,
   500,
   503,
   500,
@@ -540,7 +512,11 @@
   1000136,
   1000136,
   1000130,
-  1000141
+  1000141,
+  1000130,
+  1000141,
+  1000144,
+  1000145
  ],
  "last": 1000155,
  "pulls": {
