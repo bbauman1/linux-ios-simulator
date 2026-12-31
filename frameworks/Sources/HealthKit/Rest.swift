@@ -95,30 +95,6 @@ public struct HKDocumentTypeIdentifier: RawRepresentable, Hashable, @unchecked S
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let CDA = HKDocumentTypeIdentifier(rawValue: "HKDocumentTypeIdentifierCDA")
 }
-open class HKAttachment: NSObject, @unchecked Sendable {
-  open var name: String = ""
-  open var identifier: UUID = UUID()
-  open var size: Int = 0
-  open var creationDate: Date = Date(timeIntervalSince1970: 0)
-  open var metadata: [String : Any]? = nil
-}
-extension HKAttachment { public struct AsyncBytes: @unchecked Sendable {
-  init() {}
-} }
-open class HKAttachmentStore: NSObject, @unchecked Sendable {
-  public convenience init(healthStore: HKHealthStore) { self.init() }
-  open func getAttachments(for a: HKObject, completion: @escaping ([HKAttachment]?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func dataReader(for a: HKAttachment) -> HKAttachmentDataReader { _idle(); return HKAttachmentDataReader() }
-  open func removeAttachment(_ a: HKAttachment, from: HKObject, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  open func getAttachments(for a: HKObject) async throws -> [HKAttachment] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[HKAttachment], any Error>) in getAttachments(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  @discardableResult open func removeAttachment(_ a: HKAttachment, from: HKObject) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in removeAttachment(a, from: from, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-}
-open class HKAttachmentDataReader: NSObject, @unchecked Sendable {
-  open var data: Data = Data()
-  private var _bytes: HKAttachment.AsyncBytes?; open var bytes: HKAttachment.AsyncBytes { get { if let it = _bytes { return it }; let it: HKAttachment.AsyncBytes = HKAttachment.AsyncBytes(); _bytes = it; return it } set { _bytes = newValue } }
-  private var _progress: Progress?; open var progress: Progress { get { if let it = _progress { return it }; let it: Progress = Progress(totalUnitCount: 0); _progress = it; return it } set { _progress = newValue } }
-  private var _attachment: HKAttachment?; open var attachment: HKAttachment { get { if let it = _attachment { return it }; let it: HKAttachment = HKAttachment(); _attachment = it; return it } set { _attachment = newValue } }
-}
 public enum HKCategoryValueVaginalBleeding: Int, Sendable {
   case unspecified = 1
   case light = 2
@@ -488,9 +464,6 @@ open class HKClinicalCoding: NSObject, @unchecked Sendable {
   open var system: String = ""
   open var version: String? = nil
   public convenience init(system: String, version: String? = nil, code: String) { self.init(); self.system = system; self.version = version; self.code = code }
-}
-open class HKHealthConceptIdentifier: NSObject, @unchecked Sendable {
-  private var _domain: HKHealthConceptDomain?; open var domain: HKHealthConceptDomain { get { _domain ?? _missing() } set { _domain = newValue } }
 }
 open class HKMedicationConcept: NSObject, @unchecked Sendable {
   open var displayText: String = ""

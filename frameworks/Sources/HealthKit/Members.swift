@@ -74,12 +74,6 @@ extension HKSampleType {
   public var maximumAllowedDuration: TimeInterval { get { _simKept(self, "maximumAllowedDuration") ?? 0 } set { _simKeep(self, "maximumAllowedDuration", newValue) } }
   public var allowsRecalibrationForEstimates: Bool { get { _simKept(self, "allowsRecalibrationForEstimates") ?? false } set { _simKeep(self, "allowsRecalibrationForEstimates", newValue) } }
 }
-extension HKAttachment {
-}
-extension HKAttachmentStore {
-  @discardableResult public func getData(for a: HKAttachment, completion: @escaping (Data?, (any Error)?) -> Void) -> Progress { completion(nil, _unavailable()); return Progress(totalUnitCount: 0) }
-  @discardableResult public func streamData(for a: HKAttachment, dataHandler: @escaping (Data?, (any Error)?, Bool) -> Void) -> Progress { dataHandler(nil, _unavailable(), false); return Progress(totalUnitCount: 0) }
-}
 extension HKStatisticsOptions {
   public static let discreteMostRecent = HKStatisticsOptions(rawValue: 1 << 7)
 }

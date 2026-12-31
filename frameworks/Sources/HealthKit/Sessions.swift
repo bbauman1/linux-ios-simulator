@@ -47,8 +47,8 @@ extension HKWorkout {
     return [one]
   }
   private func sum(_ id: HKQuantityTypeIdentifier) -> HKQuantity? { allStatistics[HKQuantityType(id)]?.sumQuantity() }
-  public var totalFlightsClimbed: HKQuantity? { sum(.flightsClimbed) }
-  public var totalSwimmingStrokeCount: HKQuantity? { sum(.swimmingStrokeCount) }
+  public var totalFlightsClimbed: HKQuantity? { flights ?? sum(.flightsClimbed) }
+  public var totalSwimmingStrokeCount: HKQuantity? { strokes ?? sum(.swimmingStrokeCount) }
   public var zoneGroupsByType: [HKQuantityType: HKWorkoutZoneGroup]? { nil }
 }
 extension HKWorkoutBuilder {

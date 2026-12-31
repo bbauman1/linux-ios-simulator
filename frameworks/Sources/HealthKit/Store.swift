@@ -35,7 +35,7 @@ final class Database: @unchecked Sendable {
     struct Event: Codable { var type: Int, start: Date, end: Date }
     struct Sample: Codable {
       var number: Int, id: UUID, type: String, start: Date, end: Date, metadata: Data?, source: [String]; var amount: Amount?, value: Int?
-      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?, rows: [[Double]]?, kept: Data?, sections: [Section]?
+      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, flights: Amount?, strokes: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?, rows: [[Double]]?, kept: Data?, sections: [Section]?
     }
     struct Section: Codable { var id: UUID, activity: UInt, place: Int, start: Date, end: Date? }
     struct Gone: Codable { var number: Int, type: String, id: UUID }
@@ -57,7 +57,7 @@ final class Database: @unchecked Sendable {
     out.amount = amount((sample as? HKQuantitySample)?.quantity); out.value = (sample as? HKCategorySample)?.value
     out.device = sample.device.map { [$0.name, $0.manufacturer, $0.model, $0.hardwareVersion, $0.firmwareVersion, $0.softwareVersion, $0.localIdentifier, $0.udiDeviceIdentifier] }
     if let workout = sample as? HKWorkout {
-      out.activity = workout.workoutActivityType.rawValue; out.duration = workout.duration; out.energy = amount(workout.totalEnergyBurned); out.distance = amount(workout.totalDistance)
+      out.activity = workout.workoutActivityType.rawValue; out.duration = workout.duration; out.energy = amount(workout.totalEnergyBurned); out.distance = amount(workout.totalDistance); out.flights = amount(workout.flights); out.strokes = amount(workout.strokes)
       out.events = workout.workoutEvents?.map { .init(type: $0.type.rawValue, start: $0.dateInterval.start, end: $0.dateInterval.end) }
     }
     out.parts = (sample as? HKCorrelation)?.objects.map { saved(0, $0) }
@@ -77,7 +77,7 @@ final class Database: @unchecked Sendable {
     switch type {
     case let type as HKQuantityType: result = HKQuantitySample(type: type, quantity: quantity(s.amount)!, start: s.start, end: s.end, device: device, metadata: metadata)
     case let type as HKCategoryType: result = HKCategorySample(type: type, value: s.value ?? 0, start: s.start, end: s.end, device: device, metadata: metadata)
-    case let type as HKCorrelationType: result = HKCorrelation(type: type, start: s.start, end: s.end, objects: Set((s.parts ?? []).compactMap(sample)), metadata: metadata)
+    case let type as HKCorrelationType: result = HKCorrelation(type: type, start: s.start, end: s.end, objects: Set((s.parts ?? []).compactMap(sample)), device: device, metadata: metadata)
     case let type as HKSeriesType:
       result = type == .workoutRoute() ? HKWorkoutRoute(type, s.start, s.end, s.rows ?? [], device, metadata) : HKHeartbeatSeriesSample(type, s.start, s.end, s.rows ?? [], device, metadata)
     case _ where !(type is HKWorkoutType):
@@ -86,6 +86,7 @@ final class Database: @unchecked Sendable {
     default:
       let events = s.events?.map { HKWorkoutEvent(type: .init(rawValue: $0.type) ?? .marker, dateInterval: DateInterval(start: $0.start, end: $0.end), metadata: nil) }
       result = HKWorkout(.init(rawValue: s.activity ?? 3000) ?? .other, s.start, s.end, duration: s.duration, energy: quantity(s.energy), distance: quantity(s.distance), events: events, device: device, metadata: metadata)
+      (result as? HKWorkout)?.flights = quantity(s.flights); (result as? HKWorkout)?.strokes = quantity(s.strokes)
       (result as? HKWorkout)?.parts = (s.sections ?? []).map { one in
         let c = HKWorkoutConfiguration(); c.activityType = .init(rawValue: one.activity) ?? .other; c.locationType = .init(rawValue: one.place) ?? .unknown
         let part = HKWorkoutActivity(workoutConfiguration: c, start: one.start, end: one.end); part.uuid = one.id; return part
@@ -100,7 +101,7 @@ final class Database: @unchecked Sendable {
     try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) } catch { throw HKError(.errorDatabaseInaccessible) }
   }
-  private func changed(_ types: Set<HKSampleType>) { for (_, wanted, run) in watchers.values where !wanted.isDisjoint(with: types) { queue.async(execute: run) } }
+  private func changed(_ types: Set<HKSampleType>) { for (query, wanted, run) in watchers.values where !wanted.isDisjoint(with: types) { let news = wanted.intersection(types); queue.async { query.news.formUnion(news); run() } } }
 
   /// Asks once for what wasn't asked for before. The question allows or refuses all of it, where iOS has a switch for each type.
   func ask(share types: Set<HKSampleType>, read others: Set<HKObjectType>, _ done: @escaping @Sendable ((any Error)?) -> Void) {
