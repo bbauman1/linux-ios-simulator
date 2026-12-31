@@ -24,7 +24,8 @@ nonisolated private func star() -> Image { .named("star") }
     @Test func aStatusIsInTheMiddle() {
         let h = phone(Bar(), ios: 18)
         let status = h.element(label: "Status")!.frame, left = h.element(label: "Left")!.frame
-        #expect(abs(status[0] + status[2] / 2 - 201) < 1)
+        // As in Apple's picture: in the middle of what the margin before "Left" leaves.
+        #expect(abs(status[0] + status[2] / 2 - 209) < 1)
         #expect(left[0] < 30)
     }
 }

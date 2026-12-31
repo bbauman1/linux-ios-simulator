@@ -436,6 +436,8 @@ building.2.fill	match	buildings	Phosphor Icons 2.1.1 (MIT)
 building.columns	match	bank	Phosphor Icons 2.1.1 (MIT)
 building.columns.fill	match	bank	Phosphor Icons 2.1.1 (MIT)
 building.fill	match	building	Phosphor Icons 2.1.1 (MIT)
+burst	match	burst	this project
+burst.fill	match	burst	this project
 bus	match	bus	Phosphor Icons 2.1.1 (MIT)
 bus.doubledecker	match	bus_2	this project
 bus.doubledecker.fill	match	bus_2	this project
@@ -462,6 +464,7 @@ camera.fill	match	camera	this project
 camera.filters	match	intersect-three	Phosphor Icons 2.1.1 (MIT)
 camera.macro	match	flower-tulip	Phosphor Icons 2.1.1 (MIT)
 camera.metering.center.weighted	match	metering	this project
+camera.metering.none	match	metering_frame	this project
 camera.rotate	match	camera-rotate	Phosphor Icons 2.1.1 (MIT)
 camera.rotate.fill	match	camera-rotate	Phosphor Icons 2.1.1 (MIT)
 camera.viewfinder	match	corners, camera	this project
@@ -828,6 +831,8 @@ envelope.badge.person.crop	match	envelope, badge, user	this project; Phosphor Ic
 envelope.badge.person.crop.fill	match	envelope, badge, user	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.badge.plus	match	envelope, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.badge.plus.fill	match	envelope, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
+envelope.badge.shield.half.filled	match	envelope, shield	this project; Phosphor Icons 2.1.1 (MIT)
+envelope.badge.shield.half.filled.fill	match	envelope, shield	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.fill	match	envelope	this project
 envelope.open	match	envelope-simple-open	Phosphor Icons 2.1.1 (MIT)
 envelope.open.fill	match	envelope-simple-open	Phosphor Icons 2.1.1 (MIT)

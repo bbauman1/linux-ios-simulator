@@ -41,10 +41,6 @@ extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, 
   open var previousServerChangeToken: CKServerChangeToken? = nil
   open var resultsLimit: Int = 0
 } }
-open class CKFetchSubscriptionsOperation: CKDatabaseOperation, @unchecked Sendable {
-  open var fetchSubscriptionsResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  public static func fetchAllSubscriptionsOperation() -> Self { _missing("fetchAllSubscriptionsOperation") }
-}
 extension CKNotification { open class ID: NSObject, @unchecked Sendable {
 } }
 open class CKSyncEngine: NSObject, @unchecked Sendable {
@@ -260,34 +256,6 @@ extension CKSyncEngine { public struct FetchChangesContext: @unchecked Sendable 
   public var reason: CKSyncEngine.SyncReason = .scheduled
   init() {}
 } }
-open class CKShare: NSObject, @unchecked Sendable {
-  private var _owner: CKShare.Participant?; open var owner: CKShare.Participant { get { if let it = _owner { return it }; let it: CKShare.Participant = CKShare.Participant(); _owner = it; return it } set { _owner = newValue } }
-  open var currentUserParticipant: CKShare.Participant? = nil
-  open var participants: [CKShare.Participant] = []
-  open var url: URL? = nil
-  open var publicPermission: CKShare.ParticipantPermission = .none
-  open var allowsAccessRequests: Bool = false
-  open var blockedIdentities: [CKShare.BlockedIdentity] = []
-  open var requesters: [CKShare.AccessRequester] = []
-  public convenience init(rootRecord: CKRecord) { self.init() }
-  public convenience init(rootRecord: CKRecord, shareID: CKRecord.ID) { self.init() }
-  public convenience init(recordZoneID: CKRecordZone.ID) { self.init() }
-  public convenience init(rootRecord: CKRecord, share: CKRecord.ID) { self.init() }
-  open func addParticipant(_ a: CKShare.Participant) { _idle() }
-  open func removeParticipant(_ a: CKShare.Participant) { _idle() }
-  open func blockRequesters(_ a: [CKShare.AccessRequester]) { _idle() }
-  open func denyRequesters(_ a: [CKShare.AccessRequester]) { _idle() }
-  open func unblockIdentities(_ a: [CKShare.BlockedIdentity]) { _idle() }
-}
-extension CKShare { open class Participant: NSObject, @unchecked Sendable {
-  open var acceptanceStatus: CKShare.ParticipantAcceptanceStatus = .unknown
-  private var _userIdentity: CKUserIdentity?; open var userIdentity: CKUserIdentity { get { if let it = _userIdentity { return it }; let it: CKUserIdentity = CKUserIdentity(); _userIdentity = it; return it } set { _userIdentity = newValue } }
-  open var permission: CKShare.ParticipantPermission = .none
-  open var role: CKShare.ParticipantRole = .unknown
-  open var dateAddedToShare: Date? = nil
-  open var isApprovedRequester: Bool = false
-  public static func oneTimeURLParticipant() -> Self { _missing("oneTimeURLParticipant") }
-} }
 extension CKShare { public enum ParticipantAcceptanceStatus: Int, Sendable {
   case unknown = 0
   case pending = 1
@@ -306,19 +274,6 @@ extension CKShare { public enum ParticipantRole: Int, Sendable {
   case publicUser = 4
   case unknown = 0
   case administrator = 2
-} }
-extension CKShare { open class Metadata: NSObject, @unchecked Sendable {
-  private var _share: CKShare?; open var share: CKShare { get { if let it = _share { return it }; let it: CKShare = CKShare(); _share = it; return it } set { _share = newValue } }
-  open var containerIdentifier: String = ""
-  private var _ownerIdentity: CKUserIdentity?; open var ownerIdentity: CKUserIdentity { get { if let it = _ownerIdentity { return it }; let it: CKUserIdentity = CKUserIdentity(); _ownerIdentity = it; return it } set { _ownerIdentity = newValue } }
-  open var hierarchicalRootRecordID: CKRecord.ID? = nil
-  open var rootRecord: CKRecord? = nil
-  private var _rootRecordID: CKRecord.ID?; open var rootRecordID: CKRecord.ID { get { if let it = _rootRecordID { return it }; let it: CKRecord.ID = CKRecord.ID(); _rootRecordID = it; return it } set { _rootRecordID = newValue } }
-  open var participantRole: CKShare.ParticipantRole = .unknown
-  open var participantPermission: CKShare.ParticipantPermission = .none
-  open var participantStatus: CKShare.ParticipantAcceptanceStatus = .unknown
-} }
-extension CKShare { public enum SystemFieldKey: Sendable {
 } }
 extension CKShare { open class AccessRequester: NSObject, @unchecked Sendable {
   private var _participantLookupInfo: CKUserIdentity.LookupInfo?; open var participantLookupInfo: CKUserIdentity.LookupInfo { get { if let it = _participantLookupInfo { return it }; let it: CKUserIdentity.LookupInfo = CKUserIdentity.LookupInfo(); _participantLookupInfo = it; return it } set { _participantLookupInfo = newValue } }
@@ -360,32 +315,6 @@ open class CKSystemSharingUIObserver: NSObject, @unchecked Sendable {
   open var systemSharingUIDidStopSharingBlock: ((CKRecord.ID, Result<Void, any Error>) -> Void)? = nil
   public convenience init(container: CKContainer) { self.init() }
 }
-open class CKFetchShareMetadataOperation: CKOperation, @unchecked Sendable {
-  open var shareURLs: [URL]? = nil
-  open var shouldFetchRootRecord: Bool = false
-  open var perShareMetadataBlock: ((URL, CKShare.Metadata?, (any Error)?) -> Void)? = nil
-  open var fetchShareMetadataCompletionBlock: (((any Error)?) -> Void)? = nil
-  open var fetchShareMetadataResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  open var perShareMetadataResultBlock: ((URL, Result<CKShare.Metadata, any Error>) -> Void)? = nil
-  public convenience init(shareURLs: [URL]) { self.init(); self.shareURLs = shareURLs }
-  public convenience init(share: [URL]) { self.init() }
-}
-open class CKAcceptSharesOperation: CKOperation, @unchecked Sendable {
-  open var shareMetadatas: [CKShare.Metadata]? = nil
-  open var perShareCompletionBlock: ((CKShare.Metadata, CKShare?, (any Error)?) -> Void)? = nil
-  open var acceptSharesCompletionBlock: (((any Error)?) -> Void)? = nil
-  open var acceptSharesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  open var perShareResultBlock: ((CKShare.Metadata, Result<CKShare, any Error>) -> Void)? = nil
-  public convenience init(shareMetadatas: [CKShare.Metadata]) { self.init(); self.shareMetadatas = shareMetadatas }
-}
-open class CKFetchShareParticipantsOperation: CKOperation, @unchecked Sendable {
-  open var userIdentityLookupInfos: [CKUserIdentity.LookupInfo]? = nil
-  open var shareParticipantFetchedBlock: ((CKShare.Participant) -> Void)? = nil
-  open var fetchShareParticipantsCompletionBlock: (((any Error)?) -> Void)? = nil
-  open var fetchShareParticipantsResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  open var perShareParticipantResultBlock: ((CKUserIdentity.LookupInfo, Result<CKShare.Participant, any Error>) -> Void)? = nil
-  public convenience init(userIdentityLookupInfos: [CKUserIdentity.LookupInfo]) { self.init(); self.userIdentityLookupInfos = userIdentityLookupInfos }
-}
 open class CKUserIdentity: NSObject, @unchecked Sendable {
   open var hasiCloudAccount: Bool = false
   open var lookupInfo: CKUserIdentity.LookupInfo? = nil
@@ -400,9 +329,6 @@ extension CKUserIdentity { open class LookupInfo: NSObject, @unchecked Sendable 
   public convenience init(emailAddress: String) { self.init(); self.emailAddress = emailAddress }
   public convenience init(phoneNumber: String) { self.init(); self.phoneNumber = phoneNumber }
   public convenience init(userRecordID: CKRecord.ID) { self.init(); self.userRecordID = userRecordID }
-  public static func lookupInfos(withEmails: [String]) -> [CKUserIdentity.LookupInfo] { _idle(); return [] }
-  public static func lookupInfos(withPhoneNumbers: [String]) -> [CKUserIdentity.LookupInfo] { _idle(); return [] }
-  public static func lookupInfos(with: [CKRecord.ID]) -> [CKUserIdentity.LookupInfo] { _idle(); return [] }
 } }
 extension CKContainer {
   public func status(forApplicationPermission: CKContainer.ApplicationPermissions, completionHandler: @escaping (CKContainer.ApplicationPermissionStatus, (any Error)?) -> Void) { _idle(); return completionHandler(.initialState, _unavailable()) }
@@ -410,34 +336,13 @@ extension CKContainer {
   public func discoverUserIdentity(withEmailAddress: String, completionHandler: @escaping (CKUserIdentity?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func discoverUserIdentity(withPhoneNumber: String, completionHandler: @escaping (CKUserIdentity?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func discoverUserIdentity(withUserRecordID: CKRecord.ID, completionHandler: @escaping (CKUserIdentity?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func fetchShareParticipant(withEmailAddress: String, completionHandler: @escaping (CKShare.Participant?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func fetchShareParticipant(withPhoneNumber: String, completionHandler: @escaping (CKShare.Participant?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func fetchShareParticipant(withUserRecordID: CKRecord.ID, completionHandler: @escaping (CKShare.Participant?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func fetchShareMetadata(with: URL, completionHandler: @escaping (CKShare.Metadata?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func accept(_ a: CKShare.Metadata, completionHandler: @escaping (CKShare?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func accept(_ a: CKShare.Metadata) async throws -> CKShare { throw _unavailable() }
-  public func accept(_ a: [CKShare.Metadata]) async throws -> [CKShare.Metadata : Result<CKShare, any Error>] { throw _unavailable() }
-  public func accept(_ a: [CKShare.Metadata], completionHandler: @escaping (Result<[CKShare.Metadata : Result<CKShare, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func allUserIdentitiesFromContacts() async throws -> [CKUserIdentity] { throw _unavailable() }
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) throws -> R) rethrows -> R { try body(self) }
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) async throws -> R) async rethrows -> R { try await body(self) }
   public func discoverUserIdentities(forEmailAddresses: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func discoverUserIdentities(forPhoneNumbers: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func discoverUserIdentities(forUserRecordIDs: [CKRecord.ID], completionHandler: @escaping (Result<[CKRecord.ID : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func fetchShareMetadatas(for a: [URL], completionHandler: @escaping (Result<[URL : Result<CKShare.Metadata, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func fetchShareParticipants(forEmailAddresses: [String], completionHandler: @escaping (Result<[String : Result<CKShare.Participant, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func fetchShareParticipants(forPhoneNumbers: [String], completionHandler: @escaping (Result<[String : Result<CKShare.Participant, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func fetchShareParticipants(forUserRecordIDs: [CKRecord.ID], completionHandler: @escaping (Result<[CKRecord.ID : Result<CKShare.Participant, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func requestShareAccess(for a: [URL]) async throws -> [URL : Result<Void, any Error>] { throw _unavailable() }
-  public func shareMetadata(for a: URL) async throws -> CKShare.Metadata { throw _unavailable() }
-  public func shareMetadatas(for a: [URL]) async throws -> [URL : Result<CKShare.Metadata, any Error>] { throw _unavailable() }
-  public func shareParticipant(forEmailAddress: String) async throws -> CKShare.Participant { throw _unavailable() }
-  public func shareParticipant(forPhoneNumber: String) async throws -> CKShare.Participant { throw _unavailable() }
-  public func shareParticipant(forUserRecordID: CKRecord.ID) async throws -> CKShare.Participant { throw _unavailable() }
-  public func shareParticipants(for a: [CKUserIdentity.LookupInfo]) async throws -> [CKUserIdentity.LookupInfo : Result<CKShare.Participant, any Error>] { throw _unavailable() }
-  public func shareParticipants(forEmailAddresses: [String]) async throws -> [String : Result<CKShare.Participant, any Error>] { throw _unavailable() }
-  public func shareParticipants(forPhoneNumbers: [String]) async throws -> [String : Result<CKShare.Participant, any Error>] { throw _unavailable() }
-  public func shareParticipants(forUserRecordIDs: [CKRecord.ID]) async throws -> [CKRecord.ID : Result<CKShare.Participant, any Error>] { throw _unavailable() }
   public func userIdentities(forEmailAddresses: [String]) async throws -> [String : CKUserIdentity] { throw _unavailable() }
   public func userIdentities(forPhoneNumbers: [String]) async throws -> [String : CKUserIdentity] { throw _unavailable() }
   public func userIdentities(forUserRecordIDs: [CKRecord.ID]) async throws -> [CKRecord.ID : CKUserIdentity] { throw _unavailable() }
@@ -449,10 +354,6 @@ extension CKContainer {
   public func discoverUserIdentity(withEmailAddress: String) async throws -> CKUserIdentity { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKUserIdentity, any Error>) in discoverUserIdentity(withEmailAddress: withEmailAddress, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func discoverUserIdentity(withPhoneNumber: String) async throws -> CKUserIdentity { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKUserIdentity, any Error>) in discoverUserIdentity(withPhoneNumber: withPhoneNumber, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func discoverUserIdentity(withUserRecordID: CKRecord.ID) async throws -> CKUserIdentity { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKUserIdentity, any Error>) in discoverUserIdentity(withUserRecordID: withUserRecordID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func fetchShareParticipant(withEmailAddress: String) async throws -> CKShare.Participant { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKShare.Participant, any Error>) in fetchShareParticipant(withEmailAddress: withEmailAddress, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func fetchShareParticipant(withPhoneNumber: String) async throws -> CKShare.Participant { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKShare.Participant, any Error>) in fetchShareParticipant(withPhoneNumber: withPhoneNumber, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func fetchShareParticipant(withUserRecordID: CKRecord.ID) async throws -> CKShare.Participant { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKShare.Participant, any Error>) in fetchShareParticipant(withUserRecordID: withUserRecordID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func fetchShareMetadata(with: URL) async throws -> CKShare.Metadata { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CKShare.Metadata, any Error>) in fetchShareMetadata(with: with, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 extension CKContainer { public enum Application: Sendable {
 } }

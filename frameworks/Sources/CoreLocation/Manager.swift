@@ -22,7 +22,7 @@ enum Device {
   /// How the device moves. A minus says that it isn't known, as in CLLocation.
   struct Pace { var speed = -1.0, course = -1.0 }
   private static let key = "simulator.CLAuthorization", fixed = ProcessInfo.processInfo.environment["SIM_LOCATION"]
-  nonisolated(unsafe) private static var stored = (fixed == nil ? UserDefaults.standard.object(forKey: key) as? Int : nil).flatMap { CLAuthorizationStatus(rawValue: Int32($0)) } ?? .notDetermined
+  nonisolated(unsafe) private static var stored = (fixed != "deny" ? UserDefaults.standard.object(forKey: key) as? Int : nil).flatMap { CLAuthorizationStatus(rawValue: Int32($0)) } ?? .notDetermined
   nonisolated(unsafe) private static var managers: [Weak] = [], streams: [UUID: AsyncStream<CLLocationUpdate>.Continuation] = [:]
   private struct Weak { weak var manager: CLLocationManager? }
 
@@ -42,7 +42,7 @@ enum Device {
   static func ask(_ wanted: CLAuthorizationStatus) {
     let before = status
     guard before == .notDetermined || before == .authorizedWhenInUse && wanted == .authorizedAlways else { return }
-    if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: false) }
+    if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: fixed != "deny") }
     let always = ["NSLocationAlwaysAndWhenInUseUsageDescription", "NSLocationAlwaysUsageDescription"], used = "NSLocationWhenInUseUsageDescription"
     if before == .notDetermined {
       simulatorAsk(forAccessTo: "location", purposes: wanted == .authorizedAlways ? always + [used] : [used], title: "Allow “\(simulatorAppName)” to use your location?", allow: "Allow Once\nAllow While Using App") { answered($0 ? wanted : .denied, keep: true) }
@@ -151,7 +151,7 @@ extension CLLocationManagerDelegate {
   open class func authorizationStatus() -> CLAuthorizationStatus { Device.status }
   open class func locationServicesEnabled() -> Bool { true }
   open class func headingAvailable() -> Bool { Device.hasCompass }
-  open class func significantLocationChangeMonitoringAvailable() -> Bool { false }
+  open class func significantLocationChangeMonitoringAvailable() -> Bool { true }
   open class func isMonitoringAvailable(for regionClass: AnyClass) -> Bool { regionClass is CLCircularRegion.Type }
   open class func isRangingAvailable() -> Bool { false }
   open func requestWhenInUseAuthorization() { Device.ask(.authorizedWhenInUse) }
@@ -162,14 +162,17 @@ extension CLLocationManagerDelegate {
 
   func tellStatus() {
     tell { $0.locationManagerDidChangeAuthorization($1); $0.locationManager($1, didChangeAuthorization: Device.status) }
-    if isUpdating { report() }
+    if isUpdating || isUpdatingRoughly { roughPlace = isUpdatingRoughly ? Device.location : nil; report() }
   }
   private func tell(_ body: @escaping (any CLLocationManagerDelegate, CLLocationManager) -> Void) {
     nonisolated(unsafe) let body = body
     DispatchQueue.main.async { [weak self] in if let self, let delegate = self.delegate { body(delegate, self) } }
   }
   func moved(from old: CLLocationCoordinate2D?, to new: CLLocationCoordinate2D) {
-    if isUpdating, distanceFilter < 0 || location.map({ $0.distance(from: CLLocation(latitude: new.latitude, longitude: new.longitude)) >= distanceFilter }) ?? true { report() }
+    if isUpdating, distanceFilter < 0 || location.map({ $0.distance(from: CLLocation(latitude: new.latitude, longitude: new.longitude)) >= distanceFilter }) ?? true { report() } else if isUpdatingRoughly {
+      let here = CLLocation(latitude: new.latitude, longitude: new.longitude)
+      if roughPlace.map({ $0.distance(from: here) >= Self.farAway }) ?? true { roughPlace = here; report() }
+    }
     guard Device.status == .authorizedAlways || Device.status == .authorizedWhenInUse else { return }
     for case let region as CLCircularRegion in monitoredRegions.sorted(by: { $0.identifier < $1.identifier }) {
       switch (old.map(region.contains) ?? false, region.contains(new)) {
@@ -200,8 +203,12 @@ extension CLLocationManagerDelegate {
     heading = new; tell { $0.locationManager($1, didUpdateHeading: new) }
   }
   open func dismissHeadingCalibrationDisplay() {}
-  open func startMonitoringSignificantLocationChanges() { startUpdatingLocation() }
-  open func stopMonitoringSignificantLocationChanges() { stopUpdatingLocation() }
+  /// The place that was told last while only large moves count, or nil without that.
+  private var roughPlace: CLLocation?, isUpdatingRoughly = false
+  /// How far the device has to move for that, in meters, as Apple describes it.
+  private static let farAway = 500.0
+  open func startMonitoringSignificantLocationChanges() { guard !isUpdatingRoughly else { return }; isUpdatingRoughly = true; roughPlace = Device.location; report() }
+  open func stopMonitoringSignificantLocationChanges() { (isUpdatingRoughly, roughPlace) = (false, nil) }
   open func startMonitoringVisits() {}
   open func stopMonitoringVisits() {}
   open func startMonitoring(for region: CLRegion) { monitoredRegions.insert(region); tell { $0.locationManager($1, didStartMonitoringFor: region) } }

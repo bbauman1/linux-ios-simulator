@@ -165,6 +165,11 @@ final class ScrollItem: UnaryItem {
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
+        // Measured on iOS 27.2: the bar is tinted from the start over a scroll view that ignores the safe area.
+        if let title, env.usesGlass {
+            let top = context.origin.y + rect.minY, isCovered = !env.hiddenEdgeEffects.contains(.top) && top < title.contentTop - 1 && top <= context.container.minY + 1
+            if isCovered || isUnderTitle, title.isCovered.current != isCovered { context.host.scheduleAfterLayout { title.isCovered.set(isCovered, transaction: .current) } }
+        }
         var node = RenderNode(id: id, frame: area)
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)
@@ -257,7 +262,7 @@ final class ScrollItem: UnaryItem {
             let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
             let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }
             if veiledTop != nil || veiledBottom != nil {
-                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env), id: id)
+                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env, isGrouped: env.isGroupedPage), id: id)
             }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
@@ -562,6 +567,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
+        .environment(\.isGroupedPage, !isPlain && !isSidebar)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)

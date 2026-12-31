@@ -35,7 +35,8 @@ extension Progress {
 
 // With an InfoPlist.strings for the current language, Foundation looks only there, and every value that isn't translated is nil.
 extension Bundle {
-  @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { localizedInfoDictionary?[key] ?? infoDictionary?[key] }
+  @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { _localizedInfo?[key] ?? infoDictionary?[key] }
+  public var _localizedInfo: [String: Any]? { @_silgen_name("tapsim_bundle_localized_info") get { Translations.info(self) } }
 }
 
 // Linux has no Library folder, so apps that take the first of these found an empty list. The app's home has one, as on iOS.
@@ -64,6 +65,7 @@ extension NSPersonNameComponents { @_silgen_name("tapsim_person_hash") public fu
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
+    (Bundle.self, "$s10Foundation6BundleC23localizedInfoDictionarySDySSypGSgvg", "tapsim_bundle_localized_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
   ]
   let objectHash = "$s10Foundation8NSObjectC4hashSivg"

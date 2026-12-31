@@ -110,13 +110,13 @@ extension NSString {
 /*@objc(UNPushNotificationTrigger)*/ /*@objcMembers*/ open class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {}
 /*@objc(UNTimeIntervalNotificationTrigger)*/ /*@objcMembers*/ open class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
   public let timeInterval: TimeInterval
-  private let made = Date()
+  var made = Date(), isKept = false  // kept from the last time the app ran
   public init(timeInterval: TimeInterval, repeats: Bool) {
     precondition(timeInterval > 0, "time interval must be greater than 0")
     precondition(!repeats || timeInterval >= 60, "time interval must be at least 60 if repeating")
     self.timeInterval = timeInterval; super.init(repeats: repeats)
   }
-  override func next(after date: Date) -> Date? { date.addingTimeInterval(timeInterval) }
+  override func next(after date: Date) -> Date? { isKept ? nextTriggerDate() : date.addingTimeInterval(timeInterval) }
   open func nextTriggerDate() -> Date? {
     if !repeats { let date = made.addingTimeInterval(timeInterval); return date > Date() ? date : nil }
     return made.addingTimeInterval((floor(Date().timeIntervalSince(made) / timeInterval) + 1) * timeInterval)

@@ -353,6 +353,7 @@ struct ControlTintShapeStyle: PaintableStyle {
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.isTintDimmed ? .init() : env.tint?.effects(in: env.withoutTint) ?? .init() }
     func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint).steady ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {

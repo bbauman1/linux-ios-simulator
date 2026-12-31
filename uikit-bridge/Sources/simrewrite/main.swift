@@ -973,6 +973,17 @@ final class Rewriter: SyntaxVisitor {
         if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
         return .visitChildren
     }
+    /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure
+    /// together with the call around it. As a statement of its own the condition is quick. Only for calls of Swift's collections, whose closures answer with a Bool.
+    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        guard n.signature == nil, n.statements.count == 1, let sequence = n.statements.first?.item.as(SequenceExprSyntax.self), sequence.trimmedDescription.contains("$1") else { return .visitChildren }
+        let signs = sequence.elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
+        guard signs.filter({ $0 == "&&" || $0 == "||" }).count > 1, !sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) || $0.is(AssignmentExprSyntax.self) }) else { return .visitChildren }
+        let call = (n.parent?.as(LabeledExprSyntax.self)?.parent?.parent ?? n.parent)?.as(FunctionCallExprSyntax.self)
+        guard let name = call?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text, ["contains", "allSatisfy", "filter", "first", "firstIndex", "last", "lastIndex", "count", "removeAll", "drop", "prefix", "elementsEqual"].contains(name) else { return .visitChildren }
+        edits.append((range(sequence).lowerBound..<range(sequence).lowerBound, "let _simFits: Bool = ")); edits.append((range(sequence).upperBound..<range(sequence).upperBound, "; return _simFits"))
+        return .visitChildren
+    }
     override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
         if n.macroName.text == "Predicate", let parts = combined(n) {
@@ -1060,6 +1071,13 @@ final class Rewriter: SyntaxVisitor {
             edits.append((end..<end, " as! Self)"))
         }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
+        // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
+        if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
+            let taker = part.parent?.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
+            if part.parent?.parent?.is(ExpressionSegmentSyntax.self) == true || taker == "NSStringFromClass" || taker == "String" && ["describing", "reflecting"].contains(part.label?.text) {
+                edits.append((range(n.calledExpression), "_simType"))
+            }
+        }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
         // Swift 6.3 passes a function on the main actor to this one wrongly, and the app crashes. Closures without an actor work.
         if ["Observations", "Observation.Observations"].contains(called), n.arguments.count + (n.trailingClosure == nil ? 0 : 1) == 1, n.arguments.first?.label == nil {

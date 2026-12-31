@@ -688,13 +688,20 @@ public:
     void flush(bool whole = true) {
         if (layers_) return;  // comes when the layer is complete
         finish();
+        whole_ = true;
         play(0, surface_->height(), whole || !is_small(filled()));
+        whole_ = false;
         waiting_.clear();
         covers_.clear();
         std::fill(played_.begin(), played_.end(), 0);
         start();
     }
     bool in_layer() const { return layers_ > 0; }
+    static constexpr int kStrip = 96;
+    // For the next flush: which strips have their final pixels already. They aren't drawn, unless something needs them: then they
+    // are no longer in kept(), and hold what has been drawn there.
+    void keep(std::vector<char> strips) { kept_ = std::move(strips); }
+    const std::vector<char> &kept() const { return kept_; }
     sk_sp<SkSurface> surface() const { return surface_; }
     SkIRect used() const { return used_; }  // outside, nothing was drawn
     bool is_small(const SkIRect &r) const { return (int64_t)r.width() * r.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3; }
@@ -741,7 +748,6 @@ private:
     };
     // Strips have fixed places, so that the number of cores can't change a pixel.
     // They are low, so that layers in them stay in a core's own memory. Without layers, two are drawn at once.
-    static constexpr int kStrip = 96;
     struct Part {
         sk_sp<SkDrawable> calls;
         SkIRect area;
@@ -852,6 +858,19 @@ private:
         played_.resize(count);
         std::vector<Reader> readers = std::move(readers_);
         readers_.clear();
+        if (!whole_) kept_.clear();
+        if (!kept_.empty()) {
+            // Where something reads, all it reads has to be drawn if a part of it is.
+            const auto drawn = [&](const Reader &r) {  // how many of its strips, and of how many
+                const auto from = kept_.begin() + r.area.top() / kStrip, to = kept_.begin() + (r.area.bottom() - 1) / kStrip + 1;
+                return std::pair(std::count(from, to, 0), to - from);
+            };
+            for (bool more = true; more;) {
+                more = false;
+                for (const Reader &r : readers) if (const auto [n, all] = drawn(r); n && n < all) std::fill_n(kept_.begin() + r.area.top() / kStrip, all, 0), more = true;
+            }
+            std::erase_if(readers, [&](const Reader &r) { return drawn(r).first == 0; });
+        }
         // What a strip draws in one step. `covers`: how many of them count. Those that come after something that reads must not hide what it sees.
         struct Rows { int first, count; size_t from, to, covers; };
         std::vector<Rows> rows;
@@ -902,7 +921,7 @@ private:
             after.push_back(std::move(waits));
         }
         pair = false;
-        for (int i = first; i < last; i++) go_on(i, waiting_.size(), covers_.size(), clear, true);
+        for (int i = first; i < last; i++) if (kept_.empty() || !kept_[i]) go_on(i, waiting_.size(), covers_.size(), clear, true);
         for (int i = 0; i < count; i++) played_[i] = state[i].to;
         if (order.empty()) return;
         prepare();
@@ -1603,6 +1622,8 @@ private:
     bool untouched_;  // the pixels are new, ours alone, and still clear
     bool own_;        // they were at first
     std::vector<char> old_;  // for each strip, whether it still has to be cleared; empty if none has
+    std::vector<char> kept_;  // see keep()
+    bool whole_ = false;  // this is the last time it plays
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers
     bool alone_ = false;  // something in the layer reads pixels
@@ -1625,6 +1646,8 @@ std::shared_ptr<void> trace_frame(int width, int height) {
     return t;
 }
 uint64_t frames_begun() { return begun; }
+void Frame::keep(std::vector<char> strips) { canvas_->keep(std::move(strips)); }
+const std::vector<char> &Frame::kept() const { return canvas_->kept(); }
 void Frame::flush() { drawn_ = 0; if (canvas_) canvas_->flush(); }
 void Frame::count() { if (canvas_ && ++drawn_ > 50000) flush(); }
 // Passes everything on, and counts layers.
@@ -1696,15 +1719,91 @@ private:
     bool runs_ = false;
 };
 thread_local bool Later::on_it = false;
+
+// What the buffers of a screen hold. A strip in which a frame draws just the same as the frame before it, or as the one that was
+// drawn in the same buffer last, keeps its pixels.
+class Buffers {
+public:
+    static Buffers &shared() { static Buffers &b = *new Buffers; return b; }
+    void stay(const void *pixels, uint64_t life) {
+        std::lock_guard<std::mutex> hold(lock_);
+        auto b = std::find_if(all_.begin(), all_.end(), [&](const Buffer &b) { return b.pixels == pixels; });
+        if (b != all_.end() && b->life == life) return;
+        if (b != all_.end()) all_.erase(b);
+        if (!life) return;
+        if (all_.size() >= 8) all_.erase(all_.begin());
+        all_.push_back({pixels, life, {}, 0, 0, {}});
+    }
+    // Draws a frame. False if this memory isn't known.
+    bool draw(const sk_sp<SkSurface> &surface, SkDrawable *calls) {
+        SkPixmap to;
+        if (!surface->peekPixels(&to) || to.info().bytesPerPixel() != 4) return false;
+        std::unique_lock<std::mutex> hold(lock_);
+        auto b = std::find_if(all_.begin(), all_.end(), [&](const Buffer &b) { return b.pixels == to.addr(); });
+        if (b == all_.end()) return false;
+        const uint64_t life = b->life;
+        const auto fits = [&](const Buffer &b) { return b.size == to.dimensions() && b.stride == to.rowBytes() && !b.sums.empty(); };
+        const std::vector<uint64_t> here = fits(*b) ? b->sums : std::vector<uint64_t>();
+        // Only right after it was drawn is its memory sure to be there still
+        const auto l = std::find_if(all_.begin(), all_.end(), [&](const Buffer &b) { return b.frame == last_ && last_; });
+        const std::vector<uint64_t> before = l != all_.end() && l != b && fits(*l) ? l->sums : std::vector<uint64_t>();
+        const auto *from = before.empty() ? nullptr : (const char *)l->pixels;
+        b->sums.clear();
+        last_ = 0;
+        hold.unlock();
+
+        const int strips = (to.height() + FrameCanvas::kStrip - 1) / FrameCanvas::kStrip;
+        std::vector<uint64_t> sums;
+        std::vector<char> keep((size_t)strips);
+        {
+            TRACE(trace, "what changed");
+            sums = strip_sums(calls, to.dimensions(), FrameCanvas::kStrip);
+            int same = 0;
+            for (size_t i = 0; i < keep.size(); i++) same += 0 != (keep[i] = !here.empty() && here[i] == sums[i] ? 1 : !before.empty() && before[i] == sums[i] ? 2 : 0);
+            if (!same) keep.clear();
+            if (trace.on()) trace.note((" in " + std::to_string(strips - same) + " of " + std::to_string(strips) + " strips").c_str());
+        }
+        const uint64_t moved = g_moved_pictures;
+        auto frame = Frame::make(surface, keep.empty());
+        if (!keep.empty()) frame->keep(keep);
+        calls->draw(frame->canvas());
+        frame->flush();
+        const std::vector<char> &kept = frame->kept();
+        std::vector<int> copies;
+        for (size_t i = 0; i < kept.size(); i++) if (kept[i] == 2) copies.push_back((int)i);
+        if (!copies.empty()) {
+            TRACE(trace, "copy %d strips", (int)copies.size());
+            in_parallel((int)copies.size(), [&](int i) {
+                const size_t top = (size_t)copies[(size_t)i] * FrameCanvas::kStrip, rows = std::min((size_t)FrameCanvas::kStrip, (size_t)to.height() - top);
+                std::memcpy((char *)to.writable_addr() + top * to.rowBytes(), from + top * to.rowBytes(), rows * to.rowBytes());
+            });
+        }
+        hold.lock();
+        b = std::find_if(all_.begin(), all_.end(), [&](const Buffer &b) { return b.pixels == to.addr() && b.life == life; });
+        // Pictures that are only near their places are drawn again, though nothing changes.
+        if (g_moved_pictures != moved) for (size_t i = 0; i < sums.size(); i++) if (kept.empty() || !kept[i]) sums[i] = 0;
+        if (b != all_.end()) b->sums = std::move(sums), b->size = to.dimensions(), b->stride = to.rowBytes(), last_ = b->frame = ++count_;
+        return true;
+    }
+
+private:
+    struct Buffer { const void *pixels; uint64_t life; SkISize size; size_t stride; uint64_t frame; std::vector<uint64_t> sums; };
+    std::mutex lock_;
+    std::vector<Buffer> all_;
+    uint64_t count_ = 0, last_ = 0;  // frames; the one that was drawn last, if it is complete
+};
 }  // namespace
+void sr_pixels_stay(const void *pixels, uint64_t life) { Buffers::shared().stay(pixels, life); }
 void draw_later(sk_sp<SkSurface> surface, sk_sp<SkDrawable> calls, bool fresh, std::shared_ptr<bool> moved, SrDone done, void *user) {
     Later::shared().add([=] {
         {
             auto trace = trace_frame(surface->width(), surface->height());
             const uint64_t before = g_moved_pictures;
-            auto frame = Frame::make(surface, fresh);
-            calls->draw(frame->canvas());
-            frame->flush();
+            if (!fresh || !Buffers::shared().draw(surface, calls.get())) {
+                auto frame = Frame::make(surface, fresh);
+                calls->draw(frame->canvas());
+                frame->flush();
+            }
             if (moved) *moved = g_moved_pictures != before;
         }
         if (done) done(user);

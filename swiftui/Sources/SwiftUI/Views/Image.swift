@@ -73,7 +73,7 @@ extension Image {
     /// The image as part of a text. Symbols sit on its baseline, others stand on it.
     func inline(_ font: ResolvedFont, _ paint: Paint, _ env: EnvironmentValues) -> ResolvedText.InlineImage? {
         guard let host = env.editing?.host else { return nil }
-        let tint = renderingMode == .template ? paint : nil
+        let tint = isTemplate ? paint : nil
         switch found {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
@@ -90,8 +90,12 @@ extension Image {
 }
 extension Image: View, PrimitiveView {
     /// An app's own symbols are drawn like the system's.
+    /// What the app asks for goes before what the asset catalog says.
+    fileprivate var isTemplate: Bool {
+        if case .named(let name) = source, renderingMode == nil { CustomSymbol.isTemplateImage(name) } else { renderingMode == .template }
+    }
     fileprivate var found: Source { if case .named(let name) = source, CustomSymbol.isOwn(name) { .system(CustomSymbol.prefix + name) } else { source } }
-    private var isTinted: Bool { if case .system = found { renderingMode != .original } else { renderingMode == .template } }
+    private var isTinted: Bool { if case .system = found { renderingMode != .original } else { isTemplate } }
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
@@ -123,11 +127,11 @@ extension Image: View, PrimitiveView {
                 content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, spokenName: SpokenSymbols.label(name, ios: env.usesGlass ? 27 : 18), tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode), effects: env.symbolEffectsRemoved ? [] : env.symbolPlays, swap: env.contentTransition.swap))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
-                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
+                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate ? ForegroundStyle().paint(in: env) : nil,
                                                                         capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
                 natural = node.host.imageSize(name) ?? .zero
-                content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
+                content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.isTemplate ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },

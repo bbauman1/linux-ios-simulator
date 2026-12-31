@@ -160,7 +160,8 @@ struct Scale {
   }
 
   /// Where the grid lines go when the app does not say so, and the unit that dates are shown in.
-  func ticks(_ values: AxisMarkValues) -> ([_ChartValue], Calendar.Component?) {
+  /// In a scrolling chart, `shown` is the part of the axis that is visible at a time. The gaps go by that.
+  func ticks(_ values: AxisMarkValues, shown: Double? = nil) -> ([_ChartValue], Calendar.Component?) {
     if case .list(let list) = values.kind { return (list, unit ?? Self.unit(of: list)) }
     switch domain {
     case .names(let names): return (names, nil)
@@ -170,9 +171,9 @@ struct Scale {
       case .dates(let unit, let count, let calendar): return (Ticks.dates(low, high, by: unit, count, calendar).map { .date($0) }, unit)
       case .step(let step): return (Ticks.numbers(low, high, step: step).map { isDate ? .date($0) : .number($0) }, nil)
       case .automatic(let count, let minimum):
-        if isDate { let (list, unit) = Ticks.dates(low, high, count ?? 4); return (list.map { .date($0) }, unit) }
+        if isDate { let (list, unit) = Ticks.dates(low, high, count ?? 4, shown: shown.map { $0 * (high - low) }); return (list.map { .date($0) }, unit) }
         if type == .log { return (stride(from: log10(max(low, 1e-9)).rounded(.up), through: log10(high) + 1e-9, by: 1).map { .number(pow(10, $0)) }, nil) }
-        var step = Ticks.step(high - low, count ?? 4)
+        var step = Ticks.step((high - low) * (shown ?? 1), count ?? 4)
         if let minimum { step = max(step, minimum) }
         return (Ticks.numbers(low, high, step: step).map { .number($0) }, nil)
       case .list: return ([], nil)

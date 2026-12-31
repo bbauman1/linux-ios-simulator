@@ -1098,6 +1098,7 @@ struct SrContext : SrObject {
     std::unique_ptr<Frame> frame;  // for large pictures: draws on several cores, once somebody looks
     SkCanvas *canvas = nullptr;
     double scale = 1;
+    bool is_page = false;  // of a PDF
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
@@ -1373,6 +1374,12 @@ SrContext *sr_context_create_recording_rect(SrRect rect) {
     c->canvas = c->recorder->beginRecording(sk(rect));
     return c;
 }
+SrContext *sr_context_create_page(SrSize size) {
+    SrContext *c = sr_context_create_recording(size);
+    if (c) c->is_page = true;
+    return c;
+}
+bool sr_context_is_page(const SrContext *c) { return c && c->is_page; }
 SrPicture *sr_context_finish_recording(SrContext *c) {
     NEED_CANVAS(nullptr);
     if (!c->recorder) return nullptr;
@@ -1501,6 +1508,11 @@ SrRect sr_context_get_clip_bounds(const SrContext *c) { NEED_CANVAS(SrRect{}); r
 #define SETTER(name, type, stmt) void sr_context_set_##name(SrContext *c, type v) { if (c) { auto &s = c->s(); stmt; } }
 SETTER(fill_color, SrColor, s.fill = sk(v))
 SETTER(stroke_color, SrColor, s.stroke = sk(v))
+SrColor sr_context_fill_color(const SrContext *c) {
+    if (!c) return {0, 0, 0, 1};
+    SkColor4f f = const_cast<SrContext *>(c)->s().fill;
+    return {f.fR, f.fG, f.fB, f.fA};
+}
 SETTER(line_width, double, s.width = std::max(0.0, v))
 SETTER(line_cap, SrLineCap, s.cap = v)
 SETTER(line_join, SrLineJoin, s.join = v)

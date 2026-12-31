@@ -359,8 +359,9 @@ final class IgnoresSafeAreaItem: UnaryItem {
             if regions.contains(.keyboard), let free = context.withoutKeyboard { room.size.height = max(room.maxY, free.maxY) - room.minY }
             inner.barRoom = room
         }
-        // What does not fit starts at the top left.
-        return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
+        // What does not fit starts at the top left. A view of a fixed height at the top moves up to the edge, and leaves its room below empty.
+        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY
+        return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: isAtTop ? area.minY : max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
     }
 }
 extension View {
