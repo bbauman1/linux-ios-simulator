@@ -740,9 +740,6 @@ class Generator:
             self.out[start] = f"@preconcurrency @MainActor public protocol _{name}Base: {name} {{}}\nextension {name}: _{name}Base {{}}\nextension _{name}Base {{\n{self.out[start]}\n}}"
         if outer: self.line("}")
         if generics: return
-        # A class that is a delegate itself, such as UIScrollView, has those methods too.
-        for d in members:
-            if d.kind == "func" and not d.cls and d.name in self.overloads: self.told_apart[id(d)] = f"{d.name}|{d.params[int(self.overloads[d.name])].type.swift.rstrip('?!').split('.')[-1]}"
         pairs = [x for d in members if not (d.cls and d.kind != "var") for x in self.forwarder(name, d, False)] + entries
         if copies: pairs.append(f'_Entry(name: "copy(with:)", selector: {self.sel("copyWithZone:")}, types: "@@:^v", imp: unsafeBitCast(_copyThunk, to: _P.self))')
         self.class_tables.append((name, pairs))

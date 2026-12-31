@@ -12,8 +12,13 @@ class Events: NSObject, UIGestureRecognizerDelegate {
     var events = 0
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool { events += 1; return false }
 }
+// Apple's scroll view doesn't say that it's a delegate of its gestures, so its subclasses do, without `override`.
 class Pages: UIScrollView, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { false }
+}
+class Nested: UICollectionView, UIGestureRecognizerDelegate {
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { false }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 class Links: NSObject, UITextViewDelegate {
     func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool { false }
@@ -37,6 +42,8 @@ class Links: NSObject, UITextViewDelegate {
         check("events only", answers(Events()) == [false, false, true])
         let pages = Pages(frame: .zero)
         check("a scroll view's touches", answers(pages) == [true, false, false])
+        let nested = Nested(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()) as any UIGestureRecognizerDelegate
+        check("a collection's own delegate", nested.responds(to: NSSelectorFromString("gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:")))
         let links = Links() as any UITextViewDelegate
         check("addresses", links.responds(to: NSSelectorFromString("textView:shouldInteractWithURL:inRange:interaction:")) && !links.responds(to: NSSelectorFromString("textView:shouldInteractWithTextAttachment:inRange:interaction:")))
         print(bad.isEmpty ? "shared-names: all passed" : "FAILED shared names: \(bad)")
