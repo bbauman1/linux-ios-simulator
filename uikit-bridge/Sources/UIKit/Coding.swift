@@ -36,3 +36,20 @@ func _decodeColor(_ coder: NSCoder) -> (light: [CGFloat], dark: [CGFloat])? {
 func _dynamic(_ light: [CGFloat], _ dark: [CGFloat]) -> (UITraitCollection) -> UIColor {
     { let v = $0.userInterfaceStyle == .dark ? dark : light; return UIColor(red: v[0], green: v[1], blue: v[2], alpha: v[3]) }
 }
+
+func _encode(_ a: NSTextAttachment, _ coder: NSCoder) {
+    if let d = a.contents { coder.encode(d as NSData, forKey: "contents") }
+    if let t = a.fileType { coder.encode(t as NSString, forKey: "type") }
+    // With contents the image is made from them again
+    if a.contents == nil, let i = a.image, let d = i.pngData() { coder.encode(d as NSData, forKey: "image"); coder.encode(Double(i.scale), forKey: "scale") }
+    for (key, value) in zip(["x", "y", "width", "height"], [a.bounds.origin.x, a.bounds.origin.y, a.bounds.width, a.bounds.height]) { coder.encode(Double(value), forKey: key) }
+}
+func _decode(_ a: NSTextAttachment, _ coder: NSCoder) {
+    // On Linux, asking for a key that isn't there fails the whole archive
+    func value<T: NSObject & NSCoding>(_ type: T.Type, _ key: String) -> T? { coder.containsValue(forKey: key) ? coder.decodeObject(of: type, forKey: key) : nil }
+    a.contents = value(NSData.self, "contents") as Data?
+    a.image = a.contents.flatMap { UIImage(data: $0) }
+    a.fileType = value(NSString.self, "type") as String?
+    if let d = value(NSData.self, "image") { a.image = UIImage(data: d as Data, scale: CGFloat(coder.decodeDouble(forKey: "scale"))) }
+    a.bounds = CGRect(x: coder.decodeDouble(forKey: "x"), y: coder.decodeDouble(forKey: "y"), width: coder.decodeDouble(forKey: "width"), height: coder.decodeDouble(forKey: "height"))
+}

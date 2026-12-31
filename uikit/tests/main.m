@@ -8275,6 +8275,11 @@ static void TestTextExtras(void) {
   CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // An attachment in an archive.
+  NSTextAttachment *full = [[NSTextAttachment alloc] initWithData:[@"abc" dataUsingEncoding:NSUTF8StringEncoding] ofType:@"public.text"];
+  full.bounds = CGRectMake(1, -2, 30, 40);
+  full = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:full]];
+  CHECK(full.contents.length == 3 && [full.fileType isEqual:@"public.text"] && CGRectEqualToRect(full.bounds, CGRectMake(1, -2, 30, 40)));
   // Undo with a block.
   NSUndoManager *u = [NSUndoManager new];
   NSMutableArray *list = [@[ @"one" ] mutableCopy];

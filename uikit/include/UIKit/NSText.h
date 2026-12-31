@@ -18,7 +18,7 @@ typedef NS_OPTIONS(NSInteger, NSUnderlineStyle) {
 typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1, NSWritingDirectionLeftToRight = 0, NSWritingDirectionRightToLeft = 1 };
 typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
   NSLineBreakStrategyNone = 0, NSLineBreakStrategyPushOut = 1, NSLineBreakStrategyHangulWordPriority = 2, NSLineBreakStrategyStandard = 0xFFFF,
-};
+} NS_SWIFT_NAME(NSParagraphStyle.LineBreakStrategy);
 UIKIT_EXTERN NSAttributedStringKey const NSFontAttributeName;             // UIFont
 UIKIT_EXTERN NSAttributedStringKey const NSParagraphStyleAttributeName;   // NSParagraphStyle
 UIKIT_EXTERN NSAttributedStringKey const NSForegroundColorAttributeName;  // UIColor

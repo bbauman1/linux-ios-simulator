@@ -367,6 +367,10 @@ void so_attributed_replace_attributed(void *a, SORange r, void *s) { [(NSMutable
 void so_attributed_add(void *a, void *d, SORange r) { [(NSMutableAttributedString *)a addAttributes:(NSDictionary *)d range:NSMakeRange(r.a, r.b)]; }
 void so_attributed_remove(void *a, void *name, SORange r) { [(NSMutableAttributedString *)a removeAttribute:(NSString *)name range:NSMakeRange(r.a, r.b)]; }
 void so_attributed_editing(void *a, int begins) { if (begins) [(NSMutableAttributedString *)a beginEditing]; else [(NSMutableAttributedString *)a endEditing]; }
+@interface NSObject (SOStorage)
+- (NSRange)simEdits;
+@end
+SORange so_storage_edits(void *s) { NSRange r = [(NSObject *)s simEdits]; return (SORange){r.location, r.length}; }
 long so_attributed_length(void *a) { return (long)[(NSAttributedString *)a length]; }
 void *so_attributed_string(void *a) { return [(NSAttributedString *)a string]; }
 void *so_attributed_at(void *a, long i, SORange *out) {

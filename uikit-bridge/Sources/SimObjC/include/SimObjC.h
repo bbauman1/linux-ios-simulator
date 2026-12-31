@@ -147,6 +147,8 @@ void so_attributed_editing(void *attributed, int begins);
 /// Opens a PDF context that hands the file to `done` when it ends.
 void so_begin_pdf(void *data, void (*done)(void *data, const void *_Nullable bytes, long length), SO4 bounds, void *_Nullable info);
 long so_attributed_length(void *attributed);
+/// How often a text storage was edited, and how many of these edits its own processing made.
+SORange so_storage_edits(void *storage);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));

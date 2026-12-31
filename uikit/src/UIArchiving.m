@@ -54,3 +54,24 @@
   return (id)([d fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)[c decodeIntegerForKey:@"traits"]] ?: d);
 }
 @end
+
+@implementation NSTextAttachment (NSTextAttachmentForObjectiveC)
++ (BOOL)supportsSecureCoding { return YES; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+  if (!(self = [self initWithData:[c decodeObjectOfClass:[NSData class] forKey:@"contents"] ofType:[c decodeObjectOfClass:[NSString class] forKey:@"type"]])) return nil;
+  NSData *image = [c decodeObjectOfClass:[NSData class] forKey:@"image"];
+  if (image) self.image = [UIImage imageWithData:image scale:[c decodeDoubleForKey:@"scale"] ?: 1];
+  self.bounds = CGRectMake([c decodeDoubleForKey:@"x"], [c decodeDoubleForKey:@"y"], [c decodeDoubleForKey:@"width"], [c decodeDoubleForKey:@"height"]);
+  return self;
+}
+- (void)encodeWithCoder:(NSCoder *)c {
+  NSData *contents = self.contents; CGRect b = self.bounds;
+  if (contents) [c encodeObject:contents forKey:@"contents"];
+  if (self.fileType) [c encodeObject:self.fileType forKey:@"type"];
+  if (!contents && self.image) {  // with contents the image is made from them again
+    [c encodeObject:UIImagePNGRepresentation(self.image) forKey:@"image"];
+    [c encodeDouble:self.image.scale forKey:@"scale"];
+  }
+  [c encodeDouble:b.origin.x forKey:@"x"]; [c encodeDouble:b.origin.y forKey:@"y"]; [c encodeDouble:b.size.width forKey:@"width"]; [c encodeDouble:b.size.height forKey:@"height"];
+}
+@end

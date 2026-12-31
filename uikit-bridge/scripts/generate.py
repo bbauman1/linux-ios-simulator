@@ -48,6 +48,10 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
 SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
     "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
+SWIFT_PROTOCOLS["NSTextAttachment"] = ["NSSecureCoding"]
+# Apps subclass this one, so its initializer is a designated one. SEL_INIT is the number of the selector init.
+SWIFT_MEMBERS["NSTextAttachment"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
+    "public required init?(coder: NSCoder) { _begin(); super.init(); if _end() { _construct(self, SEL_INIT, { o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P) -> _P?).self)(o, _S[SEL_INIT]!) }) }; _decode(self, coder) }"]
 for name in ("UIView", "UIViewController"):
     SWIFT_MEMBERS[name] = ["/// For apps that override it. Views and view controllers themselves write nothing.", "open func encode(with coder: NSCoder) {}"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
@@ -703,7 +707,7 @@ class Generator:
         copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
         mutable = copies and "NSMutableCopying" in self.conforms[name]
         self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []) + (['NSMutableCopying'] if mutable else []))}, @unchecked Sendable {{")
-        for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
+        for member in SWIFT_MEMBERS.get(name, []): self.line("  " + (member.replace("SEL_INIT", str(self.sel("init"))) if "SEL_INIT" in member else member))
         if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
         if mutable: self.line("  nonisolated open func mutableCopy(with zone: NSZone? = nil) -> Any { _frameworkCopy(mutable: true) }")
         own = [d for d in self.class_decls[name]]
