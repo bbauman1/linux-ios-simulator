@@ -135,8 +135,8 @@ extension View {
 
     nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: .use(animation), value: value) }
     @available(*, deprecated, message: "Use animation(_:value:) instead.")
-    nonisolated public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
-    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { effect { $0.animation = .transaction(transform) } }
+    nonisolated public func animation(_ animation: Animation?) -> some View { ScopedAnimationView(content: self, scope: .use(animation)) }
+    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { ScopedAnimationView(content: self, scope: .transaction(transform)) }
     /// Only for the changes that come with a new value.
     nonisolated public func transaction(value: some Equatable, _ transform: @escaping (inout Transaction) -> Void) -> some View { AnimatedView(content: self, animation: .transaction(transform), value: value) }
     /// Animates only what `body` adds to this view.
@@ -153,8 +153,8 @@ extension View {
     /// The animation around the body is kept, and the view inside goes on with it.
     nonisolated private func scoped<V: View>(_ change: @escaping (Animation?) -> Animation?, _ body: (PlaceholderContentView<Self>) -> V) -> some View {
         let outer = OuterAnimation()
-        let inside = effect { $0.animation = .transform { _ in outer.value } }
-        return body(PlaceholderContentView(view: AnyView(inside))).effect { $0.animation = .transform { outer.value = $0; return change($0) } }
+        let inside = ScopedAnimationView(content: self, scope: .transform { _ in outer.value })
+        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) })
     }
 }
 private final class OuterAnimation { var value: Animation? }
@@ -166,6 +166,26 @@ public struct AccessibilityTraits: OptionSet, Sendable {
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let isButton = Self(rawValue: 1), isHeader = Self(rawValue: 2), isSelected = Self(rawValue: 4), isImage = Self(rawValue: 8), isLink = Self(rawValue: 16), isStaticText = Self(rawValue: 32)
+}
+
+/// Says which animation the changes inside use, both for the drawing and for views with animatable data.
+struct ScopedAnimationView<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, scope: AnimationScope
+    func makeNode(_ context: NodeContext) -> Node { ScopedAnimationNode<Content>(context) }
+}
+final class ScopedAnimationNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override var scopedAnimation: AnimationScope { (view as? ScopedAnimationView<Content>)?.scope ?? .inherited }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, apart { (view as! ScopedAnimationView<Content>).content as any View }, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] {
+        super.makeItems().map { EffectItem($0, id: host.itemID(id, $0.id), env: env) { [scope = scopedAnimation] in $0.animation = scope } }
+    }
 }
 
 /// Tags the drawing with an animation on the updates in which `value` changes.
