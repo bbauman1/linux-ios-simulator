@@ -157,7 +157,14 @@ export class Simulator extends EventEmitter<Events> {
   }
 
   /** Before looking for an element, so that it isn't read on its way. On a screen that never rests, that can't be avoided. */
-  async rest(): Promise<void> { await this.settle(this.#restless ? 100 : undefined); }
+  async rest(): Promise<void> {
+    if (this.#restless) { await this.settle(100); return; }
+    const start = performance.now();
+    await this.settle();
+    // The action before this one has waited already, and yet something moves. So it is a game or a clock, which never rests or only
+    // by chance. Waiting as long again around each action would only cost time.
+    if (performance.now() - start > 1500) this.#restless = 3;
+  }
 
   async terminate(): Promise<void> { await this.#stopApp(); }
 
@@ -239,18 +246,14 @@ export class Simulator extends EventEmitter<Events> {
   #restless = 0;
   /** False when the app was still busy at the timeout, for example showing a spinner. */
   async settle(timeout?: number): Promise<boolean> {
-    const limit = timeout ?? (this.#restless ? 700 : 5000), start = performance.now();
-    // Games and clocks never rest, or only by chance. Waiting as long again around each action would only cost time.
-    const note = () => { if (performance.now() - start > 2000) this.#restless = 3; };
+    const limit = timeout ?? (this.#restless ? 700 : 5000);
     try {
       await this.request("idle", {}, limit);
       if (this.#restless) this.#restless--;
-      note();
       return true;
     } catch (error) {
       if (error instanceof TimeoutError) {
-        if (this.#restless && limit > 100) this.#restless = 3;
-        note();
+        if (limit >= 5000 || this.#restless && limit > 100) this.#restless = 3;
         return false;
       }
       throw error;
