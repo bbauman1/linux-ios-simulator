@@ -953,6 +953,23 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
+    /// On Apple's systems an AnyObject can be asked like a dictionary: `item["Title"] as? String`. Without types, this goes by the name's
+    /// declaration: as an AnyObject, or as what a closure or loop is given in a file that has AnyObject. The function takes dictionaries too.
+    private func asksUnknownObject(_ n: SubscriptCallExprSyntax) -> Bool {
+        guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.arguments.count == 1, let key = n.arguments.first, key.label == nil, key.expression.is(StringLiteralExprSyntax.self),
+              n.trailingClosure == nil, n.nextToken(viewMode: .sourceAccurate)?.text == "as" else { return false }
+        let file = n.root.description
+        guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
+        return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
+    }
+    override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if asksUnknownObject(n) {
+            let start = range(n).lowerBound
+            edits.append((start..<start, "_simItem("))
+            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
+        return .visitChildren
+    }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
         let called = n.calledExpression.trimmedDescription

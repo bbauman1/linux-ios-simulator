@@ -46,7 +46,7 @@ public let kCTFontStyleNameKey: CFString = "CTFontSubFamilyName"
 public let kCTFontManagerErrorDomain: CFString = "com.apple.CoreText.CTFontManagerErrorDomain"
 public let kCTFontManagerErrorFontURLsKey: CFString = "CTFontManagerErrorFontURLs"
 
-public let kCTFontManagerRegisteredFontsChangedNotification: CFString = "CTFontManagerFontChangedNotification"
+public let kCTFontManagerRegisteredFontsChangedNotification = NSNotification.Name("CTFontManagerFontChangedNotification")
 
 public typealias CTFontTableTag = FourCharCode
 public typealias FourCharCode = UInt32
