@@ -802,6 +802,8 @@ static void TestImages(void) {
   }];
   CHECK(made.size.width == 10 && made.size.height == 5 && made.scale == 3);
   UIImage *back = [UIImage imageWithData:UIImagePNGRepresentation(made) scale:3];
+  UIImage *heic = [UIImage imageWithData:UIImageHEICRepresentation(made) scale:3];
+  CHECK(heic != nil && heic.size.width == back.size.width);
   CHECK(back.size.width == 10 && CGImageGetHeight(back.CGImage) == 15);
   UIImageView *v = [[UIImageView alloc] initWithImage:made];
   CHECK(CGSizeEqualToSize(v.bounds.size, made.size) && CGSizeEqualToSize(v.intrinsicContentSize, made.size));

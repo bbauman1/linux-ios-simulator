@@ -574,6 +574,12 @@ void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *conte
   dispatch_async(dispatch_get_main_queue(), ^{ ((void (*)(id, SEL, UIImage *, NSError *, void *))[target methodForSelector:done])(target, done, i, error, context); });
 }
 NSData *UIImagePNGRepresentation(UIImage *i) { return Encode(i, -1); }
+NSData *UIImageHEICRepresentation(UIImage *i) {
+  CGImageRef c = i.CGImage;
+  CGImageAlphaInfo a = c ? CGImageGetAlphaInfo(c) : kCGImageAlphaNone;
+  BOOL solid = a == kCGImageAlphaNone || a == kCGImageAlphaNoneSkipLast || a == kCGImageAlphaNoneSkipFirst;
+  return solid ? UIImageJPEGRepresentation(i, 0.9) : UIImagePNGRepresentation(i);
+}
 NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(0, MIN(1, q))); }
 
 #pragma mark Drawing into images
