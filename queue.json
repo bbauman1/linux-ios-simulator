@@ -119,7 +119,9 @@
    "sha": "6a7c659dd183e0e2a74d6906af5e2e04d82d5e68",
    "title": "Faster large blurs that grow or shrink",
    "body": "Large blurs cost less while they grow or shrink.\n\n- A large picture with a small blur that changes from frame to frame is blurred a band of rows at a time, when its rows are drawn. The numbers for a whole screen didn't fit in any cache. A blur that stays the same is still worked out once and kept.\n- Blurs reuse the memory of their cells, average small cells many at once, and look at colors on all cores.\n\nMeasured on four cores, median and slowest tenth of the drawing times:\n\n| | before | now |\n| --- | --- | --- |\n| A page with a growing blur, iPad Pro 11 | 7 / 20 ms | 7 / 16.5 ms |\n| Covers that turn, fade and blur, iPhone 17 | 15.2 / 22 ms | 13.7 / 19 ms |\n\nTested with the renderer's checks, the unit tests of the other libraries, and test apps 01 and 03 next to Apple's pictures.",
-   "since": 1798694663.8713553
+   "since": 1798694663.8713553,
+   "ok": "6a7c659dd183e0e2a74d6906af5e2e04d82d5e68",
+   "on": "a6277127f05aaf50a59dc5ee6a2e9cd7d341aeaf"
   },
   {
    "pr": 1000201,
@@ -153,8 +155,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798695433.9461527,
-  "beat": 1798695433.9461527
+  "since": 1798695440.2910485,
+  "beat": 1798695440.2910485
  },
  "limit": 8,
  "runs": [
@@ -204,18 +206,6 @@
    "clashing": [
     1000142
    ]
-  },
-  {
-   "by": "1e226839",
-   "kind": "check",
-   "prs": [
-    1000199
-   ],
-   "shas": [
-    "6a7c659dd183e0e2a74d6906af5e2e04d82d5e68"
-   ],
-   "since": 1798694674.5147405,
-   "beat": 1798695431.557833
   },
   {
    "by": "ceadfb55",
