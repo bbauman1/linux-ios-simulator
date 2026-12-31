@@ -124,7 +124,7 @@
   {
    "pr": 1000131,
    "branch": "swiftui/closed-stacks",
-   "sha": "1d630fdf7da2cb38bb1164314ca90ad344048c34",
+   "sha": "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
    "title": "Closed navigation stacks and ended timers leave memory",
    "body": "Two leaks that showed in an app that was used for minutes.\n\n**Closed navigation stacks.** A stack's state has the actions that push and pop. They hold the stack, which holds the state, so every sheet with a `NavigationStack` stayed in memory after it closed, with whatever the app gave it. State that keeps such actions now lets go of them when its view leaves for good (`HoldsItsView`). Test: `aClosedStackLeavesNothingBehind`, which found all four closed pages before.\n\n**Timers.** Foundation's `Timer` on Linux holds itself and gives Core Foundation no way to let go, so every timer stayed for good, with what its block holds. Repeating effects make many a second. `CLocalized/timers.c` puts a function in Foundation's jump table for `CFRunLoopTimerCreate` that adds the missing release. Test: `TimerTests`.",
    "since": 1798682035.969906
@@ -150,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682270.447438,
-  "beat": 1798682270.447438
+  "since": 1798682288.4492881,
+  "beat": 1798682288.4492884
  },
  "limit": 8,
  "runs": [
