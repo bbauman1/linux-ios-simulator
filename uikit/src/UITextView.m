@@ -228,6 +228,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (self.scrollEnabled || _layoutWidth <= 0 || _layoutWidth >= s.width) return s;
   return CGSizeMake(s.width, [self simSizeFor:_layoutWidth].height);
 }
+- (CGFloat)simGivenWidth { return _layoutWidth; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w {
   if (self.scrollEnabled || fabs(w - _layoutWidth) < 0.01) return NO;
   CGFloat before = self.simLayoutIntrinsicSize.height;

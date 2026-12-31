@@ -5660,6 +5660,39 @@ static void TestLabelSecondPass(void) {
 @implementation MarginTeller
 - (void)layoutMarginsDidChange { [super layoutMarginsDidChange]; self.told++; }
 @end
+// A view that measures its content in the middle of a layout, as the panels of FloatingPanel do.
+@interface MeasuringPanel : UIView @property(nonatomic) UIView *content; @property(nonatomic) int laidOut; @end
+@implementation MeasuringPanel
+- (CGSize)intrinsicContentSize { return [_content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize]; }
+- (void)layoutSubviews { [super layoutSubviews]; _laidOut++; }
+@end
+static void TestMeasuringDuringLayout(void) {
+  UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
+  MeasuringPanel *panel = [MeasuringPanel new];
+  UILabel *text = [UILabel new];
+  text.numberOfLines = 0;
+  text.text = @"A long text that needs more than one line at a width of two hundred points";
+  UIView *content = panel.content = [UIView new];
+  NSArray<UIView *> *all = @[ panel, content, text ];
+  for (UIView *v in all) v.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:panel]; [panel addSubview:content]; [content addSubview:text];
+  [NSLayoutConstraint activateConstraints:@[
+    [panel.topAnchor constraintEqualToAnchor:root.topAnchor], [panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor], [panel.widthAnchor constraintEqualToConstant:200],
+    [content.topAnchor constraintEqualToAnchor:panel.topAnchor], [content.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+    [text.topAnchor constraintEqualToAnchor:content.topAnchor], [text.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+    [text.leadingAnchor constraintEqualToAnchor:content.leadingAnchor], [text.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  CHECK(panel.laidOut < 5 && !root.layer.needsLayout);
+  CGFloat high = text.frame.size.height;
+  CHECK(high > 30 && text.frame.size.width == 200);
+  // Measuring changes nothing that is laid out.
+  CGSize one = [content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  CHECK(one.width > 200 && one.height < high && !root.layer.needsLayout);
+  [root setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK(text.frame.size.height == high);
+}
 static void TestMarginsWithSafeArea(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -11442,7 +11475,8 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMeasuringDuringLayout();
+ TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
