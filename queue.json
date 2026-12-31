@@ -80,7 +80,9 @@
    "title": "Make empty attributed strings, and bundles of empty string catalogs",
    "body": "Two gaps that stopped open source apps from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, which Foundation on Linux doesn't have.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n\nEach has a test.",
    "since": 1798689164.5615268,
-   "hurry": false
+   "hurry": false,
+   "ok": "c2dc1083b9cec57ae929fd419e042f863acfad47",
+   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
   },
   {
    "pr": 1000173,
@@ -170,8 +172,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690756.5103953,
-  "beat": 1798690756.5103953
+  "since": 1798690760.847033,
+  "beat": 1798690760.8470333
  },
  "limit": 8,
  "runs": [
@@ -198,18 +200,6 @@
    ],
    "since": 1798689492.7368388,
    "beat": 1798690712.3525465
-  },
-  {
-   "by": "ae6756ef",
-   "kind": "check",
-   "prs": [
-    1000172
-   ],
-   "shas": [
-    "c2dc1083b9cec57ae929fd419e042f863acfad47"
-   ],
-   "since": 1798689680.1587226,
-   "beat": 1798690684.1884081
   },
   {
    "by": "8a36d4cf",
