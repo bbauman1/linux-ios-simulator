@@ -341,7 +341,7 @@ public struct NavigationStack<Data, Root: View>: View {
             store.closed = []
             for tell in closed { tell() }
         }
-        .animation(.push, value: screens.map(\.id))
+        .animation(.push(onGlass: usesGlass), value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
@@ -390,6 +390,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
         .environment(\.previousBar, previous.map(store.bar(for:)))
+        .barElement(.page)
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.
     private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer && !(isWide && sizeClass == .regular) }
@@ -522,7 +523,10 @@ struct SearchRow: View {
 }
 private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
 private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct FloatingKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    /// In a menu or a calendar next to its button.
+    var isFloating: Bool { get { self[FloatingKey.self] } set { self[FloatingKey.self] = newValue } }
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
     @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
 }
@@ -711,13 +715,13 @@ struct NavigationBar: View {
                 if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
                 if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
-                    Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
+                    Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass().barElement(.chevron)
                 }
-                glassGroups(.leading)
+                glassGroups(.leading).barElement(.item)
             }
             HStack(spacing: 12) {
-                glassGroups(.trailing)
-                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
+                glassGroups(.trailing).barElement(.item)
+                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass().barElement(.item) }
                 if hasInlineSearch, let content = bar.search {
                     SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
                 }
@@ -775,26 +779,26 @@ struct NavigationBar: View {
                     if !isRoot, !bar.hidesBack {
                         Button(action: back) {
                             HStack(spacing: 5) {
-                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
-                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
+                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true).barElement(.chevron)
+                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }.barElement(.backTitle)
                             }
                             .contentShape(Rectangle().inset(by: -10))  // also between the two and around them
                         }
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    if !items(.leading).isEmpty { BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content }) }
+                    if !items(.leading).isEmpty { BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content }).barElement(.item) }
                     if isEditor { titleView(isTitle: true).environment(\.labelStyle, AnyLabelStyle()) }
                 }
                 .modifier(BarButtonLook())
                 HStack(spacing: 16) {
-                    BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) })
+                    BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).barElement(.item)
                     if hasInlineSearch, let content = bar.search {
                         SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 238).environment(\.isInBar, false).imageScale(.medium).padding(.trailing, 1)
                     }
                 }
                 .modifier(BarButtonLook())
-                ZStack { titleView }
+                ZStack { titleView }.barElement(.title)
             }
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
@@ -809,7 +813,7 @@ struct NavigationBar: View {
                 let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
                 VStack(alignment: .leading, spacing: -2 - 1 / 3) {
                     if usesGlass, let own = items(.largeTitle).first { own.element.content } else {
-                        title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                        title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader).barElement(.largeTitle)
                     }
                     if hasSubtitle {
                         Group { if let own { own.element.content.imageScale(.large).frame(maxWidth: .infinity) } else { bar.subtitle.font(.caption2.weight(.medium)).foregroundStyle(Color.secondary).lineLimit(1) } }
@@ -824,9 +828,11 @@ struct NavigationBar: View {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
+        .barElement(usesGlass ? .glassBar : .bar)
     }
 }
 
@@ -1008,6 +1014,7 @@ struct Presentation: Identifiable {
     let dismiss: @MainActor () -> Void
     /// Menus and bubbles stay beside what opened them.
     var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
+    var motion: Animation { kind == .alert || kind == .dialog ? .question : .present }
 }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
@@ -1026,6 +1033,7 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
+    @State private var depths = SheetDepths()
     /// Sheets that leave what is behind them usable.
     @State private var open: Set<Int> = []
     @Environment(\.editing) private var editing
@@ -1057,7 +1065,7 @@ struct PresentationRoot<Content: View>: View {
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
                     $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
-                .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .modifyItems { [ids = usesGlass ? [] : presented.map(\.id), isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard, depth: { [depths] in ids.compactMap { depths.values[$0] }.max() }) }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
@@ -1065,7 +1073,7 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(item: item, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
                 .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
@@ -1082,8 +1090,8 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(PresentationKey.self) { [isInPartialSheet] all in
             let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
-            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
-            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+            if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : opened.motion }
+            else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : closed.motion }
             presented = new
         }
         .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
@@ -1097,7 +1105,7 @@ struct PresentationRoot<Content: View>: View {
 }
 struct PresentationView: View {
     let item: Presentation
-    var isBehind = false, isOver = false
+    var depths: SheetDepths?, isBehind = false, isOver = false
     let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
@@ -1108,7 +1116,7 @@ struct PresentationView: View {
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
-            SheetView(item: item, isBehind: isBehind, isOver: isOver, setFull: setFull)
+            SheetView(item: item, depths: depths, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
         case .dialog where (usesGlass || isWide) && item.anchor != nil:
@@ -1122,8 +1130,10 @@ struct PresentationView: View {
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
-                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
-                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
+                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8)
+                    // Choices come from just below the screen: their own height and what is under them.
+                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.move(.bottom), .window(.bottom, 0.04)], removal: [.move(.bottom), .window(.bottom, 0.04)]))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
             }
         case .floating:
             ZStack {
@@ -1146,23 +1156,28 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
-        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = isCard ? (window.width - 32) / window.width : 1
+        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
+        // The way down is even, and the sides come in a little sooner, by up to 16 points.
+        let depth = self.depth() ?? (isCard ? 1 : 0), scale = 1 - 32 * depth * (1 + 0.38 * (1 - depth)) / max(window.width, 33)
         var black = RenderNode(id: -id, frame: window)
-        black.opacity = isCard ? 1 : 0
+        black.opacity = depth > 0 ? 1 : 0
+        // There from the first moment to the last.
+        black.animation = depth > 0 ? .use(nil) : .transform { $0.map { _ in .linear(duration: 0.05).delay(0.35) } }
         black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: isCard ? context.safeArea.minY - context.container.minY : 0))
+        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: depth * (context.safeArea.minY - context.container.minY)))
         // Never quite square, so that both forms have the same corners to blend.
-        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0.001).path(in: card.bounds)
+        card.clip = RoundedRectangle(cornerRadius: depth == 1 ? 10 / scale : max(min(20 * depth, 1) * (context.safeArea.minY > 30 ? 55 - 45 * depth : 10), 0.001)).path(in: card.bounds)
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
-        dim.opacity = isCard ? 1 : 0
+        // Below the full height, the sheet's own shade covers the window.
+        dim.opacity = isCard ? depth : 0
         card.children.append(dim)
         return [black, card]
     }
@@ -1218,6 +1233,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     $0.outerSearch = nil
                     ($0.splitToggle, $0.columnKind, $0.columnFloats, $0.topTabsHeight, $0.tabRow, $0.tabPlacement, $0.hasTabsInSidebar) = (nil, .none, false, 0, 0, .init(), false)
+                    $0.isFloating = kind == .floating
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     // The color of a button's label is not for what is presented from inside it. An app's own color stays.
                     if $0.foregroundStyle?.isButtons == true { $0.foregroundStyle = nil }
