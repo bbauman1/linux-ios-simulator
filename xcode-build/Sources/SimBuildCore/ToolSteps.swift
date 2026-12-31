@@ -568,7 +568,7 @@ public enum ToolSteps {
     /// Turns `import UIKit.UIImage` into `import UIKit`. Apple's modules are C modules with a part for each header. Ours are
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
-        guard text.contains("import ") else { return nil }
+        guard text.contains("import ") || text.contains("canImport(") else { return nil }
         // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
         if text.contains("import SwiftUICore") {
             let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }
@@ -591,6 +591,14 @@ public enum ToolSteps {
                             "UserNotificationsUI", "VideoToolbox", "Vision", "VisionKit", "WatchConnectivity", "WebKit"]
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            // `canImport(CoreML.MLState)` asks if the SDK is new enough. Foundation has parts that are only on the Mac, such as NSTask.
+            if line.contains("canImport("), line.drop(while: \.isWhitespace).hasPrefix("#") {
+                let asked = line.replacing(#/\bcanImport\(\s*(\w+)((?:\.\w+)+)\s*\)/#) { match in
+                    modules.contains(String(match.1)) && match.1 != "Foundation" ? "canImport(\(match.1))" : String(match.0)
+                }
+                if asked != line { changed = true }
+                return String(asked)
+            }
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
                   modules.contains(String(match.2)) else { return String(line) }
             changed = true

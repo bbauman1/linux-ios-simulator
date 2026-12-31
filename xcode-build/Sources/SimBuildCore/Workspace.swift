@@ -29,7 +29,15 @@ public enum Workspace {
         guard Files.exists(path) else { throw SimBuildError("no such file: \(path)") }
         if ["xcodeproj", "xcworkspace"].contains(path.pathExtension) { return path }
         if path.lastPathComponent == "Package.swift" { return path.deletingLastPathComponent }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        var names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        if names.contains("Package.swift") {
+            // CocoaPods' template for libraries puts a link to the example's pods next to the package, and older versions of SwiftPM made
+            // projects from packages. Both are only as good as the last time someone made them.
+            names.removeAll { name in
+                name == "_Pods.xcodeproj" || (name.pathExtension == "xcodeproj"
+                    && readText(path.appending(path: name + "/project.pbxproj"))?.contains("::SwiftPMPackageDescription\"") == true)
+            }
+        }
         for type in ["xcworkspace", "xcodeproj"] {
             let matches = names.filter { $0.pathExtension == type }.sorted()
             if matches.count == 1 { return path.appending(path: matches[0]) }
