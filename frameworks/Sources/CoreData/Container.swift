@@ -48,11 +48,6 @@ open class NSPersistentContainer: NSObject, @unchecked Sendable {
   open func performBackgroundTask(_ block: @escaping (NSManagedObjectContext) -> Void) { let context = newBackgroundContext(); context.perform { block(context) } }
   public func performBackgroundTask<T>(_ block: @escaping (NSManagedObjectContext) throws -> T) async rethrows -> T { let context = newBackgroundContext(); return try await context.perform { try block(context) } }
 }
-public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSet, Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let dryRun = Self(rawValue: 2), printSchema = Self(rawValue: 4)
-}
 /// Works like its parent class. Nothing goes to iCloud.
 open class NSPersistentCloudKitContainer: NSPersistentContainer, @unchecked Sendable {
   open func initializeCloudKitSchema(options: NSPersistentCloudKitContainerSchemaInitializationOptions = []) throws {}
