@@ -1,12 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000167,
+   "branch": "uikit-bridge/public-shadow",
+   "sha": "0e406452c6d1c7989c1c4bbff802f5ec0c78c51c",
+   "title": "Foundation's classes can fulfil public protocols of packages again (Kingfisher)",
+   "body": "Kingfisher and other packages in which a Foundation class fulfils a public protocol didn't build: \"method 'addOperation' must be declared public because it matches a requirement in public protocol 'CallbackOperationQueue'\". Swift took the replacement in `FoundationShadow.swift`, which wasn't public, for the package's requirement.\n\nThe members in that file are public now. A module's own one still wins over those of other modules, so nothing becomes ambiguous.\n\nTested: `OwnNamesTests` has four such protocols now and passes; it fails without the change. Two libraries that both carry the file, in one app that uses the same methods, build and run in Swift 5 and Swift 6 mode. Kingfisher compiles again in an app that uses it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798688893.9771228,
+   "hurry": true
+  },
+  {
    "pr": 1000163,
    "branch": "viewer/notifications",
    "sha": "ef51f412ea31c19909961ff3aa5eab28a47de3cc",
    "title": "tapsim notifications: list an app's reminders, show one early, tap it",
    "body": "`tapsim notifications` lists an app's own notifications: which wait, for when, and which were shown. `deliver=<id>` shows a waiting one now, so nobody has to wait for tomorrow's reminder. `open=<id>` taps one that was shown, and `button=<title>` with it chooses one of its actions, with `text=` for one that asks for text.\n\nUserNotifications answers through the new function `tapsim_notifications`, which simlink looks up as it does for pushes. Tests: ServicesTests (44 of 44), the viewer's actions tests with the fake app.",
-   "since": 1798688218.471017
+   "since": 1798688218.471017,
+   "hurry": false
   },
   {
    "pr": 1000139,
@@ -36,7 +46,8 @@
    "sha": "6cc8d75cbc8fd8bbfae6e62ddfcfea8b34b13b8c",
    "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798687245.0551038
+   "since": 1798687245.0551038,
+   "hurry": false
   },
   {
    "pr": 1000159,
@@ -46,7 +57,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nSwiftUI\n- Sheets, alerts and covers opened from a half-height sheet go over the whole window instead of staying inside it\n- Preference overlays know their value the first time they are drawn\n- No keyboard for views that take the focus only for keys\n- `Font.scaled(by:)`, `windowBackground`, a slider's step of its value's stride, `Namespace` as Sendable\n\nUIKit and the bridge\n- `frame(in:)` for views, bar buttons and tabs; popovers can point at a tab\n- `UITextDirection.storage` and `.layout`, `UICornerConfiguration` with uniform corners, behavioral style of sliders, `superclass` and `accessibilityActivate()` of any object, legibility weights between the two frameworks\n- The source rewriter lets a `deinit` cancel a stored dispatch source\n\nFrameworks\n- Charts: marks whose ends are moved, `offset(x:yStart:yEnd:)` and the like\n- SwiftData models with `let` properties, Markdown with an app's own attributes, `NSAttributedString()` without UIKit\n\nIcons for routes, shoe prints, walking and a heart rate, with measured sizes.\n\nEach has a check in the tests of its part where it does something visible.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798687464.9370008,
    "ok": "ef8b585daf8522b5ccb59a243db14f2e5a8ee809",
-   "on": "998eac91292a9810dec73dd98bff0ea6c210b6ef"
+   "on": "998eac91292a9810dec73dd98bff0ea6c210b6ef",
+   "hurry": false
   },
   {
    "pr": 1000160,
@@ -56,7 +68,8 @@
    "body": "SwiftUI: the last findings of earlier reviews, and text heights measured on Apple's simulator.\n\n- An empty text has no width but is 14 points high, as on iOS 18 and 27.\n- Texts shortened at the start or in the middle show their dots when a text renderer draws them.\n- A sideways lazy row grows when taller cells further on come into view.\n- A background given to a subscription store itself is drawn.\n- An app's commands keep their state between keyboard shortcuts.\n- Small capitals are read aloud as they were written.",
    "since": 1798687778.9866338,
    "ok": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
-   "on": "6b97afda0a80943c2eb1a6ac6c468559b95d481c"
+   "on": "6b97afda0a80943c2eb1a6ac6c468559b95d481c",
+   "hurry": false
   },
   {
    "pr": 1000165,
@@ -64,7 +77,8 @@
    "sha": "9c3b37480fe22eed1660471d75894cc074318c4d",
    "title": "Read and write more kinds of image files, and faster distortion effects",
    "body": "**Image files**\n- Read: animated PNG, TIFF (all common kinds: grey, colours, tables, CMYK, 1 to 32 bits; plain, LZW, PackBits and Deflate; strips, tiles and pages), BMP with runs, and icons with all their sizes. They work in ImageIO for Swift and Objective-C, and in `UIImage`.\n- Write: animated PNG, TIFF, HEIC and AVIF, and `UIImage.heicData()`.\n- Pillow, ImageMagick and FFmpeg read 60 test files next to ours: at most one level apart. 6,000 damaged files don't crash it.\n- `setup.sh` and `install.sh` add libheif's two encoder plugins (about 60 KB each; the libraries behind them come with FFmpeg already). Without them only writing HEIC and AVIF fails, with a line that says what to install.\n\n**Text**\n- Raised and lowered text makes its line taller on its side and keeps the room on the other, as measured in SwiftUI on iOS 18.0 and 27.2.\n\n**Shaders**\n- Metal functions with an index inside an index (`a[b[0]]`) run on eight pixels at once.\n- Distortion effects: a full page takes about 6 ms on four cores, was 17.\n- Effects that twist a page (swirls) read the page ahead: about 19 ms for two pages at once, was 24.\n\n**Metal**\n- With four samples a pixel, edges on targets with 16 or 32 bits a channel could count a wrong sample since #613. `metal_shader_tests` found it.\n\nTests: renderer, ImageIO in both languages, an index inside an index in a Metal shader.",
-   "since": 1798688613.0174263
+   "since": 1798688613.0174263,
+   "hurry": false
   },
   {
    "pr": 1000166,
@@ -72,15 +86,8 @@
    "sha": "3540832cab3532360f4582a6d96197577f86e5b3",
    "title": "Wikipedia opens: more of UIKit, Core Data and simbuild for apps with Objective-C",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nWikipedia's iOS app, which mixes Swift and Objective-C, builds from its unmodified project and works: the feed, articles, search, the map in Places, Saved and Activity. It was tried against a made-up server. What it needed:\n\n**simbuild**\n- Objective-C code finds the Swift classes of other libraries by their short names.\n- A package that a framework of the app contains is used from there, not linked a second time.\n- `#available` follows the simulated iOS with the compiler for Objective-C apps too, so apps don't show their iOS 26 look on iOS 18.\n- A framework's own copy of a header and the original count as one file, and a target finds its private headers.\n\n**Foundation, Core Data and other frameworks**\n- Texts with plurals from Objective-C, class properties of `NSLocale` and `NSDate`, and nullable names as Apple has them.\n- Core Data's fetched results controller, transformers and batch requests from Objective-C.\n\n**UIKit**\n- Pages hear of their safe area before they are laid out.\n- A page can hide the tab bar and still show its toolbar.\n- `layoutMargins` tells of the superview's margins that a view keeps.\n- Setting up a cell or button no longer calls an app's `setNeedsLayout` too early, and a button's `titleLabel` can be tied to the button at once.\n\n**SwiftUI**\n- A segmented picker has segments of one width, as wide as the longest title needs.\n- `List` follows `contentMargins`, and a geometry reader finds its safe area when heights don't add up exactly.\n\nTests for these are in `uikit/tests`, `swiftui/Tests`, `xcode-build/Tests` and `compiler/tests`. Articles need the next release of the compiler package because of PR 611.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798688784.7121565
-  },
-  {
-   "pr": 1000167,
-   "branch": "uikit-bridge/public-shadow",
-   "sha": "0e406452c6d1c7989c1c4bbff802f5ec0c78c51c",
-   "title": "Foundation's classes can fulfil public protocols of packages again (Kingfisher)",
-   "body": "Kingfisher and other packages in which a Foundation class fulfils a public protocol didn't build: \"method 'addOperation' must be declared public because it matches a requirement in public protocol 'CallbackOperationQueue'\". Swift took the replacement in `FoundationShadow.swift`, which wasn't public, for the package's requirement.\n\nThe members in that file are public now. A module's own one still wins over those of other modules, so nothing becomes ambiguous.\n\nTested: `OwnNamesTests` has four such protocols now and passes; it fails without the change. Two libraries that both carry the file, in one app that uses the same methods, build and run in Swift 5 and Swift 6 mode. Kingfisher compiles again in an app that uses it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798688893.9771228
+   "since": 1798688784.7121565,
+   "hurry": false
   }
  ],
  "refused": {
