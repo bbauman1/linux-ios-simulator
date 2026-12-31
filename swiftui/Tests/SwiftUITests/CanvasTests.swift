@@ -20,6 +20,26 @@ import Testing
         guard case .shape(let path, .linear(_, let start, let end), _) = node.content else { Issue.record("no gradient"); return }
         #expect(path.boundingRect == CGRect(x: 30, y: 40, width: 60, height: 80) && abs(start.x - 0.2) < 0.001 && abs(end.x - 0.5) < 0.001)
     }
+    @Test func gradientsStretchWithTheirShape() {
+        let ramp = Gradient(colors: [.red, .blue]), from = CGPoint(x: 5, y: 0), to = CGPoint(x: 20, y: 0)
+        let shadings: [GraphicsContext.Shading] = [.linearGradient(ramp, startPoint: from, endPoint: to), .radialGradient(ramp, center: from, startRadius: 0, endRadius: 40), .conicGradient(ramp, center: from), .style(.radialGradient(ramp, center: .center, startRadius: 0, endRadius: 40))]
+        func matrix(_ change: @escaping (inout GraphicsContext) -> Void, stroked: Bool = false) -> [Bool] {
+            shadings.map { shading in
+                let node = drawn(Canvas { c, _ in change(&c); if stroked { c.stroke(box, with: shading, lineWidth: 4) } else { c.fill(box, with: shading) } })
+                return all(node).contains { !$0.transforms.isEmpty }
+            }
+        }
+        #expect(matrix { $0.scaleBy(x: 1.5, y: 1) } == [true, true, true, true])
+        #expect(matrix({ $0.scaleBy(x: 1.5, y: 1) }, stroked: true) == [true, true, true, true])
+        // Turned or grown evenly, circles stay round and need no transform; mirrored, only the angles change their way.
+        #expect(matrix { $0.rotate(by: .degrees(30)); $0.scaleBy(x: 2, y: 2) } == [false, false, false, true])
+        #expect(matrix { $0.scaleBy(x: -1, y: 1) } == [false, false, true, true])
+        #expect(matrix { $0.translateBy(x: 3, y: 4) } == [false, false, false, false])
+        // The radii stay in the coordinates of the context, and the shape too.
+        let node = drawn(Canvas { c, _ in c.scaleBy(x: 1.5, y: 1); c.fill(box, with: shadings[1]) }).children[0]
+        guard let inner = node.children.first, case .shape(_, .radial(_, let center, let start, let end), _) = inner.content else { Issue.record("no gradient"); return }
+        #expect(inner.frame == CGRect(x: 10, y: 20, width: 30, height: 40) && start == 0 && end == 40 && abs(center.x + 5.0 / 30) < 0.001 && abs(center.y + 0.5) < 0.001)
+    }
     @Test func stylesCountWithinTheShape() {
         let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
         #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
