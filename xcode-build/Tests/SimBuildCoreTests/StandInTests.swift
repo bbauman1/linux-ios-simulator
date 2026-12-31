@@ -69,7 +69,11 @@ final class StandInTests: XCTestCase {
             - (void)rest;
             @end
             NS_SWIFT_NAME(Event)
+            #if KIT_2
+            @interface KitEvent : NSObject
+            #else
             @interface KitEvent : NSObject <Writable>
+            #endif
             - (instancetype)init NS_DESIGNATED_INITIALIZER;
             @end
             """

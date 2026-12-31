@@ -474,7 +474,7 @@ struct HeaderDemands {
     /// Also adds the names that classes have in Swift to `superclasses`.
     init(in headers: String, superclasses: inout [String: String]) {
         let name = "[A-Za-z_][A-Za-z0-9_]*"
-        for found in MetalNames.matches(headers, "NS_SWIFT_NAME\\((\(name))\\)\\s*@interface\\s+(\(name))") where superclasses[found[1]] == nil { superclasses[found[1]] = found[2] }
+        for found in MetalNames.matches(headers, "NS_SWIFT_NAME\\((\(name))\\)\\s*(?:#[^\\n]*\\n\\s*)*@interface\\s+(\(name))") where superclasses[found[1]] == nil { superclasses[found[1]] = found[2] }
         // Macros such as `NO_INIT`, which take `init` away and so ask for it
         let macros = MetalNames.matches(headers, "^[ \\t]*#[ \\t]*define[ \\t]+(\(name))((?:[^\\n]*\\\\\\n)*[^\\n]*)").filter { $0[2].contains(")init") || $0[2].contains(") init") }.map { $0[1] }
         var asksForInit: Set<String> = []
