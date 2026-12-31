@@ -40,8 +40,6 @@ extension NSAttributedString {
     }
 }
 extension NSMutableAttributedString {
-    /// Fonts are chosen while the text is drawn, and attributes stay as the app set them.
-    public func fixAttributes(in range: NSRange) {}
     public func read(from data: Data, options: [NSAttributedString.DocumentReadingOptionKey: Any] = [:], documentAttributes: UnsafeMutablePointer<NSDictionary?>? = nil) throws {
         setAttributedString(try NSAttributedString(data: data, options: options, documentAttributes: documentAttributes))
     }
