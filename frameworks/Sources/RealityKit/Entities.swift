@@ -101,6 +101,7 @@ open class Entity: Identifiable, Hashable, CustomDebugStringConvertible, @unchec
   public private(set) weak var parent: Entity?
   weak var home: Scene?
   var sounds: [WeakSound] = []
+  var cloud: RunningEmitter?
   public var scene: Scene? { home ?? parent?.scene }
   public var children: ChildCollection { get { ChildCollection(entity: self) } set {} }
   open func addChild(_ child: Entity, preservingWorldTransform keep: Bool = false) { insert(child, kids.count, keep) }

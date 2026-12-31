@@ -144,7 +144,7 @@ open class AudioResource: NSObject, @unchecked Sendable {
   public struct Normalization: Hashable, Sendable { private let name: String; public static let dynamic = Self(name: "dynamic") }
   /// Older apps say here what the components say now.
   open var inputMode = InputMode.spatial
-  func pick() -> AudioResource { self }
+  public func _pick() -> AudioResource { self }
   var location: String { "" }
   var loops: Bool { false }
   var startsAnywhere: Bool { false }
@@ -209,7 +209,7 @@ open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
   public init(_ resources: [AudioFileResource]) throws { guard !resources.isEmpty else { throw CocoaError(.featureUnsupported) }; self.resources = resources }
   public convenience init(named name: String, from scene: String, in bundle: Bundle) async throws { throw _unavailable() }
   public static func load(named name: String, from scene: String, in bundle: Bundle? = nil) throws -> AudioFileGroupResource { throw _unavailable() }
-  override func pick() -> AudioResource {
+  public override func _pick() -> AudioResource {
     let next = resources.indices.filter { $0 != last || resources.count == 1 }.randomElement()!; last = next; return resources[next]
   }
 }
@@ -298,7 +298,7 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
   open var completionHandler: (() -> Void)?
   /// Decibels: 0 is as in the file, and `-.infinity` silence
   open var gain: Decibel = 0 { didSet { change = nil; adjust() } }
-  open var speed = 1.0 { didSet { if speed != oldValue, isPlaying { let now = place; begin(now) } } }
+  open var speed = 1.0 { didSet { if speed != oldValue, isPlaying { let now = _place; begin(now) } } }
   /// Kept, but there is no reverb
   open var reverbSendLevel: Decibel = 0
   public private(set) var isPlaying = false
@@ -310,7 +310,7 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
   nonisolated(unsafe) static var playing: [AudioPlaybackController] = [], ticker: DispatchSourceTimer?
 
   init(_ resource: AudioResource, _ entity: Entity) {
-    self.resource = resource; self.entity = entity; sound = resource.pick(); super.init(); end.controller = self; open()
+    self.resource = resource; self.entity = entity; sound = resource._pick(); super.init(); end.controller = self; open()
   }
   deinit { if let player { simsound_player_close(player) } }
   private func open() {
@@ -325,7 +325,7 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
   private var heard: Heard { entity?.heard(gain: faded(change, gain) + sound.trim, group: sound.group, mode: resource.inputMode) ?? Heard() }
   private var rate: Double { max(0.03, speed * (last?.speed ?? 1)) }
   /// Where in the sound it is now
-  var place: Double {
+  public var _place: Double {
     guard isPlaying else { return from }
     let at = from + (clockTime() - since) * rate, all = sound.seconds
     return all <= 0 ? at : sound.loops ? at.truncatingRemainder(dividingBy: all) : min(at, all)
@@ -337,11 +337,11 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
   func adjust(_ fade: Double = 0.02) {
     guard isPlaying, let entity else { if isPlaying { stop() }; return }
     let now = heard; if entity.scene != nil { wasInScene = true } else if wasInScene { stop(); return }  // its entity left the scene
-    if let last, last.speed != now.speed { let at = place; begin(at) } else if now != last { last = now; simsound_player_set_volume(player, now.volume, now.pan, fade) }
+    if let last, last.speed != now.speed { let at = _place; begin(at) } else if now != last { last = now; simsound_player_set_volume(player, now.volume, now.pan, fade) }
   }
   open func play() {
     guard !isPlaying else { return }; turn += 1
-    if player == nil { sound = resource.pick(); open() }
+    if player == nil { sound = resource._pick(); open() }
     isPlaying = true; wasInScene = entity?.scene != nil; begin(from); Self.playing.append(self); Self.tick()
   }
   /// At a time of the device's clock
@@ -351,7 +351,7 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
     guard wait > 0 else { play(); return }; turn += 1; let mine = turn
     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if self.turn == mine { self.play() } }
   }
-  open func pause() { turn += 1; guard isPlaying else { return }; from = place; simsound_player_pause(player); rest() }
+  open func pause() { turn += 1; guard isPlaying else { return }; from = _place; simsound_player_pause(player); rest() }
   open func stop() { turn += 1; guard player != nil else { return }; simsound_player_close(player); player = nil; from = 0; rest() }
   open func seek(to time: Duration) {
     let seconds = max(0, time / .seconds(1)); if isPlaying { begin(seconds) } else { from = seconds; if player != nil { simsound_player_prepare(player, seconds) } }
