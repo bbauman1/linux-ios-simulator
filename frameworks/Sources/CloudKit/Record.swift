@@ -80,7 +80,7 @@ public protocol CKRecordKeyValueSetting: AnyObject {
     func changedKeys() -> [CKRecord.FieldKey]
 }
 
-public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSetting, @unchecked Sendable {
+open class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSetting, @unchecked Sendable {
     public typealias RecordType = String
     public typealias FieldKey = String
 
@@ -95,6 +95,7 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
     public class ID: NSObject, NSCopying, NSSecureCoding, _PredicateComparable, @unchecked Sendable {
         public let recordName: String, zoneID: CKRecordZone.ID
         public init(recordName: String = UUID().uuidString, zoneID: CKRecordZone.ID = .default) { self.recordName = recordName; self.zoneID = zoneID }
+        public convenience init(recordName: String) { self.init(recordName: recordName, zoneID: .default) }
         public func copy(with zone: NSZone? = nil) -> Any { self }
         public static var supportsSecureCoding: Bool { true }
         public func encode(with coder: NSCoder) { coder.encode(recordName as NSString, forKey: "recordName"); coder.encode(zoneID, forKey: "zoneID") }
@@ -130,7 +131,8 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
     public internal(set) var creationDate: Date?, modificationDate: Date?
     public internal(set) var creatorUserRecordID: ID?, lastModifiedUserRecordID: ID?
     public var parent: Reference? { didSet { changed.insert("___parent") } }
-    public var share: Reference? { nil }
+    /// The share that this record is the root of.
+    public internal(set) var share: Reference? { didSet { changed.insert("___share") } }
     var fields: [String: CKRecordValue] = [:], changed: Set<String> = []
 
     public init(recordType: RecordType, recordID: ID = ID()) { self.recordType = recordType; self.recordID = recordID; super.init() }
@@ -152,8 +154,8 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
     }
     /*override*/ public func value(forKey key: String) -> Any? { fields[key] }
     /*override*/ public func setValue(_ value: Any?, forKey key: String) { setObject(value as? CKRecordValue, forKey: key) }
-    public func allKeys() -> [FieldKey] { fields.keys.sorted() }
-    public func changedKeys() -> [FieldKey] { changed.filter { $0 != "___parent" }.sorted() }
+    public func allKeys() -> [FieldKey] { fields.keys.filter { !$0.hasPrefix("___") }.sorted() }
+    public func changedKeys() -> [FieldKey] { changed.filter { !$0.hasPrefix("___") }.sorted() }
     /// Not encrypted here, because nothing leaves the machine.
     public var encryptedValues: CKRecordKeyValueSetting { self }
     public func setParent(_ parent: CKRecord?) { self.parent = parent.map { Reference(record: $0, action: .none) } }
@@ -161,13 +163,19 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
 
     public func copy(with zone: NSZone? = nil) -> Any { copy(keys: nil) }
     func copy(keys: [String]?) -> CKRecord {
-        let new = CKRecord(recordType: recordType, recordID: recordID)
+        settle()
+        let new = CKRecord.make(recordType, recordID)
         new.takeSystemFields(of: self)
-        new.fields = keys.map { keys in fields.filter { keys.contains($0.key) } } ?? fields
-        new.parent = parent; new.changed = changed
+        new.fields = keys.map { keys in fields.filter { keys.contains($0.key) || $0.key.hasPrefix("___") } } ?? fields
+        new.parent = parent; new.share = share; new.changed = changed
         return new
     }
+    /// An object of the class for this type of record.
+    static func make(_ type: RecordType, _ id: ID) -> CKRecord { type == SystemType.share ? CKShare(id) : CKRecord(recordType: type, recordID: id) }
+    /// Puts what a subclass keeps in properties into the fields. Fields that start with "___" are never shown to the app.
+    func settle() {}
     func takeSystemFields(of other: CKRecord) {
+        if let link = other.fields["___url"] { fields["___url"] = link }
         recordChangeTag = other.recordChangeTag; creationDate = other.creationDate; modificationDate = other.modificationDate
         creatorUserRecordID = other.creatorUserRecordID; lastModifiedUserRecordID = other.lastModifiedUserRecordID
     }
@@ -180,10 +188,11 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
         guard let data = coder.decodeObject(of: NSData.self, forKey: "record"), let stored = try? PropertyListDecoder().decode(Stored.Record.self, from: data as Data) else { return nil }
         let record = stored.record
         self.init(recordType: record.recordType, recordID: record.recordID)
-        takeSystemFields(of: record); fields = record.fields; parent = record.parent; changed = record.changed
+        take(record)
     }
+    func take(_ record: CKRecord) { takeSystemFields(of: record); fields = record.fields; parent = record.parent; share = record.share; changed = record.changed }
     public override var description: String {
-        "<CKRecord: \(recordType) \(recordID.recordName)" + fields.sorted { $0.key < $1.key }.map { " \($0.key)=\($0.value)" }.joined() + ">"
+        "<CKRecord: \(recordType) \(recordID.recordName)" + fields.filter { !$0.key.hasPrefix("___") }.sorted { $0.key < $1.key }.map { " \($0.key)=\($0.value)" }.joined() + ">"
     }
 }
 
@@ -195,19 +204,19 @@ enum Stored: Codable {
 
     struct Record: Codable {
         var type: String, name: String, zone: String, owner: String, tag: String?, created: Date?, modified: Date?, creator: String?, modifier: String?
-        var fields: [String: Stored], parent: Stored?, changed: [String]?
+        var fields: [String: Stored], parent: Stored?, share: Stored?, changed: [String]?
 
         init(_ record: CKRecord) {
-            type = record.recordType; name = record.recordID.recordName; zone = record.recordID.zoneID.zoneName; owner = record.recordID.zoneID.ownerName
+            record.settle(); type = record.recordType; name = record.recordID.recordName; zone = record.recordID.zoneID.zoneName; owner = record.recordID.zoneID.ownerName
             tag = record.recordChangeTag; created = record.creationDate; modified = record.modificationDate
             creator = record.creatorUserRecordID?.recordName; modifier = record.lastModifiedUserRecordID?.recordName
-            fields = record.fields.mapValues(Stored.init); parent = record.parent.map(Stored.init); changed = record.changed.isEmpty ? nil : record.changed.sorted()
+            fields = record.fields.mapValues(Stored.init); parent = record.parent.map(Stored.init); share = record.share.map(Stored.init); changed = record.changed.isEmpty ? nil : record.changed.sorted()
         }
         var record: CKRecord {
-            let record = CKRecord(recordType: type, recordID: .init(recordName: name, zoneID: .init(zoneName: zone, ownerName: owner)))
+            let record = CKRecord.make(type, .init(recordName: name, zoneID: .init(zoneName: zone, ownerName: owner)))
             record.recordChangeTag = tag; record.creationDate = created; record.modificationDate = modified
             record.creatorUserRecordID = creator.map { .init(recordName: $0) }; record.lastModifiedUserRecordID = modifier.map { .init(recordName: $0) }
-            record.fields = fields.mapValues(\.value); record.parent = parent?.value as? CKRecord.Reference; record.changed = Set(changed ?? [])
+            record.fields = fields.mapValues(\.value); record.parent = parent?.value as? CKRecord.Reference; record.share = share?.value as? CKRecord.Reference; record.changed = Set(changed ?? [])
             return record
         }
     }

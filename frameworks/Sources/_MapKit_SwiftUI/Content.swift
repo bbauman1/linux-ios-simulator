@@ -20,6 +20,8 @@ public struct _MapMark {
   /// `words` are the title's, to find out how much room it takes.
   /// The place that a card tells more about, and how.
   var item: MKMapItem?, accessory: MapItemDetailSelectionAccessoryStyle?
+  /// What the marker is called where it is read out, also while the title doesn't show.
+  var spoken: Text? { if case .user = kind { Text(verbatim: "My Location") } else { title } }
   var title: Text?, words = "", level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
