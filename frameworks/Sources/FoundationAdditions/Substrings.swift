@@ -6,7 +6,6 @@ extension NSString.EnumerationOptions {
   public static var bySentences: Self { Self(rawValue: 4) }
   public static var byCaretPositions: Self { Self(rawValue: 5) }
   public static var byDeletionClusters: Self { Self(rawValue: 6) }
-  public static var localized: Self { Self(rawValue: 1 << 10) }
 }
 /// The parts of a text inside `range`, each with the white space or line end that belongs to it
 private func parts(_ text: Substring, _ options: NSString.EnumerationOptions) -> [(part: Range<String.Index>, whole: Range<String.Index>)] {

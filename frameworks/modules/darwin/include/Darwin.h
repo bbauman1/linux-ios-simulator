@@ -1,6 +1,7 @@
 // Functions of Apple's libSystem that glibc lacks. Everything is written from public documentation.
 #pragma once
 #include <errno.h>
+#include <execinfo.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
