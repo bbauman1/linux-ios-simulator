@@ -158,6 +158,14 @@
    "title": "Apps slow to react keep moving under a finger, faster sparse blurs, and sideways pages under the bars",
    "body": "Apps that need longer than a frame for each movement of a finger no longer stand still while it moves, and pages that turn like a cube fill the screen.\n\n- **One picture per movement.** An app got every movement of a finger as soon as it came. If handling one took longer than 1/60 s, there was never time to draw, so the page froze until the finger lifted. Movements now wait for the next frame, and only the latest one per finger is delivered, as on iOS. This holds for SwiftUI and UIKit.\n- **Blurs with little in them are fast.** A blur of a ring, a glow or a few dots worked through the whole screen. Empty blocks are now skipped. 40 blurred rings on a full screen: 204 to 53 ms, with the same pixels. Several blurs in a row on a `Canvas` become one.\n- **Scroll views and the bars.** Outside of a navigation controller, a scroll view leaves room for the status bar and home bar only if its content is higher than itself or it always bounces up and down. Pages that scroll sideways had a black stripe at the top. Measured on iOS 18.0 and 27.2.\n- **Views turned in space.** `view.transform` is the identity for a layer with perspective, and `frame` is the outline that is seen.\n\nChecked: renderer (10,501 checks), SwiftUI (605 tests) and UIKit tests (iOS 18 and 27, also turned sideways), and 17 open source apps used with a finger.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798692687.2043438
+  },
+  {
+   "pr": 1000191,
+   "branch": "mixed-apps/planner-strings",
+   "sha": "f10e41eefcb4c0073e6f23df4d5394ebc3ac7500",
+   "title": "Repair the C++ language version and Objective-C++ in simbuild",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nAn edit in PR 634 pasted text into two strings of `Planner.swift`. Since then C++ files were compiled without the language version that the project asks for, and Objective-C++ no longer saw `__APPLE__`.\n\nBoth strings are right again, and a new test checks the command lines for a C++ and an Objective-C++ file.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798692993.3926945
   }
  ],
  "refused": {
@@ -174,8 +182,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798692979.6327465,
-  "beat": 1798692979.6327465
+  "since": 1798692994.4190032,
+  "beat": 1798692994.4190032
  },
  "limit": 8,
  "runs": [
@@ -489,7 +497,7 @@
   1000179,
   1000184
  ],
- "last": 1000190,
+ "last": 1000191,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
