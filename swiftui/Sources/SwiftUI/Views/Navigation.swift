@@ -245,6 +245,7 @@ public struct NavigationStack<Data, Root: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.splitColumn) private var column
     @Environment(\.previousBar) private var previousBar
+    @Environment(\.moreTab) private var moreTab
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.outerSearch) private var outerSearch
@@ -290,7 +291,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
     }
     public var body: some View {
-        let screens = screens, back = column?.holdsStack == true ? column?.back : nil
+        let screens = screens, back = column?.holdsStack == true ? column?.back : moreTab.map { more in { more.setList(true) } }
         let _ = (store.navigator.push, store.navigator.remove) = (push, remove)
         let dismissal = store.back.dismissal(pop)
         ZStack {
@@ -312,7 +313,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
-        .environment(\.navigator, store.navigator)
+        .environment(\.navigator, store.navigator).environment(\.moreTab, nil)
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
         // In a column of a split view, this bar takes the place of the column's own.
         .transformPreference(BarKey.self) {
@@ -329,7 +330,7 @@ public struct NavigationStack<Data, Root: View>: View {
     private func screen(_ content: some View, id: Int, previous: Int?, _ dismissal: DismissAction, leave: (@MainActor () -> Void)? = nil) -> some View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
-            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
+            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in moreTab?.bar ?? previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
             // Content that is too large sticks out on both sides, and the bars stay.
             content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
@@ -1398,6 +1399,15 @@ struct TabOverflow {
         more = all.filter { [bar] in !bar.contains($0) }
     }
 }
+/// The last tab, if there are more than fit. A page from its list has a button that leads back to it. It is one object, so that
+/// the pages aren't built again whenever their bar is.
+final class MoreTab {
+    let showsList = StateLocation(false), bar: StateLocation<BarContent>
+    @MainActor init() { bar = StateLocation(BarContent(title: Text("More"))) }
+    @MainActor func setList(_ new: Bool) { if showsList.current != new { showsList.set(new, transaction: .current) } }
+}
+private struct MoreTabKey: EnvironmentKey { static var defaultValue: MoreTab? { nil } }
+extension EnvironmentValues { var moreTab: MoreTab? { get { self[MoreTabKey.self] } set { self[MoreTabKey.self] = newValue } } }
 /// The list behind the last tab.
 private struct MoreTabs: View {
     let labels: [TabItemKey.Item], shown: [Int], select: @MainActor (Int) -> Void
@@ -1423,10 +1433,9 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     let selection: Binding<SelectionValue>?, content: Content
     @State private var index = 0
     @State private var labels: [TabItemKey.Item] = []
-    /// Whether the list of the tabs that don't fit shows.
-    @State private var showsMore = false
+    @State private var more = MoreTab()
     @State private var shownPage = StateLocation(0)
-    @State private var moreBar = StateLocation(BarContent(title: Text("More")))
+    private var showsMore: Bool { more.showsList.get() }
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
     @State private var look = TabBarLook()
@@ -1478,34 +1487,32 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     /// The tabs of a narrow bar, which one is current there, and what a tap does.
     private func inBar(_ current: Int, _ select: @escaping @MainActor (Int) -> Void) -> ([TabItemKey.Item], Int, @MainActor (Int) -> Void) {
         guard let overflow else { return (labels, current, select) }
-        let more = TabItemKey.Item(label: AnyView(Label("More", systemImage: "ellipsis")), isMore: true), bar = overflow.bar
-        return (bar.map { labels[$0] } + [more], bar.firstIndex(of: current) ?? bar.count, { if $0 < bar.count { select(bar[$0]) } else { showsMore = true } })
+        let last = TabItemKey.Item(label: AnyView(Label("More", systemImage: "ellipsis")), isMore: true), bar = overflow.bar
+        return (bar.map { labels[$0] } + [last], bar.firstIndex(of: current) ?? bar.count, { if $0 < bar.count { select(bar[$0]) } else { more.setList(true) } })
     }
     /// A page from the list has a button that leads back to it.
     private func isBehindMore(_ page: Int) -> Bool { !showsMore && overflow?.more.contains(page) == true }
     @ViewBuilder private var tabs: some View {
         let selected = selection?.wrappedValue, isPushed = overflow != nil && isBehindMore(shownPage.get()), _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
-            ChildrenReader(ShownScreens(content: tabPages.transformEnvironment(\.self) { env in
-                guard isPushed else { return }
-                (env.splitColumn, env.previousBar) = (SplitColumn(back: { showsMore = true }, open: { _ in }), moreBar)
-            }) { [edge] in edge.current }) { children in
+            ChildrenReader(ShownScreens(content: tabPages.environment(\.moreTab, isPushed ? more : nil)) { [edge] in edge.current }) { children in
                 let chosen = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 // No page shows while the list of the others does.
                 let current = overflow != nil && showsMore ? -1 : chosen, _ = edge.current = current
                 if overflow != nil { let _ = shownPage.set(chosen, transaction: .current) }
                 let _ = children.enumerated().forEach { $1.traits.visibility?.show($0 == current) }
                 let select: @MainActor (Int) -> Void = { offset in
-                    showsMore = false
+                    more.setList(false)
                     if edge.activatesSearch, offset != current, labels.indices.contains(offset), let field = edge.field.current { if labels[offset].isSearch { field.start() } else if labels.indices.contains(current), labels[current].isSearch { field.end() } }
                     index = offset
                     edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                 }
                 // A page larger than the screen must not push the bar out of it.
-                let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
-                    .overlay { if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) } }
-                    .avoidsKeyboard().onChange(of: chosen) { showsMore = false }
+                let pages = ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) };
+                    if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) }
+                }
+                .avoidsKeyboard().onChange(of: chosen) { more.setList(false) }
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
                 if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
