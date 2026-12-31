@@ -84,7 +84,9 @@
    "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
    "title": "iPad: tab sidebar, older split views, and a More tab for SwiftUI",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTabs and older split views on the iPad, from what open source apps use, compared with Apple's iOS 18.0 and 27.2 simulators.\n\n**Tabs**\n- The sidebar of tabs, in SwiftUI and UIKit: sections with and without a title, sections that start closed, tabs only for the sidebar, pinned tabs, header, footer, bottom bar and actions. UIKit also has its delegate, layout and own items.\n- Tabs that don't fit at the top are on pages with an arrow at each end, as on Apple's.\n- SwiftUI apps with more than five tabs have a \"More\" tab with a list of the others, also on iPhone. Before, all of them were squeezed into the bar. Pinned tabs and search keep their places.\n\n**Older `NavigationView`**\n- On iOS 27 the list is open from the start, with the look and button that Apple's has, and shows which link is open. On iOS 18 upright, the list closes after a choice.\n\n**Also**\n- A `Canvas` no longer draws outside of its bounds.\n- Alerts stay centered when the window changes its size.\n- New test pages, and 59 pictures of Apple's.\n\nThe order of the tabs and the bars of pages from the More list still differ from Apple's in places. That comes next, with Apple's pictures.\n\n**Checked:** 511 SwiftUI tests, 2,537 UIKit checks, and iPad windows on both looks. The iPad pages are nearly all within 1.5% of Apple's pictures; the exceptions are a list that stops at another row, wide text margins (2.7%), and a title that Apple's simulator enlarged when it was tapped (3.6%). UIKit's iPhone screens are unchanged or slightly closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
-   "since": 1798677528.3268223
+   "since": 1798677528.3268223,
+   "ok": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
+   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1"
   },
   {
    "pr": 1000095,
@@ -108,8 +110,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678209.468133,
-  "beat": 1798678209.4681332
+  "since": 1798678213.993277,
+  "beat": 1798678213.9932775
  },
  "limit": 8,
  "runs": [
@@ -124,18 +126,6 @@
    ],
    "since": 1798677331.425528,
    "beat": 1798678121.9710438
-  },
-  {
-   "by": "7d37f918",
-   "kind": "check",
-   "prs": [
-    1000094
-   ],
-   "shas": [
-    "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e"
-   ],
-   "since": 1798677533.749946,
-   "beat": 1798678186.2753353
   },
   {
    "by": "e5dc0d86",
