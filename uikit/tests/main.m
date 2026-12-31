@@ -5470,6 +5470,29 @@ static void TestLabelSecondPass(void) {
 @implementation PushesOnce
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; UIViewController *n = _next; _next = nil; if (n) [self.navigationController pushViewController:n animated:YES]; }
 @end
+@interface OwnLabel : UILabel
+@end
+@implementation OwnLabel
+@end
+static void TestAppearanceOrder(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  [OwnLabel appearance].textColor = UIColor.redColor;
+  [OwnLabel appearance].backgroundColor = UIColor.greenColor;
+  [OwnLabel appearance].numberOfLines = 3;
+  [OwnLabel appearance].tintColor = UIColor.orangeColor;
+  OwnLabel *plain = [OwnLabel new], *own = [OwnLabel new];
+  own.textColor = UIColor.blueColor;
+  own.numberOfLines = 2;
+  own.tintColor = UIColor.brownColor;
+  [w addSubview:plain]; [w addSubview:own];
+  [w makeKeyAndVisible];
+  CHECK([plain.textColor isEqual:UIColor.redColor] && plain.numberOfLines == 3 && [plain.tintColor isEqual:UIColor.orangeColor]);
+  // What was set on the label itself stays; the rest comes from the appearance.
+  CHECK([own.textColor isEqual:UIColor.blueColor] && own.numberOfLines == 2 && [own.tintColor isEqual:UIColor.brownColor] && [own.backgroundColor isEqual:UIColor.greenColor]);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 static void TestNarrowSplit(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -11058,7 +11081,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
