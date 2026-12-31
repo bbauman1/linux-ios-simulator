@@ -769,8 +769,11 @@ function parse(name: string, input: unknown): Record<string, unknown> {
   const { input: shape } = actions[name]!;
   const parsed = z.strictObject(shape).safeParse(input ?? {});
   if (parsed.success) return parsed.data;
-  const unknown = parsed.error.issues.flatMap((issue) => issue.code === "unrecognized_keys" ? issue.keys : []);
-  if (unknown.length) throw new InputError(`${name} doesn't take ${unknown.join(", ")}. It takes: ${Object.keys(shape).join(", ") || "nothing"}`);
+  const given = Object.keys(input ?? {}), takes = `It takes: ${Object.keys(shape).join(", ") || "nothing"}`;
+  const unknown = given.filter((key) => !Object.hasOwn(shape, key));
+  if (unknown.length) throw new InputError(`${name} doesn't take ${unknown.join(", ")}. ${takes}`);
+  const missing = Object.keys(shape).filter((key) => !given.includes(key) && parsed.error.issues.some((issue) => issue.path[0] === key));
+  if (missing.length) throw new InputError(`${name} needs ${missing.join(" and ")}. ${takes}`);
   throw new InputError(z.prettifyError(parsed.error));
 }
 
