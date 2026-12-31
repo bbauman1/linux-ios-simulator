@@ -1,6 +1,10 @@
 import Testing
 import Foundation
 @_spi(Host) @testable import SwiftUI
+#if canImport(CoreTransferable)
+import CoreTransferable
+import UniformTypeIdentifiers
+#endif
 
 @MainActor struct ShareSheetTests {
     @Test func linksInMenusOpenTheShareSheet() {
@@ -36,4 +40,22 @@ import Foundation
         h.advance(to: 2)
         #expect(h.element(label: "page")?.covered == nil && h.labels.contains("page") && h.labels.contains("in"))
     }
+    #if canImport(CoreTransferable)
+    private struct Paper: Transferable {
+        static var transferRepresentation: some TransferRepresentation { DataRepresentation(exportedContentType: .pdf) { _ in Data(repeating: 65, count: 5000) }.suggestedFileName("Plan.pdf") }
+    }
+    @Test func filesCanBeSaved() async throws {
+        let h = phone(ShareLink("Send", item: Paper(), preview: SharePreview("The plan")))
+        h.tap(h.element(label: "Send")); h.advance(to: 2)
+        for _ in 0..<200 where h.element(label: "Save to Files") == nil { try await Task.sleep(for: .milliseconds(10)); h.render() }
+        #expect(h.labels.contains("The plan") && h.labels.contains { $0.hasPrefix("PDF Document · 5") }, "\(h.labels)")
+        h.tap(h.element(label: "Save to Files")); h.advance(to: 4)
+        #expect(h.labels.contains("On My iPhone") && h.labels.contains { $0.contains("Plan.pdf") }, "\(h.labels)")
+        h.tap(h.element(label: "Save")); h.advance(to: 6)
+        let saved = FileEntry.root.appendingPathComponent("Plan.pdf")
+        #expect(FileManager.default.contents(atPath: saved.path)?.count == 5000)
+        try? FileManager.default.removeItem(at: saved)
+        #expect(!h.labels.contains("The plan"))
+    }
+    #endif
 }

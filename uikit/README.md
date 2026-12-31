@@ -214,7 +214,7 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 `12-text-uikit` about 1% of a page's pixels differ visibly from iOS 18.0. Text has the edit menu, selection
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
-bar suggests nothing (`SIM_PREDICTIVE_TEXT=0` takes it away, as Predictive Text in Settings does), letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
+bar suggests nothing (`SIM_PREDICTIVE_TEXT=0` takes it away, as Predictive Text in Settings does), and a held letter shows larger above its key. On iOS 27 it is a piece of glass; a held key was measured there in light mode only. Typing on a hardware keyboard
 hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches. An iPad has keys of its own, measured
 except for the pages of numbers and signs, and shows a small bar while a hardware keyboard is used.
 
