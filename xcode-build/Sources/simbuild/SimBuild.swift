@@ -225,6 +225,8 @@ struct Plan: ParsableCommand {
     @OptionGroup var options: PlanningOptions
 
     func run() throws {
+        let lock = try FolderLock(options.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, _) = try options.makePlan()
         print("\(plan.tasks.count) steps written to \(folder)/plan.json and build.ninja")
         if plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
@@ -253,6 +255,9 @@ struct BuildingOptions: ParsableArguments {
 
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        // Two builds in one folder would replace each other's files.
+        let lock = try FolderLock(planning.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]

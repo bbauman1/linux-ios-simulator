@@ -56,6 +56,9 @@ With `simbuild test` alone, all unit tests run without the app, so there is no r
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
 not run.
 
+Builds in one output folder wait for each other. Tests are best given a folder of their own, as `./tapsim test` does: the app in them
+is built with another main function, so switching between the two would compile it again each time.
+
 UI tests (XCUITest) start the app, so they need a simulator. `./tapsim test <project>` gives them one and runs unit tests too. It is
 short for `simview uitest -- simbuild test <project> ...`. The app is the one that `TEST_TARGET_NAME` names. Its home folder is empty
 at the start and is kept from one test to the next, as on a device. After a failure, a screenshot and the elements of the screen are
