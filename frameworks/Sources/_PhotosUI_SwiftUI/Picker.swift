@@ -49,8 +49,8 @@ private struct StyleKey: EnvironmentKey { static let defaultValue = PhotosPicker
 extension EnvironmentValues { var photosPickerStyle: PhotosPickerStyle { get { self[StyleKey.self] } set { self[StyleKey.self] = newValue } } }
 
 /// What the modifiers around a picker change about it.
-struct PhotosPickerWords: Equatable { var title: String?, prompt: String?, staysOpen = false }
-private struct WordsKey: EnvironmentKey { static let defaultValue = PhotosPickerWords() }
+struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
+private struct WordsKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue = PhotosPickerWords() }
 extension EnvironmentValues { var photosPickerWords: PhotosPickerWords { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } } }
 
 /// What a picker was asked for.
@@ -156,6 +156,9 @@ extension View {
   /// A line above the pictures.
   public func photosPickerPrompt(_ prompt: String?) -> some View { transformEnvironment(\.photosPickerWords) { $0.prompt = prompt } }
   public func photosPickerAutomaticDismissDisabled(_ isDisabled: Bool = true) -> some View { transformEnvironment(\.photosPickerWords) { $0.staysOpen = isDisabled } }
+  public func photosPickerButtonType(primary: PHPickerPrimaryButtonType, secondary: PHPickerSecondaryButtonType) -> some View { transformEnvironment(\.photosPickerWords) { ($0.primary, $0.secondary) = (primary, secondary) } }
+  public func photosPickerOnPrimaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onPrimary = action } }
+  public func photosPickerOnSecondaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onSecondary = action } }
   public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { environment(\.photosPickerStyle, style) }
   /// The picker has no search, staging area or other extras to turn off.
   public func photosPickerDisabledCapabilities(_ capabilities: PHPickerCapabilities) -> some View { self }
@@ -227,10 +230,17 @@ private struct PhotosGrid: View {
     .navigationTitle(words.title ?? "Photos").navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if !isInline {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }
+        ToolbarItem(placement: .cancellationAction) {
+          if words.secondary != .hidden {
+            Button(words.secondary._title ?? "Cancel") {
+              words.onSecondary?()
+              if words.secondary == .clear { chosen = []; if isImmediate { request.selection.wrappedValue = [] } } else if words.secondary != .back { close() }
+            }
+          }
+        }
         ToolbarItem(placement: .confirmationAction) {
-          if request.isMultiple {
-            Button(isImmediate ? "Done" : "Add") { if !isImmediate { request.selection.wrappedValue = picked }; finish() }
+          if request.isMultiple, words.primary != .hidden {
+            Button(words.primary._title ?? (isImmediate ? "Done" : "Add")) { if !isImmediate { request.selection.wrappedValue = picked }; words.onPrimary?(); finish() }
               .disabled(!isImmediate && picked.isEmpty && request.selection.wrappedValue.isEmpty || picked.count < request.least)
           }
         }
