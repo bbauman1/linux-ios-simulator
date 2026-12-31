@@ -36,6 +36,18 @@ test("a sound arrives whole, and is listed with its name", async () => {
       assert.ok(Math.abs(samples.readInt16LE(at * 4 + 2) - wanted / 2) < 2);
     }
     assert.match(await screen(sim, "sounds"), /^1\.\d+ s ago, for 1 s, up to -6 dB: beep\.wav$/);
+    // Two sounds and the silence between them, as a file
+    const again = performance.now();
+    await perform(sim, "tap", { label: "Bananas" });
+    await sleep(1200);
+    const { audio } = await perform(sim, "sounds", { save: true });
+    const saved = await pipe("ffmpeg", ["-v", "error", "-f", "wav", "-i", "-", "-f", "s16le", "-"], audio!);
+    assert.ok(samples.equals(saved.subarray(0, samples.length)), "the first sound, exactly");
+    const length = saved.length / 4 / 48_000, wanted = (again - blocks[0]!.time) / 1000 + 1;
+    assert.ok(length > wanted && length < wanted + 0.5, `${length} s, not ${wanted}`);
+    const part = (await perform(sim, "sounds", { seconds: 1, save: true })).audio!.length / 4 / 48_000;
+    assert.ok(part > 0.3 && part < 1, `${part} s of the last one`);
+    assert.equal((await perform(sim, "sounds", {})).audio, undefined);
   } finally {
     await sim.close();
   }
