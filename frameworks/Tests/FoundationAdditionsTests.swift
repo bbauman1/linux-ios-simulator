@@ -73,6 +73,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(text("\(1) in \(2)"), "1 item in 2 boxes", "two plurals"); same(text("\("Ann") has \(1)"), "Ann has 1 item, 100%", "positions in a plural")
     same(text("100% sure"), "100% sure", "percent alone"); same(text("100% of \(4)"), "100% of 4", "percent with a value")
     same(LocalizedStringResource("Hi \("Ann")").key, "Hi %@", "key of a resource")
+    for language in ["ja", "de", "zh-Hant", "pt-BR"] {
+      let other = folder.appendingPathComponent("\(language).lproj"); try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+      try Data("\"Hi\" = \"Hi in \(language)\";".utf8).write(to: other.appendingPathComponent("Localizable.strings"))
+    }
+    try Data("\"Hi\" = \"Hi in English\";".utf8).write(to: en.appendingPathComponent("Words.strings"))
+    func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
+    same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
+    same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    let mixed = Bundle(path: folder.path)!
+    same(simulatorLocalizedString("Hi", "Words", mixed, ""), "Hi in English", "a table in the phone's language"); same(simulatorLocalizedString("Ho", "Words", mixed, ""), "Ho", "the key when there is no text")
     let elsewhere: Bundle? = nil
     same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
     same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
@@ -250,7 +260,7 @@ same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an a
 let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
 let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
-same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel()  // the server doesn't answer at the same moment, which can end the app in Linux's Foundation
 same(URL(filePath: "/tmp/x")!.path, "/tmp/x", "a path that System reads")
 #if !SIM_OBJC_RUNTIME
 check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
@@ -320,7 +330,7 @@ final class Slow: @unchecked Sendable {
     port = UInt16(bigEndian: address.sin_port)
     Thread.detachNewThread { [gate] in
       let client = accept(listener, nil, nil); var request = [UInt8](repeating: 0, count: 4096); _ = read(client, &request, 4096)
-      func say(_ text: String) { let bytes = Array(text.utf8); _ = write(client, bytes, bytes.count) }
+      func say(_ text: String) { let bytes = Array(text.utf8); _ = send(client, bytes, bytes.count, Int32(MSG_NOSIGNAL)) }  // the other side may be gone
       say("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\none\ntv"); gate.wait(); say("å\nthree"); close(client); close(listener)
     }
   }
