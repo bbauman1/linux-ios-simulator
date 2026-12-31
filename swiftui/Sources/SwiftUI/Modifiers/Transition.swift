@@ -114,5 +114,6 @@ extension Animation {
     static let push = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
-    static let menuOpen = Animation.spring(response: 0.32, dampingFraction: 0.8), menuClose = Animation.spring(response: 0.25, dampingFraction: 1)
+    /// Fitted to a recording of a pull-down menu on iOS 18.0. Apple's also shows its lower rows a little later than it grows.
+    static let menuOpen = Animation.spring(response: 2 * .pi / 20, dampingFraction: 0.8), menuClose = Animation.spring(response: 2 * .pi / 19, dampingFraction: 1)
 }
