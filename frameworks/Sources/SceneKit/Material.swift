@@ -1,4 +1,5 @@
 @_implementationOnly import CBullet
+import ModelIO
 import Metal
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
@@ -159,6 +160,7 @@ open class SCNMaterialProperty: NSObject {
     case let i as CGImage where isTruly(i, CGImage.self): i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
     case let u as URL: UIImage(contentsOfFile: u.path)?.cgImage
+    case let t as MDLTexture: t._simPicture
     case let l as CALayer:
       UIGraphicsImageRenderer(size: l.bounds.size).image { l.render(in: $0.cgContext) }.cgImage
     default: nil
