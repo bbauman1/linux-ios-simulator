@@ -76,6 +76,9 @@ struct BarContent {
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
+    /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
+    var hidesTitle = false
+    var asShown: Self { var it = self; if hidesTitle { it.title = nil }; return it }
     /// The bar at the bottom, for `ToolbarItem(placement: .bottomBar)`.
     var hidesBottomBar = false, bottomBackground: AnyShapeStyle?, bottomVisibility = Visibility.automatic
     var search: SearchContent?
@@ -104,7 +107,7 @@ struct BarContent {
     }
     func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }
     var hasLargeSubtitle: Bool { subtitle != nil || hasItem(.largeSubtitle) }
-    func showsLargeTitle(isRoot: Bool) -> Bool { title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
+    func showsLargeTitle(isRoot: Bool) -> Bool { asShown.title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -116,6 +119,7 @@ struct BarKey: PreferenceKey {
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
+        value.hidesTitle = value.hidesTitle || next.hidesTitle
         value.hidesSplitToggle = value.hidesSplitToggle || next.hidesSplitToggle
         value.hidesBottomBar = value.hidesBottomBar || next.hidesBottomBar
         value.bottomBackground = value.bottomBackground ?? next.bottomBackground
@@ -148,6 +152,10 @@ extension View {
             value[ObjectIdentifier(D.self)] = NavigationDestination(revision: revision) { AnyView(destination($0.base as! D)) }
             return value
         }
+    }
+    /// Leaves out something that the system adds by itself. A search field stays where the page itself has one.
+    nonisolated public func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View {
+        transformPreference(BarKey.self) { if defaultItemKind == .title { $0.hidesTitle = true } else if defaultItemKind == .sidebarToggle { $0.hidesSplitToggle = true } }
     }
     nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         toolbarEntries(content()._entries.list)
@@ -208,10 +216,11 @@ private struct ScrollEdgeStyle: PaintableStyle {
     func paint(in env: EnvironmentValues) -> Paint { Material.scrollEdge(in: env, isGrouped: isGrouped) }
 }
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
-public struct ToolbarItem<Content: View>: ToolbarContent {
+public struct ToolbarItem<ID, Content: View>: ToolbarContent {
     public typealias Body = Never
+    public let id: ID
     let placement: ToolbarItemPlacement, content: Content
-    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
+    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) where ID == () { (self.id, self.placement, self.content) = ((), placement, content()) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct ToolbarItemGroup<Content: View>: ToolbarContent {
@@ -533,7 +542,7 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
-            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -638,8 +647,9 @@ struct NavigationBar: View {
     @Environment(\.columnKind) private var column
     private var toggle: SplitToggle? { bar.hidesSplitToggle ? nil : splitToggle }
     /// The measures of an iPad's bar on iOS 18.
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isPad: Bool { isWide && !usesGlass }
-    private var margin: CGFloat { isWide && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
+    private var margin: CGFloat { (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
     private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
     private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: isWide && !isInSheet, usesGlass: usesGlass) }
     /// In a wide window the buttons that a view gets from the outside come before its own.
@@ -655,6 +665,7 @@ struct NavigationBar: View {
     private var glassButtons: some View {
         GlassBarLayout {
             HStack(spacing: 12) {
+                if hasWindowButtons, !isInSheet { Color.clear.frame(width: 56, height: 0) }
                 if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
                 if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
@@ -744,7 +755,7 @@ struct NavigationBar: View {
                 ZStack { titleView }
             }
             } }
-            .padding(.horizontal, usesGlass && isWide ? 10 : margin)
+            .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
@@ -763,7 +774,7 @@ struct NavigationBar: View {
                     }
                 }
                     .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
-                    .frame(height: collapsed > 0 ? titleHeight - collapsed : isWide && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
+                    .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.

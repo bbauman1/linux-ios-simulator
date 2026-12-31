@@ -27,6 +27,17 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(scope([layer], configuration: "Release").string("Y") == "release")
     }
 
+    @Test func compilerSettingsBecomeFlags() {
+        func flags(_ settings: [(String, String)]) -> [String] { Array(SwiftFeatures.flags(scope([settings])).dropLast(2)) }  // without what every module gets
+        #expect(flags([("SWIFT_VERSION", "6.0")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0")]) == ["-enable-bare-slash-regex"], "as in Xcode's own settings")
+        let plain = ("SWIFT_ENABLE_BARE_SLASH_REGEX", "NO")
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objc")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objcxx"), ("SWIFT_STRICT_CONCURRENCY", "complete")])
+            == ["-strict-concurrency=complete", "-cxx-interoperability-mode=default"])
+    }
+
     @Test func referencesCanBeNested() {
         let settings = scope([[("ID_Debug", "dev.app"), ("CONFIGURATION", "Debug"), ("ID", "$(ID_$(CONFIGURATION))")]])
         #expect(settings.string("ID") == "dev.app")
@@ -106,6 +117,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
@@ -117,6 +130,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func versionChecksFollowTheSimulator() throws {
         let source = """
         if #available(iOS 26.0, macOS 26, *), isOn { }
+        if #available(anyAppleOS 27.0, *) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *) else { return }
@@ -125,6 +139,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         """
         #expect(ToolSteps.rewriteVersionChecks(source) == """
         if #available(iOS 26.0, macOS 26, *), _SimIOS.runs(26, 0), isOn { }
+        if #available(anyAppleOS 27.0, *), _SimIOS.runs(27, 0) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *), _SimIOS.runs(18, 1) else { return }

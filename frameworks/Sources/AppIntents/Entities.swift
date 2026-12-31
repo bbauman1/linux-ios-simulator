@@ -123,7 +123,11 @@ extension EntityQuery {
   public func defaultResult() async -> Entity? { nil }
 }
 extension EntityQuery where Suggestions == [Entity] { public func suggestedEntities() async throws -> [Entity] { [] } }
-public protocol EntityStringQuery: EntityQuery { func entities(matching string: String) async throws -> [Entity] }
+public protocol EntityStringQuery: EntityQuery {
+  /// Like the suggestions, these can come as a list or in sections.
+  associatedtype Matches = [Entity]
+  func entities(matching string: String) async throws -> Matches
+}
 public protocol EnumerableEntityQuery: EntityQuery { func allEntities() async throws -> [Entity] }
 extension EnumerableEntityQuery {
   public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { try await allEntities().filter { identifiers.contains($0.id) } }

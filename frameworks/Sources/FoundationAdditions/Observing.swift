@@ -57,7 +57,8 @@ private func poll<Object: NSObject & Sendable, Value: Equatable>(_ object: Objec
   timer.setEventHandler { [weak object] in
     guard let object else { timer.cancel(); return }
     let now = object[keyPath: keyPath], old = watch.last
-    guard now != old else { return }
+    // Asked after the value was read, so a change made after `invalidate()` is never told.
+    guard now != old, !timer.isCancelled else { return }
     watch.last = now
     changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
   }

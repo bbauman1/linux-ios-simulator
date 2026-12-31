@@ -236,7 +236,7 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, strictImports: Bool = false, hideDarwin: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -252,7 +252,7 @@ public enum ToolSteps {
             }
             // The compiler answers most questions like one for iOS.
             if keepConditions { return adaptForInterop(text).map(keep) ?? () }
-            let shown = showDarwin(text) ?? showObjectiveC(text)
+            let shown = showDarwin(text) ?? (hideDarwin ? Self.hideDarwin(text) : nil) ?? showObjectiveC(text)
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
             let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
@@ -261,7 +261,7 @@ public enum ToolSteps {
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
             let versions = rewriteVersionChecks(numbered ?? text) ?? numbered
-            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
+            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text, strict: strictImports) : nil) ?? versions else { return }
             keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
@@ -402,6 +402,12 @@ public enum ToolSteps {
         return text.replacingOccurrences(of: "canImport(ObjectiveC)", with: "true                 ")
     }
 
+    /// One file of a module that needs Darwin makes it visible to the others, whose questions have to get the usual answer.
+    static func hideDarwin(_ text: String) -> String? {
+        guard text.contains("canImport(Darwin)"), !text.contains("import Darwin") else { return nil }
+        return text.replacingOccurrences(of: "canImport(Darwin)", with: "false            ")
+    }
+
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
     static func adaptForInterop(_ text: String) -> String? {
@@ -423,7 +429,7 @@ public enum ToolSteps {
     static func rewriteVersionChecks(_ text: String) -> String? {
         guard text.contains("#available") || text.contains("#unavailable") else { return nil }
         let result = text.replacing(#/#(un)?available\s*\(([^()]*)\)/#) { match -> String in
-            guard let version = match.2.firstMatch(of: #/\biOS\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
+            guard let version = match.2.firstMatch(of: #/\b(?:iOS|anyAppleOS)\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
             guard (major, minor) > (18, 0) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"
@@ -448,9 +454,9 @@ public enum ToolSteps {
         """
 
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
-    /// the same line.
-    static func importUIKit(_ text: String) -> String? {
-        let frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+    /// the same line. SwiftUI brings it too, which only matters where a file has to import what it uses members of (`strict`).
+    static func importUIKit(_ text: String, strict: Bool = false) -> String? {
+        let frameworks: Set = (strict ? ["SwiftUI"] : []).union(["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"])
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }

@@ -125,6 +125,8 @@ import Testing
         #expect(ToolSteps.importUIKit("import Foundation\n@preconcurrency import StoreKit // shop") == "import Foundation\n@preconcurrency import StoreKit; import UIKit // shop")
         #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
+        #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
+        #expect(ToolSteps.importUIKit("import SwiftUI", strict: true) == "import SwiftUI; import UIKit")
     }
 
     @Test func findsFoldersInTheWrongCase() throws {

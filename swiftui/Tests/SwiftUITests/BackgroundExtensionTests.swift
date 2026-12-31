@@ -9,14 +9,16 @@ import Testing
     /// Where blurred copies are drawn, in the window.
     private func strips(_ node: RenderNode, _ origin: CGPoint = .zero) -> [CGRect] {
         let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y)
-        return node.children.contains { $0.blurRadius > 0 } ? [frame] : node.children.flatMap { strips($0, frame.origin) }
+        return node.children.contains { $0.softEdge != nil } ? [frame] : node.children.flatMap { strips($0, frame.origin) }
     }
     @Test func fillsOnlyTheSafeAreaThatTheViewReaches() {
         #expect(strips(host(Color.red.backgroundExtensionEffect()).render()) == [CGRect(x: 0, y: 0, width: 300, height: 50), CGRect(x: 0, y: 370, width: 300, height: 30)])
         #expect(strips(host(Color.red.frame(width: 100, height: 100).backgroundExtensionEffect()).render()).isEmpty)
         #expect(strips(host(Color.red.backgroundExtensionEffect(isEnabled: false)).render()).isEmpty)
         let page = ScrollView { Color.red.frame(height: 200).backgroundExtensionEffect() }
-        #expect(strips(host(page).render()) == [CGRect(x: 0, y: 0, width: 300, height: 50)])
+        #expect(strips(host(page).render()).isEmpty)
+        let beside = page.safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 60) }
+        #expect(strips(host(beside).render()).map(\.width) == [60])
     }
     @Test func aBarAtTheSideTakesRoomFromTheContentAndIsPartOfItsSafeArea() {
         var content = CGRect.zero, bar = CGRect.zero
@@ -25,6 +27,6 @@ import Testing
         let view = host(page), drawn = strips(view.render())
         _ = view.render()
         #expect(content == CGRect(x: 70, y: 50, width: 230, height: 320) && bar == CGRect(x: 0, y: 50, width: 60, height: 320), "\(content) \(bar)")
-        #expect(drawn.contains(CGRect(x: 0, y: 50, width: 70, height: 320)) && drawn.contains(CGRect(x: 0, y: 0, width: 300, height: 50)), "\(drawn)")
+        #expect(drawn.contains(CGRect(x: 0, y: 0, width: 70, height: 400)) && drawn.contains(CGRect(x: 70, y: 0, width: 230, height: 50)), "\(drawn)")
     }
 }

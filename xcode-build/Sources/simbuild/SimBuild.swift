@@ -152,8 +152,12 @@ struct PlanningOptions: ParsableArguments {
             graph = try Workspace.load(project.path, options: options)
         }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
-        let plan: BuildPlan
-        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
+        var plan: BuildPlan
+        do {
+            let roots = try tests ? testTargets(graph) : roots(graph)
+            plan = try planner.plan(targets: roots)
+            if !tests, let app = roots.first { plan.launch = graph.launchSettings(scheme: scheme, target: app) }
+        } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -321,7 +325,7 @@ struct Run: ParsableCommand {
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
-        try launcher.start(arguments: arguments)
+        try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
 
@@ -535,11 +539,13 @@ struct Tool: ParsableCommand {
         @Flag var keepConditions = false
         @Flag var hasCamera = false
         @Flag var separateNetworking = false
+        @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
+        @Flag var strictImports = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, strictImports: strictImports, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }

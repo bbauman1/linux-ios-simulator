@@ -540,8 +540,26 @@ final class XcodeProjectLoader {
                     configuration: launch?.attributes["buildConfiguration"] ?? "Debug",
                     launchTarget: targetID(launch?.first("BuildableProductRunnable")?.first("BuildableReference")),
                     buildTargets: entries.filter { $0.attributes["buildForRunning"] != "NO" }
-                        .compactMap { targetID($0.first("BuildableReference")) }))
+                        .compactMap { targetID($0.first("BuildableReference")) },
+                    launch: Self.launchSettings(root, folder: folder, container: container, targetID: targetID)))
             }
         }
+    }
+
+    private static func launchSettings(_ root: XMLTree, folder: String, container: String, targetID: (XMLTree?) -> String?) -> LaunchSettings {
+        guard let launch = root.first("LaunchAction") else { return LaunchSettings() }
+        var result = LaunchSettings()
+        func isOn(_ node: XMLTree) -> Bool { node.attributes["isEnabled"] != "NO" }
+        for one in launch.first("CommandLineArguments")?.all("CommandLineArgument") ?? [] where isOn(one) { result.arguments.append(one.attributes["argument"] ?? "") }
+        for one in launch.first("EnvironmentVariables")?.all("EnvironmentVariable") ?? [] where isOn(one) {
+            if let key = one.attributes["key"], !key.isEmpty { result.environment[key] = one.attributes["value"] ?? "" }
+        }
+        // Xcode has written this path from the scheme's folder, and before that from the project's.
+        if let file = launch.first("StoreKitConfigurationFileReference")?.attributes["identifier"], !file.isEmpty {
+            result.storeKitFile = [folder, container, container.appending(path: "xcshareddata"), container.deletingLastPathComponent]
+                .map { absolute(file, relativeTo: $0) }.first { FileManager.default.fileExists(atPath: $0) }
+        }
+        result.expansionTarget = targetID(launch.first("MacroExpansion")?.first("BuildableReference") ?? launch.first("BuildableProductRunnable")?.first("BuildableReference"))
+        return result
     }
 }

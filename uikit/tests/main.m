@@ -5428,6 +5428,45 @@ static NSUInteger CountKind(NSArray<UIView *> *views, NSString *kind) {
   for (UIView *v in views) n += [NSStringFromClass([v class]) isEqualToString:kind] + CountKind(v.subviews, kind);
   return n;
 }
+// The keyboard belongs to the key window. It leaves when another window becomes key, and comes back with the old one.
+static void TestKeyboardOfKeyWindow(void) {
+  SIMHostSetHardwareKeyboard(NO);
+  __block BOOL shown = NO;
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillShowNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = YES; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillHideNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = NO; }];
+  UIView *root = FreshRoot();
+  UITextField *under = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)], *over = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
+  over.accessibilityIdentifier = @"over";
+  [root addSubview:under]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(shown);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:gWindow.bounds];
+  w.rootViewController = [UIViewController new];
+  [w.rootViewController.view addSubview:over];
+  [w makeKeyAndVisible]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(under.isFirstResponder);
+  // Focus that code gives to a field below doesn't bring it back, a finger on a field in front does.
+  [under resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(w.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(over.isFirstResponder);
+  [over resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  w.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  CHECK(shown);
+  [under resignFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  // A field in a window that isn't key takes the keyboard when it is tapped.
+  UIWindow *part = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, gWindow.bounds.size.width, 300)];
+  part.rootViewController = [UIViewController new];
+  [part.rootViewController.view addSubview:over];
+  part.hidden = NO; SIMHostAdvance(0.1);
+  CHECK(!part.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(part.isKeyWindow);
+  [over resignFirstResponder]; part.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
+  SIMHostSetHardwareKeyboard(YES);
+}
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -9869,6 +9908,7 @@ static void TestPadWindows(void) {
   CHECK(s.collapsed && s.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && s.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular);
   CHECK([list.navigationController.viewControllers isEqual:(@[ list, detail, more ])]);
   Window(700);  // wide enough for columns
+  if (SIMSystemVersion() >= 26) CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);  // but the list waits for its button
   CHECK(!s.collapsed && detail.navigationController == own && [own.viewControllers isEqual:(@[ detail, more ])] && [list.navigationController.viewControllers isEqual:@[ list ]]);
   Window(834);
   CHECK(w.bounds.size.width == 834 && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
@@ -9928,7 +9968,27 @@ static void TestPadWindows(void) {
     [store popViewControllerAnimated:NO];
     SIMHostAdvance(0.1);
     CHECK(store.navigationBar.bounds.size.height == 64);
+  } else {
+    // iOS 27.2 keeps a large title.
+    CHECK(store.navigationBar.bounds.size.height == 106);
+    [store pushViewController:mug animated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 108);
+    mug.title = @"Shop";
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 54);
+    [store popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
   }
+  // The search tab is last at the bottom too, wherever the app has it. A page's margins are a wide window's.
+  UISearchTab *look = [[UISearchTab alloc] initWithViewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITab *first = [[UITab alloc] initWithTitle:@"First" image:nil identifier:@"first" viewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITabBarController *found = [UITabBarController new];
+  found.tabs = @[ look, first ];
+  w.rootViewController = found;
+  Window(504);
+  CHECK(found.viewControllers.count == 2 && found.viewControllers.lastObject == look.viewController && found.selectedViewController.view.layoutMargins.left == 20);
+  Window(834);
 
   // Grids are laid out again for the new width.
   NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
@@ -10260,6 +10320,7 @@ int main(int argc, char **argv) {
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestKeyboardOfKeyWindow();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
