@@ -43,6 +43,33 @@ static const char *Names(void) {
   if (!writer.requiresSecureCoding || writer.error || reader.error || ![[reader decodeObjectForKey:@"drink"] isEqual:@"tea"]) return "archive";
   return none ? "kernel's answer" : NULL;
 }
+typedef float Four __attribute__((vector_size(16)));
+@interface Shape : NSObject { @public char name; Four middle; } @end
+@implementation Shape @end
+@interface Solid : Shape { @public char kind; Four axes[4]; unsigned a : 3, b : 20, c : 9; } @end
+@implementation Solid @end
+/// Vectors and matrices in objects, which the processor only loads from multiples of 16.
+static BOOL Vectors(void) {
+  for (int i = 0; i < 100; i++) {
+    Solid *s = [Solid new]; s->a = 5; s->b = 1000001; s->c = 300; s->kind = 7; s->middle = (Four){1, 2, 3, 4}; s->axes[3] = s->middle * 2;
+    if ((uintptr_t)&s->middle % 16 || (uintptr_t)&s->axes % 16 || s->axes[3][3] != 8) return NO;
+    if (s->a != 5 || s->b != 1000001 || s->c != 300 || s->kind != 7) return NO;
+  }
+  return YES;
+}
+@interface Watcher : NSObject { @public int seen; } @end
+@implementation Watcher
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(NSDictionary *)change context:(void *)context { seen++; }
+@end
+/// An observer that is added while a value changes hears of the next change, and one that is gone of none.
+static BOOL Watching(void) {
+  NSOperationQueue *q = [NSOperationQueue new]; Watcher *w = [Watcher new];
+  [q willChangeValueForKey:@"name"]; [q addObserver:w forKeyPath:@"name" options:0 context:NULL]; [q didChangeValueForKey:@"name"];
+  int before = w->seen; q.name = @"a"; BOOL told = w->seen == before + 1;
+  [q removeObserver:w forKeyPath:@"name"]; q.name = @"b"; if (!told || w->seen != before + 1) return NO;
+  @autoreleasepool { Watcher *gone = [Watcher new]; [q addObserver:gone forKeyPath:@"name" options:0 context:NULL]; }
+  q.name = @"c"; return YES;
+}
 int main(void) {
   @autoreleasepool {
     SInt32 four = 4;
@@ -57,6 +84,9 @@ int main(void) {
     printf(problem ? "FAIL files: %s\n" : "ok files\n", problem);
     const char *wrong = Names();
     printf(wrong ? "FAIL names: %s\n" : "ok names\n", wrong);
-    return ok && !problem && !wrong ? 0 : 1;
+    BOOL vectors = Vectors(), watching = Watching();
+    puts(vectors ? "ok vectors and bit fields in objects" : "FAIL vectors in objects");
+    puts(watching ? "ok observers that come and go" : "FAIL observers that come and go");
+    return ok && !problem && !wrong && vectors && watching ? 0 : 1;
   }
 }

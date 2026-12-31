@@ -11,6 +11,7 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSLocale.h>
+#import <Foundation/NSOperation.h>
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSURLCredential.h>
@@ -266,6 +267,12 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+@interface NSOperation (AppleNames)
+@property(copy, nullable) NSString *name;
+@end
+@interface NSError (AppleNames)
+@property(readonly, copy, nullable) NSString *helpAnchor;
+@end
 #if !defined(__swift__) && defined(__x86_64__)
 #include <objc/runtime.h>
 // forwarding.S. A method with this implementation always goes to -forwardInvocation:.

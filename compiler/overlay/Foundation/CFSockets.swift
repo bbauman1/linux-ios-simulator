@@ -394,7 +394,10 @@ public func CFReadStreamHasBytesAvailable(_ stream: CFReadStream!) -> Bool { str
 public func CFReadStreamGetBuffer(_ stream: CFReadStream!, _ most: CFIndex, _ length: UnsafeMutablePointer<CFIndex>!) -> UnsafePointer<UInt8>! {
   var buffer: UnsafeMutablePointer<UInt8>?, n = 0
   guard stream.getBuffer(&buffer, length: &n), let buffer else { length?.pointee = 0; return nil }
-  length?.pointee = most > 0 ? min(n, most) : n; return UnsafePointer(buffer)
+  let given = most > 0 ? min(n, most) : n; length?.pointee = given
+  // These bytes count as read. They stay where they are, in the stream's own data.
+  withUnsafeTemporaryAllocation(of: UInt8.self, capacity: max(given, 1)) { _ = stream.read($0.baseAddress!, maxLength: given) }
+  return UnsafePointer(buffer)
 }
 public func CFReadStreamCopyProperty(_ stream: CFReadStream!, _ name: CFStreamPropertyKey!) -> CFTypeRef! { stream.property(forKey: key(name)).map { $0 as AnyObject } }
 public func CFWriteStreamCopyProperty(_ stream: CFWriteStream!, _ name: CFStreamPropertyKey!) -> CFTypeRef! { stream.property(forKey: key(name)).map { $0 as AnyObject } }

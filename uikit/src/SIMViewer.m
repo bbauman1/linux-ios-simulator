@@ -96,12 +96,39 @@ static BOOL started;
 static double frameStart;
 static int shown;  // frames since the start
 
+// `clockOffset` leads from the viewer's touch clock to ours.
+static double clockOffset = NAN;
+static void SendTouch(simlink_event e) {
+  double now = SIMNow(), sent = e.time_ms / 1000;
+  // The smallest delay seen is the best estimate of the clocks' difference.
+  if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
+  static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
+  SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
+}
+// Where fingers have moved to since the last frame. As on iOS, the app hears of a finger once for each frame, however many events
+// came. Otherwise an app that needs longer for a move than the time to the next one would never get to draw.
+static simlink_event gMoves[16];
+static int gMoveCount;
+static void SendMoves(void) {
+  simlink_event moves[16];
+  int n = gMoveCount;
+  memcpy(moves, gMoves, sizeof moves[0] * (size_t)n);
+  gMoveCount = 0;
+  for (int i = 0; i < n; i++) SendTouch(moves[i]);
+}
+static void KeepMove(simlink_event e) {
+  int i = 0;
+  while (i < gMoveCount && gMoves[i].touch_id != e.touch_id) i++;
+  if (i == 16) { SendMoves(); i = 0; }
+  gMoves[i] = e;
+  if (i == gMoveCount) gMoveCount++;
+}
+
 // Takes what the viewer sent and draws a frame. NO once the viewer is gone.
 static BOOL Turn(void) {
   simlink *link = gLink;
   static NSMutableArray<NSNumber *> *waiting;
   if (!waiting) waiting = [NSMutableArray new];
-  static double clockOffset = NAN;  // from the viewer's touch clock to ours
   static int quiet, calm;  // frames in a row that had nothing new to show, and in which nothing moved that comes to an end
   // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
   double now = SIMNow();
@@ -112,6 +139,8 @@ static BOOL Turn(void) {
   BOOL tapped = NO;
   while ((more = simlink_next(link, &e)) == 1) {
     quiet = calm = 0;
+    if (e.type == SIMLINK_TOUCH && e.phase == SIMLINK_MOVED) { if (started) KeepMove(e); continue; }
+    SendMoves();
     if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
     switch (e.type) {
       case SIMLINK_CONFIGURE:
@@ -121,16 +150,11 @@ static BOOL Turn(void) {
         SIMStartApp(gPrincipal, gDelegate);
         started = YES;
         break;
-      case SIMLINK_TOUCH: {
+      case SIMLINK_TOUCH:
         if (!started) break;
-        double now = SIMNow(), sent = e.time_ms / 1000;
-        // The smallest delay seen is the best estimate of the clocks' difference.
-        if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
-        static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
-        tapped |= phases[e.phase] != UITouchPhaseMoved;
-        SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
+        tapped = YES;
+        SendTouch(e);
         break;
-      }
       case SIMLINK_TURN: {
         NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}, {e.screen_width, e.screen_height}}, e.by_app) : @"the app has not started";
         if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
@@ -169,6 +193,7 @@ static BOOL Turn(void) {
     }
   }
   if (more < 0) { sr_drawing_wait(); return NO; }
+  SendMoves();
   if (gStopped) {
     sr_drawing_wait();
     if (started) SIMHostLeave();
@@ -193,7 +218,7 @@ static BOOL Turn(void) {
     calm = busy ? 0 : calm + 1;
     // The second one also has what the main queue and timers did after the first.
     // Animations without an end, such as spinners, draw in every frame. After 0.4 s of nothing else it is only them.
-    if (quiet > 1 || calm > 24) {
+    if ((quiet > 1 || calm > 24) && waiting.count && !simlink_app_waits_for()) {
       for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
       [waiting removeAllObjects];
     }
