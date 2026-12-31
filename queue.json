@@ -177,8 +177,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798683168.5244932,
-  "beat": 1798683168.5244932
+  "since": 1798683170.9864233,
+  "beat": 1798683170.9864233
  },
  "limit": 8,
  "runs": [
@@ -265,24 +265,35 @@
    ],
    "since": 1798683034.6871185,
    "beat": 1798683144.3330443
-  }
- ],
- "failed": [
+  },
   {
+   "by": "5b849c44",
+   "kind": "train",
    "prs": [
-    1000124,
-    1000120,
-    1000126
+    1000094,
+    1000102,
+    1000111,
+    1000125,
+    1000127,
+    1000128,
+    1000131,
+    1000132
    ],
    "shas": [
-    "1356c3573059a0ca7c87d8a1d89da5df474ae11f",
-    "4c9a40a3aa33b0c7dbfb3acc4258bc7cd3a3b1c9",
-    "3674075218225a8fe1067b59b45668974e3574b5"
+    "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
+    "679603b465b620b5e95421aa22318c318fdb676f",
+    "c1bf596dabb04a5f113fe15a5833c50e08915bc2",
+    "ac8fa18f96bd16dd01116f9c3723261396e3a8e8",
+    "b179bc82b602e784e19de8881dd0cc3da05eadfc",
+    "25d33a9e1b618cbcf8d2f58ef7ce0f4e0797512c",
+    "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
+    "1e75eb4d393b9361d4d0fc5c265db8765f89254c"
    ],
-   "onto": "f10abf5259d9d78d9096831fc35c4bec7aae41d0",
-   "error": "Built swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s"
+   "since": 1798683170.9864216,
+   "beat": 1798683170.9864218
   }
  ],
+ "failed": [],
  "landed": [
   489,
   493,
