@@ -90,7 +90,9 @@
    "sha": "090dd5e6202e4b9d17699239a5348385abdd4356",
    "title": "Charts: many plain dots are drawn as one shape",
    "body": "Charts with many dots take less than half the layout time.\n\n- 100 or more plain dots of one opaque color are drawn as one shape instead of a view for each. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots with a symbol, opacity, shadow, label or the like of their own stay as they were.\n- They still move one by one: a dot that leaves a sliding chart doesn't send the others to their neighbors' places.\n- Checked: ChartsTests (37 checks), the six chart pages against Apple's pictures (unchanged), and a chart drawn both ways (only edge smoothing where dots overlap differs).",
-   "since": 1798675055.8827164
+   "since": 1798675055.8827164,
+   "ok": "090dd5e6202e4b9d17699239a5348385abdd4356",
+   "on": "b0bf7eee3224c293cee3ec99fc9f4baf621c64d4"
   },
   {
    "pr": 1000079,
@@ -162,23 +164,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675958.7162828,
-  "beat": 1798675958.716283
+  "since": 1798675963.2476835,
+  "beat": 1798675963.2476835
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "316df1d1",
-   "kind": "check",
-   "prs": [
-    1000078
-   ],
-   "shas": [
-    "090dd5e6202e4b9d17699239a5348385abdd4356"
-   ],
-   "since": 1798675061.4764059,
-   "beat": 1798675931.7984743
-  },
   {
    "by": "eb31a121",
    "kind": "check",
