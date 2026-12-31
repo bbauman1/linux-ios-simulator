@@ -46,6 +46,10 @@ import SwiftData
         same(try CHHapticPattern(contentsOf: ahap).duration, 0.75, "a haptic pattern from a file")
         same(NSSwapHostIntToLittle(5), 5, "byte order"); same(NSSwapHostIntToBig(1), 0x01000000, "byte order")
         let problem = NSException(name: .init("Trouble"), reason: "none", userInfo: ["a": 1]); same(problem.reason, "none", "an exception"); same(problem.name.rawValue, "Trouble", "its name")
+        let round = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 100, height: 100), transform: nil), flat = round.flattened(threshold: 0.5)
+        var lines = 0, curves = 0; flat.applyWithBlock { if $0.pointee.type == .addLineToPoint { lines += 1 } else if [.addCurveToPoint, .addQuadCurveToPoint].contains($0.pointee.type) { curves += 1 } }
+        check(curves == 0 && (12...60).contains(lines) && abs(flat.boundingBoxOfPath.width - 100) < 0.5, "a circle of lines"); check(flat.contains(CGPoint(x: 15.5, y: 15.5)) && !flat.contains(CGPoint(x: 13, y: 13)), "a circle's edge")
+        check(round.normalized().contains(CGPoint(x: 50, y: 50)), "a normalized path")
         finish("Older names")
     }
 }

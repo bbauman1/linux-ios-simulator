@@ -393,13 +393,33 @@ static __weak UIView *gWantsFocus;
 #pragma mark Layout and drawing
 - (void)setNeedsLayout { [_layer setNeedsLayout]; }
 - (void)updateProperties {}
-- (void)setNeedsUpdateProperties { _simPropertiesSet = NO; [_layer setNeedsLayout]; }
-- (void)updatePropertiesIfNeeded {
+static NSHashTable<UIView *> *gStaleViews;
+- (void)setNeedsUpdateProperties {
+  _simPropertiesSet = NO;
+  if (!gStaleViews) gStaleViews = [NSHashTable weakObjectsHashTable];
+  [gStaleViews addObject:self];
+}
+- (void)simUpdateProperties {
+  __weak UIView *weak = self;
   for (int i = 0; i < 10 && !_simPropertiesSet; i++) {
     _simPropertiesSet = YES;
-    [self.simViewController updateProperties];
-    [self updateProperties];
+    UIViewController *c = self.simViewController;
+    if (c) SIMTrackModel(c, @selector(updateProperties), ^{ [c updateProperties]; }, ^{ [weak setNeedsUpdateProperties]; });
+    SIMTrackModel(self, @selector(updateProperties), ^{ [self updateProperties]; }, ^{ [weak setNeedsUpdateProperties]; });
   }
+}
+void SIMUpdateStaleProperties(void) {
+  for (int i = 0; i < 10 && gStaleViews.count; i++) {
+    NSArray<UIView *> *all = gStaleViews.allObjects;
+    [gStaleViews removeAllObjects];
+    for (UIView *v in all) {
+      if (v.window) [v.traitCollection performAsCurrentTraitCollection:^{ [v simUpdateProperties]; }];
+      else [v setNeedsLayout];  // its first layout does it
+    }
+  }
+}
+- (void)updatePropertiesIfNeeded {
+  [self simUpdateProperties];
   for (UIView *v in self.subviews) [v updatePropertiesIfNeeded];
 }
 - (void)updateTraitsIfNeeded {}
@@ -482,20 +502,18 @@ static __weak UIView *gWantsFocus;
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
+  __weak UIView *weak = self;
+  void (^again)(void) = ^{ [weak setNeedsLayout]; };
   [self.traitCollection performAsCurrentTraitCollection:^{
-    for (int i = 0; i < 10 && !self->_simPropertiesSet; i++) {
-      self->_simPropertiesSet = YES;
-      [vc updateProperties];
-      [self updateProperties];
-    }
+    [self simUpdateProperties];
     [vc simWillLayout];
-    [vc viewWillLayoutSubviews];
+    if (vc) SIMTrackModel(vc, @selector(viewWillLayoutSubviews), ^{ [vc viewWillLayoutSubviews]; }, again);
     [self simLookAtPlace];
     [self simSolveIfNeeded];
     SIMRoundCorners(self);
-    [self layoutSubviews];
+    SIMTrackModel(self, @selector(layoutSubviews), ^{ [self layoutSubviews]; }, again);
     [vc simPlaceUnavailable];
-    [vc viewDidLayoutSubviews];
+    if (vc) SIMTrackModel(vc, @selector(viewDidLayoutSubviews), ^{ [vc viewDidLayoutSubviews]; }, again);
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
@@ -507,7 +525,10 @@ static __weak UIView *gWantsFocus;
 - (void)drawLayer:(CALayer *)l inContext:(CGContextRef)c {
   if (l != _layer) return;
   UIGraphicsPushContext(c);
-  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:[l isKindOfClass:[CATiledLayer class]] ? CGContextGetClipBoundingBox(c) : self.bounds]; }];
+  [self.traitCollection performAsCurrentTraitCollection:^{
+    __weak UIView *weak = self;
+    SIMTrackModel(self, @selector(drawRect:), ^{ [self drawRect:[l isKindOfClass:[CATiledLayer class]] ? CGContextGetClipBoundingBox(c) : self.bounds]; }, ^{ [weak setNeedsDisplay]; });
+  }];
   UIGraphicsPopContext();
 }
 - (void)setMaskView:(UIView *)v { _maskView = v; _layer.mask = v.layer; }

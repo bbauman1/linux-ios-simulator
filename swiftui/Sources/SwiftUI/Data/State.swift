@@ -5,6 +5,8 @@ class StateLocationBase: @unchecked Sendable {
     @MainActor private var dependents: [ObjectIdentifier: WeakNode] = [:]
     @MainActor func addDependent(_ node: EvaluatingNode) { dependents[ObjectIdentifier(node)] = WeakNode(node: node) }
     @MainActor func removeDependent(_ node: EvaluatingNode) { dependents[ObjectIdentifier(node)] = nil }
+    /// The view that declared this has left for good.
+    @MainActor func ownerHasLeft() {}
     @MainActor func invalidateDependents() { for entry in dependents.values { entry.node?.invalidate() } }
 
     /// Tells the hosts that show this state, before it changes. See `ViewHost.willChange`.
@@ -25,11 +27,15 @@ class StateLocationBase: @unchecked Sendable {
     @MainActor static var reads = 0
 }
 
+/// State that keeps actions of the view it belongs to. They hold the view, which holds the state, so they have to go when the view does.
+@MainActor protocol HoldsItsView: AnyObject { func letGo() }
+
 final class StateLocation<Value>: StateLocationBase, @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var value: Value
     init(_ value: Value) { self.value = value }
     var current: Value { lock.withLock { value } }
+    override func ownerHasLeft() { if Value.self is any HoldsItsView.Type { (current as? any HoldsItsView)?.letGo() } }
     func get() -> Value {
         recordRead()
         return current

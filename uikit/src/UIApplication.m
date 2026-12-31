@@ -115,11 +115,14 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   if (!h) [self simInstallRoot];
   [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
-// A window without a scene isn't on any screen. Some libraries take their windows away like this.
+// A window without a scene isn't on any screen, though it doesn't count as hidden and nobody is told (measured on iOS 18.0 and 27.2).
+// Some libraries take their windows away like this.
 - (void)setWindowScene:(UIWindowScene *)s {
   UIWindowScene *old = _windowScene;
   _windowScene = s;
-  if (old && !s && !self.hidden) self.hidden = YES;
+  if (!old == !s || self.hidden) return;
+  if (!s) [UIApplication.sharedApplication simWindow:self visible:NO];
+  else if (!self.layer.superlayer) [UIApplication.sharedApplication simWindow:self visible:YES];
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
@@ -615,7 +618,7 @@ void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
 BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevice); }
 
-static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+static void Layout(void) { SIMUpdateStaleProperties(); for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
 static UIInterfaceOrientationMask FromInfo(void) {
   NSDictionary *info = NSBundle.mainBundle.infoDictionary;

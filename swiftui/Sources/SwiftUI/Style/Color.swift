@@ -122,6 +122,8 @@ public struct Color: Hashable, Sendable {
     @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
     // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
     @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
+    // For a color that is one already. `Color(.red)` has the two above to choose from.
+    @_disfavoredOverload public init<S: ShapeStyle>(_ color: S, _rank: Void = (), _least: Void = ()) where S == Color { self = color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
     public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }

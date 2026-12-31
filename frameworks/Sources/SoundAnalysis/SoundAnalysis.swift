@@ -1,4 +1,5 @@
 @_exported import Foundation
+import FoundationAdditions
 import AVFoundation
 import CoreML
 import CoreMedia
@@ -77,7 +78,7 @@ open class SNClassifySoundRequest: NSObject, SNRequest, @unchecked Sendable {
     }
     let from = Double(start) / rate, to = from + Double(sound.count) / rate, loud = sound.isEmpty ? 0 : (sound.reduce(0) { $0 + $1 * $1 } / Float(sound.count)).squareRoot(), isSilent = loud < 0.0005  // -66 dB
     var all: [String: Double] = Dictionary(uniqueKeysWithValues: knownClassifications.map { ($0, 0) }); if isSilent { all["silence"] = 0.98 }
-    else { for one in Heard.all where one.from < to && one.to > from { all[one.name] = max(all[one.name] ?? 0, one.confidence) } }
+    else { if Heard.all.isEmpty { simulatorHint("SIM_SOUNDS", "Sound Analysis hears only silence. Start the app with SIM_SOUNDS=<names>, such as laughter,speech, to let it hear them.") }; for one in Heard.all where one.from < to && one.to > from { all[one.name] = max(all[one.name] ?? 0, one.confidence) } }
     return all.map { SNClassification($0.key, $0.value) }
   }
 }

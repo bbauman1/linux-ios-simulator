@@ -505,9 +505,16 @@ import Foundation
             return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
         }
         let tree = update()
-        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return false }
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return editsText(press) }
         found.onTap?()
         update()
+        return true
+    }
+    /// What Command and A, X, C or V do in a text field, when the app has no shortcut like it.
+    private func editsText(_ press: KeyPress) -> Bool {
+        guard editing.input != nil, press.modifiers == .command, let command: TextEditing.Command = ["a": .selectAll, "x": .cut, "c": .copy, "v": .paste][press.key.character] else { return false }
+        // Only the menu's commands that make sense now, such as no copying of a password.
+        if editing.commands.contains(command) { editing.perform(command); update() }
         return true
     }
     /// The focused text field's text up to the cursor, for a keyboard outside this host.

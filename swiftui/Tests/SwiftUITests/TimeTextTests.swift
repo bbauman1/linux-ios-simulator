@@ -62,6 +62,7 @@ private struct FirstTabs: TabContent {
     @TabContentBuilder<Int> private func more() -> some TabContent<Int> {
         TabSection("More") { Tab("Three", systemImage: "square", value: 3) { Text("Third page") } }
         Tab("Four", systemImage: "gear", value: 4) { Text("Fourth page") }.hidden()
+        TabSection("Less") { Tab("Five", systemImage: "gear", value: 5) { Text("Fifth page") }; Tab("Six", systemImage: "gear", value: 6) { Text("Sixth page") } }.hidden()
     }
     @Test func tabsFromTypesAndFunctions() {
         struct Page: View {
@@ -71,7 +72,7 @@ private struct FirstTabs: TabContent {
         }
         let h = phone(Page(tests: self))
         #expect(h.labels.contains("First page"))
-        #expect(["One", "Two", "Three"].allSatisfy(h.labels.contains) && !h.labels.contains("Four"))
+        #expect(["One", "Two", "Three"].allSatisfy(h.labels.contains) && !["Four", "Five", "Six"].contains(where: h.labels.contains))
         if let three = h.element(label: "Three") { h.tap(three) }
         #expect(h.labels.contains("Third page"))
     }

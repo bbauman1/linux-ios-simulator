@@ -8,6 +8,32 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
   static func near(_ a: Double?, _ b: Double, _ what: String, line: Int = #line) { check(a.map { abs($0 - b) < 1e-6 * max(1, abs(b)) } ?? false, "\(what): got \(a as Any), expected \(b)", line: line) }
   @MainActor static func wait(_ body: () -> Bool) async { for _ in 0..<200 where !body() { try? await Task.sleep(for: .milliseconds(10)) } }
 
+  /// Files on samples, queries over several kinds, and what samples keep besides
+  static func more() async throws {
+    let store = HKHealthStore(), steps = HKQuantityType(.stepCount), mass = HKQuantityType(.bodyMass), day = Date(timeIntervalSince1970: 1_600_000_000)
+    try await store.requestAuthorization(toShare: [steps, mass, .workoutType()], read: [steps, mass, .workoutType()])
+    let walk = HKQuantitySample(type: steps, quantity: .init(unit: .count(), doubleValue: 7), start: day, end: day), weight = HKQuantitySample(type: mass, quantity: .init(unit: .gram(), doubleValue: 70000), start: day.addingTimeInterval(5), end: day.addingTimeInterval(5))
+    final class Seen: @unchecked Sendable { let lock = NSLock(); var changed: [Set<HKSampleType>] = [], found: [HKSample] = [] }
+    let seen = Seen(), window = HKQuery.predicateForSamples(withStart: day, end: day.addingTimeInterval(60)), both = [steps, mass].map { HKQueryDescriptor(sampleType: $0, predicate: window) }
+    let observer = HKObserverQuery(queryDescriptors: both) { _, types, done, _ in seen.lock.withLock { seen.changed.append(types ?? []) }; done() }; store.execute(observer); try await Task.sleep(for: .milliseconds(100))
+    try await store.save([weight]); try await Task.sleep(for: .milliseconds(100)); try await store.save([walk]); try await Task.sleep(for: .milliseconds(100)); store.stop(observer)
+    same(seen.lock.withLock { seen.changed }, [[steps, mass], [mass], [steps]], "which kinds changed")
+    let found = await withCheckedContinuation { (done: CheckedContinuation<[HKSample], Never>) in store.execute(HKSampleQuery(queryDescriptors: both, limit: 0, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, all, _ in done.resume(returning: all ?? []) }) }
+    same(found.map(\.uuid), [weight.uuid, walk.uuid], "both kinds, the newest first")
+    let anchored = await withCheckedContinuation { (done: CheckedContinuation<Int, Never>) in store.execute(HKAnchoredObjectQuery(queryDescriptors: both, anchor: nil, limit: 0) { _, all, _, _, _ in done.resume(returning: all?.count ?? 0) }) }; same(anchored, 2, "from the beginning")
+
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), bytes = Data((0..<100_000).map { UInt8($0 % 251) }); try bytes.write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+    let files = HKAttachmentStore(healthStore: store), one = try await files.addAttachment(to: walk, name: "Plan", contentType: .pdf, url: file, metadata: ["page": 3]); same(one.size, 100_000, "size"); same(one.contentType, .pdf, "kind"); same(one.metadata?["page"] as? Int, 3, "note")
+    same(try await files.attachments(for: walk), [one], "on the sample"); same(try await files.attachments(for: weight).count, 0, "not on the other"); let reader = files.dataReader(for: one); same(try await reader.data, bytes, "read"); same(reader.progress.fractionCompleted, 1, "all of it")
+    var sum = 0; for try await byte in reader.bytes { sum += Int(byte) }; same(sum, bytes.reduce(0) { $0 + Int($1) }, "byte by byte")
+    let pieces = await withCheckedContinuation { (done: CheckedContinuation<[Int], Never>) in nonisolated(unsafe) var all: [Int] = []; files.streamData(for: one) { data, _, last in all.append(data?.count ?? -1); if last { done.resume(returning: all) } } }; same(pieces, [65536, 34464], "in pieces")
+    try await files.removeAttachment(one, from: walk); same(try await files.attachments(for: walk).count, 0, "gone"); let gone = try? await reader.data; check(gone == nil, "nothing to read")
+
+    let climb = HKWorkout(activityType: .stairClimbing, start: day, end: day.addingTimeInterval(60), workoutEvents: nil, totalEnergyBurned: nil, totalDistance: nil, totalFlightsClimbed: .init(unit: .count(), doubleValue: 9), device: .local(), metadata: nil); same(climb.totalFlightsClimbed?.doubleValue(for: .count()), 9, "flights"); check(climb.totalSwimmingStrokeCount == nil, "no strokes")
+    let revision = HKSourceRevision(source: .default(), version: "2", productType: "Watch7,1", operatingSystemVersion: .init(majorVersion: 11, minorVersion: 2, patchVersion: 0)); same(revision.operatingSystemVersion.majorVersion, 11, "system"); same(revision.productType, "Watch7,1", "device")
+    try await store.delete([walk, weight])
+  }
+
   static func main() async throws {
     // Units
     near(HKQuantity(unit: .pound(), doubleValue: 150).doubleValue(for: .gramUnit(with: .kilo)), 68.0388555, "pounds")
@@ -105,6 +131,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     // The small modules
     check(ACAccountStore().accounts(with: ACAccountStore().accountType(withAccountTypeIdentifier: ACAccountTypeIdentifierTwitter)).isEmpty, "no accounts")
     setenv("http_proxy", "http://proxy.example:3128", 1); same((CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any])?["HTTPPort"] as? Int, 3128, "proxy")
+    try await more()
     finish("HealthKit, CFNetwork, Accounts")
   }
 }

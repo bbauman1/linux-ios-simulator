@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import FoundationAdditions
 
 func celsius(_ value: Double) -> Measurement<UnitTemperature> { Measurement(value: (value * 100).rounded() / 100, unit: .celsius) }
 func millimeters(_ value: Double) -> Measurement<UnitLength> { Measurement(value: (value * 100).rounded() / 100, unit: .millimeters) }
@@ -10,7 +11,9 @@ struct Model {
   var calendar = Calendar.current
   init(_ place: CLLocation) throws {
     let parts = (ProcessInfo.processInfo.environment["SIM_WEATHER"] ?? "").split(separator: ":")
-    guard let name = parts.first?.lowercased(), let wish = WeatherCondition.allCases.first(where: { $0.rawValue.lowercased() == name }) else { throw WeatherError.permissionDenied }
+    guard let name = parts.first?.lowercased(), let wish = WeatherCondition.allCases.first(where: { $0.rawValue.lowercased() == name }) else {
+      simulatorHint("SIM_WEATHER", "There is no weather, because none is set. Start the app with SIM_WEATHER=<condition>:<degrees Celsius>, such as rain:12."); throw WeatherError.permissionDenied
+    }
     self.place = place; self.wish = wish; degrees = parts.count > 1 ? Double(parts[1]) : nil
   }
   var today: Date { calendar.startOfDay(for: now) }
