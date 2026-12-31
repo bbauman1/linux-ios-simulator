@@ -886,6 +886,7 @@ struct NavigationBar: View {
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
+        .onChange(of: isNarrowSearch, initial: true) { if sharesRow { tabsAreAway?.set(isNarrowSearch, transaction: .current) } }
     }
 }
 

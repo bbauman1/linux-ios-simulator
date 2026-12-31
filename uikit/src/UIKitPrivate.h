@@ -414,7 +414,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 @interface UITabBarController () <SIMBarOwner>
 @property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
-- (void)simShowTop;
+- (void)simShowTabs;
 @property(nonatomic, readonly) CGFloat simTabsStart;     // where those begin, or 0
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;

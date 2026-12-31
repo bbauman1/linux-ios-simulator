@@ -246,6 +246,8 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
 - (void)simAppearanceChanged { [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (instancetype)initWithTitle:(NSString *)t { if ((self = [self init])) _title = [t copy]; return self; }
 - (void)simChanged { [_simBar simReload]; }
+- (void)setCenterItemGroups:(NSArray *)g { _centerItemGroups = [g copy]; [self simChanged]; }
+- (void)setStyle:(UINavigationItemStyle)s { if (s != _style) { _style = s; [self simChanged]; } }
 - (void)setAdditionalOverflowItems:(UIDeferredMenuElement *)e { _additionalOverflowItems = e; [self simChanged]; }
 - (void)setPreferredSearchBarPlacement:(UINavigationItemSearchBarPlacement)p { if (p != _preferredSearchBarPlacement) { _preferredSearchBarPlacement = p; [self simChanged]; } }
 - (UINavigationItemSearchBarPlacement)searchBarPlacement { return [(UINavigationBar *)_simBar simSearchInline] ? UINavigationItemSearchBarPlacementInline : UINavigationItemSearchBarPlacementStacked; }
@@ -948,7 +950,7 @@ static void FitCustomView(UIView *v) {
 - (BOOL)simTallRow { return [objc_getAssociatedObject(self, @selector(simTallRow)) boolValue]; }
 - (void)setSimTallRow:(BOOL)t { if (t == self.simTallRow) return; objc_setAssociatedObject(self, @selector(simTallRow), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; _content->_titleRow = self.simTitleRow; [_content setNeedsLayout]; [self simPlaceTitles]; }
 - (BOOL)simUnderTabs { return [objc_getAssociatedObject(self, @selector(simUnderTabs)) boolValue]; }
-- (void)setSimUnderTabs:(BOOL)u { if (u == self.simUnderTabs) return; objc_setAssociatedObject(self, @selector(simUnderTabs), @(u), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; _content->_titleRow = self.simTitleRow; [_content setNeedsLayout]; [self simPlaceTitles]; }
+- (void)setSimUnderTabs:(BOOL)u { if (u == self.simUnderTabs) return; objc_setAssociatedObject(self, @selector(simUnderTabs), @(u), OBJC_ASSOCIATION_RETAIN_NONATOMIC); if (self.topItem.centerItemGroups.count) [self simReload]; _content->_row = self.simRow; _content->_titleRow = self.simTitleRow; [_content setNeedsLayout]; [self simPlaceTitles]; }
 - (void (^)(void))simToggle { return objc_getAssociatedObject(self, @selector(simToggle)); }
 - (void)setSimToggle:(void (^)(void))t { objc_setAssociatedObject(self, @selector(simToggle), t, OBJC_ASSOCIATION_COPY_NONATOMIC); [self simReload]; }
 - (NSString *)simToggleTitle { return objc_getAssociatedObject(self, @selector(simToggleTitle)); }
@@ -1011,25 +1013,27 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     [panel ? r : l insertObject:b atIndex:0];
   }
   for (UIBarButtonItem *b in top.rightBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [r addObject:v]; }
-  if (SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact) {
+  // Beside an iPad's tabs, and on a phone, there is no middle. Its buttons are in a menu there. Measured on iOS 18.0 and 27.2.
+  const BOOL regular = SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact;
+  NSArray<UIBarButtonItem *> *center = top.style != UINavigationItemStyleNavigator ? Flat(top.centerItemGroups) : nil;
+  const BOOL hidden = center.count && (!regular || self.simUnderTabs);
+  if (!regular && Glass() && hidden) c->_leads = YES;
+  if (hidden) {
+    NSMutableArray *rows = [NSMutableArray new];
+    for (UIBarButtonItem *b in center) [rows addObject:MenuElement(b)];
+    UIBarButtonItem *o = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:Glass() ? @"ellipsis" : @"ellipsis.circle"] style:UIBarButtonItemStylePlain target:nil action:nil];
+    o.accessibilityLabel = @"More"; o.accessibilityIdentifier = Glass() ? @"TopOverflowBarButtonItem" : nil;
+    o.menu = [UIMenu menuWithChildren:top.additionalOverflowItems ? [rows arrayByAddingObject:top.additionalOverflowItems] : rows];
+    UIView *v = [self simViewFor:o];
+    if ([v isKindOfClass:[_UIButtonBarButton class]]) ((_UIButtonBarButton *)v).apart = Glass();
+    [r insertObject:v atIndex:0];
+  }
+  if (regular) {
     c->_leads = panel ? _prefersLargeTitles : top.style != UINavigationItemStyleNavigator;
     NSMutableArray *middles = [NSMutableArray new];
-    if (top.style != UINavigationItemStyleNavigator) for (UIBarButtonItem *b in Flat(top.centerItemGroups)) { UIView *v = [self simViewFor:b]; if (v) [middles addObject:v]; }
+    if (!hidden) for (UIBarButtonItem *b in center) { UIView *v = [self simViewFor:b]; if (v) [middles addObject:v]; }
     c->_middles = middles;
     c->_room = self.simRoomNow;
-    // Beside an iPad's tabs there is no middle. Its buttons are in a menu there.
-    NSArray *hidden = self.simUnderTabs && middles.count ? Flat(top.centerItemGroups) : nil;
-    if (hidden) {
-      NSMutableArray *rows = [NSMutableArray new];
-      for (UIBarButtonItem *b in hidden) [rows addObject:MenuElement(b)];
-      UIBarButtonItem *o = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:Glass() ? @"ellipsis" : @"ellipsis.circle"] style:UIBarButtonItemStylePlain target:nil action:nil];
-      o.accessibilityLabel = @"More"; o.accessibilityIdentifier = Glass() ? @"TopOverflowBarButtonItem" : nil;
-      o.menu = [UIMenu menuWithChildren:top.additionalOverflowItems ? [rows arrayByAddingObject:top.additionalOverflowItems] : rows];
-      UIView *v = [self simViewFor:o];
-      if ([v isKindOfClass:[_UIButtonBarButton class]]) ((_UIButtonBarButton *)v).apart = Glass();
-      [r insertObject:v atIndex:0];
-      [middles removeAllObjects];
-    }
     if (self.simSearchInline) c->_taken = self.simSearchIsNarrow && !self.simSearch.active ? 0 : self.simInlineWidth;
     [self simFit:c lefts:l rights:r];
     UIDeferredMenuElement *more = top.additionalOverflowItems;
@@ -1256,7 +1260,7 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   if (_content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
   _search.simNoClose = Glass() && self.simTabsAway;
-  [_simOwner.tabBarController simShowTop];
+  [_simOwner.tabBarController simShowTabs];
   [self simPlaceTitles];
   if (_search.superview == self) _search.hidden = symbol;
   CGFloat taken = self.simSearchInline && !symbol ? self.simInlineWidth : 0;
@@ -1360,7 +1364,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   [v addGestureRecognizer:_edge];
   self.view = v;
 }
-- (void)viewDidLoad { [super viewDidLoad]; [self simShowTop:0 animated:NO]; }
+- (void)viewDidLoad { [super viewDidLoad]; [self simShowTabs:0 animated:NO]; }
 - (UIGestureRecognizer *)interactivePopGestureRecognizer { return _edge; }
 - (UIGestureRecognizer *)interactiveContentPopGestureRecognizer { return _edge; }
 // The bar decides, by its style; without one, or for hiding, it is the page.
@@ -1379,14 +1383,14 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   int d = [old containsObject:v.lastObject] ? -1 : 1;
   [_stack setArray:v ?: @[]];
   for (UIViewController *c in v) if (![old containsObject:c]) [self addChildViewController:c];
-  [self simShowTop:d animated:a gone:old];
+  [self simShowTabs:d animated:a gone:old];
 }
 - (void)pushViewController:(UIViewController *)c animated:(BOOL)a {
   if ([_stack containsObject:c]) [NSException raise:NSInvalidArgumentException format:@"Pushing the same view controller instance more than once is not supported (%@)", c];
   if (_finish) _finish();
   [self addChildViewController:c];
   [_stack addObject:c];
-  [self simShowTop:1 animated:a];
+  [self simShowTabs:1 animated:a];
 }
 - (UIViewController *)popViewControllerAnimated:(BOOL)a { return _stack.count < 2 ? nil : [self popToViewController:_stack[_stack.count - 2] animated:a].lastObject; }
 - (NSArray *)popToRootViewControllerAnimated:(BOOL)a { return _stack.count < 2 ? @[] : [self popToViewController:_stack[0] animated:a]; }
@@ -1397,11 +1401,11 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   NSArray<UIViewController *> *gone = [_stack subarrayWithRange:NSMakeRange(i + 1, _stack.count - i - 1)];
   for (UIViewController *g in gone) [g willMoveToParentViewController:nil];
   [_stack removeObjectsInArray:gone];
-  [self simShowTop:-1 animated:a gone:gone];
+  [self simShowTabs:-1 animated:a gone:gone];
   return gone;
 }
 - (UIScrollView *)simScrollOf:(UIViewController *)c { return SIMScrollOf(c); }
-- (void)simShowTop:(int)d animated:(BOOL)a { [self simShowTop:d animated:a gone:nil]; }
+- (void)simShowTabs:(int)d animated:(BOOL)a { [self simShowTabs:d animated:a gone:nil]; }
 // The tab bar's height, unless this page hides it.
 - (BOOL)simHidesTabs:(UIViewController *)c {
   NSUInteger n = [_stack indexOfObjectIdenticalTo:c];
@@ -1458,7 +1462,7 @@ static const char kAsksForTools;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
 // A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
-- (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
+- (void)simShowTabs:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   __weak UINavigationController *me = self;
   if (_starting) {
     if (!_later) _later = [NSMutableArray new];

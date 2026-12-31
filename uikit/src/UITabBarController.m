@@ -860,7 +860,7 @@ UIView *SIMViewOfTab(id tab) {
   [self simMakeWide];
   _top.selectedItem = selected;
   if (had) [self simAvailable];
-  [self simShowTop];
+  [self simShowTabs];
   [self.view setNeedsLayout];
   [self simInsetAll];
 }
@@ -929,7 +929,7 @@ UIView *SIMViewOfTab(id tab) {
   [self simInsetAll];
 }
 // A search field can take the place of the tabs.
-- (void)simShowTop { if (_top) _top.alpha = self.simTopShows && !self.simNav.navigationBar.simTabsAway ? 1 : 0; }
+- (void)simShowTabs { if (_top) _top.alpha = self.simTopShows && !self.simNav.navigationBar.simTabsAway ? 1 : 0; }
 - (void)simPlaceWide {
   if (!_top) return;
   [self simTurned];

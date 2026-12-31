@@ -53,13 +53,22 @@ import Foundation
         #expect(title[1] > tab[1] + tab[3], "\(h.labels) \(title)")
     }
     @Test(arguments: [18, 27]) func searchWithoutRoomIsASymbol(ios: Int) {
-        struct Page: View { @State var text = ""; var body: some View { Text("page").searchable(text: $text).toolbar { Button("Add", systemImage: "plus") {} } } }
+        struct Page: View { @State var text = ""; var body: some View { Text("page").navigationTitle("With search").navigationBarTitleDisplayMode(.inline).searchable(text: $text).toolbar { Button("Add", systemImage: "plus") {} } } }
         let h = pad(ios, Page())
         func field() -> Bool { hasField(h) }
         #expect(!field() && h.labels.contains("Add"))
         h.tap(h.element(label: "Search")); h.advance(to: 3)
         #expect(field())
-        #expect(hasField(pad(ios, width: 1210, Page())))
+        // The field takes the place of the tabs. iOS 27 shows nothing else, iOS 18 the title, the buttons and Cancel.
+        #expect(!h.labels.contains("Radio") && h.labels.contains("Add") == (ios < 26) && h.labels.contains("With search") == (ios < 26), "\(h.labels)")
+        let wide = pad(ios, width: 1210, Page())
+        #expect(hasField(wide) && wide.labels.contains("Radio"))
+        if ios < 26 { h.tap(h.element(label: "Cancel")); h.advance(to: 5); #expect(!field() && h.labels.contains("Radio")) }
+    }
+    /// The buttons in the middle of an editor page have no place there.
+    @Test(arguments: [18, 27]) func editorButtonsAreInAMenu(ios: Int) {
+        let h = pad(ios, Text("page").navigationTitle("Doc").navigationBarTitleDisplayMode(.inline).toolbarRole(.editor).toolbar { ToolbarItem(placement: .secondaryAction) { Button("Bold", systemImage: "bold") {} } })
+        #expect(h.labels.contains("Doc") && h.labels.contains("More") && !h.labels.contains("Bold"), "\(h.labels)")
     }
 }
 
@@ -71,6 +80,13 @@ import Foundation
         let h = ViewHost(size: isPad ? CGSize(width: 834, height: 1210) : CGSize(width: 393, height: 852), environment: environment, rootView: NavigationStack { page })
         h.update(); h.advance(to: 1)
         return h
+    }
+    /// An empty title needs no bar. Apple's pictures of page title-empty of test app 24: the first row is 35 points below the safe area.
+    @Test(arguments: [18, 27], [true, false]) func anEmptyTitleHasNoBar(ios: Int, isPad: Bool) {
+        func top(_ page: some View) -> Double { host(ios, isPad: isPad, page).element(label: "row")!.frame[1] }
+        let list = List { Text("row") }
+        let none = top(list), empty = top(list.navigationTitle("")), inline = top(list.navigationTitle("").navigationBarTitleDisplayMode(.inline))
+        #expect(none == empty && none == inline && none < top(list.navigationTitle("Title").navigationBarTitleDisplayMode(.inline)), "\(none) \(empty) \(inline)")
     }
     private struct Editor: View {
         @State var name = "Report"

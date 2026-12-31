@@ -11035,7 +11035,7 @@ static void TestBarsBesideTabs(void) {
   if (more) {
     [more beginTrackingWithTouch:nil withEvent:nil];
     SIMHostAdvance(0.6);
-    CHECK(Spoken(w, @"flag") && Spoken(w, @"Add"));
+    CHECK(Spoken(w, @"flag") && Spoken(w, @"add"));
     [more cancelTrackingWithEvent:nil];
   }
   // The first of several is exchanged, and the others stay.
@@ -11050,18 +11050,24 @@ static void TestBarsBesideTabs(void) {
   first.navigationItem.searchController = s;
   SIMHostAdvance(0.1);
   UIControl *symbol = (UIControl *)Spoken(bar, @"Search");
-  CHECK(s.searchBar.hidden == !wide && Spoken(bar, @"Add"));
+  CHECK(s.searchBar.hidden == !wide && Spoken(bar, @"add"));
   if (!wide) {
     CHECK(symbol != nil);
     [symbol sendActionsForControlEvents:UIControlEventTouchUpInside];
     SIMHostAdvance(0.6);
-    CHECK(s.active && !s.searchBar.hidden && !Spoken(bar, @"Add"));
+    CHECK(s.active && !s.searchBar.hidden && (Spoken(bar, @"add") != nil) == !glass && bar.simTabsAway && !Spoken(t.view, @"Radio"));
     CGRect field = [s.searchBar convertRect:s.searchBar.bounds toView:nil];
     CHECK(field.origin.x > w.bounds.size.width / 2 && CGRectGetMaxX(field) <= w.bounds.size.width + 16);
     s.active = NO;
     SIMHostAdvance(0.6);
-    CHECK(s.searchBar.hidden && Spoken(bar, @"Add") && Spoken(bar, @"Search"));
+    CHECK(s.searchBar.hidden && Spoken(bar, @"add") && Spoken(bar, @"Search") && !bar.simTabsAway && Spoken(t.view, @"Radio"));
   }
+  // Buttons in the middle of an editor page are in a menu, and its title shows.
+  first.navigationItem.searchController = nil;
+  first.navigationItem.style = UINavigationItemStyleEditor;
+  first.navigationItem.centerItemGroups = @[ [button(@"flag") creatingFixedGroup] ];
+  SIMHostAdvance(0.1);
+  CHECK(!Spoken(bar, @"flag") && Spoken(bar, @"More") && Spoken(bar, @"Home page"));
   w.hidden = YES;
 }
 static void TestPadWindows(void) {
