@@ -20,6 +20,8 @@ struct Frame {
     // For the next flush: strips of rows that have their final pixels, and those that still did after it.
     void keep(std::vector<char> strips);
     const std::vector<char> &kept() const;
+    // Also for the next flush: what is known of the things that read pixels. The store must stay until then.
+    void know(std::vector<struct ReaderSum>, class ReadPixels *);
     void flush();  // until then the pixels are old
     void count();  // call it for each thing drawn, so that a recording nobody looks at doesn't grow forever
     // Whether a rect, in the canvas's coordinates, is surely out of sight. In a layer, a blur may still bring it back.

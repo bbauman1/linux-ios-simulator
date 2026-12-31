@@ -12,7 +12,10 @@ std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw,
 
 // For each strip of so many rows, a number for all that a frame's recording draws there, in the exact places. If it is the same as
 // for another frame, the strip's pixels are too. What can't be known gets a new number each time.
-std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip);
+// `readers`: also, for each thing outside of layers that reads pixels and is drawn once, a number for them and what it does with them. The same number
+// means the same pixels where it draws.
+struct ReaderSum { const void *what; SkIRect area; uint64_t sum; };
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip, std::vector<ReaderSum> *readers = nullptr);
 
 struct KeptLayer {
     uint64_t what = 0;

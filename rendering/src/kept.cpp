@@ -43,6 +43,16 @@ public:
     uint64_t sum = 0;
     bool known = true;
     std::vector<uint64_t> take_sums() { return std::move(sums_); }
+    std::vector<ReaderSum> take_readers() {
+        // What is drawn more than once can't be told apart later.
+        std::sort(readers_.begin(), readers_.end(), [](const ReaderSum &a, const ReaderSum &b) { return a.what < b.what; });
+        std::vector<ReaderSum> once;
+        for (size_t i = 0, end; i < readers_.size(); i = end) {
+            for (end = i + 1; end < readers_.size() && readers_[end].what == readers_[i].what;) end++;
+            if (end == i + 1 && !readers_[i].area.isEmpty()) once.push_back(readers_[i]);
+        }
+        return once;
+    }
 
 private:
     using Base = SkNWayCanvas;
@@ -133,7 +143,8 @@ private:
         void start(const SkIRect &r) { area = r, seen = !r.isEmpty(), f.sum = f.state_; }
         void reads(const SkIRect &r) { below = r; }
         explicit operator bool() const { return seen; }
-        ~Each() { if (seen && f.strip_) f.finish(area, below); }
+        void done() { if (seen && f.strip_) f.finish(area, below); seen = false; }
+        ~Each() { done(); }
     };
     static uint64_t mixed(uint64_t a, uint64_t b) { a = (a ^ b) * 0x9E3779B97F4A7C15u; return a ^ a >> 29; }
     template <class Work> void in_strips(const SkIRect &r, Work work) {
@@ -146,7 +157,7 @@ private:
     }
     void finish(SkIRect r, const SkIRect &below) {
         if (!known) sum = unique(), known = true;
-        in_strips(below, [&](uint64_t s) { sum = mixed(sum, s); });
+        if (!below.isEmpty()) for (const Drawn &d : drawn_) if (SkIRect::Intersects(d.area, below)) sum = mixed(sum, d.sum);
         r.join(below);
         for (size_t i = groups_.size(); i-- > 0;) if (Group &g = groups_[i]; g.layer) {
             if (g.spreads == Group::ALL) r = g.clip;
@@ -155,6 +166,7 @@ private:
             g.touched.join(r);
         }
         in_strips(r, [&](uint64_t &s) { s = mixed(s, sum); });
+        drawn_.push_back({r, sum});
     }
     void begin_layer(const SaveLayerRec &rec, Group &g, bool plain) {
         const SkImageFilter *f = rec.fPaint ? rec.fPaint->getImageFilter() : nullptr;
@@ -178,7 +190,10 @@ private:
             const Group g = std::move(groups_.back());
             groups_.pop_back();
             // Two layers with one thing each aren't one with both.
-            if (g.layer) in_strips(g.touched, [&](uint64_t &s) { s = mixed(s, state_ + 1); });
+            if (g.layer) {
+                in_strips(g.touched, [&](uint64_t &s) { s = mixed(s, state_ + 1); });
+                drawn_.push_back({g.touched, state_ + 1});
+            }
             state_ = g.before;
             Base::willRestore();
             return;
@@ -252,7 +267,7 @@ private:
         if (nested) {
             if (!partly_ || !this->quickReject(d->getBounds())) d->draw(this);
         } else if (strip_) {
-            if (!this->quickReject(d->getBounds())) one_drawable(d, name);
+            if (!this->quickReject(d->getBounds())) one_drawable(d, name); else readers_.push_back({d, SkIRect::MakeEmpty(), 0});
         } else if (!partly_ || !this->quickReject(d->getBounds())) {
             draws();
             drawable(d, name);
@@ -270,13 +285,17 @@ private:
         }
         auto *live = static_cast<LiveDrawable *>(d);
         SkIRect all = SkIRect::MakeSize(size_);
+        readers_.push_back({live, SkIRect::MakeEmpty(), 0});
         if (live->whole != kAnywhere && !m.hasPerspective() && !all.intersect(m.mapRect(live->whole).makeOutset(4, 4).roundOut())) return;
         Each e(this);
         if (!e) return;
         e.area = all, e.reads(all);
         place('G');
         add(live->key, live->whole, live->area);
-        if (!live->key) known = false;
+        if (!live->key) { known = false; return; }
+        if (std::any_of(groups_.begin(), groups_.end(), [](const Group &g) { return g.layer; })) return;
+        e.done();
+        readers_.back() = {live, all, sum};
     }
     void unknown() { Each e(this); known = false; }
     void drawable(SkDrawable *d, const char *name) {
@@ -332,6 +351,9 @@ private:
     const SkISize size_ = {0, 0};
     const int strip_ = 0;
     std::vector<uint64_t> sums_;
+    struct Drawn { SkIRect area; uint64_t sum; };
+    std::vector<Drawn> drawn_;  // so far, and where
+    std::vector<ReaderSum> readers_;
     uint64_t state_ = 0;  // of the clips and layers around
 };
 
@@ -344,9 +366,10 @@ std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw,
     if (!f.known) return {};
     return f.sum;
 }
-std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip) {
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip, std::vector<ReaderSum> *readers) {
     Fingerprint f(size, strip);
     calls->draw(&f);
+    if (readers) *readers = f.take_readers();
     return f.take_sums();
 }
 uint64_t live_key(std::initializer_list<double> numbers, uint64_t more) {
