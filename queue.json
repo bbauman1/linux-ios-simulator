@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000194,
+   "branch": "viewer/release-order",
+   "sha": "103b03d4fcab91c4c296a1113f0802418cfd5244",
+   "title": "Open the release's test apps before trying an update",
+   "body": "The release tried an update before opening the open source apps without a network. An update drops the source of the packages that were downloaded for an app, so seven of the twelve apps could no longer be opened. This was hidden so far, because the update check stopped before it.\n\nThe apps are now opened first, and the update is tried last.",
+   "since": 1798693161.8481438,
+   "hurry": true
+  },
+  {
    "pr": 1000193,
    "branch": "mapkit/shared-names",
    "sha": "e21fd2db8414dceb89fd780ce668bfff10186131",
    "title": "Fix a crash at the first tap in apps with a gesture delegate",
    "body": "Apps with a gesture delegate that has `gestureRecognizer(_:shouldReceive:)` for touches crashed at the first tap: \"The method expects UITouch and got UIEvent\".\n\nUIKit has three methods with that Swift name, for touches, presses and events. Since UIKit asks for the one about events, an app with only the one about touches was asked for both. An app now says by its argument types which of such methods it has. 16 names are shared like this, among them `textView(_:shouldInteractWith:in:interaction:)`.\n\nChecked: a new test program for this, and all tests of the UIKit bridge pass with it on a build of a few hours ago. OpenHikes crashed this way.",
    "since": 1798693126.2871056,
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000139,
@@ -121,14 +130,6 @@
    "body": "Apps show `error.localizedDescription` to people, and Linux Foundation has its own words: \"Failed to connect to localhost port 1 after 0 ms: Couldn't connect to server\" where iOS says \"Could not connect to the server.\", or \"The operation could not be completed. The file doesn\u2019t exist.\" where iOS names the file.\n\nTexts, reasons, suggestions and descriptions of NSError are Apple's now, also for copying, moving and removing files. Compared with iOS 18.0 and 27.2 by `test-apps/scripts/error-texts.swift` in 123 cases: all texts are the same, except where the systems themselves differ (the numbers of POSIX errors, a folder that Linux doesn't have). Also adds `NSLocalizedFailureErrorKey`.",
    "since": 1798693005.9046316,
    "hurry": false
-  },
-  {
-   "pr": 1000194,
-   "branch": "viewer/release-order",
-   "sha": "103b03d4fcab91c4c296a1113f0802418cfd5244",
-   "title": "Open the release's test apps before trying an update",
-   "body": "The release tried an update before opening the open source apps without a network. An update drops the source of the packages that were downloaded for an app, so seven of the twelve apps could no longer be opened. This was hidden so far, because the update check stopped before it.\n\nThe apps are now opened first, and the update is tried last.",
-   "since": 1798693161.8481438
   }
  ],
  "refused": {
