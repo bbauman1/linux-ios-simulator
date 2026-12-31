@@ -597,7 +597,7 @@ class Generator:
         """In the empty version of an optional method: a class whose parent conforms may have the method, which Swift's conformance doesn't see."""
         if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
         call = f"f(self, [{', '.join(p.name for p in d.params)}])"
-        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{d.name}\")"
+        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{self.told_apart.get(id(d), d.name)}\")"
         if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
         if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
         return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "
@@ -667,6 +667,13 @@ class Generator:
 
     def emit_protocol(self, name):
         decls = [d for d in self.decls(name) if d.kind != "init" and not d.cls]
+        # Methods that differ only in a type, such as shouldReceive for a touch, a press or an event: the app may have just one of them.
+        for d in decls:
+            same = [x for x in decls if x.kind == "func" and x.name == d.name] if d.kind == "func" else []
+            if len(same) < 2: continue
+            at = next(i for i in range(len(d.params)) if len({x.params[i].type.swift for x in same}) == len(same))
+            self.overloads[d.name] = str(at)
+            self.told_apart[id(d)] = f"{d.name}|{d.params[at].type.swift.split('.')[-1]}"
         above = [c for c in self.conforms[name] if c in self.w.protocols]
         iso = "" if name in NONISOLATED_PROTOCOLS else "@preconcurrency @MainActor "
         self.line(f"{iso}public protocol {name}: {', '.join(above) or 'NSObjectProtocol'} {{")
@@ -683,13 +690,6 @@ class Generator:
             else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.late(d)}{'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
-        # Methods that differ only in a type, such as shouldReceive for a touch, a press or an event: the app may have just one of them.
-        for d in decls:
-            same = [x for x in decls if x.kind == "func" and x.name == d.name] if d.kind == "func" else []
-            if len(same) < 2: continue
-            at = next(i for i in range(len(d.params)) if len({x.params[i].type.swift for x in same}) == len(same))
-            self.overloads[d.name] = str(at)
-            self.told_apart[id(d)] = f"{d.name}|{d.params[at].type.swift.split('.')[-1]}"
         entries = [x for d in decls for x in self.forwarder(name, d, True)]
         self.protocol_tables.append((name, entries))
         # A stand-in for private objects of the framework

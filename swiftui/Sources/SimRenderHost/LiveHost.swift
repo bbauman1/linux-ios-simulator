@@ -51,6 +51,9 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
 
     /// The fingers that are down, and what to add to their times to get ours.
     private var clockOffsets: [Int: Double] = [:]
+    /// Where fingers have moved to since the last frame. As on iOS, the app hears of a finger once for each frame, however many
+    /// events came. Otherwise an app that needs longer for a move than the time to the next one would never get to draw.
+    private var moves: [simlink_event] = []
     private var lastFrame = 0.0
     private var frameTimes = FrameTimes(), startedAt = 0.0, lastDraw = 0.0
 
@@ -92,7 +95,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
                 }
                 guest()
             }
-            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
+            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : quietPasses > 2 ? 0.02 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
     }
@@ -119,7 +122,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || needsSettling || started != nil || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
+    private var isBusy: Bool { needsRender || needsSettling || started != nil || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating || !moves.isEmpty }
 
     private func pass() {
         var event = simlink_event()
@@ -128,12 +131,18 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             if result < 0 { sr_drawing_wait(); exit(0) }
             if result == 0 { break }
             quietPasses = 0
+            if event.type == SIMLINK_TOUCH, event.phase == SIMLINK_MOVED {
+                if let index = moves.firstIndex(where: { $0.touch_id == event.touch_id }) { moves[index] = event } else { moves.append(event) }
+                continue
+            }
+            takeMoves()
             if event.request_id != 0 { sr_drawing_wait() }  // an answer comes after the frames before it
             handle(event)
         }
         guard host != nil else { return }
         let time = now()
         guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty && !isBusy else { return }
+        takeMoves()
         host.advance(to: time)
         var tree: RenderNode?
         if needsRender || host.needsUpdate || animator.isAnimating {
@@ -164,7 +173,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         // Animations without an end draw in every pass.
         let hasDrawn = started == nil || animator.isAnimating && time >= end
         if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
-        if quietPasses > 2 {
+        // Asked only while someone waits, since a map can take a while.
+        if quietPasses > 2, waitingForIdle.isEmpty || simlink_app_waits_for() == nil {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
         }
@@ -313,6 +323,12 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             result["hittable"] = details.hittable
         }
         return result
+    }
+
+    private func takeMoves() {
+        let taken = moves
+        moves = []
+        for event in taken where host != nil { touch(event) }
     }
 
     /// Touch times come from the viewer's clock. They are what velocity is worked out from, so the

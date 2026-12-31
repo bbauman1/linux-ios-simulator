@@ -64,7 +64,7 @@ SIM_FOCUS(@[])
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)dealloc {
   _layer.delegate = nil;
   [_layer removeFromSuperlayer];
@@ -95,7 +95,8 @@ SIM_FOCUS(@[])
   if (counts) [self simMarkLayoutDirty];
   if (moves && _simReads) [self simInsetsMayMove];
 }
-- (CGAffineTransform)transform { return _layer.affineTransform; }
+// One in space can't be told in these terms, and iOS then says that there is none.
+- (CGAffineTransform)transform { return CATransform3DIsAffine(_layer.transform) ? _layer.affineTransform : CGAffineTransformIdentity; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
 - (CGFloat)contentScaleFactor { return _layer.contentsScale; }
@@ -574,6 +575,7 @@ void SIMUpdateStaleProperties(void) {
   CGSize s = self.bounds.size;
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
   if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  l.zPosition = -1000;  // also below subviews that an app puts at the back this way
   if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];
@@ -808,7 +810,7 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
     UIAccessibilityTraitSelected = 1 << 3, UIAccessibilityTraitPlaysSound = 1 << 4, UIAccessibilityTraitKeyboardKey = 1 << 5, UIAccessibilityTraitStaticText = 1 << 6,
     UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
     UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
-    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53;
+    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53, UIAccessibilityTraitSupportsZoom = 1ull << 54;
 static char kSpeaks;
 BOOL SIMSpeaks(id v, BOOL usual) { NSNumber *n = objc_getAssociatedObject(v, &kSpeaks); return n ? n.boolValue : usual; }
 @implementation NSObject (UIAccessibility)
