@@ -566,16 +566,20 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 }
 
 #pragma mark Geometry
-- (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l {
+// A presentation layer has no superlayer of its own: its model's place at this moment says where it is.
+static CGPoint Convert(CGPoint p, CALayer *from, CALayer *to) {
+  CALayer *a = from ? from->_model ?: from : nil, *b = to ? to->_model ?: to : nil;
+  double then = from && from->_model ? SIMNow() : NAN, now = to && to->_model ? SIMNow() : NAN;
   SrPoint out = {p.x, p.y};
-  sr_layer_convert_point(l ? l->_sr : NULL, _sr, SIMPoint(p), NAN, &out);
+  if (!isnan(then) == !isnan(now)) sr_layer_convert_point(a ? a->_sr : NULL, b ? b->_sr : NULL, out, then, &out);
+  else {
+    if (a) sr_layer_convert_point(a->_sr, NULL, out, then, &out);
+    if (b) sr_layer_convert_point(NULL, b->_sr, out, now, &out);
+  }
   return CGPointMake(out.x, out.y);
 }
-- (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l {
-  SrPoint out = {p.x, p.y};
-  sr_layer_convert_point(_sr, l ? l->_sr : NULL, SIMPoint(p), NAN, &out);
-  return CGPointMake(out.x, out.y);
-}
+- (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l { return Convert(p, l, self); }
+- (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l { return Convert(p, self, l); }
 static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
   CGFloat x0 = CGRectGetMinX(r), y0 = CGRectGetMinY(r), x1 = CGRectGetMaxX(r), y1 = CGRectGetMaxY(r);
   CGPoint q[4] = {f(CGPointMake(x0, y0)), f(CGPointMake(x1, y0)), f(CGPointMake(x0, y1)), f(CGPointMake(x1, y1))};

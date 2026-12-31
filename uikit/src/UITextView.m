@@ -58,11 +58,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
       NSLayoutManager *m = [NSLayoutManager new];
       m.simDrawsLists = YES;
       if (!c) _container = [[NSTextContainer alloc] initWithSize:CGSizeMake(f.size.width, CGFLOAT_MAX)];
-      _container.widthTracksTextView = YES;
       [m addTextContainer:_container];
       _storage = [NSTextStorage new];
       [_storage addLayoutManager:m];
     } else _storage = c.layoutManager.textStorage;
+    _container.widthTracksTextView = YES;  // also one that the app made
     _container.simView = self;
     _layoutManager = _container.layoutManager;
     _typing = [@{NSFontAttributeName : [UIFont systemFontOfSize:12]} mutableCopy];
