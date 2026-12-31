@@ -3243,6 +3243,7 @@ static void TestChatFeedback(void) {
   NSDateComponents *dec = [NSDateComponents new]; dec.year = 2032; dec.month = 12; dec.day = 5;
   wheels.date = [NSCalendar.currentCalendar dateFromComponents:dec]; [page.view addSubview:wheels]; SIMHostAdvance(0.2);
   NSString *all = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:0 error:NULL] encoding:NSUTF8StringEncoding];
+  all = [all stringByReplacingOccurrencesOfString:@" " withString:@""];
   CHECK([all containsString:@"\"valueText\":\"December\""] && [all containsString:@"\"valueText\":\"2032\""], "the words of wheels");
   UICalendarView *c = [UICalendarView new];
   CHECK([c.fontDesign isEqual:UIFontDescriptorSystemDesignDefault]);

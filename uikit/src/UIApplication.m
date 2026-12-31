@@ -1193,7 +1193,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   if (gFull) AddDetails(d, v, w, f);
   if (gCovered && [gCovered containsObject:v]) d[@"covered"] = @YES;
   // A wheel's value is the number of its row, as in Apple's tree. An agent wants the words too.
-  if (!gFull && [role isEqualToString:@"slider"] && [v.simTestDetails hasPrefix:@"{\"value\""]) {
+  if (!gFull && [role isEqualToString:@"slider"] && [v.simTestDetails containsString:@"\"value\""]) {
     NSDictionary *said = [NSJSONSerialization JSONObjectWithData:[v.simTestDetails dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
     if ([said[@"value"] isKindOfClass:[NSString class]]) d[@"valueText"] = said[@"value"];
   }
