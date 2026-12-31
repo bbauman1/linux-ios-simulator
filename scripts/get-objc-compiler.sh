@@ -144,7 +144,7 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
-                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
+                   '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],

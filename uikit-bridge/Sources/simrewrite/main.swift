@@ -1441,6 +1441,11 @@ if onlyCasts {
     for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
         let v = FontCasts(tree)
         v.walk(tree)
+        // What stands in for the casts is UIKit's, and a file of a larger module may import only Core Text.
+        if !v.edits.isEmpty, !v.imports.contains("UIKit"),
+           let core = tree.statements.lazy.compactMap({ $0.item.as(ImportDeclSyntax.self) }).first(where: { $0.path.first?.name.text == "CoreText" }) {
+            v.edits.append((range(core).upperBound..<range(core).upperBound, "; import UIKit"))
+        }
         if v.edits.isEmpty && !map.isEmpty { return nil }
         try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
         return (f, output + "/" + copyName(f))
