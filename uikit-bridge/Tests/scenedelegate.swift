@@ -5,10 +5,15 @@ import UIKit
 @Observable @MainActor final class SceneDelegate: NSObject, UIWindowSceneDelegate, Sendable {
     var width = 0.0
     var connected = false
+    var heard = 0
     override init() { super.init(); width = 7 }
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         connected = true
         (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in print(scene.title ?? "") }
+        // A handler for anything that has traits, as a scene and the screen do
+        (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (it: any UITraitEnvironment, _: UITraitCollection) in
+            if it.traitCollection.userInterfaceStyle == .dark { self?.heard += 1 }
+        }
     }
 }
 final class AppDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
@@ -24,8 +29,10 @@ struct Page: View {
     @EnvironmentObject private var app: AppDelegate
     var body: some View {
         Text("a").onAppear {
-            let passed = scene.connected && scene.width == 7 && app.name == "app"
-            print(passed ? "scenedelegate: passed" : "FAILED \(scene.connected) \(scene.width) \(app.name)")
+            let window = UIApplication.shared.connectedScenes.first as? UIWindowScene, all: [any UITraitEnvironment] = [UIScreen.main, window!]
+            window!.traitOverrides.userInterfaceStyle = .dark
+            let passed = scene.heard == 1 && all.count == 2 && scene.connected && scene.width == 7 && app.name == "app"
+            print(passed ? "scenedelegate: passed" : "FAILED \(scene.heard) \(scene.connected) \(scene.width) \(app.name)")
             exit(passed ? 0 : 1)
         }
     }

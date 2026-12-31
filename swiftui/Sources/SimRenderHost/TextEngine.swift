@@ -23,7 +23,16 @@ final class RenderTextEngine: TextEngine {
         case (nil, .default): family = "system"
         }
         // A custom font goes by its PostScript name or by its family's.
-        let named = font.family == nil ? nil : sr_font_create_postscript(family, Double(font.size))
+        var named = font.family == nil ? nil : sr_font_create_postscript(family, Double(font.size))
+        if let plain = named, font.weight != 400 && font.weight != sr_font_weight(plain) || font.isItalic && !sr_font_is_italic(plain) {
+            // Made bold or italic: another font of the same family.
+            var name = [CChar](repeating: 0, count: 256)
+            sr_font_family_name(plain, &name, 256)
+            if let other = sr_font_create(name, Double(font.size), font.weight == 400 ? sr_font_weight(plain) : font.weight, font.isItalic || sr_font_is_italic(plain)) {
+                sr_release(UnsafeMutableRawPointer(plain))
+                named = other
+            }
+        }
         var new = named ?? sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
         if font.monospacedDigits, let digits = sr_font_copy_monospaced_digits(new) {
             sr_release(UnsafeMutableRawPointer(new))
@@ -139,7 +148,7 @@ final class RenderTextEngine: TextEngine {
         if let known = self.fits[key] { return known == 1 ? text : text.scaled(by: known) }
         func fits(_ scale: CGFloat) -> Bool {
             let text = scale == 1 ? text : text.scaled(by: scale)
-            guard let lines = lineLimit(text, height: height) else { return true }
+            guard let lines = lineLimit(text, width: width, height: height) else { return true }
             let layout = plainLayout(text, width: width, lines: lines)
             defer { sr_release(UnsafeMutableRawPointer(layout)) }
             return !sr_text_layout_is_truncated(layout)
@@ -156,9 +165,16 @@ final class RenderTextEngine: TextEngine {
         return scale == 1 ? text : text.scaled(by: scale)
     }
     /// How many lines fit, when the height limits them.
-    private func lineLimit(_ text: ResolvedText, height: CGFloat?) -> Int? {
+    private func lineLimit(_ text: ResolvedText, width: CGFloat?, height: CGFloat?) -> Int? {
         var limit = text.lineLimit.map { max($0, 1) }
-        if let height, height.isFinite {
+        if let height, height.isFinite, text.runs.contains(where: { $0.font.family != nil || $0.font.design != .default }) {
+            // Lines of other fonts can be lower or higher than those of the system's, so they are counted.
+            let whole = plainLayout(text, width: width, lines: nil)
+            defer { sr_release(UnsafeMutableRawPointer(whole)) }
+            var line = SrTextLine(), count: Int32 = 0
+            while sr_text_layout_line(whole, count, &line), line.baseline + line.descent <= Double(height) + 0.5 { count += 1 }
+            if count < sr_text_layout_line_count(whole) { limit = min(limit ?? .max, max(1, Int(count))) }
+        } else if let height, height.isFinite {
             let size = text.runs.map(\.font.size).max() ?? text.emptyFont.size
             let line = size * 1.193359375 + text.lineSpacing
             limit = min(limit ?? .max, max(1, Int(min((height + text.lineSpacing + 0.5) / max(line, 0.01), 1e6))))
@@ -167,7 +183,7 @@ final class RenderTextEngine: TextEngine {
     }
     func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics {
         let text = fitted(text, width: proposal.width, height: proposal.height)
-        let layout = layout(text, width: proposal.width, lines: lineLimit(text, height: proposal.height))
+        let layout = layout(text, width: proposal.width, lines: lineLimit(text, width: proposal.width, height: proposal.height))
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         // As on iOS, the width includes the spaces that wrapped lines end with.
         var size = sr_text_layout_size(layout)
@@ -205,7 +221,7 @@ final class RenderTextEngine: TextEngine {
     }
     func placement(_ text: ResolvedText, size: CGSize) -> TextPlacement {
         let text = fitted(text, width: size.width + 0.01, height: size.height)
-        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
+        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, width: size.width + 0.01, height: size.height))
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         let lines = (0..<sr_text_layout_line_count(layout)).map { index in
             var line = SrTextLine()
@@ -250,7 +266,7 @@ final class RenderTextEngine: TextEngine {
     }
     private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
         let text = fitted(text, width: size.width + 0.01, height: size.height)
-        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
+        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, width: size.width + 0.01, height: size.height))
         var place = 0
         for run in text.runs {
             var rect = SrRect()

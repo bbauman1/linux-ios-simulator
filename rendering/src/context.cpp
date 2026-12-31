@@ -1508,6 +1508,11 @@ SrRect sr_context_get_clip_bounds(const SrContext *c) { NEED_CANVAS(SrRect{}); r
 #define SETTER(name, type, stmt) void sr_context_set_##name(SrContext *c, type v) { if (c) { auto &s = c->s(); stmt; } }
 SETTER(fill_color, SrColor, s.fill = sk(v))
 SETTER(stroke_color, SrColor, s.stroke = sk(v))
+SrColor sr_context_fill_color(const SrContext *c) {
+    if (!c) return {0, 0, 0, 1};
+    SkColor4f f = const_cast<SrContext *>(c)->s().fill;
+    return {f.fR, f.fG, f.fB, f.fA};
+}
 SETTER(line_width, double, s.width = std::max(0.0, v))
 SETTER(line_cap, SrLineCap, s.cap = v)
 SETTER(line_join, SrLineJoin, s.join = v)
