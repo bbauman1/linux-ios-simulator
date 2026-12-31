@@ -17,17 +17,17 @@ patched() { git -C "$1" apply --whitespace=nowarn "${@:2}"; }
 
 case $step in
 sources)
-  # Everything is pinned, so that a second build gives the same compiler. These are the versions of Swift 6.3.
-  get "$S/swift" $osp/swift 38cb233d6848882a1764134360cd22ae350cf0e3; patched "$S/swift" "$here"/patches/0[0-9][0-9][0-9]-*.patch
-  get "$S/llvm-project" $apple/llvm-project 82cdc19fa54d566969527b56f587ea8ea30bef51
-  get "$S/cmark" $apple/swift-cmark 924936d0427cb25a61169739a7660230bffa6ea6
-  get "$S/swift-syntax" $apple/swift-syntax 79e4b74a295b6eb74a8b585e3a39d29e70c1dbd1
-  get "$S/swift-experimental-string-processing" $apple/swift-experimental-string-processing efe8986824694c53fd5e94a4c634f20b3682baeb
+  # Everything is pinned, so that a second build gives the same compiler. These are the versions of Swift 6.4.4.
+  get "$S/swift" $apple/swift 92e53ed5986fdf5c873876b5fb2ea6e0e4143eda; patched "$S/swift" "$here"/patches/0[0-9][0-9][0-9]-*.patch
+  get "$S/llvm-project" $apple/llvm-project b665d3e35c3c225c729256d26f44c187d9681a70
+  get "$S/cmark" $apple/swift-cmark 08ddb528923cc1a6527e02b7a1aee9e516ca749a
+  get "$S/swift-syntax" $apple/swift-syntax 050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf
+  get "$S/swift-experimental-string-processing" $apple/swift-experimental-string-processing 1aff0639198e4dd7845c16d24f9700f77b975609
   get "$S/swift-corelibs-blocksruntime" $apple/swift-corelibs-blocksruntime 63319b62157ceb7642d91d42eac22b99555568f8
-  get "$S/swift-corelibs-libdispatch" $apple/swift-corelibs-libdispatch ffcd1b88af2f923501b16d9718c53275408e0dbf
+  get "$S/swift-corelibs-libdispatch" $apple/swift-corelibs-libdispatch 024805abec6daa9cdda569fd736b9c7686dfd735
   patched "$S/swift-corelibs-libdispatch" "$here/patches/libdispatch-objc-objects.patch"
   get "$S/swift-collections" https://github.com/apple/swift-collections c11818f3cae0780656baa430b49e7f163f08dffd
-  get "$S/swift-foundation" $apple/swift-foundation d72ae913dc24638420d319df8d6805b8b7f55592
+  get "$S/swift-foundation" $apple/swift-foundation 3b2296d9ed86ccc4e653fe8190de568d75c94b47
   patched "$S/swift-foundation" "$here/patches/swift-foundation.patch"; patched "$S/swift-foundation" "$root/frameworks/patches/swift-foundation-locale.patch"
   get "$GS/libobjc2" $osp/libobjc2 e877e782fb965c4e870d2ecf6aff58dddc6290ae; git -C "$GS/libobjc2" submodule -q update --init --depth 1
   patched "$GS/libobjc2" "$here/patches/libobjc2-swift-subclasses.patch"

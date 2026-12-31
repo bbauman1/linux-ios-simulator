@@ -1,0 +1,2981 @@
+From 6c32107af907d6763a34c9f12e5e436021155069 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 06:15:49 +0000
+Subject: [PATCH] Our Objective-C support for GNUstep on Swift 6.4.4
+
+---
+ CMakeLists.txt                                |   3 +
+ docs/GNUstepClassSymbols.md                   |  51 +++
+ include/swift/ABI/Metadata.h                  |  24 +-
+ include/swift/AST/DiagnosticsFrontend.def     |   2 +
+ include/swift/Basic/LangOptions.h             |  22 +-
+ include/swift/Option/FrontendOptions.td       |  17 +
+ include/swift/Runtime/ObjCBridge.h            |  20 ++
+ include/swift/Runtime/VoucherShims.h          |   5 +-
+ lib/AST/AvailabilityConstraint.cpp            |  35 ++
+ lib/AST/ClangTypeConverter.cpp                |   4 +-
+ lib/AST/Decl.cpp                              |   4 +
+ lib/AST/Module.cpp                            |  33 +-
+ lib/Basic/LangOptions.cpp                     |  13 +-
+ lib/ClangImporter/ClangImporter.cpp           |   8 +-
+ lib/ClangImporter/ImportDecl.cpp              |   6 +-
+ lib/Frontend/CompilerInvocation.cpp           |  49 +++
+ lib/Frontend/Frontend.cpp                     |   1 +
+ lib/FrontendTool/TBD.cpp                      |   8 +
+ lib/IRGen/ClassMetadataVisitor.h              |   5 +-
+ lib/IRGen/GenClass.cpp                        |  19 +-
+ lib/IRGen/GenDecl.cpp                         |  16 +
+ lib/IRGen/GenMeta.cpp                         |  67 +++-
+ lib/IRGen/GenObjC.cpp                         |  54 ++-
+ lib/IRGen/IRGenModule.cpp                     |  33 +-
+ lib/IRGen/IRGenModule.h                       |  11 +
+ lib/IRGen/IRGenSIL.cpp                        |  18 +-
+ lib/IRGen/Linking.cpp                         |  30 +-
+ lib/SIL/IR/Bridging.cpp                       |   7 +-
+ lib/Sema/CSDiagnostics.h                      |   4 +-
+ lib/Sema/TypeCheckAttr.cpp                    |   4 +-
+ lib/Serialization/Serialization.cpp           |   3 +-
+ stdlib/cmake/modules/AddSwiftStdlib.cmake     |  11 +
+ stdlib/cmake/modules/SwiftSource.cmake        |   7 +
+ .../Concurrency/CheckedContinuation.swift     |   2 +-
+ .../Concurrency/DispatchGlobalExecutor.cpp    |   3 +
+ .../public/Concurrency/PartialAsyncTask.swift |   2 +-
+ stdlib/public/Concurrency/Task.swift          |   2 +-
+ .../GNUstep/include/CoreFoundation/CFBase.h   |  16 +
+ .../include/CoreFoundation/CoreFoundation.h   |   2 +
+ .../GNUstep/include/TargetConditionals.h      |  11 +
+ stdlib/public/GNUstep/include/objc/NSObject.h |   5 +
+ stdlib/public/SwiftShims/swift/shims/System.h |  12 +
+ stdlib/public/core/AnyHashable.swift          |   2 +-
+ stdlib/public/core/BridgeObjectiveC.swift     |   7 +-
+ stdlib/public/core/CMakeLists.txt             |   1 +
+ stdlib/public/core/ErrorType.swift            |   8 +-
+ stdlib/public/core/GNUstepBridging.swift      | 100 ++++++
+ stdlib/public/core/GroupInfo.json             |   1 +
+ stdlib/public/core/Misc.swift                 |   2 +-
+ stdlib/public/core/Optional.swift             |   2 +-
+ stdlib/public/core/Unmanaged.swift            |   2 +-
+ stdlib/public/core/VarArgs.swift              |   2 +-
+ stdlib/public/runtime/CMakeLists.txt          |   8 +
+ stdlib/public/runtime/Casting.cpp             |   4 +-
+ stdlib/public/runtime/ErrorObject.h           |   6 +
+ stdlib/public/runtime/ErrorObject.mm          |  15 +-
+ stdlib/public/runtime/GNUstepClassAdapter.c   | 317 ++++++++++++++++++
+ stdlib/public/runtime/GNUstepClassAdapter.h   |  63 ++++
+ .../runtime/GNUstepObjCCompatibility.mm       | 120 +++++++
+ stdlib/public/runtime/HeapObject.cpp          |   5 +-
+ stdlib/public/runtime/Metadata.cpp            |  48 ++-
+ stdlib/public/runtime/MetadataLookup.cpp      |   2 +
+ .../ObjCRuntimeGetImageNameFromClass.mm       |  12 +
+ stdlib/public/runtime/ProtocolConformance.cpp |   1 +
+ stdlib/public/runtime/SwiftObject.h           |   6 +-
+ stdlib/public/runtime/SwiftObject.mm          |  20 +-
+ stdlib/public/runtime/SwiftRT-ELF-WASM.cpp    |  31 ++
+ stdlib/public/runtime/SwiftValue.mm           |  21 +-
+ stdlib/public/runtime/WeakReference.h         |   5 +
+ stdlib/public/stubs/CMakeLists.txt            |   4 +
+ stdlib/public/stubs/FoundationHelpers.mm      |  43 +++
+ test/Frontend/objc_runtime_vendor.swift       |  11 +
+ .../Inputs/GNUstepClassSymbols/Classes.h      |  25 ++
+ .../GNUstepClassSymbols/module.modulemap      |   4 +
+ .../IRGen/Inputs/GNUstepSelectors/Selectors.h |   8 +
+ .../Inputs/GNUstepSelectors/module.modulemap  |   4 +
+ test/IRGen/gnustep_native_class_symbols.swift |  13 +
+ test/IRGen/gnustep_objc_class_symbols.swift   |  49 +++
+ test/IRGen/gnustep_objc_selector.sil          |  46 +++
+ test/IRGen/gnustep_objc_selectors.swift       |  29 ++
+ 80 files changed, 1608 insertions(+), 88 deletions(-)
+ create mode 100644 docs/GNUstepClassSymbols.md
+ create mode 100644 stdlib/public/GNUstep/include/CoreFoundation/CFBase.h
+ create mode 100644 stdlib/public/GNUstep/include/CoreFoundation/CoreFoundation.h
+ create mode 100644 stdlib/public/GNUstep/include/TargetConditionals.h
+ create mode 100644 stdlib/public/GNUstep/include/objc/NSObject.h
+ create mode 100644 stdlib/public/core/GNUstepBridging.swift
+ create mode 100644 stdlib/public/runtime/GNUstepClassAdapter.c
+ create mode 100644 stdlib/public/runtime/GNUstepClassAdapter.h
+ create mode 100644 stdlib/public/runtime/GNUstepObjCCompatibility.mm
+ create mode 100644 test/Frontend/objc_runtime_vendor.swift
+ create mode 100644 test/IRGen/Inputs/GNUstepClassSymbols/Classes.h
+ create mode 100644 test/IRGen/Inputs/GNUstepClassSymbols/module.modulemap
+ create mode 100644 test/IRGen/Inputs/GNUstepSelectors/Selectors.h
+ create mode 100644 test/IRGen/Inputs/GNUstepSelectors/module.modulemap
+ create mode 100644 test/IRGen/gnustep_native_class_symbols.swift
+ create mode 100644 test/IRGen/gnustep_objc_class_symbols.swift
+ create mode 100644 test/IRGen/gnustep_objc_selector.sil
+ create mode 100644 test/IRGen/gnustep_objc_selectors.swift
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c47789bc..ed523c1a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -716,6 +716,9 @@ option(SWIFT_STDLIB_ENABLE_OBJC_INTEROP
+        "Should stdlib be built with Obj-C interop."
+        "${SWIFT_STDLIB_ENABLE_OBJC_INTEROP_default}")
+ 
++set(SWIFT_GNUSTEP_PREFIX "/opt/openswift/gnustep" CACHE PATH
++    "Where libobjc2 and GNUstep Base are installed (Linux Objective-C interop)")
++
+ set(SWIFT_DEBUGINFO_NON_LTO_ARGS "-g" CACHE STRING
+     "Compiler options to use when building the compiler in debug or debuginfo mode. These do not apply when linking with LTO")
+ 
+diff --git a/docs/GNUstepClassSymbols.md b/docs/GNUstepClassSymbols.md
+new file mode 100644
+index 00000000..29aaa558
+--- /dev/null
++++ b/docs/GNUstepClassSymbols.md
+@@ -0,0 +1,51 @@
++# GNUstep imported Objective-C class symbols
++
++The experimental frontend option `-objc-runtime-vendor=gnustep` selects the
++GNUstep ABI v2 spelling and indirection for imported Objective-C class symbols
++on ELF targets. It requires `-enable-objc-interop`. With the Swift driver, pass
++both frontend options explicitly:
++
++```sh
++swiftc -Xfrontend -enable-objc-interop \
++  -Xfrontend -objc-runtime-vendor=gnustep ...
++```
++
++The option also selects `-fobjc-runtime=gnustep-2.0` for the Clang importer.
++Objective-C provider targets must be compiled with that same Clang runtime ABI.
++Objective-C interop and runtime-vendor settings participate in the importer
++cache key. Omitting the vendor option, or selecting `apple`, preserves Swift's
++existing Apple ABI behavior; GNUstep is rejected on non-ELF targets.
++
++## Class references
++
++For a strongly imported class `Example`, Swift loads the external pointer slot
++`._OBJC_REF_CLASS_Example` exported by the Objective-C translation unit defining
++the class. It does not synthesize a Darwin `objc_classrefs` entry or require a
++linker alias for `OBJC_CLASS_$_Example`.
++
++A weakly imported class may have no provider, so there may be no exported slot
++to load. Swift instead emits a private slot initialized with the `extern_weak`
++raw class symbol `._OBJC_CLASS_Example`. An absent class can therefore resolve
++to null without dereferencing a nonexistent external slot.
++
++Linker names use the Clang interface name, including when an
++`objc_runtime_name` attribute specifies a different name. Compatibility aliases
++resolve to the underlying interface. These rules match Clang's GNUstep ABI v2
++class emission in `clang/lib/CodeGen/CGObjCGNU.cpp`.
++
++## Scope
++
++This is imported-class symbol support, not complete GNUstep Objective-C interop.
++It does not change selector references, Swift runtime metadata support,
++Swift-defined `@objc` metadata, category registration, or subclass support.
++In particular, Clang's GNUstep metaclass objects are internal implementation
++details, not exported symbols that Swift can use by renaming Apple metaclass
++references. Demo-side runtime and selector shims are still needed.
++
++The compiler regressions cover x86_64 and AArch64 ELF references, weak imports,
++runtime names, compatibility aliases, unchanged Apple lowering, and the
++Swift-owned metadata naming boundary:
++
++- `test/Frontend/objc_runtime_vendor.swift`
++- `test/IRGen/gnustep_objc_class_symbols.swift`
++- `test/IRGen/gnustep_native_class_symbols.swift`
+diff --git a/include/swift/ABI/Metadata.h b/include/swift/ABI/Metadata.h
+index e787dae0..ccfc201b 100644
+--- a/include/swift/ABI/Metadata.h
++++ b/include/swift/ABI/Metadata.h
+@@ -856,6 +856,16 @@ public:
+ 
+ /// This is the class metadata object for all classes (Swift and ObjC) in a
+ /// runtime that has Objective-C interoperability.
++/// GNUstep's libobjc2 needs its whole 17-word objc_class at the start of a
++/// class, ahead of Swift's Data word. Set in its `info` word, this bit marks a
++/// class that has a Data word: Clang-emitted classes end before it.
++#if SWIFT_OBJC_INTEROP && !defined(__APPLE__)
++#define SWIFT_GNUSTEP_CLASS_LAYOUT 1
++#define SWIFT_GNUSTEP_CLASS_IS_SWIFT (1ULL << 30)
++#else
++#define SWIFT_GNUSTEP_CLASS_LAYOUT 0
++#endif
++
+ template <typename Runtime>
+ struct TargetAnyClassMetadataObjCInterop
+     : public TargetAnyClassMetadata<Runtime> {
+@@ -869,13 +879,12 @@ struct TargetAnyClassMetadataObjCInterop
+       TargetAnyClassMetadataObjCInterop<Runtime> *isa,
+       TargetClassMetadataObjCInterop *superclass)
+       : TargetAnyClassMetadata<Runtime>(isa, superclass),
+-        CacheData{nullptr, nullptr},
++        CacheData{},
+         Data(SWIFT_CLASS_IS_SWIFT_MASK) {}
+ 
+   constexpr TargetAnyClassMetadataObjCInterop(
+       TargetClassMetadataObjCInterop *superclass)
+-      : TargetAnyClassMetadata<Runtime>(superclass), CacheData{nullptr,
+-                                                               nullptr},
++      : TargetAnyClassMetadata<Runtime>(superclass), CacheData{},
+         Data(SWIFT_CLASS_IS_SWIFT_MASK) {}
+ 
+   // Allow setting the metadata kind to a class ISA on class metadata.
+@@ -885,7 +894,11 @@ struct TargetAnyClassMetadataObjCInterop
+   /// The cache data is used for certain dynamic lookups; it is owned
+   /// by the runtime and generally needs to interoperate with
+   /// Objective-C's use.
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++  TargetPointer<Runtime, void> CacheData[15];
++#else
+   TargetPointer<Runtime, void> CacheData[2];
++#endif
+ 
+   /// The data pointer is used for out-of-line metadata and is
+   /// generally opaque, except that the compiler sets the low bit in
+@@ -900,7 +913,12 @@ struct TargetAnyClassMetadataObjCInterop
+   /// Is this object a valid swift type metadata?  That is, can it be
+   /// safely downcast to ClassMetadata?
+   bool isTypeMetadata() const {
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++    return reinterpret_cast<const StoredSize *>(CacheData)[2] &
++           SWIFT_GNUSTEP_CLASS_IS_SWIFT;
++#else
+     return (Data & SWIFT_CLASS_IS_SWIFT_MASK);
++#endif
+   }
+   /// A different perspective on the same bit
+   bool isPureObjC() const {
+diff --git a/include/swift/AST/DiagnosticsFrontend.def b/include/swift/AST/DiagnosticsFrontend.def
+index ff6992d3..b53c9e48 100644
+--- a/include/swift/AST/DiagnosticsFrontend.def
++++ b/include/swift/AST/DiagnosticsFrontend.def
+@@ -120,6 +120,8 @@ ERROR(error_invalid_arg_value,none,
+       "invalid value '%1' in '%0'", (StringRef, StringRef))
+ ERROR(error_invalid_arg_combination,none,
+       "unsupported argument combination: '%0' and '%1'", (StringRef, StringRef))
++ERROR(error_objc_runtime_vendor_requires_objc_interop,none,
++      "option '-objc-runtime-vendor' requires '-enable-objc-interop'", ())
+ WARNING(warning_invalid_locale_code,none,
+       "unsupported locale code; supported locale codes are: '%0'", (StringRef))
+ WARNING(warning_locale_path_not_found,none,
+diff --git a/include/swift/Basic/LangOptions.h b/include/swift/Basic/LangOptions.h
+index 41b3afd1..f9a7aab6 100644
+--- a/include/swift/Basic/LangOptions.h
++++ b/include/swift/Basic/LangOptions.h
+@@ -128,6 +128,12 @@ namespace swift {
+     Complete,
+   };
+ 
++  /// The Objective-C runtime ABI family used for interop.
++  enum class ObjCRuntimeVendor : uint8_t {
++    Apple,
++    GNUstep,
++  };
++
+   /// A collection of options that affect the language dialect and
+   /// provide compiler debugging facilities.
+   class LangOptions final {
+@@ -334,6 +340,15 @@ namespace swift {
+     /// configuration options.
+     bool EnableObjCInterop = true;
+ 
++    /// Generate code for Objective-C interop, but keep `_runtime(_Native)` true.
++    /// The standard library for GNUstep is built this way: its own strings and
++    /// collections stay native, while its classes and reference counting match
++    /// interop code.
++    bool ObjCInteropNativeConditions = false;
++
++    /// Preserve the historical Apple ABI unless GNUstep is selected explicitly.
++    ObjCRuntimeVendor ObjCRuntimeVendorKind = ObjCRuntimeVendor::Apple;
++
+     /// Enable C++ interop code generation and build configuration
+     /// options. Disabled by default because there is no way to control the
+     /// language mode of clang on a per-header or even per-module basis. Also
+@@ -727,6 +742,10 @@ namespace swift {
+     }
+ 
+     /// Removes all values added with addPlatformConditionValue.
++    /// Answer '#if os' and '#if targetEnvironment' as Apple's iOS simulator
++    /// does. The target, and with it the generated code, stays the same.
++    void simulateiOSPlatformConditions();
++
+     void clearAllPlatformConditionValues() {
+       PlatformConditionValues.clear();
+     }
+@@ -825,7 +844,8 @@ namespace swift {
+       SmallString<16> Scratch;
+       llvm::raw_svector_ostream OS(Scratch);
+       OS << EffectiveLanguageVersion;
+-      return llvm::hash_combine(Target.str(), OS.str());
++      return llvm::hash_combine(Target.str(), OS.str(), EnableObjCInterop,
++                                static_cast<uint8_t>(ObjCRuntimeVendorKind));
+     }
+ 
+     /// Return a hash code of any components from these options that should
+diff --git a/include/swift/Option/FrontendOptions.td b/include/swift/Option/FrontendOptions.td
+index 75297fde..fb79ace3 100644
+--- a/include/swift/Option/FrontendOptions.td
++++ b/include/swift/Option/FrontendOptions.td
+@@ -374,6 +374,23 @@ let Flags = [FrontendOption, NoDriverOption, HelpHidden, ModuleInterfaceOption]
+     Flag<["-"], "disable-objc-interop">,
+     HelpText<"Disable Objective-C interop code generation and config directives">;
+ 
++  def objc_interop_native_conditions :
++    Flag<["-"], "objc-interop-native-conditions">,
++    HelpText<"With Objective-C interop, still treat _runtime(_Native) as true">;
++
++  def simulate_ios :
++    Flag<["-"], "simulate-ios">,
++    HelpText<"Make os(iOS) and targetEnvironment(simulator) true, whatever the target is">;
++
++  def simulate_ios_version :
++    Separate<["-"], "simulate-ios-version">, MetaVarName<"<version>">,
++    HelpText<"With -simulate-ios: treat what is unavailable on iOS, or obsoleted up to this version, as unavailable">;
++
++  def objc_runtime_vendor :
++    Joined<["-"], "objc-runtime-vendor=">,
++    MetaVarName<"<apple|gnustep>">,
++    HelpText<"Select the Objective-C runtime ABI family (GNUstep requires ELF)">;
++
+   def enable_experimental_opaque_type_erasure :
+     Flag<["-"], "enable-experimental-opaque-type-erasure">,
+     HelpText<"Type-erases opaque types that conform to @_typeEraser protocols">;
+diff --git a/include/swift/Runtime/ObjCBridge.h b/include/swift/Runtime/ObjCBridge.h
+index a24fb03f..8bc2b586 100644
+--- a/include/swift/Runtime/ObjCBridge.h
++++ b/include/swift/Runtime/ObjCBridge.h
+@@ -36,6 +36,26 @@ struct HeapObject;
+ #include <objc/runtime.h>
+ #include <objc/objc-api.h>
+ 
++#ifndef __APPLE__
++// libobjc2's headers do not define these.
++#ifndef OBJC_EXPORT
++#define OBJC_EXPORT extern "C"
++#endif
++#ifndef __OSX_AVAILABLE_STARTING
++#define __OSX_AVAILABLE_STARTING(mac, ios)
++#endif
++// Provided by the Swift runtime (GNUstepObjCCompatibility.mm): registers a
++// class whose layout Swift has just finished.
++OBJC_EXPORT Class _objc_realizeClassFromSwift(Class cls, void *previously);
++OBJC_EXPORT id objc_storeWeak(id *, id);
++#ifndef __OBJC__
++// libobjc2 keeps this type private; Swift only points at it.
++struct alignas(void *) objc_protocol { void *isa; };
++#endif
++OBJC_EXPORT id objc_constructInstance(Class cls, void *bytes);
++OBJC_EXPORT void *objc_destructInstance(id object);
++#endif
++
+ // Redeclare APIs from the Objective-C runtime.
+ // These functions are not available through public headers, but are guaranteed
+ // to exist on OS X >= 10.9 and iOS >= 7.0.
+diff --git a/include/swift/Runtime/VoucherShims.h b/include/swift/Runtime/VoucherShims.h
+index 5fa21d3b..3222eb3f 100644
+--- a/include/swift/Runtime/VoucherShims.h
++++ b/include/swift/Runtime/VoucherShims.h
+@@ -33,8 +33,9 @@
+ // same Job twice without restoring it.
+ #define SWIFT_DEAD_VOUCHER ((voucher_t)-1)
+ 
+-// The OS has voucher support if it has the header or if it has ObjC interop.
+-#if (SWIFT_HAS_VOUCHER_HEADER || SWIFT_OBJC_INTEROP) && !SWIFT_THREADING_NONE
++// The OS has voucher support if it has the header or if it's an Apple OS with
++// ObjC interop. libdispatch on Linux has no vouchers, with or without interop.
++#if (SWIFT_HAS_VOUCHER_HEADER || (SWIFT_OBJC_INTEROP && __APPLE__)) && !SWIFT_THREADING_NONE
+ #define SWIFT_HAS_VOUCHERS 1
+ #endif
+ 
+diff --git a/lib/AST/AvailabilityConstraint.cpp b/lib/AST/AvailabilityConstraint.cpp
+index a1184447..32b35dda 100644
+--- a/lib/AST/AvailabilityConstraint.cpp
++++ b/lib/AST/AvailabilityConstraint.cpp
+@@ -322,6 +322,20 @@ activePlatformDomainForDecl(const Decl *decl) {
+   return activeDomain;
+ }
+ 
++/// The oldest iOS that the app runs on, from -simulate-ios-version. It decides
++/// what is obsoleted. Nothing for other targets, or if it wasn't given.
++static std::optional<llvm::VersionTuple>
++getSimulatediOSVersion(const LangOptions &opts) {
++  for (auto &condition : opts.getPlatformConditionValues()) {
++    StringRef value = condition.second;
++    llvm::VersionTuple version;
++    if (condition.first == PlatformConditionKind::TargetEnvironment &&
++        value.consume_front("ios-") && !version.tryParse(value))
++      return version;
++  }
++  return std::nullopt;
++}
++
+ static void getAvailabilityConstraintsForDecl(
+     llvm::SmallVector<AvailabilityConstraint, 4> &constraints, const Decl *decl,
+     const AvailabilityContext &context, AvailabilityConstraintFlags flags) {
+@@ -340,6 +354,27 @@ static void getAvailabilityConstraintsForDecl(
+             getAvailabilityConstraintForAttr(decl, attr, context, flags))
+       addConstraint(constraints, *constraint, ctx);
+   }
++
++  // For a simulated iOS, the target is another platform, so its attributes are
++  // inactive. What they take away still has to be gone: names that a package
++  // gives up when the system has its own would be ambiguous otherwise. What
++  // they introduce is always there.
++  auto simulatediOS = getSimulatediOSVersion(ctx.LangOpts);
++  if (simulatediOS && !includeAllDomains) {
++    auto add = [&](AvailabilityConstraint constraint) {
++      if (!shouldIgnoreConstraintInContext(decl, constraint, context, flags))
++        addConstraint(constraints, constraint, ctx);
++    };
++    for (auto attr : decl->getSemanticAvailableAttrs(/*includingInactive=*/true)) {
++      auto domain = attr.getDomain();
++      if (!domain.isPlatform() || domain.getPlatformKind() != PlatformKind::iOS)
++        continue;
++      if (attr.isUnconditionallyUnavailable())
++        add(AvailabilityConstraint::unavailableUnconditionally(attr));
++      else if (attr.getObsoleted() && *attr.getObsoleted() <= *simulatediOS)
++        add(AvailabilityConstraint::unavailableObsolete(attr));
++    }
++  }
+ }
+ 
+ DeclAvailabilityConstraints
+diff --git a/lib/AST/ClangTypeConverter.cpp b/lib/AST/ClangTypeConverter.cpp
+index 49d28821..454fe86d 100644
+--- a/lib/AST/ClangTypeConverter.cpp
++++ b/lib/AST/ClangTypeConverter.cpp
+@@ -285,7 +285,9 @@ ClangTypeConverter::reverseImportedTypeMapping(StructType *type) {
+                      KnownFoundationEntity::NSZone),
+                    ctx.VoidPtrTy);
+   CHECK_NAMED_TYPE("WindowsBool", ctx.IntTy);
+-  CHECK_NAMED_TYPE("ObjCBool", ctx.ObjCBuiltinBoolTy);
++  // libobjc2 declares BOOL as an unsigned char on ELF.
++  CHECK_NAMED_TYPE("ObjCBool", ctx.getLangOpts().ObjCRuntime.isGNUFamily()
++                                   ? ctx.UnsignedCharTy : ctx.ObjCBuiltinBoolTy);
+   CHECK_NAMED_TYPE("Selector", getClangSelectorType(ctx));
+   CHECK_NAMED_TYPE("UnsafeRawPointer", ctx.VoidPtrTy);
+   CHECK_NAMED_TYPE("UnsafeMutableRawPointer", ctx.VoidPtrTy);
+diff --git a/lib/AST/Decl.cpp b/lib/AST/Decl.cpp
+index 572700bd..cf4722b3 100644
+--- a/lib/AST/Decl.cpp
++++ b/lib/AST/Decl.cpp
+@@ -4955,6 +4955,10 @@ bool ValueDecl::canInferObjCFromRequirement(ValueDecl *requirement) {
+   auto nominal = getDeclContext()->getSelfNominalTypeDecl();
+   if (!nominal) return false;
+ 
++  // A default in an extension of a protocol: a protocol doesn't conform to
++  // another one, and lookupConformance() below asserts on it.
++  if (isa<ProtocolDecl>(nominal)) return false;
++
+   // If there is already an @objc attribute with an explicit name, we
+   // can't infer a name (it's already there).
+   if (getExplicitObjCName().has_value()) {
+diff --git a/lib/AST/Module.cpp b/lib/AST/Module.cpp
+index 768e9c6e..d2dc8519 100644
+--- a/lib/AST/Module.cpp
++++ b/lib/AST/Module.cpp
+@@ -2752,21 +2752,28 @@ ImportDeclRequest::evaluate(Evaluator &evaluator, const SourceFile *sf,
+   auto imports = sf->getImports();
+ 
+   auto mutModule = const_cast<ModuleDecl *>(module);
+-  // Look to see if the owning module was directly imported.
+-  for (const auto &import : imports) {
+-    if (import.module.importedModule
+-            ->isSameModuleLookingThroughOverlays(mutModule))
+-      return import;
+-  }
+-
+-  // Now look for transitive imports.
+   auto &importCache = ctx.getImportCache();
+-  for (const auto &import : imports) {
+-    auto &importSet = importCache.getImportSet(import.module.importedModule);
+-    for (const auto &transitive : importSet.getTransitiveImports()) {
+-      if (transitive.importedModule
+-              ->isSameModuleLookingThroughOverlays(mutModule)) {
++
++  // Imports that the source has come before those that the command line adds,
++  // because only they can be marked, as @preconcurrency for example.
++  for (bool written : {true, false}) {
++    // Look to see if the owning module was directly imported.
++    for (const auto &import : imports) {
++      if (import.importLoc.isValid() == written &&
++          import.module.importedModule->isSameModuleLookingThroughOverlays(
++              mutModule))
+         return import;
++    }
++
++    // Now look for transitive imports.
++    for (const auto &import : imports) {
++      if (import.importLoc.isValid() != written)
++        continue;
++      auto &importSet = importCache.getImportSet(import.module.importedModule);
++      for (const auto &transitive : importSet.getTransitiveImports()) {
++        if (transitive.importedModule->isSameModuleLookingThroughOverlays(
++                mutModule))
++          return import;
+       }
+     }
+   }
+diff --git a/lib/Basic/LangOptions.cpp b/lib/Basic/LangOptions.cpp
+index ac7f9bdb..8b333428 100644
+--- a/lib/Basic/LangOptions.cpp
++++ b/lib/Basic/LangOptions.cpp
+@@ -294,6 +294,16 @@ checkPlatformCondition(PlatformConditionKind Kind, StringRef Value) const {
+   return false;
+ }
+ 
++void LangOptions::simulateiOSPlatformConditions() {
++  llvm::erase_if(PlatformConditionValues, [](const auto &value) {
++    return value.first == PlatformConditionKind::OS ||
++           value.first == PlatformConditionKind::TargetEnvironment;
++  });
++  addPlatformConditionValue(PlatformConditionKind::OS, "iOS");
++  addPlatformConditionValue(PlatformConditionKind::TargetEnvironment,
++                            "simulator");
++}
++
+ bool LangOptions::isCustomConditionalCompilationFlagSet(StringRef Name) const {
+   return std::find(CustomConditionalCompilationFlags.begin(),
+                    CustomConditionalCompilationFlags.end(), Name)
+@@ -683,7 +693,8 @@ std::pair<bool, bool> LangOptions::setTarget(llvm::Triple triple) {
+ 
+   // Set the "runtime" platform condition.
+   addPlatformConditionValue(PlatformConditionKind::Runtime,
+-                            EnableObjCInterop ? "_ObjC" : "_Native");
++                            EnableObjCInterop && !ObjCInteropNativeConditions
++                                ? "_ObjC" : "_Native");
+ 
+   // Set the pointer authentication scheme.
+   if (Target.getArchName() == "arm64e") {
+diff --git a/lib/ClangImporter/ClangImporter.cpp b/lib/ClangImporter/ClangImporter.cpp
+index af14190b..663a3cc0 100644
+--- a/lib/ClangImporter/ClangImporter.cpp
++++ b/lib/ClangImporter/ClangImporter.cpp
+@@ -587,10 +587,14 @@ void importer::getNormalInvocationArguments(
+ 
+   if (LangOpts.EnableObjCInterop) {
+     invocationArgStrs.insert(invocationArgStrs.end(), {"-fobjc-arc"});
+-    // TODO: Investigate whether 7.0 is a suitable default version.
+-    if (!triple.isOSDarwin())
++    if (LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep) {
++      invocationArgStrs.insert(invocationArgStrs.end(),
++                              {"-fobjc-runtime=gnustep-2.0"});
++    } else if (!triple.isOSDarwin()) {
++      // TODO: Investigate whether 7.0 is a suitable default version.
+       invocationArgStrs.insert(invocationArgStrs.end(),
+                                {"-fobjc-runtime=ios-7.0"});
++    }
+ 
+     invocationArgStrs.insert(invocationArgStrs.end(), {
+       "-x", EnableCXXInterop ? "objective-c++" : "objective-c",
+diff --git a/lib/ClangImporter/ImportDecl.cpp b/lib/ClangImporter/ImportDecl.cpp
+index 5a7272a4..d85aa6c5 100644
+--- a/lib/ClangImporter/ImportDecl.cpp
++++ b/lib/ClangImporter/ImportDecl.cpp
+@@ -398,7 +398,11 @@ getSwiftStdlibType(const clang::TypedefNameDecl *D,
+   case MappedCTypeKind::ObjCBool:
+     if (!ClangCtx.hasSameType(ClangType, ClangCtx.ObjCBuiltinBoolTy) &&
+         !(ClangCtx.getBOOLDecl() &&
+-          ClangCtx.hasSameType(ClangType, ClangCtx.getBOOLType())))
++          ClangCtx.hasSameType(ClangType, ClangCtx.getBOOLType())) &&
++        // libobjc2's BOOL is an unsigned char on ELF.
++        !(Impl.SwiftContext.LangOpts.ObjCRuntimeVendorKind ==
++              ObjCRuntimeVendor::GNUstep &&
++          ClangCtx.hasSameType(ClangType, ClangCtx.UnsignedCharTy)))
+       return std::make_pair(Type(), "");
+     break;
+ 
+diff --git a/lib/Frontend/CompilerInvocation.cpp b/lib/Frontend/CompilerInvocation.cpp
+index 933165c9..18a01a71 100644
+--- a/lib/Frontend/CompilerInvocation.cpp
++++ b/lib/Frontend/CompilerInvocation.cpp
+@@ -1653,6 +1653,38 @@ static bool ParseLangArgs(LangOptions &Opts, ArgList &Args,
+       Args.hasFlag(OPT_enable_objc_interop, OPT_disable_objc_interop,
+                    Target.isOSDarwin() && !Opts.hasFeature(Feature::Embedded));
+ 
++  Opts.ObjCInteropNativeConditions =
++      Args.hasArg(OPT_objc_interop_native_conditions);
++
++  // Interop on ELF means GNUstep's runtime: class layout depends on it, so the
++  // standard library and user code have to agree.
++  if (Opts.EnableObjCInterop && Target.isOSBinFormatELF())
++    Opts.ObjCRuntimeVendorKind = ObjCRuntimeVendor::GNUstep;
++
++  if (const Arg *A = Args.getLastArg(OPT_objc_runtime_vendor)) {
++    auto vendor =
++        llvm::StringSwitch<std::optional<ObjCRuntimeVendor>>(A->getValue())
++            .Case("apple", ObjCRuntimeVendor::Apple)
++            .Case("gnustep", ObjCRuntimeVendor::GNUstep)
++            .Default(std::nullopt);
++    if (!vendor) {
++      Diags.diagnose(SourceLoc(), diag::error_invalid_arg_value,
++                    A->getAsString(Args), A->getValue());
++      HadError = true;
++    } else if (!Opts.EnableObjCInterop) {
++      Diags.diagnose(
++          SourceLoc(), diag::error_objc_runtime_vendor_requires_objc_interop);
++      HadError = true;
++    } else if (*vendor == ObjCRuntimeVendor::GNUstep &&
++               !Target.isOSBinFormatELF()) {
++      Diags.diagnose(SourceLoc(), diag::error_unsupported_opt_for_target,
++                    A->getAsString(Args), Target.str());
++      HadError = true;
++    } else {
++      Opts.ObjCRuntimeVendorKind = *vendor;
++    }
++  }
++
+   if (Args.hasArg(OPT_experimental_c_foreign_reference_types))
+     Diags.diagnose(SourceLoc(), diag::warn_flag_deprecated,
+                    "-experimental-c-foreign-reference-types");
+@@ -1679,6 +1711,23 @@ static bool ParseLangArgs(LangOptions &Opts, ArgList &Args,
+   // platform conditions.
+   bool UnsupportedOS, UnsupportedArch;
+   std::tie(UnsupportedOS, UnsupportedArch) = Opts.setTarget(Target);
++  if (Args.hasArg(OPT_simulate_ios))
++    Opts.simulateiOSPlatformConditions();
++  if (const Arg *A = Args.getLastArg(OPT_simulate_ios_version)) {
++    llvm::VersionTuple version;
++    if (!Args.hasArg(OPT_simulate_ios) || version.tryParse(A->getValue())) {
++      Diags.diagnose(SourceLoc(), diag::error_invalid_arg_value,
++                     A->getAsString(Args), A->getValue());
++      return true;
++    }
++    // Kept beside the platform's conditions, where no source can ask for it:
++    // getSimulatediOSVersion() in AvailabilityConstraint.cpp finds it.
++    Opts.addPlatformConditionValue(PlatformConditionKind::TargetEnvironment,
++                                   "ios-" + version.getAsString());
++    // The last value is the one that counts as the environment.
++    Opts.addPlatformConditionValue(PlatformConditionKind::TargetEnvironment,
++                                   "simulator");
++  }
+ 
+   SmallVector<StringRef, 3> TargetComponents;
+   TargetArg.split(TargetComponents, "-");
+diff --git a/lib/Frontend/Frontend.cpp b/lib/Frontend/Frontend.cpp
+index 730a2869..4b4b497a 100644
+--- a/lib/Frontend/Frontend.cpp
++++ b/lib/Frontend/Frontend.cpp
+@@ -1895,6 +1895,7 @@ static void performSILOptimizations(CompilerInvocation &Invocation,
+   if (Invocation.getFrontendOptions().CheckOnoneSupportCompleteness
+        // TODO: handle non-ObjC based stdlib builds, e.g. on linux.
+       && Invocation.getLangOptions().EnableObjCInterop
++      && !Invocation.getLangOptions().ObjCInteropNativeConditions
+       && Invocation.getFrontendOptions().RequestedAction
+              == FrontendOptions::ActionType::EmitObject) {
+     checkCompletenessOfPrespecializations(*SM);
+diff --git a/lib/FrontendTool/TBD.cpp b/lib/FrontendTool/TBD.cpp
+index 4c290a30..cb514543 100644
+--- a/lib/FrontendTool/TBD.cpp
++++ b/lib/FrontendTool/TBD.cpp
+@@ -70,6 +70,14 @@ static bool validateSymbols(DiagnosticEngine &diags,
+   std::vector<StringRef> irNotTBD;
+ 
+   for (auto &nameValue : IRModule.getValueSymbolTable()) {
++    // TBDGen lists Objective-C classes under Apple's names. GNUstep's class
++    // symbols, and the references that come with them, are named differently.
++    if (nameValue.getKey().contains("OBJC_CLASS_$_") ||
++        nameValue.getKey().contains("OBJC_METACLASS_$_") ||
++        nameValue.getKey().starts_with("._OBJC_REF_CLASS_") ||
++        nameValue.getKey().starts_with("._OBJC_CLASS_"))
++      continue;
++
+     // TBDGen inserts mangled names (usually with a leading '_') into its
+     // symbol table, so make sure to mangle IRGen names before comparing them
+     // with what TBDGen created.
+diff --git a/lib/IRGen/ClassMetadataVisitor.h b/lib/IRGen/ClassMetadataVisitor.h
+index f7c1909e..9affa2b1 100644
+--- a/lib/IRGen/ClassMetadataVisitor.h
++++ b/lib/IRGen/ClassMetadataVisitor.h
+@@ -312,7 +312,10 @@ public:
+   void addRuntimeReservedBits() { addInt16(); }
+   void addClassSize() { addInt32(); }
+   void addClassAddressPoint() { addInt32(); }
+-  void addClassCacheData() { addPointer(); addPointer(); }
++  void addClassCacheData() {
++    for (unsigned i = 0, e = super::IGM.getNumObjCRuntimeClassWords(); i < e; ++i)
++      addPointer();
++  }
+   void addClassDataPointer() { addPointer(); }
+   void addReifiedVTableEntry(SILDeclRef declRef) {
+     addPointer();
+diff --git a/lib/IRGen/GenClass.cpp b/lib/IRGen/GenClass.cpp
+index b278f0cd..299ec0b1 100644
+--- a/lib/IRGen/GenClass.cpp
++++ b/lib/IRGen/GenClass.cpp
+@@ -1410,13 +1410,15 @@ namespace {
+ 
+       dataPtr = llvm::ConstantExpr::getPtrToInt(dataPtr, IGM.IntPtrTy);
+ 
+-      llvm::Constant *fields[] = {
+-        rootPtr,
+-        superPtr,
+-        IGM.getObjCEmptyCachePtr(),
+-        IGM.getObjCEmptyVTablePtr(),
+-        dataPtr
+-      };
++      SmallVector<llvm::Constant *, 18> fields;
++      if (IGM.usesGNUstepClassLayout()) {
++        // libobjc2 links metaclasses itself when it resolves the class, and
++        // Clang does not export GNUstep metaclass symbols to refer to.
++        rootPtr = superPtr = llvm::ConstantPointerNull::get(IGM.ObjCClassPtrTy);
++      }
++      fields.append({rootPtr, superPtr});
++      IGM.getObjCRuntimeClassWords(/*isSwiftClass*/ false, fields);
++      fields.push_back(dataPtr);
+       auto init = llvm::ConstantStruct::get(IGM.ObjCClassStructTy,
+                                             llvm::ArrayRef(fields));
+       llvm::Constant *uncastMetaclass;
+@@ -1595,7 +1597,8 @@ namespace {
+         assert(!hasUpdater);
+ 
+         // sizeof(struct class_t)
+-        instanceSize = Size(5 * IGM.getPointerSize().getValue());
++        instanceSize = Size((3 + IGM.getNumObjCRuntimeClassWords()) *
++                            IGM.getPointerSize().getValue());
+         // historical nonsense
+         instanceStart = instanceSize;
+       } else {
+diff --git a/lib/IRGen/GenDecl.cpp b/lib/IRGen/GenDecl.cpp
+index 17cd1276..9a50d14e 100644
+--- a/lib/IRGen/GenDecl.cpp
++++ b/lib/IRGen/GenDecl.cpp
+@@ -4955,6 +4955,22 @@ Address IRGenModule::getAddrOfObjCClassRef(ClassDecl *theClass) {
+   // Define it lazily.
+   if (auto global = dyn_cast<llvm::GlobalVariable>(addr)) {
+     if (global->isDeclaration()) {
++      if (Context.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep &&
++          theClass->hasClangNode() && !theClass->getObjCImplementationDecl()) {
++        if (theClass->isWeakImported(getSwiftModule())) {
++          // A missing weak class has no exported reference slot. Keep a local
++          // slot whose weak class-symbol initializer can resolve to null.
++          global->setLinkage(llvm::GlobalVariable::PrivateLinkage);
++          global->setInitializer(getAddrOfObjCClass(theClass, NotForDefinition));
++        } else {
++          // GNUstep ABI v2 exports the indirection from the translation unit
++          // defining the class. Do not emit a Darwin-style local classref.
++          global->setLinkage(llvm::GlobalVariable::ExternalLinkage);
++          global->setVisibility(llvm::GlobalVariable::DefaultVisibility);
++          global->setDSOLocal(false);
++        }
++        return Address(addr, ObjCClassPtrTy, entity.getAlignment(*this));
++      }
+       global->setSection(GetObjCSectionName("__objc_classrefs",
+                                             "regular,no_dead_strip"));
+       global->setLinkage(llvm::GlobalVariable::PrivateLinkage);
+diff --git a/lib/IRGen/GenMeta.cpp b/lib/IRGen/GenMeta.cpp
+index d3a6b45d..7bda7bbd 100644
+--- a/lib/IRGen/GenMeta.cpp
++++ b/lib/IRGen/GenMeta.cpp
+@@ -4698,8 +4698,10 @@ namespace {
+       // We initially fill in these fields with addresses taken from
+       // the ObjC runtime.
+       // FIXME: Remove null data altogether rdar://problem/18801263
+-      B.add(IGM.getObjCEmptyCachePtr());
+-      B.add(IGM.getObjCEmptyVTablePtr());
++      SmallVector<llvm::Constant *, 16> words;
++      IGM.getObjCRuntimeClassWords(!isPureObjC(), words);
++      for (auto *word : words)
++        B.add(word);
+     }
+ 
+     llvm::Constant *getROData() { return emitClassPrivateData(IGM, Target); }
+@@ -5187,14 +5189,17 @@ namespace {
+     void addMetaclassObject(ConstantStructBuilder &B) {
+       // isa
+       ClassDecl *rootClass = getRootClassForMetaclass(IGM, Target);
+-      auto isa = IGM.getAddrOfMetaclassObject(rootClass, NotForDefinition);
+-      B.add(isa);
++      if (IGM.usesGNUstepClassLayout())
++        B.addNullPointer(IGM.ObjCClassPtrTy); // libobjc2 links it
++      else
++        B.add(IGM.getAddrOfMetaclassObject(rootClass, NotForDefinition));
+       // super, which is dependent if the superclass is generic
+       B.addNullPointer(IGM.ObjCClassPtrTy);
+-      // cache
+-      B.add(IGM.getObjCEmptyCachePtr());
+-      // vtable
+-      B.add(IGM.getObjCEmptyVTablePtr());
++      // cache and vtable, or the rest of libobjc2's class
++      SmallVector<llvm::Constant *, 16> words;
++      IGM.getObjCRuntimeClassWords(/*isSwiftClass*/ false, words);
++      for (auto *word : words)
++        B.add(word);
+       // rodata, which is always dependent
+       B.addInt(IGM.IntPtrTy, 0);
+     }
+@@ -5482,6 +5487,45 @@ static void emitObjCClassSymbol(IRGenModule &IGM, ClassDecl *classDecl,
+                                           metadata, &IGM.Module);
+   ApplyIRLinkage({link.getLinkage(), link.getVisibility(), link.getDLLStorage()})
+       .to(alias, link.isForDefinition());
++
++  // Objective-C code compiled for GNUstep reaches a class through a pointer
++  // that the class's own definition provides.
++  if (IGM.Context.LangOpts.ObjCRuntimeVendorKind !=
++      ObjCRuntimeVendor::GNUstep)
++    return;
++  llvm::SmallString<64> buffer;
++  auto name = classDecl->getObjCRuntimeName(buffer);
++  auto emitNames = [&](StringRef name, llvm::GlobalValue::LinkageTypes linkage,
++                       llvm::GlobalValue::VisibilityTypes visibility) {
++    // A subclass written in Objective-C names the class itself.
++    auto *super = llvm::GlobalAlias::create(
++        metadataTy, ptrTy->getAddressSpace(), linkage,
++        "._OBJC_CLASS_" + name, metadata, &IGM.Module);
++    ApplyIRLinkage({linkage, visibility, link.getDLLStorage()})
++        .to(super, link.isForDefinition());
++    auto *ref = new llvm::GlobalVariable(
++        IGM.Module, metadata->getType(), /*constant*/ false, linkage,
++        metadata, "._OBJC_REF_CLASS_" + name);
++    ref->setSection("__objc_class_refs");
++    ref->setAlignment(llvm::MaybeAlign(IGM.getPointerAlignment().getValue()));
++    ApplyIRLinkage({linkage, visibility, link.getDLLStorage()})
++        .to(ref, link.isForDefinition());
++    IGM.addUsedGlobal(ref);
++  };
++  emitNames(name, link.getLinkage(), link.getVisibility());
++
++  // Clang uses the interface's name for these symbols, even when the generated
++  // header gives the class another name for the runtime. Two modules may have
++  // classes with the same name, so these are weak. They are also hidden: in a
++  // shared library they would take the place of another library's class.
++  auto shortName = classDecl->getName().str();
++  if (classDecl->isObjC() && classDecl->getDeclContext()->isModuleScopeContext() &&
++      classDecl->getFormalAccess() >= AccessLevel::Internal &&
++      !llvm::GlobalValue::isLocalLinkage(link.getLinkage()) &&
++      shortName != name &&
++      !IGM.Module.getNamedValue(("._OBJC_REF_CLASS_" + shortName).str()))
++    emitNames(shortName, llvm::GlobalValue::WeakAnyLinkage,
++              llvm::GlobalValue::HiddenVisibility);
+ }
+ 
+ /// Check whether the metadata update strategy requires runtime support that is
+@@ -7148,6 +7192,13 @@ void irgen::emitSpecializedGenericEnumMetadata(IRGenModule &IGM, CanType type,
+ }
+ 
+ llvm::Value *IRGenFunction::emitObjCSelectorRefLoad(StringRef selector) {
++  // JIT code does not go through the ELF image loader. Register the name, not
++  // the address of an unregistered GNUstep selector record.
++  if (IGM.IRGen.Opts.UseJIT &&
++      IGM.Context.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep)
++    return Builder.CreateCall(IGM.getObjCSelRegisterNameFunctionPointer(),
++                              IGM.getAddrOfObjCMethodName(selector));
++
+   llvm::Constant *loadSelRef = IGM.getAddrOfObjCSelectorRef(selector);
+   llvm::Value *loadSel = Builder.CreateLoad(
+       Address(loadSelRef, IGM.Int8PtrTy, IGM.getPointerAlignment()));
+diff --git a/lib/IRGen/GenObjC.cpp b/lib/IRGen/GenObjC.cpp
+index aa971abf..04afaaa0 100644
+--- a/lib/IRGen/GenObjC.cpp
++++ b/lib/IRGen/GenObjC.cpp
+@@ -284,6 +284,39 @@ llvm::Constant *IRGenModule::getAddrOfObjCMethodName(StringRef selector) {
+   return address;
+ }
+ 
++/// Emit the untyped GNUstep ABI v2 selector shared with Clang's @selector.
++/// The embedded Clang code generator emits __objc_load at finalization, which
++/// registers all records in __objc_selectors before this image's code runs.
++static llvm::Constant *getGNUstepSelector(IRGenModule &IGM, StringRef selector) {
++  auto symbol = (llvm::Twine(".objc_selector_") + selector + "_").str();
++  if (auto *global = IGM.Module.getNamedGlobal(symbol))
++    return global;
++
++  auto nameSymbol = (llvm::Twine(".objc_sel_name_") + selector).str();
++  auto *name = IGM.Module.getNamedGlobal(nameSymbol);
++  if (!name) {
++    auto *init = llvm::ConstantDataArray::getString(IGM.getLLVMContext(), selector);
++    name = new llvm::GlobalVariable(IGM.Module, init->getType(), true,
++                                   llvm::GlobalValue::LinkOnceODRLinkage, init,
++                                   nameSymbol);
++    name->setVisibility(llvm::GlobalValue::HiddenVisibility);
++    name->setComdat(IGM.Module.getOrInsertComdat(nameSymbol));
++  }
++
++  // libobjc2 replaces the first field (the name) with a selector index. A SEL
++  // is the address of this writable record, not a load of its first field.
++  auto *type = llvm::StructType::get(IGM.Int8PtrTy, IGM.Int8PtrTy);
++  auto *init = llvm::ConstantStruct::get(
++      type, {name, llvm::ConstantPointerNull::get(IGM.Int8PtrTy)});
++  auto *global = new llvm::GlobalVariable(
++      IGM.Module, type, false, llvm::GlobalValue::LinkOnceODRLinkage, init, symbol);
++  global->setVisibility(llvm::GlobalValue::HiddenVisibility);
++  global->setComdat(IGM.Module.getOrInsertComdat(symbol));
++  global->setSection("__objc_selectors");
++  global->setAlignment(llvm::Align(IGM.getPointerAlignment().getValue()));
++  return global;
++}
++
+ /// Get or create an Objective-C selector reference.  Always returns
+ /// an i8**.  The design is that the compiler will emit a load of this
+ /// pointer, and the linker will ensure that pointer is unique.
+@@ -292,20 +325,25 @@ llvm::Constant *IRGenModule::getAddrOfObjCSelectorRef(StringRef selector) {
+   auto &entry = ObjCSelectorRefs[selector];
+   if (entry) return entry;
+ 
+-  // If not, create it.  The initializer is just a pointer to the
+-  // method name.  Note that the label here is unimportant, so we
+-  // choose something descriptive to make the IR readable.
+-  auto init = getAddrOfObjCMethodName(selector);
+-  auto global = new llvm::GlobalVariable(Module, init->getType(), false,
++  // Apple starts with a method name for runtime fixup; GNUstep points at a
++  // native selector record. The private reference label is only descriptive.
++  bool isGNUstep = Context.LangOpts.ObjCRuntimeVendorKind ==
++                   ObjCRuntimeVendor::GNUstep;
++  auto init = isGNUstep ? getGNUstepSelector(*this, selector)
++                       : getAddrOfObjCMethodName(selector);
++  // GNUstep's indirection is compiler-private and constant: the runtime mutates
++  // the selector record, never this pointer. Optimizers can fold its loads.
++  auto global = new llvm::GlobalVariable(Module, init->getType(), isGNUstep,
+                                          llvm::GlobalValue::PrivateLinkage,
+                                          init,
+                                 llvm::Twine("\01L_selector(") + selector + ")");
+-  global->setExternallyInitialized(true);
++  global->setExternallyInitialized(!isGNUstep);
+   global->setAlignment(llvm::MaybeAlign(getPointerAlignment().getValue()));
+ 
+   // This section name is magical for the Darwin static and dynamic linkers.
+-  global->setSection(GetObjCSectionName("__objc_selrefs",
+-                                        "literal_pointers,no_dead_strip"));
++  if (!isGNUstep)
++    global->setSection(GetObjCSectionName("__objc_selrefs",
++                                          "literal_pointers,no_dead_strip"));
+ 
+   // Make sure that this reference does not get optimized away.
+   addCompilerUsedGlobal(global);
+diff --git a/lib/IRGen/IRGenModule.cpp b/lib/IRGen/IRGenModule.cpp
+index d20be1f1..8ff06653 100644
+--- a/lib/IRGen/IRGenModule.cpp
++++ b/lib/IRGen/IRGenModule.cpp
+@@ -483,13 +483,10 @@ IRGenModule::IRGenModule(IRGenerator &irgen,
+ 
+   ObjCClassStructTy = llvm::StructType::create(getLLVMContext(), "objc_class");
+ 
+-  llvm::Type *objcClassElts[] = {
+-    ObjCClassPtrTy,
+-    ObjCClassPtrTy,
+-    OpaquePtrTy,
+-    OpaquePtrTy,
+-    IntPtrTy
+-  };
++  SmallVector<llvm::Type *, 18> objcClassElts;
++  objcClassElts.append({ObjCClassPtrTy, ObjCClassPtrTy});
++  objcClassElts.append(getNumObjCRuntimeClassWords(), OpaquePtrTy);
++  objcClassElts.push_back(IntPtrTy);
+   ObjCClassStructTy->setBody(objcClassElts);
+ 
+   ObjCSuperStructTy = llvm::StructType::create(getLLVMContext(), "objc_super");
+@@ -1346,6 +1343,28 @@ KNOWN_METADATA_ACCESSOR(AnyObjectExistentialMetadata,
+ 
+ #undef KNOWN_METADATA_ACCESSOR
+ 
++bool IRGenModule::usesGNUstepClassLayout() const {
++  return ObjCInterop && Context.LangOpts.ObjCRuntimeVendorKind ==
++                            ObjCRuntimeVendor::GNUstep;
++}
++
++void IRGenModule::getObjCRuntimeClassWords(
++    bool isSwiftClass, SmallVectorImpl<llvm::Constant *> &out) {
++  if (!usesGNUstepClassLayout()) {
++    out.push_back(getObjCEmptyCachePtr());
++    out.push_back(getObjCEmptyVTablePtr());
++    return;
++  }
++  // The Swift runtime fills these in when it registers the class. The third
++  // word is libobjc2's `info`; bit 30 marks a class that has a Data word.
++  // Keep in sync with SWIFT_GNUSTEP_CLASS_IS_SWIFT in swift/ABI/Metadata.h.
++  for (unsigned i = 0, e = getNumObjCRuntimeClassWords(); i < e; ++i)
++    out.push_back(llvm::ConstantExpr::getIntToPtr(
++        llvm::ConstantInt::get(IntPtrTy,
++                               i == 2 && isSwiftClass ? 1ULL << 30 : 0),
++        OpaquePtrTy));
++}
++
+ llvm::Constant *IRGenModule::getObjCEmptyCachePtr() {
+   if (ObjCEmptyCachePtr)
+     return ObjCEmptyCachePtr;
+diff --git a/lib/IRGen/IRGenModule.h b/lib/IRGen/IRGenModule.h
+index 46b2aa5d..ddfb60aa 100644
+--- a/lib/IRGen/IRGenModule.h
++++ b/lib/IRGen/IRGenModule.h
+@@ -1597,6 +1597,17 @@ public:
+   llvm::Constant *getAnyExistentialMetadata();
+   llvm::Constant *getAnyObjectExistentialMetadata();
+   llvm::Constant *getObjCEmptyCachePtr();
++  /// Whether classes are laid out for GNUstep's libobjc2.
++  bool usesGNUstepClassLayout() const;
++  /// The number of words between a class's superclass and its Data word that
++  /// belong to the Objective-C runtime: two cache words for objc4, or the rest
++  /// of libobjc2's 17-word objc_class.
++  unsigned getNumObjCRuntimeClassWords() const {
++    return usesGNUstepClassLayout() ? 15 : 2;
++  }
++  /// Initial values for those words.
++  void getObjCRuntimeClassWords(bool isSwiftClass,
++                                SmallVectorImpl<llvm::Constant *> &out);
+   llvm::Constant *getObjCEmptyVTablePtr();
+   llvm::InlineAsm *getObjCRetainAutoreleasedReturnValueMarker();
+   ClassDecl *getObjCRuntimeBaseForSwiftRootClass(ClassDecl *theClass);
+diff --git a/lib/IRGen/IRGenSIL.cpp b/lib/IRGen/IRGenSIL.cpp
+index 1617e7d0..48d7aedd 100644
+--- a/lib/IRGen/IRGenSIL.cpp
++++ b/lib/IRGen/IRGenSIL.cpp
+@@ -7705,8 +7705,22 @@ void IRGenSILFunction::visitThickToObjCMetatypeInst(ThickToObjCMetatypeInst *i){
+   (void)from.claimAll();
+   CanType instanceType(i->getType().castTo<AnyMetatypeType>().getInstanceType());
+   Explosion to;
+-  llvm::Value *classPtr =
+-    emitClassHeapMetadataRefForMetatype(*this, swiftMeta, instanceType);
++  llvm::Value *classPtr;
++  auto *classDecl = instanceType->getClassOrBoundGenericClass();
++  if (IGM.Context.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep &&
++      classDecl && classDecl->isObjC() && !classDecl->isSemanticallyFinal()) {
++    // The class may have a subclass written in Objective-C there, whose
++    // metadata is a wrapper even though this class's own is not.
++    auto *metadata = Builder.CreateBitCast(swiftMeta, IGM.TypeMetadataPtrTy);
++    auto *call = Builder.CreateCall(
++        IGM.getGetObjCClassFromMetadataFunctionPointer(), metadata);
++    call->setDoesNotThrow();
++    call->setDoesNotAccessMemory();
++    classPtr = call;
++  } else {
++    classPtr =
++      emitClassHeapMetadataRefForMetatype(*this, swiftMeta, instanceType);
++  }
+   to.add(Builder.CreateBitCast(classPtr, IGM.ObjCClassPtrTy));
+   setLoweredExplosion(i, to);
+ }
+diff --git a/lib/IRGen/Linking.cpp b/lib/IRGen/Linking.cpp
+index 8756a97f..7f9283ff 100644
+--- a/lib/IRGen/Linking.cpp
++++ b/lib/IRGen/Linking.cpp
+@@ -21,9 +21,11 @@
+ #include "swift/AST/IRGenOptions.h"
+ #include "swift/Basic/Assertions.h"
+ #include "swift/Basic/CodeGenerationModel.h"
++#include "swift/Basic/LangOptions.h"
+ #include "swift/ClangImporter/ClangModule.h"
+ #include "swift/SIL/SILGlobalVariable.h"
+ #include "swift/SIL/FormalLinkage.h"
++#include "clang/AST/DeclObjC.h"
+ #include "llvm/TargetParser/Triple.h"
+ #include "llvm/Support/Compiler.h"
+ #include "llvm/Support/raw_ostream.h"
+@@ -383,21 +385,41 @@ std::string LinkEntity::mangleAsString(ASTContext &Ctx) const {
+     return mangler.mangleCoroutineContinuationPrototype(
+                                             cast<SILFunctionType>(getType()));
+ 
+-    // An Objective-C class reference reference. The symbol is private, so
+-    // the mangling is unimportant; it should just be readable in LLVM IR.
++    // An Objective-C class reference slot. Apple slots are private, while
++    // imported GNUstep classes use the slot exported by the class provider.
+   case Kind::ObjCClassRef: {
++    auto *classDecl = cast<ClassDecl>(getDecl());
+     llvm::SmallString<64> tempBuffer;
+-    StringRef name = cast<ClassDecl>(getDecl())->getObjCRuntimeName(tempBuffer);
++    StringRef name = classDecl->getObjCRuntimeName(tempBuffer);
+     std::string Result("OBJC_CLASS_REF_$_");
++    if (Ctx.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep &&
++        classDecl->hasClangNode() && !classDecl->getObjCImplementationDecl()) {
++      // GNUstep's Clang ABI spells linker symbols with the interface name,
++      // even when objc_runtime_name supplies a different runtime name.
++      name = cast<clang::ObjCInterfaceDecl>(classDecl->getClangDecl())->getName();
++      Result = "._OBJC_REF_CLASS_";
++    }
+     Result.append(name.data(), name.size());
+     return Result;
+   }
+ 
+     // An Objective-C class reference;  not a swift mangling.
+   case Kind::ObjCClass: {
++    auto *classDecl = cast<ClassDecl>(getDecl());
+     llvm::SmallString<64> TempBuffer;
+-    StringRef Name = cast<ClassDecl>(getDecl())->getObjCRuntimeName(TempBuffer);
++    StringRef Name = classDecl->getObjCRuntimeName(TempBuffer);
+     std::string Result("OBJC_CLASS_$_");
++    if (Ctx.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep &&
++        classDecl->hasClangNode() && !classDecl->getObjCImplementationDecl()) {
++      Name = cast<clang::ObjCInterfaceDecl>(classDecl->getClangDecl())->getName();
++      Result = "._OBJC_CLASS_";
++    }
++    // SwiftObject and friends are stand-in declarations for Objective-C classes
++    // in the runtime, which Clang compiled for GNUstep.
++    if (Ctx.LangOpts.ObjCRuntimeVendorKind == ObjCRuntimeVendor::GNUstep &&
++        !classDecl->hasClangNode() &&
++        classDecl->getModuleContext()->isBuiltinModule())
++      Result = "._OBJC_CLASS_";
+     Result.append(Name.data(), Name.size());
+     return Result;
+   }
+diff --git a/lib/SIL/IR/Bridging.cpp b/lib/SIL/IR/Bridging.cpp
+index 56a96194..3e4d8eec 100644
+--- a/lib/SIL/IR/Bridging.cpp
++++ b/lib/SIL/IR/Bridging.cpp
+@@ -160,8 +160,13 @@ Type TypeConverter::getLoweredCBridgedType(AbstractionPattern pattern,
+       auto builtinTy = clangTy->castAs<clang::BuiltinType>();
+       if (builtinTy->getKind() == clang::BuiltinType::Bool)
+         return t;
+-      if (builtinTy->getKind() == clang::BuiltinType::UChar)
++      if (builtinTy->getKind() == clang::BuiltinType::UChar) {
++        // libobjc2's BOOL is an unsigned char on ELF.
++        if (Context.LangOpts.ObjCRuntimeVendorKind ==
++            ObjCRuntimeVendor::GNUstep)
++          return getObjCBoolType();
+         return getDarwinBooleanType();
++      }
+       if (builtinTy->getKind() == clang::BuiltinType::Int)
+         return getWindowsBoolType();
+       assert(builtinTy->getKind() == clang::BuiltinType::SChar);
+diff --git a/lib/Sema/CSDiagnostics.h b/lib/Sema/CSDiagnostics.h
+index e0fe0cfd..87bf980c 100644
+--- a/lib/Sema/CSDiagnostics.h
++++ b/lib/Sema/CSDiagnostics.h
+@@ -1091,7 +1091,9 @@ public:
+       : ContextualFailure(solution, purpose, lhs, rhs, locator),
+         Indices(indices.begin(), indices.end()) {
+     std::sort(Indices.begin(), Indices.end());
+-    assert(getFromType()->is<AnyFunctionType>() && getToType()->is<AnyFunctionType>());
++    // An optional function is also matched against an optional function.
++    assert(getFromType()->lookThroughAllOptionalTypes()->is<AnyFunctionType>() &&
++           getToType()->lookThroughAllOptionalTypes()->is<AnyFunctionType>());
+   }
+ 
+   bool diagnoseAsError() override;
+diff --git a/lib/Sema/TypeCheckAttr.cpp b/lib/Sema/TypeCheckAttr.cpp
+index 264afcbe..ab21607a 100644
+--- a/lib/Sema/TypeCheckAttr.cpp
++++ b/lib/Sema/TypeCheckAttr.cpp
+@@ -897,7 +897,9 @@ validateIBActionSignature(ASTContext &ctx, DeclAttribute *attr,
+ }
+ 
+ static bool isiOS(ASTContext &ctx) {
+-  return ctx.LangOpts.Target.isiOS();
++  // Also with -simulate-ios, which leaves the target alone.
++  return ctx.LangOpts.Target.isiOS() ||
++         ctx.LangOpts.checkPlatformCondition(PlatformConditionKind::OS, "iOS");
+ }
+ 
+ static bool iswatchOS(ASTContext &ctx) {
+diff --git a/lib/Serialization/Serialization.cpp b/lib/Serialization/Serialization.cpp
+index 69786cd0..96273c6b 100644
+--- a/lib/Serialization/Serialization.cpp
++++ b/lib/Serialization/Serialization.cpp
+@@ -2745,7 +2745,8 @@ static void verifyAttrSerializable(const KIND ## Decl *D) {\
+   if (D->Decl::getASTContext().LangOpts.AllowModuleWithCompilerErrors)\
+     return;\
+   for (auto Attr : D->getAttrs()) {\
+-    assert(Attr->canAppearOnDecl(D) && "attribute cannot appear on a " #KIND);\
++    /* An isolated deinit gets the attributes of its isolation. */\
++    assert((Attr->canAppearOnDecl(D) || D->getKind() == DeclKind::Destructor) && "attribute cannot appear on a " #KIND);\
+   }\
+ }
+ # include "swift/AST/DeclNodes.def"
+diff --git a/stdlib/cmake/modules/AddSwiftStdlib.cmake b/stdlib/cmake/modules/AddSwiftStdlib.cmake
+index d5384106..72673727 100644
+--- a/stdlib/cmake/modules/AddSwiftStdlib.cmake
++++ b/stdlib/cmake/modules/AddSwiftStdlib.cmake
+@@ -386,6 +386,12 @@ function(_add_target_variant_c_compile_flags)
+ 
+   if(NOT SWIFT_STDLIB_ENABLE_OBJC_INTEROP)
+     list(APPEND result "-DSWIFT_OBJC_INTEROP=0")
++  elseif("${CFLAGS_SDK}" STREQUAL "LINUX")
++    list(APPEND result "-DSWIFT_OBJC_INTEROP=1"
++         "-fobjc-runtime=gnustep-2.0" "-DGNUSTEP" "-DGNUSTEP_BASE_LIBRARY=1"
++         "-DGNUSTEP_RUNTIME=1" "-D_NONFRAGILE_ABI=1"
++         "SHELL:-isystem ${SWIFT_SOURCE_DIR}/stdlib/public/GNUstep/include"
++         "SHELL:-isystem ${SWIFT_GNUSTEP_PREFIX}/include")
+   endif()
+ 
+   if(SWIFT_STDLIB_COMPACT_ABSOLUTE_FUNCTION_POINTER)
+@@ -551,6 +557,11 @@ function(_add_target_variant_link_flags)
+     MACCATALYST_BUILD_FLAVOR  "${LFLAGS_MACCATALYST_BUILD_FLAVOR}")
+   if("${LFLAGS_SDK}" STREQUAL "LINUX")
+     list(APPEND link_libraries "pthread" "dl")
++    if(SWIFT_STDLIB_ENABLE_OBJC_INTEROP)
++      list(APPEND result "-L${SWIFT_GNUSTEP_PREFIX}/lib"
++           "-Wl,-rpath,${SWIFT_GNUSTEP_PREFIX}/lib")
++      list(APPEND link_libraries "gnustep-base" "objc")
++    endif()
+     if("${LFLAGS_ARCH}" MATCHES "armv5|armv6|armv7|i686")
+       list(APPEND link_libraries "atomic")
+     endif()
+diff --git a/stdlib/cmake/modules/SwiftSource.cmake b/stdlib/cmake/modules/SwiftSource.cmake
+index 50191a26..dbebee34 100644
+--- a/stdlib/cmake/modules/SwiftSource.cmake
++++ b/stdlib/cmake/modules/SwiftSource.cmake
+@@ -633,6 +633,13 @@ function(_compile_swift_files
+ 
+   if(NOT SWIFT_STDLIB_ENABLE_OBJC_INTEROP)
+     list(APPEND swift_flags "-Xfrontend" "-disable-objc-interop")
++  elseif(SWIFTFILE_SDK STREQUAL "LINUX")
++    # GNUstep: interop code generation, but native strings and collections.
++    list(APPEND swift_flags
++         "-Xfrontend" "-enable-objc-interop"
++         "-Xfrontend" "-objc-interop-native-conditions"
++         "-D" "SWIFT_GNUSTEP_INTEROP"
++         "-I${SWIFT_GNUSTEP_PREFIX}/include")
+   endif()
+ 
+   if(SWIFT_STDLIB_EXPERIMENTAL_HERMETIC_SEAL_AT_LINK)
+diff --git a/stdlib/public/Concurrency/CheckedContinuation.swift b/stdlib/public/Concurrency/CheckedContinuation.swift
+index 515f3e5f..a0efc36e 100644
+--- a/stdlib/public/Concurrency/CheckedContinuation.swift
++++ b/stdlib/public/Concurrency/CheckedContinuation.swift
+@@ -463,7 +463,7 @@ public func _unsafeInheritExecutor_withCheckedThrowingContinuation<T>(
+   }
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ 
+ // Intrinsics used by SILGen to create, resume, or fail checked continuations.
+ @available(SwiftStdlib 5.1, *)
+diff --git a/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp b/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
+index 3dd49824..08728b73 100644
+--- a/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
++++ b/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
+@@ -94,8 +94,10 @@ static std::atomic<dispatch_queue_t> globalQueueCache[globalQueueCacheCount];
+ #if defined(__APPLE__)
+ static constexpr size_t dispatchQueueCooperativeFlag = 4;
+ #else
++#if !SWIFT_CONCURRENCY_HAS_DISPATCH_PRIVATE
+ extern "C" void dispatch_queue_set_width(dispatch_queue_t dq, long width);
+ #endif
++#endif
+ 
+ static dispatch_queue_t getGlobalQueue(SwiftJobPriority priority) {
+   size_t numericPriority = static_cast<size_t>(priority);
+@@ -109,6 +111,7 @@ static dispatch_queue_t getGlobalQueue(SwiftJobPriority priority) {
+ 
+ #if !defined(__APPLE__)
+   const int DISPATCH_QUEUE_WIDTH_MAX_LOGICAL_CPUS = -3;
++#endif
+ 
+   // Create a new cooperative concurrent queue and swap it in.
+   dispatch_queue_attr_t newQueueAttr = dispatch_queue_attr_make_with_qos_class(
+diff --git a/stdlib/public/Concurrency/PartialAsyncTask.swift b/stdlib/public/Concurrency/PartialAsyncTask.swift
+index cf19478f..637f4039 100644
+--- a/stdlib/public/Concurrency/PartialAsyncTask.swift
++++ b/stdlib/public/Concurrency/PartialAsyncTask.swift
+@@ -837,7 +837,7 @@ extension UnsafeContinuation {
+   }
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ 
+ // Intrinsics used by SILGen to resume or fail continuations.
+ @available(SwiftStdlib 5.1, *)
+diff --git a/stdlib/public/Concurrency/Task.swift b/stdlib/public/Concurrency/Task.swift
+index f5079812..17383e94 100644
+--- a/stdlib/public/Concurrency/Task.swift
++++ b/stdlib/public/Concurrency/Task.swift
+@@ -1238,7 +1238,7 @@ extension Task where Failure == Error {
+ }
+ #endif
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ 
+ #if !SWIFT_STDLIB_TASK_TO_THREAD_MODEL_CONCURRENCY
+ /// Intrinsic used by SILGen to launch a task for bridging a Swift async method
+diff --git a/stdlib/public/GNUstep/include/CoreFoundation/CFBase.h b/stdlib/public/GNUstep/include/CoreFoundation/CFBase.h
+new file mode 100644
+index 00000000..f3a2e086
+--- /dev/null
++++ b/stdlib/public/GNUstep/include/CoreFoundation/CFBase.h
+@@ -0,0 +1,16 @@
++// The few CoreFoundation types the Swift runtime names, from their documented
++// definitions. GNUstep's own headers do not compile as C++.
++#pragma once
++#include <stddef.h>
++typedef const void *CFTypeRef;
++typedef const struct __CFString *CFStringRef;
++typedef unsigned long CFTypeID;
++typedef unsigned long CFHashCode;
++typedef long CFIndex;
++typedef unsigned char Boolean;
++typedef const struct __CFAllocator *CFAllocatorRef;
++typedef struct { CFIndex location, length; } CFRange;
++typedef unsigned int CFStringEncoding;
++typedef unsigned short UniChar;
++typedef const struct __CFDictionary *CFDictionaryRef;
++typedef const struct __CFError *CFErrorRef;
+diff --git a/stdlib/public/GNUstep/include/CoreFoundation/CoreFoundation.h b/stdlib/public/GNUstep/include/CoreFoundation/CoreFoundation.h
+new file mode 100644
+index 00000000..7765010a
+--- /dev/null
++++ b/stdlib/public/GNUstep/include/CoreFoundation/CoreFoundation.h
+@@ -0,0 +1,2 @@
++#pragma once
++#include <CoreFoundation/CFBase.h>
+diff --git a/stdlib/public/GNUstep/include/TargetConditionals.h b/stdlib/public/GNUstep/include/TargetConditionals.h
+new file mode 100644
+index 00000000..d53a8572
+--- /dev/null
++++ b/stdlib/public/GNUstep/include/TargetConditionals.h
+@@ -0,0 +1,11 @@
++// Stand-in for Apple's header of the same name, for building on GNUstep.
++#pragma once
++#define TARGET_OS_MAC 0
++#define TARGET_OS_OSX 0
++#define TARGET_OS_IPHONE 0
++#define TARGET_OS_IOS 0
++#define TARGET_OS_TV 0
++#define TARGET_OS_WATCH 0
++#define TARGET_OS_SIMULATOR 0
++#define TARGET_OS_MACCATALYST 0
++#define TARGET_OS_LINUX 1
+diff --git a/stdlib/public/GNUstep/include/objc/NSObject.h b/stdlib/public/GNUstep/include/objc/NSObject.h
+new file mode 100644
+index 00000000..c8bd5b97
+--- /dev/null
++++ b/stdlib/public/GNUstep/include/objc/NSObject.h
+@@ -0,0 +1,5 @@
++// GNUstep declares NSObject in Foundation.
++#pragma once
++#ifdef __OBJC__
++#include <Foundation/NSObject.h>
++#endif
+diff --git a/stdlib/public/SwiftShims/swift/shims/System.h b/stdlib/public/SwiftShims/swift/shims/System.h
+index 328f81eb..06df039c 100644
+--- a/stdlib/public/SwiftShims/swift/shims/System.h
++++ b/stdlib/public/SwiftShims/swift/shims/System.h
+@@ -124,8 +124,14 @@
+ 
+ // Objective-C reserves the low bit for tagged pointers on macOS, but
+ // reserves the high bit on simulators.
++#if defined(__linux__) && !defined(__ANDROID__)
++// libobjc2 keeps small objects in the low three bits.
++#define SWIFT_ABI_X86_64_OBJC_RESERVED_BITS_MASK 0x0000000000000007ULL
++#define SWIFT_ABI_X86_64_OBJC_NUM_RESERVED_LOW_BITS 3
++#else
+ #define SWIFT_ABI_X86_64_OBJC_RESERVED_BITS_MASK 0x0000000000000001ULL
+ #define SWIFT_ABI_X86_64_OBJC_NUM_RESERVED_LOW_BITS 1
++#endif
+ #define SWIFT_ABI_X86_64_SIMULATOR_OBJC_RESERVED_BITS_MASK 0x8000000000000000ULL
+ #define SWIFT_ABI_X86_64_SIMULATOR_OBJC_NUM_RESERVED_LOW_BITS 0
+ 
+@@ -167,8 +173,14 @@
+ #endif
+ 
+ // Objective-C reserves just the high bit for tagged pointers.
++#if defined(__linux__) && !defined(__ANDROID__)
++// libobjc2 keeps small objects in the low three bits.
++#define SWIFT_ABI_ARM64_OBJC_RESERVED_BITS_MASK 0x0000000000000007ULL
++#define SWIFT_ABI_ARM64_OBJC_NUM_RESERVED_LOW_BITS 3
++#else
+ #define SWIFT_ABI_ARM64_OBJC_RESERVED_BITS_MASK 0x8000000000000000ULL
+ #define SWIFT_ABI_ARM64_OBJC_NUM_RESERVED_LOW_BITS 0
++#endif
+ 
+ // BridgeObject uses this bit to indicate whether it holds an ObjC object or
+ // not.
+diff --git a/stdlib/public/core/AnyHashable.swift b/stdlib/public/core/AnyHashable.swift
+index 51451a92..651f9fd6 100644
+--- a/stdlib/public/core/AnyHashable.swift
++++ b/stdlib/public/core/AnyHashable.swift
+@@ -199,7 +199,7 @@ public struct AnyHashable {
+     // Attempt the downcast.
+     if unsafe _box._downCastConditional(into: result) { return true }
+ 
+-    #if _runtime(_ObjC)
++    #if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+     // Bridge to Objective-C and then attempt the cast from there.
+     // FIXME: This should also work without the Objective-C runtime.
+     if let value = _bridgeAnythingToObjectiveC(_box._base) as? T {
+diff --git a/stdlib/public/core/BridgeObjectiveC.swift b/stdlib/public/core/BridgeObjectiveC.swift
+index bca583ee..8decd9ec 100644
+--- a/stdlib/public/core/BridgeObjectiveC.swift
++++ b/stdlib/public/core/BridgeObjectiveC.swift
+@@ -83,8 +83,9 @@ public protocol _ObjectiveCBridgeable {
+       -> Self
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ 
++#if _runtime(_ObjC)
+ // Note: This function is not intended to be called from Swift.  The
+ // availability information here is perfunctory; this function isn't considered
+ // part of the Stdlib's Swift ABI.
+@@ -131,6 +132,8 @@ internal var _orphanedFoundationSubclassesReparented: Bool = false
+   _orphanedFoundationSubclassesReparented = true
+ }
+ 
++#endif // _runtime(_ObjC)
++
+ //===--- Bridging for metatypes -------------------------------------------===//
+ 
+ /// A stand-in for a value of metatype type.
+@@ -658,7 +661,7 @@ public func _getObjCTypeEncoding<T>(_ type: T.Type) -> UnsafePointer<Int8> {
+ 
+ //===--- Bridging without the ObjC runtime --------------------------------===//
+ 
+-#if !_runtime(_ObjC)
++#if !_runtime(_ObjC) && !SWIFT_GNUSTEP_INTEROP
+ 
+ /// Convert `x` from its Objective-C representation to its Swift
+ /// representation.
+diff --git a/stdlib/public/core/CMakeLists.txt b/stdlib/public/core/CMakeLists.txt
+index d7b90e59..cdea2095 100644
+--- a/stdlib/public/core/CMakeLists.txt
++++ b/stdlib/public/core/CMakeLists.txt
+@@ -47,6 +47,7 @@ split_embedded_sources(
+   EMBEDDED Bool.swift
+   EMBEDDED BorrowingSequence.swift
+     NORMAL BridgeObjectiveC.swift
++    NORMAL GNUstepBridging.swift
+   EMBEDDED BridgeStorage.swift
+     NORMAL BridgingBuffer.swift
+   EMBEDDED Builtin.swift
+diff --git a/stdlib/public/core/ErrorType.swift b/stdlib/public/core/ErrorType.swift
+index c6d76b72..4a7886c0 100644
+--- a/stdlib/public/core/ErrorType.swift
++++ b/stdlib/public/core/ErrorType.swift
+@@ -121,19 +121,19 @@ public protocol Error: Sendable {
+   var _userInfo: AnyObject? { get }
+ #endif
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+   func _getEmbeddedNSError() -> AnyObject?
+ #endif
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ extension Error {
+   /// Default implementation: there is no embedded NSError.
+   public func _getEmbeddedNSError() -> AnyObject? { return nil }
+ }
+ #endif
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ // Helper functions for the C++ runtime to have easy access to embedded error,
+ // domain, code, and userInfo as Objective-C values.
+ @_silgen_name("")
+@@ -283,7 +283,7 @@ extension Error {
+   }
+ 
+   public var _userInfo: AnyObject? {
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+     return _getErrorDefaultUserInfo(self)
+ #else
+     return nil
+diff --git a/stdlib/public/core/GNUstepBridging.swift b/stdlib/public/core/GNUstepBridging.swift
+new file mode 100644
+index 00000000..7286535c
+--- /dev/null
++++ b/stdlib/public/core/GNUstepBridging.swift
+@@ -0,0 +1,100 @@
++//===--- GNUstepBridging.swift --------------------------------------------===//
++//
++// Bridging from Swift strings and collections to GNUstep's Foundation classes.
++//
++// On Apple platforms the standard library's own storage classes are subclasses
++// of NSString, NSArray and so on. Here they stay plain Swift classes, and
++// bridging copies the contents into a real Foundation object.
++//
++//===----------------------------------------------------------------------===//
++
++#if SWIFT_GNUSTEP_INTEROP
++
++@_silgen_name("swift_gnustep_createNSString")
++internal func _gnustepCreateNSString(
++  _ utf8: UnsafePointer<UInt8>?, _ count: Int
++) -> AnyObject
++
++@_silgen_name("swift_gnustep_createNSArray")
++internal func _gnustepCreateNSArray(
++  _ objects: UnsafePointer<AnyObject>?, _ count: Int
++) -> AnyObject
++
++@_silgen_name("swift_gnustep_createNSSet")
++internal func _gnustepCreateNSSet(
++  _ objects: UnsafePointer<AnyObject>?, _ count: Int
++) -> AnyObject
++
++@_silgen_name("swift_gnustep_createNSDictionary")
++internal func _gnustepCreateNSDictionary(
++  _ keys: UnsafePointer<AnyObject>?,
++  _ objects: UnsafePointer<AnyObject>?,
++  _ count: Int
++) -> AnyObject
++
++extension String {
++  public // SPI(Foundation)
++  func _bridgeToObjectiveCImpl() -> AnyObject {
++    var copy = self
++    return copy.withUTF8 {
++      unsafe _gnustepCreateNSString($0.baseAddress, $0.count)
++    }
++  }
++}
++
++extension Array {
++  public // SPI(Foundation)
++  func _bridgeToObjectiveCImpl() -> AnyObject {
++    let objects = ContiguousArray<AnyObject>(
++      self.lazy.map { _bridgeAnythingToObjectiveC($0) })
++    return unsafe objects.withUnsafeBufferPointer {
++      unsafe _gnustepCreateNSArray($0.baseAddress, $0.count)
++    }
++  }
++}
++
++extension Set {
++  public // SPI(Foundation)
++  func _bridgeToObjectiveCImpl() -> AnyObject {
++    let objects = ContiguousArray<AnyObject>(
++      self.lazy.map { _bridgeAnythingToObjectiveC($0) })
++    return unsafe objects.withUnsafeBufferPointer {
++      unsafe _gnustepCreateNSSet($0.baseAddress, $0.count)
++    }
++  }
++}
++
++extension Dictionary {
++  public // SPI(Foundation)
++  func _bridgeToObjectiveCImpl() -> AnyObject {
++    var keys = ContiguousArray<AnyObject>()
++    var objects = ContiguousArray<AnyObject>()
++    keys.reserveCapacity(count)
++    objects.reserveCapacity(count)
++    for (key, value) in self {
++      keys.append(_bridgeAnythingToObjectiveC(key))
++      objects.append(_bridgeAnythingToObjectiveC(value))
++    }
++    return unsafe keys.withUnsafeBufferPointer { k in
++      unsafe objects.withUnsafeBufferPointer { o in
++        unsafe _gnustepCreateNSDictionary(
++          k.baseAddress, o.baseAddress, k.count)
++      }
++    }
++  }
++}
++
++// Called by the runtime to describe a value as an NSString.
++@_silgen_name("swift_stdlib_getDescription")
++public func _getDescription<T>(_ x: T) -> AnyObject {
++  return String(reflecting: x)._bridgeToObjectiveCImpl()
++}
++
++@_silgen_name("swift_stdlib_NSStringFromUTF8")
++@usableFromInline
++internal func _NSStringFromUTF8(_ s: UnsafePointer<UInt8>, _ len: Int)
++  -> AnyObject {
++  return unsafe _gnustepCreateNSString(s, len)
++}
++
++#endif
+diff --git a/stdlib/public/core/GroupInfo.json b/stdlib/public/core/GroupInfo.json
+index 95079761..aecdbfd0 100644
+--- a/stdlib/public/core/GroupInfo.json
++++ b/stdlib/public/core/GroupInfo.json
+@@ -148,6 +148,7 @@
+   ],
+   "C": [
+     "BridgeObjectiveC.swift",
++    "GNUstepBridging.swift",
+     "BridgeStorage.swift",
+     "Builtin.swift",
+     "VarArgs.swift",
+diff --git a/stdlib/public/core/Misc.swift b/stdlib/public/core/Misc.swift
+index 25600abd..4ac6ac58 100644
+--- a/stdlib/public/core/Misc.swift
++++ b/stdlib/public/core/Misc.swift
+@@ -38,7 +38,7 @@ func _isPowerOf2(_ x: Int) -> Bool {
+   return x & (x &- 1) == 0
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ @_transparent
+ public func _autorelease(_ x: AnyObject) {
+   Builtin.retain(x)
+diff --git a/stdlib/public/core/Optional.swift b/stdlib/public/core/Optional.swift
+index 2606b690..ce3ab299 100644
+--- a/stdlib/public/core/Optional.swift
++++ b/stdlib/public/core/Optional.swift
+@@ -943,7 +943,7 @@ internal func ?? <T>(
+ // Bridging
+ //===----------------------------------------------------------------------===//
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ extension Optional: _ObjectiveCBridgeable {
+   // The object that represents `none` for an Optional of this type.
+   internal static var _nilSentinel: AnyObject {
+diff --git a/stdlib/public/core/Unmanaged.swift b/stdlib/public/core/Unmanaged.swift
+index a6d3e198..2a6c07a4 100644
+--- a/stdlib/public/core/Unmanaged.swift
++++ b/stdlib/public/core/Unmanaged.swift
+@@ -248,7 +248,7 @@ public struct Unmanaged<Instance: AnyObject> {
+     unsafe Builtin.release(_value)
+   }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+   /// Performs an unbalanced autorelease of the object.
+   @_transparent
+   public func autorelease() -> Unmanaged {
+diff --git a/stdlib/public/core/VarArgs.swift b/stdlib/public/core/VarArgs.swift
+index 10de0a42..e93d03d0 100644
+--- a/stdlib/public/core/VarArgs.swift
++++ b/stdlib/public/core/VarArgs.swift
+@@ -375,7 +375,7 @@ extension UnsafeMutablePointer: @unsafe CVarArg where Pointee: ~Copyable {
+   }
+ }
+ 
+-#if _runtime(_ObjC)
++#if _runtime(_ObjC) || SWIFT_GNUSTEP_INTEROP
+ extension AutoreleasingUnsafeMutablePointer: @unsafe CVarArg {
+   /// Transform `self` into a series of machine words that can be
+   /// appropriately interpreted by C varargs.
+diff --git a/stdlib/public/runtime/CMakeLists.txt b/stdlib/public/runtime/CMakeLists.txt
+index a35c6277..3ba7ffdd 100644
+--- a/stdlib/public/runtime/CMakeLists.txt
++++ b/stdlib/public/runtime/CMakeLists.txt
+@@ -25,11 +25,19 @@ endif()
+ 
+ set(swift_runtime_objc_sources
+     ErrorObject.mm
++    GNUstepObjCCompatibility.mm
++    GNUstepClassAdapter.c
+     SwiftObject.mm
+     SwiftValue.mm
+     ReflectionMirrorObjC.mm
+     ObjCRuntimeGetImageNameFromClass.mm)
+ 
++if(SWIFT_STDLIB_ENABLE_OBJC_INTEROP AND "LINUX" IN_LIST SWIFT_SDKS)
++  # GNUstep's Foundation headers declare functions that take blocks.
++  set_property(SOURCE ${swift_runtime_objc_sources}
++               APPEND PROPERTY COMPILE_OPTIONS "-fblocks")
++endif()
++
+ set(swift_runtime_sources
+     ../CompatibilityOverride/CompatibilityOverride.cpp
+     AnyHashableSupport.cpp
+diff --git a/stdlib/public/runtime/Casting.cpp b/stdlib/public/runtime/Casting.cpp
+index 5e639d81..d0cb9287 100644
+--- a/stdlib/public/runtime/Casting.cpp
++++ b/stdlib/public/runtime/Casting.cpp
+@@ -54,7 +54,9 @@ using namespace swift::hashable_support;
+ using namespace metadataimpl;
+ 
+ #if SWIFT_OBJC_INTEROP
++#if __has_include(<objc/NSObject.h>)
+ #include <objc/NSObject.h>
++#endif
+ #include <objc/runtime.h>
+ #include <objc/message.h>
+ #include <objc/objc.h>
+@@ -1373,7 +1375,7 @@ static id bridgeAnythingNonVerbatimToObjectiveC(OpaqueValue *src,
+         // Though they're statically-allocated globals, Protocol inherits
+         // NSObject's default refcounting behavior so must be retained.
+         auto protocolObj = existential->getProtocols()[0].getObjCProtocol();
+-        return objc_retain(protocolObj);
++        return objc_retain((id)protocolObj);
+       }
+     }
+   }
+diff --git a/stdlib/public/runtime/ErrorObject.h b/stdlib/public/runtime/ErrorObject.h
+index e51d1eb0..e089a661 100644
+--- a/stdlib/public/runtime/ErrorObject.h
++++ b/stdlib/public/runtime/ErrorObject.h
+@@ -49,7 +49,13 @@ struct CFRuntimeBase {
+ struct SwiftErrorHeader {
+   // CFError has a CF refcounting header. NSError reserves a word after the
+   // 'isa' in order to be layout-compatible.
++#if defined(__APPLE__)
+   CFRuntimeBase base;
++#else
++  // GNUstep's NSError keeps the same three fields straight after the 'isa', and
++  // its methods read them directly. Its code is an int in an 8-byte slot.
++  void *isa;
++#endif
+   // The NSError part of the object is lazily initialized, so we need atomic
+   // semantics.
+   std::atomic<CFIndex> code;
+diff --git a/stdlib/public/runtime/ErrorObject.mm b/stdlib/public/runtime/ErrorObject.mm
+index e764efce..9c89839a 100644
+--- a/stdlib/public/runtime/ErrorObject.mm
++++ b/stdlib/public/runtime/ErrorObject.mm
+@@ -34,7 +34,11 @@
+ #include "swift/Runtime/ObjCBridge.h"
+ #include <Foundation/Foundation.h>
+ #include <dlfcn.h>
++#if __has_include(<objc/NSObject.h>)
+ #include <objc/NSObject.h>
++#elif __has_include(<Foundation/NSObject.h>)
++#import <Foundation/NSObject.h>
++#endif
+ #include <objc/message.h>
+ #include <objc/objc.h>
+ #include <objc/runtime.h>
+@@ -50,7 +54,9 @@ using namespace swift::hashable_support;
+ // switch superclasses to the real thing.
+ @interface __SwiftNSErrorLayoutStandin : NSObject {
+   @private
++#if defined(__APPLE__)
+   void *_reserved;
++#endif
+   NSInteger _code;
+   id _domain;
+   id _userInfo;
+@@ -308,10 +314,18 @@ static const WitnessTable *getNSErrorConformanceToError() {
+   // safe to assume that that's been linked in if a user is using NSError in
+   // their Swift source.
+ 
++#if defined(__GNUSTEP_RUNTIME__) || defined(__OBJC_GNUSTEP_RUNTIME_ABI__)
++  // There is no CFError type of its own here, only NSError.
++  auto *conformance = SWIFT_LAZY_CONSTANT(
++    reinterpret_cast<const ProtocolConformanceDescriptor *>(
++      dlsym(RTLD_DEFAULT,
++            MANGLE_AS_STRING(MANGLE_SYM(So7NSErrorCs5Error10FoundationMc)))));
++#else
+   auto *conformance = SWIFT_LAZY_CONSTANT(
+     reinterpret_cast<const ProtocolConformanceDescriptor *>(
+       dlsym(RTLD_DEFAULT,
+             MANGLE_AS_STRING(MANGLE_SYM(So10CFErrorRefas5Error10FoundationMc)))));
++#endif
+   assert(conformance &&
+          "Foundation overlay not loaded, or 'CFError : Error' conformance "
+          "not available");
+@@ -673,4 +687,3 @@ swift::swift_errorRelease(SwiftError *error) {
+ }
+ 
+ #endif
+-
+diff --git a/stdlib/public/runtime/GNUstepClassAdapter.c b/stdlib/public/runtime/GNUstepClassAdapter.c
+new file mode 100644
+index 00000000..5b145c03
+--- /dev/null
++++ b/stdlib/public/runtime/GNUstepClassAdapter.c
+@@ -0,0 +1,317 @@
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++#include "swift/Runtime/Config.h"
++#if SWIFT_OBJC_INTEROP && !defined(__APPLE__)
++#include "GNUstepClassAdapter.h"
++#include <assert.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++
++// libobjc2 v2.3 layouts (class.h, method.h, ivar.h, loader.c).
++struct gs_method { IMP imp; SEL sel; const char *types; };
++struct gs_method_list { struct gs_method_list *next; int count; size_t size; struct gs_method list[]; };
++struct gs_ivar { const char *name, *type; int *offset; uint32_t size, flags; };
++struct gs_ivar_list { int count; size_t size; struct gs_ivar list[]; };
++struct gs_property { const char *name, *attributes, *type; SEL getter, setter; };
++struct gs_property_list { int count, size; struct gs_property_list *next; struct gs_property list[]; };
++struct gs_class {
++  void *isa, *super; const char *name; long version; unsigned long info; long instance_size;
++  struct gs_ivar_list *ivars; struct gs_method_list *methods; void *dtable; void *subclasses;
++  IMP cxx_construct, cxx_destruct; void *sibling, *protocols, *extra; long abi_version; void *properties;
++};
++_Static_assert(sizeof(struct gs_class) == 17 * sizeof(void *), "libobjc2 class layout");
++_Static_assert(offsetof(swift_gs_class, data) == sizeof(struct gs_class), "header layout");
++
++struct gs_init { uint64_t version; void *sel[2]; void **cls_begin, **cls_end; void *rest[12]; };
++extern void __objc_load(struct gs_init *);
++
++static const apple_class_ro *ro_of(swift_gs_class *c) { return (void *)(c->data & ~(uintptr_t)7); }
++
++static struct gs_method_list *convert_methods(const apple_method_list *in, struct gs_class *cls) {
++  if (!in || !in->count) return NULL;
++  struct gs_method_list *out = calloc(1, sizeof *out + in->count * sizeof(struct gs_method));
++  out->size = sizeof(struct gs_method);
++  for (uint32_t i = 0; i < in->count; i++) {
++    const apple_method *m = &in->list[i];
++    // libobjc2 calls C++-style constructors and destructors through the class, too.
++    if (!strcmp(m->name, ".cxx_construct")) cls->cxx_construct = m->imp;
++    if (!strcmp(m->name, ".cxx_destruct")) cls->cxx_destruct = m->imp;
++    out->list[out->count++] = (struct gs_method){m->imp, sel_registerTypedName_np(m->name, m->types), m->types};
++  }
++  return out;
++}
++
++static struct gs_ivar_list *convert_ivars(const apple_ivar_list *in, size_t slide) {
++  if (!in || !in->count) return NULL;
++  struct gs_ivar_list *out = calloc(1, sizeof *out + in->count * sizeof(struct gs_ivar));
++  out->size = sizeof(struct gs_ivar);
++  for (uint32_t i = 0; i < in->count; i++) {
++    const apple_ivar *v = &in->list[i];
++    if (!v->offset) continue; // Swift fills these from the field offset vector.
++    if (slide) *v->offset += slide; // fixed offsets are read-only
++    // Swift offsets are 64-bit and libobjc2's are 32-bit: same address on little endian.
++    // flags: unsafe ownership (3), log2 alignment at bit 3; Swift manages the references.
++    out->list[out->count++] = (struct gs_ivar){v->name, v->type, (int *)v->offset, v->size, 3 | v->log2align << 3};
++  }
++  return out;
++}
++
++static char *copy(const char *text, size_t length) {
++  char *out = calloc(1, length + 1);
++  return memcpy(out, text, length);
++}
++
++// Puts the properties in front of the class's list. Swift gives the attributes
++// as text, such as "T@\"NSString\",N,C,GisOn,SsetOn:". libobjc2 wants the type and
++// the selectors taken out of it, too.
++static void add_properties(struct gs_class *cls, const apple_property_list *in) {
++  if (!in || !in->count) return;
++  struct gs_property_list *out = calloc(1, sizeof *out + in->count * sizeof(struct gs_property));
++  out->size = sizeof(struct gs_property);
++  for (uint32_t i = 0; i < in->count; i++) {
++    const char *name = in->list[i].name, *attributes = in->list[i].attributes;
++    char *type = NULL, *getter = NULL, *setter = NULL;
++    int readOnly = 0;
++    for (const char *a = attributes; *a;) {
++      const char *end = a;
++      for (int quoted = 0; *end && (quoted || *end != ','); end++) quoted ^= *end == '"';
++      if (*a == 'T') type = copy(a + 1, end - a - 1);
++      if (*a == 'G') getter = copy(a + 1, end - a - 1);
++      if (*a == 'S') setter = copy(a + 1, end - a - 1);
++      if (*a == 'R') readOnly = 1;
++      a = *end ? end + 1 : end;
++    }
++    if (!getter) getter = copy(name, strlen(name));
++    if (!setter && !readOnly && *name) {
++      setter = calloc(1, strlen(name) + 5);
++      strcat(strcat(strcpy(setter, "set"), name), ":");
++      if (setter[3] >= 'a' && setter[3] <= 'z') setter[3] -= 'a' - 'A';
++    }
++    out->list[out->count++] = (struct gs_property){name, attributes, type ? type : "",
++        sel_registerName(getter), setter ? sel_registerName(setter) : NULL};
++    free(getter);
++    free(setter);
++  }
++  out->next = cls->properties;
++  cls->properties = out;
++}
++
++static void add_descriptions(Protocol *p, const apple_method_list *in, BOOL required, BOOL instance) {
++  for (uint32_t i = 0; in && i < in->count; i++) {
++    // Swift leaves out the types of methods that it has none for.
++    if (!in->list[i].types) { protocol_addMethodDescription(p, sel_registerName(in->list[i].name), "", required, instance); continue; }
++    protocol_addMethodDescription(p, sel_registerTypedName_np(in->list[i].name, in->list[i].types),
++                                  in->list[i].types, required, instance);
++  }
++}
++
++// The registered protocol for a record Swift emitted, creating it if no
++// Objective-C code in the process defines it.
++static Protocol *protocol_for(const apple_protocol *in) {
++  Protocol *p = objc_getProtocol(in->name);
++  if (p) return p;
++  if (!(p = objc_allocateProtocol(in->name))) return objc_getProtocol(in->name);
++  for (uintptr_t i = 0; in->protocols && i < in->protocols->count; i++)
++    protocol_addProtocol(p, protocol_for(in->protocols->list[i]));
++  add_descriptions(p, in->methods, YES, YES);
++  add_descriptions(p, in->classMethods, YES, NO);
++  add_descriptions(p, in->optionalMethods, NO, YES);
++  add_descriptions(p, in->optionalClassMethods, NO, NO);
++  objc_registerProtocol(p);
++  return p;
++}
++
++static void add_protocols(Class cls, const apple_protocol_list *in) {
++  for (uintptr_t i = 0; in && i < in->count; i++) class_addProtocol(cls, protocol_for(in->list[i]));
++}
++
++static void add_methods(Class cls, const apple_method_list *in) {
++  // A category's method wins over the class's own, as in Objective-C.
++  for (uint32_t i = 0; in && i < in->count; i++)
++    class_replaceMethod(cls, sel_registerTypedName_np(in->list[i].name, in->list[i].types),
++                        in->list[i].imp, in->list[i].types);
++}
++
++const char *swift_gnustep_copyClassName(swift_gs_class *cls);
++
++static void convert(swift_gs_class *c, int meta, size_t swiftFields) {
++  struct gs_class *g = (void *)c;
++  const apple_class_ro *ro = ro_of(c);
++  g->name = ro->name;
++  g->info |= meta ? 1 : 0; // keeps the compiler's Swift bit
++  g->methods = convert_methods(ro->methods, g);
++  // A class object's size, Swift's fields included. libobjc2 keeps the
++  // associated objects of an instance's hidden class after that many bytes.
++  if (meta) { g->instance_size = sizeof(struct gs_class) + swiftFields; return; }
++  // Slide fields if the Objective-C superclass is bigger than Swift assumed.
++  size_t super = class_getInstanceSize((Class)c->superclass), slide = 0;
++  if (super > ro->instanceStart) {
++    size_t align = 1;
++    if (ro->ivars)
++      for (uint32_t i = 0; i < ro->ivars->count; i++)
++        if (((size_t)1 << ro->ivars->list[i].log2align) > align) align = (size_t)1 << ro->ivars->list[i].log2align;
++    slide = (super - ro->instanceStart + align - 1) & ~(align - 1);
++  }
++  g->ivars = convert_ivars(ro->ivars, slide);
++  add_properties(g, ro->properties);
++  g->instance_size = ro->instanceSize + slide; // positive: offsets are final
++}
++
++enum { gs_flag_resolved = 1 << 9, gs_flag_swift = 1 << 30 };
++
++static int is_swift(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_swift) != 0; }
++static int is_loaded(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_resolved) != 0; }
++
++static void register_class(swift_gs_class *cls);
++
++// Several threads can be the first to use a class.
++static pthread_mutex_t registration = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
++
++static void add_category(const apple_category *c) {
++  add_methods(c->cls, c->methods);
++  add_methods(object_getClass((id)c->cls), c->classMethods);
++  add_protocols(c->cls, c->protocols);
++  add_properties((struct gs_class *)c->cls, c->properties);
++}
++
++// Swift sets up a class with a generic parent at its first use. Until then its
++// extensions wait here.
++static struct waiting { struct waiting *next; const apple_category *category; } *waiting;
++
++static void add_waiting_categories(swift_gs_class *cls) {
++  for (struct waiting **p = &waiting; *p;) {
++    struct waiting *w = *p;
++    if ((void *)w->category->cls != (void *)cls) { p = &w->next; continue; }
++    *p = w->next;
++    add_category(w->category);
++    free(w);
++  }
++}
++
++__attribute__((visibility("default"))) void swift_gnustep_registerClass(swift_gs_class *cls) {
++  if (!cls || !is_swift(cls) || is_loaded(cls)) return;
++  pthread_mutex_lock(&registration);
++  if (!is_loaded(cls)) register_class(cls);
++  pthread_mutex_unlock(&registration);
++}
++
++// Swift has computed the layout of a class that may be registered already, with
++// what the compiler knew: the fields' types can be bigger than that. Without
++// the new size, libobjc2 allocates too little for an instance.
++__attribute__((visibility("default"))) void swift_gnustep_classWasLaidOut(swift_gs_class *cls) {
++  if (!cls || !is_swift(cls)) return;
++  if (!is_loaded(cls)) { swift_gnustep_registerClass(cls); return; }
++  struct gs_class *g = (void *)cls;
++  const apple_class_ro *ro = ro_of(cls);
++  g->ivars = convert_ivars(ro->ivars, 0);
++  g->instance_size = ro->instanceSize;
++}
++
++static void register_class(swift_gs_class *cls) {
++  // Swift superclasses may be later in the same image's list.
++  if (cls->superclass && is_swift(cls->superclass)) swift_gnustep_registerClass(cls->superclass);
++  // Flags, address point, instance size, alignment, class size, address point.
++  const uint32_t *fields = (const uint32_t *)((const uintptr_t *)cls + 18);
++  const char *name = ro_of(cls)->name ? NULL : swift_gnustep_copyClassName(cls);
++  convert(cls->isa, 1, fields[4] - fields[5] - sizeof(struct gs_class));
++  convert(cls, 0, 0);
++  if (name) ((struct gs_class *)cls)->name = ((struct gs_class *)cls->isa)->name = name;
++  void *list[1] = {cls};
++  struct gs_init init = {.cls_begin = list, .cls_end = list + 1};
++  __objc_load(&init);
++  add_protocols((Class)cls, ro_of(cls)->protocols);
++  add_waiting_categories(cls);
++}
++
++__attribute__((visibility("default"))) void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count) {
++  for (size_t i = 0; i < count; i++)
++    if (classes[i]) swift_gnustep_registerClass(classes[i]);
++}
++
++// Swift hands `SomeProtocol.self` to Objective-C through these references. They
++// have to lead to libobjc2's protocols, not to the records Swift emitted.
++__attribute__((visibility("default"))) void swift_gnustep_registerProtocols(const apple_protocol **begin, const apple_protocol **end) {
++  for (const apple_protocol **p = begin; p < end; p++)
++    if (*p) *p = (const apple_protocol *)(void *)protocol_for(*p);
++}
++
++__attribute__((visibility("default"))) void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end,
++    const apple_category **categories, const apple_category **categoriesEnd) {
++  // Load the image's Clang classes first: Swift classes may inherit from them.
++  // libobjc2 ignores the image's own later call for the same record.
++  if (objcInit) __objc_load(objcInit);
++  swift_gnustep_registerClasses(begin, end - begin);
++  // In the image's order: a later extension's method replaces an earlier one's.
++  pthread_mutex_lock(&registration);
++  struct waiting **last = &waiting;
++  while (*last) last = &(*last)->next;
++  for (const apple_category **c = categories; c < categoriesEnd; c++) {
++    if (!*c || !(*c)->cls) continue;
++    swift_gs_class *cls = (void *)(*c)->cls;
++    if (!is_swift(cls) || is_loaded(cls)) { add_category(*c); continue; }
++    struct waiting *w = malloc(sizeof *w);
++    w->next = NULL; w->category = *c; *last = w; last = &w->next;
++  }
++  pthread_mutex_unlock(&registration);
++}
++
++// Swift calls super through objc_msgSendSuper2, which libobjc2 doesn't have.
++// The second field of the argument is the class whose superclass is searched.
++struct super2 { id receiver; Class current; };
++extern IMP objc_msg_lookup_super(struct objc_super *, SEL);
++
++__attribute__((used, visibility("hidden")))
++IMP swift_gnustep_lookupSuper2(struct super2 *s, SEL sel) {
++  struct objc_super up;
++  up.receiver = s->receiver;
++  ((Class *)&up)[1] = class_getSuperclass(s->current);
++  return objc_msg_lookup_super(&up, sel);
++}
++
++#if defined(__x86_64__) && defined(__ELF__)
++#define SUPER2(NAME, SUPER, SEL, SLOT)                                         \
++  __asm__(".text\n.globl " NAME "\n.type " NAME ",@function\n.p2align 4\n"     \
++          NAME ":\n.cfi_startproc\n"                                           \
++          "endbr64\npushq %rbp\n.cfi_def_cfa_offset 16\n"                      \
++          ".cfi_offset %rbp, -16\nmovq %rsp, %rbp\n"                           \
++          ".cfi_def_cfa_register %rbp\nsubq $192, %rsp\n"                      \
++          "movq %rdi, 0(%rsp)\nmovq %rsi, 8(%rsp)\nmovq %rdx, 16(%rsp)\n"      \
++          "movq %rcx, 24(%rsp)\nmovq %r8, 32(%rsp)\nmovq %r9, 40(%rsp)\n"      \
++          "movq %rax, 48(%rsp)\n"                                              \
++          "movaps %xmm0, 64(%rsp)\nmovaps %xmm1, 80(%rsp)\n"                   \
++          "movaps %xmm2, 96(%rsp)\nmovaps %xmm3, 112(%rsp)\n"                  \
++          "movaps %xmm4, 128(%rsp)\nmovaps %xmm5, 144(%rsp)\n"                 \
++          "movaps %xmm6, 160(%rsp)\nmovaps %xmm7, 176(%rsp)\n"                 \
++          "movq " SUPER ", %r10\nmovq " SEL ", %rsi\nmovq %r10, %rdi\n"        \
++          "movq (%r10), %r11\nmovq %r11, " SLOT "\n"                           \
++          "callq swift_gnustep_lookupSuper2\nmovq %rax, %r11\n"                \
++          "movaps 64(%rsp), %xmm0\nmovaps 80(%rsp), %xmm1\n"                   \
++          "movaps 96(%rsp), %xmm2\nmovaps 112(%rsp), %xmm3\n"                  \
++          "movaps 128(%rsp), %xmm4\nmovaps 144(%rsp), %xmm5\n"                 \
++          "movaps 160(%rsp), %xmm6\nmovaps 176(%rsp), %xmm7\n"                 \
++          "movq 0(%rsp), %rdi\nmovq 8(%rsp), %rsi\nmovq 16(%rsp), %rdx\n"      \
++          "movq 24(%rsp), %rcx\nmovq 32(%rsp), %r8\nmovq 40(%rsp), %r9\n"      \
++          "movq 48(%rsp), %rax\nleave\n.cfi_def_cfa %rsp, 8\n"                 \
++          "jmpq *%r11\n.cfi_endproc\n.size " NAME ", .-" NAME "\n")
++SUPER2("objc_msgSendSuper2", "%rdi", "%rsi", "0(%rsp)");
++SUPER2("objc_msgSendSuper2_stret", "%rsi", "%rdx", "8(%rsp)");
++#elif defined(__aarch64__) && defined(__ELF__)
++__asm__(".text\n.globl objc_msgSendSuper2\n.type objc_msgSendSuper2,%function\n"
++        ".p2align 4\nobjc_msgSendSuper2:\n.cfi_startproc\n"
++        "stp x29, x30, [sp, #-224]!\n.cfi_def_cfa_offset 224\n"
++        ".cfi_offset x29, -224\n.cfi_offset x30, -216\n"
++        "ldr x9, [x0]\nstp x9, x1, [sp, #16]\nstp x2, x3, [sp, #32]\n"
++        "stp x4, x5, [sp, #48]\nstp x6, x7, [sp, #64]\nstr x8, [sp, #80]\n"
++        "stp q0, q1, [sp, #96]\nstp q2, q3, [sp, #128]\n"
++        "stp q4, q5, [sp, #160]\nstp q6, q7, [sp, #192]\n"
++        "bl swift_gnustep_lookupSuper2\nmov x16, x0\n"
++        "ldp q0, q1, [sp, #96]\nldp q2, q3, [sp, #128]\n"
++        "ldp q4, q5, [sp, #160]\nldp q6, q7, [sp, #192]\n"
++        "ldp x0, x1, [sp, #16]\nldp x2, x3, [sp, #32]\n"
++        "ldp x4, x5, [sp, #48]\nldp x6, x7, [sp, #64]\nldr x8, [sp, #80]\n"
++        "ldp x29, x30, [sp], #224\n.cfi_def_cfa_offset 0\n"
++        "br x16\n.cfi_endproc\n");
++#endif
++#endif // SWIFT_OBJC_INTEROP && !__APPLE__
+diff --git a/stdlib/public/runtime/GNUstepClassAdapter.h b/stdlib/public/runtime/GNUstepClassAdapter.h
+new file mode 100644
+index 00000000..a3df607d
+--- /dev/null
++++ b/stdlib/public/runtime/GNUstepClassAdapter.h
+@@ -0,0 +1,63 @@
++// Registers classes that Swift emits (Apple objc4 read-only data) with libobjc2.
++// See ../DESIGN.md. Prototype: 64-bit, gnustep-2.0 ABI only.
++#pragma once
++#include <objc/runtime.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// Apple-format data, exactly as Swift's IRGen emits it (GenClass.cpp).
++typedef struct { const char *name; const char *types; IMP imp; } apple_method;
++typedef struct { uint32_t entsize, count; apple_method list[]; } apple_method_list;
++typedef struct { const char *name, *attributes; } apple_property;
++typedef struct { uint32_t entsize, count; apple_property list[]; } apple_property_list;
++typedef struct { size_t *offset; const char *name, *type; uint32_t log2align, size; } apple_ivar;
++typedef struct { uint32_t entsize, count; apple_ivar list[]; } apple_ivar_list;
++typedef struct apple_protocol {
++  void *isa;
++  const char *name;
++  const struct apple_protocol_list *protocols;
++  const apple_method_list *methods, *classMethods, *optionalMethods, *optionalClassMethods;
++  const void *properties;
++} apple_protocol;
++typedef struct apple_protocol_list { uintptr_t count; const apple_protocol *list[]; } apple_protocol_list;
++typedef struct {
++  const char *name;
++  Class cls;
++  const apple_method_list *methods, *classMethods;
++  const apple_protocol_list *protocols;
++  const apple_property_list *properties;
++} apple_category;
++typedef struct {
++  uint32_t flags, instanceStart, instanceSize, reserved;
++  const uint8_t *ivarLayout;
++  const char *name;
++  const apple_method_list *methods;
++  const apple_protocol_list *protocols;
++  const apple_ivar_list *ivars;
++  const uint8_t *weakIvarLayout;
++  const apple_property_list *properties;
++} apple_class_ro;
++
++// The proposed class header: libobjc2's whole objc_class, then Swift's Data
++// word (ro-data pointer | 2). Swift's own class fields follow it.
++typedef struct swift_gs_class {
++  struct swift_gs_class *isa, *superclass;
++  void *objc2[15];
++  uintptr_t data;
++} swift_gs_class;
++
++// Fills in the libobjc2 part of a class and its metaclass, then loads it.
++// Bit 30 of libobjc2's `info` word (objc2[2]) must be set on Swift classes.
++void swift_gnustep_registerClass(swift_gs_class *cls);
++void swift_gnustep_classWasLaidOut(swift_gs_class *cls);
++void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count);
++// Called for each image at load. objcInit is its `.objc_init` record, or null.
++void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end,
++                                   const apple_category **categories, const apple_category **categoriesEnd);
++void swift_gnustep_registerProtocols(const apple_protocol **begin, const apple_protocol **end);
++#ifdef __cplusplus
++}
++#endif
+diff --git a/stdlib/public/runtime/GNUstepObjCCompatibility.mm b/stdlib/public/runtime/GNUstepObjCCompatibility.mm
+new file mode 100644
+index 00000000..020c7ba3
+--- /dev/null
++++ b/stdlib/public/runtime/GNUstepObjCCompatibility.mm
+@@ -0,0 +1,120 @@
++//===--- GNUstepObjCCompatibility.mm - GNUstep ObjC shims -----------------===//
++//
++// This source file is part of the Swift.org open source project
++//
++// Copyright (c) 2014 - 2020 Apple Inc. and the Swift project authors
++// Licensed under Apache License v2.0 with Runtime Library Exception
++//
++// See https://swift.org/LICENSE.txt for license information
++// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
++//
++//===----------------------------------------------------------------------===//
++
++#include "swift/Runtime/Config.h"
++
++#if SWIFT_OBJC_INTEROP
++#include <objc/runtime.h>
++#include <objc/objc-arc.h>
++#include "llvm/ADT/SmallVector.h"
++#include <algorithm>
++#include <mutex>
++
++#if defined(__GNUSTEP_RUNTIME__) || defined(__OBJC_GNUSTEP_RUNTIME_ABI__)
++
++typedef struct objc_image_info {
++  uint32_t version;
++  uint32_t flags;
++} objc_image_info;
++
++// Compiled Swift code calls some of these directly.
++#pragma GCC visibility push(default)
++extern "C" {
++
++void *_objc_empty_cache = nullptr;
++
++const struct {
++  char c;
++} objc_absolute_packed_isa_class_mask = {0};
++
++id _objc_rootAutorelease(id object) {
++  // Until the first pool exists, libobjc2 autoreleases by sending
++  // -autorelease, which for a Swift object would come straight back here.
++  static std::once_flag once;
++  std::call_once(once, [] { objc_autoreleasePoolPush(); });
++  return objc_autorelease(object);
++}
++
++void swift_gnustep_registerClass(void *cls);
++void swift_gnustep_classWasLaidOut(void *cls);
++
++// Compiled code calls this before it uses a class that it doesn't get through
++// another accessor. On Apple's systems that is what makes the runtime prepare
++// the class. Specialized generic classes, such as the storage of [String], are
++// in no list that is registered at load.
++Class objc_opt_self(Class cls) {
++  swift_gnustep_registerClass((__bridge void *)cls);
++  return cls;
++}
++
++// libobjc2 runs these per-class methods from its own allocator and
++// object_dispose, but does not export a way to run them on their own.
++static void runPerClass(id object, SEL selector, bool superclassFirst) {
++  using Function = void (*)(id, SEL);
++  llvm::SmallVector<Class, 8> classes;
++  for (Class c = object_getClass(object); c; c = class_getSuperclass(c))
++    classes.push_back(c);
++  if (superclassFirst)
++    std::reverse(classes.begin(), classes.end());
++  for (Class c : classes) {
++    Method method = class_getInstanceMethod(c, selector);
++    if (!method)
++      continue;
++    // Skip a method that is only inherited: its own class runs it.
++    Class super = class_getSuperclass(c);
++    if (super && class_getInstanceMethod(super, selector) == method)
++      continue;
++    reinterpret_cast<Function>(method_getImplementation(method))(object,
++                                                                 selector);
++  }
++}
++
++id objc_constructInstance(Class cls, void *bytes) {
++  if (cls == Nil || bytes == nullptr)
++    return nil;
++  *reinterpret_cast<Class *>(bytes) = cls;
++  id object = reinterpret_cast<id>(bytes);
++  static SEL selector = sel_registerName(".cxx_construct");
++  runPerClass(object, selector, /*superclassFirst*/ true);
++  return object;
++}
++
++void *objc_destructInstance(id object) {
++  if (object) {
++    static SEL selector = sel_registerName(".cxx_destruct");
++    runPerClass(object, selector, /*superclassFirst*/ false);
++    objc_removeAssociatedObjects(object);
++    objc_delete_weak_refs(object);
++  }
++  return object;
++}
++
++// Called once Swift has settled the layout of a class with resilient fields or
++// ancestry. Registering a class twice is harmless.
++Class _objc_realizeClassFromSwift(Class cls, void *previous) {
++  // With a second argument, Swift has just computed the class's layout.
++  if (previous) swift_gnustep_classWasLaidOut((__bridge void *)cls);
++  else swift_gnustep_registerClass((__bridge void *)cls);
++  return cls;
++}
++
++Class objc_readClassPair(Class cls, const objc_image_info *) {
++  // Swift finished building this class at run time (generic or resilient).
++  swift_gnustep_classWasLaidOut((__bridge void *)cls);
++  return cls;
++}
++
++} // extern "C"
++#pragma GCC visibility pop
++
++#endif // defined(__GNUSTEP_RUNTIME__) || defined(__OBJC_GNUSTEP_RUNTIME_ABI__)
++#endif // SWIFT_OBJC_INTEROP
+diff --git a/stdlib/public/runtime/HeapObject.cpp b/stdlib/public/runtime/HeapObject.cpp
+index 7daada4f..4745cfa2 100644
+--- a/stdlib/public/runtime/HeapObject.cpp
++++ b/stdlib/public/runtime/HeapObject.cpp
+@@ -36,12 +36,15 @@
+ #include <cstdlib>
+ #include <new>
+ #if SWIFT_OBJC_INTEROP
+-# include <objc/NSObject.h>
++# if __has_include(<objc/NSObject.h>)
++#  include <objc/NSObject.h>
++# endif
+ # include <objc/runtime.h>
+ # include <objc/message.h>
+ # include <objc/objc.h>
+ # include "swift/Runtime/ObjCBridge.h"
+ # include <dlfcn.h>
++extern "C" void *objc_destructInstance(id object);
+ #endif
+ #if SWIFT_STDLIB_HAS_MALLOC_TYPE
+ # include <malloc_type_private.h>
+diff --git a/stdlib/public/runtime/Metadata.cpp b/stdlib/public/runtime/Metadata.cpp
+index fab7e1e6..5eca582c 100644
+--- a/stdlib/public/runtime/Metadata.cpp
++++ b/stdlib/public/runtime/Metadata.cpp
+@@ -238,7 +238,7 @@ computeMetadataBoundsForSuperclass(const void *ref,
+ 
+   case TypeReferenceKind::DirectObjCClassName: {
+ #if SWIFT_OBJC_INTEROP
+-    auto cls = objc_lookUpClass(reinterpret_cast<const char *>(ref));
++    auto cls = (Class)objc_lookUpClass(reinterpret_cast<const char *>(ref));
+     return computeMetadataBoundsForObjCClass(cls);
+ #else
+     break;
+@@ -544,8 +544,14 @@ initializeClassMetadataFromPattern(ClassMetadata *metadata,
+ #if SWIFT_OBJC_INTEROP
+   // Cache data.  Install the same initializer that the compiler is
+   // required to use.  We don't need to do this in non-ObjC-interop modes.
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++  memset(metadata->CacheData, 0, sizeof(metadata->CacheData));
++  reinterpret_cast<uintptr_t *>(metadata->CacheData)[2] =
++      SWIFT_GNUSTEP_CLASS_IS_SWIFT;
++#else
+   metadata->CacheData[0] = &_objc_empty_cache;
+   metadata->CacheData[1] = nullptr;
++#endif
+ #endif
+ 
+   // RO-data pointer.
+@@ -3665,8 +3671,14 @@ _swift_relocateClassMetadata(const ClassDescriptor *description,
+ #if SWIFT_OBJC_INTEROP
+   // Cache data.  Install the same initializer that the compiler is
+   // required to use.  We don't need to do this in non-ObjC-interop modes.
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++  memset(metadata->CacheData, 0, sizeof(metadata->CacheData));
++  reinterpret_cast<uintptr_t *>(metadata->CacheData)[2] =
++      SWIFT_GNUSTEP_CLASS_IS_SWIFT;
++#else
+   metadata->CacheData[0] = &_objc_empty_cache;
+   metadata->CacheData[1] = nullptr;
++#endif
+ #endif
+ 
+   // RO-data pointer.
+@@ -3746,7 +3758,11 @@ namespace {
+   struct ObjCClass {
+     ObjCClass *Isa;
+     ObjCClass *Superclass;
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++    void *CacheData[15];
++#else
+     void *CacheData[2];
++#endif
+     uintptr_t RODataAndFlags;
+   };
+ } // end anonymous namespace
+@@ -3832,7 +3848,19 @@ static void initGenericClassObjCName(ClassMetadata *theClass) {
+   getROData(theMetaclass)->Name = name;
+ }
+ 
++#if defined(__GNUSTEP_RUNTIME__)
++// The compiler leaves out the names of the generic classes that it specializes,
++// because Apple's runtime asks for them when they are needed.
++extern "C" SWIFT_LIBRARY_VISIBILITY const char *
++swift_gnustep_copyClassName(ClassMetadata *theClass) {
++  return copyGenericClassObjCName(theClass);
++}
++#endif
++
+ static bool installLazyClassNameHook() {
++#if defined(__GNUSTEP_RUNTIME__)
++  return false;
++#else
+   static objc_hook_lazyClassNamer oldHook;
+   auto myHook = [](Class theClass) -> const char * {
+     ClassMetadata *metadata = (ClassMetadata *)theClass;
+@@ -3847,6 +3875,7 @@ static bool installLazyClassNameHook() {
+   }
+ 
+   return false;
++#endif
+ }
+ 
+ SWIFT_ALLOWED_RUNTIME_GLOBAL_CTOR_BEGIN
+@@ -4073,6 +4102,15 @@ static void initClassFieldOffsetVector(ClassMetadata *self,
+ #endif
+       size = super->getInstanceSize();
+       alignMask = super->getInstanceAlignMask();
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++      // Its own fields were moved behind those of an Objective-C class when it
++      // was registered, and only libobjc2 knows its size since then.
++      auto registered = static_cast<ptrdiff_t>(class_getInstanceSize(
++          reinterpret_cast<Class>(const_cast<ClassMetadata *>(
++              static_cast<const ClassMetadata *>(super)))));
++      if (registered > static_cast<ptrdiff_t>(size))
++        size = registered;
++#endif
+ 
+ #if SWIFT_OBJC_INTEROP
+     // If it's Objective-C, start layout from our static notion of
+@@ -4081,6 +4119,14 @@ static void initClassFieldOffsetVector(ClassMetadata *self,
+     // it needs to.
+     } else {
+       size = rodata->InstanceStart;
++#if SWIFT_GNUSTEP_CLASS_LAYOUT
++      // The class is registered already, so nothing slides the fields after
++      // this. The static start can be 0, when the first field is resilient.
++      size = std::max(size, class_getInstanceSize(
++                                reinterpret_cast<Class>(
++                                    const_cast<ClassMetadata *>(
++                                        static_cast<const ClassMetadata *>(super)))));
++#endif
+       alignMask = 0xF; // malloc alignment guarantee
+     }
+ #endif
+diff --git a/stdlib/public/runtime/MetadataLookup.cpp b/stdlib/public/runtime/MetadataLookup.cpp
+index df087e7f..1b948c2e 100644
+--- a/stdlib/public/runtime/MetadataLookup.cpp
++++ b/stdlib/public/runtime/MetadataLookup.cpp
+@@ -3296,9 +3296,11 @@ getObjCClassByMangledName(const char * _Nonnull typeName,
+ SWIFT_ALLOWED_RUNTIME_GLOBAL_CTOR_BEGIN
+ __attribute__((constructor))
+ static void installGetClassHook() {
++#if !defined(__GNUSTEP_RUNTIME__)
+   if (SWIFT_RUNTIME_WEAK_CHECK(objc_setHook_getClass)) {
+     SWIFT_RUNTIME_WEAK_USE(objc_setHook_getClass(getObjCClassByMangledName, &OldGetClassHook));
+   }
++#endif
+ }
+ SWIFT_ALLOWED_RUNTIME_GLOBAL_CTOR_END
+ 
+diff --git a/stdlib/public/runtime/ObjCRuntimeGetImageNameFromClass.mm b/stdlib/public/runtime/ObjCRuntimeGetImageNameFromClass.mm
+index 4503f918..bca67fdf 100644
+--- a/stdlib/public/runtime/ObjCRuntimeGetImageNameFromClass.mm
++++ b/stdlib/public/runtime/ObjCRuntimeGetImageNameFromClass.mm
+@@ -57,6 +57,7 @@ using namespace swift;
+ typedef BOOL (*objc_hook_getImageName)(
+     Class _Nonnull cls, const char * _Nullable * _Nonnull outImageName);
+ 
++#ifdef __APPLE__
+ /// \see customGetImageNameFromClass
+ static objc_hook_getImageName defaultGetImageNameFromClass = nullptr;
+ 
+@@ -106,6 +107,15 @@ replacementGetImageNameFromClass(Class _Nonnull objcClass,
+   return defaultGetImageNameFromClass(objcClass, outImageName);
+ }
+ 
++#endif // __APPLE__
++
++#ifndef __APPLE__
++
++// libobjc2 has no hook for this, and ELF images are not patched here.
++void swift::setUpObjCRuntimeGetImageNameFromClass() {}
++
++#else
++
+ /***************************************************************************/
+ /* Function patching machinery *********************************************/
+ /***************************************************************************/
+@@ -381,4 +391,6 @@ void swift::setUpObjCRuntimeGetImageNameFromClass() {
+   }
+ }
+ 
++#endif // __APPLE__
++
+ #endif // SWIFT_OBJC_INTEROP
+diff --git a/stdlib/public/runtime/ProtocolConformance.cpp b/stdlib/public/runtime/ProtocolConformance.cpp
+index 47627712..304ecc0f 100644
+--- a/stdlib/public/runtime/ProtocolConformance.cpp
++++ b/stdlib/public/runtime/ProtocolConformance.cpp
+@@ -25,6 +25,7 @@
+ #include "swift/Runtime/EnvironmentVariables.h"
+ #include "swift/Runtime/HeapObject.h"
+ #include "swift/Runtime/Metadata.h"
++#include "swift/Runtime/ObjCBridge.h"
+ #include "swift/Basic/Unreachable.h"
+ #include "llvm/ADT/DenseMap.h"
+ #include "llvm/ADT/PointerUnion.h"
+diff --git a/stdlib/public/runtime/SwiftObject.h b/stdlib/public/runtime/SwiftObject.h
+index 39d8411f..cd5e396f 100644
+--- a/stdlib/public/runtime/SwiftObject.h
++++ b/stdlib/public/runtime/SwiftObject.h
+@@ -23,8 +23,12 @@
+ #include <utility>
+ #include "swift/Runtime/HeapObject.h"
+ #include "../runtime/SwiftHashableSupport.h"
+-#if SWIFT_OBJC_INTEROP
++#if SWIFT_OBJC_INTEROP && __OBJC__
++#if __has_include(<objc/NSObject.h>)
+ #include <objc/NSObject.h>
++#elif __has_include(<Foundation/NSObject.h>)
++#import <Foundation/NSObject.h>
++#endif
+ #endif
+ 
+ 
+diff --git a/stdlib/public/runtime/SwiftObject.mm b/stdlib/public/runtime/SwiftObject.mm
+index 052914ad..5acf358d 100644
+--- a/stdlib/public/runtime/SwiftObject.mm
++++ b/stdlib/public/runtime/SwiftObject.mm
+@@ -18,7 +18,11 @@
+ #include "swift/Runtime/Config.h"
+ 
+ #if SWIFT_OBJC_INTEROP
++#if __has_include(<objc/NSObject.h>)
+ #include <objc/NSObject.h>
++#elif __has_include(<Foundation/NSObject.h>)
++#import <Foundation/NSObject.h>
++#endif
+ #include <objc/runtime.h>
+ #include <objc/message.h>
+ #include <objc/objc.h>
+@@ -60,7 +64,11 @@
+ #if SWIFT_OBJC_INTEROP
+ # import <CoreFoundation/CFBase.h> // for CFTypeID
+ # import <Foundation/Foundation.h>
+-# include <malloc/malloc.h>
++# if __has_include(<malloc/malloc.h>)
++#  include <malloc/malloc.h>
++# elif __has_include(<malloc.h>)
++#  include <malloc.h>
++# endif
+ # include <dispatch/dispatch.h>
+ #endif
+ 
+@@ -263,8 +271,12 @@ static id _getClassDescription(Class cls) {
+ }
+ 
+ - (struct _NSZone *)zone {
++#if defined(__APPLE__) && __has_include(<malloc/malloc.h>)
+   auto zone = malloc_zone_from_ptr(self);
+   return (struct _NSZone *)(zone ? zone : malloc_default_zone());
++#else
++  return nullptr;
++#endif
+ }
+ 
+ - (void)doesNotRecognizeSelector: (SEL) sel {
+@@ -1398,10 +1410,12 @@ void swift::swift_instantiateObjCClass(const ClassMetadata *_c) {
+ 
+   Class c = class_const_cast(_c);
+ 
++#ifdef __APPLE__
+   if (!objcSupportsLazyRealization()) {
+     // Ensure the superclass is realized.
+     [class_getSuperclass(c) class];
+   }
++#endif
+ 
+   // Register the class.
+   Class registered = objc_readClassPair(c, &ImageInfo);
+@@ -1411,6 +1425,10 @@ void swift::swift_instantiateObjCClass(const ClassMetadata *_c) {
+ }
+ 
+ Class swift::swift_getInitializedObjCClass(Class c) {
++#ifndef __APPLE__
++  // Registers a Swift class that libobjc2 has not seen yet, superclasses first.
++  return _objc_realizeClassFromSwift(c, nullptr);
++#endif
+   if (!objcSupportsLazyRealization()) {
+     // Used when we have class metadata and we want to ensure a class has been
+     // initialized by the Objective-C runtime. We need to do this because the
+diff --git a/stdlib/public/runtime/SwiftRT-ELF-WASM.cpp b/stdlib/public/runtime/SwiftRT-ELF-WASM.cpp
+index 7cbde161..6395752c 100644
+--- a/stdlib/public/runtime/SwiftRT-ELF-WASM.cpp
++++ b/stdlib/public/runtime/SwiftRT-ELF-WASM.cpp
+@@ -77,6 +77,23 @@ DECLARE_SWIFT_SECTION(swift5_tests)
+ 
+ #undef DECLARE_SWIFT_SECTION
+ 
++#if SWIFT_OBJC_INTEROP && defined(__ELF__)
++// Swift classes for libobjc2, and the image's Clang-emitted load record.
++extern "C" {
++DECLARE_EMPTY_METADATA_SECTION(objc_classlist, "awR")
++DECLARE_BOUNDS(objc_classlist)
++DECLARE_EMPTY_METADATA_SECTION(objc_catlist, "awR")
++DECLARE_BOUNDS(objc_catlist)
++DECLARE_EMPTY_METADATA_SECTION(objc_protorefs, "awR")
++DECLARE_BOUNDS(objc_protorefs)
++extern char objc_image_init __asm__(".objc_init")
++    __attribute__((__weak__, __visibility__("hidden")));
++__attribute__((__weak__)) void swift_gnustep_registerImage(void *, void **, void **,
++                                                          void **, void **);
++__attribute__((__weak__)) void swift_gnustep_registerProtocols(void **, void **);
++}
++#endif
++
+ namespace {
+ static swift::MetadataSections sections{};
+ }
+@@ -126,5 +143,19 @@ static void swift_image_constructor() {
+ #undef SWIFT_SECTION_RANGE
+ 
+   swift_addNewDSOImage(&sections);
++
++#if SWIFT_OBJC_INTEROP && defined(__ELF__)
++  if (swift_gnustep_registerImage)
++    swift_gnustep_registerImage(
++        &objc_image_init,
++        reinterpret_cast<void **>(const_cast<char *>(&__start_objc_classlist)),
++        reinterpret_cast<void **>(const_cast<char *>(&__stop_objc_classlist)),
++        reinterpret_cast<void **>(const_cast<char *>(&__start_objc_catlist)),
++        reinterpret_cast<void **>(const_cast<char *>(&__stop_objc_catlist)));
++  if (swift_gnustep_registerProtocols)
++    swift_gnustep_registerProtocols(
++        reinterpret_cast<void **>(const_cast<char *>(&__start_objc_protorefs)),
++        reinterpret_cast<void **>(const_cast<char *>(&__stop_objc_protorefs)));
++#endif
+ }
+ SWIFT_ALLOWED_RUNTIME_GLOBAL_CTOR_END
+diff --git a/stdlib/public/runtime/SwiftValue.mm b/stdlib/public/runtime/SwiftValue.mm
+index 5458428f..b37b4cdf 100644
+--- a/stdlib/public/runtime/SwiftValue.mm
++++ b/stdlib/public/runtime/SwiftValue.mm
+@@ -40,6 +40,9 @@
+ #include <new>
+ #include <unordered_set>
+ 
++extern "C" id objc_constructInstance(Class cls, void *bytes);
++extern "C" void *objc_destructInstance(id object);
++
+ using namespace swift;
+ using namespace swift::hashable_support;
+ 
+@@ -267,6 +270,15 @@ static SwiftValueHeader *getSwiftValueHeader(__SwiftValue *v) {
+                                               SwiftValueHeaderOffset);
+ }
+ 
++#if defined(GNUSTEP_RUNTIME)
++/// libobjc2 keeps an object's reference count in the word before the object.
++static size_t getSwiftValuePrefixSize(size_t alignMask) {
++  return (sizeof(uintptr_t) + alignMask) & ~alignMask;
++}
++#else
++static size_t getSwiftValuePrefixSize(size_t alignMask) { return 0; }
++#endif
++
+ static OpaqueValue *getSwiftValuePayload(__SwiftValue *v, size_t alignMask) {
+   auto instanceBytes = reinterpret_cast<char *>(v);
+   return reinterpret_cast<OpaqueValue *>(instanceBytes +
+@@ -296,7 +308,10 @@ __SwiftValue *swift::bridgeAnythingToSwiftValueObject(OpaqueValue *src,
+   size_t totalSize =
+       getSwiftValuePayloadOffset(alignMask) + srcType->getValueWitnesses()->size;
+ 
+-  void *instanceMemory = swift_slowAlloc(totalSize, alignMask);
++  size_t prefixSize = getSwiftValuePrefixSize(alignMask);
++  char *memory = (char *)swift_slowAlloc(prefixSize + totalSize, alignMask);
++  memset(memory, 0, prefixSize);
++  void *instanceMemory = memory + prefixSize;
+   __SwiftValue *instance
+     = objc_constructInstance(getSwiftValueClass(), instanceMemory);
+   /* TODO: If we're able to become a SwiftObject subclass in the future,
+@@ -395,7 +410,9 @@ swift::findSwiftValueConformances(const ExistentialTypeMetadata *existentialType
+   objc_destructInstance(self);
+   auto totalSize = getSwiftValuePayloadOffset(alignMask) +
+                    instanceType->getValueWitnesses()->size;
+-  swift_slowDealloc(self, totalSize, alignMask);
++  size_t prefixSize = getSwiftValuePrefixSize(alignMask);
++  swift_slowDealloc((char *)(void *)self - prefixSize, prefixSize + totalSize,
++                    alignMask);
+ }
+ #pragma clang diagnostic pop
+ 
+diff --git a/stdlib/public/runtime/WeakReference.h b/stdlib/public/runtime/WeakReference.h
+index 5e12072a..4df5ad20 100644
+--- a/stdlib/public/runtime/WeakReference.h
++++ b/stdlib/public/runtime/WeakReference.h
+@@ -80,6 +80,11 @@ class WeakReferenceBits {
+ #if !SWIFT_OBJC_INTEROP
+     NativeMarkerMask  = 0,
+     NativeMarkerValue = 0
++#elif defined(__linux__) && !defined(__ANDROID__) && __POINTER_WIDTH__ == 64
++    // libobjc2 stores an aligned pointer, or a small object with one of the low
++    // three bits set. Neither looks like this.
++    NativeMarkerMask  = (uintptr_t)0x8000000000000007ULL,
++    NativeMarkerValue = (uintptr_t)0x8000000000000000ULL
+ #elif defined(__x86_64__) && SWIFT_TARGET_OS_SIMULATOR
+     NativeMarkerMask  = SWIFT_ABI_X86_64_SIMULATOR_OBJC_WEAK_REFERENCE_MARKER_MASK,
+     NativeMarkerValue = SWIFT_ABI_X86_64_SIMULATOR_OBJC_WEAK_REFERENCE_MARKER_VALUE
+diff --git a/stdlib/public/stubs/CMakeLists.txt b/stdlib/public/stubs/CMakeLists.txt
+index ad564f43..fb2d1d0c 100644
+--- a/stdlib/public/stubs/CMakeLists.txt
++++ b/stdlib/public/stubs/CMakeLists.txt
+@@ -28,6 +28,10 @@ set(LLVM_OPTIONAL_SOURCES
+ 
+ set(swift_stubs_c_compile_flags ${SWIFT_RUNTIME_CORE_CXX_FLAGS})
+ list(APPEND swift_stubs_c_compile_flags -DswiftCore_EXPORTS)
++if(SWIFT_STDLIB_ENABLE_OBJC_INTEROP AND "LINUX" IN_LIST SWIFT_SDKS)
++  # GNUstep's Foundation headers declare functions that take blocks.
++  list(APPEND swift_stubs_c_compile_flags -fblocks)
++endif()
+ list(APPEND swift_stubs_c_compile_flags -I${SWIFT_SOURCE_DIR}/include -I${SWIFT_SOURCE_DIR}/stdlib/public)
+ 
+ add_swift_target_library(swiftStdlibStubs
+diff --git a/stdlib/public/stubs/FoundationHelpers.mm b/stdlib/public/stubs/FoundationHelpers.mm
+index 0443eddb..d142cdbb 100644
+--- a/stdlib/public/stubs/FoundationHelpers.mm
++++ b/stdlib/public/stubs/FoundationHelpers.mm
+@@ -20,6 +20,10 @@
+ 
+ #if SWIFT_OBJC_INTEROP
+ #import <CoreFoundation/CoreFoundation.h>
++#include <cassert>
++#ifndef __APPLE__
++#import <Foundation/Foundation.h>
++#endif
+ #include "swift/shims/CoreFoundationShims.h"
+ #import <objc/runtime.h>
+ #include "swift/Runtime/Once.h"
+@@ -158,5 +162,44 @@ _swift_stdlib_CreateIndirectTaggedPointerString(const __swift_uint8_t *bytes,
+   return NULL;
+ }
+ 
++
++#ifndef __APPLE__
++// Bridging for GNUstep: see core/GNUstepBridging.swift. Each returns +1.
++SWIFT_CC(swift) SWIFT_RUNTIME_STDLIB_INTERNAL
++id swift_gnustep_createNSString(const uint8_t *utf8, intptr_t count) {
++  // GNUstep takes a first U+FEFF for a mark of the encoding and leaves it out.
++  if (count >= 3 && utf8[0] == 0xEF && utf8[1] == 0xBB && utf8[2] == 0xBF) {
++    static const unichar mark = 0xFEFF;
++    NSString *first = [[NSString alloc] initWithCharacters:&mark length:1];
++    NSString *rest = swift_gnustep_createNSString(utf8 + 3, count - 3);
++    NSString *whole = [[first stringByAppendingString:rest] retain];
++    [first release];
++    [rest release];
++    return whole;
++  }
++  return [[NSString alloc] initWithBytes:(utf8 ? (const void *)utf8 : "")
++                                  length:count
++                                encoding:NSUTF8StringEncoding];
++}
++
++SWIFT_CC(swift) SWIFT_RUNTIME_STDLIB_INTERNAL
++id swift_gnustep_createNSArray(const id *objects, intptr_t count) {
++  return [[NSArray alloc] initWithObjects:objects count:count];
++}
++
++SWIFT_CC(swift) SWIFT_RUNTIME_STDLIB_INTERNAL
++id swift_gnustep_createNSSet(const id *objects, intptr_t count) {
++  return [[NSSet alloc] initWithObjects:objects count:count];
++}
++
++SWIFT_CC(swift) SWIFT_RUNTIME_STDLIB_INTERNAL
++id swift_gnustep_createNSDictionary(const id *keys, const id *objects, intptr_t count) {
++  return [[NSDictionary alloc] initWithObjects:objects
++                                       forKeys:keys
++                                         count:count];
++}
++
++#endif
++
+ #endif
+ 
+diff --git a/test/Frontend/objc_runtime_vendor.swift b/test/Frontend/objc_runtime_vendor.swift
+new file mode 100644
+index 00000000..78dbeff0
+--- /dev/null
++++ b/test/Frontend/objc_runtime_vendor.swift
+@@ -0,0 +1,11 @@
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -typecheck %s -enable-objc-interop -objc-runtime-vendor=apple
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -typecheck %s -enable-objc-interop -objc-runtime-vendor=gnustep
++// RUN: not %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -typecheck %s -enable-objc-interop -objc-runtime-vendor=unknown 2>&1 | %FileCheck %s --check-prefix=INVALID
++// RUN: not %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -typecheck %s -disable-objc-interop -objc-runtime-vendor=gnustep 2>&1 | %FileCheck %s --check-prefix=REQUIRES-INTEROP
++// RUN: not %target-swift-frontend -target x86_64-apple-macosx10.15 -parse-stdlib -module-name Swift -typecheck %s -enable-objc-interop -objc-runtime-vendor=gnustep 2>&1 | %FileCheck %s --check-prefix=MACHO
++// RUN: not %target-swift-frontend -target x86_64-unknown-windows-msvc -parse-stdlib -module-name Swift -typecheck %s -enable-objc-interop -objc-runtime-vendor=gnustep 2>&1 | %FileCheck %s --check-prefix=COFF
++
++// INVALID: error: invalid value 'unknown' in '-objc-runtime-vendor=unknown'
++// REQUIRES-INTEROP: error: option '-objc-runtime-vendor' requires '-enable-objc-interop'
++// MACHO: error: unsupported option '-objc-runtime-vendor=gnustep' for target 'x86_64-apple-macosx10.15'
++// COFF: error: unsupported option '-objc-runtime-vendor=gnustep' for target 'x86_64-unknown-windows-msvc'
+diff --git a/test/IRGen/Inputs/GNUstepClassSymbols/Classes.h b/test/IRGen/Inputs/GNUstepClassSymbols/Classes.h
+new file mode 100644
+index 00000000..48fdcfb6
+--- /dev/null
++++ b/test/IRGen/Inputs/GNUstepClassSymbols/Classes.h
+@@ -0,0 +1,25 @@
++__attribute__((objc_root_class))
++@interface First
++- (instancetype _Nonnull)init;
++@end
++
++@interface Second : First
++@end
++
++__attribute__((objc_root_class, weak_import))
++@interface WeakClass
++- (instancetype _Nonnull)init;
++@end
++
++__attribute__((objc_root_class, objc_runtime_name("RuntimeRenamed")))
++@interface Renamed
++- (instancetype _Nonnull)init;
++@end
++
++__attribute__((objc_root_class, weak_import,
++               objc_runtime_name("WeakRuntimeRenamed")))
++@interface WeakRenamed
++- (instancetype _Nonnull)init;
++@end
++
++@compatibility_alias Alias First;
+diff --git a/test/IRGen/Inputs/GNUstepClassSymbols/module.modulemap b/test/IRGen/Inputs/GNUstepClassSymbols/module.modulemap
+new file mode 100644
+index 00000000..ee19f723
+--- /dev/null
++++ b/test/IRGen/Inputs/GNUstepClassSymbols/module.modulemap
+@@ -0,0 +1,4 @@
++module GNUstepClassSymbols {
++  header "Classes.h"
++  export *
++}
+diff --git a/test/IRGen/Inputs/GNUstepSelectors/Selectors.h b/test/IRGen/Inputs/GNUstepSelectors/Selectors.h
+new file mode 100644
+index 00000000..dbd75478
+--- /dev/null
++++ b/test/IRGen/Inputs/GNUstepSelectors/Selectors.h
+@@ -0,0 +1,8 @@
++__attribute__((objc_root_class))
++@interface SelectorProbe
+++ (void)pingClass;
++- (void)ping;
++- (void)take:(SelectorProbe * _Nonnull)first
++       other:(SelectorProbe * _Nonnull)second;
++@property(nonatomic, strong, nonnull) SelectorProbe *child;
++@end
+diff --git a/test/IRGen/Inputs/GNUstepSelectors/module.modulemap b/test/IRGen/Inputs/GNUstepSelectors/module.modulemap
+new file mode 100644
+index 00000000..9737ad17
+--- /dev/null
++++ b/test/IRGen/Inputs/GNUstepSelectors/module.modulemap
+@@ -0,0 +1,4 @@
++module GNUstepSelectors {
++  header "Selectors.h"
++  export *
++}
+diff --git a/test/IRGen/gnustep_native_class_symbols.swift b/test/IRGen/gnustep_native_class_symbols.swift
+new file mode 100644
+index 00000000..e9046601
+--- /dev/null
++++ b/test/IRGen/gnustep_native_class_symbols.swift
+@@ -0,0 +1,13 @@
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=gnustep -disable-objc-attr-requires-foundation-module -emit-ir %s -o - | %FileCheck %s --implicit-check-not=._OBJC_
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -disable-objc-attr-requires-foundation-module -emit-ir %s -o - | %FileCheck %s --implicit-check-not=._OBJC_
++
++// Imported GNUstep class references must not rename Swift-owned metadata.
++// This is an IR naming boundary test, not a claim that Swift-defined @objc
++// classes can be registered with GNUstep's runtime yet.
++// CHECK-DAG: @"OBJC_METACLASS_$_NativeClass" = hidden global %objc_class
++// CHECK-DAG: @"OBJC_CLASS_$__TtCs12_SwiftObject" = external global %objc_class
++// CHECK-DAG: @"OBJC_CLASS_$_NativeClass" = hidden alias %swift.type, ptr @"$ss11NativeClassCN"
++@objc(NativeClass)
++class NativeClass {}
++
++func nativeType() -> NativeClass.Type { NativeClass.self }
+diff --git a/test/IRGen/gnustep_objc_class_symbols.swift b/test/IRGen/gnustep_objc_class_symbols.swift
+new file mode 100644
+index 00000000..2b95907e
+--- /dev/null
++++ b/test/IRGen/gnustep_objc_class_symbols.swift
+@@ -0,0 +1,49 @@
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=gnustep -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepClassSymbols -emit-ir %s -o - | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=OBJC_METACLASS --implicit-check-not=objc_classrefs --implicit-check-not='._OBJC_REF_CLASS_RuntimeRenamed'
++// RUN: %target-swift-frontend -target aarch64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=gnustep -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepClassSymbols -emit-ir %s -o - | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=OBJC_METACLASS --implicit-check-not=objc_classrefs
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepClassSymbols -emit-ir %s -o - | %FileCheck %s --check-prefix=APPLE --implicit-check-not=._OBJC_
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=apple -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepClassSymbols -emit-ir %s -o - | %FileCheck %s --check-prefix=APPLE --implicit-check-not=._OBJC_
++// RUN: %target-swift-frontend -target x86_64-apple-macosx10.15 -parse-stdlib -module-name Swift -enable-objc-interop -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepClassSymbols -emit-ir %s -o - | %FileCheck %s --check-prefix=APPLE --implicit-check-not=._OBJC_
++
++import GNUstepClassSymbols
++
++// Strong references load the ABI v2 slot exported by the Objective-C provider.
++// GNUSTEP-DAG: @._OBJC_REF_CLASS_First = external global ptr, align 8
++// GNUSTEP-DAG: @._OBJC_REF_CLASS_Second = external global ptr, align 8
++// GNUSTEP-DAG: @._OBJC_REF_CLASS_Renamed = external global ptr, align 8
++// Weak imports need a local slot initialized from the nullable class symbol.
++// GNUSTEP-DAG: @._OBJC_REF_CLASS_WeakClass = private global ptr @._OBJC_CLASS_WeakClass, align 8
++// GNUSTEP-DAG: @._OBJC_CLASS_WeakClass = extern_weak global
++// GNUSTEP-DAG: @._OBJC_REF_CLASS_WeakRenamed = private global ptr @._OBJC_CLASS_WeakRenamed, align 8
++// GNUSTEP-DAG: @._OBJC_CLASS_WeakRenamed = extern_weak global
++
++// The Apple ABI and the historical default retain local Darwin classrefs.
++// APPLE-DAG: @"OBJC_CLASS_REF_$_First" = private externally_initialized global ptr @"OBJC_CLASS_$_First"
++// APPLE-DAG: @"OBJC_CLASS_REF_$_Second" = private externally_initialized global ptr @"OBJC_CLASS_$_Second"
++// APPLE-DAG: @"OBJC_CLASS_REF_$_RuntimeRenamed" = private externally_initialized global ptr @"OBJC_CLASS_$_RuntimeRenamed"
++// APPLE-DAG: @"OBJC_CLASS_$_WeakClass" = extern_weak global
++// APPLE-DAG: @"OBJC_CLASS_$_WeakRuntimeRenamed" = extern_weak global
++
++// GNUSTEP-LABEL: define {{.*}} @"$sSo5FirstCMa"
++// GNUSTEP: [[FIRST:%.*]] = load ptr, ptr @._OBJC_REF_CLASS_First, align 8
++// GNUSTEP: call ptr @objc_opt_self(ptr [[FIRST]])
++func firstType() -> First.Type { First.self }
++// GNUSTEP-LABEL: define {{.*}} @"$sSo6SecondCMa"
++// GNUSTEP: load ptr, ptr @._OBJC_REF_CLASS_Second, align 8
++func secondType() -> Second.Type { Second.self }
++// GNUSTEP-LABEL: define {{.*}} @"$sSo7RenamedCMa"
++// GNUSTEP: load ptr, ptr @._OBJC_REF_CLASS_Renamed, align 8
++func renamedType() -> Renamed.Type { Renamed.self }
++// GNUSTEP-LABEL: define {{.*}} @"$sSo9WeakClassCMa"
++// GNUSTEP: load ptr, ptr @._OBJC_REF_CLASS_WeakClass, align 8
++func weakType() -> WeakClass.Type { WeakClass.self }
++// GNUSTEP-LABEL: define {{.*}} @"$sSo11WeakRenamedCMa"
++// GNUSTEP: load ptr, ptr @._OBJC_REF_CLASS_WeakRenamed, align 8
++func weakRenamedType() -> WeakRenamed.Type { WeakRenamed.self }
++// GNUSTEP-LABEL: define {{.*}} @"$ss9aliasTypeSo5FirstCmyF"
++// GNUSTEP: call swiftcc %swift.metadata_response @"$sSo5FirstCMa"
++func aliasType() -> Alias.Type { Alias.self }
++
++// These constructors also exercise the classref path used for class messages.
++// Selector lowering is deliberately unchanged in this class-symbol fix.
++func makeFirst() -> First { First() }
++func makeSecond() -> Second { Second() }
+diff --git a/test/IRGen/gnustep_objc_selector.sil b/test/IRGen/gnustep_objc_selector.sil
+new file mode 100644
+index 00000000..974c7deb
+--- /dev/null
++++ b/test/IRGen/gnustep_objc_selector.sil
+@@ -0,0 +1,46 @@
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -enable-objc-interop -objc-runtime-vendor=gnustep -emit-ir %s | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=objc_selrefs --implicit-check-not=sel_registerName
++// RUN: %target-swift-frontend -target aarch64-unknown-linux-gnu -enable-objc-interop -objc-runtime-vendor=gnustep -emit-ir %s | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=objc_selrefs --implicit-check-not=sel_registerName
++// RUN: %target-swift-frontend -target aarch64-unknown-linux-gnu -enable-objc-interop -objc-runtime-vendor=gnustep -O -emit-ir %s | %FileCheck %s --check-prefix=OPT --implicit-check-not=objc_selrefs --implicit-check-not=sel_registerName
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -enable-objc-interop -objc-runtime-vendor=gnustep -use-jit -emit-ir %s | %FileCheck %s --check-prefix=JIT --implicit-check-not=objc_selrefs --implicit-check-not=.objc_selector_help
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -enable-objc-interop -emit-ir %s | %FileCheck %s --check-prefix=APPLE --implicit-check-not=__objc_selectors
++// RUN: %target-swift-frontend -target x86_64-apple-macosx10.15 -enable-objc-interop -emit-ir %s | %FileCheck %s --check-prefix=APPLE --implicit-check-not=__objc_selectors
++
++sil_stage canonical
++import Builtin
++
++// This SIL instruction is the lowering of a Swift #selector expression. It
++// must work even in an image containing no Objective-C implementation objects.
++// GNUSTEP-DAG: @".objc_sel_name_help:me:" = linkonce_odr hidden constant [9 x i8] c"help:me:\00", comdat
++// GNUSTEP-DAG: @".objc_selector_help:me:_" = linkonce_odr hidden global { ptr, ptr } { ptr @".objc_sel_name_help:me:", ptr null }, section "__objc_selectors", comdat, align 8
++// GNUSTEP-DAG: @"\01L_selector(help:me:)" = private constant ptr @".objc_selector_help:me:_", align 8
++// GNUSTEP-DAG: @.objc_init = linkonce_odr hidden global {{.*}}ptr @__start___objc_selectors, ptr @__stop___objc_selectors
++// GNUSTEP-DAG: @.objc_ctor = linkonce hidden global ptr @.objcv2_load_function, section ".init_array", comdat
++// APPLE-DAG: @"\01L_selector(help:me:)" = private externally_initialized global ptr @"\01L_selector_data(help:me:)", section
++
++// GNUSTEP-LABEL: define{{.*}} @objc_selector_literal()
++// GNUSTEP: [[SEL:%.*]] = load ptr, ptr @"\01L_selector(help:me:)"
++// GNUSTEP: ret ptr [[SEL]]
++// APPLE-LABEL: define{{.*}} @objc_selector_literal()
++// APPLE: load ptr, ptr @"\01L_selector(help:me:)"
++// JIT-LABEL: define{{.*}} @objc_selector_literal()
++// JIT: [[SEL:%.*]] = call ptr @sel_registerName(ptr @"\01L_selector_data(help:me:)")
++// JIT: ret ptr [[SEL]]
++// OPT-LABEL: define{{.*}} @objc_selector_literal()
++// OPT: ret ptr @".objc_selector_help:me:_"
++sil @objc_selector_literal : $@convention(thin) () -> Builtin.RawPointer {
++bb0:
++  %0 = string_literal objc_selector "help:me:"
++  return %0 : $Builtin.RawPointer
++}
++
++// Reusing a selector must reuse its record, not emit a renamed duplicate.
++// GNUSTEP-LABEL: define{{.*}} @objc_selector_again()
++// GNUSTEP: load ptr, ptr @"\01L_selector(help:me:)"
++sil @objc_selector_again : $@convention(thin) () -> Builtin.RawPointer {
++bb0:
++  %0 = string_literal objc_selector "help:me:"
++  return %0 : $Builtin.RawPointer
++}
++
++// GNUSTEP-LABEL: define linkonce_odr hidden void @.objcv2_load_function()
++// GNUSTEP: call void @__objc_load(ptr @.objc_init)
+diff --git a/test/IRGen/gnustep_objc_selectors.swift b/test/IRGen/gnustep_objc_selectors.swift
+new file mode 100644
+index 00000000..5824bbca
+--- /dev/null
++++ b/test/IRGen/gnustep_objc_selectors.swift
+@@ -0,0 +1,29 @@
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=gnustep -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepSelectors -emit-ir %s | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=objc_selrefs --implicit-check-not=sel_registerName
++// RUN: %target-swift-frontend -target aarch64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -objc-runtime-vendor=gnustep -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepSelectors -emit-ir %s | %FileCheck %s --check-prefix=GNUSTEP --implicit-check-not=objc_selrefs --implicit-check-not=sel_registerName
++// RUN: %target-swift-frontend -target x86_64-unknown-linux-gnu -parse-stdlib -module-name Swift -enable-objc-interop -disable-objc-attr-requires-foundation-module -I %S/Inputs/GNUstepSelectors -emit-ir %s | %FileCheck %s --check-prefix=APPLE --implicit-check-not=__objc_selectors
++
++import GNUstepSelectors
++
++public typealias Void = ()
++precedencegroup AssignmentPrecedence {
++  associativity: right
++  assignment: true
++}
++
++// GNUSTEP-DAG: @.objc_selector_ping_ = linkonce_odr hidden global { ptr, ptr } { ptr @.objc_sel_name_ping, ptr null }, section "__objc_selectors", comdat, align 8
++// GNUSTEP-DAG: @".objc_selector_take:other:_" = linkonce_odr hidden global { ptr, ptr }
++// GNUSTEP-DAG: @.objc_selector_child_ = linkonce_odr hidden global { ptr, ptr }
++// GNUSTEP-DAG: @".objc_selector_setChild:_" = linkonce_odr hidden global { ptr, ptr }
++// GNUSTEP-DAG: @.objc_selector_pingClass_ = linkonce_odr hidden global { ptr, ptr }
++// APPLE-DAG: @"\01L_selector(ping)" = private externally_initialized global ptr
++// APPLE-DAG: @"\01L_selector(take:other:)" = private externally_initialized global ptr
++
++// GNUSTEP-LABEL: define {{.*}}@"$ss5calls
++// GNUSTEP: [[PING:%.*]] = load ptr, ptr @"\01L_selector(ping)", align 8
++// GNUSTEP: call void @objc_msgSend(ptr {{.*}}, ptr [[PING]])
++public func calls(_ value: SelectorProbe) {
++  value.ping()
++  value.take(value, other: value)
++  value.child = value.child
++  SelectorProbe.pingClass()
++}
+-- 
+2.43.0
+

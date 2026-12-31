@@ -1,12 +1,15 @@
 diff --git a/Sources/FoundationEssentials/ComparisonResult.swift b/Sources/FoundationEssentials/ComparisonResult.swift
-index 584dbd9..818813b 100644
+index 126a715..818813b 100644
 --- a/Sources/FoundationEssentials/ComparisonResult.swift
 +++ b/Sources/FoundationEssentials/ComparisonResult.swift
-@@ -12,21 +12,8 @@
+@@ -12,27 +12,8 @@
  
  #if !FOUNDATION_FRAMEWORK
  
--/// Used to indicate how items in a request are ordered, from the first one given in a method invocation or function call to the last (that is, left to right in code).
+-/// Constants that indicate sort order.
+-///
+-/// These constants are used to indicate how items in a request are ordered, from the first one given in a method invocation or function call to the last (that is, left to right in code).
+-///
 -/// Given the function:
 -/// ```
 -/// func f(a: Int, b: Int) -> ComparisonResult
@@ -17,8 +20,11 @@ index 584dbd9..818813b 100644
 -///   `a == b`  then return `.orderedSame`. The operands are equal.
 -@frozen @available(macOS 10.0, iOS 2.0, tvOS 9.0, watchOS 2.0, *)
 -public enum ComparisonResult : Int, Sendable {
+-    /// The left operand is smaller than the right operand.
 -    case orderedAscending   = -1
+-    /// The two operands are equal.
 -    case orderedSame        = 0
+-    /// The left operand is greater than the right operand.
 -    case orderedDescending  = 1
 -}
 +// Declared in C, so that Objective-C methods returning NSComparisonResult give the same type.
@@ -27,7 +33,7 @@ index 584dbd9..818813b 100644
  #endif // !FOUNDATION_FRAMEWORK
  
 diff --git a/Sources/FoundationEssentials/Error/CocoaError.swift b/Sources/FoundationEssentials/Error/CocoaError.swift
-index 08a1bae..167e8ba 100644
+index 71eae6b..e0aee0e 100644
 --- a/Sources/FoundationEssentials/Error/CocoaError.swift
 +++ b/Sources/FoundationEssentials/Error/CocoaError.swift
 @@ -71,6 +71,9 @@ public struct CocoaError : Error {
