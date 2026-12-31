@@ -7,7 +7,9 @@
    "title": "Names that Foundation has already aren't declared again",
    "body": "Unwrap, an open source app that built with the last release, no longer did: `NSCalendarDayChanged` was ambiguous, because FoundationAdditions declared it and Swift's Foundation has it too.\n\nComparing the exported names of both libraries showed 21 that appear twice. Code that uses them compiles, except for three: this one, `NSExceptionName.decimalNumberExactnessException` and `NSString.EnumerationOptions.localized`. FoundationAdditions leaves those to Foundation now, and its test uses all three. Unwrap builds and opens again.",
    "since": 1798686051.0862927,
-   "hurry": true
+   "hurry": true,
+   "ok": "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba",
+   "on": "991df756da409cab5d6325f22b9b184def145c98"
   },
   {
    "pr": 1000150,
@@ -137,23 +139,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686910.1921022,
-  "beat": 1798686910.1921024
+  "since": 1798686940.535821,
+  "beat": 1798686940.535821
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "50c54ad3",
-   "kind": "check",
-   "prs": [
-    1000153
-   ],
-   "shas": [
-    "a5fd2c4d75b85b9aaecb9f24e3c615bb2b2674ba"
-   ],
-   "since": 1798686055.521132,
-   "beat": 1798686907.4310734
-  },
   {
    "by": "6f8bcb03",
    "kind": "check",
