@@ -213,7 +213,10 @@ extension AttributeScopes {
         public let kern: KerningAttribute
         public let tracking: TrackingAttribute
         public let baselineOffset: BaselineOffsetAttribute
+        public let lineHeight: LineHeightAttribute
         public let foundation: FoundationAttributes
+        /// Kept for whoever asks. Texts take their line height from `View.lineHeight(_:)` alone.
+        public enum LineHeightAttribute: AttributedStringKey { public typealias Value = AttributedString.LineHeight; public static let name = "SwiftUI.LineHeight" }
         public enum FontAttribute: AttributedStringKey { public typealias Value = Font; public static let name = "SwiftUI.Font" }
         public enum ForegroundColorAttribute: AttributedStringKey { public typealias Value = Color; public static let name = "SwiftUI.ForegroundColor" }
         public enum BackgroundColorAttribute: AttributedStringKey { public typealias Value = Color; public static let name = "SwiftUI.BackgroundColor" }

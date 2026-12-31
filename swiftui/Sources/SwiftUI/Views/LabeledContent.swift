@@ -66,8 +66,8 @@ extension LabeledContent where Label == Text, Content == Text {
 public enum SubmitLabel: Hashable, Sendable { case done, go, send, join, route, search, `return`, next, `continue` }
 public enum TextInputAutocapitalization: Hashable, Sendable { case never, words, sentences, characters }
 extension View {
-    nonisolated public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
-    nonisolated public func disableAutocorrection(_ disable: Bool?) -> some View { self }
+    nonisolated public func autocorrectionDisabled(_ disable: Bool = true) -> some View { environment(\.autocorrectionDisabled, disable) }
+    nonisolated public func disableAutocorrection(_ disable: Bool?) -> some View { transformEnvironment(\.autocorrectionDisabled) { if let disable { $0 = disable } } }
     nonisolated public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
     nonisolated public func submitLabel(_ label: SubmitLabel) -> some View { environment(\.submitLabel, label) }
     /// For `keyboardType`, which takes a UIKit type.
