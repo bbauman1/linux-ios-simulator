@@ -248,15 +248,16 @@ extension GKMatchmakerViewControllerDelegate {
   public func matchmakerViewController(_ a: GKMatchmakerViewController, didFindPlayers: [String]) {  }
   public func matchmakerViewController(_ a: GKMatchmakerViewController, didReceiveAcceptFromHostedPlayer: String) {  }
 }
-public protocol GKInviteEventListener: NSObjectProtocol {
+/// Both listeners below ask for this one. With a default in each, a class that is both would have two that fit equally well.
+public protocol _GKMatchRequestListener: NSObjectProtocol { func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String]) }
+extension _GKMatchRequestListener { public func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String]) {} }
+public protocol GKInviteEventListener: _GKMatchRequestListener {
   func player(_ a: GKPlayer, didAccept: GKInvite)
   func player(_ a: GKPlayer, didRequestMatchWithRecipients: [GKPlayer])
-  func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String])
 }
 extension GKInviteEventListener {
   public func player(_ a: GKPlayer, didAccept: GKInvite) {  }
   public func player(_ a: GKPlayer, didRequestMatchWithRecipients: [GKPlayer]) {  }
-  public func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String]) {  }
 }
 open class GKInvite: NSObject, @unchecked Sendable {
   private var _sender: GKPlayer?; open var sender: GKPlayer { get { _sender ?? _missing() } set { _sender = newValue } }
@@ -422,12 +423,11 @@ extension GKTurnBasedParticipant { public enum Status: Int, Sendable {
   case active
   case done
 } }
-public protocol GKTurnBasedEventListener: NSObjectProtocol {
+public protocol GKTurnBasedEventListener: _GKMatchRequestListener {
   func player(_ a: GKPlayer, receivedTurnEventFor: GKTurnBasedMatch, didBecomeActive: Bool)
   func player(_ a: GKPlayer, didRequestMatchWithOtherPlayers: [GKPlayer])
   func player(_ a: GKPlayer, matchEnded: GKTurnBasedMatch)
   func player(_ a: GKPlayer, wantsToQuitMatch: GKTurnBasedMatch)
-  func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String])
   func player(_ a: GKPlayer, receivedExchangeRequest: GKTurnBasedExchange, for c: GKTurnBasedMatch)
   func player(_ a: GKPlayer, receivedExchangeReplies: [GKTurnBasedExchangeReply], forCompletedExchange: GKTurnBasedExchange, for d: GKTurnBasedMatch)
   func player(_ a: GKPlayer, receivedExchangeCancellation: GKTurnBasedExchange, for c: GKTurnBasedMatch)
@@ -437,7 +437,6 @@ extension GKTurnBasedEventListener {
   public func player(_ a: GKPlayer, didRequestMatchWithOtherPlayers: [GKPlayer]) {  }
   public func player(_ a: GKPlayer, matchEnded: GKTurnBasedMatch) {  }
   public func player(_ a: GKPlayer, wantsToQuitMatch: GKTurnBasedMatch) {  }
-  public func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String]) {  }
   public func player(_ a: GKPlayer, receivedExchangeRequest: GKTurnBasedExchange, for c: GKTurnBasedMatch) {  }
   public func player(_ a: GKPlayer, receivedExchangeReplies: [GKTurnBasedExchangeReply], forCompletedExchange: GKTurnBasedExchange, for d: GKTurnBasedMatch) {  }
   public func player(_ a: GKPlayer, receivedExchangeCancellation: GKTurnBasedExchange, for c: GKTurnBasedMatch) {  }
