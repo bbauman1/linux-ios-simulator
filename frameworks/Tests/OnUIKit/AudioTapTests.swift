@@ -13,7 +13,8 @@ final class Notes: @unchecked Sendable { var log: [String] = [], frames = 0, pea
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("tap-\(getpid()).wav"); defer { try? FileManager.default.removeItem(at: file) }
     let make = Process(); make.executableURL = URL(fileURLWithPath: "/usr/bin/env"); make.arguments = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=800:duration=6:sample_rate=48000,volume=4", "-ac", "2", file.path]
     try! make.run(); make.waitUntilExit()
-    func wait(_ s: Double, until done: () -> Bool = { false }) { let end = Date().addingTimeInterval(s); while Date() < end, !done() { advance?(CACurrentMediaTime()); RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
+    let began = Date(); var ticks = 0.0
+    func wait(_ s: Double, until done: () -> Bool = { false }) { let end = Date().addingTimeInterval(s); while Date() < end, !done() { while ticks / 60 < Date().timeIntervalSince(began) { advance?(1.0 / 60); ticks += 1 }; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
     let notes = Notes()
     func tap() -> MTAudioProcessingTap? {
       var calls = MTAudioProcessingTapCallbacks(version: kMTAudioProcessingTapCallbacksVersion_0, clientInfo: Unmanaged.passRetained(notes).toOpaque(),
