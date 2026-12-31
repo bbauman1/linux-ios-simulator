@@ -54,6 +54,28 @@ SR_CLONES void weigh(float *__restrict to, const float *const *__restrict rows, 
         to[x] = a;
     }
 }
+// to[i] = the sum of N neighbors, times `by`
+template <int N> __attribute__((always_inline)) inline void add_up_n(float *__restrict to, const float *__restrict from, float by, int n) {
+    for (int i = 0; i < n; i++) {
+        float sum = 0;
+        for (int j = 0; j < N; j++) sum += from[i * N + j];
+        to[i] = sum * by;
+    }
+}
+// How many were done: all, or none for sizes without a loop of their own
+SR_CLONES int add_up(float *__restrict to, const float *__restrict from, int size, float by, int n) {
+#pragma clang fp reassociate(on)
+    switch (size) {
+        case 2: add_up_n<2>(to, from, by, n); return n;
+        case 3: add_up_n<3>(to, from, by, n); return n;
+        case 4: add_up_n<4>(to, from, by, n); return n;
+        case 5: add_up_n<5>(to, from, by, n); return n;
+        case 6: add_up_n<6>(to, from, by, n); return n;
+        case 7: add_up_n<7>(to, from, by, n); return n;
+        case 8: add_up_n<8>(to, from, by, n); return n;
+        default: return 0;
+    }
+}
 SR_CLONES void add_channel(float *__restrict to, const uint32_t *__restrict from, int shift, int n) {
     for (int i = 0; i < n; i++) to[i] += (float)(int)(from[i] >> shift & 255);
 }
@@ -212,6 +234,10 @@ public:
                     const int from = std::max(px, source.left()), end = std::min(px + pw, source.right());
                     if (from < end) add_scaled(to + from - px, &sums[from - source.left()], 1 / (float)y_.cell, end - from);
                 } else for (int cx = std::max(0, (source.left() - px) / x_.cell); cx < pw; cx++) {
+                    // Those that lie inside the picture, many at once
+                    if (const int whole = std::min(pw, (source.right() - px) / x_.cell) - cx; whole > 0 && px + cx * x_.cell >= source.left()) {
+                        if (const int done = add_up(to + cx, &sums[px + cx * x_.cell - source.left()], x_.cell, 1 / (float)(x_.cell * y_.cell), whole)) { cx += done - 1; continue; }
+                    }
                     const int x0 = std::max(px + cx * x_.cell, source.left()), x1 = std::min(px + (cx + 1) * x_.cell, source.right());
                     if (x0 >= source.right()) break;
                     float sum = 0;
@@ -271,6 +297,7 @@ public:
     }
     // The columns of row y between which all pixels are the same, if there are many. Only `in` counts.
     std::pair<int, int> even(int y, std::pair<int, int> in) const {
+        if (x_.cell == 1 && y_.cell == 1) return {0, 0};  // its pixels are only copied, which is faster than looking at them
         const auto cell = [&](int x) { return std::clamp((std::clamp(x, left_, left_ + w_ * x_.cell) - left_) / x_.cell, 0, w_); };
         const int begin = cell(in.first), end = cell(in.second);
         int cy, first = 0, last = 0;
