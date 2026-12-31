@@ -78,6 +78,13 @@ func argumentType(_ t: TypeSyntax) -> String {
     if let i = t.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) { return i.wrappedType.trimmedDescription + "?" }
     return (t.as(AttributedTypeSyntax.self)?.baseType ?? t).trimmedDescription
 }
+/// Names that several methods of one of UIKit's types share.
+nonisolated(unsafe) var sharedNames: Set<String> = []
+/// A type without its module, `any` and question mark.
+func plainName(_ t: TypeSyntax) -> String {
+    let text = argumentType(t).replacing("any ", with: "")
+    return String(text.prefix { $0 != "?" && $0 != "!" }.split(separator: ".").last ?? "").trimmingCharacters(in: ["(", ")", " "])
+}
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
 /// Whether nothing may call a declaration, because it or a type around it is marked so.
 func isUnavailable(_ n: some SyntaxProtocol) -> Bool {
@@ -224,6 +231,9 @@ final class Collector: SyntaxVisitor {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
         if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
+        // See told() in scripts/generate.py.
+        let told = sharedNames.contains(swiftName(base, l)) ? swiftName(base, l) + "|" + n.signature.parameterClause.parameters.map { plainName($0.type) }.joined(separator: ",") : swiftName(base, l)
+        types[key]!.names.insert(told)
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
             // A parameter that the app leaves nameless gets a name here, as it's passed on.
@@ -263,7 +273,7 @@ final class Collector: SyntaxVisitor {
         if !isOverride(n.modifiers), !isUnavailable(n), n.genericParameterClause == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.signature.effectSpecifiers?.throwsClause == nil,
            !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }),
            !n.signature.parameterClause.parameters.contains(where: { $0.ellipsis != nil || $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
-            types[key]!.late.append(Function(name: base, selector: "?" + swiftName(base, l), labels: l, returnsValue: r != "Void" && r != "()", isStatic: false, condition: condition(n), types: n.signature.parameterClause.parameters.map { argumentType($0.type) }))
+            types[key]!.late.append(Function(name: base, selector: "?" + told, labels: l, returnsValue: r != "Void" && r != "()", isStatic: false, condition: condition(n), types: n.signature.parameterClause.parameters.map { argumentType($0.type) }))
         }
         return .skipChildren
     }
@@ -1371,6 +1381,7 @@ while let a = arguments.next() {
     default: files.append(a)
     }
 }
+sharedNames = Set((framework.removeValue(forKey: "|") ?? [:]).keys)
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
 // MapKit is written in Swift, so these are not in that file.

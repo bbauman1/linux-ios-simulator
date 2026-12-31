@@ -327,7 +327,7 @@ final class _Classes: @unchecked Sendable {
     /// The selector of a method or property of a framework class, by its Swift name.
     func selector(_ name: String, of t: AnyClass) -> _P? {
         var c: AnyClass? = t
-        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { $0.name == name && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
+        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { ($0.name == name || $0.name.hasPrefix(name + "|")) && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
         return nil
     }
     /// Storyboards and nib files name the app's classes, and Objective-C can only find those that exist already.
