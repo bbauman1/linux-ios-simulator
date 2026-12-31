@@ -279,7 +279,8 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
-            if keepConditions { return adaptForInterop(text, hasDarwin: hasDarwin).map(keep) ?? () }
+            let timers = holdTimers(text)
+            if keepConditions { return (adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers).map(keep) ?? () }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
@@ -288,7 +289,8 @@ public enum ToolSteps {
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
+            let held = holdTimers(networking ?? text) ?? networking
+            let numbered = (separateNetworking ? nameErrorCodes(held ?? text) : nil) ?? held
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
@@ -577,6 +579,17 @@ public enum ToolSteps {
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
         return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
+    }
+    /// Apple's timers of Dispatch are objects of Objective-C, so a closure can hold one weakly. On Linux the protocol also allows
+    /// structures, and the compiler refuses `weak`. The closure then holds the timer itself, which lets go of it when it is cancelled.
+    static func holdTimers(_ text: String) -> String? {
+        guard text.contains("weak "), text.contains("DispatchSource") else { return nil }
+        var result = text.replacing(#/\bweak (var \w+\s*:\s*(?:\(any )?DispatchSource\w*\)?\?)/#) { String($0.1) }
+        for name in Set(text.matches(of: #/\b(?:let|var) (\w+)\s*(?::[^=\n]+)?=\s*DispatchSource\.make/#).map { String($0.1) }) {
+            guard let regex = try? NSRegularExpression(pattern: #"(\[(?:[^\[\]\n]*,)?\s*)weak "# + name + #"(?=\s*[,\]])"#) else { continue }
+            result = regex.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1\(name) = Optional(\(name))")
+        }
+        return result == text ? nil : result
     }
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
