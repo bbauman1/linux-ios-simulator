@@ -175,6 +175,14 @@
    "title": "Less work while scrolling: kept blurs, and cards that reuse their picture",
    "body": "Scrolling pages need less work per picture.\n\n- **Blurred columns and bars keep their pixels.** A material, blur or glass whose own look and all that lies behind it stay the same is no longer worked out again, and what it covers isn't drawn. On an iPad with a sidebar and a list, scrolling the list took 23.6 ms of work over all cores for each picture, now 18.4.\n- **Cards that scroll keep their picture.** The rectangle behind a gradient and the bounds of a shadow's layer changed by parts of a pixel while a card moved, so its picture never counted as the same.\n- **Cards that shrink or grow a little reuse one picture**, as a graphics chip does, and are drawn exactly once they rest. This is common with `scrollTransition`. A list of three such cards took 29 ms of work a picture, now 18.\n- **Shadows of SwiftUI views follow the view.** With `scaleEffect` and `rotationEffect` they kept their size and direction, as Core Graphics shadows do. New call: `sr_context_set_view_shadow`. This follows from how layer transforms work and wasn't compared with Apple's simulator.\n\nTests: `cards_that_shrink` compares each picture with one drawn from scratch: 0.21 of 255 off on average while the card shrinks, at most 1 at rest. `only_what_changed` covers the kept blurs with random pages.",
    "since": 1798691425.9750104
+  },
+  {
+   "pr": 1000188,
+   "branch": "viewer/try-update",
+   "sha": "593884f30e98534ea4441369fc3f37a9f939df35",
+   "title": "Compare only what apps saved when trying an update",
+   "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
+   "since": 1798691462.4016495
   }
  ],
  "refused": {
@@ -191,8 +199,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691457.3396218,
-  "beat": 1798691457.3396218
+  "since": 1798691464.2072237,
+  "beat": 1798691464.207224
  },
  "limit": 8,
  "runs": [
@@ -581,7 +589,7 @@
   1000173,
   1000166
  ],
- "last": 1000187,
+ "last": 1000188,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
