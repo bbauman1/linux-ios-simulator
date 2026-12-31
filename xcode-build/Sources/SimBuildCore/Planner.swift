@@ -672,7 +672,9 @@ public final class Planner {
             if target.package == nil { arguments += ["-F", layout.products] }
             let throughHeaders = simulated && headersImport("Foundation|UIKit", target)
             if throughHeaders { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
-            if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || usesFoundation(sources) {
+            // The program that runs the tests uses Foundation and XCTest. It isn't written yet at a first build.
+            let hasRunner = options.runsTests && target.kind.isTest
+            if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || hasRunner || usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let imported = Set(sources.flatMap(importedModules))
@@ -715,7 +717,7 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
-                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") {
+                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") || hasRunner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
                 }
                 // Apple's XCTest brings UIKit along.
