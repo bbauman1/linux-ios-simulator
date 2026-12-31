@@ -16,7 +16,9 @@
    "title": "One look from Info.plist, traits of window scenes, and what a chat app and libraries were missing in UIKit",
    "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**From a report about a production app**\n- An app that watches a window scene's traits with a handler for `any UITraitEnvironment` no longer crashes when the appearance changes. `UIWindowScene` and `UIScreen` are trait environments, as on iOS. A scene's own trait overrides reach its handlers too.\n- `UIUserInterfaceStyle` in Info.plist counts in apps that use UIKit. Before, only apps with nothing but SwiftUI followed it. The report's sample starts dark and stays dark.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**Windows**\n- UIKit no longer keeps windows alive. One that its app lets go of, or takes out of its scene with `windowScene = nil`, leaves the screen, as on iOS. Such windows stayed in front before and took all touches.\n- The frontmost window that fills the screen decides about the status bar, whether or not it is the key window. A toast in a window of its own can hide it, and it comes back afterwards.\n- `UIApplication.statusBarStyle` and `isStatusBarHidden` can be set from Swift. As on iOS they count only if the app's Info.plist says so.\n- When the key window goes away, the one before it is key again.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n- What IQKeyboardManager needs: bar items with `init()` and `init(coder:)` as their designated initializers, so that subclasses inherit the others, the text view delegate's methods for links and attachments from before iOS 10, `UIApplication.statusBarOrientationUserInfoKey` and others.\n- Color and image literals with the compiler for Objective-C.\n\n**Agents**\n- The tree that the viewer gets marks the topmost elements behind an alert, a sheet that dims, a popover or a menu with `\"covered\": true`.\n\nAll UIKit tests pass, with new ones for most of these. So do the tests of the Swift side.\n\nFinds of a chat app that was built with the released tapsim:\n\n- A title view that only its constraints or its content give a size shows, and grows with its text.\n- Tabs can be tapped right after going back, while the tab bar slides in. The keyboard leaves together with the page, and takes no touches on its way out.\n- Menus show small and medium elements beside each other, and palettes. `UIButton(type: .close)` is the round gray button of 30 points.\n- Swipe actions show in list cells with a background configuration. A separator inset on one side only no longer hides the line.\n- Swift: `UICalendarView.fontDesign`, `setVisibleDateComponents(_:animated:)` under its right name, `UITextDirection.layout(_:)` and `.storage(_:)`.\n- What an app sets for `isAccessibilityElement` counts in every class, and a row that is one element has no parts in the tree. Date wheels give their words as `valueText`.\n- A long press or double tap between two words selects a word.\n- Constraints that don't fit are named once each, together with the ones they conflict with.\n- Links whose host is followed by `?` or `#` at once, as in `trip://paris?day=2`, open. A relative link no longer takes over the query of its base.\n- The key `shake` shakes the phone: `motionBegan` and `motionEnded` reach the first responder, or the key window.\n- Focus methods of table and collection view delegates, and the macros of Apple's headers about async and direct methods, which IGListKit uses.\n- `test-apps/27-parts-uikit` holds what still has to be measured on Apple's simulator.\n\nTested with all Objective-C tests of `uikit/`, the Swift tests of `uikit-bridge/`, and both Swift compilers.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798684787.052054,
-   "hurry": false
+   "hurry": false,
+   "ok": "90068c38bb52f963316d0659363e5ddbe224b788",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000130,
@@ -142,23 +144,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685407.7995646,
-  "beat": 1798685407.7995648
+  "since": 1798685418.6107936,
+  "beat": 1798685418.6107938
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "10ed18bd",
-   "kind": "check",
-   "prs": [
-    1000144
-   ],
-   "shas": [
-    "90068c38bb52f963316d0659363e5ddbe224b788"
-   ],
-   "since": 1798684794.344449,
-   "beat": 1798685352.28992
-  },
   {
    "by": "80c00df4",
    "kind": "check",
