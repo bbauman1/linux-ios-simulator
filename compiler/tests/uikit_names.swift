@@ -212,6 +212,34 @@ check(literal.cgColor.components?[1] == 0.5, "color literals")
 let pictureLiteral = { UIColor(patternImage: #imageLiteral(resourceName: "none")) }; _ = pictureLiteral
 let monthDays = UICalendarView(); monthDays.fontDesign = .serif
 check(monthDays.fontDesign == .serif && UITextDirection.storage(.backward).rawValue == UITextStorageDirection.backward.rawValue && UITextDirection.layout(.up).rawValue == UITextLayoutDirection.up.rawValue, "calendar fonts, directions of text")
+// Accessories, and rows that the user drags to another place
+do {
+  let list = UICollectionView(frame: CGRect(x: 0, y: 0, width: 393, height: 700), collectionViewLayout: UICollectionViewCompositionalLayout.list(using: .init(appearance: .insetGrouped)))
+  let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)); window.addSubview(list); window.isHidden = false
+  let row = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, name in
+    cell.accessories = [.delete(), .multiselect(), .insert(), .reorder(options: .init(showsVerticalSeparator: true)), .detail(actionHandler: {}), .label(text: name, displayed: .whenEditing)]
+  }
+  let source = UICollectionViewDiffableDataSource<Int, String>(collectionView: list) { v, p, name in v.dequeueConfiguredReusableCell(using: row, for: p, item: name) }
+  var s = NSDiffableDataSourceSnapshot<Int, String>(); s.appendSections([0, 1]); s.appendItems(["a", "b", "c"], toSection: 0); s.appendItems(["d"], toSection: 1)
+  source.apply(s, animatingDifferences: false); list.layoutIfNeeded()
+  check((list.cellForItem(at: IndexPath(item: 0, section: 0)) as? UICollectionViewListCell)?.accessories.count == 6, "accessories")
+  let first = IndexPath(item: 0, section: 0), second = IndexPath(item: 1, section: 0)
+  check(!source.collectionView(list, canMoveItemAt: first), "moving needs a handler")
+  var moved: NSDiffableDataSourceTransaction<Int, String>?, before: [String] = [], after: [String] = []
+  source.reorderingHandlers.canReorderItem = { $0 != "a" }
+  source.reorderingHandlers.willReorder = { [unowned source] _ in before = source.snapshot().itemIdentifiers }
+  source.reorderingHandlers.didReorder = { [unowned source] in moved = $0; after = source.snapshot().itemIdentifiers }
+  check(source.collectionView(list, canMoveItemAt: second) && !source.collectionView(list, canMoveItemAt: first), "the handler says which rows move")
+  check(list.beginInteractiveMovementForItem(at: second), "a move starts")
+  list.updateInteractiveMovementTargetPosition(list.layoutAttributesForItem(at: first)!.center); list.endInteractiveMovement()
+  RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+  check(before == ["a", "b", "c", "d"] && after == ["b", "a", "c", "d"] && source.itemIdentifier(for: first) == "b", "a moved row: \(before) \(after)")
+  check(moved?.finalSnapshot.itemIdentifiers(inSection: 0) == ["b", "a", "c"] && moved?.sectionTransactions.map(\.sectionIdentifier) == [0] && moved?.difference.count == 2, "what a move tells the app")
+  // The bar's accessory tells its views where it is.
+  let tabs = UITabBarController(), playing = UILabel()
+  tabs.viewControllers = [UIViewController()]; tabs.bottomAccessory = UITabAccessory(contentView: playing)
+  check(playing.traitCollection.tabAccessoryEnvironment == .regular && tabs.traitCollection.tabAccessoryEnvironment != .regular && playing.traitCollection[UITraitTabAccessoryEnvironment.self] == .regular, "the place of a tab bar's accessory")
+}
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
 // On iOS an action may take nothing, the sender, or the sender and the event.

@@ -119,7 +119,7 @@ final class _Numbers<Value: Hashable> {
 final class _Differ<S: Hashable, I: Hashable> {
     var current = NSDiffableDataSourceSnapshot<S, I>()
     let sections = _Numbers<S>(), items = _Numbers<I>()
-    var outlines = false, handlers: Any?  // see Outlines.swift
+    var outlines = false, handlers: Any?, moves: Any?  // see Outlines.swift and Reordering.swift
     func objc(_ s: NSDiffableDataSourceSnapshot<S, I>) -> _NSDiffableDataSourceSnapshot<NSNumber, NSNumber> {
         if !outlines { items.keep(Set(current.itemIdentifiers).union(s.itemIdentifiers)); sections.keep(Set(current.sectionIdentifiers).union(s.sectionIdentifiers)) }
         let o = _NSDiffableDataSourceSnapshot<NSNumber, NSNumber>()
@@ -134,6 +134,14 @@ final class _Differ<S: Hashable, I: Hashable> {
         current = s.settled
         return o
     }
+    func swift(_ o: _NSDiffableDataSourceSnapshot<NSNumber, NSNumber>) -> NSDiffableDataSourceSnapshot<S, I> {
+        var s = NSDiffableDataSourceSnapshot<S, I>()
+        for n in o.sectionIdentifiers {
+            s.appendSections([sections.value(n)])
+            s.appendItems(o.itemIdentifiersInSection(withIdentifier: n).map(items.value))
+        }
+        return s
+    }
 }
 
 open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable>: _UICollectionViewDiffableDataSource<NSNumber, NSNumber> {
@@ -147,14 +155,7 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
     }
     @nonobjc open func snapshot() -> NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> {
         guard differ.outlines else { return differ.current }
-        // Items under a closed one aren't in the ordinary snapshot.
-        let now = super.snapshot()
-        var s = NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>()
-        for n in now.sectionIdentifiers {
-            s.appendSections([differ.sections.value(n)])
-            s.appendItems(now.itemIdentifiersInSection(withIdentifier: n).map(differ.items.value))
-        }
-        return s
+        return differ.swift(super.snapshot())  // items under a closed one aren't in the ordinary snapshot
     }
     @nonobjc open func apply(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
         super.applySnapshot(differ.objc(snapshot), animatingDifferences: animatingDifferences, completion: completion)
