@@ -88,7 +88,9 @@
    "title": "Icons for a burst, a shielded envelope and metering without a mark",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nIcons that a game, a messenger and a camera app asked for: `burst.fill`, `envelope.badge.shield.half.filled`, its filled form and `camera.metering.none`, drawn by us with measured sizes and colour layers. `burst` takes its measured size now instead of a borrowed one.\n\nTested with the symbols' own test and by looking at a sheet of all of them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798684849.487771,
-   "hurry": false
+   "hurry": false,
+   "ok": "1a7cff223fbc73f2c7c05a71b18c87fdde095a20",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000147,
@@ -123,8 +125,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685655.1977503,
-  "beat": 1798685655.1977506
+  "since": 1798685661.5220873,
+  "beat": 1798685661.5220873
  },
  "limit": 8,
  "runs": [
@@ -139,18 +141,6 @@
    ],
    "since": 1798684796.5522916,
    "beat": 1798685582.675536
-  },
-  {
-   "by": "7b817bdf",
-   "kind": "check",
-   "prs": [
-    1000146
-   ],
-   "shas": [
-    "1a7cff223fbc73f2c7c05a71b18c87fdde095a20"
-   ],
-   "since": 1798684854.989698,
-   "beat": 1798685613.6785913
   },
   {
    "by": "ae17a524",
