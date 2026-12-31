@@ -18,5 +18,8 @@ one() {
     (cd "$here/Tests" && HOME="$work/$1/home" CFFIXED_USER_HOME="$work/$1/home" timeout 60 "$work/$1/test") || { echo "FAILED $1"; return 1; }
 }
 export -f one
+failed=0
+[ $# -gt 0 ] || python3 "$here/scripts/check-twice-declared.py" "$lib" || { echo "FAILED check-twice-declared"; failed=1; }
 names=("$@"); [ $# -gt 0 ] || names=($(cd "$here/Tests" && ls *.swift | sed 's/\.swift$//'))
-printf '%s\n' "${names[@]}" | xargs -P "$(nproc)" -I{} bash -c 'one {} 2>&1'
+printf '%s\n' "${names[@]}" | xargs -P "$(nproc)" -I{} bash -c 'one {} 2>&1' || failed=1
+exit $failed

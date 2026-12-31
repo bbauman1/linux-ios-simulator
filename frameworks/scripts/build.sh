@@ -167,3 +167,5 @@ swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(sort -u "$objects/failed" | tr '\n' ' ')" >&2; exit 1; }
+# A name that Foundation has too stops every app that uses it. The tests look at all modules, this at the one where it happens.
+if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" FoundationAdditions "* ]]; then python3 scripts/check-twice-declared.py "$out" FoundationAdditions >&2; fi
