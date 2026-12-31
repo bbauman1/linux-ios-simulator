@@ -8,6 +8,8 @@ headers=$(dirname "$sim")/xcode-build/runtime/umbrella-headers
 support=$(dirname "$sim")/xcode-build/runtime/compiled-libraries/support.c
 metal=$(dirname "$sim")/objc-frameworks/metal/metalc
 # modules/uikit has a copy of SwiftUI and the frameworks.
+# GRDB is built as for Linux, but with its publishers. So it sees Combine and nothing else of the simulator.
+mkdir -p "$sim/modules/combine"; ln -sfn ../uikit/Combine.swiftmodule "$sim/modules/combine/Combine.swiftmodule"
 cat > "$sim/toolchain.json" <<JSON
 {
   "swiftc": "$sim/swift/usr/bin/swiftc",
@@ -19,6 +21,7 @@ cat > "$sim/toolchain.json" <<JSON
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
   "linuxPackages": ["grdb.swift", "opencombine", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-numerics", "swift-system", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackageModulePaths": { "grdb.swift": ["$sim/modules/combine"] },
   "pluralStrings": false,
   "objcToolchain": "$sim/objc/toolchain.json",
   "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],

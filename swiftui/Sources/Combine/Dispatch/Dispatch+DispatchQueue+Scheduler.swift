@@ -7,6 +7,9 @@
 
 import Dispatch
 
+// As Apple's. Packages that are built as for Linux see it only here (GRDB 7).
+extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
+
 extension DispatchQueue {
 
     public struct OCombine: Scheduler {

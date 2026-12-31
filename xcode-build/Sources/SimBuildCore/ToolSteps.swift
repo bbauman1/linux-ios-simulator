@@ -445,6 +445,11 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// A queue of the app's own that takes over adding a block, not an operation.
+    static func overridesAddOperation(_ text: String) -> Bool {
+        text.contains("addOperation") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+addOperation\s*\(\s*_\s+\w+\s*:\s*(?:@|\()/#)
+    }
+
     /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
     static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
         guard text.contains("#bundle") else { return nil }

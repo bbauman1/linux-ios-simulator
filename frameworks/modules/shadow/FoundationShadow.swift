@@ -1,6 +1,7 @@
 // Compile this file into every Swift module that imports Foundation, next to FoundationAdditions as an implicit import.
 // Linux Foundation declares these names too, but they crash or do nothing. A module's own declaration wins over imported ones,
 // so with this file the working versions are found. All are nonisolated, for apps whose code is on the main actor by default.
+// Members are public, because a class of Foundation can fulfil a public protocol of the module with them, as OperationQueue does in Kingfisher.
 // Foundation's types are written with its name, because an app may have a type of its own called Notification or Timer.
 import Foundation
 import FoundationAdditions
@@ -14,34 +15,24 @@ nonisolated func NSLocalizedString(_ key: String, tableName: String? = nil, bund
   simulatorLocalizedString(key, tableName, bundle, value)
 }
 extension String {
-  @usableFromInline
-  nonisolated static func localizedStringWithFormat(_ format: String, _ arguments: any CVarArg...) -> String { simulatorFormat(format, Foundation.Locale.current, arguments) }
-  @usableFromInline
-  nonisolated init(format: __shared String, _ arguments: any CVarArg...) { self = simulatorFormat(format, nil, arguments) }
-  @usableFromInline
-  nonisolated init(format: __shared String, locale: __shared Foundation.Locale?, _ arguments: any CVarArg...) { self = simulatorFormat(format, locale, arguments) }
-  @usableFromInline
-  nonisolated init(format: __shared String, arguments: __shared [any CVarArg]) { self = simulatorFormat(format, nil, arguments) }
-  @usableFromInline
-  nonisolated init(format: __shared String, locale: __shared Foundation.Locale?, arguments: __shared [any CVarArg]) { self = simulatorFormat(format, locale, arguments) }
+  public nonisolated static func localizedStringWithFormat(_ format: String, _ arguments: any CVarArg...) -> String { simulatorFormat(format, Foundation.Locale.current, arguments) }
+  public nonisolated init(format: __shared String, _ arguments: any CVarArg...) { self = simulatorFormat(format, nil, arguments) }
+  public nonisolated init(format: __shared String, locale: __shared Foundation.Locale?, _ arguments: any CVarArg...) { self = simulatorFormat(format, locale, arguments) }
+  public nonisolated init(format: __shared String, arguments: __shared [any CVarArg]) { self = simulatorFormat(format, nil, arguments) }
+  public nonisolated init(format: __shared String, locale: __shared Foundation.Locale?, arguments: __shared [any CVarArg]) { self = simulatorFormat(format, locale, arguments) }
 }
 extension Foundation.Bundle {
-  @usableFromInline
-  nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
-  @usableFromInline
-  nonisolated var preferredLocalizations: [String] { simulatorLanguages(of: self) }
-  @usableFromInline
-  nonisolated static func preferredLocalizations(from available: [String]) -> [String] { simulatorLanguages(from: available, for: nil) }
-  @usableFromInline
-  nonisolated static func preferredLocalizations(from available: [String], forPreferences wanted: [String]?) -> [String] { simulatorLanguages(from: available, for: wanted) }
+  public nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
+  public nonisolated var preferredLocalizations: [String] { simulatorLanguages(of: self) }
+  public nonisolated static func preferredLocalizations(from available: [String]) -> [String] { simulatorLanguages(from: available, for: nil) }
+  public nonisolated static func preferredLocalizations(from available: [String], forPreferences wanted: [String]?) -> [String] { simulatorLanguages(from: available, for: wanted) }
 }
 extension Foundation.Bundle {
   /// What `#bundle` stands for in a module without a resource bundle of its own: the framework or app that holds the code.
   nonisolated static func _simOwn(_ code: UnsafeRawPointer) -> Foundation.Bundle { simulatorBundle(code) }
 }
 extension Foundation.URL {
-  @usableFromInline
-  nonisolated func resourceValues(forKeys keys: Swift.Set<Foundation.URLResourceKey>) throws -> Foundation.URLResourceValues { try simulatorResourceValues(self, keys) }
+  public nonisolated func resourceValues(forKeys keys: Swift.Set<Foundation.URLResourceKey>) throws -> Foundation.URLResourceValues { try simulatorResourceValues(self, keys) }
 }
 
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
@@ -62,29 +53,31 @@ typealias fpos_t = Int64
 // Apple's versions are older than Swift's rules for concurrency. Code in Swift 5 that touches the main actor in these blocks gets a warning there,
 // and an error from Linux's.
 extension Foundation.NotificationCenter {
-  @preconcurrency @usableFromInline
-  nonisolated func addObserver(forName name: Foundation.Notification.Name?, object: Any?, queue: Foundation.OperationQueue?, using block: @escaping @Sendable (Foundation.Notification) -> Void) -> any NSObjectProtocol {
+  @preconcurrency
+  public nonisolated func addObserver(forName name: Foundation.Notification.Name?, object: Any?, queue: Foundation.OperationQueue?, using block: @escaping @Sendable (Foundation.Notification) -> Void) -> any NSObjectProtocol {
     simulatorObserver(self, name, object, queue, block)
   }
 }
 extension Foundation.Timer {
-  @preconcurrency @usableFromInline
-  nonisolated convenience init(timeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) {
+  @preconcurrency
+  public nonisolated convenience init(timeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) {
     self.init(fire: Foundation.Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
   }
 }
+#if !OVERRIDES_ADD_OPERATION  // set by simbuild for modules with a queue of their own that overrides this
 extension Foundation.OperationQueue {
-  @preconcurrency @usableFromInline
-  nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(Foundation.BlockOperation(block: block)) }
+  @preconcurrency
+  public nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(Foundation.BlockOperation(block: block)) }
 }
+#endif
 extension Foundation.RunLoop {
-  @preconcurrency @usableFromInline
-  nonisolated func perform(_ block: @escaping @Sendable () -> Void) { simulatorPerform(self, block) }
+  @preconcurrency
+  public nonisolated func perform(_ block: @escaping @Sendable () -> Void) { simulatorPerform(self, block) }
 }
 
 // `numbers.map(NSNumber.init)`: Apple's compiler takes init(value:). Foundation for Linux has these too, as equals, so nothing decides between them.
 extension NSNumber {
-  @_disfavoredOverload @usableFromInline nonisolated convenience init(integerLiteral value: Int) { self.init(value: value) }
-  @_disfavoredOverload @usableFromInline nonisolated convenience init(floatLiteral value: Double) { self.init(value: value) }
-  @_disfavoredOverload @usableFromInline nonisolated convenience init(booleanLiteral value: Bool) { self.init(value: value) }
+  @_disfavoredOverload public nonisolated convenience init(integerLiteral value: Int) { self.init(value: value) }
+  @_disfavoredOverload public nonisolated convenience init(floatLiteral value: Double) { self.init(value: value) }
+  @_disfavoredOverload public nonisolated convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 }

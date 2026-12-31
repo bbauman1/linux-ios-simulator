@@ -22,7 +22,9 @@ ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resol
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
 QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
-LARGE_APPS = ("icecubes",)  # Its many packages have types with the names of Apple's. About 100 seconds, so only a branch's own check builds it
+# Only built in a branch's own check, because they take 30 to 100 seconds each. The many packages of Ice Cubes have types with the names of
+# Apple's. In the other two, classes of Foundation and Combine fulfil protocols of a package.
+LARGE_APPS = ("icecubes", "GRDB.swift", "kingfisher")
 POLL, BEAT, DEAD = 20, 90, 300  # seconds
 LONGEST, TRAINS = 12, 4  # branches in a train, trains at the same time
 OWN = 1_000_000  # Numbers from here on are the queue's own. Smaller ones are of pull requests that were open before.
