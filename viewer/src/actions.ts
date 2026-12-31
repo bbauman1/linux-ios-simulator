@@ -291,6 +291,20 @@ function describeNowPlaying({ title, artist, album, duration, elapsed, live, pla
   ].join("\n");
 }
 
+type Notice = { id: string; title: string; subtitle: string; body: string; actions?: string[]; when?: string; repeats?: boolean };
+type Notices = { waiting: Notice[]; shown: Notice[]; error?: string };
+
+function describeNotices({ waiting, shown }: Notices): string {
+  const line = ({ id, title, subtitle, body, actions, when, repeats }: Notice) => [
+    `  ${id}  ${[title, subtitle, body].filter(Boolean).map((text) => JSON.stringify(text)).join(" ")}`,
+    actions && `actions: ${actions.join(", ")}`,
+  ].filter(Boolean).join("  ") + (repeats === undefined ? "" : `  ${when ? `at ${when}` : "at a place"}${repeats ? ", repeats" : ""}`);
+  return [
+    waiting.length ? "Waiting:" : "No notification waits", ...waiting.map(line),
+    shown.length ? "Shown:" : "None is in the list of those shown", ...shown.map(line),
+  ].join("\n");
+}
+
 const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right", "keyboard"];
 const direction = z.enum(["up", "down", "left", "right"]);
 const place = z.string().min(1);
@@ -717,6 +731,26 @@ export const actions: Record<string, Action> = {
     run: async (sim, input) => {
       await sim.request("push", { payload: input.payload });
       return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  notifications: action({
+    description: "The app's own notifications: which wait, for when, and which were shown. deliver shows a waiting one now, open taps one that was shown",
+    input: {
+      deliver: z.string().min(1).optional().describe("The identifier of one that waits"),
+      open: z.string().min(1).optional().describe("The identifier of one that was shown"),
+      button: z.string().min(1).optional().describe("With open: which of its actions to choose, instead of tapping the notification"),
+      text: z.string().optional().describe("With button: what to type, for an action that asks for text"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { deliver, open, button, text, settle_timeout }) => {
+      if (deliver && open) throw new Error("Use deliver or open, not both");
+      if ((button || text !== undefined) && !open) throw new Error("button and text need open, with the notification's identifier");
+      if (open) await sim.setAway(false); // iOS opens the app for a tap
+      const request = Object.fromEntries(Object.entries({ deliver, open, action: button, text }).filter(([, value]) => value !== undefined));
+      const data = (await sim.request("notifications", { request })).result as Notices;
+      if (data.error) throw new Error(`${data.error.charAt(0).toUpperCase()}${data.error.slice(1)}\n${describeNotices((await sim.request("notifications", { request: {} })).result as Notices)}`);
+      return deliver || open ? afterwards(sim, settle_timeout) : { data, text: describeNotices(data) };
     },
   }),
 

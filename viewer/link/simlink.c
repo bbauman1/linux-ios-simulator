@@ -320,7 +320,8 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
-        { "sound", SIMLINK_SOUND, "event" },    { "nowPlaying", SIMLINK_NOW_PLAYING, "request" },
+        { "notifications", SIMLINK_NOTIFICATIONS, "request" }, { "nowPlaying", SIMLINK_NOW_PLAYING, "request" },
+        { "sound", SIMLINK_SOUND, "event" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -885,16 +886,21 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
 
 typedef struct { simlink *link; int64_t id; } answer_to;
 
-/* Comes from any thread, whenever the shortcut is done. Unlike the other replies it doesn't wait for frames. */
-static void shortcut_done(void *context, const char *result) {
-    answer_to to = *(answer_to *)context;
-    free(context);
+/* Unlike the other replies this doesn't wait for frames. */
+static void reply_result(simlink *l, int64_t id, const char *result) {
     size_t cap = strlen(result) + 80;
     char *json = malloc(cap);
     if (!json) return;
-    snprintf(json, cap, "{\"type\":\"reply\",\"id\":%lld,\"result\":%s}", (long long)to.id, result);
-    write_message(to.link, json, NULL, 0);
+    snprintf(json, cap, "{\"type\":\"reply\",\"id\":%lld,\"result\":%s}", (long long)id, result);
+    write_message(l, json, NULL, 0);
     free(json);
+}
+
+/* Comes from any thread, whenever the shortcut is done. */
+static void shortcut_done(void *context, const char *result) {
+    answer_to to = *(answer_to *)context;
+    free(context);
+    reply_result(to.link, to.id, result);
 }
 
 int simlink_serve(simlink *l, const simlink_event *e) {
@@ -915,16 +921,6 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         else run(e->text, to, shortcut_done);
         return 1;
     }
-    if (e->type == SIMLINK_NOW_PLAYING) {
-        char *(*ask)(const char *);
-        *(void **)&ask = dlsym(RTLD_DEFAULT, "tapsim_now_playing");
-        char *result = ask ? ask(e->text) : NULL;
-        answer_to *to = result ? malloc(sizeof *to) : NULL;
-        if (!to) simlink_reply_error(l, e->request_id, "the app does not use MediaPlayer, so the lock screen knows nothing about it");
-        else { *to = (answer_to){ l, e->request_id }; shortcut_done(to, result); }
-        free(result);
-        return 1;
-    }
     if (e->type == SIMLINK_LOCATION) {
         void (*set)(double, double);
         *(void **)&set = dlsym(RTLD_DEFAULT, "tapsim_set_location");
@@ -941,6 +937,16 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         else if (problem) simlink_reply_error(l, e->request_id, problem);
         else simlink_reply_ok(l, e->request_id);
         free(problem);
+        return 1;
+    }
+    if (e->type == SIMLINK_NOTIFICATIONS || e->type == SIMLINK_NOW_PLAYING) {
+        int sound = e->type == SIMLINK_NOW_PLAYING;
+        char *(*ask)(const char *);
+        *(void **)&ask = dlsym(RTLD_DEFAULT, sound ? "tapsim_now_playing" : "tapsim_notifications");
+        char *result = ask ? ask(e->text) : NULL;
+        if (result) reply_result(l, e->request_id, result);
+        else simlink_reply_error(l, e->request_id, sound ? "the app does not use MediaPlayer, so the lock screen knows nothing about its sound" : "the app does not use UserNotifications");
+        free(result);
         return 1;
     }
     return 0;

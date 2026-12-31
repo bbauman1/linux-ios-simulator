@@ -463,6 +463,15 @@ char *tapsim_now_playing(const char *request) {
                           : "{\"title\":\"Song\",\"artist\":\"Singer\",\"elapsed\":65,\"duration\":190,\"playing\":false,\"artwork\":false,\"commands\":[\"toggle\"]}");
 }
 
+/* What UserNotifications has in real apps. */
+char *tapsim_notifications(const char *request) {
+    static int shown;
+    if (strstr(request, "nope")) return strdup("{\"error\":\"no waiting notification has the identifier nope\"}");
+    if (strstr(request, "\"deliver\":\"tea\"")) { shown = 1; show_push("{\"alert\":{\"body\":\"Tea is ready\"}}"); }
+    return strdup(shown ? "{\"waiting\":[],\"shown\":[{\"id\":\"tea\",\"title\":\"Tea\",\"subtitle\":\"\",\"body\":\"Tea is ready\",\"actions\":[\"Stop\"]}]}"
+                        : "{\"waiting\":[{\"id\":\"tea\",\"title\":\"Tea\",\"subtitle\":\"\",\"body\":\"Tea is ready\",\"when\":\"2030-01-01T09:00:00Z\",\"repeats\":true}],\"shown\":[]}");
+}
+
 int main(void) {
     static const char *names[] = {
         "Apples", "Bananas", "Bread", "Butter", "Carrots", "Cheddar", "Coffee", "Eggs",
@@ -535,7 +544,7 @@ int main(void) {
                 snprintf(last_url, sizeof last_url, "%s", e.text);
                 simlink_reply_ok(sim, e.request_id);
                 break;
-            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOW_PLAYING: simlink_serve(sim, &e); break;
+            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOTIFICATIONS: case SIMLINK_NOW_PLAYING: simlink_serve(sim, &e); break;
             default: simlink_reply_error(sim, e.request_id, "not supported by this app");
             }
         }

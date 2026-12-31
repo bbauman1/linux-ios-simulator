@@ -166,6 +166,42 @@ extension UNUserNotificationCenterDelegate {
     default: deliver(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: UNPushNotificationTrigger(repeats: false))); return nil
     }
   }
+  /// For the viewer: what waits and what was shown. It can also show a waiting one now, or answer one that was shown.
+  func manage(_ request: [String: String]) -> [String: Any] {
+    if let id = request["deliver"] {
+      guard let request = lock.withLock({ () -> UNNotificationRequest? in
+        guard let place = pending.firstIndex(where: { $0.request.identifier == id }) else { return nil }
+        let item = pending.remove(at: place); item.timer.cancel(); return item.request
+      }) else { return ["error": "no waiting notification has the identifier \(id)"] }
+      deliver(request)
+      if request.trigger?.repeats == true { schedule(request) }
+    }
+    if let id = request["open"] {
+      guard let content = lock.withLock({ (delivered.first { $0.request.identifier == id } ?? banner.flatMap { $0.request.identifier == id ? $0 : nil })?.request.content }) else { return ["error": "no notification that was shown has the identifier \(id)"] }
+      var action = UNNotificationDefaultActionIdentifier
+      if let name = request["action"] {
+        let actions = actions(of: content)
+        guard let found = actions.first(where: { $0.identifier == name || $0.title == name }) else { return ["error": "the notification has no action \(name). It has: \(actions.isEmpty ? "none" : actions.map(\.title).joined(separator: ", "))"] }
+        action = found.identifier
+      }
+      tap(id, action, request["text"])
+    }
+    func describe(_ request: UNNotificationRequest) -> [String: Any] {
+      let content = request.content
+      var item: [String: Any] = ["id": request.identifier, "title": content.title, "subtitle": content.subtitle, "body": content.body]
+      let actions = actions(of: content).map(\.title); if !actions.isEmpty { item["actions"] = actions }
+      return item
+    }
+    let (waiting, shown) = lock.withLock { (pending.map(\.request), delivered.map(\.request)) }
+    return ["shown": shown.map(describe), "waiting": waiting.map { request in
+      var item = describe(request)
+      // Not next(after:), which is for scheduling. A trigger for a place has no date.
+      let date = (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() ?? (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+      item["when"] = date.map { ISO8601DateFormatter().string(from: $0) }; item["repeats"] = request.trigger?.repeats ?? false
+      return item
+    }]
+  }
+  private func actions(of content: UNNotificationContent) -> [UNNotificationAction] { lock.withLock { categories.first { $0.identifier == content.categoryIdentifier }?.actions ?? [] } }
   func details(_ id: String) -> [String: Any] {
     guard let content = lock.withLock({ banner?.request.identifier == id ? banner?.request.content : delivered.first { $0.request.identifier == id }?.request.content }) else { return [:] }
     var details: [String: Any] = [:]
@@ -217,6 +253,13 @@ extension UNUserNotificationCenterDelegate {
 @_cdecl("tapsim_receive_push") public func receivePush(_ json: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
   guard let payload = try? JSONSerialization.jsonObject(with: Data(String(cString: json).utf8)) as? [String: Any] else { return strdup("the payload is not a JSON object") }
   return UNUserNotificationCenter.current().receive(payload).flatMap { strdup($0) }
+}
+
+/// The same for `UNUserNotificationCenter.manage`, whose answer is JSON for the caller to free.
+@_cdecl("tapsim_notifications") public func manageNotifications(_ json: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+  let request = (try? JSONSerialization.jsonObject(with: Data(String(cString: json).utf8))) as? [String: String] ?? [:]
+  let answer = (try? JSONSerialization.data(withJSONObject: UNUserNotificationCenter.current().manage(request), options: .sortedKeys)) ?? Data("{}".utf8)
+  return strdup(String(decoding: answer, as: UTF8.self))
 }
 
 /// Banners are drawn by the program that runs the app, on the main thread. It gives a function that gets identifier, title, subtitle and body.
