@@ -58,7 +58,8 @@ open class MKUserLocation: NSObject, MKAnnotation, @unchecked Sendable {
   open internal(set) var location: CLLocation?
   open var coordinate: CLLocationCoordinate2D { location?.coordinate ?? kCLLocationCoordinate2DInvalid }
   open var isUpdating: Bool { false }
-  open var heading: CLHeading? { nil }
+  /// Only while the map turns with the device.
+  open internal(set) var heading: CLHeading?
   open var title: String? = "My Location", subtitle: String?
   override init() {}
 }

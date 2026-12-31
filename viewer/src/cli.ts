@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -203,6 +203,7 @@ async function main(): Promise<void> {
     input[pair.slice(0, at)] = pair.slice(at + 1);
   }
   const { out, ...given } = input;
+  if (typeof given.gpx === "string") given.gpx = resolve(given.gpx); // the server has a folder of its own
   const { image, video, json, settled } = await call(current(), command, convert(command, given));
   const media = image ?? video;
   if (media) {

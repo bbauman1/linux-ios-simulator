@@ -28,12 +28,12 @@ enum Device {
 
   static var coordinate: CLLocationCoordinate2D? { lock.withLock { place } }
   static var location: CLLocation? {
-    let (place, pace) = lock.withLock { (place, pace) }
-    return place.map { CLLocation(coordinate: $0, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, course: pace.course, courseAccuracy: pace.course < 0 ? -1 : 5, speed: pace.speed, speedAccuracy: pace.speed < 0 ? -1 : 0.5, timestamp: Date()) }
+    let (here, now) = lock.withLock { (place, pace) }
+    return here.map { CLLocation(coordinate: $0, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, course: now.course, courseAccuracy: now.course < 0 ? -1 : 5, speed: now.speed, speedAccuracy: now.speed < 0 ? -1 : 0.5, timestamp: Date()) }
   }
   static var isMoving: Bool { lock.withLock { pace.speed > 0 } }
   /// Where the top of the device points: where it was turned to, or else where it went last, or else north.
-  static var heading: CLHeading { lock.withLock { CLHeading(turned ?? facing, knowsNorth: place != nil) } }
+  static var heading: CLHeading { lock.withLock { () -> CLHeading in CLHeading(turned ?? facing, knowsNorth: place.map { _ in true } ?? false) } }
   static let hasCompass = ProcessInfo.processInfo.environment["SIM_HEADING"] != "none"
   /// Between 0 and 360, or nil for what is no direction.
   static func direction(_ degrees: Double) -> Double? { guard degrees.isFinite else { return nil }; let d = degrees.truncatingRemainder(dividingBy: 360); return d < 0 ? d + 360 : d }

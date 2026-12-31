@@ -15,7 +15,16 @@ import UIKit
   private var wanted: Scene?, isDrawing = false, isStale = false
   private var token = 0
 
+  private struct Weak { weak var feed: PictureFeed? }
+  private static var all: [Weak] = []
+  /// Whether a map in this app still waits for something. One that is offline doesn't, nor one whose server failed.
+  static var isAnyLoading: Bool {
+    all.removeAll { $0.feed == nil }
+    return all.contains { one in one.feed.map { $0.wanted != nil && ($0.isDrawing || $0.isStale || $0.picture.map { !$0.isComplete || $0.awaitsPlaces } ?? true) } ?? false }
+  }
+
   public init() {
+    Self.all.append(Weak(feed: self))
     token = Maps.shared.listen { [weak self] in
       // Tiles often come together.
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { MainActor.assumeIsolated { self?.tilesCame() } }
@@ -87,6 +96,13 @@ import UIKit
     }
   }
 }
+
+/// For the program that runs the app: what the app still waits for, although nothing moves, or nil. The text stays the caller's to read, not to free.
+/// Asked on the main thread.
+@_cdecl("tapsim_is_loading") public func whatIsLoading() -> UnsafePointer<CChar>? {
+  MainActor.assumeIsolated { PictureFeed.isAnyLoading } ? loadingText : nil
+}
+private nonisolated(unsafe) let loadingText = UnsafePointer(strdup("a map is still loading")!)
 
 extension Glyphs {
   /// Draws the icons of places once, because UIKit's images can only be drawn on the main thread.
