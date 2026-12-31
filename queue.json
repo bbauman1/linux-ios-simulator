@@ -79,6 +79,14 @@
    "title": "Run KiedyBus, a transit app, and show one tip at a time",
    "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived, `UISceneSession.stateRestorationActivity` (kept, not yet restored).\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
    "since": 1798675090.2111924
+  },
+  {
+   "pr": 1000081,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "0d603db85fc4d829e2bbef5ee7d448186a527a28",
+   "title": "SwiftUI cells as high as their text, casts between UIFont and CTFont with Objective-C, and Eureka's framework",
+   "body": "- SwiftUI in table cells (`UIHostingConfiguration`) and in Auto Layout is as high as its text needs at the width that it gets. Text over two lines was cut off. The new test `uikit-bridge/Tests/hosted-cells.swift` fails without the change.\n- Apps built with the compiler that knows Objective-C can cast between `UIFont` and `CTFont`. The source rewriter has a mode for only those casts, `--only-casts`, and simbuild uses it for targets that name `CTFont`.\n- Swift that calls `mutableArrayValue(forKey:)` and its relatives, as Eureka does, also makes simbuild pick that compiler. With it a framework's generated header for its Swift classes goes into the framework's `Headers` folder, where its module map looks for it. Eureka's framework compiles unedited.\n- Traits that SwiftUI's environment no longer sets are taken off the UIKit views inside.\n- `#available` inside a text stays as it is, and without `SIM_IOS` version checks follow the version that UIKit chose for the device.\n- `.toolbar(.hidden, for: .tabBar)` and the like on a `Group` of tabs count.\n\nTested: all of the bridge's tests, the 464 tests of SwiftUI and the 109 of the build tool pass. UIKit, Core Data and SwiftUI compile with the compiler for Objective-C apps.\n\nNot tested: the other frameworks with that compiler, and Eureka's example app, which needs MapKit from it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798675338.185945
   }
  ],
  "refused": {
@@ -92,8 +100,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675337.0445426,
-  "beat": 1798675337.0445428
+  "since": 1798675340.5312512,
+  "beat": 1798675340.5312512
  },
  "limit": 8,
  "runs": [
@@ -421,7 +429,7 @@
   1000067,
   1000068
  ],
- "last": 1000080,
+ "last": 1000081,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
