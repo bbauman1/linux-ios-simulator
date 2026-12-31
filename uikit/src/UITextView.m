@@ -501,7 +501,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _storage.length ? [_storage.string substringWithRange:r.simRange] : nil; }
 - (id)insertDictationResultPlaceholder {
   if (_selection.length) [self simReplace:_selection with:@""];
-  return [[NSObject new] autorelease];
+  return [NSObject new];
 }
 - (void)removeDictationResultPlaceholder:(id)placeholder willInsertResult:(BOOL)will {}
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
