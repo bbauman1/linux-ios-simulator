@@ -338,6 +338,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }
+    var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
 
