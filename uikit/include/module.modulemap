@@ -4,126 +4,126 @@ module UIKit [system] {
   umbrella header "UIKit/UIKit.h"
   export *
   // UIKit.h has it all; these make `import UIKit.UIImage` and the like compile.
-  module UIGestureRecognizerSubclass {}
-  module UIAccessibility {}
-  module UIActivity {}
-  module UIActivityIndicatorView {}
-  module UIActivityViewController {}
-  module UIAlertController {}
-  module UIAlertView {}
-  module UIAppearance {}
-  module UIApplication {}
-  module UIApplicationShortcutItem {}
-  module UIBarAppearance {}
-  module UIBarButtonItem {}
-  module UIBarItem {}
-  module UIBezierPath {}
-  module UIBlurEffect {}
-  module UIButton {}
-  module UICalendarView {}
-  module UICollectionView {}
-  module UICollectionViewCell {}
-  module UICollectionViewCompositionalLayout {}
-  module UICollectionViewLayout {}
-  module UIColor {}
-  module UIColorPicker {}
-  module UIContentConfiguration {}
-  module UIContentUnavailableConfiguration {}
-  module UIContextMenuInteraction {}
-  module UIControl {}
-  module UIControls {}
-  module UICoordinateSpace {}
-  module UIDevice {}
-  module UIDiffableDataSource {}
-  module UIDocument {}
-  module UIDragInteraction {}
-  module UIDropPlaceholder {}
-  module UIDynamicAnimator {}
-  module UIEditMenuInteraction {}
-  module UIEvent {}
-  module UIFeedbackGenerator {}
-  module UIFindInteraction {}
-  module UIFocus {}
-  module UIFocusEnvironment {}
-  module UIFont {}
-  module UIFontPickerViewController {}
-  module UIGeometry {}
-  module UIGestureRecognizer {}
-  module UIGraphicsPDF {}
-  module UIHover {}
-  module UIImage {}
-  module UIImagePickerController {}
-  module UIImageView {}
-  module UIInputView {}
-  module UIKey {}
-  module UIKeyCommand {}
-  module UIKeyboard {}
-  module UILabel {}
-  module UILocalNotification {}
-  module UILocalizedIndexedCollation {}
-  module UIMenu {}
-  module UIMenuBuilder {}
-  module UIMenuController {}
-  module UIMotionEffect {}
-  module UINavigationBar {}
-  module UINavigationController {}
-  module UINib {}
-  module UIOrientation {}
-  module UIPageControl {}
-  module UIPageViewController {}
-  module UIPanGestureRecognizer {}
-  module UIPasteControl {}
-  module UIPasteboard {}
-  module UIPickerView {}
-  module UIPickers {}
-  module UIPointerInteraction {}
-  module UIPopoverController {}
-  module UIPresentationController {}
-  module UIPress {}
-  module UIProgressView {}
-  module UIRefreshControl {}
-  module UIResponder {}
-  module UIScene {}
-  module UIScrollView {}
-  module UISearchBar {}
-  module UISearchController {}
-  module UISegmentedControl {}
-  module UISlider {}
-  module UISmallServices {}
-  module UISplitViewController {}
-  module UIStackView {}
-  module UIStateRestoration {}
-  module UIStoryboard {}
-  module UIStringDrawing {}
-  module UISwitch {}
-  module UISystemExtras {}
-  module UISystemServices {}
-  module UITabBar {}
-  module UITabBarController {}
-  module UITableView {}
-  module UITableViewCell {}
-  module UITableViewController {}
-  module UITapGestureRecognizer {}
-  module UITextChecker {}
-  module UITextDragging {}
-  module UITextField {}
-  module UITextInput {}
-  module UITextInputMode {}
-  module UITextInteraction {}
-  module UITextItem {}
-  module UITextView {}
-  module UIToolbar {}
-  module UITouch {}
-  module UITrait {}
-  module UITraitCollection {}
-  module UIVibrancyEffect {}
-  module UIView {}
-  module UIViewController {}
-  module UIViewControllerPreviewing {}
-  module UIViewMore {}
-  module UIViewPropertyAnimator {}
-  module UIVisualEffectView {}
-  module UIWebView {}
-  module UIWindow {}
-  module UIZoomTransition {}
+  module UIGestureRecognizerSubclass { export UIKit }
+  module UIAccessibility { export UIKit }
+  module UIActivity { export UIKit }
+  module UIActivityIndicatorView { export UIKit }
+  module UIActivityViewController { export UIKit }
+  module UIAlertController { export UIKit }
+  module UIAlertView { export UIKit }
+  module UIAppearance { export UIKit }
+  module UIApplication { export UIKit }
+  module UIApplicationShortcutItem { export UIKit }
+  module UIBarAppearance { export UIKit }
+  module UIBarButtonItem { export UIKit }
+  module UIBarItem { export UIKit }
+  module UIBezierPath { export UIKit }
+  module UIBlurEffect { export UIKit }
+  module UIButton { export UIKit }
+  module UICalendarView { export UIKit }
+  module UICollectionView { export UIKit }
+  module UICollectionViewCell { export UIKit }
+  module UICollectionViewCompositionalLayout { export UIKit }
+  module UICollectionViewLayout { export UIKit }
+  module UIColor { export UIKit }
+  module UIColorPicker { export UIKit }
+  module UIContentConfiguration { export UIKit }
+  module UIContentUnavailableConfiguration { export UIKit }
+  module UIContextMenuInteraction { export UIKit }
+  module UIControl { export UIKit }
+  module UIControls { export UIKit }
+  module UICoordinateSpace { export UIKit }
+  module UIDevice { export UIKit }
+  module UIDiffableDataSource { export UIKit }
+  module UIDocument { export UIKit }
+  module UIDragInteraction { export UIKit }
+  module UIDropPlaceholder { export UIKit }
+  module UIDynamicAnimator { export UIKit }
+  module UIEditMenuInteraction { export UIKit }
+  module UIEvent { export UIKit }
+  module UIFeedbackGenerator { export UIKit }
+  module UIFindInteraction { export UIKit }
+  module UIFocus { export UIKit }
+  module UIFocusEnvironment { export UIKit }
+  module UIFont { export UIKit }
+  module UIFontPickerViewController { export UIKit }
+  module UIGeometry { export UIKit }
+  module UIGestureRecognizer { export UIKit }
+  module UIGraphicsPDF { export UIKit }
+  module UIHover { export UIKit }
+  module UIImage { export UIKit }
+  module UIImagePickerController { export UIKit }
+  module UIImageView { export UIKit }
+  module UIInputView { export UIKit }
+  module UIKey { export UIKit }
+  module UIKeyCommand { export UIKit }
+  module UIKeyboard { export UIKit }
+  module UILabel { export UIKit }
+  module UILocalNotification { export UIKit }
+  module UILocalizedIndexedCollation { export UIKit }
+  module UIMenu { export UIKit }
+  module UIMenuBuilder { export UIKit }
+  module UIMenuController { export UIKit }
+  module UIMotionEffect { export UIKit }
+  module UINavigationBar { export UIKit }
+  module UINavigationController { export UIKit }
+  module UINib { export UIKit }
+  module UIOrientation { export UIKit }
+  module UIPageControl { export UIKit }
+  module UIPageViewController { export UIKit }
+  module UIPanGestureRecognizer { export UIKit }
+  module UIPasteControl { export UIKit }
+  module UIPasteboard { export UIKit }
+  module UIPickerView { export UIKit }
+  module UIPickers { export UIKit }
+  module UIPointerInteraction { export UIKit }
+  module UIPopoverController { export UIKit }
+  module UIPresentationController { export UIKit }
+  module UIPress { export UIKit }
+  module UIProgressView { export UIKit }
+  module UIRefreshControl { export UIKit }
+  module UIResponder { export UIKit }
+  module UIScene { export UIKit }
+  module UIScrollView { export UIKit }
+  module UISearchBar { export UIKit }
+  module UISearchController { export UIKit }
+  module UISegmentedControl { export UIKit }
+  module UISlider { export UIKit }
+  module UISmallServices { export UIKit }
+  module UISplitViewController { export UIKit }
+  module UIStackView { export UIKit }
+  module UIStateRestoration { export UIKit }
+  module UIStoryboard { export UIKit }
+  module UIStringDrawing { export UIKit }
+  module UISwitch { export UIKit }
+  module UISystemExtras { export UIKit }
+  module UISystemServices { export UIKit }
+  module UITabBar { export UIKit }
+  module UITabBarController { export UIKit }
+  module UITableView { export UIKit }
+  module UITableViewCell { export UIKit }
+  module UITableViewController { export UIKit }
+  module UITapGestureRecognizer { export UIKit }
+  module UITextChecker { export UIKit }
+  module UITextDragging { export UIKit }
+  module UITextField { export UIKit }
+  module UITextInput { export UIKit }
+  module UITextInputMode { export UIKit }
+  module UITextInteraction { export UIKit }
+  module UITextItem { export UIKit }
+  module UITextView { export UIKit }
+  module UIToolbar { export UIKit }
+  module UITouch { export UIKit }
+  module UITrait { export UIKit }
+  module UITraitCollection { export UIKit }
+  module UIVibrancyEffect { export UIKit }
+  module UIView { export UIKit }
+  module UIViewController { export UIKit }
+  module UIViewControllerPreviewing { export UIKit }
+  module UIViewMore { export UIKit }
+  module UIViewPropertyAnimator { export UIKit }
+  module UIVisualEffectView { export UIKit }
+  module UIWebView { export UIKit }
+  module UIWindow { export UIKit }
+  module UIZoomTransition { export UIKit }
 }

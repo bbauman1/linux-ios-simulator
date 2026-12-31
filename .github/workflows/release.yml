@@ -45,13 +45,13 @@ jobs:
             .sim/stamps/swift
             .sim/stamps/objc-runtime
           key: base-${{ hashFiles('rendering/scripts/build-skia.sh', 'scripts/fetch-swift.py', 'scripts/setup.sh', 'uikit/scripts/setup-runtime.sh') }}
-      # Takes about 15 minutes. A second try carries on with the parts that are ready.
+      # Takes 15 to 35 minutes, depending on the machine. A second try carries on with the parts that are ready.
       - name: Build everything
         id: setup
         if: steps.new.outputs.yes
         run: |
           set -o pipefail
-          for try in 1 2; do timeout -k 30 40m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
+          for try in 1 2; do timeout -k 30 60m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
           exit 1
       - name: Say what went wrong
         if: failure() && steps.setup.outcome == 'failure'
@@ -75,9 +75,10 @@ jobs:
           docker run -d --name clean -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst -e OUTSIDE_APPS=/tmp/apps ubuntu:24.04 sleep infinity
           clean() { docker exec clean bash -ec "export PATH=/node/bin:\$PATH; $1"; }
           clean 'bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh --build'
-          clean '/repo/scripts/try-update.sh'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
+          # Last, because an update drops the packages that were downloaded for the apps, and they can't be opened after that without a network.
+          clean '/repo/scripts/try-update.sh'
       - name: Say what did not work
         if: failure() && steps.trial.outcome == 'failure'
         run: |
@@ -87,7 +88,7 @@ jobs:
       - name: Compile everything for apps with Objective-C
         id: objc
         if: steps.new.outputs.yes
-        timeout-minutes: 40
+        timeout-minutes: 70
         continue-on-error: true
         run: |
           set -o pipefail; exec > >(tee objc.log) 2>&1

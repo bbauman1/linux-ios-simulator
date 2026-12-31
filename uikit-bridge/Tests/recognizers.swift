@@ -55,6 +55,11 @@ struct Page: View {
         .coordinateSpace(.named("page"))
     }
 }
+/// Has only one of three methods that differ in a type.
+final class Choosy: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { log.append("receive"); return touch.location(in: nil).y < 60 }
+    @objc func tapped() { log.append("tapped") }
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -94,6 +99,15 @@ struct Page: View {
         for d in stride(from: 10.0, through: 60, by: 10) { touch(1, 1, x + 20 + d, y + 150); advance(0.02) }
         touch(3, 1, x + 80, y + 150); advance(0.1)
         check("a pan, moved \(moved)", log == ["asked", "began", "ended"] && moved.x > 40 && moved.x <= 60 && moved.y == 0)
+        let choosy = Choosy(), tapped = UITapGestureRecognizer(target: choosy, action: #selector(Choosy.tapped)), view = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        tapped.delegate = choosy
+        view.addGestureRecognizer(tapped)
+        window!.addSubview(view)
+        advance(0.05)
+        tap(100, 30)
+        check("a delegate that lets a touch through", log == ["receive", "tapped"])
+        tap(100, 90)
+        check("and one that doesn't", log == ["receive"])
         print(failed == 0 ? "recognizers: all passed" : "recognizers: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

@@ -27,6 +27,13 @@
 @implementation NSBundle (AppleNames)
 - (NSURL *)appStoreReceiptURL { return [[self.bundleURL URLByAppendingPathComponent:@"_MASReceipt"] URLByAppendingPathComponent:@"receipt"]; }
 @end
+@implementation NSOperation (AppleNames)
+- (NSString *)name { return objc_getAssociatedObject(self, @selector(name)); }
+- (void)setName:(NSString *)name { objc_setAssociatedObject(self, @selector(name), name, OBJC_ASSOCIATION_COPY); }
+@end
+@implementation NSError (AppleNames)
+- (NSString *)helpAnchor { return self.userInfo[@"NSHelpAnchor"]; }
+@end
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
@@ -92,6 +99,14 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @end
 @implementation NSOutputStream (AppleNames)
 - (instancetype)initWithURL:(NSURL *)url append:(BOOL)append { return url.isFileURL ? [self initToFileAtPath:url.path append:append] : nil; }
+@end
+@implementation NSCalendar (AppleNames)
+- (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
+  return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
+}
+@end
+@implementation NSURLCache (AppleNames)
+- (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
 @implementation NSURLSessionDownloadTask (AppleNames)
 - (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }

@@ -52,3 +52,8 @@ open class LPLinkView: UIView {
     site.frame = CGRect(x: 12, y: top + 10 + h.title + 2, width: max(width - 24, 0), height: max(h.site - 2, 0))
   }
 }
+
+extension UIActivityItemSource {
+  /// On iOS a function of the protocol that may be missing. Here it always is, because the share sheet shows what the placeholder is and doesn't ask.
+  public var activityViewControllerLinkMetadata: ((UIActivityViewController) -> LPLinkMetadata?)? { nil }
+}

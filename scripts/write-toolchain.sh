@@ -19,7 +19,7 @@ cat > "$sim/toolchain.json" <<JSON
   "librarySearchPaths": ["$sim/modules/uikit", "$sim/modules/os"],
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "CoreGraphics", "os_lock", "FoundationAdditions", "_CombineNames", "Security"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
-  "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
+  "headerSearchPaths": ["$headers", "$sim/modules/uikit", "$sim/modules/uikit/darwin/headers"],
   "linuxPackages": ["grdb.swift", "opencombine", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-numerics", "swift-system", "xctest-dynamic-overlay", "zipfoundation"],
   "linuxPackageModulePaths": { "grdb.swift": ["$sim/modules/combine"] },
   "pluralStrings": false,
