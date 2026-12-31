@@ -13,52 +13,15 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension NLTagger {
   public static func requestAssets(for a: NLLanguage, tagScheme: NLTagScheme, completionHandler: @escaping (NLTagger.AssetsResult, (any Error)?) -> Void) { _idle(); return completionHandler(.available, _unavailable()) }
-  public func setOrthography(_ a: NSOrthography, range: Range<String.Index>) { _idle() }
-  public func tagHypotheses(at: String.Index, unit: NLTokenUnit, scheme: NLTagScheme, maximumCount: Int) -> ([String : Double], Range<String.Index>) { _missing("tagHypotheses") }
-  public func tokenRange(for a: Range<String.Index>, unit: NLTokenUnit) -> Range<String.Index> { _missing("tokenRange") }
   public func setModels(_ a: [NLModel], forTagScheme: NLTagScheme) { _idle() }
   public func models(forTagScheme: NLTagScheme) -> [NLModel] { _idle(); return [] }
-  public func setGazetteers(_ a: [NLGazetteer], for b: NLTagScheme) { _idle() }
-  public func gazetteers(for a: NLTagScheme) -> [NLGazetteer] { _idle(); return [] }
   public static func requestAssets(for a: NLLanguage, tagScheme: NLTagScheme) async throws -> NLTagger.AssetsResult { try await withCheckedThrowingContinuation { (done: CheckedContinuation<NLTagger.AssetsResult, any Error>) in requestAssets(for: a, tagScheme: tagScheme, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension NLTagger { public enum AssetsResult: Int, Sendable {
-  case available
-  case notAvailable
-  case error
+  case available = 0
+  case notAvailable = 1
+  case error = 2
 } }
-open class NLGazetteer: NSObject, @unchecked Sendable {
-  open var data: Data = Data()
-  open var language: NLLanguage? = nil
-  public convenience init(contentsOf: URL) throws { self.init() }
-  public convenience init(data: Data) throws { self.init(); self.data = data }
-  public convenience init(dictionary: [String : [String]], language: NLLanguage? = nil) throws { self.init(); self.language = language }
-  public convenience init(contentsOfURL: URL) throws { self.init() }
-  public static func write(_ a: [String : [String]], language: NLLanguage? = nil, to: URL) throws { throw _unavailable() }
-  open func label(for a: String) -> String? { _idle(); return nil }
-}
-open class NLEmbedding: NSObject, @unchecked Sendable {
-  open var dimension: Int = 0
-  open var vocabularySize: Int = 0
-  open var language: NLLanguage? = nil
-  open var revision: Int = 0
-  public convenience init(contentsOf: URL) throws { self.init() }
-  public convenience init(contentsOfURL: URL) throws { self.init() }
-  public static func wordEmbedding(for a: NLLanguage) -> NLEmbedding? { _idle(); return nil }
-  public static func wordEmbedding(for a: NLLanguage, revision: Int) -> NLEmbedding? { _idle(); return nil }
-  public static func sentenceEmbedding(for a: NLLanguage) -> NLEmbedding? { _idle(); return nil }
-  public static func sentenceEmbedding(for a: NLLanguage, revision: Int) -> NLEmbedding? { _idle(); return nil }
-  open func contains(_ a: String) -> Bool { _idle(); return false }
-  open func vector(for a: String) -> [Double]? { _idle(); return nil }
-  public static func write(_ a: [String : [Double]], language: NLLanguage? = nil, revision: Int, to: URL) throws { throw _unavailable() }
-  public static func currentRevision(for a: NLLanguage) -> Int { _idle(); return 0 }
-  public static func supportedRevisions(for a: NLLanguage) -> IndexSet { _idle(); return IndexSet() }
-  public static func currentSentenceEmbeddingRevision(for a: NLLanguage) -> Int { _idle(); return 0 }
-  public static func supportedSentenceEmbeddingRevisions(for a: NLLanguage) -> IndexSet { _idle(); return IndexSet() }
-}
-public enum NLDistanceType: Int, Sendable {
-  case cosine
-}
 open class NLContextualEmbedding: NSObject, @unchecked Sendable {
   open var dimension: Int = 0
   open var hasAvailableAssets: Bool = false
@@ -78,9 +41,9 @@ open class NLContextualEmbedding: NSObject, @unchecked Sendable {
   open func requestAssets() async throws -> NLContextualEmbedding.AssetsResult { try await withCheckedThrowingContinuation { (done: CheckedContinuation<NLContextualEmbedding.AssetsResult, any Error>) in requestAssets(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension NLContextualEmbedding { public enum AssetsResult: Int, Sendable {
-  case available
-  case notAvailable
-  case error
+  case available = 0
+  case notAvailable = 1
+  case error = 2
 } }
 open class NLContextualEmbeddingResult: NSObject, @unchecked Sendable {
   private var _language: NLLanguage?; open var language: NLLanguage { get { _language ?? _missing() } set { _language = newValue } }
@@ -150,6 +113,6 @@ open class NLModelConfiguration: NSObject, @unchecked Sendable {
   public static func currentRevision(for a: NLModel.ModelType) -> Int { _idle(); return 0 }
 }
 extension NLModel { public enum ModelType: Int, Sendable {
-  case sequence
-  case classifier
+  case sequence = 1
+  case classifier = 0
 } }

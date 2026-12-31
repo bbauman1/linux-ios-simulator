@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import FoundationAdditions
 
 public typealias CBL2CAPPSM = UInt16
 
@@ -22,7 +23,7 @@ final class Radio: @unchecked Sendable {
   static let shared = Radio()
   let state: CBManagerState, authorization: CBManagerAuthorization, devices: [Device]
   private init() {
-    guard let text = ProcessInfo.processInfo.environment["SIM_BLUETOOTH"], !text.isEmpty else { state = .unsupported; authorization = .allowedAlways; devices = []; return }
+    guard let text = ProcessInfo.processInfo.environment["SIM_BLUETOOTH"], !text.isEmpty else { state = .unsupported; authorization = .allowedAlways; devices = []; simulatorHint("SIM_BLUETOOTH", "Bluetooth is not supported here, as in Apple's simulator. Start the app with SIM_BLUETOOTH=<file.json>, a list of devices, to find some."); return }
     if text == "off" { state = .poweredOff; authorization = .allowedAlways; devices = []; return }
     if text == "denied" { state = .unauthorized; authorization = .denied; devices = []; return }
     var found: [Device] = []

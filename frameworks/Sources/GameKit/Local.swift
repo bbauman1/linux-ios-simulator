@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 import UIKit
 
 // Game Center for one player. SIM_GAME_CENTER=<name> is who is signed in; without it, signing in fails as it does when a person says no.
@@ -63,7 +64,7 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
   open func authenticate(completionHandler: (((any Error)?) -> Void)? = nil) { signIn { completionHandler?($0) } }
   private func signIn(_ done: @escaping ((any Error)?) -> Void) {
     DispatchQueue.main.async { [self] in
-      guard let wish = ProcessInfo.processInfo.environment["SIM_GAME_CENTER"], !wish.isEmpty else { done(GKError(.cancelled)); return }
+      guard let wish = ProcessInfo.processInfo.environment["SIM_GAME_CENTER"], !wish.isEmpty else { simulatorHint("SIM_GAME_CENTER", "Signing in to Game Center was cancelled, because no player is set. Start the app with SIM_GAME_CENTER=<name> to sign in."); done(GKError(.cancelled)); return }
       let isNew = !signedIn; name = wish; number = String(wish.utf8.reduce(5381 as UInt64) { $0 &* 33 &+ UInt64($1) }, radix: 16); signedIn = true
       if isNew { NotificationCenter.default.post(name: .GKPlayerAuthenticationDidChangeNotificationName, object: self) }; done(nil)
     }

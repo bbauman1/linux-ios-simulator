@@ -4,7 +4,7 @@ import Dispatch
 import Foundation
 internal import SimSound
 
-// Audio queues. Recording gives silence at the right pace, since there is no microphone. Compressed sound isn't decoded: it is silent for as long as it lasts.
+// Audio queues. Recording gives silence at the right pace, since there is no microphone. Compressed sound is decoded when its buffer is handed in. Kinds that can't be decoded are silent for as long as they last.
 
 public typealias AudioQueueRef = OpaquePointer
 public typealias AudioQueueTimelineRef = OpaquePointer
@@ -32,7 +32,20 @@ private final class Queue: @unchecked Sendable {
   init(_ about: AudioStreamBasicDescription, records: Bool) { self.about = about; self.records = records; levels = Array(repeating: .init(), count: Int(about.mChannelsPerFrame)) }
   static func of(_ id: AudioQueueRef) -> Queue { Unmanaged<Queue>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
 
+  /// The samples of the waiting buffers whose packets are compressed
+  private var decoded: [AudioQueueBufferRef: [[Float]]] = [:]
+  lazy var decoder: _SoundDecoder? = records || SampleFormat(about) != nil ? nil : _SoundDecoder(about)
+  func decode(_ buffer: AudioQueueBufferRef, _ packets: Int, _ descriptions: UnsafePointer<AudioStreamPacketDescription>?) {
+    guard let decoder, let descriptions else { return }
+    let bytes = UnsafeRawBufferPointer(start: buffer.pointee.mAudioData, count: Int(buffer.pointee.mAudioDataByteSize)); var all: [[Float]] = []
+    for i in 0..<packets {
+      let start = Int(descriptions[i].mStartOffset), end = start + Int(descriptions[i].mDataByteSize); guard start >= 0, start <= end, end <= bytes.count else { break }
+      let part = decoder.decode(UnsafeRawBufferPointer(rebasing: bytes[start..<end])); if all.isEmpty { all = part } else { for c in all.indices where c < part.count { all[c] += part[c] } }
+    }
+    decoded[buffer] = all
+  }
   func length(_ buffer: AudioQueueBufferRef) -> Double {
+    if let sound = decoded[buffer] { return Double(sound.map(\.count).min() ?? 0) }
     let one = buffer.pointee
     if about.mBytesPerFrame > 0 { return Double(one.mAudioDataByteSize / about.mBytesPerFrame) }
     if about.mBytesPerPacket > 0 { return Double(one.mAudioDataByteSize / about.mBytesPerPacket * max(about.mFramesPerPacket, 1)) }
@@ -51,12 +64,15 @@ private final class Queue: @unchecked Sendable {
       let all = Int(length(buffer)), from = Int(used), many = min(wanted - made, all - from), list = AudioBufferList.allocate(maximumBuffers: 1); defer { free(list.unsafeMutablePointer) }
       if from == 0, metering != 0 { measure(buffer) }
       list[0] = .init(mNumberChannels: about.mChannelsPerFrame, mDataByteSize: buffer.pointee.mAudioDataByteSize, mData: buffer.pointee.mAudioData)
-      if many > 0, let sound = Channels(about, list) {
+      if many > 0, let sound = decoded[buffer] {
+        let left = sound[0], right = sound.count > 1 ? sound[1] : left
+        for i in 0..<many { out[(made + i) * 2] = left[from + i] * sides[0]; out[(made + i) * 2 + 1] = right[from + i] * sides[1] }
+      } else if many > 0, let sound = Channels(about, list) {
         let right = sound.starts.count > 1 ? 1 : 0
         for i in 0..<min(many, sound.frames - from) { out[(made + i) * 2] = Float(sound.read(0, from + i)) * sides[0]; out[(made + i) * 2 + 1] = Float(sound.read(right, from + i)) * sides[1] }
       }
       made += max(many, 0); used += Double(max(many, 0)); frames += Double(max(many, 0))
-      if Int(used) >= all { waiting.removeFirst(); used = 0; calls { [self] in played?(id, buffer) } }
+      if Int(used) >= all { waiting.removeFirst(); decoded[buffer] = nil; used = 0; calls { [self] in played?(id, buffer) } }
     }
   }
   /// Called with the lock held. The mixer keeps the queue until it is stopped.
@@ -114,7 +130,7 @@ private final class Queue: @unchecked Sendable {
   }
   func changed(_ property: AudioQueuePropertyID) { for (wanted, call, user) in listeners where wanted == property { calls { [self] in call(user, id, property) } } }
   /// Gives back what is still waiting. Called with the lock held.
-  func empty() { let all = waiting; waiting = []; used = 0; for buffer in all { calls { [self] in if records { give(buffer, 0, frames) } else { played?(id, buffer) } } } }
+  func empty() { let all = waiting; waiting = []; decoded = [:]; decoder?.reset(); used = 0; for buffer in all { calls { [self] in if records { give(buffer, 0, frames) } else { played?(id, buffer) } } } }
   deinit { for buffer in buffers { destroy(buffer) } }
   func destroy(_ buffer: AudioQueueBufferRef) { buffer.pointee.mAudioData.deallocate(); buffer.pointee.mPacketDescriptions?.deallocate(); buffer.deallocate() }
 }
@@ -161,6 +177,7 @@ public func AudioQueueAllocateBufferWithPacketDescriptions(_ id: AudioQueueRef, 
   guard !queue.disposed else { return kAudioQueueErr_DisposalPending }; guard queue.buffers.contains(buffer) else { return kAudioQueueErr_InvalidBuffer }
   if queue.waiting.contains(buffer) { return kAudioQueueErr_BufferEnqueuedTwice }; if !queue.records, buffer.pointee.mAudioDataByteSize == 0 { return kAudioQueueErr_BufferEmpty }
   if packets > 0, let descriptions, let own = buffer.pointee.mPacketDescriptions, UnsafePointer(own) != descriptions { let many = min(packets, buffer.pointee.mPacketDescriptionCapacity); own.update(from: descriptions, count: Int(many)); buffer.pointee.mPacketDescriptionCount = many }
+  if !queue.records, packets > 0 || buffer.pointee.mPacketDescriptionCount > 0 { queue.decode(buffer, Int(packets > 0 ? packets : buffer.pointee.mPacketDescriptionCount), descriptions ?? buffer.pointee.mPacketDescriptions.map { UnsafePointer($0) }) }
   queue.waiting.append(buffer); queue.lock.broadcast(); return noErr
 }
 @discardableResult public func AudioQueueEnqueueBufferWithParameters(_ id: AudioQueueRef, _ buffer: AudioQueueBufferRef, _ packets: UInt32, _ descriptions: UnsafePointer<AudioStreamPacketDescription>?, _ trimStart: UInt32, _ trimEnd: UInt32, _ count: UInt32, _ values: UnsafePointer<AudioQueueParameterEvent>?, _ start: UnsafePointer<AudioTimeStamp>?, _ actual: UnsafeMutablePointer<AudioTimeStamp>?) -> OSStatus {
@@ -215,7 +232,8 @@ public func AudioQueueGetProperty(_ id: AudioQueueRef, _ property: AudioQueuePro
   let queue = Queue.of(id)
   switch property {
   case kAudioQueueProperty_EnableLevelMetering: queue.lock.withLock { queue.metering = data.load(as: UInt32.self) }; return noErr
-  case kAudioQueueProperty_MagicCookie, kAudioQueueProperty_ChannelLayout, kAudioQueueProperty_CurrentDevice, kAudioQueueProperty_DecodeBufferSizeFrames, kAudioQueueProperty_EnableTimePitch, kAudioQueueProperty_TimePitchAlgorithm, kAudioQueueProperty_TimePitchBypass: return noErr
+  case kAudioQueueProperty_MagicCookie: queue.lock.withLock { queue.decoder?.cookie = Data(bytes: data, count: Int(size)) }; return noErr
+  case kAudioQueueProperty_ChannelLayout, kAudioQueueProperty_CurrentDevice, kAudioQueueProperty_DecodeBufferSizeFrames, kAudioQueueProperty_EnableTimePitch, kAudioQueueProperty_TimePitchAlgorithm, kAudioQueueProperty_TimePitchBypass: return noErr
   default: return kAudioQueueErr_InvalidProperty
   }
 }

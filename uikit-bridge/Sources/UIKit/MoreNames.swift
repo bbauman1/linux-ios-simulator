@@ -233,3 +233,47 @@ extension UITextView {
         set { _selectedRanges = newValue.map { NSValue(range: $0) } }
     }
 }
+
+extension UITabBarController.Sidebar {
+    public typealias Delegate = UITabBarControllerSidebarDelegate
+    public typealias Animating = UITabBarControllerSidebarAnimating
+    public enum ScrollTarget { case header, footer, tab(UITab) }
+    @MainActor public func scroll(to target: ScrollTarget, animated: Bool) {
+        switch target {
+        case .header: _scrollToHeader(animated: animated)
+        case .footer: _scrollToFooter(animated: animated)
+        case .tab(let t): _scroll(toTab: t, animated: animated)
+        }
+    }
+}
+extension UITabSidebarItem {
+    /// What a row of the sidebar is for.
+    public enum Content { case tab(UITab), action(UIAction) }
+    @MainActor public var content: Content { tab.map { .tab($0) } ?? .action(action!) }
+}
+extension UITabSidebarItem.Request {
+    @MainActor public var content: UITabSidebarItem.Content { tab.map { .tab($0) } ?? .action(action!) }
+}
+#if !SIM_OBJC_RUNTIME
+/// Saved as text, in the same form as `string(for:)`.
+extension NSCoder {
+    public func encode(_ value: UIEdgeInsets, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeUIEdgeInsets(forKey key: String) -> UIEdgeInsets { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.uiEdgeInsets(for: $0) } ?? .zero }
+    public func encode(_ value: UIOffset, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeUIOffset(forKey key: String) -> UIOffset { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.uiOffset(for: $0) } ?? .zero }
+    public func encode(_ value: NSDirectionalEdgeInsets, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeDirectionalEdgeInsets(forKey key: String) -> NSDirectionalEdgeInsets { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.nsDirectionalEdgeInsets(for: $0) } ?? .zero }
+    public func encode(_ value: CGAffineTransform, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeCGAffineTransform(forKey key: String) -> CGAffineTransform { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.cgAffineTransform(for: $0) } ?? .identity }
+    public func encode(_ value: CGVector, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeCGVector(forKey key: String) -> CGVector { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.cgVector(for: $0) } ?? .zero }
+}
+#endif
+
+extension UISheetPresentationController {
+    /// Nil keeps the system's radius.
+    public var preferredCornerRadius: CGFloat? {
+        get { _cornerRadius == UISheetPresentationControllerAutomaticDimension ? nil : _cornerRadius }
+        set { _cornerRadius = newValue ?? UISheetPresentationControllerAutomaticDimension }
+    }
+}

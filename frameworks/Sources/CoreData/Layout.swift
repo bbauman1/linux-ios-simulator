@@ -50,7 +50,7 @@ struct StoreLayout: Codable, Equatable {
     if tables.contains("_metadata"), let text = metadata(file, "layout"), let old = try? JSONDecoder().decode(StoreLayout.self, from: Data(text.utf8)) {
       if metadata(file, "hashes") == hashes { return }
       // Stores of tapsim until December 2026 kept what the hashes are made of. The same model gets its hashes now.
-      if !readOnly, let kept = metadata(file, "hashes").flatMap({ try? JSONDecoder().decode([String: Data].self, from: Data($0.utf8)) }), kept.count == list.count, list.allSatisfy({ entity in kept[entity.name ?? ""].map { $0.count != 32 && sha256($0) == entity.versionHash } == true }) { try set(file, "hashes", hashes); return }
+      if let kept = metadata(file, "hashes").flatMap({ try? JSONDecoder().decode([String: Data].self, from: Data($0.utf8)) }), kept.count == list.count, list.allSatisfy({ entity in kept[entity.name ?? ""].map { $0.count != 32 && sha256($0) == entity.versionHash } == true }) { if !readOnly { try set(file, "hashes", hashes) }; return }
       guard migrates else { throw failure(NSPersistentStoreIncompatibleVersionHashError, "The model used to open the store is incompatible with the one used to create the store") }
       guard infers else { throw failure(NSMigrationMissingMappingModelError, "Persistent store migration failed, missing mapping model.") }
       if readOnly { throw failure(NSPersistentStoreIncompatibleVersionHashError, "The model used to open the store is incompatible with the one used to create the store, which is read-only") }
