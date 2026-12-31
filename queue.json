@@ -97,6 +97,14 @@
    "title": "Second group of untried SwiftUI apps: Canvas, still bars, string titles, project fixes",
    "body": "Fifteen more open source SwiftUI apps were built unedited, one of them a collection of 46 small projects, and what opened was looked at screen by screen. This is what was wrong where the fault was tapsim's.\n\n- **Canvas** draws again when state that only its drawing code reads changes, and takes touches where nothing is drawn.\n- **Bars:** title and tab bars no longer blink along with an endless animation that a view next to them starts in `onAppear`. What follows from preferences settles before `onAppear` runs.\n- **SwiftUI names:** titles given as a plain `String` for about twenty more views and modifiers, `if` in menu commands, tab sections that take tabs and can be hidden, and default values of `@Entry` that need the main actor.\n- **Projects:** a package product that a target uses only on the Mac is left out. A file that uses Mach names through Foundation alone finds them. With member import visibility switched on, UIKit's members still come with SwiftUI. Asset names in capitals, such as `HWS`, also stay as written.\n- **Swift 6 mode:** completion handlers of system frameworks warn about captures that aren't Sendable, as in Xcode, where they were errors.\n- **Objective-C:** a `.m` file that holds no class, only functions that send messages, also gets the compiler for Objective-C. Core Data compiles for it again.\n- **Smaller names:** `CGPath.flattened(threshold:)` and `normalized(using:)`, `UIGraphicsImageRendererFormat.Range`, the times of a thread through `task_info`, and the app delegate's `window` as a doubly optional value.\n- **Icons:** 40 more names. They borrow the sizes of similar icons until they are measured.\n\nTests: new checks in the SwiftUI, frameworks, xcode-build and UIKit bridge tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798675415.335641
+  },
+  {
+   "pr": 1000084,
+   "branch": "glass/speed",
+   "sha": "a0a427c20d5910f9c7904d40a238a4ee59c82891",
+   "title": "SwiftUI: letters at the side of lists, pictures that go on under bars, one blur behind sticky headers",
+   "body": "SwiftUI, fitted to new captures of iOS 27.2:\n\n- `sectionIndexLabel` and `listSectionIndexVisibility`: letters at the side of a list that jump to its sections by tap or drag. 0.5% of pixels differ from iOS.\n- `backgroundExtensionEffect`: the mirrored copy is sharp at the view's edge and gets blurrier outwards, and there is none above or below in a page that scrolls. 0.1 to 0.2% of pixels differ. The renderer has a new `sr_context_begin_side_blur_layer` for it.\n- Plain lists, iOS 27 look: only the section at the top draws the blur behind the bar and its header (before, every section above did), and a jump leaves no old header behind.\n- Rounded lists under a small title: the first header sits 20 points higher.\n- A `Canvas` cuts its drawing at its own edges.\n\nTests: 513 SwiftUI tests, the renderer's tests with a new one for the sideways blur, and all pages of test apps 03, 04, 05, 06, 09, 10, 11, 13, 14 and 16 compared.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798675600.346334
   }
  ],
  "refused": {
@@ -110,8 +118,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675598.580537,
-  "beat": 1798675598.5805373
+  "since": 1798675603.2782679,
+  "beat": 1798675603.2782679
  },
  "limit": 8,
  "runs": [
@@ -466,7 +474,7 @@
   1000067,
   1000068
  ],
- "last": 1000083,
+ "last": 1000084,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
