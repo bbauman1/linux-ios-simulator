@@ -47,8 +47,16 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   func announce(_ ids: [String: Set<NSManagedObjectID>], from sender: NSManagedObjectContext) {
     for item in lock.withLock({ contexts }) { if let context = item.context, context !== sender, context.parent == nil, context.automaticallyMergesChangesFromParent { context.perform { context.merge(ids) } } }
     for store in persistentStores where (store.options?[NSPersistentStoreRemoteChangeNotificationPostOptionKey] as? NSNumber)?.boolValue == true {
-      NotificationCenter.default.post(name: .NSPersistentStoreRemoteChange, object: self, userInfo: [NSStoreUUIDKey: store.identifier as Any, "storeURL": store.url as Any])
+      NotificationCenter.default.post(name: .NSPersistentStoreRemoteChange, object: self, userInfo: [NSStoreUUIDKey: store.identifier as Any, "storeURL": store.url as Any].merging(store.keepsHistory ? [NSPersistentHistoryTokenKey: NSPersistentHistoryToken([store.identifier: store.lastTransaction])] : [:]) { $1 })
     }
+  }
+  private func record(_ entries: [HistoryEntry], _ context: NSManagedObjectContext) throws {
+    guard persistentStores.contains(where: \.keepsHistory) else { return }
+    for store in persistentStores where store.keepsHistory { try store.record(entries.filter { self.store($0.id) === store }, context) }
+  }
+  /// What a deleted object leaves behind: the attributes that the model wants to keep.
+  private func gone(_ id: NSManagedObjectID, _ values: [String: Any]?) -> HistoryEntry {
+    HistoryEntry(id: id, type: .delete, left: (values ?? [:]).filter { (id.entity.attributesByName[$0.key])?.preservesValueInHistoryOnDeletion == true })
   }
 
   // MARK: Stores
@@ -69,6 +77,7 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
     store.identifier = StoreLayout.metadata(file, "uuid") ?? UUID().uuidString
     store.metadata = Self.metadata(file, type).merging([NSStoreModelVersionHashesKey: Dictionary(entities.map { ($0.name ?? "", $0.versionHash) }) { $1 }, NSStoreModelVersionIdentifiersKey: managedObjectModel.versionIdentifiers.map(\.base)]) { $1 }
     store.persistentStoreCoordinator = self
+    if store.keepsHistory { try store.prepareHistory() }
     lock.withLock { persistentStores.append(store) }
     NotificationCenter.default.post(name: .NSPersistentStoreCoordinatorStoresDidChange, object: self, userInfo: ["added": [store]])
     return store
@@ -256,6 +265,8 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
                          [.int(key), .text(object.entity.name ?? ""), .int(object.version)] + values)
     }
     for object in new + updates { for relationship in object.entity.relationshipsByName.values where relationship.isToMany && !relationship.isTransient && object.changedKeys.contains(relationship.name) { try writeMany(object, relationship) } }
+    try record(new.map { HistoryEntry(id: $0.objectID, type: .insert) } + updates.map { object in HistoryEntry(id: object.objectID, type: .update, names: object.changedKeys.filter { object.entity.propertiesByName[$0]?.isTransient == false }) }
+               + gone.filter { !skipped.contains($0) }.map { self.gone($0.objectID, $0.committed) }, context)
     return outcome
   }
   private func writeMany(_ object: NSManagedObject, _ relationship: NSRelationshipDescription) throws {
@@ -347,15 +358,17 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
         let ids: [NSManagedObjectID]
         if let given = request.ids { ids = given } else { let fetch = NSFetchRequest<NSManagedObjectID>(); fetch.take(request.fetchRequest); fetch.resultType = .managedObjectIDResultType; ids = try context.fetch(fetch) }
         try inAll(persistentStores) {
-          var left = ids, seen = Set(ids)
+          var left = ids, seen = Set(ids), entries: [HistoryEntry] = []; let keeps = persistentStores.contains(where: \.keepsHistory)
           while let id = left.popLast() {
             for relationship in id.entity.relationshipsByName.values where !relationship.isTransient {
               let others = relationship.isToMany ? related(id, relationship) : (snapshot(id)?.values[relationship.name] as? NSManagedObjectID).map { [$0] } ?? []
               if relationship.deleteRule == .cascadeDeleteRule { for other in others where seen.insert(other).inserted { left.append(other) } }
-              else if let inverse = relationship.inverseRelationship, !inverse.isToMany { for other in others { if let key = other.key { try store(other)?.file.run("UPDATE \(table(other.entity)) SET \(name(inverse.name)) = NULL, _opt = _opt + 1 WHERE _pk = ?", [.int(key)]) } } }
+              else if let inverse = relationship.inverseRelationship, !inverse.isToMany { for other in others { if let key = other.key { try store(other)?.file.run("UPDATE \(table(other.entity)) SET \(name(inverse.name)) = NULL, _opt = _opt + 1 WHERE _pk = ?", [.int(key)]); if keeps, !seen.contains(other) { entries.append(HistoryEntry(id: other, type: .update, names: [inverse.name])) } } } }
             }
+            if keeps { entries.append(self.gone(id, snapshot(id)?.values)) }
             try remove(id)
           }
+          try record(entries, context)
         }
         return NSBatchDeleteResult(request.resultType == .resultTypeObjectIDs ? ids : request.resultType == .resultTypeCount ? ids.count : true, request.resultType)
       case let request as NSBatchUpdateRequest:
@@ -373,6 +386,8 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
             }
             try store.file.run("UPDATE \(table(object.entity)) SET \(parts.joined(separator: ", ")) WHERE _pk = ?", values + [.int(key)])
           }
+          let names = (request.propertiesToUpdate ?? [:]).keys.map { ($0.base as? NSPropertyDescription)?.name ?? "\($0.base)" }
+          try record(objects.map { HistoryEntry(id: $0.objectID, type: .update, names: names) }, context)
         }
         return NSBatchUpdateResult(request.resultType == .updatedObjectIDsResultType ? objects.map(\.objectID) : request.resultType == .updatedObjectsCountResultType ? objects.count : true, request.resultType)
       case let request as NSBatchInsertRequest:

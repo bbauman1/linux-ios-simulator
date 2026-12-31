@@ -206,7 +206,10 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   @discardableResult open func execute(_ request: NSPersistentStoreRequest) throws -> NSPersistentStoreResult {
     if let request = request as? any AsynchronousFetch { return request.start(self) }
     guard let coordinator = persistentStoreCoordinator else { throw failure(NSCoreDataError, "This context has no coordinator.") }
-    return try coordinator.batch(request, fresh())
+    if request is NSPersistentCloudKitContainerEventRequest { let none = NSPersistentCloudKitContainerEventResult(); none.result = [NSPersistentCloudKitContainer.Event](); return none }  // nothing is exchanged with iCloud
+    if let request = request as? NSPersistentHistoryChangeRequest { return try coordinator.performAndWait { try coordinator.history(request) } }
+    let context = fresh(); context.name = name; context.transactionAuthor = transactionAuthor
+    return try coordinator.batch(request, context)
   }
 
   // MARK: Saving
