@@ -68,7 +68,8 @@ struct FileEntry: Identifiable {
 struct FilePanel: View {
     enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move, /** In an app for documents, which starts with its files. */ browse(types: [UTType]) }
     let purpose: Purpose, finish: ([URL]?) -> Void
-    var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: "On My iPhone", purpose: purpose, finish: finish) } }
+    @Environment(\.isWideWindow) private var isWide
+    var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: isWide ? "On My iPad" : "On My iPhone", purpose: purpose, finish: finish) } }
 }
 struct FileFolder: View {
     let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void

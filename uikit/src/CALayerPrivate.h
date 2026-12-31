@@ -92,6 +92,7 @@ extern void SIMEndImplicitTransaction(void);
 
 /// What a layer shows, without its own transform and opacity. +1.
 extern SrImage *_Nullable SIMCopyLayerImage(CALayer *_Nonnull layer);
+extern void SIMDrawLayer(CALayer *_Nonnull layer, SrContext *_Nonnull c);  // the same as shapes and text
 typedef NS_ENUM(int, SIMTransitionKind) {
   SIMTransitionFade,
   SIMTransitionPushFromRight, SIMTransitionPushFromLeft, SIMTransitionPushFromTop, SIMTransitionPushFromBottom,

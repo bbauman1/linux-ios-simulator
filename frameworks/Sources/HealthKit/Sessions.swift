@@ -215,13 +215,14 @@ open class HKQuantitySeriesSampleBuilder: NSObject, @unchecked Sendable {
     values.append((quantity, interval))
   }
   open func discard() { done = true; values = [] }
-  open func finishSeries(metadata: [String: Any]? = nil, endDate: Date? = nil) async throws -> [HKQuantitySample] {
+  private func make(_ metadata: [String: Any]?) throws -> [HKQuantitySample] {
     guard !done, !values.isEmpty else { throw HKError(.errorInvalidArgument) }
     let made = values.sorted { $0.1.start < $1.1.start }.map { HKQuantitySample(type: quantityType, quantity: $0.0, start: $0.1.start, end: $0.1.end, device: device, metadata: metadata) }
     try Database.shared.save(made); done = true; return made
   }
+  open func finishSeries(metadata: [String: Any]? = nil, endDate: Date? = nil) async throws -> [HKQuantitySample] { try make(metadata) }
   open func finishSeries(metadata: [String: Any]? = nil, endDate: Date? = nil, completion: @escaping ([HKQuantitySample]?, (any Error)?) -> Void) {
-    let more = Box(metadata), done = Box(completion); Task { do { done.value(try await self.finishSeries(metadata: more.value, endDate: endDate), nil) } catch { done.value(nil, error) } }
+    do { completion(try make(metadata), nil) } catch { completion(nil, error) }
   }
 }
 

@@ -60,7 +60,7 @@ open class AUParameterGroup: AUParameterNode, @unchecked Sendable {
   open var allParameters: [AUParameter] { children.flatMap { ($0 as? AUParameterGroup)?.allParameters ?? ($0 as? AUParameter).map { [$0] } ?? [] } }
   fileprivate func fill(_ nodes: [AUParameterNode]) { children = nodes; for node in nodes { node.parent = self } }
   /// Apple's groups give their children for key-value coding.
-  open /*override*/ func value(forKey key: String) -> Any? { children.first { $0.identifier == key } }
+  /*override*/ open func value(forKey key: String) -> Any? { children.first { $0.identifier == key } }
 }
 open class AUParameter: AUParameterNode, @unchecked Sendable {
   open fileprivate(set) var address: AUParameterAddress = 0, minValue: AUValue = 0, maxValue: AUValue = 1, unit = AudioUnitParameterUnit.generic, unitName: String?, flags: AudioUnitParameterOptions = [], valueStrings: [String]?, dependentParameters: [NSNumber]?

@@ -9,6 +9,26 @@ public struct StyleContent: View {
     let view: AnyView
     public var body: some View { view }
 }
+/// Several views in a button's label lie side by side, and the style draws one button around them. Menus read them one by one.
+private struct InARow<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content
+    func makeNode(_ context: NodeContext) -> Node { InARowNode<Content>(context) }
+}
+private final class InARowNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        var env = env
+        env.stackAxis = .horizontal
+        child = reconcile(child, apart { (view as! InARow<Content>).content as any View }, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        let items = super.makeItems()
+        return items.count < 2 || env.isInMenu ? items : [LayoutContainerItem(id: host.itemID(id, 0), layout: HStackLayout(), items: items, env: env)]
+    }
+}
 public struct ButtonStyleConfiguration {
     public typealias Label = StyleContent
     public let role: ButtonRole?, label: Label, isPressed: Bool
@@ -221,7 +241,7 @@ public struct Button<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
 }
