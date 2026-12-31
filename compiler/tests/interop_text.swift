@@ -25,4 +25,23 @@ parts = []; e.enumerateSubstrings(in: NSRange(location: 0, length: e.length), op
 t("backwards \(parts)", parts == ["z", "e\u{301}", "👨‍👩‍👧", "a"])
 let numbered = Regex { "a"; Capture { OneOrMore(.digit) } }
 t("RegexBuilder", "a42".firstMatch(of: numbered)?.1 == "42")
+// Plurals: a bundle gives a text that finds its right form when the number is put in.
+let folder = NSTemporaryDirectory() + "plurals-\(getpid()).bundle"
+try! FileManager.default.createDirectory(atPath: folder + "/en.lproj", withIntermediateDirectories: true)
+func rule(_ type: String, _ forms: [String: String]) -> [String: String] { forms.merging(["NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": type]) { a, _ in a } }
+try! PropertyListSerialization.data(fromPropertyList: [
+  "days": ["NSStringLocalizedFormatKey": "%1$#@v1@", "v1": rule("d", ["zero": "Today", "one": "Yesterday", "other": "%1$d days ago"])],
+  "in": ["NSStringLocalizedFormatKey": "%@ has %#@n@ and %.1f", "n": rule("ld", ["one": "%ld page", "other": "%ld pages"])],
+] as [String: Any], format: .xml, options: 0).write(to: URL(fileURLWithPath: folder + "/en.lproj/Localizable.stringsdict"))
+try! "plain = \"Plain\";".write(toFile: folder + "/en.lproj/Localizable.strings", atomically: true, encoding: .utf8)
+let bundle = Bundle(path: folder)!
+let days = bundle.localizedString(forKey: "days", value: "none", table: nil)
+t("plural, other form: \(days)", days == "%1$d days ago")
+let three = [0, 1, 5].map { String(format: days, $0) }
+t("plural \(three)", three == ["Today", "Yesterday", "5 days ago"])
+t("plural, localizedStringWithFormat", String.localizedStringWithFormat(days, 1) == "Yesterday" && NSString.localizedStringWithFormat(days as NSString, 0) == "Today")
+let inside = bundle.localizedString(forKey: "in", value: nil, table: "")
+t("plural among others \(String(format: inside, "Ann", 1, 2.5))", String(format: inside, "Ann", 1, 2.5) == "Ann has 1 page and 2.5" && String(format: inside, "Ann" as NSString, 7, 2.5) == "Ann has 7 pages and 2.5")
+t("texts without plurals", bundle.localizedString(forKey: "plain", value: nil, table: nil) == "Plain" && bundle.localizedString(forKey: "lost", value: "V", table: nil) == "V" && String(format: "%d days ago", 1) == "1 days ago")
+try? FileManager.default.removeItem(atPath: folder)
 exit(failed ? 1 : 0)

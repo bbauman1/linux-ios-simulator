@@ -73,7 +73,7 @@ extension RenderNode {
     init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
-    private var covered: UIEdgeInsets?
+    private var covered: UIEdgeInsets?, told = UIEdgeInsets.zero
     override var safeAreaInsets: UIEdgeInsets { covered ?? super.safeAreaInsets }
     func move(to p: EmbeddedPlace) {
         // Without the part that is cut off, which `safeAreaInsets` of the view inside puts back.
@@ -85,10 +85,13 @@ extension RenderNode {
                                 bottom: max(0, e.bottom - (p.frame.maxY - area.maxY)), right: max(0, (end ? e.leading : e.trailing) - (p.frame.maxX - area.maxX)))
         }
         if frame != area { _simPlace(self, area) }
-        if reach != covered { covered = reach; _simSafeAreaChanged(self) }
+        covered = reach
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
+        // A place that moved can be under the bars, or no longer.
+        let safe = safeAreaInsets
+        if safe != told { told = safe; _simSafeAreaChanged(self) }
         if inner.alpha != p.opacity { inner.alpha = p.opacity }
         clipsToBounds = cuts
         if !p.masks.isEmpty, !area.isEmpty { fade(p, area) } else if let o = p.outline, !area.isEmpty {

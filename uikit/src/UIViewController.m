@@ -169,9 +169,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)setAdditionalSafeAreaInsets:(UIEdgeInsets)i {
   if (UIEdgeInsetsEqualToEdgeInsets(i, _additionalSafeAreaInsets)) return;
   _additionalSafeAreaInsets = i;
-  [self viewSafeAreaInsetsDidChange];
-  [_view safeAreaInsetsDidChange];
-  [_view setNeedsLayout];
+  if (_view) [_view simSafeAreaChanged]; else [self viewSafeAreaInsetsDidChange];
 }
 - (UITraitCollection *)traitCollection {
   if (_view) return _view.traitCollection;

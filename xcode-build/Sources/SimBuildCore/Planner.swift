@@ -745,13 +745,13 @@ public final class Planner {
             let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
-                return extraModules.contains("Darwin") && text.contains("canImport(Darwin)") && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
+                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
                                              "--overlay", overlay, "--output-map", outputMap]
-                                            + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter

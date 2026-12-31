@@ -249,7 +249,7 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasDarwin: Bool = true, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -264,7 +264,7 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
-            if keepConditions { return adaptForInterop(text).map(keep) ?? () }
+            if keepConditions { return adaptForInterop(text, hasDarwin: hasDarwin).map(keep) ?? () }
             let shown = showDarwin(text)
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
@@ -272,7 +272,7 @@ public enum ToolSteps {
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let versions = rewriteVersionChecks(networking ?? text) ?? networking
+            let versions = rewriteVersionChecks(networking ?? text, keepOpaque: rewriter.isEmpty) ?? networking
             guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
             keep(rewritten)
         }
@@ -389,10 +389,25 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
-    static func adaptForInterop(_ text: String) -> String? {
-        let linux = text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
-        let result = publishCombine(linux) ?? linux
+    static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
+        let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        let combine = publishCombine(linux) ?? linux
+        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         return result == text ? nil : result
+    }
+
+    /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only
+    /// allowed when the version is all that is asked. In a view builder more can be asked.
+    static func opaqueBodies(_ text: String) -> [Range<String.Index>] {
+        text.matches(of: #/(?:->|:)\s*some\s[^={}\n]*\{/#).compactMap { match in
+            var depth = 1, end = match.range.upperBound
+            while end < text.endIndex, depth > 0 {
+                if text[end] == "{" { depth += 1 } else if text[end] == "}" { depth -= 1 }
+                end = text.index(after: end)
+            }
+            let body = match.range.upperBound..<end
+            return text[body].contains(#/\breturn\b/#) ? body : nil
+        }
     }
 
     /// Apple's Dispatch and Foundation say that queues and run loops are Combine's schedulers. Here Combine does, so a file that uses
@@ -405,12 +420,14 @@ public enum ToolSteps {
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
     /// iOS the app runs as, so that an app with the look of iOS 18 takes the way that it takes there.
-    static func rewriteVersionChecks(_ text: String) -> String? {
+    /// `keepOpaque` leaves the checks alone that only compile as they are; without it the source rewriter takes care of them.
+    static func rewriteVersionChecks(_ text: String, keepOpaque: Bool = false) -> String? {
         guard text.contains("#available") || text.contains("#unavailable") else { return nil }
+        let kept = keepOpaque ? opaqueBodies(text) : []
         let result = text.replacing(#/#(un)?available\s*\(([^()]*)\)/#) { match -> String in
             guard let version = match.2.firstMatch(of: #/\biOS\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
-            guard (major, minor) > (18, 0) else { return String(match.0) }
+            guard (major, minor) > (18, 0), !kept.contains(where: { $0.contains(match.range.lowerBound) }) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"
             // The arguments of a check can be on several lines, which have to stay as many.
             return match.1 == nil ? "\(match.0), \(check)" : "!\(check)" + String(repeating: "\n", count: match.0.count { $0 == "\n" })

@@ -302,6 +302,55 @@ static void TestCellSetUp(void) {
   cell.frame = CGRectMake(0, 0, 120, 60);
   CHECK(!cell.contentView.autoresizingMask && CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 120, 60)));
 }
+@interface SafePage : UIViewController { @public int told; CGFloat top; } @end
+@implementation SafePage
+- (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; told++; top = self.view.safeAreaInsets.top; }
+@end
+static void TestSafeAreaTold(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  UIViewController *root = [UIViewController new];
+  w.rootViewController = root; w.hidden = NO;
+  [root.view layoutIfNeeded];
+  // A page that is added later is told once, before it is laid out.
+  SafePage *page = [SafePage new];
+  [root addChildViewController:page];
+  page.view.frame = root.view.bounds;
+  [root.view addSubview:page.view];
+  [page didMoveToParentViewController:root];
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 1 && page->top == root.view.safeAreaInsets.top && page->top > 0);
+  [page.view setNeedsLayout]; [page.view layoutIfNeeded];
+  CHECK(page->told == 1);
+  page.view.frame = CGRectMake(0, 200, 402, 400);
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 2 && page->top == 0);
+  page.additionalSafeAreaInsets = UIEdgeInsetsMake(10, 0, 0, 0);
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 3 && page->top == 10);
+  page.view.frame = CGRectMake(0, 0, 402, 400);  // moved, with the same size
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 4 && page->top == root.view.safeAreaInsets.top + 10);
+  // One that was laid out before it came to the screen
+  SafePage *early = [SafePage new];
+  early.view.frame = root.view.bounds;
+  [early.view layoutIfNeeded];
+  CHECK(early->told == 0);
+  [root addChildViewController:early]; [root.view addSubview:early.view];
+  [root.view layoutIfNeeded];
+  CHECK(early->told == 1 && early->top == root.view.safeAreaInsets.top);
+  w.hidden = YES;
+}
+static void TestButtonTitleTied(void) {
+  UIButton *b = [[UIButton alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  UIView *mark = [UIView new];
+  mark.translatesAutoresizingMaskIntoConstraints = NO;
+  [b addSubview:mark];
+  [mark.trailingAnchor constraintEqualToAnchor:b.titleLabel.leadingAnchor constant:-6].active = YES;
+  CHECK(b.titleLabel.superview == b);
+  [b setTitle:@"EN" forState:UIControlStateNormal];
+  [b layoutIfNeeded];
+  CHECK(b.titleLabel.frame.size.width > 0 && fabs(CGRectGetMaxX(mark.frame) - (CGRectGetMinX(b.titleLabel.frame) - 6)) < 1);
+}
 static void TestProxyTarget(void) {
   TapCounter *counter = [TapCounter new];
   PassingProxy *proxy = [PassingProxy alloc]; proxy->_to = counter;
@@ -10176,7 +10225,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp();
+    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestSafeAreaTold();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestLooseColumn(); TestReplicator();

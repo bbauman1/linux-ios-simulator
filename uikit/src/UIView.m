@@ -28,6 +28,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   UIColor *_tint;
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
+  UIEdgeInsets _simSafeTold;  // the safe area that the view was last told of
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
@@ -73,7 +74,7 @@ SIM_FOCUS(@[])
 
 #pragma mark Geometry
 - (CGRect)frame { return _layer.frame; }
-- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
+- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); [self simCheckSafeArea]; }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
 // Also places pictures set on the layer itself, such as the one of a snapshot.
@@ -152,7 +153,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   _simBarInsets = i;
   [self simSafeAreaChanged];
 }
+// A page that came to the screen or moved is laid out, where it hears of its new safe area.
+- (void)simCheckSafeArea { if (_window && self.simViewController && !UIEdgeInsetsEqualToEdgeInsets(self.safeAreaInsets, _simSafeTold)) [_layer setNeedsLayout]; }
 - (void)simSafeAreaChanged {
+  _simSafeTold = self.safeAreaInsets;
   [self safeAreaInsetsDidChange];
   [self.simViewController viewSafeAreaInsetsDidChange];
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
@@ -339,6 +343,7 @@ static __weak UIView *gWantsFocus;
   if (w) { SIMApplyAppearance(self, self.nextResponder); [self simPaintBackground]; [self simPaintColors]; }
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
+  [self simCheckSafeArea];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
   UIViewController *vc = self.simViewController;
   if (!vc) return;
@@ -477,6 +482,14 @@ static __weak UIView *gWantsFocus;
       self->_simPropertiesSet = YES;
       [vc updateProperties];
       [self updateProperties];
+    }
+    if (vc) {  // A page that came to the screen, or moved, hears of its safe area before it is laid out.
+      UIEdgeInsets now = self.safeAreaInsets;
+      if (!UIEdgeInsetsEqualToEdgeInsets(now, self->_simSafeTold)) {
+        self->_simSafeTold = now;
+        [self safeAreaInsetsDidChange];
+        [vc viewSafeAreaInsetsDidChange];
+      }
     }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];

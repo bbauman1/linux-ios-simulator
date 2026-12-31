@@ -127,6 +127,8 @@ enum Translations {
     default: return bundle.localizedString(forKey: key, value: value, table: table)
     }
   }
+  /// The entry that a format from `plain` came from.
+  static func plural(_ format: String) -> [String: Any]? { plurals.lock.withLock { plurals.byText[format] } }
   static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
     guard !arguments.isEmpty, let entry = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
     return PluralFormat(entry, arguments.map { argument in
@@ -148,12 +150,21 @@ enum Translations {
     })
   }
 
-  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
+  /// Where the tables of plurals are, so that a text without one doesn't look for files each time.
+  private struct Place: Hashable { let bundle, table: String }
+  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:], places: [Place: URL?] = [:] }
   private static let cache = Cache()
   static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
     // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
     let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
-    guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
+    let place = Place(bundle: bundle.bundlePath, table: name)
+    let known = cache.lock.withLock { cache.places[place] }
+    if case .some(.none) = known { return nil }
+    guard let url = known ?? bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else {
+      cache.lock.withLock { cache.places[place] = .some(nil) }
+      return nil
+    }
+    if known == nil { cache.lock.withLock { cache.places[place] = url } }
     return cache.lock.withLock {
       if let known = cache.tables[url] { return known }
       let read = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
