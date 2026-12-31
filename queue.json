@@ -73,6 +73,14 @@
    "title": "Wikipedia opens: more of UIKit, Core Data and simbuild for apps with Objective-C",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nWikipedia's iOS app, which mixes Swift and Objective-C, builds from its unmodified project and works: the feed, articles, search, the map in Places, Saved and Activity. It was tried against a made-up server. What it needed:\n\n**simbuild**\n- Objective-C code finds the Swift classes of other libraries by their short names.\n- A package that a framework of the app contains is used from there, not linked a second time.\n- `#available` follows the simulated iOS with the compiler for Objective-C apps too, so apps don't show their iOS 26 look on iOS 18.\n- A framework's own copy of a header and the original count as one file, and a target finds its private headers.\n\n**Foundation, Core Data and other frameworks**\n- Texts with plurals from Objective-C, class properties of `NSLocale` and `NSDate`, and nullable names as Apple has them.\n- Core Data's fetched results controller, transformers and batch requests from Objective-C.\n\n**UIKit**\n- Pages hear of their safe area before they are laid out.\n- A page can hide the tab bar and still show its toolbar.\n- `layoutMargins` tells of the superview's margins that a view keeps.\n- Setting up a cell or button no longer calls an app's `setNeedsLayout` too early, and a button's `titleLabel` can be tied to the button at once.\n\n**SwiftUI**\n- A segmented picker has segments of one width, as wide as the longest title needs.\n- `List` follows `contentMargins`, and a geometry reader finds its safe area when heights don't add up exactly.\n\nTests for these are in `uikit/tests`, `swiftui/Tests`, `xcode-build/Tests` and `compiler/tests`. Articles need the next release of the compiler package because of PR 611.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798688784.7121565
+  },
+  {
+   "pr": 1000167,
+   "branch": "uikit-bridge/public-shadow",
+   "sha": "0e406452c6d1c7989c1c4bbff802f5ec0c78c51c",
+   "title": "Foundation's classes can fulfil public protocols of packages again (Kingfisher)",
+   "body": "Kingfisher and other packages in which a Foundation class fulfils a public protocol didn't build: \"method 'addOperation' must be declared public because it matches a requirement in public protocol 'CallbackOperationQueue'\". Swift took the replacement in `FoundationShadow.swift`, which wasn't public, for the package's requirement.\n\nThe members in that file are public now. A module's own one still wins over those of other modules, so nothing becomes ambiguous.\n\nTested: `OwnNamesTests` has four such protocols now and passes; it fails without the change. Two libraries that both carry the file, in one app that uses the same methods, build and run in Swift 5 and Swift 6 mode. Kingfisher compiles again in an app that uses it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798688893.9771228
   }
  ],
  "refused": {
@@ -89,8 +97,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688895.9201806,
-  "beat": 1798688895.9201806
+  "since": 1798688899.8145278,
+  "beat": 1798688899.814528
  },
  "limit": 8,
  "runs": [
@@ -384,7 +392,7 @@
   1000156,
   1000157
  ],
- "last": 1000166,
+ "last": 1000167,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
