@@ -126,7 +126,9 @@
    "sha": "18aa4c4b0adb1a08ea31c79d4cf641919c418173",
    "title": "SceneKit: SpriteKit scenes over a view, faster large worlds, filters as measured",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nA SceneKit game with a SpriteKit scene over it now builds unmodified, plays, and draws its large world faster.\n\n**New**\n- `overlaySKScene` on `SCNView` and `SCNRenderer`. See-through colors mix as light, as on Apple's simulator: ten squares over five backgrounds are within 2 of 255. The view gets each touch first, then the scene or the node that wants it.\n- `GCMouse`'s scroll handler and GameplayKit's re-exports.\n- `SCNSceneRenderer`: pixel formats, `device`, `workingColorSpace`, `currentRenderPassDescriptor`; `present` now shows the scene.\n\n**Changed**\n- SceneKit shapes have `init()` as their designated initializer, so subclasses in other modules inherit the ones with sizes.\n- Filters as measured: `.none` is sharp, linear filtering with `.nearest` copies uses none, and a new property has no smaller copies.\n- Equal things (same shape, material and opacity) are drawn as instances, and nodes outside the picture are left out early. In an open source block game with tens of thousands of nodes a frame went from about 450 ms to between 100 and 200 (four cores, debug app).\n- A view controller whose `loadView` sets an `SCNView` no longer crashes.\n\n**Not yet**\n- Skies made by Model I/O (`MDLSkyCubeTexture`) draw nothing.\n- See-through 2D nodes that lie over each other still mix in sRGB before the result meets the 3D scene.\n\n**Tests**\nSceneOverlayTests is new (16 checks). All SceneKit, SpriteKit and game scene tests passed before main was merged in; the merge queue tests the result.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798697449.340265
+   "since": 1798697449.340265,
+   "ok": "18aa4c4b0adb1a08ea31c79d4cf641919c418173",
+   "on": "12c514be823cd5d6b6dcc6a4bfe77f0dc8ae6321"
   }
  ],
  "refused": {
@@ -144,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798698274.7087827,
-  "beat": 1798698274.708783
+  "since": 1798698332.8553874,
+  "beat": 1798698332.8553877
  },
  "limit": 8,
  "runs": [
@@ -160,18 +162,6 @@
    ],
    "since": 1798697403.190876,
    "beat": 1798698259.355627
-  },
-  {
-   "by": "ef1247ad",
-   "kind": "check",
-   "prs": [
-    1000211
-   ],
-   "shas": [
-    "18aa4c4b0adb1a08ea31c79d4cf641919c418173"
-   ],
-   "since": 1798697456.6275535,
-   "beat": 1798698225.557192
   },
   {
    "by": "e4f6eec7",
