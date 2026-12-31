@@ -534,7 +534,7 @@ dot.radiowaves.right wifi-high|rot=90
 dot.radiowaves.up.forward rss-simple
 wave.3.right own:waves3
 wave.3.left own:waves3|flipx
-waveform waveform s b=plus,mic
+waveform waveform s b=plus,mic,exclamationmark
 waveform.path own:wave_path
 waveform.path.ecg pulse
 waveform.path.ecg.rectangle soft:rectangle|with=pulse@128,128,150 f
@@ -1484,3 +1484,22 @@ speaker.wave.2.bubble soft:bubble|with=soft:speaker_2!@128,116,116 f
 tv.badge.wifi soft:television|front=-wifi-high@200,180,100 f
 waveform.and.mic waveform|at=104,128,200|front=-microphone!@200,160,132
 waveform.path.badge.minus own:wave_path|badge=minus
+button.programmable circle|with=circle!@128,128,128
+door.right.hand.open door-open|flipx
+dot.radiowaves.forward wifi-high|rot=90
+eraser.line.dashed eraser|at=128,108,200|with=own:dashes_below
+eurosign.bank.building own:bank_euro
+externaldrive.fill.badge.timemachine soft:drive!|front=-clock-counter-clockwise@200,192,108
+figure.mixed.cardio own:figure_mixed
+gauge.open.with.lines.needle.84percent.exclamation own:dial_warning
+keyboard.badge.ellipsis soft:keyboard|badge=ellipsis
+lines.measurement.horizontal own:measured_lines
+pencil.and.ellipsis.rectangle soft:rectangle|with=own:ellipsis@104,140,104|over=pencil-simple@192,72,112
+person.crop.circle.dashed circle-dashed|with=user@128,124,128
+plus.circle.dashed circle-dashed|with=plus@128,128,108
+rectangle.connected.to.line.below soft:rectangle|at=128,92,176|with=own:line_below
+rectangle.portrait.rotate own:portrait_turned
+signpost.left signpost|flipx
+squareshape.squareshape.dashed own:shapes_dashed
+applewatch.and.arrow.forward watch|at=88,128,200|over=arrow-right@184,128,112
+align.horizontal.center align-center-horizontal

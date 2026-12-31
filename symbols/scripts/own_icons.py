@@ -1349,6 +1349,62 @@ def needle_from_below(w, solid):
     return cut_or_add(circle_of(w, solid), union(marks, hand, disc(128, 168, w * 1.1)), solid)
 
 
+def dashes_below(w, solid):
+    return union(*(stroke(polyline((x, 228), (x + 20, 228)), w) for x in (28, 88, 148, 208)))
+
+
+def dial_warning(w, solid):
+    """A half open gauge with lines around it, a needle far to the right, and an exclamation mark below."""
+    def out(degrees, near, far):
+        t = math.radians(degrees)
+        return stroke(polyline((128 + near * math.cos(t), 148 + near * math.sin(t)), (128 + far * math.cos(t), 148 + far * math.sin(t))), w)
+    marks = union(*(out(a, 88, 112) for a in (180, 212, 244, 276, 340, 368)))
+    return union(marks, out(308, 26, 104), stroke(polyline((128, 140), (128, 176)), w), disc(128, 206, w * 0.75))
+
+
+def measured_lines(w, solid):
+    """A length between two ends, over a scale."""
+    scale = [stroke(polyline((x, 224), (x, 176 if i % 2 == 0 else 196)), w) for i, x in enumerate(range(32, 225, 32))]
+    return union(stroke(polyline((32, 88), (224, 88)), w), stroke(polyline((32, 48), (32, 128)), w), stroke(polyline((224, 48), (224, 128)), w), *scale)
+
+
+def bank_euro(w, solid):
+    """A roof over two columns with a euro sign between them."""
+    roof = polyline((128, 28), (228, 88), (28, 88), closed=True)
+    sign = Path()
+    arc(sign, 136, 144, 30, 34, 50, 310)
+    parts = [stroke(polyline((x, 112), (x, 184)), w) for x in (52, 204)]
+    return union(roof, stroke(roof, w), stroke(sign, w * 0.9), stroke(polyline((92, 136), (134, 136)), w * 0.7), stroke(polyline((92, 154), (130, 154)), w * 0.7),
+                 stroke(polyline((28, 212), (228, 212)), w), *parts)
+
+
+def portrait_turned(w, solid):
+    """An upright page between two arrows that turn around it."""
+    page = outlined(box(76, 60, 104, 136, 18), w, solid)
+    top, bottom = Path(), Path()
+    arc(top, 128, 128, 112, 112, 280, 335)
+    arc(bottom, 128, 128, 112, 112, 100, 155)
+    return union(page, stroke(top, w), stroke(bottom, w), stroke(polyline((192, 72), (230, 82), (240, 44)), w), stroke(polyline((64, 184), (26, 174), (16, 212)), w))
+
+
+def shapes_dashed(w, solid):
+    """A rounded square in front of a dashed one."""
+    front = outlined(box(28, 28, 136, 136, 44), w, solid)
+    back = Path()
+    for x, y, a, b in ((184, 136, 280, 355), (184, 184, 5, 85), (136, 184, 95, 170)):
+        arc(back, x, y, 44, 44, a, b)
+    for a, b in (((228, 148), (228, 172)), ((148, 228), (172, 228))):
+        back.moveTo(*a)
+        back.lineTo(*b)
+    return union(front, stroke(back, w))
+
+
+def figure_mixed(w, solid):
+    """Somebody in the middle of a jump, one knee up and both arms raised."""
+    return person_figure(w, (132, 36), [(128, 76), (124, 144)], [(124, 144), (176, 156), (172, 204)], [(124, 144), (96, 184), (52, 204)],
+                         [(128, 84), (172, 104), (212, 72)], [(128, 84), (84, 100), (52, 64)], r=22)
+
+
 def variable_mark(w, solid):
     """A plus over a minus, for a value that goes up and down."""
     return union(stroke(polyline((24, 88), (88, 88)), w), stroke(polyline((56, 56), (56, 120)), w), stroke(polyline((24, 176), (88, 176)), w))
