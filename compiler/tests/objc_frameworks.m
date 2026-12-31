@@ -27,12 +27,13 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 - (void)share:(id)sender {}
 - (BOOL)canGoBack { return YES; }
 @end
-@interface Pages : NSObject <WKNavigationDelegate, WKScriptMessageHandler>
+@interface Pages : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @end
 @implementation Pages
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
   decisionHandler(action.navigationType == WKNavigationTypeLinkActivated ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow);
 }
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features { return nil; }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {}
 @end
 
@@ -100,6 +101,8 @@ int main(void) {
     WKWebViewConfiguration *settings = [[WKWebViewConfiguration alloc] init]; settings.suppressesIncrementalRendering = YES;
     Pages *pages = [Pages new]; [settings.userContentController addScriptMessageHandler:pages name:@"app"];
     QuietWebView *web = [[QuietWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 50) configuration:settings];
+    web.UIDelegate = pages; settings.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    check(web.UIDelegate == pages && settings.mediaTypesRequiringUserActionForPlayback == 0 && [[WKWebViewConfiguration alloc] init].mediaTypesRequiringUserActionForPlayback == WKAudiovisualMediaTypeAll, @"web view's windows and media");
     web.navigationDelegate = pages; web.note = @"mine";
     check(web.navigationDelegate == pages && [web.note isEqual:@"mine"] && web.scrollView != nil && web.configuration.suppressesIncrementalRendering, @"web view");
     check(web.canGoBack && ![[[WKWebView alloc] initWithFrame:CGRectZero configuration:settings] canGoBack], @"override");
