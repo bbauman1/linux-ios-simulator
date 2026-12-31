@@ -348,7 +348,7 @@ enum AssetSymbols {
             let base = last.count > suffix.count && last.hasSuffix(suffix) ? String(last.dropLast(suffix.count)) : last
             let name = identifier(base, upper: false)
             // Apps write a name that is all capitals both ways, "HWS" as well as "hws".
-            for name in base.count > 1 && base.allSatisfy(\.isUppercase) ? [name, base] : [name] {
+            for name in base.count > 1 && base.allSatisfy(\.isUppercase) ? [base.lowercased(), base] : [name] {
                 let path = folders + [name]
                 guard !path.contains("") else { continue }
                 count[path.joined(separator: "."), default: 0] += 1
