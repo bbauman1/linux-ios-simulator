@@ -91,7 +91,9 @@
    "title": "SceneKit: arguments of shader modifiers, and a log line for what isn't drawn",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n- An app that set an argument of a shader modifier with `SCNMaterial.setValue(_:forKey:)` crashed. Materials now keep any value under any name, know their own properties by name, and take paths such as `diffuse.contents`. Copies of a material keep its shader modifiers.\n- What SceneKit accepts without drawing it is said once in the log: shader modifiers, a camera's depth of field, bloom, vignetting, saturation, contrast, color fringes, motion blur and ambient occlusion, and debug options.\n\nChecked with a new test, and SceneKit's own 287 checks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798679013.0071843,
-   "hurry": false
+   "hurry": false,
+   "ok": "fe238ff70a77d5416cfc1249b380c565035ce868",
+   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
    "pr": 1000108,
@@ -151,23 +153,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680063.0020034,
-  "beat": 1798680063.0020034
+  "since": 1798680068.6025226,
+  "beat": 1798680068.6025229
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a767af8d",
-   "kind": "check",
-   "prs": [
-    1000106
-   ],
-   "shas": [
-    "fe238ff70a77d5416cfc1249b380c565035ce868"
-   ],
-   "since": 1798679016.615084,
-   "beat": 1798679995.6506205
-  },
   {
    "by": "be052ecb",
    "kind": "check",
