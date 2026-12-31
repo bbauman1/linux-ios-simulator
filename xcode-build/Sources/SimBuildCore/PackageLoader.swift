@@ -174,6 +174,39 @@ final class PackageLoader {
             return try resolve(package: local[0], scratch: options.locations.packages.appending(path: "root-build"), changed: false)
         }
         let directory = options.locations.packages
+        let file = directory.appending(path: "unreachable.json")
+        if options.updatePackages { try? FileManager.default.removeItem(atPath: file) }
+        var unreachable = UnreachablePackages(file: file)
+        while true {
+            let used = remote.compactMap { package -> RemotePackage? in
+                switch unreachable.ways[package.url] {
+                case .missing: return nil
+                case .address(let other): return RemotePackage(url: other, requirement: package.requirement)
+                case nil: return package
+                }
+            }
+            (failedClones, failure) = ([], nil)
+            let found = try resolve(local: local, reachable: used, resolvedFiles: resolvedFiles)
+            // Only those that the project names itself can be left out here.
+            let canGoOn = try !failedClones.isEmpty && Set(failedClones).isSubset(of: used.map(\.url)) && unreachable.add(failedClones)
+            if !canGoOn {
+                if let failure { graph.diagnostics.error(failure) }
+                for package in remote where unreachable.ways[package.url] == .missing {
+                    graph.diagnostics.warn("the package \(package.url) is private, so the app is built without it")
+                    missing.insert(packageIdentity(package.url))
+                }
+                return found
+            }
+            try unreachable.save()
+        }
+    }
+    /// The packages that were left out, by identity.
+    private(set) var missing: Set<String> = []
+    /// The repositories that SwiftPM could not clone the last time, and what it said.
+    private var failedClones: [String] = [], failure: String?
+
+    private func resolve(local: [String], reachable remote: [RemotePackage], resolvedFiles: [String]) throws -> [(identity: String, path: String)] {
+        let directory = options.locations.packages
         var lines: [String] = []
         var seen: Set<String> = []
         for path in local where seen.insert(packageIdentity(path)).inserted {
@@ -233,8 +266,9 @@ final class PackageLoader {
                 }
                 try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
-                graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
-                    : reason.joined(separator: "; ")))
+                let message = "package resolution failed: " + (reason.isEmpty ? result.errors.trimmed : reason.joined(separator: "; "))
+                failedClones = UnreachablePackages.addresses(in: result.errors)
+                if failedClones.isEmpty || package != options.locations.packages { graph.diagnostics.error(message) } else { failure = message }
                 return []
             }
         }
