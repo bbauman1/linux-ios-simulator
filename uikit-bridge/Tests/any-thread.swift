@@ -2,7 +2,7 @@ import UIKit
 // What apps use on any thread with Apple's UIKit
 nonisolated func work(_ data: Data) async {
   let image = UIImage(data: data) ?? UIImage()
-  _ = image.size; _ = image.withTintColor(.red); _ = image.pngData(); _ = image.preparingThumbnail(of: CGSize(width: 2, height: 2)); _ = image.cgImage
+  _ = image.size; _ = image.withTintColor(.red); _ = image.pngData(); _ = image.heicData(); _ = image.preparingThumbnail(of: CGSize(width: 2, height: 2)); _ = image.cgImage
   _ = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold); _ = image.withRenderingMode(.alwaysTemplate)
   let color = UIColor(red: 0, green: 0, blue: 1, alpha: 1); _ = color.withAlphaComponent(0.5); _ = color.cgColor; _ = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
   let font = UIFont.systemFont(ofSize: 12); _ = font.lineHeight; _ = font.fontDescriptor.withSymbolicTraits(.traitBold); _ = UIFont.preferredFont(forTextStyle: .body); _ = UIFontMetrics(forTextStyle: .body).scaledValue(for: 3)

@@ -382,7 +382,9 @@ import Foundation
     }
     /// Shows only the top of a panel. Its first child is the shadow, which shrinks along.
     private static func show(_ shown: CGFloat, of node: inout RenderNode, cornerRadius: CGFloat) {
-        if node.children.count == 1 { show(shown, of: &node.children[0], cornerRadius: cornerRadius); return }
+        // Views around the panel have one child to see, and maybe others that only fill the window.
+        let visible = node.children.indices.filter { node.children[$0].opacity > 0 }
+        if visible.count == 1 { show(shown, of: &node.children[visible[0]], cornerRadius: cornerRadius); return }
         let size = node.frame.size
         for i in node.children.indices {
             if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {

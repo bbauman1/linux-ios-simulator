@@ -662,6 +662,26 @@ import Testing
             for (t, y) in zip(times, tops) where t > 0 && t < 1 { #expect(abs((y - end) / start - (1 + w * t) * exp(-w * t)) < 0.01, "\(kind) \(t): \(tops)") }
         }
     }
+    @Test func lastRowsOfMenusComeLater() throws {
+        struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
+        let h = phone(Page()), player = Player(h)
+        let button = try #require(h.element(label: "Open")).frame
+        h.tap(at: CGPoint(x: button[0] + 5, y: button[1] + 5))
+        player.commit(at: 1)
+        // How much of the menu's panel its clip leaves over.
+        func shown(_ time: Double) -> CGFloat? {
+            func has(_ node: RenderNode) -> Bool { if case .text(let text) = node.content, text.string == "Three" { return true }; return node.children.contains(where: has) }
+            var least: CGFloat?
+            func walk(_ node: RenderNode) {
+                if let clip = node.clip, node.frame.height > 100, node.frame.height < 300, has(node) { least = min(least ?? 2, clip.boundingRect.height / node.frame.height) }
+                node.children.forEach(walk)
+            }
+            walk(player.animator.frame(at: time))
+            return least
+        }
+        let early = try #require(shown(1.03)), later = try #require(shown(1.1)), end = try #require(shown(4))
+        #expect(early < 0.65 && early < later && later < 1 && abs(end - 1) < 0.01, "\(early) \(later) \(end)")
+    }
     @Test(arguments: [(18, 18.0), (27, 22)]) func pagesMoveAsOnIOS(ios: Int, w: Double) {
         struct Page: View { let model: Model
             var body: some View { NavigationStack { Color.clear.navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here") } } }

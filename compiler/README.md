@@ -24,19 +24,20 @@ Works, each covered by a test that passes:
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions, also from Objective-C
 - CoreLocation, CoreSpotlight, SafariServices, UserNotifications and WebKit from Objective-C (`OBJC` in `overlay/build-frameworks.py`, `overlay/objc`)
+- Many threads at once: messages, new classes, associated objects, observers, network requests, Core Data, drawing and measuring texts
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
-- All 36 test apps, UIKit and SwiftUI, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
+- The test apps, UIKit and SwiftUI, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
 
 Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
 
-- The modules of `../frameworks`, 196 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). All of their 91 test programs
-  pass (`tests/frameworks.sh`), but for one that needs Apple's music service. `tests/swift.sh` runs Core Data's.
+- The modules of `../frameworks`, 249 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). Their test programs
+  pass (`tests/frameworks.sh`), but for one that needs Apple's music service and one whose check fails with stock Swift too. `tests/swift.sh` runs Core Data's.
 - Stand-ins for libraries that exist only as binaries for Apple's systems (`overlay/build-stand-ins.sh`). So far that is Firebase Analytics. They lie
   in a folder of their own, so only apps that import them see them.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
 
-Not tested yet: frameworks built by other people, threads under load, arm64.
+Not tested yet: frameworks built by other people, arm64. Known gap: fields that need 32-byte alignment in Objective-C classes only get 16.
 
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.
@@ -44,6 +45,7 @@ Known gaps:
 - Bridging a collection copies it. Apple's doesn't.
 - Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
 - `os(iOS)` and `targetEnvironment(simulator)` are true only with `-Xfrontend -simulate-ios`. `os(Linux)` is false then.
+- `-Xfrontend -simulate-ios-version -Xfrontend 17.0` beside it takes away what is marked unavailable on iOS, or obsoleted up to that version. Pass each module's own minimum version. What a later iOS brings is always there.
 
 ## Pieces
 - `patches/00*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
