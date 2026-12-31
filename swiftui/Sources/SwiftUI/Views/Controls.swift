@@ -735,9 +735,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
+    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
     private func choose(_ child: ChildView) {
-        if let value = child.traits.tag?.base as? SelectionValue { selection = value }
+        if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
     public var body: some View {
         if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
@@ -746,7 +746,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)); $0.menu.picker = anchor } }
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -767,7 +767,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
+                let current = children.firstIndex { $0.traits.isTagged(selection) }
                 SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
@@ -830,8 +830,8 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
         List {
             ChildrenReader(content) { children in
                 ForEach(children) { child in
-                    let isChosen = child.traits.tag == AnyHashable(selected) || child.traits.tag == AnyHashable(Optional(selected))
-                    Button { if let value = child.traits.tag?.base as? Selection { selection = value }; dismiss() } label: {
+                    let isChosen = child.traits.isTagged(selected)
+                    Button { if let value = child.traits.choice(as: Selection.self) { selection = value }; dismiss() } label: {
                         HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

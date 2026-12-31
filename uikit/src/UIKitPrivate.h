@@ -169,6 +169,7 @@ extern BOOL SIMInFloatingColumn(UIView *view);
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
 @property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@property(nonatomic, readonly) BOOL simTabsAway;       // a search field takes their place now
 @end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
@@ -413,6 +414,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 @interface UITabBarController () <SIMBarOwner>
 @property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
+- (void)simShowTop;
 @property(nonatomic, readonly) CGFloat simTabsStart;     // where those begin, or 0
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;
@@ -556,6 +558,8 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @property(nonatomic, readonly, getter=isAnimated) BOOL animated;
 @property(nonatomic, readonly) NSTimeInterval transitionDuration;
 @property(nonatomic) UIModalPresentationStyle presentationStyle;
+@property(nonatomic) CGFloat percentComplete;
+@property(nonatomic) CGAffineTransform targetTransform;
 @end
 /// The view that shows a bar button item, or nil.
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
@@ -706,6 +710,7 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @property(nonatomic) BOOL simFloats;
 /// In a tab bar that turns into the field (iOS 27): narrower space before the close button above the keyboard.
 @property(nonatomic) BOOL simTight;
+@property(nonatomic) BOOL simNoClose;  // iOS 27, in place of an iPad's tabs: no button to end it, the keyboard does
 /// The round search button the field grows out of and shrinks back into, in its coordinates. CGRectNull once it is a field.
 @property(nonatomic) CGRect simButton;
 /// The tab bar controller moves it back into the button; the navigation bar leaves it alone.
@@ -876,3 +881,7 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+@interface UISplitViewController (SIMPages)
+@property(nonatomic, readonly) BOOL simCarriesPages;
+@end
+

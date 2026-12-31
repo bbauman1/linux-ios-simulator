@@ -928,6 +928,8 @@ UIView *SIMViewOfTab(id tab) {
   _sidebar.simQuiet = p == UITabBarControllerSidebarPlacementTabBar || self.simCovers || (turn == 1 && p != UITabBarControllerSidebarPlacementSidebar);
   [self simInsetAll];
 }
+// A search field can take the place of the tabs.
+- (void)simShowTop { if (_top) _top.alpha = self.simTopShows && !self.simNav.navigationBar.simTabsAway ? 1 : 0; }
 - (void)simPlaceWide {
   if (!_top) return;
   [self simTurned];
@@ -943,7 +945,7 @@ UIView *SIMViewOfTab(id tab) {
   _shade.alpha = x && self.simCovers ? 1 : 0;
   _shade.accessibilityElementsHidden = !_shade.alpha;
   _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
-  _top.alpha = self.simTopShows ? 1 : 0;
+  [self simShowTop];
   _side.accessibilityElementsHidden = !self.simSideShows;
   _side.frame = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
   _side.accessibilityElementsHidden = !x;

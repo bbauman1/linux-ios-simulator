@@ -62,6 +62,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 @property(nonatomic, weak) UINavigationItem *simItem;
 @property(nonatomic, weak) UIToolbar *simToolbar;
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
+@property(nonatomic) BOOL simClose;
 @end
 
 @implementation UIBarItem { SIM_SWIFT_HALF NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
@@ -129,6 +130,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   // iOS 26 shows these two as symbols.
   if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
   if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+  _simClose = n == UIBarButtonSystemItemClose;
   _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
 }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
@@ -319,7 +321,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
-@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
+@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; UIView *_plate; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item; _back = back;
@@ -335,6 +337,12 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
+    }
+    if (item.simClose && !Glass()) {  // the round gray button, never in the tint color. Measured on iOS 18.0
+      _plate = [UIView new];
+      _plate.backgroundColor = UIColor.tertiarySystemFillColor; _plate.layer.cornerRadius = 15; _plate.userInteractionEnabled = NO;
+      [self insertSubview:_plate atIndex:0];
+      _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightHeavy];
     }
     if (title.length && (!image || (back && !Glass()))) {
       _label = [UILabel new];
@@ -413,7 +421,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   BOOL done = _item.style == UIBarButtonItemStyleDone;
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
-  _image.tintColor = c;
+  _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
   if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet
   if (_label && self.superview) {
     UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
@@ -425,15 +433,16 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (font && ![font isEqual:_label.font]) { _label.font = font; [self.superview setNeedsLayout]; [self setNeedsLayout]; }
     if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
   }
-  _label.alpha = _image.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
+  _label.alpha = _image.alpha = _plate.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
 }
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
   if (_grouped) return CGSizeMake((_label || !SIMIsPad() ? w : MAX(w, 22)) + _lead + _trail, 44);  // 22 measured on iOS 27.2
   if (_apart) return CGSizeMake(44, 44);
+  if (_plate) return CGSizeMake(43, 44);
   if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : SIMIsPad() ? 14 : 20))), 44);
-  if (_image && !_label && !_back) return CGSizeMake(SIMIsPad() ? SIMCeilToPixel(w + 18) : MAX(42, w + 8), 44);  // measured on iOS 18.0
+  if (_image && !_label && !_back) return CGSizeMake(SIMCeilToPixel(w + 18), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButtonBarButton]; }]; }
@@ -457,7 +466,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
-  } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, SIMIsPad() ? b.size.width - _lead - _trail : i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
+  } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
+  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, SIMIsPad() ? b.size.width - _lead - _trail : i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
@@ -559,6 +569,7 @@ static CGSize TitleViewSize(UIView *v) {
   }
   return s;
 }
+static UIMenuElement *MenuElement(UIBarButtonItem *b);
 @implementation _UINavigationBarContentView {
   @package
   UILabel *_title, *_large;
@@ -594,7 +605,7 @@ static CGSize TitleViewSize(UIView *v) {
 - (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; _placing = NO; }
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
-  CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, between = SIMIsPad() && !Glass() ? 8 : 0 /* symbols */, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
+  CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, between = !Glass() ? 8 : 0 /* symbols */, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
   // The buttons of a window that doesn't fill the screen come first.
   if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
@@ -766,7 +777,7 @@ static void FitCustomView(UIView *v) {
   [_content layoutIfNeeded];
   NSMutableArray *a = [NSMutableArray new];
   for (UIView *v in _content->_lefts) [a addObject:v];
-  if (_simLarge < 10 && (!self.simUnderTabs || self.simTitleRow > 0)) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; if (_content->_sub) [a addObject:_content->_sub]; }
+  if (_simLarge < 10 && _content->_title.alpha + (_content->_titleView ? 1 : 0) > 0 && (!self.simUnderTabs || self.simTitleRow > 0 || _content->_leads || (self.simTabsAway && !Glass()))) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; if (_content->_sub) [a addObject:_content->_sub]; }
   for (UIView *v in _content->_middles) [a addObject:v];
   for (UIView *v in _content->_rights) [a addObject:v];
   if (_simLarge >= 10 && _content->_large) { [a addObject:_content->_large]; if (_content->_largeSub) [a addObject:_content->_largeSub]; }
@@ -781,7 +792,9 @@ static void FitCustomView(UIView *v) {
 }
 // The large title goes meanwhile, as on iOS 18.0.
 - (BOOL)simSearchesInline { UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation && self.simSearchInline; }
-- (CGFloat)simInlineWidth { CGFloat side = self.simSideRoom; return !self.simSearch.active ? kInlineSearch : side > 0 ? MIN(kActiveSearch, side) : kActiveSearch; }
+- (CGFloat)simInlineWidth { return !self.simSearch.active ? kInlineSearch : Glass() && self.simTabsAway ? 280 : kActiveSearch; }
+// The tabs make room for a field that has only its symbol beside them. iOS 18 shows the title and the buttons then, iOS 27 only the field.
+- (BOOL)simTabsAway { return self.simSearch.active && self.simSearchIsNarrow; }
 // How much room there is on each side of an iPad's tabs, or 0 without tabs in this row.
 - (CGFloat)simSideRoom {
   CGFloat start = self.simUnderTabs ? _simOwner.tabBarController.simTabsStart : 0;
@@ -922,7 +935,7 @@ static void FitCustomView(UIView *v) {
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? self.simTitleRow > 0 : _content->_titleView || (_simLarge < 10 && !(self.simSearchesInline && self.simWantsLarge)) ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs && !(self.simTabsAway && !Glass()) ? self.simTitleRow > 0 || _content->_leads : _content->_titleView || (_simLarge < 10 && !(self.simSearchesInline && self.simWantsLarge)) ? 1 : 0; }
 // Measured on iOS 18.0 with test-apps/06-store-uikit: a title that only repeats its tab is left out, also a large one. iOS 27.2 keeps the large one.
 - (BOOL)simTabSaysTitle {
   UINavigationItem *i = self.topItem;
@@ -999,15 +1012,28 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   }
   for (UIBarButtonItem *b in top.rightBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [r addObject:v]; }
   if (SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact) {
-    c->_leads = panel ? _prefersLargeTitles : top.style != UINavigationItemStyleNavigator && !self.simUnderTabs;
+    c->_leads = panel ? _prefersLargeTitles : top.style != UINavigationItemStyleNavigator;
     NSMutableArray *middles = [NSMutableArray new];
     if (top.style != UINavigationItemStyleNavigator) for (UIBarButtonItem *b in Flat(top.centerItemGroups)) { UIView *v = [self simViewFor:b]; if (v) [middles addObject:v]; }
     c->_middles = middles;
     c->_room = self.simRoomNow;
+    // Beside an iPad's tabs there is no middle. Its buttons are in a menu there.
+    NSArray *hidden = self.simUnderTabs && middles.count ? Flat(top.centerItemGroups) : nil;
+    if (hidden) {
+      NSMutableArray *rows = [NSMutableArray new];
+      for (UIBarButtonItem *b in hidden) [rows addObject:MenuElement(b)];
+      UIBarButtonItem *o = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:Glass() ? @"ellipsis" : @"ellipsis.circle"] style:UIBarButtonItemStylePlain target:nil action:nil];
+      o.accessibilityLabel = @"More"; o.accessibilityIdentifier = Glass() ? @"TopOverflowBarButtonItem" : nil;
+      o.menu = [UIMenu menuWithChildren:top.additionalOverflowItems ? [rows arrayByAddingObject:top.additionalOverflowItems] : rows];
+      UIView *v = [self simViewFor:o];
+      if ([v isKindOfClass:[_UIButtonBarButton class]]) ((_UIButtonBarButton *)v).apart = Glass();
+      [r insertObject:v atIndex:0];
+      [middles removeAllObjects];
+    }
     if (self.simSearchInline) c->_taken = self.simSearchIsNarrow && !self.simSearch.active ? 0 : self.simInlineWidth;
     [self simFit:c lefts:l rights:r];
     UIDeferredMenuElement *more = top.additionalOverflowItems;
-    if (c->_leads && (more || (!Glass() && middles.count && top.customizationIdentifier))) {
+    if (c->_leads && !hidden && (more || (!Glass() && middles.count && top.customizationIdentifier))) {
       UIBarButtonItem *o = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] style:UIBarButtonItemStylePlain target:nil action:nil];
       o.accessibilityLabel = @"More";
       UIAction *customize = [UIAction actionWithTitle:@"Customize Toolbar" image:[UIImage systemImageNamed:@"wrench.and.screwdriver"] identifier:nil handler:^(UIAction *a) {}];
@@ -1085,6 +1111,7 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 - (void)simFit:(_UINavigationBarContentView *)c lefts:(NSMutableArray<UIView *> *)l rights:(NSMutableArray<UIView *> *)r {
   CGFloat side = self.simSideRoom;
   if (side <= 0) return;
+  if (self.simTabsAway) { if (Glass()) { [l removeAllObjects]; [r removeAllObjects]; } return; }
   UIView *back = [l.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)l.firstObject simBack] ? l.firstObject : nil;
   CGFloat wide = WidthOf(l) + (Glass() ? 0 : 8.0 * l.count - 8);
   if (wide > side && !Glass()) c->_close = !back;
@@ -1092,7 +1119,6 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   __weak UINavigationBar *me = self;
   _UIButtonBarButton *symbol = nil;
   if (self.simSearchIsNarrow) {
-    if (self.simSearch.active) { [r removeAllObjects]; return; }
     symbol = [[_UIButtonBarButton alloc] initWithItem:nil title:nil image:[UIImage systemImageNamed:@"magnifyingglass"] back:NO];
     symbol.accessibilityLabel = @"Search"; symbol.apart = Glass();
     symbol.tapped = ^{ UISearchController *s = me.simSearch; s.active = YES; [s.searchBar becomeFirstResponder]; };
@@ -1229,6 +1255,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   // A window that gets narrower or wider moves the field.
   if (_content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
+  _search.simNoClose = Glass() && self.simTabsAway;
+  [_simOwner.tabBarController simShowTop];
+  [self simPlaceTitles];
   if (_search.superview == self) _search.hidden = symbol;
   CGFloat taken = self.simSearchInline && !symbol ? self.simInlineWidth : 0;
   if (_content->_taken != taken) { _content->_taken = taken; [_content setNeedsLayout]; }
@@ -1291,7 +1320,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 // Measured on iOS 27.2: 44 high, 10 from the sides and 20 above the bottom. Pages end 10 above it.
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
-@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
+@implementation UINavigationController { BOOL _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1428,7 +1457,20 @@ static const char kAsksForTools;
   w->_kept = kept; w->_keptFrom = w.bounds.size;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
+// A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
+  __weak UINavigationController *me = self;
+  if (_starting) {
+    if (!_later) _later = [NSMutableArray new];
+    [_later addObject:^{ UINavigationController *n = me; if (n->_finish) n->_finish(); [n simStartTop:d animated:a gone:gone]; }];
+    return;
+  }
+  _starting = YES;
+  [self simStartTop:d animated:a gone:gone];
+  while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
+  _starting = NO;
+}
+- (void)simStartTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
   NSMutableArray *items = [NSMutableArray new];
   for (UIViewController *c in _stack) [items addObject:c.navigationItem];
@@ -1487,9 +1529,11 @@ static const char kAsksForTools;
   [self simLayoutBarFor:s fresh:YES];
   s.simBarOwner = self;
   __weak UINavigationController *me = self;
+  __block BOOL ended = NO;  // the animation reports its end also after the next transition has cut it short
   dispatch_block_t done = ^{
     UINavigationController *n = me;
-    if (!n || (a && !n->_finish)) return;
+    if (!n || ended || (a && !n->_finish)) return;
+    ended = YES;
     n->_finish = nil;
     if (x) {
       BOOL undo = x.transitionWasCancelled;
