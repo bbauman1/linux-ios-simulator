@@ -142,6 +142,7 @@ NSString *SIMFirstText(UIView *v) {
 - (NSUInteger)hash { return _ticks.count; }
 @end
 @implementation UISlider { NSMutableArray<UIView *> *_marks; UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; NSMutableDictionary<NSNumber *, UIImage *> *_images; UIImageView *_picture, *_lowPicture, *_highPicture, *_least, *_most; }
+- (UIBehavioralStyle)behavioralStyle { return UIBehavioralStylePad; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _maximumValue = 1;

@@ -41,6 +41,8 @@ private struct Sliding: View {
 
     let fixed = draw(Chart { RuleMark(y: .value("Goal", 5)); PointMark(x: .value("x", 1), y: .value("y", 2)) }.chartXScale(domain: 0...10).chartYScale(domain: [0, 10]).chartXAxis(.hidden).chartYAxis(.hidden)).proxy!
     same(fixed.position(forX: 5), 150, "own domain"); same(fixed.position(forY: 2.5), 150, "own domain, upright")
+    let ends = draw(Chart { RuleMark(x: .value("x", 5)).offset(x: 0, yStart: -5).foregroundStyle(.red) }.chartXScale(domain: 0...10).chartXAxis(.hidden).chartYAxis(.hidden)).nodes
+    same(ends.contains { $0.frame.minY == -5 && $0.frame.height == 205 }, true, "the start of a rule can be moved")
     let logs = draw(Chart { PointMark(x: .value("x", 10), y: .value("y", 2)) }.chartXScale(domain: 1...100, type: .log).chartXAxis(.hidden).chartYAxis(.hidden)).proxy!
     same(logs.position(forX: 10).map { ($0 * 100).rounded() / 100 }, 150, "logarithms")
 

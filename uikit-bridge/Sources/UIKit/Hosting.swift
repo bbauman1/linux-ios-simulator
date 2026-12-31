@@ -41,6 +41,8 @@ private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -
 /// It also says which keyboard it wants. (The names are not UITextInputTraits', whose optional members only rewritten classes can add.)
 public protocol _SIMTypedText: UIView {
     var _textBeforeCaret: String { get }
+    /// No for a view that only follows the keys of a keyboard that is plugged in.
+    var _wantsKeyboard: Bool { get }
     var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
@@ -52,6 +54,8 @@ public protocol _SIMTypedText: UIView {
     add("autocapitalizationType") { o, _ in wanted(o)?.capitalization.rawValue ?? UITextAutocapitalizationType.sentences.rawValue }
     add("keyboardAppearance") { o, _ in (wanted(o)?.isDark == true ? UIKeyboardAppearance.dark : .default).rawValue }
     add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
+    let wants: @convention(c) (_P, _P) -> UInt8 = { o, _ in (_live(o) as? any _SIMTypedText).map { v in MainActor.assumeIsolated { v._wantsKeyboard } } == false ? 0 : 1 }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("simWantsKeyboard"), unsafeBitCast(wants, to: _P.self), "C@:", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
 }
