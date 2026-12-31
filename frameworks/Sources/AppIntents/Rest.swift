@@ -1064,16 +1064,6 @@ public struct AppShortcutParameterPresentationTitleString: @unchecked Sendable {
   public init(_ a: String) {  }
   init() {}
 }
-public struct ShortcutsLinkStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var automatic: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "automatic"; return it }
-  public static var automaticOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "automaticOutline"; return it }
-  public static var dark: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "dark"; return it }
-  public static var darkOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "darkOutline"; return it }
-  public static var light: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "light"; return it }
-  public static var lightOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "lightOutline"; return it }
-  init() {}
-}
 public struct ConfirmationActionName: @unchecked Sendable {
   private var _which = ""
   public static var add: ConfirmationActionName { var it = ConfirmationActionName(); it._which = "add"; return it }

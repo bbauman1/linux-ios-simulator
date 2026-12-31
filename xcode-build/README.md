@@ -43,6 +43,9 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 ## Running tests
 
+`./tapsim build` and `run` also take a folder that only has a `project.yml`. They write the project with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), which is built once when it is first needed.
+
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
 
@@ -81,6 +84,10 @@ code stays the same. Functions of Apple's system that take other values than Lin
 function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
 libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors. If such a
 library brings a Swift interface, simbuild writes a stand-in with the same names that does nothing, so that the app builds without it.
+
+If such a library can't be downloaded or converted, but its source is public, build it for Linux yourself and set `SIM_LIBRARIES` to a
+folder with one item for each binary target: `<target>/` with the static library (`.a`) and, if the download has headers, `include/`
+with them and a `module.modulemap`. An `<target>.xcframework` there works too.
 
 ## CocoaPods
 
