@@ -138,7 +138,9 @@
    "sha": "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
    "title": "SwiftUI shaders move with animations and read anywhere in their view; asset names as in Xcode",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Inferno, an open source package of shaders for SwiftUI, needed, and what turned up on the way.\n\n- **Shaders move with animations.** A shader's numbers, vectors and colors now go from the old to the new value, also in transitions, where the view jumped before. Which ones move, and how, was measured on Apple's simulator (iOS 18.0): arrays jump, colors mix in linear light, and it goes on even when another shader takes over.\n- **Shaders can read anywhere in their view.** One that reads far from its own place, as in a swirl, came out in bands when a page was drawn in strips on several cores.\n- **Shaders with default parameters** can be used as SwiftUI effects. Inferno's Wind transition had no compiled shader.\n- **Asset names in Swift** follow Xcode's rules for all 89 names that were tried with Xcode's own tool: `IMG7587` is `.IMG_7587`, `HOMEIcon` is `.homeIcon`, `LogoImage` is `.logo`. Of two assets with the same name, the first keeps it.\n- **Metal Performance Shaders** read and write common picture formats in whole rows. All numbers stay the same.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798675732.0097532
+   "since": 1798675732.0097532,
+   "ok": "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
    "pr": 1000086,
@@ -168,8 +170,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676255.2568054,
-  "beat": 1798676255.2568054
+  "since": 1798676263.5729973,
+  "beat": 1798676263.5729973
  },
  "limit": 8,
  "runs": [
@@ -198,18 +200,6 @@
    ],
    "since": 1798675626.3844323,
    "beat": 1798676159.4174106
-  },
-  {
-   "by": "16ec20d0",
-   "kind": "check",
-   "prs": [
-    1000085
-   ],
-   "shas": [
-    "5672eaf6d98a7e9668c613e3e643a022b4b67d33"
-   ],
-   "since": 1798675738.8672595,
-   "beat": 1798676168.7319164
   },
   {
    "by": "153f306a",
