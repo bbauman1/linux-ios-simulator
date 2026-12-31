@@ -28,7 +28,9 @@ public struct PlaceholderContentView<Value>: View {
     let body: @MainActor (AnyView, TransitionPhase) -> AnyView
     /// The body a part of the way, 0 in place and 1 gone, if it has animatable data of its own.
     let onTheWay: (@MainActor (AnyView, Double) -> AnyView)?
-    init(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil) { (self.body, self.onTheWay) = (body, onTheWay) }
+    /// What it makes of the animation of the change
+    let change: ((Animation?) -> Animation?)?
+    init(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil, change: ((Animation?) -> Animation?)? = nil) { (self.body, self.onTheWay, self.change) = (body, onTheWay, change) }
     public static func == (a: CustomTransition, b: CustomTransition) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
@@ -37,7 +39,8 @@ public struct PlaceholderContentView<Value>: View {
     let identity: RenderNode, active: RenderNode
     /// Runs the transition's body again for a part of the way, where that says more than the two ends.
     let onTheWay: TransitionOnTheWay?
-    init(identity: RenderNode, active: RenderNode, onTheWay: TransitionOnTheWay? = nil) { (self.identity, self.active, self.onTheWay) = (identity, active, onTheWay) }
+    let change: ((Animation?) -> Animation?)?
+    init(identity: RenderNode, active: RenderNode, onTheWay: TransitionOnTheWay? = nil, change: ((Animation?) -> Animation?)? = nil) { (self.identity, self.active, self.onTheWay, self.change) = (identity, active, onTheWay, change) }
     public static func == (a: TransitionBlend, b: TransitionBlend) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
@@ -74,25 +77,16 @@ private final class LaidOutNode: Node {
 extension AnyTransition {
     public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition {
         nonisolated(unsafe) let (active, identity) = (active, identity)
-        func moving<A: Animatable>(_ from: A, _ end: Any) -> (@MainActor (AnyView, Double) -> AnyView)? {
-            guard A.AnimatableData.self != EmptyAnimatableData.self, let end = end as? A else { return nil }
-            nonisolated(unsafe) let (from, to) = (from, end)
-            return { content, part in
-                var value = from, way = to.animatableData - from.animatableData
-                way.scale(by: part)
-                value.animatableData += way
-                return AnyView(content.modifier(value as! E))
-            }
-        }
-        return custom({ AnyView($0.modifier($1.isIdentity ? identity : active)) }, onTheWay: (identity as? any Animatable).flatMap { moving($0, active) })
+        nonisolated(unsafe) let way = moving(identity, to: active), change = (active as? any MovingInside)?.change
+        return custom({ AnyView($0.modifier($1.isIdentity ? identity : active)) }, onTheWay: way.map { way in { AnyView($0.modifier(way($1))) } }, change: change)
     }
     public init<T: Transition>(_ transition: T) {
         if let known = transition as? any KnownTransition { self = known.erased; return }
         nonisolated(unsafe) let transition = transition
         self = .custom { AnyView(transition.body(content: PlaceholderContentView(view: $0), phase: $1)) }
     }
-    private static func custom(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil) -> AnyTransition {
-        let part = TransitionPart.custom(CustomTransition(body, onTheWay: onTheWay))
+    private static func custom(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil, change: ((Animation?) -> Animation?)? = nil) -> AnyTransition {
+        let part = TransitionPart.custom(CustomTransition(body, onTheWay: onTheWay, change: change))
         return parts(insertion: [part], removal: [part])
     }
 }
@@ -170,11 +164,15 @@ private final class CustomTransitionItem: UnaryItem {
                 }
             }, draw)
         }
+        func change(_ customs: [CustomTransition]) -> ((Animation?) -> Animation?)? {
+            let all = customs.compactMap(\.change)
+            return all.isEmpty ? nil : { animation in all.reduce(animation) { $1($0) } }
+        }
         func parts(_ parts: [TransitionPart], _ item: LayoutItem?, _ phase: TransitionPhase) -> [TransitionPart] {
             let plain = parts.filter { if case .custom = $0 { false } else { true } }.mirrored(isRTL)
-            return plain + (item.map { [.blend(TransitionBlend(identity: node, active: draw($0), onTheWay: onTheWay(transition.customs(parts), phase)))] } ?? [])
+            return plain + (item.map { [.blend(TransitionBlend(identity: node, active: draw($0), onTheWay: onTheWay(transition.customs(parts), phase), change: change(transition.customs(parts))))] } ?? [])
         }
-        node.transition = NodeTransition(insertion: parts(transition.insertion, insertion, .willAppear), removal: parts(transition.removal, removal, .didDisappear), animation: transition.animation)
+        node.transition = NodeTransition(insertion: parts(transition.insertion, insertion, .willAppear), removal: parts(transition.removal, removal, .didDisappear), animation: transition.animation, removalAnimation: transition.removalAnimation)
         return [node]
     }
 }

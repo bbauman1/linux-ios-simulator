@@ -730,7 +730,7 @@ public final class Planner {
                     }
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
-                if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
                    headersImport("UIKit", target) || seesOnlyImports && imported.contains("SwiftUI") {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
@@ -754,7 +754,7 @@ public final class Planner {
                     arguments += (["Metal"] + (needsLayer ? ["_Metal_UIKit"] : [])).flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // UIKit and SwiftUI bring Core Text along too.
-                if sources.contains(where: { notes.isTrue("needs CoreText", about: $0) { $0.contains("CT") && $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
+                if sources.contains(where: { notes.isTrue("needs CoreText", about: $0) { $0.contains("CT") && $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#.wordBoundaryKind(.simple)) && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
                    simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
                 }
@@ -785,6 +785,7 @@ public final class Planner {
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains("MemberImportVisibility") ? ["--checks-members"] : []) : [])
+                                            + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]

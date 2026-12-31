@@ -1,4 +1,14 @@
 import UIKit
+// Overrides only the two designated ones, and so inherits all others
+class OwnBarItem: UIBarButtonItem {
+    var set = 0
+    override init() { super.init(); set += 1 }
+    required init?(coder: NSCoder) { super.init(coder: coder); set += 1 }
+}
+final class OldLinks: NSObject, UITextViewDelegate {
+    func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange) -> Bool { false }
+    func textView(_ textView: UITextView, shouldInteractWith textAttachment: NSTextAttachment, in characterRange: NSRange) -> Bool { false }
+}
 // Members of common classes, as apps override and call them.
 struct ThemeTrait: UITraitDefinition { static let defaultValue = "plain" }
 class ManyDelegate: NSObject, UITableViewDelegate, UICollectionViewDelegate {
@@ -192,6 +202,16 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let parts = UISegmentedControl(items: ["A", "B"]); parts.setContentPositionAdjustment(UIOffset(horizontal: 2, vertical: 0), forSegmentType: .left, barMetrics: .default); check(parts.contentPositionAdjustment(forSegmentType: .left, barMetrics: .default).horizontal == 2, "segments")
     check(UISwitch().style == .sliding && UINavigationItem(title: "").searchBarPlacement == .stacked, "styles"); let placed = UINavigationItem(title: ""); placed.preferredSearchBarPlacement = .inline; placed.titleAlignment = .leading
     let tabLook = UITabBarAppearance(); tabLook.stackedItemPositioning = .centered; tabLook.stackedItemSpacing = 4; check(tabLook.stackedItemSpacing == 4, "tab bar looks")
+    let iconItem = OwnBarItem(image: nil, style: .plain, target: nil, action: nil), namedItem = OwnBarItem(title: "T", style: .done, target: nil, action: nil), doneItem = OwnBarItem(barButtonSystemItem: .add, target: nil, action: nil)
+    check(iconItem.set == 1 && namedItem.set == 1 && namedItem.title == "T" && namedItem.style == .done && doneItem.set == 1 && doneItem.image != nil, "initializers that a bar item inherits: \(iconItem.set) \(namedItem.set) \(doneItem.set)")
+    namedItem.setBackButtonBackgroundVerticalPositionAdjustment(3, for: .default)
+    check(namedItem.backButtonBackgroundVerticalPositionAdjustment(for: .default) == 3 && UIApplication.statusBarOrientationUserInfoKey != UIApplication.statusBarFrameUserInfoKey, "old names")
+    check(OldLinks().responds(to: Selector(("textView:shouldInteractWithURL:inRange:"))) && OldLinks().responds(to: Selector(("textView:shouldInteractWithTextAttachment:inRange:"))), "links and pictures as before iOS 10")
+    let days = UICalendarView(); days.fontDesign = .rounded; days.setVisibleDateComponents(DateComponents(year: 2030, month: 4), animated: false)
+    check(days.fontDesign == .rounded && days.visibleDateComponents.month == 4, "calendars")
+    let written = UITextView(); written.text = "one two"
+    check(UITextDirection.layout(.left).rawValue == UITextLayoutDirection.left.rawValue && written.tokenizer.isPosition(written.beginningOfDocument, atBoundary: .word, inDirection: .storage(.backward)), "directions of text")
+    check(UIMenu(options: .displayInline, preferredElementSize: .small, children: []).preferredElementSize == .small && UIMenu(children: []).preferredElementSize == .automatic, "sizes of menu elements")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

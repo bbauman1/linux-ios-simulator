@@ -147,7 +147,7 @@ import Foundation
                 record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
                 let goesInside = isInPlace && isAllNew && Self.transition(of: node)?.goesInside == true
-                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
+                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation(leaving: false, in: current), !transition.insertion.isEmpty {
                     record.presence.parts = transition.insertion
                     // A view that comes back while it is leaving starts where it is.
                     let from = removeGhost(node.id, time) ?? 1
@@ -190,7 +190,8 @@ import Foundation
         }
         func leave(_ child: RenderNode, from node: RenderNode, after previous: Int?, movedBy shift: CGPoint) {
                 let presence = records[child.id]?.presence ?? Presence()
-                var look = present(child, time, applyingPresence: false)
+                // A spinner's spokes keep their own strength in the picture, because they go on turning.
+                var look = spun(present(child, time, applyingPresence: false), time, back: true)
                 look.frame.origin = CGPoint(x: look.frame.minX + shift.x, y: look.frame.minY + shift.y)
                 var transition = Self.transition(of: child)!
                 if transition.goesInside {
@@ -208,7 +209,7 @@ import Foundation
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
         for (parent, ghost, transition) in leaving {
-            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
+            guard let inherited = childAnimations[parent], let animation = transition.animation(leaving: true, in: inherited), !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
             var ghost = ghost
             ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
             ghost.presence.parts = transition.removal
@@ -310,7 +311,12 @@ import Foundation
             for index in record.motions.indices where record.motions[index].isForever {
                 for n in delta.indices where abs(delta[n]) > 1e-9 && n < record.motions[index].delta.count { record.motions[index].delta[n] = 0 }
             }
-            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) }
+            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) } else {
+                // Changed with an animation and set back without one, all at this moment: nothing has moved.
+                for index in record.motions.indices where record.motions[index].start == time {
+                    for n in delta.indices where n < record.motions[index].delta.count && abs(delta[n]) > 1e-9 && abs(delta[n] + record.motions[index].delta[n]) < 1e-9 { record.motions[index].delta[n] = 0 }
+                }
+            }
         }
         record.numbers = numbers
         record.shape = shape
@@ -323,6 +329,10 @@ import Foundation
         for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
             records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
             records[id]!.presence.motions.removeAll { $0.isOver(time) }
+            // A transition's body that runs on the way also hears that the view has arrived, through its onChange.
+            if !record.presence.motions.isEmpty, records[id]!.presence.motions.isEmpty, record.presence.target == 0 {
+                for case .blend(let blend) in record.presence.parts { _ = blend.onTheWay?.node(at: 0) }
+            }
             if records[id]!.presence.motions.isEmpty { records[id]!.snapshot = nil }
         }
         for (id, list) in ghosts {
@@ -436,12 +446,12 @@ import Foundation
         return result
     }
     /// A spinner goes on turning while it fades away.
-    private func spun(_ node: RenderNode, _ time: Double) -> RenderNode {
+    private func spun(_ node: RenderNode, _ time: Double, back: Bool = false) -> RenderNode {
         func hasSpoke(_ node: RenderNode) -> Bool { node.spoke != nil || node.children.contains(where: hasSpoke) }
         guard hasSpoke(node) else { return node }
         var node = node
-        if let spoke = node.spoke { node.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
-        node.children = node.children.map { spun($0, time) }
+        if let spoke = node.spoke { let change = Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke); node.opacity *= back ? 1 / change : change }
+        node.children = node.children.map { spun($0, time, back: back) }
         return node
     }
     private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {
@@ -520,7 +530,7 @@ extension Animator {
         let (a, aShape) = NodeNumbers.read(identity), (b, bShape) = NodeNumbers.read(active)
         if shape == aShape, shape == bShape, numbers.count == a.count, a.count == b.count {
             var changed = false
-            for i in numbers.indices where a[i] != b[i] { numbers[i] += (b[i] - a[i]) * part; changed = true }
+            for i in numbers.indices where a[i] != b[i] { let way = (b[i] - a[i]) * part; numbers[i] = (numbers[i] + way).isNaN ? b[i] : numbers[i] + way; changed = true }
             if changed { NodeNumbers.write(numbers, to: &node); node.opacity = min(max(node.opacity, 0), 1) }
         }
         guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }

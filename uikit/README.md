@@ -110,11 +110,12 @@ Each of these has a test in `tests/main.m`:
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
 - Printed pages: `UIPrintPageRenderer` with formatters for HTML, text and views lays out and draws pages, which is how apps turn
-  them into PDF files. There is no printer, so the print panel never opens
+  them into PDF files. There is no printer: the print panel shows the first page, and Print writes a PDF file into the folder that
+  `SIM_PRINTER` names, or into the app's temporary files. The log says where
 - Cells and headers that follow their state (`configurationState`, `configurationUpdateHandler`), and `UIBackgroundConfiguration`
 - Highlighted text (`NSTextHighlightStyle`); its colours are from memory of iOS
-- PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Each page is one
-  picture, so its text can't be selected
+- PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Text
+  stays text, shapes stay shapes, and so do layers drawn with `render(in:)`. Only blurs and the like become pictures
 - TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`, viewport layout, selection navigation) on top of the TextKit 1 layout, all
   text at once. Text views use TextKit 1, so their `textLayoutManager` is nil; attachments shown by a view work in both
 - Right-to-left layout, for a language that is read that way or with the launch arguments `-AppleTextDirection YES
@@ -124,7 +125,7 @@ Each of these has a test in `tests/main.m`:
 - `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without a loupe,
   and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
-  `UIPageControlProgress`, `UIImageReader`, unwinding through containers. The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
+  `UIPageControlProgress`, `UIImageReader`, unwinding through containers. The looks are guesses. Dictionary, spelling and Pencil classes say that there is no such service
 - Symbol effects on image views, in Swift and with `NSSymbolEffect` in Objective-C: all of iOS 26, moving the parts of a symbol, and
   `setSymbolImage` with its replace transitions (`SIMSymbolMotions.m`; the motion itself is in `symbols/src/effects.c`)
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
@@ -151,7 +152,7 @@ Each of these has a test in `tests/main.m`:
   Apple's iOS 18
 - Menus on page titles, with renaming in place, and `UIDocumentProperties`. The title can't be dragged
 - `registerForPreviewing` opens on a hold, since there is no pressure
-- One window: asking for another reports an error. Nothing prints, and no program reads the tables of
+- One window: asking for another reports an error. No program reads the tables of
   `UIAccessibilityContainerDataTable`
 - The home indicator of iOS 18, as it rests; Apple's iOS 27.2 fades it out about a second after an app opens, so it isn't drawn there at all. `prefersHomeIndicatorAutoHidden` hides it.
 - The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hidden inside an animation, it fades or slides away as the page asks.

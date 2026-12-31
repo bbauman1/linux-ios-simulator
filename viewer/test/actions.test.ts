@@ -341,11 +341,29 @@ test("an unknown input names the ones there are", async () => {
   await assert.rejects(go("press_key", {}), /press_key needs key. It takes: key/);
 });
 
+test("restart refuses settings that aren't any", async () => {
+  await assert.rejects(go("restart", { settings: "SIM_BIOMETRY=none foo" }), /"foo" is none/);
+  await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
+});
+
+test("tilt says how to get motion sensors", async () => {
+  await assert.rejects(go("tilt", { left: 20 }), /restart settings="SIM_MOTION=0,-1,0"/);
+  await go("restart", { settings: "SIM_MOTION=0,-1,0" });
+  await go("tilt", { left: 20 });
+});
+
 test("a swipe can start at a point", async () => {
   const before = await go("tree");
   assert.notEqual(await go("swipe", { direction: "up", x: 200, y: 500, distance: 0.2, duration: 300 }), before);
   for (let i = 0; i < 3; i++) await go("swipe", { direction: "down", x: 200, y: 300 });
   await assert.rejects(go("swipe", { direction: "up", x: 200 }), /give both x and y/);
+});
+
+test("a wheel says what it shows", () => {
+  const e = (role: string, more: object = {}) => ({ role, label: "", identifier: "", value: "", frame: [0, 0, 50, 50] as [number, number, number, number], children: [], ...more });
+  const root = { ...e("application"), children: [e("pickerWheel", { value: "11", valueText: "December" })] };
+  assert.match(outline(root), /pickerWheel value="11" shows="December"/);
+  assert.equal(findAll(root, { text: "decem" }).length, 1);
 });
 
 test("a label also finds an empty field by its placeholder", () => {
