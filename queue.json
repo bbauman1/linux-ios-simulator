@@ -48,17 +48,6 @@
    "pull": 563
   },
   {
-   "pr": 1000076,
-   "branch": "ipad/look-27",
-   "sha": "a55282a18bcac65a8b75522feeed505c41693a79",
-   "title": "iPad: the iOS 27 look in the test apps and in narrow windows",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe iPhone test apps on an iPad with the iOS 27 look, and narrow windows there, compared with Apple's iOS 27.2 simulator.\n\n- **Narrow windows:** the three window buttons with the bar buttons moved beside them, no status bar, 20 point margins, the wider tab bar with Search last, and split views whose sidebar lies over the page when the detail would be under 400 points. In UIKit and SwiftUI.\n- **Under tabs at the top:** the page fades and blurs only behind the status bar, titles that differ from the tab get a row of their own.\n- **Sheets, large text, date pop-ups:** sizes and places as measured. No home bar on iOS 27, since Apple's fades out after the app opens.\n- **Renderer:** a masked layer with a blurred backdrop now mixes with the page behind it. It drew nothing before, also in apps that mask their own blurs.\n- **Flows:** a step can set the window's width (`\"window\": 504`). The comparison leaves out the gray around Apple's narrow windows.\n- One UIKit check expected a 44 point toolbar. It is 49 since the bars were measured, and the check runs only in the `iphone16` mode, which the queue doesn't use.\n\n**Checked:** renderer tests, 486 SwiftUI tests, 2,440 UIKit checks, and iPad windows on both looks. On the iPad the test apps are within 2.3% of Apple's pictures on iOS 27 and 3.2% on iOS 18 (large text is the furthest off). The iPad pages are within 2.7%, apart from one scrolled list that stops at another row. UIKit's iPhone screens are unchanged except for large text, which got closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
-   "since": 1798674928.984939,
-   "ok": "a55282a18bcac65a8b75522feeed505c41693a79",
-   "on": "ead6f83eaf09aca61e7451f2bfa0ebeca270fc6a",
-   "pull": 561
-  },
-  {
    "pr": 1000070,
    "branch": "xcode-build/libraries",
    "sha": "449456e1f42cb57071c060f677b9c0257ec92d30",
@@ -67,28 +56,6 @@
    "since": 1798674331.7639601,
    "ok": "449456e1f42cb57071c060f677b9c0257ec92d30",
    "on": "54be368828574eff059bfc06046534ddaa36e6dd"
-  },
-  {
-   "pr": 1000073,
-   "branch": "rendering/engine",
-   "sha": "80382b7cac6da5cffaa71719a42769f9cedcfb04",
-   "title": "Keep the shadows of resting cards, and lay out only what changed",
-   "body": "Fewer pictures and texts are worked out again when nothing about them changed.\n\n- Shadows of cards that rest are kept while something else moves. Images under a rounded clip are drawn in pieces, and each piece counted as a new image, so the shadow around it was blurred again in every picture. A recording now says which image the pieces come from.\n- A soft layer inside a fading page is worked out once, not once for each strip. A card that grows out of a grid takes 7.8 ms a picture, was 15.\n- Long texts with a limit of lines are laid out by paragraph too. Typing in a SwiftUI TextEditor with 40,000 letters takes 5 ms of layout, was 40.\n- Short plain texts that were laid out not long ago are given out again. Labels are measured, placed and drawn one after the other, each time from a new text.\n- Auto Layout: the rows of places and sizes stay as they are while constraints are solved, since they never decide what gives way. A form of 30 boxes that hides half its parts takes 15 ms of layout, was 43.\n\nChecked with the renderer's and UIKit's tests, 1,500 random windows of constraints, and UIKit's test pictures: three differ, by at most 2 levels.",
-   "since": 1798674712.2751787,
-   "ok": "80382b7cac6da5cffaa71719a42769f9cedcfb04",
-   "on": "98736c2c35425ac737dfc715a089d997c53d59bf",
-   "pull": 560
-  },
-  {
-   "pr": 1000075,
-   "branch": "compiler/interop",
-   "sha": "31b0c0c657ffe54f10e4c98035f46b3bc9dfed6c",
-   "title": "Objective-C compiler: stored objects tell their observers, and the largest numbers of C",
-   "body": "With the Objective-C compiler:\n\n- `observe(\\.name)` on a stored Core Data object told nothing after the first value. It uses Core Data's own way of telling now, as with stock Swift: once for each real change, also after a rollback. Observers added with `addObserver(_:forKeyPath:)` are told as well.\n- `UINT64_MAX`, `INT64_MIN` and C's other largest numbers are in Foundation.\n- The test of file kinds builds with both compilers.\n\nTested with the Objective-C compiler: all 149 Core Data checks, a new check of an Objective-C observer on a stored object, and the test of file kinds. A small program prints the largest numbers. The queue builds the stock Swift side.",
-   "since": 1798674826.3632004,
-   "ok": "31b0c0c657ffe54f10e4c98035f46b3bc9dfed6c",
-   "on": "b0bf7eee3224c293cee3ec99fc9f4baf621c64d4",
-   "pull": 562
   },
   {
    "pr": 1000078,
@@ -310,9 +277,6 @@
  ],
  "failed": [],
  "landed": [
-  463,
-  435,
-  461,
   467,
   469,
   479,
@@ -509,7 +473,10 @@
   1000065,
   1000063,
   1000067,
-  1000068
+  1000068,
+  1000073,
+  1000076,
+  1000075
  ],
  "last": 1000089,
  "pulls": {
