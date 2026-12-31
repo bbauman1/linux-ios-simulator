@@ -114,6 +114,8 @@ extension Animation {
     static let question = Animation.spring(response: 2 * .pi / 22.5, dampingFraction: 1)
     /// A page that comes or goes in a navigation stack: like a sheet on iOS 18.0, and quicker on 27.2.
     static func push(onGlass: Bool) -> Animation { onGlass ? .spring(response: 2 * .pi / 22, dampingFraction: 1) : .present }
+    /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
+    static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
     /// An estimate by eye.
     static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.

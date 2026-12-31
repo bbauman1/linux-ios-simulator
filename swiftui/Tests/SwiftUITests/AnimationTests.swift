@@ -662,6 +662,30 @@ import Testing
             for (t, y) in zip(times, tops) where t > 0 && t < 1 { #expect(abs((y - end) / start - (1 + w * t) * exp(-w * t)) < 0.01, "\(kind) \(t): \(tops)") }
         }
     }
+    @Test(arguments: [18, 27]) func rowsMoveAtTheListsPace(ios: Int) throws {
+        struct Page: View { let model: Model
+            var body: some View { List { if model.isOn { Text("New") }; Text("Old").opacity(model.isOn ? 0.5 : 1) } }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: ios))
+        withAnimation(.linear(duration: 2)) { model.isOn = true }
+        player.commit(at: 1)
+        func old(_ time: Double) -> (y: CGFloat, opacity: Double)? {
+            var found: (CGFloat, Double)?
+            func walk(_ node: RenderNode, _ y: CGFloat, _ opacity: Double) {
+                if case .text(let text) = node.content, text.string == "Old" { found = (y + node.frame.minY, opacity * node.opacity) }
+                node.children.forEach { walk($0, y + node.frame.minY, opacity * $0.opacity) }
+            }
+            walk(player.animator.frame(at: time), 0, 1)
+            return found
+        }
+        let start = try #require(old(1)), middle = try #require(old(1.15)), late = try #require(old(1.6)), end = try #require(old(4))
+        let way = end.y - start.y, part = (middle.y - start.y) / way
+        #expect(way > 40 && abs(late.y - end.y) < 0.2)
+        // An angular frequency of 21 without a bounce, or half of an even curve.
+        #expect(abs(part - (ios == 27 ? 1 - (1 + .pi) * exp(-.pi) : 0.5)) < 0.01, "\(part)")
+        // What is in the row goes on with the app's animation.
+        #expect(late.opacity > 0.5 && late.opacity < 0.95 && start.opacity > end.opacity)
+    }
     @Test func lastRowsOfMenusComeLater() throws {
         struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
         let h = phone(Page()), player = Player(h)
