@@ -494,8 +494,15 @@ public final class Planner {
                                 folder.appending(path: target.moduleName + "/" + target.moduleName + ".h")]
                     .first(where: headers.contains)
                 if headers.isEmpty { return result }
+                // What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
+                var first: String?
+                if toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
+                   target.sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+                    first = try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n",
+                                      layout.intermediates.appending(path: "ModuleStart.h"))
+                }
                 map = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella ?? folder,
-                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil),
+                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil, first: first),
                                 layout.intermediates.appending(path: "module.modulemap"))
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]

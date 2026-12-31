@@ -48,10 +48,10 @@ enum SwiftFeatures {
 }
 
 enum Templates {
-    static func moduleMap(_ name: String, umbrella: String, isFolder: Bool, framework: Bool, swiftHeader: String?) -> String {
+    static func moduleMap(_ name: String, umbrella: String, isFolder: Bool, framework: Bool, swiftHeader: String?, first: String? = nil) -> String {
         var text = """
         \(framework ? "framework " : "")module \(name) {
-          umbrella \(isFolder ? "" : "header ")"\(umbrella)"
+        \(first.map { "  header \"\($0)\"\n" } ?? "")  umbrella \(isFolder ? "" : "header ")"\(umbrella)"
           export *
         \(framework ? "  module * { export * }\n" : "")}
 
