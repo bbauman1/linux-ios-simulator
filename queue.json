@@ -119,6 +119,14 @@
    "title": "Decimal numbers, encodings and other gaps in Foundation for the Objective-C compiler",
    "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.",
    "since": 1798698478.4846451
+  },
+  {
+   "pr": 1000213,
+   "branch": "uikit-bridge/use-compiler-2",
+   "sha": "2103e25ca07479c15a331d3a927883836d6bb314",
+   "title": "Fetch the second version of the compiler for Objective-C apps",
+   "body": "Apps with Objective-C code now get the second version of the compiler, the release `compiler-2`. It was built on GitHub from the source in `compiler/`, without the compiler's internal checks, so an app such as Blear no longer stops at one of them.\n\n- Tested with the published download: 464 of 464 checks of the compiler pass, all 250 modules build, and 41 of 43 test apps pass. The other two are the iPad app in UIKit and in SwiftUI, whose same steps also stop elsewhere. NetNewsWire builds from its unmodified project and shows an article.\n- The checksum was compared with the downloaded file.\n- `compiler/overlay/ProtocolReferences.c` stays for now, until an app that needs it has been linked without it.\n- Not tested: arm64, where there is no such compiler yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798699217.8054814
   }
  ],
  "refused": {
@@ -136,8 +144,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798699191.8155596,
-  "beat": 1798699191.8155599
+  "since": 1798699219.8286123,
+  "beat": 1798699219.8286123
  },
  "limit": 8,
  "runs": [
@@ -405,7 +413,7 @@
   1000208,
   1000210
  ],
- "last": 1000212,
+ "last": 1000213,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
