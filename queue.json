@@ -145,6 +145,14 @@
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798685839.6571777,
    "hurry": false
+  },
+  {
+   "pr": 1000154,
+   "branch": "frameworks/system-modules",
+   "sha": "be1c7949e3894384253c99664c18ccbc7a1970d9",
+   "title": "PDFs with real text, printing, apps in other languages, folders of albums, and models between Model I/O and SceneKit",
+   "body": "**PDFs**\n- What an app draws into a PDF stays text, shapes and links, instead of a picture of the page. Text can be selected and searched, and the file is smaller. The title, author and other details that an app gives are in it.\n- Printing opens a panel with a preview. Its Print button writes a PDF file into the folder in `SIM_PRINTER`, or into the app's temporary files, and `tapsim logs` says where.\n\n**Found by the messenger test app**\n- Emoji survive in RTF. Before, reading a text back lost them.\n- `-AppleLanguages '(ar)'` shows an app in Arabic: its texts, the bundle's language and all six plural forms.\n- Answers to permission questions are there after a restart, and so are notifications that wait for a time or date. Those that wait for a place are not yet.\n- `AVPlayerViewController` opens over the full screen.\n- The clear parts of an app icon are black in a banner, as on iOS.\n\n**More names that work**\n- Photos: folders of albums, which an app makes, fills, sorts and deletes.\n- RealityKit: `LowLevelMesh`, whose bytes an app writes itself, and texture samplers.\n- SceneKit: shapes, materials, lights and whole scenes to and from Model I/O, and scenes written as `.obj` and `.stl` files.\n- CloudKit: `CKFetchSubscriptionsOperation`. Core ML: `MLState` and predictions with it, as names only, because no model with a state loads yet.\n- `AVPlayerItem.timebase`, `CGAnimateImageDataWithBlock`, the time of each word from Speech, `outputBackings` in Core ML, `backtrace` and `clock_gettime_nsec_np`.\n- File pickers say \"On My iPad\" on an iPad, and the pictures in `UIImagePickerController` are in the accessibility tree.\n- Names and rules that open source libraries needed: Defaults, SpeziViews, CalendarKit, Euclid, and some of the game isowords.",
+   "since": 1798686082.5871282
   }
  ],
  "refused": {
@@ -160,8 +168,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686075.8757803,
-  "beat": 1798686075.8757803
+  "since": 1798686084.2011561,
+  "beat": 1798686084.2011561
  },
  "limit": 8,
  "runs": [
@@ -500,7 +508,7 @@
   1000130,
   1000141
  ],
- "last": 1000153,
+ "last": 1000154,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
