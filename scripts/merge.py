@@ -22,6 +22,7 @@ ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resol
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
 QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
+LARGE_APPS = ("icecubes",)  # Its many packages have types with the names of Apple's. About 100 seconds, so only a branch's own check builds it
 POLL, BEAT, DEAD = 20, 90, 300  # seconds
 LONGEST, TRAINS = 12, 4  # branches in a train, trains at the same time
 OWN = 1_000_000  # Numbers from here on are the queue's own. Smaller ones are of pull requests that were open before.
@@ -231,7 +232,7 @@ def check_room(gigabytes, output=""):
     if free < gigabytes or "No space left on device" in output:
         raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The branch stays in the queue. Free some space and run this again")
 
-def test(changed_parts):
+def test(changed_parts, alone=False):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
@@ -242,9 +243,9 @@ def test(changed_parts):
     objc = TREE / "scripts/check-objc-compiler.sh"
     needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge"}
     with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
-        return test_apps(changed_parts) or objc_result()
+        return test_apps(changed_parts, alone) or objc_result()
 
-def test_apps(changed_parts):
+def test_apps(changed_parts, alone):
     error = None
     if changed_parts & {"swiftui", "rendering", "symbols"}:
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
@@ -259,7 +260,7 @@ def test_apps(changed_parts):
                          "uikit-bridge/scripts/test.sh", ".sim/build/uikit", *names)
     if error or not changed_parts - {"viewer"}: return error
     # Quick open source apps, which use names that the test apps don't. Status 3 means that no app could be downloaded.
-    return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS)
+    return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS, *(LARGE_APPS if alone else ()))
 
 
 # What to test next. These functions only look at the queue, and run inside change().
@@ -533,7 +534,7 @@ def do(kind, entries):
         known = kind == "train" and len(joined) == 1 and joined[0].get("ok") == joined[0]["sha"] and joined[0].get("on") == base
         if mine and not known:
             say(f"{'Checking' if kind == 'check' else 'Testing'} {names(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-            error = test(mine)
+            error = test(mine, alone=kind == "check")
         if lost.is_set(): raise Lost
         minutes = f"{(time.time() - started) / 60:.0f} minutes"
         if error:
