@@ -366,3 +366,54 @@ public func CGImageDestinationFinalize(_ destination: CGImageDestination) -> Boo
     if (properties[kCGImageMetadataShouldExcludeXMP as String] as? NSNumber)?.boolValue ?? properties[kCGImageMetadataShouldExcludeXMP as String] as? Bool == true { facts.tags = [] }
     return destination.write(facts.isEmpty ? data : Container.rewritten(data, facts) ?? data)
 }
+
+// MARK: Animations
+
+/// Plays an animated picture: the block gets each frame when it is due, on the main queue, and may set `stop`.
+public typealias CGImageSourceAnimationBlock = (_ index: Int, _ image: CGImage, _ stop: UnsafeMutablePointer<Bool>) -> Void
+@discardableResult public func CGAnimateImageDataWithBlock(_ data: CFData, _ options: CFDictionary?, _ block: @escaping CGImageSourceAnimationBlock) -> OSStatus { animate(CGImageSource(data: data as Data), options, block) }
+@discardableResult public func CGAnimateImageAtURLWithBlock(_ url: CFURL, _ options: CFDictionary?, _ block: @escaping CGImageSourceAnimationBlock) -> OSStatus {
+    guard let data = try? Data(contentsOf: url as URL) else { return CGImageAnimationStatus.corruptInputImage.rawValue }
+    return animate(CGImageSource(data: data), options, block)
+}
+private func animate(_ source: CGImageSource, _ options: CFDictionary?, _ block: @escaping CGImageSourceAnimationBlock) -> OSStatus {
+    let count = CGImageSourceGetCount(source), wishes = options as? [String: Any] ?? [:]
+    guard count > 0 else { return CGImageAnimationStatus.corruptInputImage.rawValue }
+    func number(_ key: CFString) -> Double? { (wishes[key as String] as? NSNumber)?.doubleValue }
+    let every = number(kCGImageAnimationDelayTime), kind = source.animationKeys
+    var loops = number(kCGImageAnimationLoopCount) ?? .infinity
+    if number(kCGImageAnimationLoopCount) == nil, let kind, let all = CGImageSourceCopyProperties(source, nil) as? [String: Any], let own = all[kind.part] as? [String: Any], let n = (own[kind.loops] as? NSNumber)?.doubleValue, n > 0 { loops = n }
+    let run = Animation(source: source, block: block, count: count, loops: loops, delay: { i in
+        if let every { return every }
+        guard let kind, let all = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [String: Any], let own = all[kind.part] as? [String: Any], let d = (own[kind.delay] as? NSNumber)?.doubleValue, d > 0.01 else { return 0.1 }
+        return d
+    })
+    run.index = min(count - 1, max(0, Int(number(kCGImageAnimationStartIndex) ?? 0)))
+    DispatchQueue.main.async { run.show(due: DispatchTime.now()) }
+    return 0
+}
+private final class Animation: @unchecked Sendable {
+    let source: CGImageSource, block: CGImageSourceAnimationBlock, count: Int, delay: (Int) -> Double
+    var loops: Double, index = 0
+    init(source: CGImageSource, block: @escaping CGImageSourceAnimationBlock, count: Int, loops: Double, delay: @escaping (Int) -> Double) { self.source = source; self.block = block; self.count = count; self.loops = loops; self.delay = delay }
+    func show(due: DispatchTime) {
+        var stop = false
+        if let image = CGImageSourceCreateImageAtIndex(source, index, nil) { block(index, image, &stop) }
+        let next = max(due + delay(index), DispatchTime.now())
+        index += 1
+        if index == count { index = 0; loops -= 1 }
+        // The last frame stays.
+        guard !stop, count > 1, loops > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: next) { self.show(due: next) }
+    }
+}
+extension CGImageSource {
+    fileprivate var animationKeys: (part: String, delay: String, loops: String)? {
+        switch type {
+        case "com.compuserve.gif": (kCGImagePropertyGIFDictionary as String, kCGImagePropertyGIFDelayTime as String, kCGImagePropertyGIFLoopCount as String)
+        case "org.webmproject.webp": (kCGImagePropertyWebPDictionary as String, kCGImagePropertyWebPDelayTime as String, kCGImagePropertyWebPLoopCount as String)
+        case "public.png": (kCGImagePropertyPNGDictionary as String, kCGImagePropertyAPNGDelayTime as String, kCGImagePropertyAPNGLoopCount as String)
+        default: nil
+        }
+    }
+}

@@ -1111,6 +1111,7 @@ struct SrContext : SrObject {
     std::unique_ptr<Frame> frame;  // for large pictures: draws on several cores, once somebody looks
     SkCanvas *canvas = nullptr;
     double scale = 1;
+    bool is_page = false;  // of a PDF
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
@@ -1386,6 +1387,12 @@ SrContext *sr_context_create_recording_rect(SrRect rect) {
     c->canvas = c->recorder->beginRecording(sk(rect));
     return c;
 }
+SrContext *sr_context_create_page(SrSize size) {
+    SrContext *c = sr_context_create_recording(size);
+    if (c) c->is_page = true;
+    return c;
+}
+bool sr_context_is_page(const SrContext *c) { return c && c->is_page; }
 SrPicture *sr_context_finish_recording(SrContext *c) {
     NEED_CANVAS(nullptr);
     if (!c->recorder) return nullptr;

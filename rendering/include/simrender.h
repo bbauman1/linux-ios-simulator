@@ -203,6 +203,21 @@ SR_API SrContext *sr_context_create_recording(SrSize size);
 // scrolled view. Drawing outside `rect` may be dropped.
 SR_API SrContext *sr_context_create_recording_rect(SrRect rect);
 SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context is then inert
+
+// PDF files. A recording becomes a page with real text, shapes and pictures. Only what a PDF can't describe, such as a blur,
+// becomes a picture, at 216 dots per inch. Links and destinations have their origin at the top left, like the
+// recording, and belong to the page that is added next.
+typedef struct SrPdf SrPdf;
+SR_API SrPdf *sr_pdf_create(const char *title, const char *author, const char *subject, const char *keywords, const char *creator);  // each can be null
+SR_API void sr_pdf_link(SrPdf *, SrRect, const char *url);
+SR_API void sr_pdf_link_to_destination(SrPdf *, SrRect, const char *name);
+SR_API void sr_pdf_destination(SrPdf *, SrPoint, const char *name);
+// A recording for a page. It differs from others only in what this answers, so that layers are drawn into it as shapes and text.
+SR_API SrContext *sr_context_create_page(SrSize);
+SR_API bool sr_context_is_page(const SrContext *);
+SR_API void sr_pdf_add_page(SrPdf *, const SrPicture *, SrSize);  // a null picture makes an empty page
+// Hands out the file and frees the SrPdf. False if it has no page.
+SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, size_t count), void *user);
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
