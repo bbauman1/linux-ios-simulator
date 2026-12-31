@@ -176,7 +176,7 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.label = label()
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
@@ -188,7 +188,7 @@ public struct Slider<Label: View>: View {
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: onEditingChanged)
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
         ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
     }
     @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
@@ -260,7 +260,7 @@ extension Slider {
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }
 }
