@@ -9,6 +9,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @property(nonatomic) NSInteger simScroller;             // the section that scrolls sideways, or -1
 @property(nonatomic) SIMListRow simRow;
 @property(nonatomic, strong) UIListSeparatorConfiguration *simSeparator;
+@property(nonatomic, strong) UIColor *simColor;  // of a section's background
 @property(nonatomic, readonly) NSArray *simKey;
 @end
 /// A section that scrolls sideways.
