@@ -60,7 +60,7 @@ open class NSPersistentHistoryTransaction: NSObject, NSCopying, _KeyValueReadabl
     return Notification(name: .NSManagedObjectContextDidSaveObjectIDs, object: nil, userInfo: [NSInsertedObjectIDsKey: ids(.insert), NSUpdatedObjectIDsKey: ids(.update), NSDeletedObjectIDsKey: ids(.delete)])
   }
   public func copy(with zone: NSZone? = nil) -> Any { self }
-  open func value(forKey key: String) -> Any? {
+  open /*override*/ func value(forKey key: String) -> Any? {
     switch key {
     case "timestamp": timestamp; case "storeID": storeID; case "bundleID": bundleID; case "processID": processID; case "contextName": contextName; case "author": author
     case "transactionNumber": NSNumber(value: transactionNumber); case "token": token; case "changes": changes; default: fatalError("A history transaction has no \(key)")
@@ -77,7 +77,7 @@ open class NSPersistentHistoryChange: NSObject, NSCopying, _KeyValueReadable, @u
   var held: NSPersistentHistoryTransaction?   // when only the changes were asked for, somebody has to keep it
   init(_ change: Int64, _ id: NSManagedObjectID, _ type: NSPersistentHistoryChangeType, _ updated: Set<NSPropertyDescription>?, _ tombstone: [AnyHashable: Any]?) { changeID = change; changedObjectID = id; changeType = type; updatedProperties = updated; self.tombstone = tombstone }
   public func copy(with zone: NSZone? = nil) -> Any { self }
-  open func value(forKey key: String) -> Any? {
+  open /*override*/ func value(forKey key: String) -> Any? {
     switch key {
     case "changeID": NSNumber(value: changeID); case "changedObjectID": changedObjectID; case "changeType": NSNumber(value: changeType.rawValue); case "changedEntity": changedObjectID.entity
     case "tombstone": tombstone; case "transaction": transaction; case "updatedProperties": updatedProperties; default: fatalError("A history change has no \(key)")

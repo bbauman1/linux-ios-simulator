@@ -221,6 +221,16 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   }
   private func inAll<T>(_ stores: [NSPersistentStore], _ work: () throws -> T) throws -> T { guard let first = stores.first else { return try work() }; return try first.file.transaction { try inAll(Array(stores.dropFirst()), work) } }
 
+  /// What a save would find in its way, without changing anything
+  func conflicts(_ new: [NSManagedObject], _ changed: [NSManagedObject], _ gone: [NSManagedObject], _ context: NSManagedObjectContext) throws -> [Any] {
+    try lock.withLock {
+      var found: [Any] = [], new = new, changed = changed, outcome = Outcome()
+      for object in changed + gone { let stored = snapshot(object.objectID); if stored?.version != object.version, !(stored == nil && object.isDeleted) { found.append(NSMergeConflict(object, stored)) } }
+      do { try constraints(&new, &changed, .errorMergePolicyType, context, &outcome) } catch let error as NSError where error.code == NSManagedObjectConstraintMergeError { found += error.userInfo[NSPersistentStoreSaveConflictsErrorKey] as? [Any] ?? [] }
+      return found
+    }
+  }
+
   private func write(_ inserted: [NSManagedObject], _ changed: [NSManagedObject], _ gone: [NSManagedObject], _ policy: NSMergePolicyType, _ context: NSManagedObjectContext) throws -> Outcome {
     var outcome = Outcome(), new = inserted, updates = changed, conflicts: [NSMergeConflict] = [], skipped = Set<NSManagedObject>()
     // Rows that somebody else changed since they were read.

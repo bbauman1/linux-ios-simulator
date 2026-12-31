@@ -229,6 +229,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     }
     try validate()
     NotificationCenter.default.post(name: .NSManagedObjectContextWillSave, object: self)
+    try askPolicy()
     let new = inserted.values.sorted { $0.serial < $1.serial }, changed = updated.values.filter { !$0.changedKeys.isEmpty }, gone = Array(deleted.values)
     for object in new + changed { object.derive() }
     if let parent { parent.performAndWait { parent.receive(new, changed, gone, from: self) } } else {
@@ -246,6 +247,16 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     NotificationCenter.default.post(name: .NSManagedObjectContextDidSaveObjectIDs, object: self, userInfo: Dictionary(uniqueKeysWithValues: ids.map { ($0.key as AnyHashable, $0.value as Any) }))
     for object in kept + changed + gone { object.didSave() }
     for object in gone { registry[object.objectID] = nil; object.managedObjectContext = nil }
+  }
+  /// A policy that an app wrote gets to see the conflicts before anything is stored.
+  private func askPolicy() throws {
+    guard let policy = mergePolicy as? NSMergePolicy, type(of: policy) != NSMergePolicy.self, parent == nil, let coordinator else { return }
+    let found = try coordinator.conflicts(Array(inserted.values), updated.values.filter { !$0.changedKeys.isEmpty }, Array(deleted.values), self); if found.isEmpty { return }
+    let rows = found.compactMap { ($0 as? NSConstraintConflict).flatMap { conflict in conflict.databaseObject.map { ($0, conflict.conflictingObjects) } } }, before = rows.map { row, _ in row.load(); return row.values }
+    try policy.resolve(mergeConflicts: found)
+    // The object that is being saved wins over the row, so what the app gave the row has to be in it as well.
+    for ((row, objects), old) in zip(rows, before) { for key in row.entity.attributesByName.keys where row.managedObjectContext === self && !row.same(row.values[key], old[key]) { for object in objects where object.isInserted { object.assign(row.values[key], key) } } }
+    processPendingChanges()
   }
   private func validate() throws {
     var problems: [NSError] = []

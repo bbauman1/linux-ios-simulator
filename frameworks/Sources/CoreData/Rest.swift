@@ -258,9 +258,6 @@ extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @un
   init() {}
 } }
 extension NSMergePolicy {
-  public func resolve(mergeConflicts: [Any]) throws { throw _unavailable() }
-  public func resolve(constraintConflicts: [NSConstraintConflict]) throws { throw _unavailable() }
-  public func resolve(optimisticLockingConflicts: [NSMergeConflict]) throws { throw _unavailable() }
 }
 open class NSQueryGenerationToken: NSObject, @unchecked Sendable {
   public static let current: NSQueryGenerationToken = NSQueryGenerationToken()
