@@ -53,7 +53,7 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setCategory(_ c: Category, mode m: Mode, options: CategoryOptions = []) throws { category = c; mode = m; categoryOptions = options; _watchers.tell() }
   open func setCategory(_ c: Category, mode m: Mode, policy: RouteSharingPolicy, options: CategoryOptions = []) throws { try setCategory(c, mode: m, options: options); routeSharingPolicy = policy }
   open func setMode(_ m: Mode) throws { mode = m; _watchers.tell() }
-  open func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}
+  open func setActive(_ on: Bool, options: SetActiveOptions = []) throws { if on, SoundEvents.onCall { throw SoundEvents.busy } }
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
   @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
   open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
@@ -121,7 +121,7 @@ extension AVAudioSession {
   public struct Orientation: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let top = Self(rawValue: "Top"), bottom = Self(rawValue: "Bottom"), front = Self(rawValue: "Front"), back = Self(rawValue: "Back"), left = Self(rawValue: "Left"), right = Self(rawValue: "Right") }
   public struct PolarPattern: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let omnidirectional = Self(rawValue: "Omnidirectional"), cardioid = Self(rawValue: "Cardioid"), subcardioid = Self(rawValue: "Subcardioid"), stereo = Self(rawValue: "Stereo") }
 }
-open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs }; open override func isEqual(_ o: Any?) -> Bool { (o as? AVAudioSessionRouteDescription)?.inputs == inputs } }
+open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [SoundEvents.hasHeadphones ? AVAudioSessionPortDescription(.headphones, "Headphones") : AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs }; open override func isEqual(_ o: Any?) -> Bool { (o as? AVAudioSessionRouteDescription).map { $0.inputs == inputs && $0.outputs[0].portType == outputs[0].portType } ?? false } }
 public let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey", AVAudioSessionInterruptionOptionKey = "AVAudioSessionInterruptionOptionKey", AVAudioSessionInterruptionReasonKey = "AVAudioSessionInterruptionReasonKey", AVAudioSessionRouteChangeReasonKey = "AVAudioSessionRouteChangeReasonKey", AVAudioSessionRouteChangePreviousRouteKey = "AVAudioSessionRouteChangePreviousRouteKey", AVAudioSessionSilenceSecondaryAudioHintTypeKey = "AVAudioSessionSilenceSecondaryAudioHintTypeKey"
 open class AVAudioApplication: NSObject, @unchecked Sendable {
   public enum recordPermission: Int, Sendable { case undetermined = 1970168948, denied = 1684369017, granted = 1735552628 }
@@ -192,7 +192,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   }
   open var deviceCurrentTime: TimeInterval { ProcessInfo.processInfo.systemUptime }
   @discardableResult open func prepareToPlay() -> Bool { simsound_player_prepare(sound, at); return true }
-  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; if at >= duration { at = 0 }; isPlaying = true; begin(); return true }
+  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; if SoundEvents.onCall { return false }; SoundEvents.join(self); if at >= duration { at = 0 }; isPlaying = true; begin(); return true }
   @discardableResult open func play(atTime t: TimeInterval) -> Bool {
     prepareToPlay(); run += 1; let mine = run
     DispatchQueue.main.asyncAfter(deadline: .now() + max(0, t - deviceCurrentTime)) { [weak self] in if let self, run == mine { play() } }; return true
