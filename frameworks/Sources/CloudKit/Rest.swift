@@ -39,7 +39,13 @@ extension CKFetchRecordsOperation {
 /// The nearest first.
 open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
   public let relativeLocation: CLLocation
-  public init(key: String, relativeLocation: CLLocation) { self.relativeLocation = relativeLocation; super.init(key: key, ascending: true) }
+  public init(key: String, relativeLocation: CLLocation) { 
+    self.relativeLocation = relativeLocation
+    super.init(keyPath: \Any.self, ascending: true, comparator: Self._comparator(key: key) { a, b in
+      let a = (a as? CLLocation)?.distance(from: relativeLocation) ?? .infinity, b = (b as? CLLocation)?.distance(from: relativeLocation) ?? .infinity
+      return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
+    }); _name(key)
+  }
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil

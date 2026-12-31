@@ -95,6 +95,7 @@ struct Show: AppIntent {
         same(["a", "b"].map(CKRecord.ID.init(recordName:)).map(\.recordName), ["a", "b"], "names of records")
         let near = CKLocationSortDescriptor(key: "place", relativeLocation: CLLocation(latitude: 1, longitude: 2)), search = CKQuery(recordType: "Hike", predicate: NSPredicate(value: true)); search.sortDescriptors = [near]
         same((search.sortDescriptors?.first as? CKLocationSortDescriptor)?.relativeLocation.coordinate.longitude, 2, "nearest first"); same(near.key, "place", "its key")
+        same(near.compare(["place": CLLocation(latitude: 1, longitude: 2.1)], to: ["place": CLLocation(latitude: 5, longitude: 2)]), .orderedAscending, "the nearer first")
         check(OldShow.deprecation.replacedBy == Show.self, "an intent's successor")
         finish("Map apps")
     }
