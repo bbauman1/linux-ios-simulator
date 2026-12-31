@@ -5,7 +5,7 @@ import Glibc
 // Compressed sound, decoded by the libavcodec that comes with ffmpeg. Without it such formats can't be converted, as before.
 
 /// The few functions of libavcodec that are needed. Of its structures only the beginnings are used, which have been the same since version 58.
-private struct Library: @unchecked Sendable {
+struct SoundLibrary: @unchecked Sendable {
   typealias Pointer = UnsafeMutableRawPointer
   let find: @convention(c) (UnsafePointer<CChar>) -> Pointer?, context: @convention(c) (Pointer?) -> Pointer?, open: @convention(c) (Pointer, Pointer?, Pointer?) -> Int32
   let close: @convention(c) (UnsafeMutablePointer<Pointer?>) -> Void, flush: @convention(c) (Pointer) -> Void
@@ -14,7 +14,9 @@ private struct Library: @unchecked Sendable {
   let facts: @convention(c) () -> Pointer?, use: @convention(c) (Pointer, Pointer) -> Int32, freeFacts: @convention(c) (UnsafeMutablePointer<Pointer?>) -> Void
   let frame: @convention(c) () -> Pointer?, freeFrame: @convention(c) (UnsafeMutablePointer<Pointer?>) -> Void, zeros: @convention(c) (Int) -> Pointer?, quiet: @convention(c) (Int32) -> Void
 
-  static let shared: Library? = {
+  let codecs: Pointer, util: Pointer
+
+  static let shared: SoundLibrary? = {
     for version in [60, 61, 62, 59, 58] {
       guard let codec = dlopen("libavcodec.so.\(version)", RTLD_NOW | RTLD_LOCAL), let util = dlopen("libavutil.so.\(version - 2)", RTLD_NOW | RTLD_LOCAL) else { continue }
       func get<T>(_ from: Pointer, _ name: String, _ type: T.Type) -> T? { dlsym(from, name).map { unsafeBitCast($0, to: type) } }
@@ -28,7 +30,7 @@ private struct Library: @unchecked Sendable {
         let frame = get(util, "av_frame_alloc", (@convention(c) () -> Pointer?).self), let freeFrame = get(util, "av_frame_free", (@convention(c) (UnsafeMutablePointer<Pointer?>) -> Void).self),
         let zeros = get(util, "av_mallocz", (@convention(c) (Int) -> Pointer?).self), let quiet = get(util, "av_log_set_level", (@convention(c) (Int32) -> Void).self) else { continue }
       quiet(-8)
-      return Library(find: find, context: context, open: open, close: close, flush: flush, send: send, receive: receive, packet: packet, grow: grow, drop: drop, freePacket: freePacket, facts: facts, use: use, freeFacts: freeFacts, frame: frame, freeFrame: freeFrame, zeros: zeros, quiet: quiet)
+      return SoundLibrary(find: find, context: context, open: open, close: close, flush: flush, send: send, receive: receive, packet: packet, grow: grow, drop: drop, freePacket: freePacket, facts: facts, use: use, freeFacts: freeFacts, frame: frame, freeFrame: freeFrame, zeros: zeros, quiet: quiet, codecs: codec, util: util)
     }
     return nil
   }()
@@ -36,7 +38,7 @@ private struct Library: @unchecked Sendable {
 
 /// Turns packets of one format into samples.
 public final class _SoundDecoder {
-  private let library: Library, codec: UnsafeMutableRawPointer, about: AudioStreamBasicDescription
+  private let library: SoundLibrary, codec: UnsafeMutableRawPointer, about: AudioStreamBasicDescription
   private var context: UnsafeMutableRawPointer?, packet: UnsafeMutableRawPointer?, frame: UnsafeMutableRawPointer?
   /// What the format says about itself apart from the packets
   public var cookie: Data?
@@ -52,15 +54,17 @@ public final class _SoundDecoder {
     case kAudioFormatAC3: "ac3"
     case kAudioFormatEnhancedAC3: "eac3"
     case kAudioFormatAppleLossless: "alac"
+    case kAudioFormatOpus: "opus"
+    case kAudioFormatFLAC: "flac"
     default: nil
     }
   }
-  public static func knows(_ format: AudioFormatID) -> Bool { name(format).map { Library.shared?.find($0) != nil } ?? false }
+  public static func knows(_ format: AudioFormatID) -> Bool { name(format).map { SoundLibrary.shared?.find($0) != nil } ?? false }
 
   public init?(_ about: AudioStreamBasicDescription) {
-    guard let library = Library.shared, let name = Self.name(about.mFormatID), let codec = library.find(name), about.mSampleRate > 0 else { return nil }
+    guard let library = SoundLibrary.shared, let name = Self.name(about.mFormatID), let codec = library.find(name), about.mSampleRate > 0 else { return nil }
     self.library = library; self.codec = codec; self.about = about
-    let usual: UInt32 = about.mFormatID == kAudioFormatMPEGLayer3 ? (about.mSampleRate < 32000 ? 576 : 1152) : about.mFormatID == kAudioFormatMPEGLayer2 ? 1152 : about.mFormatID == kAudioFormatMPEGLayer1 ? 384 : name == "aac" ? 1024 : name == "alac" ? 4096 : 1536
+    let usual: UInt32 = about.mFormatID == kAudioFormatMPEGLayer3 ? (about.mSampleRate < 32000 ? 576 : 1152) : about.mFormatID == kAudioFormatMPEGLayer2 ? 1152 : about.mFormatID == kAudioFormatMPEGLayer1 ? 384 : name == "aac" ? 1024 : name == "alac" || name == "flac" ? 4096 : name == "opus" ? 960 : 1536
     length = Int(about.mFramesPerPacket > 0 ? about.mFramesPerPacket : usual)
   }
   deinit { library.close(&context); library.freePacket(&packet); library.freeFrame(&frame) }
@@ -129,7 +133,7 @@ public final class _SoundDecoder {
     }
     guard let have = all.first?.count, have > 0 else { return silence }
     // Some AAC files carry high tones apart, and come out with twice the rate that the app was told.
-    return have == 2 * length && about.mFormatID != kAudioFormatAppleLossless ? all.map { channel in (0..<length).map { (channel[2 * $0] + channel[2 * $0 + 1]) / 2 } } : all
+    return have == 2 * length && Self.name(about.mFormatID) == "aac" ? all.map { channel in (0..<length).map { (channel[2 * $0] + channel[2 * $0 + 1]) / 2 } } : all
   }
 }
 

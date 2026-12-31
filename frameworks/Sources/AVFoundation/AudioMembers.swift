@@ -100,7 +100,7 @@ extension AVAudioPlayer {
   public var intendedSpatialExperience: any SpatialAudioExperience { get { _simKept(self, "intendedSpatialExperience") ?? _missing() } set { _simKeep(self, "intendedSpatialExperience", newValue) } }
 }
 extension AVAudioPCMBuffer {
-  @discardableResult public func withUnsafeAudioBufferList<R>(_ a: @escaping (UnsafePointer<AudioBufferList>) throws -> R) rethrows -> R { _missing("withUnsafeAudioBufferList") }
+  @discardableResult public func withUnsafeAudioBufferList<R>(_ body: (UnsafePointer<AudioBufferList>) throws -> R) rethrows -> R { try body(audioBufferList) }
 }
 extension AVAudioConverter {
   public var channelMap: [NSNumber] { get { _simKept(self, "channelMap") ?? [] } set { _simKeep(self, "channelMap", newValue) } }
@@ -121,8 +121,16 @@ extension AVAudioConverter {
   public var dynamicRangeControlConfiguration: AVAudioDynamicRangeControlConfiguration { get { _simKept(self, "dynamicRangeControlConfiguration") ?? .none } set { _simKeep(self, "dynamicRangeControlConfiguration", newValue) } }
 }
 extension AVAudioTime {
-  public var audioTimeStamp: AudioTimeStamp { get { _simKept(self, "audioTimeStamp") ?? _missing() } set { _simKeep(self, "audioTimeStamp", newValue) } }
-  public func extrapolateTime(fromAnchor: AVAudioTime) -> AVAudioTime? { nil }
+  public var audioTimeStamp: AudioTimeStamp {
+    var one = AudioTimeStamp(); one.mSampleTime = Double(sampleTime); one.mHostTime = hostTime
+    if isSampleTimeValid { one.mFlags.insert(.sampleTimeValid) }; if isHostTimeValid { one.mFlags.insert(.hostTimeValid) }; return one
+  }
+  /// Fills in the time that is missing, from a moment at which both are known.
+  public func extrapolateTime(fromAnchor anchor: AVAudioTime) -> AVAudioTime? {
+    guard anchor.isHostTimeValid, anchor.isSampleTimeValid, anchor.sampleRate > 0, isHostTimeValid || isSampleTimeValid else { return nil }; if isHostTimeValid, isSampleTimeValid { return self }
+    if isSampleTimeValid { return AVAudioTime(hostTime: UInt64(max(0, Double(anchor.hostTime) + Double(sampleTime - anchor.sampleTime) / anchor.sampleRate * 1e9)), sampleTime: sampleTime, atRate: anchor.sampleRate) }
+    return AVAudioTime(hostTime: hostTime, sampleTime: anchor.sampleTime + Int64(((Double(hostTime) - Double(anchor.hostTime)) / 1e9 * anchor.sampleRate).rounded()), atRate: anchor.sampleRate)
+  }
 }
 extension AVAudioEngine {
   public var musicSequence: MusicSequence? { get { _simKept(self, "musicSequence") ?? nil } set { _simKeep(self, "musicSequence", newValue) } }

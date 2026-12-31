@@ -130,6 +130,12 @@ open class AVAudioBuffer: NSObject, @unchecked Sendable {
     list = AudioBufferList.allocate(maximumBuffers: buffers)
     for index in 0..<buffers { let memory = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16); memory.initializeMemory(as: UInt8.self, repeating: 0, count: size); list[index] = AudioBuffer(mNumberChannels: format.isInterleaved ? format.channelCount : 1, mDataByteSize: 0, mData: memory) }
   }
+  /// Memory for packets
+  init(_ format: AVAudioFormat, bytes: Int) {
+    self.format = format; list = AudioBufferList.allocate(maximumBuffers: 1); let memory = UnsafeMutableRawPointer.allocate(byteCount: max(1, bytes), alignment: 16); memory.initializeMemory(as: UInt8.self, repeating: 0, count: max(1, bytes))
+    list[0] = AudioBuffer(mNumberChannels: format.channelCount, mDataByteSize: 0, mData: memory)
+  }
+  public override convenience init() { self.init(AVAudioNode.standard, 0) }
   deinit { for buffer in list { buffer.mData?.deallocate() }; UnsafeMutableRawPointer(list.unsafeMutablePointer).deallocate() }
   open var audioBufferList: UnsafePointer<AudioBufferList> { list.unsafePointer }
   open var mutableAudioBufferList: UnsafeMutablePointer<AudioBufferList> { list.unsafeMutablePointer }
@@ -173,43 +179,117 @@ open class AVAudioPCMBuffer: AVAudioBuffer, @unchecked Sendable {
   }
 }
 public enum AVAudioConverterPrimeMethod: Int, Sendable { case pre, normal, none }
-/// Between uncompressed formats. Another rate is drawn as straight lines between samples.
+/// Packets of compressed sound
+open class AVAudioCompressedBuffer: AVAudioBuffer, @unchecked Sendable {
+  public let packetCapacity: AVAudioPacketCount, maximumPacketSize: Int
+  open var packetCount: AVAudioPacketCount = 0 { didSet { precondition(packetCount <= packetCapacity, "packetCount is over packetCapacity") } }
+  /// Nil when all packets have the same size
+  public let packetDescriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?
+  open var packetDependencies: UnsafeMutablePointer<AudioStreamPacketDependencyDescription>? { nil }
+  public init(format: AVAudioFormat, packetCapacity: AVAudioPacketCount, maximumPacketSize: Int) {
+    self.packetCapacity = packetCapacity; self.maximumPacketSize = maximumPacketSize; let count = max(1, Int(packetCapacity))
+    packetDescriptions = format.streamDescription.pointee.mBytesPerPacket > 0 ? nil : .allocate(capacity: count); packetDescriptions?.initialize(repeating: .init(), count: count)
+    super.init(format, bytes: Int(packetCapacity) * maximumPacketSize)
+  }
+  /// For formats whose packets all have the same size
+  public convenience init(format: AVAudioFormat, packetCapacity: AVAudioPacketCount) { self.init(format: format, packetCapacity: packetCapacity, maximumPacketSize: Int(format.streamDescription.pointee.mBytesPerPacket)) }
+  public convenience init(copying other: AVAudioCompressedBuffer) {
+    self.init(format: other.format, packetCapacity: other.packetCapacity, maximumPacketSize: other.maximumPacketSize); data.copyMemory(from: other.data, byteCount: Int(other.byteLength)); byteLength = other.byteLength; packetCount = other.packetCount
+    if let from = other.packetDescriptions { packetDescriptions?.update(from: from, count: Int(packetCount)) }
+  }
+  deinit { packetDescriptions?.deallocate() }
+  open var data: UnsafeMutableRawPointer { list[0].mData! }
+  open var byteCapacity: UInt32 { packetCapacity * UInt32(maximumPacketSize) }
+  open var byteLength: UInt32 { get { list[0].mDataByteSize } set { precondition(newValue <= byteCapacity, "byteLength is over byteCapacity"); list[0].mDataByteSize = newValue } }
+  var packets: [UnsafeRawBufferPointer] {
+    let size = Int(format.streamDescription.pointee.mBytesPerPacket)
+    return (0..<Int(packetCount)).compactMap { i in
+      let (from, count) = packetDescriptions.map { (Int($0[i].mStartOffset), Int($0[i].mDataByteSize)) } ?? (i * size, size)
+      return from >= 0 && from + count <= Int(byteCapacity) ? UnsafeRawBufferPointer(start: data + from, count: count) : nil
+    }
+  }
+  /// False if there is no room left
+  func add(_ packet: Data) -> Bool {
+    let from = Int(byteLength); guard packetCount < packetCapacity, from + packet.count <= Int(byteCapacity) else { return false }
+    packet.withUnsafeBytes { if let base = $0.baseAddress { (data + from).copyMemory(from: base, byteCount: $0.count) } }
+    packetDescriptions?[Int(packetCount)] = .init(mStartOffset: Int64(from), mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.count)); byteLength += UInt32(packet.count); packetCount += 1; return true
+  }
+}
+
+/// Between uncompressed formats, and to and from packets with ffmpeg's libraries. Another rate is drawn as straight lines between samples.
 open class AVAudioConverter: NSObject, @unchecked Sendable {
   public let inputFormat: AVAudioFormat, outputFormat: AVAudioFormat
   open var primeMethod = AVAudioConverterPrimeMethod.normal, downmix = false, sampleRateConverterQuality = 0
   private var waiting: [[Double]], place = 0.0, ended = false
-  public init?(from fromFormat: AVAudioFormat, to toFormat: AVAudioFormat) { guard fromFormat.sampleRate > 0, toFormat.sampleRate > 0, fromFormat.commonFormat != .otherFormat, toFormat.commonFormat != .otherFormat else { return nil }; inputFormat = fromFormat; outputFormat = toFormat; waiting = Array(repeating: [], count: Int(toFormat.channelCount)) }
-  open func reset() { waiting = waiting.map { _ in [] }; place = 0; ended = false }
-  private func take(_ buffer: AVAudioPCMBuffer) {
-    let from = Int(buffer.format.channelCount), to = waiting.count
+  private var decoder: _SoundDecoder?, encoder: _SoundEncoder?
+  /// Samples too few for a packet, and packets there was no room for
+  private var rest: [[Float]] = [], ready: [Data] = [], finished = false
+  private var packs: Bool { outputFormat.commonFormat == .otherFormat }
+  public init?(from fromFormat: AVAudioFormat, to toFormat: AVAudioFormat) {
+    guard fromFormat.sampleRate > 0, toFormat.sampleRate > 0, fromFormat.commonFormat != .otherFormat || _SoundDecoder.knows(fromFormat.streamDescription.pointee.mFormatID),
+      toFormat.commonFormat != .otherFormat || _SoundEncoder.knows(toFormat.streamDescription.pointee.mFormatID) else { return nil }
+    inputFormat = fromFormat; outputFormat = toFormat; waiting = Array(repeating: [], count: Int(toFormat.channelCount)); super.init(); rest = waiting.map { _ in [Float]() }
+    if packs { maximumOutputPacketSize = 1536 * Int(toFormat.channelCount) * (toFormat.streamDescription.pointee.mFormatID == kAudioFormatAppleLossless ? 6 : 1) }
+  }
+  open func reset() { waiting = waiting.map { _ in [] }; rest = rest.map { _ in [] }; place = 0; ended = false; finished = false; ready = []; encoder = nil; decoder?.reset() }
+  private func take(_ buffer: AVAudioPCMBuffer) { take(Int(buffer.format.channelCount), Int(buffer.frameLength), buffer.get) }
+  private func take(_ from: Int, _ frames: Int, _ get: (Int, Int) -> Double) {
+    let to = waiting.count, map = channelMap.map(\.intValue)
     for channel in 0..<to {
-      for frame in 0..<Int(buffer.frameLength) {
-        waiting[channel].append(to == 1 && from > 1 ? (0..<from).reduce(0) { $0 + buffer.get($1, frame) } / Double(from) : from == 1 ? buffer.get(0, frame) : channel < from ? buffer.get(channel, frame) : 0)
+      for frame in 0..<frames {
+        if map.count == to { waiting[channel].append((0..<from).contains(map[channel]) ? get(map[channel], frame) : 0); continue }
+        waiting[channel].append(to == 1 && from > 1 ? (0..<from).reduce(0) { $0 + get($1, frame) } / Double(from) : from == 1 ? get(0, frame) : channel < from ? get(channel, frame) : 0)
       }
     }
+  }
+  private func take(_ buffer: AVAudioCompressedBuffer) {
+    if decoder == nil { decoder = _SoundDecoder(inputFormat.streamDescription.pointee); decoder?.cookie = magicCookie ?? inputFormat.magicCookie ?? buffer.format.magicCookie }
+    guard let decoder else { return }
+    for packet in buffer.packets { let sound = decoder.decode(packet); take(sound.count, sound.first?.count ?? 0) { Double(sound[$0][$1]) } }
   }
   open func convert(to outputBuffer: AVAudioPCMBuffer, from inputBuffer: AVAudioPCMBuffer) throws {
     guard inputBuffer.format.sampleRate == outputBuffer.format.sampleRate, outputBuffer.frameCapacity >= inputBuffer.frameLength else { throw NSError(domain: NSOSStatusErrorDomain, code: -50) }
     reset(); take(inputBuffer); for channel in waiting.indices { for frame in waiting[channel].indices { outputBuffer.set(channel, frame, waiting[channel][frame]) } }
     outputBuffer.frameLength = inputBuffer.frameLength; reset()
   }
-  @discardableResult open func convert(to outputBuffer: AVAudioBuffer, error outError: UnsafeMutablePointer<NSError?>?, withInputFrom inputBlock: AVAudioConverterInputBlock) -> AVAudioConverterOutputStatus {
-    guard let out = outputBuffer as? AVAudioPCMBuffer else { outError?.pointee = NSError(domain: NSOSStatusErrorDomain, code: -50); return .error }
-    let step = inputFormat.sampleRate / outputFormat.sampleRate; var made = 0, dry = false
-    while made < Int(out.frameCapacity) {
+  /// Writes up to `wanted` frames, and tells how many there were and whether the app had no more for now.
+  private func draw(_ wanted: Int, most: Int, _ input: AVAudioConverterInputBlock, _ set: (Int, Int, Double) -> Void) -> (Int, Bool) {
+    let step = inputFormat.sampleRate / outputFormat.sampleRate; var made = 0
+    while made < wanted {
       let count = waiting[0].count, index = Int(place)
       if index + 1 < count || index < count && (ended || step == 1) {
-        for channel in waiting.indices { let now = waiting[channel][index], next = index + 1 < count ? waiting[channel][index + 1] : now; out.set(channel, made, now + (next - now) * (place - Double(index))) }
+        for channel in waiting.indices { let now = waiting[channel][index], next = index + 1 < count ? waiting[channel][index + 1] : now; set(channel, made, now + (next - now) * (place - Double(index))) }
         made += 1; place += step; continue
       }
       if ended { break }
       let used = min(index, count); for channel in waiting.indices { waiting[channel].removeFirst(used) }; place -= Double(used)
-      var status = AVAudioConverterInputStatus.haveData
-      let more = inputBlock(AVAudioPacketCount((Double(Int(out.frameCapacity) - made) * step).rounded(.up)), &status)
-      if status == .endOfStream { ended = true } else if status == .noDataNow { dry = true; break } else if let more = more as? AVAudioPCMBuffer, more.frameLength > 0 { take(more) } else { dry = true; break }
+      var status = AVAudioConverterInputStatus.haveData, need = min(most, max(1, Int((Double(wanted - made) * step).rounded(.up))))
+      if inputFormat.commonFormat == .otherFormat { let length = max(1, Int(inputFormat.streamDescription.pointee.mFramesPerPacket)); need = (need + length - 1) / length }
+      let more = input(AVAudioPacketCount(need), &status)
+      if status == .endOfStream { ended = true } else if status == .noDataNow { return (made, true) } else if let more = more as? AVAudioPCMBuffer, more.frameLength > 0 { take(more) } else if let more = more as? AVAudioCompressedBuffer, more.packetCount > 0 { take(more) } else { return (made, true) }
     }
-    out.frameLength = AVAudioFrameCount(made)
+    return (made, false)
+  }
+  @discardableResult open func convert(to outputBuffer: AVAudioBuffer, error outError: UnsafeMutablePointer<NSError?>?, withInputFrom inputBlock: AVAudioConverterInputBlock) -> AVAudioConverterOutputStatus {
+    func bad() -> AVAudioConverterOutputStatus { outError?.pointee = NSError(domain: NSOSStatusErrorDomain, code: -50); return .error }
+    if packs { guard let out = outputBuffer as? AVAudioCompressedBuffer else { return bad() }; return pack(out, inputBlock) ?? bad() }
+    guard let out = outputBuffer as? AVAudioPCMBuffer else { return bad() }
+    let (made, dry) = draw(Int(out.frameCapacity), most: .max, inputBlock, out.set); out.frameLength = AVAudioFrameCount(made)
     return made > 0 && !dry ? .haveData : ended && made == 0 ? .endOfStream : dry ? .inputRanDry : .haveData
+  }
+  private func pack(_ out: AVAudioCompressedBuffer, _ input: AVAudioConverterInputBlock) -> AVAudioConverterOutputStatus? {
+    if encoder == nil { encoder = _SoundEncoder(outputFormat.streamDescription.pointee, bitRate: bitRate); if let cookie = encoder?.cookie { magicCookie = cookie } }
+    guard let encoder else { return nil }
+    out.byteLength = 0; out.packetCount = 0
+    while true {
+      while let next = ready.first {
+        if out.add(next) { ready.removeFirst() } else { return out.packetCount > 0 || out.packetCapacity == 0 ? .haveData : nil }   // one packet alone is too large
+      }
+      if out.packetCount == out.packetCapacity { return .haveData }; if finished { return out.packetCount > 0 ? .haveData : .endOfStream }
+      let (_, dry) = draw(encoder.length - rest[0].count, most: 1024, input) { channel, _, value in rest[channel].append(Float(value)) }
+      if rest[0].count == encoder.length || ended && !rest[0].isEmpty { ready += encoder.encode(rest); rest = rest.map { _ in [] } } else if dry { return .inputRanDry }
+      if ended, waiting[0].count <= Int(place) { ready += encoder.finish(); finished = true }
+    }
   }
 }
 

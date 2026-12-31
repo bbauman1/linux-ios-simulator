@@ -208,19 +208,6 @@ extension AVAudioFile {
 }
 extension AVAudioPCMBuffer {
 }
-open class AVAudioCompressedBuffer: NSObject, @unchecked Sendable {
-  open var byteCapacity: UInt32 = 0
-  open var byteLength: UInt32 = 0
-  private var _data: UnsafeMutableRawPointer?; open var data: UnsafeMutableRawPointer { get { _data ?? _missing() } set { _data = newValue } }
-  open var maximumPacketSize: Int = 0
-  private var _packetCapacity: AVAudioPacketCount?; open var packetCapacity: AVAudioPacketCount { get { _packetCapacity ?? _missing() } set { _packetCapacity = newValue } }
-  private var _packetCount: AVAudioPacketCount?; open var packetCount: AVAudioPacketCount { get { _packetCount ?? _missing() } set { _packetCount = newValue } }
-  open var packetDescriptions: UnsafeMutablePointer<AudioStreamPacketDescription>? = nil
-  open var packetDependencies: [AudioStreamPacketDependencyDescription]? = nil
-  public convenience init(format: AVAudioFormat, packetCapacity: AVAudioPacketCount) { self.init(); self.packetCapacity = packetCapacity }
-  public convenience init(format: AVAudioFormat, packetCapacity: AVAudioPacketCount, maximumPacketSize: Int) { self.init(); self.packetCapacity = packetCapacity; self.maximumPacketSize = maximumPacketSize }
-  public convenience init(copying: AVAudioCompressedBuffer) { self.init() }
-}
 extension AVAudioFormat {
 }
 extension AVAudioChannelLayout {
