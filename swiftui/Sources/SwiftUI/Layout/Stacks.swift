@@ -225,7 +225,7 @@ public struct GridItem: Sendable {
     public var size: Size, spacing: CGFloat?, alignment: Alignment?
     public init(_ size: Size = .flexible(), spacing: CGFloat? = nil, alignment: Alignment? = nil) { (self.size, self.spacing, self.alignment) = (size, spacing, alignment) }
 }
-struct GridLayout: Layout, LineLayout {
+struct LazyGridLayout: Layout, LineLayout {
     let axis: Axis  // the scrolling axis: lines fill the other one
     let tracks: [GridItem]
     let alignment: Alignment
@@ -340,9 +340,9 @@ struct GridLayout: Layout, LineLayout {
     }
 }
 public struct LazyVGrid<Content: View>: View {
-    let layout: GridLayout, content: Content, pins: PinnedScrollableViews
+    let layout: LazyGridLayout, content: Content, pins: PinnedScrollableViews
     public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
-        layout = GridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
+        layout = LazyGridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
         (self.content, pins) = (content(), pinnedViews)
     }
     @ViewBuilder public var body: some View {
@@ -352,9 +352,9 @@ public struct LazyVGrid<Content: View>: View {
     }
 }
 public struct LazyHGrid<Content: View>: View {
-    let layout: GridLayout, content: Content
+    let layout: LazyGridLayout, content: Content
     public init(rows: [GridItem], alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
-        layout = GridLayout(axis: .horizontal, tracks: rows, alignment: Alignment(horizontal: .center, vertical: alignment), spacing: spacing)
+        layout = LazyGridLayout(axis: .horizontal, tracks: rows, alignment: Alignment(horizontal: .center, vertical: alignment), spacing: spacing)
         self.content = content()
     }
     public var body: some View { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true) }
