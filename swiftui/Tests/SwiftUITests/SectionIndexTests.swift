@@ -33,6 +33,28 @@ import Testing
         let row = try #require(places("Row D0", host.render()).first)
         #expect(row.minY > 0 && row.minY < 80, "\(row)")
     }
+    /// Texts in the order in which they are drawn, and how many bars lie behind headers.
+    private func drawn(_ node: RenderNode, _ texts: inout [String], _ bars: inout Int) {
+        if case .text(let text) = node.content { texts.append(text.string) }
+        if case .shape(_, .material, _) = node.content { bars += 1 }
+        for child in node.children { drawn(child, &texts, &bars) }
+    }
+    @Test func onlyOneSectionDrawsTheBarAndJumpsLeaveNoHeadersBehind() throws {
+        let host = ViewHost(size: CGSize(width: 402, height: 700), rootView: NavigationStack { Page().navigationTitle("Letters").navigationBarTitleDisplayMode(.inline) }.environment(\.systemVersion, 27))
+        host.update(); _ = host.render(); host.update()
+        func look() -> (headers: [String], bars: Int) {
+            var texts: [String] = [], bars = 0
+            drawn(host.render(), &texts, &bars)
+            return (texts.filter { $0.count == 1 }, bars)
+        }
+        let before = look()
+        #expect(before.headers.filter { $0 == "A" }.count == 2)
+        let d = try #require(letter("D", host))
+        host.tap(at: CGPoint(x: d.midX, y: d.midY))
+        host.update()
+        let after = look()
+        #expect(after.headers.filter { $0 == "A" || $0 == "C" }.count == 2 && after.bars <= before.bars + 1, "\(before) \(after)")
+    }
     @Test func canBeHidden() { #expect(letter("A", show(Page(visibility: .hidden))) == nil) }
     @Test func lettersThatDoNotFitBecomeDots() {
         #expect(SectionIndexModifier.shown(3, in: 100) == [0, 1, 2])

@@ -466,6 +466,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.splitColumn) private var column
     @Environment(\.hidesScrollBackground) private var isBare
     @State private var starts = ScrollPlaces()
+    @State private var stuck = StuckHeaders()
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
     @Environment(\.hasSmallTitles) private var hasSmallTitles
@@ -511,9 +512,10 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
+            let extents = SectionExtent.chain(groups.map { ($0.id, !$0.headers.isEmpty) }, stuck)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
-                    let extent = SectionExtent(), isFirst = group.id == groups.first?.id
+                    let extent = extents[group.id] ?? SectionExtent(), isFirst = group.id == groups.first?.id
                     let margins = (group.rows.first ?? group.headers.first ?? group.footers.first)?.traits.list.sectionMargins ?? [:], own = isInset ? side : 0
                     // A section without margins at its sides looks like one of a plain list.
                     let reachesEdges = isInset && margins[.leading] == 0 && margins[.trailing] == 0
@@ -532,21 +534,21 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     if group.indexLabel != nil { SectionStart(group: group.id, places: starts) }
                     if isSidebar {
                         ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
-                    } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1) } else {
+                    } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(extent.level) } else {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
                     LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RowsShape(radius: isInset && !hasCards && !reachesEdges ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .padding(sides)
-                    .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
+                    .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent, startsSection: true) }
                     ForEach(group.footers) { $0.frame(maxWidth: isPlain && isWide && usesGlass ? .infinity : nil, alignment: .leading).padding(isPlain && isWide && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain && isWide ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: usesGlass ? 6 : 8, trailing: edge).reachingEdges(reachesEdges))
                         .overlay(alignment: .bottom) { if isPlain, isWide, usesGlass { Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(maxWidth: .infinity).frame(height: 1).padding(.horizontal, isRegular ? 20 : 16) } }.padding(sides) }
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }
             }
             .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
-            .padding(EdgeInsets(top: isSidebar || !hasBar && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
@@ -563,7 +565,29 @@ final class SectionExtent {
     nonisolated(unsafe) var top = -CGFloat.infinity, bottom = CGFloat.infinity
     /// For asking the lazy container around the header.
     let section: Int?
+    /// The next section that has a header, and whether none before this one has.
+    nonisolated(unsafe) var next: SectionExtent?, isFirst = false
+    /// Earlier headers are above later ones, because the bar behind a later one reaches up to the top of the screen.
+    nonisolated(unsafe) var level = 1.0, stuck: StuckHeaders?, id = 0
     nonisolated init(section: Int? = nil) { self.section = section }
+    nonisolated static func chain(_ sections: [(id: Int, hasHeader: Bool)], _ stuck: StuckHeaders) -> [Int: SectionExtent] {
+        var result: [Int: SectionExtent] = [:], last: SectionExtent?
+        for section in sections {
+            let extent = SectionExtent()
+            (extent.stuck, extent.id, extent.level) = (stuck, section.id, 2 - Double(result.count) / Double(sections.count))
+            result[section.id] = extent
+            guard section.hasHeader else { continue }
+            if let last { last.next = extent } else { extent.isFirst = true }
+            last = extent
+        }
+        return result
+    }
+}
+/// The headers that stuck at the top, until they are back in their places. Once pushed away, iOS 27 goes on showing them over the bar,
+/// but not those that a jump went past.
+final class StuckHeaders {
+    nonisolated(unsafe) var sections: Set<Int> = []
+    nonisolated init() {}
 }
 final class SectionExtentItem: UnaryItem {
     let extent: SectionExtent, startsSection: Bool
@@ -612,14 +636,21 @@ final class PinnedItem: UnaryItem {
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
         if !hasBar { return [node] }
         let whole = context.extended(rect, edges: .horizontal), left = whole.minX - rect.minX
-        if frame.minY > rect.minY {
-            // On iOS 27 the header and the bar above share one blur, which stays put when the next header pushes this one away.
-            if usesGlass, let top = context.scrollTop {
-                let start = -context.origin.y - frame.minY, end = start + top + rect.height
+        if usesGlass, let top = context.scrollTop {
+            // On iOS 27 the header and the bar above share one blur, which stays put when the next header pushes this one away, and
+            // is only the bar's when no header sticks. The last section that has begun draws it.
+            let rest = context.origin.y + rect.minY, next = extent.next.map { $0.top - rect.height } ?? .infinity
+            let isPushedOut = context.origin.y + frame.maxY <= top + 0.01, sticks = frame.minY > rect.minY + 0.01 && !isPushedOut
+            if sticks { extent.stuck?.sections.insert(extent.id) } else if !isPushedOut { extent.stuck?.sections.remove(extent.id) }
+            if isPushedOut, extent.stuck?.sections.contains(extent.id) != true { node.children = [] }
+            if rest <= top + 0.01 ? next > top + 0.01 : extent.isFirst && (context.viewport?.position.y ?? 0) > 0.01 {
+                let start = -context.origin.y - frame.minY, end = start + top + (sticks ? rect.height : 0)
                 node.children.insert(fill(-id, CGRect(x: left, y: start, width: whole.width, height: end - start), bar), at: 0)
                 node.children.insert(fill(-id - 1, CGRect(x: left, y: end - pixel, width: whole.width, height: pixel), separator), at: 1)
-            } else { node.children.insert(fill(-id, CGRect(x: left, y: 0, width: whole.width, height: rect.height), bar), at: 0) }
-        } else if !usesGlass {
+            }
+        } else if frame.minY > rect.minY {
+            node.children.insert(fill(-id, CGRect(x: left, y: 0, width: whole.width, height: rect.height), bar), at: 0)
+        } else {
             node.children.append(fill(-id, CGRect(x: isRightToLeft ? left : margin, y: rect.height - pixel, width: (isRightToLeft ? rect.width - left : whole.width + left) - margin, height: pixel), separator))
         }
         return [node]
