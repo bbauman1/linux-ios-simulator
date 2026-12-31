@@ -1126,6 +1126,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"children" : kids,
   } mutableCopy];
   if ([v isKindOfClass:[UIControl class]] ? !((UIControl *)v).enabled : leaf && (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
+  if (!gFull && [v.simTestDetails isEqualToString:@"{\"covered\":true}"]) d[@"covered"] = @YES;  // a SwiftUI element behind a sheet or an alert
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
