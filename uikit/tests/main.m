@@ -3177,6 +3177,19 @@ static void TestLooseWindows(void) {
 }
 static UIAction *Small(NSString *t, NSString *symbol) { return [UIAction actionWithTitle:t image:symbol ? [UIImage systemImageNamed:symbol] : nil identifier:nil handler:^(UIAction *a) {}]; }
 // What the chat app built with tapsim ran into.
+// Headers written for Apple's SDK use these.
+NS_HEADER_AUDIT_BEGIN(nullability, sendability)
+@interface Audited : NSObject
+- (void)load:(void (^)(NSInteger))done NS_SWIFT_DISABLE_ASYNC NS_DIRECT;
+- (void)fetch:(void (^)(NSInteger))done NS_SWIFT_ASYNC(1);
+- (NSInteger)value NS_WARN_UNUSED_RESULT;
+@end
+NS_HEADER_AUDIT_END(nullability, sendability)
+@implementation Audited
+- (void)load:(void (^)(NSInteger))done { done(1); }
+- (void)fetch:(void (^)(NSInteger))done { done(2); }
+- (NSInteger)value { return 3; }
+@end
 @interface ShakenView : UIView
 @property(nonatomic) NSInteger began, ended;
 @end
@@ -3192,6 +3205,9 @@ static UIAction *Small(NSString *t, NSString *symbol) { return [UIAction actionW
 - (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { _ended++; }
 @end
 static void TestLinksAndShaking(void) {
+  __block NSInteger got = 0;
+  [[Audited new] load:^(NSInteger n) { got += n; }]; [[Audited new] fetch:^(NSInteger n) { got += n; }];
+  CHECK(got + [[Audited new] value] == 6, "headers with Apple's notes for Swift");
   NSURL *u = [NSURL URLWithString:@"trip://paris?day=2"];
   CHECK(u && [u.absoluteString isEqual:@"trip://paris?day=2"] && [u.host isEqual:@"paris"] && [u.query isEqual:@"day=2"] && u.path.length == 0, "a link without a path");
   u = [NSURL URLWithString:@"https://a.com:80?x=1#top"];

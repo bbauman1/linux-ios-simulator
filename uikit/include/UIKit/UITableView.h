@@ -147,8 +147,15 @@ typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyl
 @optional
 - (void)tableView:(UITableView *)tableView cancelPrefetchingForRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 @end
+@class UIFocusAnimationCoordinator, UITableViewFocusUpdateContext;
 @protocol UITableViewDelegate <UIScrollViewDelegate>
 @optional
+/// Focus is moved with a keyboard or a remote control. Nothing here moves it, so these aren't called.
+- (BOOL)tableView:(UITableView *)tableView canFocusRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:canFocusRowAt:));
+- (BOOL)tableView:(UITableView *)tableView selectionFollowsFocusForRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:selectionFollowsFocusForRowAt:));
+- (BOOL)tableView:(UITableView *)tableView shouldUpdateFocusInContext:(UITableViewFocusUpdateContext *)context NS_SWIFT_NAME(tableView(_:shouldUpdateFocusIn:));
+- (void)tableView:(UITableView *)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext *)context withAnimationCoordinator:(UIFocusAnimationCoordinator *)coordinator NS_SWIFT_NAME(tableView(_:didUpdateFocusIn:with:));
+- (nullable NSIndexPath *)indexPathForPreferredFocusedViewInTableView:(UITableView *)tableView NS_SWIFT_NAME(indexPathForPreferredFocusedView(in:));
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath;
