@@ -65,9 +65,9 @@
   {
    "pr": 1000172,
    "branch": "apps/more-package-gaps",
-   "sha": "6feabd3db8067ab599b39bf70e19fdac39ce3394",
-   "title": "Fonts, Markdown scopes and empty string catalogs for more packages",
-   "body": "Gaps that stopped open source apps and packages (a Pixelfed client, an AniList client, the Markdown package `textual`) from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, also in code that doesn't import UIKit. They were in UIKit and are in the Foundation additions now.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n- `Font(_: CTFont)`, `CTFont(_: UIFontDescriptor, size:)`, and `UILegibilityWeight` from SwiftUI's `LegibilityWeight` and back.\n- `AttributedString(markdown:including:options:baseURL:)`. An app's own attributes in the Markdown aren't read yet.\n- The source rewriter: a struct with a `CTFont` property can be made with a `UIFont`, and `Self()` works in an extension of `NSCache`, `DateFormatter` and `NumberFormatter`.\n\nEach has a test.",
+   "sha": "46b9b8d511d0b9a49685b4ec152199647b7a1b8a",
+   "title": "CoreText fonts in SwiftUI, caches made with Self(), and empty string catalogs",
+   "body": "Gaps that stopped open source apps and packages (a Pixelfed client, an AniList client, the Markdown package `textual`) from building:\n\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n- `Font(_: CTFont)` and `CTFont(_: UIFontDescriptor, size:)`.\n- `AttributedString(markdown:including:)` for Data.\n- The source rewriter: a struct with a `CTFont` property can be made with a `UIFont`, and `Self()` works in an extension of `NSCache`, `DateFormatter` and `NumberFormatter`.\n\nEach new rule has a test.",
    "since": 1798689164.5615268,
    "hurry": false,
    "ok": "c2dc1083b9cec57ae929fd419e042f863acfad47",
@@ -208,8 +208,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691650.463844,
-  "beat": 1798691650.463844
+  "since": 1798691652.8738246,
+  "beat": 1798691652.8738246
  },
  "limit": 8,
  "runs": [
