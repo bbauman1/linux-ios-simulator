@@ -148,6 +148,11 @@ final class PackageTypes: SyntaxVisitor {
     }
 }
 
+/// Classes of Apple's Foundation that Swift's own doesn't have. Here they are in FoundationAdditions, also for a source that writes Foundation.UndoManager.
+let lateFoundation: Set = ["DateComponentsFormatter", "FileWrapper", "ListFormatter", "MeasurementFormatter", "NSComparisonPredicate", "NSDataDetector", "NSException", "NSExpression", "NSExtensionContext", "NSExtensionItem", "NSFileAccessIntent",
+    "NSFileCoordinator", "NSFileVersion", "NSHashTable", "NSItemProvider", "NSKeyValueObservation", "NSLinguisticTagger", "NSMapTable", "NSMetadataItem", "NSMetadataQuery", "NSURLConnection", "NSUbiquitousKeyValueStore", "NSUserActivity",
+    "PersonNameComponentsFormatter", "RelativeDateTimeFormatter", "UndoManager", "ValueTransformer"]
+
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var optionals: [String: Bool] = [:]
@@ -803,11 +808,17 @@ final class Rewriter: SyntaxVisitor {
         if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
         return .visitChildren
     }
+    override func visit(_ n: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+        if n.baseType.trimmedDescription == "Foundation", lateFoundation.contains(n.name.text) { edits.append((range(n.baseType), "FoundationAdditions")) }
+        return .visitChildren
+    }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         // This mode of the run loop is UIKit's, and apps use it with SwiftUI alone
         if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
+        if text == "Foundation", lateFoundation.contains(name) { edits.append((range(base), "FoundationAdditions")) }
+        if text == "ObjectiveC", name == "autoreleasepool" { edits.append((range(base).lowerBound..<range(n.declName).lowerBound, "")) }
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
         if ["value", "setValue"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.arguments.contains(where: { $0.label?.text == "forKey" || $0.label?.text == "forKeyPath" }) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
@@ -1060,6 +1071,14 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(n.calledExpression), "(\(kind)"))
             let end = n.endPositionBeforeTrailingTrivia.utf8Offset
             edits.append((end..<end, " as! Self)"))
+        }
+        // Any class has these in Objective-C, also one that is only known as AnyClass.
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, base.trimmedDescription != "super", n.trailingClosure == nil {
+            let labels = n.arguments.map { $0.label?.text ?? "" }
+            if m.declName.baseName.text == "isSubclass", labels == ["of"] { edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorIsSubclass(")); edits.append((range(base).upperBound..<n.arguments.position.utf8Offset, ", ")) }
+            if m.declName.baseName.text == "superclass", labels.isEmpty, !base.is(OptionalChainingExprSyntax.self) {
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorSuperclass(")); edits.append((range(base).upperBound..<range(n).upperBound, ")"))
+            }
         }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here

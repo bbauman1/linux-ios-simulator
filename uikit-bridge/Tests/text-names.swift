@@ -48,6 +48,13 @@ final class Browser: UIDocumentBrowserViewController, @unchecked Sendable {}
         browser.renameDocument(at: file, proposedName: "c") { url, _ in now = url }
         for _ in 0..<50 where now == nil { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
         precondition(now?.lastPathComponent == "c.txt" && FileManager.default.fileExists(atPath: folder.appendingPathComponent("c.txt").path), "\(String(describing: now))")
+        // What every class has in Objective-C, also one that is only known as AnyClass
+        let any: AnyClass = Coloring.self
+        precondition(any.isSubclass(of: Editor.self) && any.isSubclass(of: UIView.self) && !any.isSubclass(of: UILabel.self) && any.superclass() == Editor.self)
+        precondition(UIView.instancesRespond(to: #selector(UIView.layoutSubviews)) && !NSObject.instancesRespond(to: Selector(("nothing"))))
+        precondition(NSSortDescriptor(key: "a", ascending: true).selector == Selector(("compare:")))
+        let undo: Foundation.UndoManager = Foundation.UndoManager(); precondition(!undo.canUndo)
+        try Data("y".utf8).write(to: file); try FileManager.default.replaceItem(at: file, withItemAt: now!, backupItemName: nil, options: [], resultingItemURL: nil); precondition(try String(contentsOf: file, encoding: .utf8) == "x")
         print("text-names: all passed")
     }
 }

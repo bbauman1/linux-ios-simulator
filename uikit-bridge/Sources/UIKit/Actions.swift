@@ -108,7 +108,13 @@ extension NSObjectProtocol {
     @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
 }
+extension NSSortDescriptor {
+    /// `compare:`, by which every descriptor sorts here
+    public var selector: Selector? { "compare:" }
+}
 extension NSObjectProtocol where Self: NSObject {
+    /// Of the classes made in Swift, only the methods with @objc are known by name.
+    @_disfavoredOverload public static func instancesRespond(to s: Selector!) -> Bool { (self as? _SIMObject.Type)?.instancesRespond(to: s) ?? (_action(self, s.description) != nil) }
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a, b])) }

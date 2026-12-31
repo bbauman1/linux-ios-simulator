@@ -207,3 +207,13 @@ extension NSCalendar {
     }
 }
 #endif
+
+#if !SIM_OBJC_RUNTIME
+extension FileManager {
+  /// Apple gives the new place through a pointer. Swift's own Foundation returns it.
+  public func replaceItem(at old: URL, withItemAt new: URL, backupItemName: String?, options: FileManager.ItemReplacementOptions = [], resultingItemURL: UnsafeMutablePointer<NSURL?>?) throws {
+    let at = try replaceItemAt(old, withItemAt: new, backupItemName: backupItemName, options: options)
+    resultingItemURL?.pointee = (at ?? old) as NSURL
+  }
+}
+#endif
