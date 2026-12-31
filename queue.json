@@ -200,6 +200,14 @@
    "title": "Web pages in the accessibility tree, and iOS's fonts in pages",
    "body": "**Web pages in the accessibility tree.** `tapsim tree` lists a page's links, buttons, fields, switches, headings, named pictures and texts, and `tapsim tap label=\u2026` finds them. They have the same roles as native elements, an element's id is its identifier, and frames are screen points. Shadow DOM and frames of the same site are included, hidden parts and covered buttons are left out. A page is asked only when somebody reads the tree, for at most half a second.\n\nNative elements with the `notEnabled` trait now also say that they are disabled.\n\n**Fonts in web pages.** Pages use the same open stand-ins as native text: `ui-serif`, `ui-monospace`, `ui-rounded`, SF Mono, Menlo, New York and others came out in a Times-like font before.\n\nTests: `WebPageTests`.",
    "since": 1798680534.2373278
+  },
+  {
+   "pr": 1000125,
+   "branch": "swiftui/merge",
+   "sha": "ac8fa18f96bd16dd01116f9c3723261396e3a8e8",
+   "title": "Named pictures, covered elements, undo, several fingers, switches in bars and the share sheet",
+   "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.\n- Several fingers at once: each touch belongs to the view below it, so two pads can be held together. Two fingers on one view, or below a magnify or rotate gesture, stay a pinch.\n- A `Toggle` in a bar is a button that is filled while it is on. `ImageRenderer.render(rasterizationScale:renderer:)` draws a view into a PDF.\n- `GroupBox` takes `backgroundStyle`, \"Done\" of an `EditButton` stays on one line, and the system's questions keep the system's blue.",
+   "since": 1798680538.0379086
   }
  ],
  "refused": {
@@ -214,8 +222,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680537.6213582,
-  "beat": 1798680537.6213582
+  "since": 1798680539.968148,
+  "beat": 1798680539.9681482
  },
  "limit": 8,
  "runs": [
@@ -608,7 +616,7 @@
   1000085,
   1000101
  ],
- "last": 1000124,
+ "last": 1000125,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
