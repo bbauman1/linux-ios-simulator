@@ -72,6 +72,58 @@ final class SafeAreaInsetItem: UnaryItem {
     }
 }
 
+/// A bar at a side. The content keeps clear of it, while backgrounds and what scrolls reach under it.
+struct SideInsetView<Content: View, Bar: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, bar: Bar, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
+    func makeNode(_ context: NodeContext) -> Node { SideInsetNode<Content, Bar>(context) }
+}
+final class SideInsetNode<Content: View, Bar: View>: Node {
+    private var content: Node?, bar: Node?
+    override var children: [Node] { [content, bar].compactMap { $0 } }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let views: (any View, any View) = apart { let view = view as! SideInsetView<Content, Bar>; return (view.content, view.bar) }
+        content = reconcile(content, views.0, env)
+        bar = reconcile(bar, views.1, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] {
+        guard let content = content?.singleItem() else { return [] }
+        let view = view as! SideInsetView<Content, Bar>
+        return [SideInsetItem(content, id: host.itemID(id, 0), env: env, bar: bar?.singleItem(alignment: Alignment(horizontal: .center, vertical: view.alignment)), edge: view.edge, alignment: view.alignment, spacing: view.spacing)]
+    }
+}
+final class SideInsetItem: UnaryItem {
+    let bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat) {
+        (self.bar, self.edge, self.alignment, self.spacing) = (bar, edge, alignment, spacing)
+        super.init(base, id: id, env: env)
+    }
+    /// Without a bar there is no gap either.
+    private func room(_ height: CGFloat?) -> CGFloat { bar.map { $0.size(ProposedViewSize(width: nil, height: height)).width + spacing } ?? 0 }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width.map { max(0, $0 - room(p.height)) }, height: p.height) }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint {
+        let height = bar?.size(ProposedViewSize(width: nil, height: p.height)).height ?? 0
+        return CGPoint(x: edge == .leading ? room(p.height) : 0, y: max(0, height - base.size(childProposal(p)).height) / 2)
+    }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let size = base.size(childProposal(p)), height = bar?.size(ProposedViewSize(width: nil, height: p.height)).height ?? 0
+        return CGSize(width: size.width + room(p.height), height: max(size.height, height))
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard let bar else { return super.render(in: rect, p, context) }
+        let offer = ProposedViewSize(width: nil, height: rect.height), size = bar.size(offer), room = size.width + spacing, safe = context.safeArea
+        let isLeft = (edge == .leading) != isRightToLeft
+        let y = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
+        let barNodes = bar.render(in: CGRect(x: isLeft ? rect.minX : rect.maxX - size.width, y: rect.minY + y, width: size.width, height: size.height), offer, context)
+        var inner = context
+        let left = isLeft ? max(safe.minX, context.origin.x + rect.minX + room) : safe.minX, right = isLeft ? safe.maxX : min(safe.maxX, context.origin.x + rect.maxX - room)
+        inner.safeArea = CGRect(x: left, y: safe.minY, width: max(0, right - left), height: safe.height)
+        return super.render(in: rect, p, inner) + barNodes
+    }
+}
+
 private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 private struct SoftEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 extension EnvironmentValues { var softEdgeEffects: Edge.Set { get { self[SoftEdgeEffectKey.self] } set { self[SoftEdgeEffectKey.self] = newValue } } }
