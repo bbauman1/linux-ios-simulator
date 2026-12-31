@@ -36,6 +36,27 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     near(long.currentTime, 0.5, 0.15, "place"); heard = hear(0.3) { long.pause() }; near(heard.seconds, 0, 0.06, "paused")
     long.pan = 0; heard = hear(0.4) { long.play() }; check(long.currentTime > 0.7 && heard.tone(800, right: true, from: 0.1) > 0.1, "goes on"); long.stop()
 
+    // Many players of one sound that is in memory, as games make them
+    func files() -> Set<String> { Set(try! FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("sound-") }) }
+    let before = files(), effect = try! Data(contentsOf: c), began = Date(), pool = (0..<10).map { _ in try! AVAudioPlayer(data: Data(effect)) }, took = -began.timeIntervalSinceNow
+    check(took < 0.3, "ten players after \(took) s"); check(pool.allSatisfy { abs($0.duration - 0.4) < 0.01 && $0.data == effect && $0.url == nil }, "all alike")
+    heard = hear(0.8) { pool[0].play(); pool[9].play() }; near(heard.seconds, 0.4, 0.06, "from memory"); check(heard.tone(1300) > 0.3, "two at once")
+    let other = try! AVAudioPlayer(data: Data(contentsOf: a)); near(other.duration, 0.5, 0.01, "another sound"); heard = hear(0.8) { other.play() }; check(heard.tone(500) > 0.2 && heard.tone(1300) < 0.01, "not the one before")
+    check(files().isSubset(of: before), "no files left"); check(ear.played.contains("sound without a name"), "its name in the list")
+    for nothing in [Data(), Data("no sound at all".utf8), Data(count: 5000)] { check((try? AVAudioPlayer(data: nothing)) == nil, "not a sound") }
+    // Lengths that are read from headers are those that ffprobe finds.
+    let folder = c.deletingLastPathComponent()
+    func made(_ name: String, _ options: [String]) -> URL {
+      let to = folder.appendingPathComponent(name), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env"); p.arguments = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", b.path] + options + [to.path]; try! p.run(); p.waitUntilExit(); return to
+    }
+    for (name, channels, rate, options) in [("one.mp3", 1, 44100.0, ["-ac", "1", "-ar", "44100"]), ("tags.mp3", 2, 48000, ["-ac", "2", "-ar", "48000", "-b:a", "96k", "-metadata", "title=Tone"]), ("slow.mp3", 1, 22050, ["-ac", "1", "-ar", "22050"]),
+                                      ("bare.mp3", 2, 44100, ["-ac", "2", "-ar", "44100", "-write_xing", "0", "-write_id3v1", "1"]), ("changing.mp3", 1, 44100, ["-ac", "1", "-ar", "44100", "-q:a", "4"]), ("one.m4a", 1, 44100, ["-ac", "1", "-ar", "44100"]),
+                                      ("front.m4a", 2, 48000, ["-ac", "2", "-ar", "48000", "-movflags", "+faststart"]), ("slow.m4a", 1, 22050, ["-ac", "1", "-ar", "22050"]), ("pieces.m4a", 1, 44100, ["-ac", "1", "-ar", "44100", "-movflags", "+frag_keyframe+empty_moov"]),
+                                      ("lossless.m4a", 2, 44100, ["-ac", "2", "-ar", "44100", "-c:a", "alac"]), ("bare.aac", 1, 44100, ["-ac", "1", "-ar", "44100"])] {
+      let file = made(name, options), start = Date(), one = try! AVAudioPlayer(contentsOf: file), time = -start.timeIntervalSinceNow
+      print(name, one.duration, "after", time); near(one.duration, 3, 0.09, name); same(one.numberOfChannels, channels, name + " channels"); same(one.format.sampleRate, rate, name + " rate")
+    }
+
     // System sounds
     var id = SystemSoundID(0), done = 0; same(AudioServicesCreateSystemSoundID(c as CFURL, &id), 0, "made")
     heard = hear(0.8) { AudioServicesPlaySystemSoundWithCompletion(id) { DispatchQueue.main.async { done += 1 } } }; near(heard.seconds, 0.4, 0.06, "sound"); check(heard.tone(1300) > 0.15, "tone"); same(done, 1, "told")

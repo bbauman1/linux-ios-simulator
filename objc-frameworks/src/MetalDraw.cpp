@@ -148,7 +148,9 @@ TM_WIDE void LoadRow(const uint8_t *p, uint32_t format, int n, float *out) {
     for (; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
     return;
   }
-  for (int i = 0; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
+  int i = 0;
+  if (format == 115) for (; i + 2 <= n; i += 2) { h8 h; __builtin_memcpy(&h, p + i * 8, 16); const f8 v = FromHalves(h); __builtin_memcpy(out + i * 4, &v, 32); }
+  for (; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
 }
 TM_WIDE void StoreRow(uint8_t *p, uint32_t format, int n, const float *in) {
   int i = 0;
@@ -946,6 +948,7 @@ void tm_dispatch(const TMFunction *f, TMArguments *a, const uint32_t groups[3], 
 
 void tm_row(const TMTexture *t, uint32_t l, uint32_t x, uint32_t y, float *rgba, uint32_t n, int write) {
   uint8_t *row = t->bytes[l] + (size_t)y * t->stride[l]; float4 c;
+  if (Rows(t->format)) { row += (size_t)x * Bytes(t->format); if (write) StoreRow(row, t->format, (int)n, rgba); else LoadRow(row, t->format, (int)n, rgba); return; }
   if (write) for (uint32_t i = 0; i < n; i++) memcpy(&c, rgba + i * 4, 16), metal::tm_store(row, t->format, x + i, c);
   else for (uint32_t i = 0; i < n; i++) c = metal::tm_load(row, t->format, x + i), memcpy(rgba + i * 4, &c, 16);
 }
