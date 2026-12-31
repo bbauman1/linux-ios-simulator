@@ -662,6 +662,10 @@ public final class Planner {
             .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
+        // As in Kingfisher: what fulfils a public protocol has to be public, and only Foundation's own function is.
+        if !host, sources.contains(where: { notes.isTrue("gives OperationQueue a protocol", about: $0) { $0.contains(#/extension\s+(?:Foundation\.)?OperationQueue\s*:/#) } }) {
+            arguments += ["-D", "SIM_OWN_OPERATION_QUEUE"]
+        }
         // Swift Syntax brings Foundation's members along in Xcode, so macros use them without an import.
         if host, target.kind == .macro, sources.contains(where: { notes.isTrue("uses Foundation's texts", about: $0) {
             $0.contains(#/\.(capitalized|components\(separatedBy:|trimmingCharacters\(in:|replacingOccurrences\(of:|range\(of:)/#)
