@@ -56,8 +56,8 @@ public struct EntryMacro: AccessorMacro, PeerMacro {
             return ["\(raw: head) { typealias Value = \(wrapped) }"]
         }
         // Without a written type, only a stored constant can take it from the default.
-        guard let type = entry.type else { return ["\(raw: head) { nonisolated(unsafe) static let defaultValue = \(entry.value!) }"] }
-        return ["\(raw: head) { static var defaultValue: \(type) { \(entry.value ?? "nil") } }"]
+        guard let type = entry.type else { return ["\(raw: head) { nonisolated(unsafe) static let defaultValue = SwiftUI._entryDefault { \(entry.value!) } }"] }
+        return ["\(raw: head) { static var defaultValue: \(type) { SwiftUI._entryDefault { \(entry.value ?? "nil") } } }"]
     }
 }
 

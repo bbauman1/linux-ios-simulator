@@ -35,11 +35,12 @@ extension TabContent {
     // For a sidebar, and for bars that people can rearrange. A phone has neither.
     @_disfavoredOverload nonisolated public func customizationID(_ id: String) -> some TabContent<TabValue> { self }
     nonisolated public func customizationBehavior(_ behavior: TabCustomizationBehavior, for placements: AdaptableTabBarPlacement...) -> some TabContent<TabValue> { self }
-    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> some TabContent<TabValue> { self }
-    nonisolated public func defaultSectionExpansion(_ expansion: TabSectionExpansion) -> some TabContent<TabValue> { self }
-    @_disfavoredOverload nonisolated public func tabPlacement(_ placement: TabPlacement) -> some TabContent<TabValue> { self }
-    nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some TabContent<TabValue> { self }
+    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> some TabContent<TabValue> { var places = TabPlaces(); places.show(visibility, in: placements); return _TabList<TabValue, _>(transformPreference(TabItemKey.self) { places.apply(to: &$0) }) }
+    nonisolated public func defaultSectionExpansion(_ expansion: TabSectionExpansion) -> some TabContent<TabValue> { _TabList<TabValue, _>(transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.startsClosed = expansion.isExpanded == false } }) }
+    @_disfavoredOverload nonisolated public func tabPlacement(_ placement: TabPlacement) -> some TabContent<TabValue> { let places = TabPlaces(placement: placement); return _TabList<TabValue, _>(transformPreference(TabItemKey.self) { places.apply(to: &$0) }) }
+    nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some TabContent<TabValue> { let actions = AnyView(content()); return _TabList<TabValue, _>(transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } }) }
     nonisolated public func swipeActions<Content: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> Content) -> some TabContent<TabValue> { self }
     /// Hidden tabs leave the bar.
+    nonisolated public func hidden() -> some TabContent<TabValue> { hidden(true) }  // or View's would be taken, which keeps the space
     @TabContentBuilder<TabValue> nonisolated public func hidden(_ hidden: Bool = true) -> some TabContent<TabValue> { if !hidden { self } }
 }

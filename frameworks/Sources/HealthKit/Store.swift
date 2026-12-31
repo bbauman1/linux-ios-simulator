@@ -177,7 +177,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func requestAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
     try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in database.ask(share: share, read: read) { if let error = $0 { done.resume(throwing: error) } else { done.resume() } } }
   }
-  open func getRequestStatusForAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping @Sendable (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
+  @preconcurrency open func getRequestStatusForAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping @Sendable (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
     let known = database.lock.withLock { share.allSatisfy { database.share[$0.identifier] != nil } && read.allSatisfy { database.read.contains($0.identifier) } }
     database.queue.async { completion(known ? .unnecessary : .shouldRequest, nil) }
   }
@@ -193,7 +193,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func delete(_ object: HKObject) async throws { try database.delete([object].compactMap { $0 as? HKSample }) }
   open func delete(_ objects: [HKObject]) async throws { try database.delete(objects.compactMap { $0 as? HKSample }) }
   private func matching(_ type: HKObjectType, _ predicate: NSPredicate) throws -> [HKSample] { guard let type = type as? HKSampleType else { throw HKError(.errorInvalidArgument) }; return try database.find(type, predicate) }
-  open func deleteObjects(of type: HKObjectType, predicate: NSPredicate, withCompletion completion: @escaping @Sendable (Bool, Int, (any Error)?) -> Void) {
+  @preconcurrency open func deleteObjects(of type: HKObjectType, predicate: NSPredicate, withCompletion completion: @escaping @Sendable (Bool, Int, (any Error)?) -> Void) {
     nonisolated(unsafe) let predicate = predicate
     database.queue.async { [self] in do { let found = try matching(type, predicate); if !found.isEmpty { try Database.shared.delete(found) }; completion(true, found.count, nil) } catch { completion(false, 0, error) } }
   }
@@ -206,7 +206,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   @preconcurrency open func disableBackgroundDelivery(for type: HKObjectType, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   @preconcurrency open func disableAllBackgroundDelivery(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   /// The unit that people in the device's region use.
-  open func preferredUnits(for types: Set<HKQuantityType>, completion: @escaping @Sendable ([HKQuantityType: HKUnit], (any Error)?) -> Void) { let units = Self.units(types); database.queue.async { completion(units, nil) } }
+  @preconcurrency open func preferredUnits(for types: Set<HKQuantityType>, completion: @escaping @Sendable ([HKQuantityType: HKUnit], (any Error)?) -> Void) { let units = Self.units(types); database.queue.async { completion(units, nil) } }
   open func preferredUnits(for types: Set<HKQuantityType>) async throws -> [HKQuantityType: HKUnit] { Self.units(types) }
   private static func units(_ types: Set<HKQuantityType>) -> [HKQuantityType: HKUnit] {
     let us = Locale.current.measurementSystem == .us

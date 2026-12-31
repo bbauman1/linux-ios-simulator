@@ -286,7 +286,7 @@ open class AVMutableComposition: AVComposition, @unchecked Sendable {
   }
   open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, isolation: isolated (any Actor)? = #isolation) async throws { try await a._ready(); try _insert(r, a, t) }
   private func _insert(_ r: CMTimeRange, _ a: AVAsset, _ t: CMTime) throws { try insertTimeRange(r, of: a, at: t) }
-  open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, completionHandler h: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, completionHandler h: @escaping @Sendable ((any Error)?) -> Void) {
     DispatchQueue.global().async { do { try self._insert(r, a, t); h(nil) } catch { h(error) } }
   }
   open func insertEmptyTimeRange(_ r: CMTimeRange) { for t in list where t.timeRange.end > r.start { t.insert(AVCompositionTrackSegment(timeRange: r), at: r.start) } }

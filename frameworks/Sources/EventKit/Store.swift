@@ -182,7 +182,7 @@ open class EKEventStore: NSObject, @unchecked Sendable {
     }.sorted { ($0.startDate, $0.saved.id) < ($1.startDate, $1.saved.id) }
   }
   open func enumerateEvents(matching predicate: NSPredicate, using block: (EKEvent, UnsafeMutablePointer<ObjCBool>) -> Void) { var stop = ObjCBool(false); for one in events(matching: predicate) { block(one, &stop); if stop.boolValue { return } } }
-  @discardableResult open func fetchReminders(matching predicate: NSPredicate, completion: @escaping @Sendable ([EKReminder]?) -> Void) -> Any {
+  @preconcurrency @discardableResult open func fetchReminders(matching predicate: NSPredicate, completion: @escaping @Sendable ([EKReminder]?) -> Void) -> Any {
     guard let query = predicate as? Query, case .reminders(let done, let from, let to) = query.kind, reads(.reminder) else { DispatchQueue.global().async { completion(nil) }; return 0 }
     let found = Book.shared.read { $0.items }.filter { one in
       guard one.isReminder, query.calendars?.contains(one.calendar ?? "") ?? true, done.map({ $0 == (one.done != nil) }) ?? true else { return false }

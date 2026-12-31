@@ -25,7 +25,8 @@ extension NSManagedObjectContext {
   public func shouldHandleInaccessibleFault(_ a: NSManagedObject, for b: NSManagedObjectID, triggeredByProperty: NSPropertyDescription? = nil) -> Bool { _idle(); return false }
   public func detectConflicts(for a: NSManagedObject) { _idle() }
   public func observeValue(forKeyPath: String? = nil, of: Any? = nil, change: [String : Any]? = nil, context: UnsafeMutableRawPointer? = nil) { _idle() }
-  public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { throw _unavailable() }
+  /// Contexts always see the newest saved state here, as unpinned ones do.
+  public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { _idle() }
 #if !SIM_OBJC_RUNTIME // NSObject has it
   public static func new() -> Self { _missing("new") }
 #endif

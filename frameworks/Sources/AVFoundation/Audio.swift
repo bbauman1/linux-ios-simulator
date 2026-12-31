@@ -62,7 +62,7 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }
   open var recordPermission: RecordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
-  open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
+  @preconcurrency open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
   open private(set) var sampleRate = 48000.0
   open var preferredSampleRate = 0.0, preferredIOBufferDuration = 0.0
   open func setPreferredSampleRate(_ r: Double) throws { preferredSampleRate = r; _watchers.tell() }
@@ -129,7 +129,7 @@ open class AVAudioApplication: NSObject, @unchecked Sendable {
   open class var shared: AVAudioApplication { one }
   open var recordPermission: recordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
   open class func requestRecordPermission() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
-  open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
+  @preconcurrency open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
 }
 
 public let AVChannelLayoutKey = "AVChannelLayoutKey", AVEncoderBitRateStrategyKey = "AVEncoderBitRateStrategyKey", AVEncoderAudioQualityForVBRKey = "AVEncoderQualityForVBRKey", AVEncoderBitDepthHintKey = "AVEncoderBitDepthHintKey", AVEncoderBitRatePerChannelKey = "AVEncoderBitRatePerChannelKey"
