@@ -458,6 +458,10 @@ final class ContentItem: LayoutItem {
         let rect = reach == 0 ? rect : rect.insetBy(dx: 0, dy: -reach)
         let drawn = ContainerArea.drawing(context.containerShape, at: context.origin + rect.origin) { content(CGRect(origin: .zero, size: rect.size)) }
         var node = RenderNode(id: id, frame: rect, content: drawn, morph: morph)
+        // The states in between follow the same container.
+        if let morph, let area = context.containerShape {
+            node.morph = ShapeMorph(type: morph.type, numbers: morph.numbers) { [origin = context.origin + rect.origin] rect, numbers in MainActor.assumeIsolated { ContainerArea.drawing(area, at: origin) { morph.path(rect, numbers) } } }
+        }
         node.opacity = opacity
         return [node]
     }

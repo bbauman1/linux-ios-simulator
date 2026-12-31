@@ -1379,3 +1379,19 @@ def short_bar(w, solid):
 def line_below(w, solid):
     """A stand and a line under a device."""
     return union(stroke(polyline((128, 156), (128, 208)), w), stroke(polyline((24, 208), (232, 208)), w))
+
+
+def metering_frame(w, solid):
+    frame = rectangle(w, False)
+    for x, y, bw, bh in ((114, 0, 28, 256), (0, 116, 256, 24)):
+        frame = subtract(frame, round_rect(x, y, bw, bh, 1))
+    return layered(stroke(polyline((104, 128), (152, 128)), w), frame)
+
+
+def burst(w, solid):
+    """Nine long points around a small middle, as on a price tag that shouts."""
+    def star(i):
+        # Moves the outline inwards by i, which takes more from a point than from a notch.
+        return polyline(*((128 + r * math.cos(math.radians(20 * k - 90)), 128 + r * math.sin(math.radians(20 * k - 90)))
+                          for k in range(18) for r in [(108 - 2.6 * i) if k % 2 == 0 else (62 - 1.05 * i)]), closed=True)
+    return outlined(star, w, solid)

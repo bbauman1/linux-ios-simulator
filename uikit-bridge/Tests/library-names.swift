@@ -55,6 +55,9 @@ final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoi
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
 typealias Face = UIFont
+final class Archived: UIView {
+  override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode("tab", forKey: "kind") }
+}
 @main @MainActor struct Main {
   static var failed = 0
   static func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
@@ -67,6 +70,9 @@ typealias Face = UIFont
     let l = CALayer(); l.setValue(2, forKeyPath: "transform.scale"); check(l.transform.m11 == 2 && (l.value(forKeyPath: "transform.scale") as? NSNumber)?.doubleValue == 2, "key paths"); l.minificationFilterBias = 1
     UIView.beginAnimations("a", context: nil); UIView.setAnimationDuration(0.3); UIView.setAnimationCurve(.easeIn); UIView.setAnimationDelay(0); UIView.setAnimationRepeatCount(1)
     UIView.setAnimationDelegate(Owner()); UIView.setAnimationDidStop(#selector(Owner.stopped)); UIView.setAnimationBeginsFromCurrentState(true); UIView.setAnimationTransition(.flipFromLeft, for: v, cache: true); UIView.commitAnimations()
+    let inner = UISegmentedControl(items: ["a", "b"]).subviews
+    check(inner.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && inner.contains { NSStringFromClass(type(of: $0)) == "_UILiquidLensView" }, "names of inner views")
+    check("\(type(of: v)) \(type(of: s)) \(type(of: 1))" == "UIView Swipe Int" && NSStringFromClass(type(of: UILabel())).hasSuffix("UILabel"), "names of other classes")
     check(UISegmentedControl.noSegment == -1 && UISegmentedControl().selectedSegmentIndex == UISegmentedControl.noSegment, "noSegment")
     if failed > 100 { _ = Bundle.main.loadNibNamed("Missing", owner: nil, options: nil)?.first as? UIView }  // stops the app, as Apple's does
     let a = UIView(); v.addSubview(a)
@@ -120,6 +126,8 @@ typealias Face = UIFont
     let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")
     let red = NSMutableAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red]); red.append(NSAttributedString(string: "b", attributes: [.foregroundColor: UIColor.red]))
     check(Set([Line(text: red), Line(text: NSAttributedString(string: "ab", attributes: [.foregroundColor: UIColor.red]))]).count == 1, "equal texts")
+    let writer = NSKeyedArchiver(requiringSecureCoding: false); Archived().encode(with: writer); writer.finishEncoding()
+    check((try? NSKeyedUnarchiver(forReadingFrom: writer.encodedData))?.decodeObject(forKey: "kind") as? String == "tab", "a view that is written to an archive")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }
