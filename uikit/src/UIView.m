@@ -147,17 +147,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b with:(UIEdgeInsets)s {
   UIView *p = _superview;
   if (p) {
+    UIEdgeInsets most = UIEdgeInsetsMake(CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX);
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
       s.left -= all.left - own.left; s.right -= all.right - own.right;
       // Before the first layout its content has no height yet, so the inset for the bars is still to come.
       if (((UIScrollView *)p).contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) { s.top -= all.top - own.top; s.bottom -= all.bottom - own.bottom; }
       else s.top = s.bottom = 0;
+      most = s;  // content that goes on far past an edge doesn't get all of that as an inset, or its margins would make it longer still
     }
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
     if (s.bottom > 0) s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
     if (s.right > 0) s.right = MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
+    s = UIEdgeInsetsMake(MIN(s.top, most.top), MIN(s.left, most.left), MIN(s.bottom, most.bottom), MIN(s.right, most.right));
   }
   UIEdgeInsets a = self.simViewController.additionalSafeAreaInsets, c = _simBarInsets;
   return UIEdgeInsetsMake(s.top + a.top + c.top, s.left + a.left + c.left, s.bottom + a.bottom + c.bottom, s.right + a.right + c.right);
@@ -198,6 +201,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGPoint)anchorPoint { return self.layer.anchorPoint; }
 - (void)setAnchorPoint:(CGPoint)p { self.layer.anchorPoint = p; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
+- (BOOL)simBlocksBehind { return NO; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
@@ -426,6 +430,7 @@ void SIMUpdateStaleProperties(void) {
 - (CGRect)alignmentRectForFrame:(CGRect)f { return UIEdgeInsetsInsetRect(f, self.alignmentRectInsets); }
 - (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
 - (UIView *)viewForFirstBaselineLayout { return self; }
+- (UIView *)viewForBaselineLayout { return self.viewForLastBaselineLayout; }
 - (UIView *)viewForLastBaselineLayout { return self; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
@@ -517,7 +522,7 @@ void SIMUpdateStaleProperties(void) {
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
-- (BOOL)simDraws { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simDraws { return [self respondsToSelector:@selector(displayLayer:)] || [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
 - (BOOL)simRedrawsOnResize { return NO; }
 - (void)drawRect:(CGRect)r {}
 - (void)setNeedsDisplay { if ([self simDraws]) [_layer setNeedsDisplay]; }
@@ -785,6 +790,8 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
     UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
     UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
     UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53;
+static char kSpeaks;
+BOOL SIMSpeaks(id v, BOOL usual) { NSNumber *n = objc_getAssociatedObject(v, &kSpeaks); return n ? n.boolValue : usual; }
 @implementation NSObject (UIAccessibility)
 - (UIAccessibilityExpandedStatus)accessibilityExpandedStatus { return [objc_getAssociatedObject(self, @selector(accessibilityExpandedStatus)) integerValue]; }
 - (void)setAccessibilityExpandedStatus:(UIAccessibilityExpandedStatus)s { objc_setAssociatedObject(self, @selector(accessibilityExpandedStatus), @(s), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
@@ -799,8 +806,8 @@ ASSOCIATED(NSString *, accessibilityLabel, setAccessibilityLabel)
 ASSOCIATED(NSString *, accessibilityValue, setAccessibilityValue)
 ASSOCIATED(NSString *, accessibilityHint, setAccessibilityHint)
 ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
-- (BOOL)isAccessibilityElement { return [objc_getAssociatedObject(self, @selector(isAccessibilityElement)) boolValue]; }
-- (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, @selector(isAccessibilityElement), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, NO); }
+- (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, &kSpeaks, @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 
 @implementation UIViewReservedRegion

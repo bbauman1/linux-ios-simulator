@@ -627,7 +627,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 
 - (NSString *)simAccessibilityRole { return @"textField"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue {
   if (super.accessibilityValue) return super.accessibilityValue;
   return !_shown.length ? _placeholder : _secureTextEntry ? [self simVisible].string : self.text;
