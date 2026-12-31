@@ -1759,7 +1759,7 @@ public:
             TRACE(trace, "what changed");
             sums = strip_sums(calls, to.dimensions(), FrameCanvas::kStrip);
             int same = 0;
-            for (size_t i = 0; i < keep.size(); i++) same += keep[i] = !here.empty() && here[i] == sums[i] ? 1 : !before.empty() && before[i] == sums[i] ? 2 : 0;
+            for (size_t i = 0; i < keep.size(); i++) same += 0 != (keep[i] = !here.empty() && here[i] == sums[i] ? 1 : !before.empty() && before[i] == sums[i] ? 2 : 0);
             if (!same) keep.clear();
             if (trace.on()) trace.note((" in " + std::to_string(strips - same) + " of " + std::to_string(strips) + " strips").c_str());
         }
