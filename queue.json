@@ -41,18 +41,6 @@
    "on": "4c0f337033ca68321d7fe3f363b7f65730bdb749"
   },
   {
-   "pr": 1000115,
-   "branch": "swiftui/end-tracking",
-   "sha": "633a14bb2b4dc8d43479b08b1d15e4fde4cedc00",
-   "title": "Redrawn views no longer leave observations of their models behind",
-   "body": "A view that reads an `@Observable` model ends its earlier observation when it is worked out again or goes away.\n\n`withObservationTracking` lasts until something that was read changes. A view that was worked out for every frame of an animation left one observation behind each time. Memory grew, and the next change of the model called them all: 100,000 leftovers held 75 MB and took 277 ms.\n\nNow each such view also reads a small marker of its own. Changing the marker ends the observation for everything it covers. Views that read no model do nothing extra.\n\nTest: `redrawnViewObservesOnce`.",
-   "since": 1798679664.7765284,
-   "hurry": false,
-   "ok": "633a14bb2b4dc8d43479b08b1d15e4fde4cedc00",
-   "on": "44d0409521cf892ca7670ab7cfa6684d46610933",
-   "pull": 588
-  },
-  {
    "pr": 1000110,
    "branch": "uikit/window-scene",
    "sha": "856bc1c4caedd8bdb1e5a83d9f1bac4f0582cd4d",
@@ -391,7 +379,6 @@
  ],
  "failed": [],
  "landed": [
-  446,
   453,
   483,
   446,
@@ -590,7 +577,8 @@
   1000103,
   1000098,
   1000105,
-  1000108
+  1000108,
+  1000115
  ],
  "last": 1000128,
  "pulls": {
