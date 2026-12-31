@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000088,
-   "branch": "viewer/new-arguments",
-   "sha": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
-   "title": "Restart a running app with new arguments, and tell old-style UIKit apps that they leave the screen",
-   "body": "Two agents that used the last release reported these.\n\n- `tapsim run --background` refused to start an app that was already running if the arguments after `--` were different, and an agent that missed the message carried on with the old app. It now starts the app again with the new arguments. A different app in the same session is still refused.\n- UIKit apps without scenes never heard `applicationDidEnterBackground` and `applicationWillEnterForeground`, so what they save there was lost when the app was stopped. UIKit makes a scene for such apps, and only that scene was told.\n- Lost `UserDefaults` were already repaired on main: changes are written a tenth of a second later, and before an app stops. Two new test apps, `26-saving-swiftui` and `26-saving-uikit`, change a setting, save as they enter the background, restart and look whether everything is there. They run in the merge test.\n\nChecked with a SwiftUI app and UIKit apps with and without a scene delegate: restart at once, restart after 3 seconds, stop and run again, and `kill -9` half a second after a change.",
-   "since": 1798675953.6285346,
-   "ok": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
-   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
-  },
-  {
    "pr": 1000087,
    "branch": "apps/paywalls",
    "sha": "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
@@ -18,6 +8,16 @@
    "body": "Found by opening a paywall that several web views had loaded ahead of time.\n\n- **Web views in memory.** The thread that reads from Chromium never let go of the pictures that it unpacked, about 13 MB each. An app with four preloaded pages grew by 430 MB a second. It now stays flat.\n- **Black pages.** Of several web views only the one made last was drawn, because Chromium draws the front tab of a window only. Each view now has a window of its own.\n- **Hidden web views** send no pictures until they are in a window.\n- **Safe area in web pages.** `env(safe-area-inset-top)` and the others were always 0. They now say what the page isn't already kept out of.\n- **Keyboard and key window.** The keyboard belongs to the key window: it leaves when another window becomes key and comes back afterwards. Focus that code gives to a field in a window behind doesn't bring it up; tapping a field makes its window key.\n- **Schemes.** `run` uses the scheme's StoreKit file, environment variables and arguments, as Xcode does: the scheme that `--scheme` names, or the one named after the target.\n\nTests: `TestKeyboardOfKeyWindow`, more of `WebPageTests`, and `startsWithWhatTheSchemeSays`.",
    "since": 1798675857.760324,
    "ok": "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
+  },
+  {
+   "pr": 1000088,
+   "branch": "viewer/new-arguments",
+   "sha": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
+   "title": "Restart a running app with new arguments, and tell old-style UIKit apps that they leave the screen",
+   "body": "Two agents that used the last release reported these.\n\n- `tapsim run --background` refused to start an app that was already running if the arguments after `--` were different, and an agent that missed the message carried on with the old app. It now starts the app again with the new arguments. A different app in the same session is still refused.\n- UIKit apps without scenes never heard `applicationDidEnterBackground` and `applicationWillEnterForeground`, so what they save there was lost when the app was stopped. UIKit makes a scene for such apps, and only that scene was told.\n- Lost `UserDefaults` were already repaired on main: changes are written a tenth of a second later, and before an app stops. Two new test apps, `26-saving-swiftui` and `26-saving-uikit`, change a setting, save as they enter the background, restart and look whether everything is there. They run in the merge test.\n\nChecked with a SwiftUI app and UIKit apps with and without a scene delegate: restart at once, restart after 3 seconds, stop and run again, and `kill -9` half a second after a change.",
+   "since": 1798675953.6285346,
+   "ok": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
    "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
