@@ -130,6 +130,11 @@ public class NetworkChannel<ApplicationProtocol: NetworkProtocolOptions>: Hashab
 
     // MARK: Receiving
 
+    /// What came belongs to a message. What the connection agreed on, as for TLS, is the same for all of them.
+    fileprivate func known(_ context: NWConnection.ContentContext?) -> NWConnection.ContentContext? {
+        guard ApplicationProtocol.Metadata.self == NWProtocolTLS.Metadata.self, let agreed = base.metadata(definition: NWProtocolTLS.definition) else { return context }
+        return .init(identifier: context?.identifier ?? "", metadata: (context?.protocolMetadata ?? []) + [agreed])
+    }
     fileprivate func bytes(_ least: Int, _ most: Int, exactly: Bool = false) async throws -> ApplicationProtocol.Message<Data> {
         try begin()
         let (data, context) = try await inbox.wait { inbox -> (Data, NWConnection.ContentContext?)? in
@@ -140,7 +145,7 @@ public class NetworkChannel<ApplicationProtocol: NetworkProtocolOptions>: Hashab
             if inbox.isOver { throw inbox.error ?? .posix(.ENODATA) }
             return nil
         }
-        return (data, ApplicationProtocol._metadata(context, type: 0))
+        return (data, ApplicationProtocol._metadata(known(context), type: 0))
     }
     /// The next message with what the frames around it said, or nil once the other side is done
     fileprivate func next() async throws -> (data: Data, type: Int, context: NWConnection.ContentContext?)? {
@@ -210,12 +215,12 @@ extension NetworkChannel where ApplicationProtocol: MessageProtocol {
     public var messages: AsyncThrowingStream<ApplicationProtocol.Message<ApplicationProtocol.ContentType>, any Error> {
         AsyncThrowingStream { [self] in
             guard let it = try await next() else { return nil }
-            return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(it.context, type: it.type))
+            return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(known(it.context), type: it.type))
         }
     }
     fileprivate func received() async throws -> ApplicationProtocol.Message<ApplicationProtocol.ContentType> {
         let it = try await message()
-        return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(it.context, type: it.type))
+        return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(known(it.context), type: it.type))
     }
     public func receive() async throws -> ApplicationProtocol.Message<ApplicationProtocol.ContentType> { try await received() }
 }

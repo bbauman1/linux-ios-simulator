@@ -253,6 +253,8 @@ public enum ToolSteps {
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
+            // Arguments of a block without names, used in its `defer`
+            || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
             // These bring UIKit along, and their delegates need it.
@@ -596,7 +598,7 @@ public enum ToolSteps {
     /// does. So a type with the macro gets the protocol, and one with an extension the word `nonisolated`.
     static func freeEntities(_ files: some Sequence<(String, String)>) -> [(String, String)] {
         let extended = #/(?m)^[ \t]*(?:public )?extension ([A-Z]\w*)\s*:[^\{\n]*\bApp(?:Enum|Entity)\b/#
-        let marked = #/@(App(?:Enum|Entity))\(schema:[^)]*\)\s+(?:@\w+\s+)*(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|enum|class)\s+\w+\s*(:[^\{]*[^\{\s])?(?=\s*\{)/#
+        let marked = #/@(App(?:Enum|Entity))\(schema:[^)]*\)\s+(?:@\w+\s+)*(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|enum|class)\s+\w+(?:\s*(:[^\{]*[^\{\s]))?(?=\s*\{)/#
         var files = Array(files), names: Set<String> = [], changed: Set<Int> = []
         for (index, (_, text)) in files.enumerated() where text.contains("AppEn") {
             for match in text.matches(of: extended) { names.insert(String(match.1)) }

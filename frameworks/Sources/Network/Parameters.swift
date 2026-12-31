@@ -41,6 +41,7 @@ public final class NWProtocolTLS: NWProtocol, @unchecked Sendable {
     public final class Options: NWProtocolOptions, @unchecked Sendable { public let securityProtocolOptions = SecProtocolOptions(); public override init() {} }
     public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
         public internal(set) var securityProtocolMetadata = SecProtocolMetadata(version: nil, chosen: nil)
+        override init() { super.init(); definition = NWProtocolTLS.definition }
     }
 }
 public final class NWProtocolIP: NWProtocol, @unchecked Sendable {

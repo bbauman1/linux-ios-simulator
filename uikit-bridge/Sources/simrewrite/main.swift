@@ -1158,6 +1158,26 @@ final class Rewriter: SyntaxVisitor {
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
+    /// `{ defer { $0 = true }; return $0 }`: Swift before 6.4 doesn't see the arguments of a block inside `defer`, so they get names.
+    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        guard n.signature == nil, n.statements.contains(where: { $0.item.is(DeferStmtSyntax.self) }) else { return .visitChildren }
+        final class Find: SyntaxVisitor {
+            var found: [TokenSyntax] = [], isDeferred = false, inside = 0
+            override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+            override func visit(_ n: DeferStmtSyntax) -> SyntaxVisitorContinueKind { inside += 1; return .visitChildren }
+            override func visitPost(_ n: DeferStmtSyntax) { inside -= 1 }
+            override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
+                if case .dollarIdentifier = t.tokenKind { found.append(t); if inside > 0 { isDeferred = true } }
+                return .visitChildren
+            }
+        }
+        let find = Find(viewMode: .sourceAccurate); find.walk(n.statements)
+        guard find.isDeferred, let last = find.found.compactMap({ Int($0.text.dropFirst()) }).max() else { return .visitChildren }
+        let after = n.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
+        edits.append((after..<after, " " + (0...last).map { "_argument\($0)" }.joined(separator: ", ") + " in"))
+        for token in find.found { edits.append((range(token), "_argument" + token.text.dropFirst())) }
+        return .visitChildren
+    }
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
         if case .identifier(let s) = t.tokenKind, let owners = packageTypes[s], !declared.contains(where: { $0 == s || $0.hasSuffix("." + s) }),
            t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true && t.parent?.parent?.as(MemberAccessExprSyntax.self)?.declName.id != t.parent?.id,

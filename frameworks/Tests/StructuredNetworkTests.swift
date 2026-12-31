@@ -1,6 +1,7 @@
 import Foundation
 import FoundationAdditions
 import Network
+import Security
 import Synchronization
 
 // NetworkConnection, NetworkListener and NetworkBrowser: each kind of protocol goes from one to the other and back.
@@ -122,6 +123,46 @@ func with<P>(isolation: isolated (any Actor)? = #isolation, _ listener: NetworkL
             let connection = NetworkConnection(to: found) { TCP() }
             let bytes4 = try await connection.receive(exactly: 5).content; same(String(decoding: bytes4, as: UTF8.self), "found", "a service that was found")
         }
+        // The same port again and again, right after the last listener ended
+        var kept: NWEndpoint.Port = .any
+        for round in 0..<10 {
+            let listener = try NetworkListener(using: .parameters { TCP() }.localEndpointReuseAllowed(true).localPort(kept))
+            try await with(listener, { try await $0.send(UInt8(7)) }) { place in
+                let seven = try await NetworkConnection(to: place, using: { TCP() }).receive(as: UInt8.self).content
+                let now = await port(listener); if round > 0, now != kept || seven != 7 { check(false, "port \(kept) again: \(now)") }; kept = now
+            }
+        }
+        try await secure()
         finish("StructuredNetworkTests")
+    }
+    /// TLS, with a certificate made here
+    static func secure() async throws {
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/openssl") else { return print("  no openssl command: leaving out TLS") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tls-\(getpid())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
+        for line in ["req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout k.key -out k.pem -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost", "pkcs12 -export -in k.pem -inkey k.key -out k.p12 -passout pass:x"] {
+            let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl"); process.currentDirectoryURL = folder; process.arguments = line.split(separator: " ").map(String.init)
+            process.standardError = FileHandle.nullDevice; try process.run(); process.waitUntilExit(); same(process.terminationStatus, 0, "openssl")
+        }
+        var items: CFArray?; _ = SecPKCS12Import(try Data(contentsOf: folder.appendingPathComponent("k.p12")) as NSData, ["passphrase": "x"] as NSDictionary, &items)
+        let own = ((items as? [[String: Any]])?.first?["identity"] as? SecIdentity)!, asked = States()
+        nonisolated(unsafe) let identity = sec_identity_create(own)!
+        let listener = try NetworkListener(using: .parameters { TLS().localIdentity(identity).applicationProtocols(["echo"]).peerAuthentication(.none) }.localOnly(true))
+        try await with(listener, { connection in
+            let size = try await connection.receive(as: UInt32.self).content
+            try await connection.send(try await connection.receive(exactly: Int(size)).content)
+        }) { place in
+            let big = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+            let connection = NetworkConnection(to: place) { TLS().applicationProtocols(["h2", "echo"]).certificateValidator { _, _ in asked.add("yes"); return true } }
+            try await connection.send(UInt32(big.count)); try await connection.send(big)
+            let back = try await connection.receive(exactly: big.count)
+            same(back.content, big, "all bytes through TLS"); same(asked.all, ["yes"], "the app looked at the certificate once")
+            same(sec_protocol_metadata_get_negotiated_protocol(back.metadata.securityProtocolMetadata).map { String(cString: $0) }, "echo", "the protocol of both")
+            // Nobody vouches for that certificate, so without the app's word there is no connection.
+            let careful = NetworkConnection(to: place) { TLS().applicationProtocols(["echo"]) }
+            var failure: (any Error)?
+            do { try await careful.send(UInt32(1)); _ = try await careful.receive(exactly: 1) } catch { failure = error }
+            check(failure != nil, "an unknown certificate is refused: \(String(describing: failure))")
+        }
     }
 }
