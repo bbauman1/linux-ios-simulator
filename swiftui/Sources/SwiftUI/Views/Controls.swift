@@ -16,10 +16,17 @@ struct LabeledRow<Title: View, Control: View>: View {
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isInList) private var isInList
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
         else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else if stacksLargeText && usesGlass && !isWideWindow && isInList {
+            // On iOS 27, a value that doesn't fit beside its label goes below it.
+            ViewThatFits(in: .horizontal) {
+                HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) }
+                VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+            }
         } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
     }
 }
@@ -52,7 +59,11 @@ private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool
 /// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
 extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
-extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
+extension EnvironmentValues {
+    var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } }
+    /// What `labelsVisibility(_:)` asked for around this view
+    public var labelsVisibility: Visibility { labelsAreHidden ? .hidden : .automatic }
+}
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
 public struct Toggle<Label: View>: View {
@@ -155,6 +166,9 @@ public struct Slider<Label: View>: View {
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
+    /// The part of the track that the handle can go to.
+    var enabled = 0.0...1.0
+    private var reachable: [Double] { ticks.filter { enabled.contains($0) } }
     /// Ticks without a step are the only places for the handle.
     var snapsToTicks = false
     @State private var edit = SliderEdit()
@@ -185,7 +199,7 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? ticks.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
+        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? reachable.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
@@ -220,7 +234,7 @@ public struct Slider<Label: View>: View {
                 // A quick touch may move the handle without a press.
                 let isAlone = !edit.isOn
                 if isAlone { editing(true) }
-                fraction.wrappedValue = snapsToTicks ? ticks.min { abs($0 - new) < abs($1 - new) } ?? new : new
+                fraction.wrappedValue = snapsToTicks ? reachable.min { abs($0 - new) < abs($1 - new) } ?? new : new
                 if isAlone { editing(false) }
             }
         }

@@ -116,9 +116,11 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   [super layoutSubviews];
   // A storyboard's content view has no autoresizing, and fills the cell all the same.
   if (![self isKindOfClass:UICollectionViewListCell.class]) _contentView.frame = self.bounds;
-  _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
-  SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
+  _backgroundView.frame = _selectedBackgroundView.frame = CGRectOffset(self.bounds, self.simShift, 0);
+  SIMPlaceBackground(_plate, _backgroundConfiguration, CGRectOffset(self.bounds, self.simShift, 0));
 }
+/// How far a swipe has moved what the cell shows.
+- (CGFloat)simShift { return 0; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:UITouchPhaseBegan]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:[self pointInside:[[t anyObject] locationInView:self] withEvent:e] ? UITouchPhaseEnded : UITouchPhaseCancelled]; }
@@ -193,7 +195,7 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
 - (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self.layer setNeedsLayout]; }
 - (void)tap { if (_tapped) _tapped(); }
 - (void)layoutSubviews { [super layoutSubviews]; _image.center = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2); }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (UIAccessibilityTraits)accessibilityTraits { return UIAccessibilityTraitButton; }
 #define PASS(name) - (void)name:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved([t anyObject]); else [super name:t withEvent:e]; }
 PASS(touchesBegan)
@@ -453,7 +455,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
     if (g.size.width > 0) { left = self.simRTL ? b.size.width - CGRectGetMaxX(g) : g.origin.x; right = MAX(0, b.size.width - left - g.size.width); }
   }
   UIListSeparatorConfiguration *q = self.simSeparator;
-#define LINE(v, i, y) { BOOL own = q && i.leading != CGFLOAT_MAX; CGFloat a = own ? i.leading : left, e = own ? i.trailing : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
+#define LINE(v, i, y) { CGFloat a = q && i.leading != CGFLOAT_MAX ? i.leading : left, e = q && i.trailing != CGFLOAT_MAX ? i.trailing : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
   LINE(_line, q.bottomSeparatorInsets, b.size.height - t)
   if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0)
 #undef LINE
@@ -481,6 +483,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   _pull = [[UISwipeActionPullView alloc] initWithActions:a perform:^(UIContextualAction *x, UIView *source) { [me.simCollection simPerform:x from:source]; }];
   [self insertSubview:_pull atIndex:0];
 }
+- (CGFloat)simShift { return -_simSwipe; }
 - (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self.layer setNeedsLayout]; [self layoutIfNeeded]; }
 
 // Read as one element that says all of its text.
@@ -494,7 +497,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   if (s.length) [a addObject:s];
   return a.count ? [a componentsJoinedByString:@", "] : nil;
 }
-- (BOOL)isAccessibilityElement { return [self joined] != nil; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, [self joined] != nil); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: [self joined]; }
 - (NSString *)accessibilityValue {
   if (super.accessibilityValue) return super.accessibilityValue;

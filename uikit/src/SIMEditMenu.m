@@ -61,7 +61,7 @@ static CGFloat Inset(void) { return Glass() ? 4 : 0; }
 @property(nonatomic, copy) void (^chosen)(void);
 @end
 @implementation _UIEditMenuItem
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (void)simLit:(BOOL)on { self.backgroundColor = on ? [UIColor.labelColor colorWithAlphaComponent:0.12] : _round ? UIColor.quaternarySystemFillColor : nil; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self simLit:YES]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self simLit:[self pointInside:[[t anyObject] locationInView:self] withEvent:e]]; }

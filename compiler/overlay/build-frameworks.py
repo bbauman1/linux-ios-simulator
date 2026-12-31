@@ -58,7 +58,10 @@ def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2
 def bullet():
     b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
                                           f'{fw}/Sources/CBullet/bridge.cpp', '-o', f'{tmp}/bullet.o'], check=True)
-    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
+    scene = f'{fw}/Sources/SceneKit/Shaders/Scene.metal'   # its shaders become part of the library
+    subprocess.run([sys.executable, f'{fw}/../objc-frameworks/metal/metalc', scene, '-o', f'{tmp}/scene.metallib'], check=True)
+    subprocess.run(['clang', '-O2', '-fPIC', '-fvisibility=hidden', f'-DSCN_SOURCE="{scene}"', f'-DSCN_LIBRARY="{tmp}/scene.metallib"', '-c', f'{fw}/Sources/CBullet/shaders.c', '-o', f'{tmp}/scene.o'], check=True)
+    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', f'{tmp}/scene.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
 def system():   # Apple's own package, with a script that builds it. It puts everything in one folder.
     d = tmp + '/System-out'; os.makedirs(d, exist_ok=True); w = tmp + '/swiftc'
     with open(w, 'w') as f: f.write('#!/bin/bash\nexec ' + ' '.join(map(shlex.quote, [E['SWIFTC'], *flags])) + ' "$@"\n')
