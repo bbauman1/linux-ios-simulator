@@ -122,7 +122,7 @@ final class RenderTextEngine: TextEngine {
         var style = sr_paragraph_style_default()
         // Zero means unlimited to the engine.
         if let width, width.isFinite { style.max_width = max(Double(width), 0.01) }
-        style.max_lines = Int32(lines ?? 0)
+        style.max_lines = Int32(clamping: lines ?? 0)
         switch text.alignment {
         case .leading: style.align = text.isRightToLeft ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT
         case .center: style.align = SR_ALIGN_CENTER

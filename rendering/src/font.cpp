@@ -30,7 +30,7 @@ struct Face {
     std::string family, postscript;  // family is lower case
     std::string display;
     int weight;
-    bool italic, regular_width;
+    bool italic, regular_width;  // of the usual width, and otherwise as its family usually is
     bool tuned = false;  // our copy with other letter widths, for "system" only
 };
 
@@ -190,6 +190,9 @@ struct Registry {
     struct FontNames {
         std::string postscript;
         std::map<int, std::string> weights;
+        // Named looks that differ in more than the weight, such as the filled icons of an icon font
+        struct Look { std::string postscript; int weight; std::vector<SkFontArguments::VariationPosition::Coordinate> at; };
+        std::vector<Look> looks;
         std::string of(int weight) const { auto it = weights.find(weight); return it == weights.end() ? "" : it->second; }
         explicit FontNames(const SkTypeface &tf) {
             auto names = tf.copyTableData(SkSetFourByteTag('n', 'a', 'm', 'e')), fvar = tf.copyTableData(SkSetFourByteTag('f', 'v', 'a', 'r'));
@@ -218,16 +221,19 @@ struct Registry {
                 const size_t at = first + axes * axis + i * size;
                 int weight = 0;
                 bool plain = true;  // everything but the weight as usual
+                std::vector<SkFontArguments::VariationPosition::Coordinate> where;
                 for (size_t a = 0; a < axes; a++) {
                     const size_t from = first + a * axis;
                     const double v = fixed(at + 4 + 4 * a);
+                    where.push_back({(SkFourByteTag)(u16(fvar, from) << 16 | u16(fvar, from + 2)), (float)v});
                     if (u16(fvar, from) == ('w' << 8 | 'g') && u16(fvar, from + 2) == ('h' << 8 | 't')) weight = (int)std::lround(v);
                     else plain &= std::fabs(v - fixed(from + 8)) < 0.01;
                 }
-                if (!plain || !weight) continue;
                 std::string ps = size >= 6 + 4 * axes ? text(u16(fvar, at + 4 + 4 * axes)) : "";
                 if (ps.empty()) if (auto style = text(u16(fvar, at)); !style.empty()) ps = prefix + "-" + style;
-                if (!ps.empty()) weights.emplace(weight, ps);
+                if (ps.empty()) continue;
+                if (!plain) looks.push_back({ps, weight ? weight : 400, std::move(where)});
+                else if (weight) weights.emplace(weight, ps);
             }
         }
     };
@@ -256,6 +262,11 @@ struct Registry {
             std::string ps = weight == (int)std::lround(axis->def) ? own.postscript : own.of(weight);
             if (ps.empty() || std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.postscript == ps; })) ps = family + "-" + std::to_string(weight) + (italic ? "-italic" : "");
             faces.push_back({face, family, ps, name, weight, italic, true});
+        }
+        for (auto &look : own.looks) {
+            if (std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.postscript == look.postscript; })) continue;
+            auto face = tf->makeClone(SkFontArguments().setVariationDesignPosition({look.at.data(), (int)look.at.size()}));
+            if (face) faces.push_back({face, family, look.postscript, name, look.weight, italic, false});
         }
         return true;
     }
