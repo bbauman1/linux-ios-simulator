@@ -553,7 +553,9 @@ public enum ToolSteps {
         for (index, name) in names.enumerated() {
             guard let name, frameworks.contains(name), let range = lines[index].range(of: "import \(name)") else { continue }
             guard lines[index][range.upperBound...].first.map({ $0.isWhitespace || $0 == ";" }) ?? true else { continue }
-            lines[index].insert(contentsOf: "; import UIKit", at: range.upperBound)
+            // A package with InternalImportsByDefault shows UIKit's types only as openly as it imports them.
+            let access = ["public ", "package "].first { lines[index][..<range.lowerBound].hasSuffix($0) } ?? ""
+            lines[index].insert(contentsOf: "; \(access)import UIKit", at: range.upperBound)
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
@@ -577,9 +579,9 @@ public enum ToolSteps {
         var first: (String, String)?, needed = false
         for (path, text) in files where text.contains("import SwiftUI") {
             if text.contains(#/\bimport UIKit\b/#) { return nil }
-            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*import SwiftUI(?=\s|;|$)/#) {
+            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*(?:public |package )?import SwiftUI(?=\s|;|$)/#) {
                 var changed = text
-                changed.insert(contentsOf: "; import UIKit", at: range.upperBound)
+                changed.insert(contentsOf: "; \(["public ", "package "].first { text[range].contains($0) } ?? "")import UIKit", at: range.upperBound)
                 first = (path, changed)
             }
             needed = needed || text.contains(#/\b(?:uiImage|uiColor):|\bColor\([a-z]\w*[.)]|\bColor\.init\b/#)
