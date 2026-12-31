@@ -56,7 +56,8 @@ void SIMSceneTraitsChanged(void) {
     UITraitCollection *old = objc_getAssociatedObject(s, &kSceneTraits), *now = s.traitCollection;
     if (!old) continue;
     objc_setAssociatedObject(s, &kSceneTraits, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    SIMTraitsChanged((id)s, old, now);
+    [s traitCollectionDidChange:old];
+    SIMTraitsChanged(s, old, now);
   }
 }
 static SIMTraitRegistration *Register(id who, NSArray *traits) {

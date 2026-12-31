@@ -41,7 +41,7 @@ KEPT(NSString *, focusGroupIdentifier, setFocusGroupIdentifier, OBJC_ASSOCIATION
 KEPT(NSString *, restorationIdentifier, setRestorationIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)
 @end
 @implementation UIWindowScene (UIWindowSceneMore)
-- (void)simUpdateTraits { for (UIWindow *w in self.windows) [w simUpdateTraits]; }
+- (void)simUpdateTraits { SIMSceneTraitsChanged(); for (UIWindow *w in self.windows) [w simUpdateTraits]; }
 - (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
 - (void)setTraitOverrides:(UITraitOverrides *)o {}
 @end

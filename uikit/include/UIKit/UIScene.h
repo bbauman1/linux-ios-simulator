@@ -112,7 +112,7 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @property(nonatomic) CGSize minimumSize, maximumSize;
 @property(nonatomic) BOOL allowsFullScreen;
 @end
-@interface UIWindowScene : UIScene
+@interface UIWindowScene : UIScene <UITraitEnvironment>
 /// Always YES on a phone.
 @property(nonatomic, readonly, getter=isFullScreen) BOOL fullScreen;
 /// nil, as on a phone.

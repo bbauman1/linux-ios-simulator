@@ -314,6 +314,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {}
 - (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMSceneOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
@@ -742,6 +743,10 @@ void SIMTurnIfNeeded(void) {
 }
 
 void SIMHostSetDarkMode(BOOL dark) {
+  // An app can ask for one look in its Info.plist, whatever the system uses.
+  id look = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIUserInterfaceStyle"];
+  if ([look isEqual:@"Dark"]) dark = YES;
+  else if ([look isEqual:@"Light"]) dark = NO;
   gDark = dark;
   SIMSceneTraitsChanged();
   for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];

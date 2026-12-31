@@ -7413,6 +7413,19 @@ static void TestControlMenus(void) {
   [scene unregisterForTraitChanges:r];
   SIMHostSetDarkMode(YES); SIMHostSetDarkMode(NO);
   CHECK(dark == 1, "%d", dark);
+  CHECK([scene conformsToProtocol:@protocol(UITraitEnvironment)] && [UIScreen.mainScreen conformsToProtocol:@protocol(UITraitEnvironment)]);
+  // One look for the whole app, from its Info.plist
+  __block NSString *look = @"Dark";
+  Method info = class_getInstanceMethod(NSBundle.class, @selector(objectForInfoDictionaryKey:));
+  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : nil; }));
+  SIMHostSetDarkMode(NO);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  look = @"Light"; SIMHostSetDarkMode(YES);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  look = @"Automatic"; SIMHostSetDarkMode(YES);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  method_setImplementation(info, before);
+  SIMHostSetDarkMode(NO);
   id o = [NSNotificationCenter.defaultCenter addObserverForName:UIScreenBrightnessDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { bright++; }];
   CGFloat was = UIScreen.mainScreen.brightness;
   UIScreen.mainScreen.brightness = 0.9; UIScreen.mainScreen.brightness = 0.9; UIScreen.mainScreen.brightness = was;
