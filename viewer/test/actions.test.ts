@@ -346,6 +346,12 @@ test("restart refuses settings that aren't any", async () => {
   await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
 });
 
+test("tilt says how to get motion sensors", async () => {
+  await assert.rejects(go("tilt", { left: 20 }), /restart settings="SIM_MOTION=0,-1,0"/);
+  await go("restart", { settings: "SIM_MOTION=0,-1,0" });
+  await go("tilt", { left: 20 });
+});
+
 test("a swipe can start at a point", async () => {
   const before = await go("tree");
   assert.notEqual(await go("swipe", { direction: "up", x: 200, y: 500, distance: 0.2, duration: 300 }), before);

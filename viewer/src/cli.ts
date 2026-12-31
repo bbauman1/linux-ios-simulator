@@ -69,7 +69,7 @@ What the app finds:
   SIM_FILES=<folder>                What the file importer shows. Without it, the app's own Documents
   SIM_MICROPHONE=<sound file>       What the microphone hears. SIM_SPEECH="some words" for speech recognition
   SIM_WEATHER=rain:12               The weather, with degrees Celsius
-  SIM_MOTION=0,-1,0                 Which way is down, seen from the phone
+  SIM_MOTION=0,-1,0                 Motion sensors, and which way is down, seen from the phone. tilt changes it while the app runs
   SIM_NFC=<address, words or .ndef file>
   SIM_MIDI="60 64 67"               A keyboard that plays these notes
   SIM_NETWORK=none                  No connection

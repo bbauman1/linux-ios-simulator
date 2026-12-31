@@ -671,6 +671,21 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  tilt: action({
+    description: 'Tilt the phone, for apps that use its motion sensors. The app has to be started with them: restart settings="SIM_MOTION=0,-1,0"',
+    input: {
+      left: z.number().min(-180).max(180).default(0).describe("Degrees that the left edge goes down, from upright. Negative tilts it to the right"),
+      back: z.number().min(-180).max(180).default(0).describe("Degrees that the top leans back, from upright. 90 lies on a table, with the screen up"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { left, back, settle_timeout }) => {
+      const [a, b] = [left, back].map((degrees) => degrees * Math.PI / 180) as Point, round = (n: number) => Math.round(n * 1e4) / 1e4;
+      sim.tilt(round(-Math.sin(a) * Math.cos(b)), round(-Math.cos(a) * Math.cos(b)), round(-Math.sin(b)));
+      await sleep(300); // the time that a hand takes, see CoreMotion's Held.swift
+      return afterwards(sim, settle_timeout);
+    },
+  }),
+
   send_push: action({
     description: "Deliver a simulated push notification",
     input: {
