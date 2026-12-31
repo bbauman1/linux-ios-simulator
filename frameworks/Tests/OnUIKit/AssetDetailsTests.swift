@@ -23,6 +23,13 @@ import UniformTypeIdentifiers
     check(writer.status == .completed, "written \(String(describing: writer.error))")
     do { _ = try receiver.appendImmediately(CVReadOnlyPixelBuffer(pool.makeMutablePixelBuffer()), with: .zero); check(false, "no error after the end") } catch { check(true, "error after the end") }
 
+    // The same through samples
+    let second = try AVAssetWriter(outputURL: folder.appendingPathComponent("samples.mp4"), fileType: .mp4)
+    let samples = second.inputReceiver(for: AVAssetWriterInput(mediaType: .video, outputSettings: nil))
+    check(second.startWriting(), "starts"); second.startSession(atSourceTime: .zero)
+    for i in 0..<10 { try await samples.append(CMReadySampleBuffer(try CMReadySampleBuffer(pixelBuffer: CVReadOnlyPixelBuffer(pool.makeMutablePixelBuffer()), presentationTimeStamp: CMTime(value: CMTimeValue(i), timescale: 30)))) }
+    samples.finish(); await second.finishWriting(); check(second.status == .completed, "written \(String(describing: second.error))")
+
     let asset = AVURLAsset(url: url), track = try await asset.loadTracks(withMediaType: .video)[0]
     check(track.canProvideSampleCursors, "cursors")
     let c = track.makeSampleCursorAtFirstSampleInDecodeOrder()!

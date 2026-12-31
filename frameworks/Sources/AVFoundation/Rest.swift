@@ -248,7 +248,6 @@ public struct AVOutputSettingsPreset: RawRepresentable, Hashable, @unchecked Sen
   public static let mvhevc960x960 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetMVHEVC960x960")
 }
 extension AVAssetWriter {
-  public func inputReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.SampleBufferReceiver { _idle(); return AVAssetWriterInput.SampleBufferReceiver() }
   public func inputCaptionReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.CaptionReceiver { _idle(); return AVAssetWriterInput.CaptionReceiver() }
   public func inputMetadataReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.MetadataReceiver { _idle(); return AVAssetWriterInput.MetadataReceiver() }
   public func inputTaggedPixelBufferGroupReceiver(for a: AVAssetWriterInput, pixelBufferAttributes: CVPixelBufferCreationAttributes? = nil) -> AVAssetWriterInput.TaggedPixelBufferGroupReceiver { _idle(); return AVAssetWriterInput.TaggedPixelBufferGroupReceiver() }
@@ -295,9 +294,6 @@ extension AVAssetWriterInput { public struct MediaDataLocation: RawRepresentable
   public static let interleavedWithMainMediaData = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationInterleavedWithMainMediaData")
   public static let beforeMainMediaDataNotInterleaved = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationBeforeMainMediaDataNotInterleaved")
   public static let sparselyInterleavedWithMainMediaData = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationSparselyInterleavedWithMainMediaData")
-} }
-extension AVAssetWriterInput { open class SampleBufferReceiver: NSObject, @unchecked Sendable {
-  open func finish() { _idle() }
 } }
 extension AVAssetWriterInput { open class TaggedPixelBufferGroupReceiver: NSObject, @unchecked Sendable {
   open var pixelBufferPool: CVMutablePixelBuffer.Pool? = nil

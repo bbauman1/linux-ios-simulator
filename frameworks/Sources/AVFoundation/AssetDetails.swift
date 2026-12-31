@@ -314,7 +314,8 @@ extension AVAssetWriter {
   public func inputPixelBufferReceiverRequestingMultiPass(for i: AVAssetWriterInput, pixelBufferAttributes a: CVPixelBufferCreationAttributes? = nil) -> sending (AVAssetWriterInput.PixelBufferReceiver, AVAssetWriterInput.MultiPassController) {
     (inputPixelBufferReceiver(for: i, pixelBufferAttributes: a), .init())
   }
-  public func inputReceiverRequestingMultiPass(for i: AVAssetWriterInput) -> (AVAssetWriterInput.SampleBufferReceiver, AVAssetWriterInput.MultiPassController) { (inputReceiver(for: i), .init()) }
+  public func inputReceiver(for i: AVAssetWriterInput) -> sending AVAssetWriterInput.SampleBufferReceiver { attach(i); return AVAssetWriterInput.SampleBufferReceiver(i) }
+  public func inputReceiverRequestingMultiPass(for i: AVAssetWriterInput) -> sending (AVAssetWriterInput.SampleBufferReceiver, AVAssetWriterInput.MultiPassController) { (inputReceiver(for: i), .init()) }
   public func inputCaptionReceiverRequestingMultiPass(for i: AVAssetWriterInput) -> (AVAssetWriterInput.CaptionReceiver, AVAssetWriterInput.MultiPassController) { (inputCaptionReceiver(for: i), .init()) }
   public func inputMetadataReceiverRequestingMultiPass(for i: AVAssetWriterInput) -> (AVAssetWriterInput.MetadataReceiver, AVAssetWriterInput.MultiPassController) { (inputMetadataReceiver(for: i), .init()) }
   public func inputTaggedPixelBufferGroupReceiverRequestingMultiPass(for i: AVAssetWriterInput, pixelBufferAttributes a: CVPixelBufferCreationAttributes? = nil) -> (AVAssetWriterInput.TaggedPixelBufferGroupReceiver, AVAssetWriterInput.MultiPassController) {
@@ -325,6 +326,24 @@ extension AVAssetWriterInput {
   public final class MultiPassController: @unchecked Sendable {
     /// Nil, as for any input that is encoded only once
     public var passDescriptions: (some AsyncSequence<AVAssetWriterInputPassDescription, Never>)? { AsyncStream<AVAssetWriterInputPassDescription>?.none }
+  }
+  /// False if there is no room right now. Throws if the writer doesn't write any more.
+  fileprivate func take(_ add: () -> Bool) throws -> Bool {
+    func check() throws {
+      guard let writer else { throw AVError(.unknown) }
+      switch writer.status { case .writing: return; case .cancelled: throw AVError(.operationCancelled); default: throw writer.error ?? AVError(.unknown) }
+    }
+    try check()
+    guard isReadyForMoreMediaData else { return false }
+    guard add() else { try check(); throw AVError(.unknown) }
+    return true
+  }
+  public final class SampleBufferReceiver: @unchecked Sendable {
+    private let input: AVAssetWriterInput
+    init(_ i: AVAssetWriterInput) { input = i }
+    public func append(_ b: CMReadySampleBuffer<CMSampleBuffer.DynamicContent>) async throws { while try !appendImmediately(b) { try await Task.sleep(for: .milliseconds(2)) } }
+    public func appendImmediately(_ b: CMReadySampleBuffer<CMSampleBuffer.DynamicContent>) throws -> Bool { try input.take { b.withUnsafeSampleBuffer { input.append($0) } } }
+    public func finish() { input.markAsFinished() }
   }
   public final class PixelBufferReceiver: @unchecked Sendable {
     private let input: AVAssetWriterInput
@@ -337,20 +356,13 @@ extension AVAssetWriterInput {
       guard let a = sourcePixelBufferAttributes, input.writer?.status == .writing else { return nil }
       return lock.withLock { if pool == nil { pool = try? .init(pixelBufferAttributes: a) }; return pool }
     }
-    private func check() throws {
-      guard let w = input.writer else { throw AVError(.unknown) }
-      switch w.status { case .writing: return; case .cancelled: throw AVError(.operationCancelled); default: throw w.error ?? AVError(.unknown) }
-    }
     /// Waits until there is room, and then adds the picture.
     public func append(_ b: CVReadOnlyPixelBuffer, with at: CMTime) async throws {
       while try !appendImmediately(b, with: at) { try await Task.sleep(for: .milliseconds(2)) }
     }
     /// False if there is no room right now
     public func appendImmediately(_ b: CVReadOnlyPixelBuffer, with at: CMTime) throws -> Bool {
-      try check()
-      guard input.isReadyForMoreMediaData else { return false }
-      guard b.withUnsafeBuffer({ input.append($0, at) }) else { try check(); throw AVError(.unknown) }
-      return true
+      try input.take { b.withUnsafeBuffer { input.append($0, at) } }
     }
     public func finish() { input.markAsFinished() }
   }
