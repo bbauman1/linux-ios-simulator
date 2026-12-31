@@ -71,7 +71,7 @@ private struct ColorPanel: View {
         VStack(spacing: 16) {
             ZStack {
                 Text("Colors").font(.headline)
-                HStack { Spacer(); Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.accessibilityLabel("Close") }
+                HStack { Spacer(); Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.buttonStyle(.plain).accessibilityLabel("Close") }
             }
             Picker("Colors", selection: $page) { Text("Grid").tag(0); Text("Spectrum").tag(1); Text("Sliders").tag(2) }.pickerStyle(.segmented)
             Group {
