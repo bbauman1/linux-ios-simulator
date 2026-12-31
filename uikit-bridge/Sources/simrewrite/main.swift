@@ -699,13 +699,11 @@ final class Rewriter: SyntaxVisitor {
            [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\]\??$/#) }) { objectTables.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
-<<<<<<< HEAD
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
         // `guard let window = delegate?.window` leaves one of the two.
         if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
         note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
     }
-=======
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
@@ -716,8 +714,6 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
->>>>>>> origin/main
     private static let textMethods = ["range": "of", "components": "separatedBy", "replacingOccurrences": "of", "substring": "with", "trimmingCharacters": "in", "character": "at"]
     private func keepOptionalTwice(_ value: ExprSyntax, _ name: String, _ marks: [String], _ n: some SyntaxProtocol) {
         guard isDelegatesWindow(value), marks.contains(where: { n.root.description.contains(name + $0) }) else { return }
