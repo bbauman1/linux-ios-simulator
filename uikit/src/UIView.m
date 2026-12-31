@@ -556,6 +556,7 @@ void SIMUpdateStaleProperties(void) {
   CGSize s = self.bounds.size;
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
   if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  l.zPosition = -1000;  // also below subviews that an app puts at the back this way
   if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];

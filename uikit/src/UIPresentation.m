@@ -296,8 +296,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
-// An animator may move the screen behind into its container; afterwards it goes back.
+// An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
+// Otherwise it stays there until the dismissal, as side menus that push the screen away need.
 - (void)rememberHomes {
+  if (_homes) return;
   _homes = [NSMutableArray new];
   for (UIView *v = _below.view; v.superview && _homes.count < 2; v = v.superview) [_homes addObject:@[ v, v.superview, @([v.superview.subviews indexOfObjectIdenticalTo:v]) ]];
 }
@@ -925,7 +927,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
-    [p goHome];
+    if (covers || p.transitionWasCancelled) [p goHome];
     p.busy = NO;
     if (p.transitionWasCancelled) {
       vc.simInTransition = root.simInTransition = NO;

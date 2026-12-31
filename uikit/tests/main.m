@@ -5374,6 +5374,66 @@ static void TestTableEditing(NSString *root) {
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log appendFormat:@"-%@ ", self.title]; }
 @end
 static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentationLayer ?: v.layer; (void)p; return l.affineTransform.ty; }
+// A side menu below the page that it pushes away: the page moves into the container and stays there until the menu closes.
+@interface SideMenu : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
+@end
+@implementation SideMenu { BOOL _back; __weak UIView *_home; }
+- (NSTimeInterval)transitionDuration:(id)c { return 0.2; }
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  UIViewController *page = [c viewControllerForKey:_back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey];
+  UIViewController *menu = [c viewControllerForKey:_back ? UITransitionContextFromViewControllerKey : UITransitionContextToViewControllerKey];
+  if (!_back) {
+    _home = page.view.superview;
+    c.containerView.backgroundColor = [UIColor colorWithPatternImage:[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.blueColor setFill]; [x fillRect:CGRectMake(0, 0, 8, 8)]; }]];
+    [c.containerView addSubview:page.view];
+    [c.containerView addSubview:menu.view];
+    menu.view.frame = CGRectMake(0, 0, 200, 852);
+    menu.view.layer.zPosition = -1;
+  }
+  [UIView animateWithDuration:0.2 animations:^{ page.view.transform = self->_back ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(200, 0); } completion:^(BOOL f) {
+    if (self->_back) [self->_home addSubview:page.view];
+    [c completeTransition:YES];
+  }];
+}
+- (id)animationControllerForPresentedController:(UIViewController *)p presentingController:(UIViewController *)q sourceController:(UIViewController *)s { _back = NO; return self; }
+- (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
+@end
+static void TestSideMenu(void) {
+  UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
+  UIViewController *page = [UIViewController new], *menu = [UIViewController new];
+  page.view.backgroundColor = UIColor.whiteColor;
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  SideMenu *side = [SideMenu new];
+  UIView *home = page.view.superview;
+  menu.view.backgroundColor = UIColor.redColor;
+  menu.modalPresentationStyle = UIModalPresentationOverFullScreen;
+  menu.transitioningDelegate = side;
+  [page presentViewController:menu animated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK(page.view.superview == menu.view.superview && page.view.superview != home);
+  unsigned char left[4], right[4];
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.scale = 1;
+  UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:w.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *x) { [w.layer renderInContext:x.CGContext]; }];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  for (int i = 0; i < 2; i++) {
+    CGContextRef c = CGBitmapContextCreate(i ? right : left, 1, 1, 8, 4, rgb, kCGImageAlphaPremultipliedLast);
+    CGContextDrawImage(c, CGRectMake(i ? -300 : -100, -400, shot.size.width, shot.size.height), shot.CGImage);
+    CGContextRelease(c);
+  }
+  CGColorSpaceRelease(rgb);
+  CHECK(left[0] > 200 && left[1] < 100 && left[2] < 100);
+  CHECK(right[0] > 200 && right[1] > 200 && right[2] > 200);
+  [page dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK(page.view.superview == home && CGAffineTransformIsIdentity(page.view.transform) && !page.presentedViewController);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
+
 // A label that works out its height from the width that the first round gave it, as calendars do.
 @interface WidthLabel : UILabel
 @end
@@ -10959,7 +11019,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
