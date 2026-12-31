@@ -1,28 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000094,
-   "branch": "ipad/oss-look",
-   "sha": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
-   "title": "iPad: tab sidebar, older split views, and a More tab for SwiftUI",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTabs and older split views on the iPad, from what open source apps use, compared with Apple's iOS 18.0 and 27.2 simulators.\n\n**Tabs**\n- The sidebar of tabs, in SwiftUI and UIKit: sections with and without a title, sections that start closed, tabs only for the sidebar, pinned tabs, header, footer, bottom bar and actions. UIKit also has its delegate, layout and own items.\n- Tabs that don't fit at the top are on pages with an arrow at each end, as on Apple's.\n- SwiftUI apps with more than five tabs have a \"More\" tab with a list of the others, also on iPhone. Before, all of them were squeezed into the bar. Pinned tabs and search keep their places.\n\n**Older `NavigationView`**\n- On iOS 27 the list is open from the start, with the look and button that Apple's has, and shows which link is open. On iOS 18 upright, the list closes after a choice.\n\n**Also**\n- A `Canvas` no longer draws outside of its bounds.\n- Alerts stay centered when the window changes its size.\n- New test pages, and 59 pictures of Apple's.\n\nThe order of the tabs and the bars of pages from the More list still differ from Apple's in places. That comes next, with Apple's pictures.\n\n**Checked:** 511 SwiftUI tests, 2,537 UIKit checks, and iPad windows on both looks. The iPad pages are nearly all within 1.5% of Apple's pictures; the exceptions are a list that stops at another row, wide text margins (2.7%), and a title that Apple's simulator enlarged when it was tapped (3.6%). UIKit's iPhone screens are unchanged or slightly closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
-   "since": 1798677528.3268223,
-   "ok": "3be1ce60ad5d6244e6ab85b3fdc6304baa046a1e",
-   "on": "66554f52ea2b6d2408e876d14f8cc8fcc441d1a1",
-   "hurry": false
-  },
-  {
-   "pr": 1000102,
-   "branch": "mapkit/kiedybus",
-   "sha": "679603b465b620b5e95421aa22318c318fdb676f",
-   "title": "Run KiedyBus, a transit app, and show one tip at a time",
-   "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived.\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
-   "since": 1798678828.010881,
-   "hurry": false,
-   "ok": "679603b465b620b5e95421aa22318c318fdb676f",
-   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
-  },
-  {
    "pr": 1000121,
    "branch": "frameworks/system-modules",
    "sha": "ae857806df723e5ae6c55f83231522437ccfa631",
@@ -202,8 +180,6 @@
  ],
  "failed": [],
  "landed": [
-  484,
-  492,
   491,
   474,
   492,
@@ -401,7 +377,9 @@
   1000132,
   1000137,
   1000134,
-  1000125
+  1000125,
+  1000094,
+  1000102
  ],
  "last": 1000141,
  "pulls": {
