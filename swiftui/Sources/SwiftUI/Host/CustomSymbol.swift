@@ -13,7 +13,7 @@ import Foundation
 
     private struct Template: Sendable { var variants: [String: Variant] = [:] }
     nonisolated(unsafe) private static var known: [String: Template?] = [:]
-    nonisolated(unsafe) private static var folders: [String: [String: String]] = [:]
+    nonisolated(unsafe) private static var folders: [String: Catalog] = [:]
     private static let lock = NSLock()
     private static let weights = ["Ultralight", "Thin", "Light", "Regular", "Medium", "Semibold", "Bold", "Heavy", "Black"]
 
@@ -22,20 +22,34 @@ import Foundation
         return lock.withLock {
             if let found = known[name] { return found }
             let (short, bundle) = BundledName.split(String(name.dropFirst())), folder = bundle ?? Bundle.main.resourcePath ?? Bundle.main.bundlePath
-            if folders[folder] == nil { folders[folder] = files(in: folder + "/Assets.simassets") }
-            let template = folders[folder]?[short].flatMap { try? String(contentsOfFile: folder + "/Assets.simassets/" + $0, encoding: .utf8) }.flatMap(read)
+            let template = catalog(bundle).symbols[short].flatMap { try? String(contentsOfFile: folder + "/Assets.simassets/" + $0, encoding: .utf8) }.flatMap(read)
             known[name] = .some(template)
             return template
         }
     }
-    /// The file of each symbol, see contracts/compiled-assets.md.
-    private static func files(in folder: String) -> [String: String] {
+    /// The file of each symbol, and the images that are templates, see contracts/compiled-assets.md.
+    private static func read(folder: String) -> Catalog {
         struct Index: Decodable {
             struct Entry: Decodable { struct Rendition: Decodable { var file: String }; var renditions: [Rendition] }
-            var symbols: [String: Entry]?
+            struct Picture: Decodable { var rendering: String? }
+            var symbols: [String: Entry]?, images: [String: Picture]?
         }
-        guard let data = FileManager.default.contents(atPath: folder + "/index.json"), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [:] }
-        return (index.symbols ?? [:]).compactMapValues { $0.renditions.first?.file }
+        guard let data = FileManager.default.contents(atPath: folder + "/index.json"), let index = try? JSONDecoder().decode(Index.self, from: data) else { return Catalog() }
+        return Catalog(symbols: (index.symbols ?? [:]).compactMapValues { $0.renditions.first?.file }, templates: Set((index.images ?? [:]).filter { $0.value.rendering == "template" }.keys))
+    }
+    private struct Catalog: Sendable { var symbols: [String: String] = [:], templates: Set<String> = [] }
+    /// Call with the lock held. The bundle is nil for the app's own.
+    private static func catalog(_ bundle: String?) -> Catalog {
+        let folder = bundle ?? Bundle.main.resourcePath ?? Bundle.main.bundlePath
+        if let known = folders[folder] { return known }
+        let made = read(folder: folder + "/Assets.simassets")
+        folders[folder] = made
+        return made
+    }
+    /// Whether the asset catalog says that an image is drawn in the color of the text around it.
+    static func isTemplateImage(_ name: String) -> Bool {
+        let (short, bundle) = BundledName.split(name)
+        return lock.withLock { catalog(bundle).templates.contains(short) }
     }
     /// The drawing nearest to what is asked for, and how much larger it has to be. Weights are like `ResolvedFont`'s, 400 for regular.
     public static func variant(_ request: SymbolRequest) -> (Variant, times: CGFloat)? {

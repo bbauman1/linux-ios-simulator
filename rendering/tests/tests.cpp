@@ -3320,6 +3320,12 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    // Weights inside one variable font go by the names that the file gives them.
+    if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
+        SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);
+        CHECK(bold && sr_font_weight(bold) > sr_font_weight(thin));
+        sr_release(bold); sr_release(thin);
+    }
     CHECK(!sr_font_create_postscript("HelveticaNeue-Bouncy", 12) && !sr_font_create_postscript("Lobster-Regular", 12) && !sr_font_create_postscript("System", 12));
 }
 // Pages over pages: what something solid hides isn't drawn, and a page in a round clip isn't copied. Neither may show.
