@@ -133,18 +133,12 @@ extension View {
 
     // MARK: Animation
 
-    nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
+    nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: .use(animation), value: value) }
     @available(*, deprecated, message: "Use animation(_:value:) instead.")
     nonisolated public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
-    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
-        effect {
-            $0.animation = .transform { animation in
-                var transaction = Transaction(animation: animation)
-                transform(&transaction)
-                return transaction.disablesAnimations ? nil : transaction.animation
-            }
-        }
-    }
+    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { effect { $0.animation = .transaction(transform) } }
+    /// Only for the changes that come with a new value.
+    nonisolated public func transaction(value: some Equatable, _ transform: @escaping (inout Transaction) -> Void) -> some View { AnimatedView(content: self, animation: .transaction(transform), value: value) }
     /// Animates only what `body` adds to this view.
     nonisolated public func animation<V: View>(_ animation: Animation?, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
         scoped({ _ in animation }, body)
@@ -175,18 +169,27 @@ public struct AccessibilityTraits: OptionSet, Sendable {
 }
 
 /// Tags the drawing with an animation on the updates in which `value` changes.
+extension AnimationScope {
+    static func transaction(_ transform: @escaping (inout Transaction) -> Void) -> Self {
+        .transform { animation in
+            var transaction = Transaction(animation: animation)
+            transform(&transaction)
+            return transaction.disablesAnimations ? nil : transaction.animation
+        }
+    }
+}
 struct AnimatedView<Content: View, V: Equatable>: View, PrimitiveView {
     typealias Body = Never
-    let content: Content, animation: Animation?, value: V
+    let content: Content, animation: AnimationScope, value: V
     func makeNode(_ context: NodeContext) -> Node { AnimatedNode<Content, V>(context) }
 }
 final class AnimatedNode<Content: View, V: Equatable>: Node {
     private var child: Node?
     /// The animation of the last change of the value, and the drawing it belongs to.
-    private var active: (animation: Animation?, drawing: Int)?
+    private var active: (animation: AnimationScope, drawing: Int)?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override var scopedAnimation: AnimationScope {
-        if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
+        if let active, active.drawing == host.drawingCount { active.animation } else { .inherited }
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let content: any View = apart {

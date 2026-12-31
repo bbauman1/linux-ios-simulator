@@ -12,7 +12,7 @@ struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     var ignoresHiding = false
     /// Runs for as long as the content is shown, and restarts when `value` changes.
     var task: (@Sendable () async -> Void)?
-    var priority: TaskPriority?
+    var priority: TaskPriority?, taskName: String?, executor: (any TaskExecutor)?
     func makeNode(_ context: NodeContext) -> Node { LifecycleNode<Content, V>(context) }
 }
 final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
@@ -81,7 +81,10 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
         task?.cancel()
         guard let work = current.task else { return }
         // On iOS 27 it starts at once, and before that when everything else is through.
-        if env.systemVersion >= 27, #available(iOS 26, *) { task = Task.immediate(priority: current.priority) { await work() } } else { task = Task(priority: current.priority) { await work() } }
+        let view = current
+        if env.systemVersion >= 27, #available(iOS 26, *) {
+            task = Task.immediate(name: view.taskName, priority: view.priority, executorPreference: view.executor) { await work() }
+        } else { task = Task(name: view.taskName, executorPreference: view.executor, priority: view.priority) { await work() } }
     }
     override func willUnmount() {
         super.willUnmount()
@@ -110,6 +113,19 @@ extension View {
     }
     nonisolated public func task<T: Equatable>(id value: T, priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
         LifecycleView(content: self, value: value, task: action, priority: priority)
+    }
+    /// Without a name the task goes by the place in the app's sources.
+    nonisolated public func task(name: String?, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: 0, task: action, priority: priority, taskName: name ?? "\(file):\(line)")
+    }
+    nonisolated public func task<T: Equatable>(id: T, name: String?, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: id, task: action, priority: priority, taskName: name ?? "\(file):\(line)")
+    }
+    nonisolated public func task(name: String? = nil, executorPreference taskExecutor: any TaskExecutor, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line, action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: 0, task: action, priority: priority, taskName: name ?? "\(file):\(line)", executor: taskExecutor)
+    }
+    nonisolated public func task<T: Equatable>(id: T, name: String? = nil, executorPreference taskExecutor: any TaskExecutor, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line, _ action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: id, task: action, priority: priority, taskName: name ?? "\(file):\(line)", executor: taskExecutor)
     }
     nonisolated public func onReceive<P: Publisher>(_ publisher: P, perform action: @escaping (P.Output) -> Void) -> some View where P.Failure == Never {
         ReceiveView(content: self, publisher: publisher, action: action)
