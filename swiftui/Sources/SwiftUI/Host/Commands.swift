@@ -165,3 +165,20 @@ extension View {
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value) -> some View { provides(isForScene: true) { $0[keyPath: keyPath] = value } }
     nonisolated public func focusedSceneValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value?) -> some View { provides(isForScene: true) { if let value { $0[keyPath: keyPath] = value } } }
 }
+// The same for observable objects of the older kind, which go by their type.
+extension View {
+    nonisolated public func focusedObject<T: ObservableObject>(_ object: T) -> some View { provides(isForScene: false) { $0[object: T.self] = object } }
+    nonisolated public func focusedObject<T: ObservableObject>(_ object: T?) -> some View { provides(isForScene: false) { if let object { $0[object: T.self] = object } } }
+    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T) -> some View { provides(isForScene: true) { $0[object: T.self] = object } }
+    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T?) -> some View { provides(isForScene: true) { if let object { $0[object: T.self] = object } } }
+}
+@propertyWrapper public struct FocusedObject<ObjectType: ObservableObject>: DynamicProperty {
+    @Environment(\.focusedValues) private var values
+    nonisolated public init() {}
+    public var wrappedValue: ObjectType? { values[object: ObjectType.self] }
+    public var projectedValue: Wrapper? { wrappedValue.map { Wrapper(object: $0) } }
+    @dynamicMemberLookup public struct Wrapper {
+        let object: ObjectType
+        public subscript<T>(dynamicMember keyPath: ReferenceWritableKeyPath<ObjectType, T>) -> Binding<T> { Binding(get: { object[keyPath: keyPath] }, set: { object[keyPath: keyPath] = $0 }) }
+    }
+}
