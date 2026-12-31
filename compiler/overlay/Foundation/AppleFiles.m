@@ -102,3 +102,15 @@ dispatch_source_t SIMSourceCreate(dispatch_source_type_t type, uintptr_t handle,
   dispatch_resume(reader);
   return result;
 }
+
+/// Setting up a class sets up subclasses that it uses, and those look ready to other threads while the class itself is not:
+/// NSMutableArray gave nil while NSArray was being set up. So the basic classes are set up here, before there are other threads.
+__attribute__((constructor)) static void SetUpBasicClasses(void) {
+  @autoreleasepool {
+    static const char *const names[] = {"NSObject", "NSString", "NSMutableString", "NSArray", "NSMutableArray", "NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSOrderedSet",
+      "NSMutableOrderedSet", "NSCountedSet", "NSData", "NSMutableData", "NSNumber", "NSDecimalNumber", "NSValue", "NSNull", "NSDate", "NSURL", "NSError", "NSCharacterSet", "NSMutableCharacterSet", "NSIndexSet",
+      "NSMutableIndexSet", "NSAttributedString", "NSMutableAttributedString", "NSMapTable", "NSHashTable", "NSLock", "NSRecursiveLock", "NSCondition", "NSThread", "NSRunLoop", "NSProcessInfo", "NSOperation",
+      "NSOperationQueue", "NSNotificationCenter", "NSTimeZone", "NSLocale", "NSCalendar", "NSScanner", "NSFileManager", "NSUserDefaults"};
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) [objc_getClass(names[i]) class];
+  }
+}

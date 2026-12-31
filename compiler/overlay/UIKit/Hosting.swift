@@ -1,5 +1,6 @@
-// What SwiftUI and WebKit both need from UIKit to show their contents in the accessibility tree. With stock Swift, they get
-// the same from uikit-bridge/Sources/UIKit/Hosting.swift.
+// What more than one of our modules needs from UIKit: SwiftUI's host and WebKit. With stock Swift, they get the same from
+// uikit-bridge/Sources/UIKit/Hosting.swift.
+import Foundation
 import ObjectiveC
 
 /// A view that stands for an element of the accessibility tree and that nobody sees.
@@ -11,9 +12,13 @@ public protocol _SIMAccessibilityRole: UIView {
   var _testDetails: String? { get }
 }
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
-  func add(_ name: String, _ get: @escaping @MainActor (any _SIMAccessibilityRole) -> String?) {
-    let block: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { (o as? any _SIMAccessibilityRole).flatMap(get).map { $0 as NSString } } }
-    _ = class_addMethod(type(of: v), Selector(name), imp_implementationWithBlock(block), "@@:")
+  func add(_ name: String, _ value: @escaping @MainActor (any _SIMAccessibilityRole) -> String?) {
+    let get: @convention(block) (AnyObject) -> NSString? = { o in
+      MainActor.assumeIsolated { (o as? any _SIMAccessibilityRole).flatMap(value).map { $0 as NSString } }
+    }
+    // It does nothing if the class has the method already.
+    let selector = Selector(name)
+    if class_getInstanceMethod(type(of: v), selector) == nil { _ = class_addMethod(type(of: v), selector, imp_implementationWithBlock(get), "@@:") }
   }
   add("simAccessibilityRole") { $0._role }
   add("simActivation") { $0._activation.map { "{\($0.x), \($0.y)}" } }
