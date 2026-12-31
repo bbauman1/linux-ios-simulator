@@ -392,6 +392,12 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            // Other targets find a framework's Swift classes through its module, whose map names this header.
+            if let header = result.header, headers.hasModule, target.kind.isFramework, let wrapper = layout.wrapper {
+                let copy = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
+                output.interface.append(copy)
+                swiftHeader = copy
+            }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     layout.intermediates.appending(path: "swift.modulemap"))
