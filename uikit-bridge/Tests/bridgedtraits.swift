@@ -16,10 +16,15 @@ struct IdiomKey: UITraitBridgedEnvironmentKey {
 @MainActor var outer = 0, idiom = UIUserInterfaceIdiom.unspecified, bodies = 0
 @MainActor let inside = UIView()
 struct Inside: UIViewRepresentable { func makeUIView(context: Context) -> UIView { inside }; func updateUIView(_ v: UIView, context: Context) {} }
+@Observable @MainActor final class Settings { static let shared = Settings(); var sets = true }
 struct Page: View {
     @Environment(\.theme) private var theme
     @Environment(\.self) private var all
-    var body: some View { let _ = (outer, idiom, bodies) = (theme, all[IdiomKey.self], bodies + 1); Inside().environment(\.theme, theme + 10) }
+    private var settings = Settings.shared
+    var body: some View {
+        let _ = (outer, idiom, bodies) = (theme, all[IdiomKey.self], bodies + 1), sets = settings.sets, inner = theme + 10
+        Inside().transformEnvironment(\.self) { if sets { $0.theme = inner } }
+    }
 }
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
@@ -38,6 +43,8 @@ struct Page: View {
             await turn(); check("follows them", outer == 2 && inside.traitCollection[Theme.self] == 12)
             let before = bodies
             await turn(); check("and settles", bodies == before && bodies < 12)
+            Settings.shared.sets = false
+            await turn(); check("takes them back", inside.traitCollection[Theme.self] == 2)
             print(failures == 0 ? "bridgedtraits: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
         }
         return true
