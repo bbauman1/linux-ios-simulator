@@ -29,8 +29,13 @@ open class MXMetric: NSObject, @unchecked Sendable { open func jsonRepresentatio
 open class MXCPUMetric: MXMetric, @unchecked Sendable { open var cumulativeCPUTime: Measurement<UnitDuration> { Measurement(value: 0, unit: .seconds) } }
 open class MXMemoryMetric: MXMetric, @unchecked Sendable { open var peakMemoryUsage: Measurement<UnitInformationStorage> { Measurement(value: 0, unit: .bytes) } }
 open class MXDiskIOMetric: MXMetric, @unchecked Sendable { open var cumulativeLogicalWrites: Measurement<UnitInformationStorage> { Measurement(value: 0, unit: .bytes) } }
-open class MXAppLaunchMetric: MXMetric, @unchecked Sendable {}
-open class MXAppResponsivenessMetric: MXMetric, @unchecked Sendable {}
+open class MXAppLaunchMetric: MXMetric, @unchecked Sendable {
+  open var histogrammedTimeToFirstDraw: MXHistogram<UnitDuration> { MXHistogram() }
+  open var histogrammedOptimizedTimeToFirstDraw: MXHistogram<UnitDuration> { MXHistogram() }
+  open var histogrammedApplicationResumeTime: MXHistogram<UnitDuration> { MXHistogram() }
+  open var histogrammedExtendedLaunch: MXHistogram<UnitDuration> { MXHistogram() }
+}
+open class MXAppResponsivenessMetric: MXMetric, @unchecked Sendable { open var histogrammedApplicationHangTime: MXHistogram<UnitDuration> { MXHistogram() } }
 open class MXForegroundExitData: NSObject, @unchecked Sendable {
   open var cumulativeNormalAppExitCount: Int { 0 }
   open var cumulativeMemoryResourceLimitExitCount: Int { 0 }

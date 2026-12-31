@@ -222,6 +222,8 @@ public enum ToolSteps {
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
+            // A plain constant of a type on the main actor, which code outside of it reads
+            || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
@@ -239,6 +241,7 @@ public enum ToolSteps {
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
+        let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
         // Each file by itself, so they are spread over the cores.
         let made = Mutex<[Result<(String, String), Error>]>([])
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
@@ -259,7 +262,8 @@ public enum ToolSteps {
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
-            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
+            let bundles = nameBundle(versions ?? text, hasOwn: hasOwnBundle) ?? versions
+            guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text) : nil) ?? bundles else { return }
             keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
@@ -402,6 +406,13 @@ public enum ToolSteps {
     static func publishCombine(_ text: String) -> String? {
         guard text.contains("import Combine"), text.contains(#/(?m)^\s*public import /#) else { return nil }
         let result = text.replacing(#/(?m)^(\s*)import Combine\b/#) { "\($0.1)public import Combine" }
+        return result == text ? nil : result
+    }
+
+    /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
+    static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
+        guard text.contains("#bundle") else { return nil }
+        let result = text.replacing(#/#bundle\b/#) { _ in hasOwn ? "Foundation.Bundle.module" : "Foundation.Bundle._simOwn(#dsohandle)" }
         return result == text ? nil : result
     }
 
