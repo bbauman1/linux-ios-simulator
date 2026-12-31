@@ -111,18 +111,6 @@
    "on": "ac44ddcde54c0138f93b32997e4fab6a713de294"
   },
   {
-   "pr": 1000184,
-   "branch": "telegram/key-bubble",
-   "sha": "d9e84c2dd6ae3322e99eb02619cfccbf2e473322",
-   "title": "Held keys on iOS 27's keyboard as measured",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nOn iOS 26 and later a held letter key now looks as on iOS 27.2, where it was a guess before:\n\n- The large letter is in a bubble of its own (57 x 65 points, 4 above the key). Before, bubble and key were one piece that covered the key.\n- The key turns light gray and keeps its letter. The space bar turns darker.\n\nMeasured from a recording of Apple's simulator, in light mode, in the middle of the keyboard. Dark mode and keys at the screen's edge weren't measured. The look before iOS 26 is unchanged.\n\nChecked by typing in an app and comparing recordings side by side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798691104.1006927,
-   "hurry": false,
-   "ok": "d9e84c2dd6ae3322e99eb02619cfccbf2e473322",
-   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294",
-   "pull": 640
-  },
-  {
    "pr": 1000185,
    "branch": "swiftui/merge",
    "sha": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
@@ -298,12 +286,6 @@
  ],
  "failed": [],
  "landed": [
-  1000019,
-  1000017,
-  1000019,
-  1000017,
-  504,
-  504,
   1000021,
   1000017,
   504,
@@ -497,7 +479,13 @@
   1000178,
   1000176,
   1000177,
-  1000179
+  1000179,
+  1000175,
+  1000178,
+  1000176,
+  1000177,
+  1000179,
+  1000184
  ],
  "last": 1000189,
  "pulls": {
