@@ -628,7 +628,31 @@ final class Rewriter: SyntaxVisitor {
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
     }
+    /// Key-value observing: a stored property that is `dynamic` tells about each change. See PropertyWatching.swift in frameworks/.
+    private func tellWatchers(_ n: VariableDeclSyntax) {
+        guard n.bindingSpecifier.text == "var", n.modifiers.contains(where: { $0.name.text == "dynamic" }), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true,
+              !n.modifiers.contains(where: { ["static", "class", "override", "lazy"].contains($0.name.text) }), argument(of: n.attributes, "NSManaged") == nil else { return }
+        for b in n.bindings {
+            guard let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text.trimmingCharacters(in: ["`"]) else { continue }
+            let given = argument(of: n.attributes, "objc") ?? "", name = given.isEmpty ? id : given
+            // Key paths know the name in Swift, and strings the one in Objective-C.
+            func call(_ old: String) -> String { Set([id, name]).sorted().map { "_simChanged(self, \"\($0)\", \(old))" }.joined(separator: "; ") }
+            if b.accessorBlock == nil {
+                let end = b.endPositionBeforeTrailingTrivia.utf8Offset
+                edits.append((end..<end, " { didSet { \(call("oldValue")) } }"))
+            } else if let observers = observers(b) {
+                if let o = observers.first(where: { $0.accessorSpecifier.text == "didSet" }), let body = o.body {
+                    let start = body.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset  // after the app's own code
+                    edits.append((start..<start, " defer { \(call(o.parameters?.name.text ?? "oldValue")) };"))
+                } else {
+                    let end = b.accessorBlock!.rightBrace.positionAfterSkippingLeadingTrivia.utf8Offset
+                    edits.append((end..<end, " didSet { \(call("oldValue")) } "))
+                }
+            }
+        }
+    }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        tellWatchers(n)
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
@@ -948,6 +972,18 @@ final class Rewriter: SyntaxVisitor {
         }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
+        // Whoever watches a property has to know its name, which a key path keeps to itself on Linux.
+        if let a = n.arguments.first, let k = a.expression.as(KeyPathExprSyntax.self), let called = n.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+           a.label == nil ? called == "observe" : a.label!.text == "for" && ["publisher", "willChangeValue", "didChangeValue"].contains(called) {
+            var names: [String] = [], isPlain = true
+            for c in k.components {
+                if let p = c.component.as(KeyPathPropertyComponentSyntax.self) { names.append(p.declName.baseName.text) } else if !c.component.is(KeyPathOptionalComponentSyntax.self) { isPlain = false }
+            }
+            if isPlain, !names.isEmpty {
+                let r = range(k)
+                edits.append((r.lowerBound..<r.lowerBound, "_simNamed(")); edits.append((r.upperBound..<r.upperBound, ", \"\(names.joined(separator: "."))\")"))
+            }
+        }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Foundation for Linux answers with NSURL

@@ -38,14 +38,27 @@ private let frameWatchers: _SIMWatchers = { setWatchers { frameWatchers.tell() }
 private func watch<O: _SIMObject, Value>(_ o: O, _ keyPath: KeyPath<O, Value>, _ options: NSKeyValueObservingOptions, _ watchers: _SIMWatchers, _ changeHandler: @escaping @Sendable (O, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
     var last = o[keyPath: keyPath]
     if options.contains(.initial) { changeHandler(o, NSKeyValueObservedChange(_newValue: options.contains(.new) ? last : nil, oldValue: nil)) }
-    return watchers.add { [weak o] in
+    let look = { [weak o] in
         guard let o else { return }
         let now = o[keyPath: keyPath], old = last
         guard !same(now, old) else { return }
         last = now
         changeHandler(o, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
     }
+    return atOnce(o, _name(of: keyPath), watchers.add(look), look)
 }
+#if _runtime(_ObjC)
+private func _name(of path: AnyKeyPath) -> String? { nil }
+private func atOnce(_ o: NSObject, _ path: String?, _ frames: NSKeyValueObservation, _ look: @escaping () -> Void) -> NSKeyValueObservation { frames }
+#else
+private func _name(of path: AnyKeyPath) -> String? { _simName(of: path) }
+/// A property that the app itself adds to a view or a controller tells at once when it changes.
+private func atOnce(_ o: NSObject, _ path: String?, _ frames: NSKeyValueObservation, _ look: @escaping () -> Void) -> NSKeyValueObservation {
+    guard let path else { return frames }
+    let own = _simWatch(o, path) { if case .did = $0 { look() } }
+    return NSKeyValueObservation { frames.invalidate(); own.invalidate() }
+}
+#endif
 extension NSObjectProtocol where Self: _SIMObject {
     /// For views, controllers and layers. Nothing tells us about their changes one by one, so they are looked at once a frame, after layout:
     /// the handler runs in the same frame as on iOS, but later than the change itself, and once for several changes.
@@ -55,10 +68,10 @@ extension NSObjectProtocol where Self: _SIMObject {
     }
     @_disfavoredOverload
     public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
-        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
+        _changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
 }
-private func changes<O: NSObjectProtocol, Value>(of object: O, _ keyPath: KeyPath<O, Value>, _ options: NSKeyValueObservingOptions, _ observe: @escaping (KeyPath<O, Value>, @escaping @Sendable (O) -> Void) -> NSKeyValueObservation) -> AnyPublisher<Value, Never> {
+func _changes<O: NSObjectProtocol, Value>(of object: O, _ keyPath: KeyPath<O, Value>, _ options: NSKeyValueObservingOptions, _ observe: @escaping (KeyPath<O, Value>, @escaping @Sendable (O) -> Void) -> NSKeyValueObservation) -> AnyPublisher<Value, Never> {
     nonisolated(unsafe) let path = keyPath
     return Deferred {
         let subject = PassthroughSubject<Value, Never>()
@@ -83,7 +96,7 @@ private func watch(_ object: NSObject, _ path: String, _ options: NSKeyValueObse
         _tellObserver(observer, path, object, change, context)
     }
     if options.contains(.initial) { tell(last, nil) }
-    let token = watchers.add { [weak object] in
+    let look = { [weak object] in
         guard let object else { return }
         let now = value(object), old = last
         if now == nil && old == nil { return }
@@ -91,6 +104,7 @@ private func watch(_ object: NSObject, _ path: String, _ options: NSKeyValueObse
         last = now
         tell(now, old)
     }
+    let token = atOnce(object, path, watchers.add(look), look)
     // Objects that are gone can't change any more
     watchers.named.removeAll { if $0.object.object == nil { $0.token.invalidate(); return true }; return false }
     watchers.named.append((.init(object: observer), path, token, .init(object: object), ObjectIdentifier(object)))
@@ -114,7 +128,7 @@ extension _SIMWatched {
         }
     }
     public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
-        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
+        _changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         _addWatcher(observer, path, options, context)
