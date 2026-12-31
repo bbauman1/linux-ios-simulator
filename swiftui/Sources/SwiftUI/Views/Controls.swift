@@ -19,8 +19,22 @@ struct LabeledRow<Title: View, Control: View>: View {
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
         else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
-        } else { HStack { title; Spacer(); control.compactInList(isRoomy: isRoomy) } }
+            VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
+    }
+}
+/// The label of a control. Further views in it, usually texts that explain the first, go below it.
+struct LabelLines<Label: View>: View {
+    let label: Label
+    var body: some View {
+        ChildrenReader(label) { views in
+            if views.count > 1 {
+                VStack(alignment: .leading, spacing: 0) {
+                    views[0]
+                    ChildrenReader(label.font(.subheadline).foregroundStyle(.secondary)) { ForEach($0.dropFirst()) { $0 } }
+                }
+            } else { ForEach(views) { $0 } }
+        }
     }
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
