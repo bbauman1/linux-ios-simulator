@@ -79,6 +79,14 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nWikipedia's iOS app, which mixes Swift and Objective-C, builds from its unmodified project and works: the feed, articles, search, the map in Places, Saved and Activity. It was tried against a made-up server. What it needed:\n\n**simbuild**\n- Objective-C code finds the Swift classes of other libraries by their short names.\n- A package that a framework of the app contains is used from there, not linked a second time.\n- `#available` follows the simulated iOS with the compiler for Objective-C apps too, so apps don't show their iOS 26 look on iOS 18.\n- A framework's own copy of a header and the original count as one file, and a target finds its private headers.\n\n**Foundation, Core Data and other frameworks**\n- Texts with plurals from Objective-C, class properties of `NSLocale` and `NSDate`, and nullable names as Apple has them.\n- Core Data's fetched results controller, transformers and batch requests from Objective-C.\n\n**UIKit**\n- Pages hear of their safe area before they are laid out.\n- A page can hide the tab bar and still show its toolbar.\n- `layoutMargins` tells of the superview's margins that a view keeps.\n- Setting up a cell or button no longer calls an app's `setNeedsLayout` too early, and a button's `titleLabel` can be tied to the button at once.\n\n**SwiftUI**\n- A segmented picker has segments of one width, as wide as the longest title needs.\n- `List` follows `contentMargins`, and a geometry reader finds its safe area when heights don't add up exactly.\n\nTests for these are in `uikit/tests`, `swiftui/Tests`, `xcode-build/Tests` and `compiler/tests`. Articles need the next release of the compiler package because of PR 611.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798688784.7121565,
    "hurry": false
+  },
+  {
+   "pr": 1000168,
+   "branch": "uikit/core",
+   "sha": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
+   "title": "Lists, paged groups, small menus and close buttons as measured",
+   "body": "Sizes and looks that were guesses now follow Apple's iOS 18.0 simulator, measured with `test-apps/27-parts-uikit`. All 38 pages of that app, light and dark, differ from Apple's in less than 1% of their pixels.\n\n- Lists made by a section provider get their own background: gray behind grouped ones, far above the first and below the last section.\n- Headers and footers of lists: heights, margins, fonts, capital letters in grouped ones, 22 points above each header of a plain list, and lines above the first and below the last row.\n- A separator with an inset on one side only keeps the automatic insets, as on iOS.\n- `groupPagingCentered` rests in the middle from the start, and paging follows the finger's speed.\n- Menus: rows of small, medium and palette elements, a fifth small element as a row of its own, and a menu under the middle of its button when it can't line up with the title.\n- Close buttons fill their shorter side, and the close item in a bar is a round gray button.\n- New: `UIListContentConfiguration.TextProperties.transform`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798688998.3427234
   }
  ],
  "refused": {
@@ -95,8 +103,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689000.465254,
-  "beat": 1798689000.4652543
+  "since": 1798689005.1066992,
+  "beat": 1798689005.1066995
  },
  "limit": 8,
  "runs": [
@@ -390,7 +398,7 @@
   1000156,
   1000157
  ],
- "last": 1000167,
+ "last": 1000168,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
