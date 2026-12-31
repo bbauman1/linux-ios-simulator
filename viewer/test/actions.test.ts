@@ -359,6 +359,13 @@ test("a swipe can start at a point", async () => {
   await assert.rejects(go("swipe", { direction: "up", x: 200 }), /give both x and y/);
 });
 
+test("a wheel says what it shows", () => {
+  const e = (role: string, more: object = {}) => ({ role, label: "", identifier: "", value: "", frame: [0, 0, 50, 50] as [number, number, number, number], children: [], ...more });
+  const root = { ...e("application"), children: [e("pickerWheel", { value: "11", valueText: "December" })] };
+  assert.match(outline(root), /pickerWheel value="11" shows="December"/);
+  assert.equal(findAll(root, { text: "decem" }).length, 1);
+});
+
 test("a label also finds an empty field by its placeholder", () => {
   const e = (role: string, value: string) => ({ role, label: "", identifier: "", value, frame: [0, 0, 50, 50] as [number, number, number, number], children: [] });
   const root = { ...e("application", ""), children: [e("staticText", "Message"), e("textField", "Message")] };

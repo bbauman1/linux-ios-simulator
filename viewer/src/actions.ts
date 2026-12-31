@@ -671,6 +671,15 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  shake: action({
+    description: "Shake the phone once",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.request("key", { key: "shake" });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   tilt: action({
     description: 'Tilt the phone, for apps that use its motion sensors. The app has to be started with them: restart settings="SIM_MOTION=0,-1,0"',
     input: {
@@ -807,7 +816,7 @@ async function shortened(sim: Simulator, tree: "changes" | "none", run: () => Pr
   return { ...result, data: undefined, text: extra + (before ? changes(before, screen) : screen) };
 }
 
-const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "drag", "draw", "touches", "pinch", "scroll_to", "type_text", "press_key"]);
+const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "drag", "draw", "touches", "pinch", "scroll_to", "type_text", "press_key", "shake"]);
 
 const queues = new WeakMap<Simulator, Promise<unknown>>();
 

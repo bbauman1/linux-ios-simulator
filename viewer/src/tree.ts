@@ -8,6 +8,8 @@ export interface Element {
   label: string;
   identifier: string;
   value: string;
+  /** What people see, where the value is something else, such as "December" for row 11 of a wheel. */
+  valueText?: string;
   frame: Frame;
   children: Element[];
   enabled?: boolean;
@@ -29,6 +31,7 @@ const elementSchema: z.ZodType<Element, unknown> = z.lazy(() =>
     value: text,
     frame: z.tuple([z.number(), z.number(), z.number(), z.number()]),
     children: z.array(elementSchema).nullish().transform((c) => c ?? []),
+    valueText: z.string().optional(),
     enabled: z.boolean().optional(),
     covered: z.boolean().optional(),
     activationPoint: z.tuple([z.number(), z.number()]).optional(),
@@ -68,7 +71,8 @@ export function findAll(root: Element, query: Query): Element[] {
     (query.role === undefined || e.role === query.role) &&
     (wanted === undefined ||
       e.label.toLowerCase().includes(wanted) ||
-      e.value.toLowerCase().includes(wanted)),
+      e.value.toLowerCase().includes(wanted) ||
+      e.valueText?.toLowerCase().includes(wanted)),
   );
 }
 
@@ -107,6 +111,7 @@ export function describe(e: Element): string {
   if (e.label) line += ` ${JSON.stringify(e.label)}`;
   if (e.identifier) line += ` #${e.identifier}`;
   if (e.value) line += ` value=${JSON.stringify(e.value)}`;
+  if (e.valueText && e.valueText !== e.value) line += ` shows=${JSON.stringify(e.valueText)}`;
   if (e.enabled === false) line += " disabled";
   return `${line} [${e.frame.map((n) => Math.round(n * 10) / 10).join(", ")}]`;
 }

@@ -132,7 +132,8 @@ def prepare_tree():
     """A checkout for tests. The first time, it starts with the downloads of this one, which don't depend on where they are."""
     merge_lists()
     git("worktree", "prune")
-    if (TREE / ".git").exists(): return
+    # Git may have forgotten it, for example when .sim was copied from another checkout.
+    if (TREE / ".git").exists() and git("rev-parse", "HEAD", cwd=TREE, check=False).returncode == 0: return
     shutil.rmtree(TREE, ignore_errors=True)
     git("worktree", "add", "-q", "--detach", TREE, "origin/main")
     (TREE / ".sim/stamps").mkdir(parents=True)
