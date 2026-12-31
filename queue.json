@@ -122,7 +122,9 @@
    "title": "Methods made of blocks, nil in predicates, and observed objects that go away",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nThree repairs in the Objective-C libraries, for the next compiler release. Wikipedia's feed needs them.\n\n- libobjc2: `imp_implementationWithBlock` adds a page when all pages are full. After a few hundred methods it used to return a wrong address.\n- GNUstep Base: `predicateWithFormat:` accepts nil as an argument.\n- GNUstep Base: an object may go away while it is observed, as on iOS since version 11. It used to raise an exception.\n\nTests: `compiler/tests/mixed/Legacy.m` and `compiler/tests/interop_memory.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798679105.823688,
-   "hurry": false
+   "hurry": false,
+   "ok": "062910c4d5e58697a5a9d6bedb6de372814447fc",
+   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
    "pr": 1000109,
@@ -180,8 +182,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679968.7614021,
-  "beat": 1798679968.7614021
+  "since": 1798679970.7313623,
+  "beat": 1798679970.7313623
  },
  "limit": 8,
  "runs": [
@@ -196,18 +198,6 @@
    ],
    "since": 1798679016.615084,
    "beat": 1798679886.8017077
-  },
-  {
-   "by": "c2b9ec59",
-   "kind": "check",
-   "prs": [
-    1000108
-   ],
-   "shas": [
-    "062910c4d5e58697a5a9d6bedb6de372814447fc"
-   ],
-   "since": 1798679116.5389102,
-   "beat": 1798679876.4556596
   },
   {
    "by": "fa0bc263",
