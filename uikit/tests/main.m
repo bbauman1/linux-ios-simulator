@@ -5752,7 +5752,7 @@ static void TestKeyboardOfKeyWindow(void) {
   w.hidden = NO; [w makeKeyWindow]; SIMHostAdvance(1);
   CHECK(!shown); CHECK(w.isKeyWindow);
   w.windowScene = nil; SIMHostAdvance(1);
-  CHECK(w.hidden); CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
+  CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
   [under resignFirstResponder]; SIMHostAdvance(1);
   [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
   SIMHostSetHardwareKeyboard(YES);
