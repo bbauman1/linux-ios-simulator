@@ -47,7 +47,7 @@ open class UIHostingController<Content: View>: UIViewController {
 
 /// The view inside a hosting controller, which some libraries make on their own.
 @preconcurrency @MainActor
-open class _UIHostingView<Content: View>: UIView {
+open class _UIHostingView<Content: View>: UIView, _SIMFitsWidth {
     let content: HostView
     public var rootView: Content { didSet { content.setRoot(AnyView(rootView)) } }
     public required init(rootView: Content) {
@@ -56,7 +56,10 @@ open class _UIHostingView<Content: View>: UIView {
         content.sizesContent = true
         super.init(frame: .zero)
         addSubview(content)
+        _simUseWidth(self)
     }
+    public func _setLayoutWidth(_ width: Double) -> Bool { content._setLayoutWidth(width) }
+    public var _layoutSize: CGSize { content._layoutSize }
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     open override func layoutSubviews() { super.layoutSubviews(); content.frame = bounds }
     open override func sizeThatFits(_ size: CGSize) -> CGSize { content.sizeThatFits(size) }
