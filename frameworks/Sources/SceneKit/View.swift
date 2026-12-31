@@ -206,7 +206,7 @@ open class SCNView: UIView, SCNSceneRenderer {
   }
   private var ground: SIMD4<Float> { backgroundColor.map { let c = linear($0.resolvedColor(with: traitCollection).cgColor); return SIMD4(c.xyz * c.w, c.w) } ?? .zero }
   /// The picture goes to the layer as it is, without being drawn a second time.
-  @objc(displayLayer:) open func _simDisplay(_ layer: CALayer) {
+  open override func display(_ layer: CALayer) {
     _core.size = bounds.size
     // The time goes with the number of pixels.
     let fine = coarse ? max(1, contentScaleFactor * CGFloat(min(1, 1 / 40 / max(full, 1e-6)).squareRoot())) : contentScaleFactor, start = DispatchTime.now().uptimeNanoseconds
