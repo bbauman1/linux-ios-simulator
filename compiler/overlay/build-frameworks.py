@@ -49,7 +49,9 @@ def pdf(): return cmap('CPDF')   # build-uikit.sh makes the library.
 def simd():
     os.makedirs(tmp + '/simd-float', exist_ok=True); s = open(f'{fw}/Sources/simd/Double.swift').read()
     for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
-    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd'); return ['-import-underlying-module', tmp + '/simd-float/Float.swift']
+    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd')
+    with open(tmp + '/simd-float/Make.swift', 'w') as made: subprocess.run(['python3', '-I', f'{fw}/scripts/simd-make.py'], stdout=made, check=True)
+    return ['-import-underlying-module', tmp + '/simd-float/Float.swift', tmp + '/simd-float/Make.swift']
 def coreimage():
     d = f'{fw}/Sources/CoreImage/faces'   # Core Image opens this library when an app looks for faces.
     subprocess.run(['clang++', '-std=c++17', '-O3', '-fPIC', '-shared', '-fvisibility=hidden', '-w', '-I', d, f'{d}/faces.cpp', *glob.glob(d + '/libfacedetection/*.cpp'), '-o', f'{out}/lib/libTapsimFaces.so'], check=True)
@@ -93,7 +95,7 @@ def coremidi(): modules('CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'MapKit', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}

@@ -80,6 +80,10 @@ extension UIView {
     private func read<T>(_ responder: (UIResponder) -> T, _ item: (UIBarItem) -> T, _ plain: (PlainAccessibility) -> T) -> T {
         if let r = self as? UIResponder { responder(r) } else if let i = self as? UIBarItem { item(i) } else { plain(PlainAccessibility.of(self)) }
     }
+    /// Views, controls and accessibility elements do something here; other objects have nothing to do.
+    @preconcurrency @MainActor @discardableResult public func accessibilityActivate() -> Bool { (self as? UIResponder)?.accessibilityActivate() ?? false }
+    @preconcurrency @MainActor public func accessibilityIncrement() { (self as? UIResponder)?.accessibilityIncrement() }
+    @preconcurrency @MainActor public func accessibilityDecrement() { (self as? UIResponder)?.accessibilityDecrement() }
     @preconcurrency @MainActor public var isAccessibilityElement: Bool {
         get { read(\.isAccessibilityElement, \.isAccessibilityElement, \.isElement) }
         set { read({ $0.isAccessibilityElement = newValue }, { $0.isAccessibilityElement = newValue }, { $0.isElement = newValue }) }

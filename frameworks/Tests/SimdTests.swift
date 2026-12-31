@@ -59,6 +59,11 @@ import simd
     check(simd_clamp(f, 0, 1) == 1 && simd_mix(f, 2.75, 0.5) == 2.25 && simd_fract(-0.25) == 0.75 && simd_step(2, f) == 0 && simd_smoothstep(1, 2, 1.5) == 0.5 && simd_sign(-f) == -1 && simd_max(f, 3) == 3, "single numbers")
     check(simd_abs(w) == 4 && simd_clamp(w, -2, 2) == -2 && simd_min(3, 2) == 2 && simd_rsqrt(4.0) == 0.5, "whole numbers")
     same(matrix_multiply(m, m), m * m, "matrix_multiply"); same(matrix_multiply(m, simd_double4(1, 1, 1, 1)), m * simd_double4(1, 1, 1, 1), "with a vector")
+    let two = simd_float2(1, 2), four = simd_int4(1, 2, 3, 4)
+    check(simd_make_float3(two, 3) == [1, 2, 3] && simd_make_float3(0, two) == [0, 1, 2] && simd_make_float2(simd_float4(5, 6, 7, 8)) == [5, 6], "vectors from parts")
+    check(simd_make_int2(four) == [1, 2] && simd_make_int4(simd_make_int3(four)) == [1, 2, 3, 0] && simd_make_uint4(1, 2, 3, 4) == [1, 2, 3, 4], "missing parts are 0")
+    check(simd_make_float4(two, two) == [1, 2, 1, 2] && simd_make_float4(1, two, 3) == [1, 1, 2, 3] && simd_make_float4(9) == [9, 0, 0, 0], "four from parts")
+    check(simd_equal(two, two) && !simd_equal(two, -two) && simd_equal(simd_matrix(two, two), simd_float2x2(columns: (two, two))), "equal, and matrices from columns")
     finish("simd")
   }
 }

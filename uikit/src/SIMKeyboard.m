@@ -683,6 +683,9 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
 
 #pragma mark Suggestion bar
 
+/// Predictive Text in the Settings app: SIM_PREDICTIVE_TEXT=0 turns it off, and the keyboard is lower then.
+static BOOL Predicts(void) { static int on = -1; if (on < 0) { const char *e = getenv("SIM_PREDICTIVE_TEXT"); on = !e || atoi(e) != 0; } return on; }
+
 @interface _UIKBSuggestions : UIView
 @property(nonatomic) BOOL small;  // in the bar below
 @property(nonatomic) BOOL passwords, empty;
@@ -908,7 +911,7 @@ void SIMUpdateKeyboard(void) {
   BOOL secure = (keys || typing) && Secure(r), passwords = secure || (!SIMIsPad() && type == UIKeyboardTypeEmailAddress);
   // On glass the rounded corners need some room above the keys where there are no suggestions.
   CGFloat room = keys && Glass() ? (IsPad(type) ? 18 : 17) : 0;
-  BOOL bar = keys && !IsPad(type) && (SIMIsPad() || passwords || TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo);
+  BOOL bar = keys && !IsPad(type) && (SIMIsPad() || passwords || (Predicts() && TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo));
   CGFloat height = accessoryHeight + (empty ? (accessory ? safe : 0) : input ? inputHeight + safe : keys ? kKeysHeight + below + (bar ? kSuggestions : room) : typing ? 69 : accessory ? safe : 0);
   if (height > 0) [UIView performWithoutAnimation:^{
     if (gHeight <= 0) gHost.frame = CGRectMake(0, screen.height, screen.width, height);

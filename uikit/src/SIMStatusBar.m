@@ -158,8 +158,28 @@ static void Show(int look) {
   [gBar setNeedsDisplay];
 }
 static UIViewController *PageThatHides(void) { return SIMStatusBarPage(Deciding(), @selector(childViewControllerForStatusBarHidden)); }
+/// It stays when the app hides the status bar.
+static void PlaceIsland(CALayer *screen) {
+  static CALayer *island;
+  CGSize s = SIMWindowBounds().size;
+  CGFloat top = SIMScreenSafeArea().top;
+  BOOL shows = sim_island_shows(s.width, s.height, top);
+  if (!shows && !island) return;
+  if (!island) {
+    island = [CALayer layer];
+    island.simFollowsViews = YES;
+    island.zPosition = 16000;  // over the keyboard's window and all others
+    island.backgroundColor = UIColor.blackColor.CGColor;
+  }
+  if (island.superlayer != screen) [screen addSublayer:island];
+  island.hidden = !shows;
+  SrRect r = sim_island_place(s.width, top);
+  CGRect place = CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+  if (!CGRectEqualToRect(island.frame, place)) { island.frame = place; island.cornerRadius = place.size.height / 2; }
+}
 /// Before a frame is drawn.
 void SIMUpdateStatusBar(CALayer *screen) {
+  PlaceIsland(screen);
   if (!gBar) {
     gBar = [_UIStatusBarLayer layer];
     gBar.simFollowsViews = YES;

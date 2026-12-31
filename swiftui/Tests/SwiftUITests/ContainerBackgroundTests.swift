@@ -10,6 +10,13 @@ import Testing
         h.render()
         #expect(try #require(h.element(label: "sky")).frame == [0, 0, 200, 300])
     }
+    @Test func givenToTheStoreItself() throws {
+        let h = host(200, 300, Text("Header").frame(maxWidth: .infinity, maxHeight: .infinity)._showsContainerBackgrounds(for: [.subscriptionStoreFullHeight])
+            .containerBackground(for: .subscriptionStoreFullHeight) { Color.red.accessibilityElement().accessibilityLabel("sky") })
+        h.render()
+        #expect(try #require(h.element(label: "sky")).frame == [0, 0, 200, 300])
+        #expect(h.labels.filter { $0 == "sky" }.count == 1)
+    }
     @Test func onlyTheirOwn() {
         let h = host(200, 300, Text("Header").containerBackground(for: .subscriptionStoreFullHeight) { Text("sky") }
             ._showsContainerBackgrounds(for: [.subscriptionStoreHeader]))

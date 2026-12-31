@@ -30,6 +30,20 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (NSString *)simAccessibilityRole { return [_simKind isEqual:UICollectionElementKindSectionHeader] ? @"heading" : [super simAccessibilityRole]; }
 @end
 
+// Grows with its cell. Apps can see that it has no autoresizing mask on iOS, and some check that.
+@interface UIView (SIMAutoresizing)
+- (void)simAutoresizeFrom:(CGSize)old to:(CGSize)now;
+@end
+@interface SIMCellContent : UIView @property(nonatomic) BOOL simStays; @end
+@implementation SIMCellContent
+- (void)simAutoresizeFrom:(CGSize)old to:(CGSize)now {
+  if (_simStays || self.autoresizingMask) { [super simAutoresizeFrom:old to:now]; return; }
+  CGRect f = self.frame;
+  f.size = CGSizeMake(MAX(0, f.size.width + now.width - old.width), MAX(0, f.size.height + now.height - old.height));
+  self.frame = f;
+}
+@end
+
 @implementation UICollectionViewCell {
  @protected
   UIView<UIContentView> *_content;
@@ -38,15 +52,14 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (void)simSetUp {
   _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
-  _contentView = [[UIView alloc] initWithFrame:self.bounds];
-  _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _contentView = [[SIMCellContent alloc] initWithFrame:self.bounds];
   [self addSubview:_contentView];
 }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp]; return self; }
 - (void)prepareForReuse { [super prepareForReuse]; self.highlighted = NO; self.selected = NO; _stale = YES; }
 - (UIView *)simFitted { [self simUpdateConfiguration]; return _content ?: _contentView; }
-- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
-- (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self setNeedsLayout]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self.layer setNeedsLayout]; }
+- (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self.layer setNeedsLayout]; }
 // The list rounds its cells of every class, not only its own.
 - (void)setSimRow:(SIMListRow)r {
   BOOL look = r.look != self.simRow.look || r.on != self.simRow.on;
@@ -68,7 +81,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
   if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
   _content = SIMInstallContent(_content, c, _contentView);
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listPlainCellConfiguration]; }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
@@ -77,7 +90,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
   _backgroundConfiguration = c = [c copy];
   _plate = SIMInstallBackground(_plate, c, self);
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (UICellConfigurationState *)configurationState {
   UICellConfigurationState *s = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
@@ -85,7 +98,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UICollectionViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
-- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self.layer setNeedsLayout]; }
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
@@ -179,7 +192,7 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   }
   return self;
 }
-- (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self setNeedsLayout]; }
+- (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self.layer setNeedsLayout]; }
 - (void)tap { if (_tapped) _tapped(); }
 - (void)layoutSubviews { [super layoutSubviews]; _image.center = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2); }
 - (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
@@ -211,7 +224,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   _back.userInteractionEnabled = NO;
   [self addSubview:_back];
   [super simSetUp];
-  self.contentView.autoresizingMask = UIViewAutoresizingNone;
+  ((SIMCellContent *)self.contentView).simStays = YES;
   CGFloat v = Now() ? 15 : 11;
   self.contentView.layoutMargins = UIEdgeInsetsMake(v, 16, v, 16);
   _line = [UIView new];
@@ -250,7 +263,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   _arrow.arrow.transform = Turn(open);
 }
 - (UIAccessibilityTraits)accessibilityTraits { return super.accessibilityTraits | (self.simTapToggles ? UIAccessibilityTraitButton : 0); }
-- (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self setNeedsLayout]; }
+- (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self.layer setNeedsLayout]; }
 - (void)setAccessories:(NSArray *)a animated:(BOOL)animated { self.accessories = a; }
 - (void)setAccessories:(NSArray<UICellAccessory *> *)a {
   _accessories = [a copy];
@@ -315,7 +328,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
     [lead ? _leads : _extras addObject:v];
     [self addSubview:v];
   }
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)simShowPick {
   if (!_pick) return;
@@ -408,7 +421,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
   [self simShowState];
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewListCell]; }]; }
 - (void)simPlaceUICollectionViewListCell {
@@ -471,7 +484,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   [self insertSubview:_pull atIndex:0];
 }
 - (CGFloat)simShift { return -_simSwipe; }
-- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self setNeedsLayout]; [self layoutIfNeeded]; }
+- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self.layer setNeedsLayout]; [self layoutIfNeeded]; }
 
 // Read as one element that says all of its text.
 - (NSString *)joined {
