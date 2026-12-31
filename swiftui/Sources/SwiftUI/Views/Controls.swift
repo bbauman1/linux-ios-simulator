@@ -176,7 +176,7 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.label = label()
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
@@ -188,7 +188,7 @@ public struct Slider<Label: View>: View {
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: onEditingChanged)
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
         ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
     }
     @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
@@ -260,7 +260,7 @@ extension Slider {
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }
 }
@@ -531,7 +531,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -740,13 +740,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         if let value = child.traits.tag?.base as? SelectionValue { selection = value }
     }
     public var body: some View {
-        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
     fileprivate var options: some View {
         let selection = selection
-        return ChildrenReader(content) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
