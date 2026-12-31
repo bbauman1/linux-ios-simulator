@@ -536,6 +536,8 @@ extension Animator {
         if NodeNumbers.read(identity).1 == NodeNumbers.read(now).1 {
             node = bare(node)
             blend(&node, from: bare(identity), to: bare(now), 1)
+            // A shape without numbers of its own still has another outline each time.
+            if case .shape = now.content, let morph = now.morph, morph.numbers.isEmpty { node.content = now.content }
         } else { node = now }
         func followAll(_ nodes: [RenderNode], _ from: [RenderNode], _ to: [RenderNode]) -> [RenderNode] {
             guard nodes.count == from.count, nodes.count == to.count else { return from.isEmpty && to.isEmpty ? nodes : to }

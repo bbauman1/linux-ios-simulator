@@ -372,10 +372,14 @@ import Testing
     }
     /// As packages such as Pow write them: the body of an animatable modifier runs for each frame, and masks move too.
     @Test func transitionsOfAnimatableModifiers() {
+        struct Slats: Shape {
+            let open: Double
+            func path(in rect: CGRect) -> Path { Path(CGRect(x: 0, y: 0, width: rect.width * open, height: rect.height)) }
+        }
         struct Steps: ViewModifier, Animatable {
             var animatableData: Double
             func body(content: Content) -> some View {
-                content.opacity(animatableData * animatableData).mask { Color.black.frame(width: 100 * animatableData, height: 20) }
+                content.opacity(animatableData * animatableData).mask { Slats(open: animatableData) }
                     .overlay { if animatableData > 0.4, animatableData < 0.6 { Color.green.frame(width: 7, height: 7) } }
             }
         }
