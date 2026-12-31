@@ -812,6 +812,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   __weak UITabBarController *me = self;
   _top = [SIMTopTabs new];
   _top.tapped = ^(UITabBarItem *i) { [me simTap:i]; };
+  _top.moved = ^{ UIViewController *c = me.selectedViewController; if ([c isKindOfClass:[UINavigationController class]]) [((UINavigationController *)c).navigationBar setNeedsLayout]; };
   _tabBar.simReloaded = ^{ [me simShowTop]; };
   [self.view addSubview:_top];
   // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
@@ -884,6 +885,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (BOOL)simUpright { CGSize z = self.view.bounds.size; return z.width < z.height; }
 - (BOOL)simSideShows { return _side && !_sidebar.hidden && !_tabBarHidden; }
+- (CGFloat)simTabsStart { return self.simTopShows && _top.bounds.size.width > 0 ? _top.simStart : 0; }
 - (BOOL)simTopShows { return _top && !_tabBarHidden && !self.simSideShows; }
 - (void)simSidebar:(BOOL)on {
   if (!_side) return;

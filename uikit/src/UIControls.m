@@ -429,7 +429,7 @@ NSString *SIMFirstText(UIView *v) {
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
 - (void)simUpdate {
-  _label.font = [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_owner.simOnGlass || (!_on && !Now()) ? UIFontWeightRegular : Now() ? UIFontWeightMedium : UIFontWeightSemibold];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[_owner titleTextAttributesForState:UIControlStateNormal] ?: @{}];
   if (_on || _off) [a addEntriesFromDictionary:[_owner titleTextAttributesForState:_off ? UIControlStateDisabled : UIControlStateSelected] ?: @{}];
@@ -654,10 +654,10 @@ NSString *SIMFirstText(UIView *v) {
   for (UISegment *s in _segments) if (s.width > 0) set += s.width; else if (_apportionsSegmentWidthsByContent) set += [self simContent:s]; else equal++;
   if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, 31); }
   for (UISegment *s in _segments) widest = MAX(widest, s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width);
-  return CGSizeMake((ceil(widest) + 20) * _segments.count, 31);
+  return CGSizeMake((ceil(widest) + (_simOnGlass ? 17 : 20)) * _segments.count + (Now() ? 0 : _segments.count - 1), _simOnGlass ? 48 : 31);
 }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
-- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 1, 0); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, _simOnGlass ? 48 : 32); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, _simOnGlass ? 0 : 1, 0); }
 - (CGPoint)simTouch:(NSSet *)ts { CGPoint p = [[ts anyObject] locationInView:self]; p.x = [self simAcross:p.x]; return p; }
 - (NSInteger)simAt:(CGPoint)p {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;

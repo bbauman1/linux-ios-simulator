@@ -10484,6 +10484,96 @@ static void TestSharingOnAPad(void) {
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.1);
 }
+static UIView *Spoken(UIView *v, NSString *label) {
+  if (v.hidden || v.alpha == 0) return nil;
+  if (v.isAccessibilityElement && [v.accessibilityLabel isEqual:label]) return v;
+  for (UIView *s in v.subviews) { UIView *f = Spoken(s, label); if (f) return f; }
+  return nil;
+}
+// The bar of a page shares its row with an iPad's tabs. Numbers from Apple's pictures of test app 24, page tabs-bars.
+static void TestBarsBesideTabs(void) {
+  const BOOL glass = SIMSystemVersion() >= 26, wide = UIScreen.mainScreen.bounds.size.width > 1000;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UITabBarController *t = [UITabBarController new];
+  NSMutableArray *pages = [NSMutableArray new];
+  for (NSString *n in @[ @"Home", @"Library", @"Radio", @"Albums", @"Songs" ]) {
+    UIViewController *p = [UIViewController new];
+    p.title = [n stringByAppendingString:@" page"];
+    UINavigationController *c = [[UINavigationController alloc] initWithRootViewController:p];
+    c.tabBarItem = [[UITabBarItem alloc] initWithTitle:n image:nil tag:0];
+    [pages addObject:c];
+  }
+  t.viewControllers = pages;
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  UINavigationController *c = pages[0];
+  UIViewController *first = c.topViewController;
+  CGFloat (^top)(void) = ^{ [w layoutIfNeeded]; return c.topViewController.view.safeAreaInsets.top; };
+  // The small title of a first page doesn't show, that of the next one has a row below the tabs.
+  const CGFloat plain = top();
+  CHECK(!Spoken(c.navigationBar, @"Home page"));
+  UIViewController *next = [UIViewController new];
+  next.title = @"Next page";
+  [c pushViewController:next animated:NO];
+  SIMHostAdvance(0.1);
+  CHECK(fabs(top() - plain - (glass ? 54 : 40.5)) < 0.6 && Spoken(c.navigationBar, @"Next page"));
+  [c popViewControllerAnimated:NO];
+  // So does a view in the middle of the bar.
+  UISegmentedControl *parts = [[UISegmentedControl alloc] initWithItems:@[ @"Income", @"Spending" ]];
+  first.navigationItem.titleView = parts;
+  SIMHostAdvance(0.1);
+  CGRect f = [parts convertRect:parts.bounds toView:nil];
+  CHECK(fabs(top() - plain - (glass ? 54 : 40.5)) < 0.6 && fabs(CGRectGetMidY(f) - plain - (glass ? 22 : 13.5)) < 1 && fabs(CGRectGetMidX(f) - w.bounds.size.width / 2) < 1 && f.size.height == (glass ? 48 : 31));
+  first.navigationItem.titleView = nil;
+  SIMHostAdvance(0.1);
+  CHECK(top() == plain);
+  // Buttons without room.
+  __block NSString *last = nil;
+  UIBarButtonItem *(^button)(NSString *) = ^(NSString *n) { return [[UIBarButtonItem alloc] initWithPrimaryAction:[UIAction actionWithTitle:@"" image:[UIImage systemImageNamed:n] identifier:nil handler:^(UIAction *a) { last = n; }]]; };
+  NSMutableArray *lefts = [NSMutableArray new], *rights = [NSMutableArray new];
+  for (NSString *n in @[ @"folder", @"tray", @"doc", @"book", @"bell", @"tag" ]) [lefts addObject:button(n)];
+  for (NSString *n in @[ @"plus", @"trash", @"pencil", @"flag", @"star", @"heart" ]) [rights addObject:button(n)];
+  first.navigationItem.leftBarButtonItems = lefts;
+  first.navigationItem.rightBarButtonItems = rights;
+  SIMHostAdvance(0.1);
+  UINavigationBar *bar = c.navigationBar;
+  CHECK((Spoken(bar, @"move") != nil) == (wide || !glass) && (Spoken(bar, @"tag") != nil) == wide);
+  CHECK(Spoken(bar, @"love") && Spoken(bar, @"favorite") && (Spoken(bar, @"trash") != nil) == wide);
+  UIControl *more = (UIControl *)Spoken(bar, @"More");
+  CHECK((more != nil) == (glass && !wide));
+  if (more) {
+    [more beginTrackingWithTouch:nil withEvent:nil];
+    SIMHostAdvance(0.6);
+    CHECK(Spoken(w, @"flag") && Spoken(w, @"Add"));
+    [more cancelTrackingWithEvent:nil];
+  }
+  // The first of several is exchanged, and the others stay.
+  first.navigationItem.rightBarButtonItem = button(@"photo");
+  CHECK(first.navigationItem.rightBarButtonItems.count == 6 && first.navigationItem.rightBarButtonItems[1] == rights[1]);
+  first.navigationItem.rightBarButtonItem = nil;
+  CHECK(!first.navigationItem.rightBarButtonItems.count);
+  // Search is only its symbol until it is used.
+  UISearchController *s = [[UISearchController alloc] initWithSearchResultsController:nil];
+  first.navigationItem.leftBarButtonItems = nil;
+  first.navigationItem.rightBarButtonItems = @[ button(@"plus") ];
+  first.navigationItem.searchController = s;
+  SIMHostAdvance(0.1);
+  UIControl *symbol = (UIControl *)Spoken(bar, @"Search");
+  CHECK(s.searchBar.hidden == !wide && Spoken(bar, @"Add"));
+  if (!wide) {
+    CHECK(symbol != nil);
+    [symbol sendActionsForControlEvents:UIControlEventTouchUpInside];
+    SIMHostAdvance(0.6);
+    CHECK(s.active && !s.searchBar.hidden && !Spoken(bar, @"Add"));
+    CGRect field = [s.searchBar convertRect:s.searchBar.bounds toView:nil];
+    CHECK(field.origin.x > w.bounds.size.width / 2 && CGRectGetMaxX(field) <= w.bounds.size.width + 16);
+    s.active = NO;
+    SIMHostAdvance(0.6);
+    CHECK(s.searchBar.hidden && Spoken(bar, @"Add") && Spoken(bar, @"Search"));
+  }
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -10856,7 +10946,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestSharingOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
+      TestSharingOnAPad(); TestBarsBesideTabs(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;

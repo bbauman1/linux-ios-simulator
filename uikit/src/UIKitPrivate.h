@@ -113,11 +113,14 @@ extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tin
 extern UIColor *SIMListLine(void);  // between rows
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
+NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @interface SIMTopTabs : UIView
 - (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons;  // those without their names
 @property(nonatomic) UITabBarItem *selectedItem;
 @property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
 @property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@property(nonatomic, copy) dispatch_block_t moved;   // the capsule with the tabs starts at another place
+@property(nonatomic, readonly) CGFloat simStart;
 @end
 @interface SIMTabSidebar : UIView
 @property(class, nonatomic, readonly) CGFloat width;
@@ -409,6 +412,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 @interface UITabBarController () <SIMBarOwner>
 @property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
+@property(nonatomic, readonly) CGFloat simTabsStart;     // where those begin, or 0
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;
 /// Puts the bar into a page that is about to move, and back again.

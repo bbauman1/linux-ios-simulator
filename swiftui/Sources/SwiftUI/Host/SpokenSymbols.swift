@@ -4,7 +4,7 @@ enum SpokenSymbols {
         "arrow.up": "Up", "chevron.right": "Forward", "chevron.forward": "Forward", "chevron.left": "Back", "chevron.backward": "Back",
         "checkmark": "Selected", "ellipsis": "More", "magnifyingglass": "Search", "plus": "Add", "minus": "Remove", "xmark": "Close",
         "heart": "Love", "star": "Favorite", "square": "Square", "circle": "Circle", "trash": "Trash", "pencil": "Edit", "photo": "Photo",
-        "gear": "Settings", "gearshape": "Settings", "bell": "Notifications", "person.crop.circle": "Account", "folder": "Move",
+        "gear": "Settings", "gearshape": "Settings", "bell": "Notifications", "person.crop.circle": "Account", "folder": "Move", "tray": "Inbox", "doc": "Document", "book": "Bookmark", "tag": "Tag", "flag": "Flag",
         "folder.badge.plus": "New Folder", "square.and.arrow.up": "Share", "wifi.exclamationmark": "Wi-Fi Error",
         "person.crop.circle.badge.plus": "Add People/Follow", "doc.on.doc": "Document overlapping another document",
         "doc.on.clipboard": "Document on a clipboard", "doc.viewfinder": "Document in a viewfinder frame", "flame": "Flame", "figure.walk": "Walk",

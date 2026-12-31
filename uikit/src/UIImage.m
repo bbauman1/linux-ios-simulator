@@ -834,3 +834,26 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   [c encodeDouble:self.scale forKey:@"SIMImageScale"];
 }
 @end
+
+#pragma mark Spoken names
+/// What a button with only a symbol is called. Lower case as in Apple's trees of UIKit apps; SwiftUI has the same names with capitals (SpokenSymbols.swift).
+/// The first line was read from bar buttons on iOS 18.0 and 27.2, the others follow SwiftUI's.
+NSString *SIMSpokenSymbol(UIImage *image) {
+  static NSDictionary<NSString *, NSString *> *names;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    names = @{
+      @"folder" : @"move", @"tray" : @"inbox", @"doc" : @"document", @"book" : @"bookmark", @"bell" : @"notifications", @"tag" : @"tag", @"heart" : @"love", @"star" : @"favorite", @"flag" : @"flag", @"pencil" : @"edit", @"trash" : @"trash",
+      @"plus" : @"Add", @"ellipsis" : @"More", @"magnifyingglass" : @"Search", @"xmark" : @"Close", @"checkmark" : @"selected", @"arrow.up" : @"up", @"photo" : @"photo", @"gear" : @"settings", @"gearshape" : @"settings",
+      @"square.and.arrow.up" : @"Share", @"person.crop.circle" : @"account", @"folder.badge.plus" : @"new folder", @"chevron.right" : @"forward", @"chevron.forward" : @"forward", @"chevron.left" : @"back", @"chevron.backward" : @"back",
+    };
+  });
+  NSString *n = image.simSymbolName;
+  while (n.length) {
+    if (names[n]) return names[n];
+    NSString *shorter = nil;
+    for (NSString *shape in @[ @".fill", @".circle", @".square" ]) if ([n hasSuffix:shape]) { shorter = [n substringToIndex:n.length - shape.length]; break; }
+    n = shorter;
+  }
+  return nil;
+}
