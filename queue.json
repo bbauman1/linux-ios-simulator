@@ -167,8 +167,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677108.1499968,
-  "beat": 1798677108.1499968
+  "since": 1798677110.4001064,
+  "beat": 1798677110.4001064
  },
  "limit": 8,
  "runs": [
@@ -188,40 +188,6 @@
     1000077,
     1000070
    ]
-  },
-  {
-   "by": "eb472176",
-   "kind": "train",
-   "prs": [
-    1000083,
-    1000078
-   ],
-   "shas": [
-    "053ac456bb86bd6d940fc8a78b95b02465e90c07",
-    "090dd5e6202e4b9d17699239a5348385abdd4356"
-   ],
-   "since": 1798676365.2422183,
-   "beat": 1798677021.7091353
-  },
-  {
-   "by": "610c1869",
-   "kind": "train",
-   "prs": [
-    1000083,
-    1000078,
-    1000084,
-    1000085,
-    1000089
-   ],
-   "shas": [
-    "053ac456bb86bd6d940fc8a78b95b02465e90c07",
-    "090dd5e6202e4b9d17699239a5348385abdd4356",
-    "a0a427c20d5910f9c7904d40a238a4ee59c82891",
-    "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
-    "6c1c108b12775c7e7dc4b424c311d7194fbebbff"
-   ],
-   "since": 1798676393.3382883,
-   "beat": 1798677042.880967
   },
   {
    "by": "7d37f918",
@@ -258,42 +224,33 @@
    ],
    "since": 1798676785.560618,
    "beat": 1798677108.149995
-  }
- ],
- "failed": [
-  {
-   "prs": [
-    1000083,
-    1000078,
-    1000079,
-    1000084,
-    1000085
-   ],
-   "shas": [
-    "053ac456bb86bd6d940fc8a78b95b02465e90c07",
-    "090dd5e6202e4b9d17699239a5348385abdd4356",
-    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd",
-    "a0a427c20d5910f9c7904d40a238a4ee59c82891",
-    "5672eaf6d98a7e9668c613e3e643a022b4b67d33"
-   ],
-   "onto": "be064ee9daf8fcbcbdd82dfb86a8f241b4d94ea2",
-   "error": "Built renderer in 33 s\nBuilt simbuild in 136 s\nBuilt frameworks in 151 s\nBuilt swiftui in 71 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\n     |         `- note: add missing case: '.some(_)'\n 661 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 662 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n 103 | @preconcurrency @MainActor open class UISceneSession: _SIMObject, @unchecked Sendable {\n 104 |   /// What the app kept to open the window as it was. It is there until the app ends.\n 105 |   open var stateRestorationActivity: NSUserActivity?\n     |            `- error: invalid redeclaration of 'stateRestorationActivity'\n 106 |   open var role: UISceneSession.Role { UISceneSession.Role(rawValue: _string(unsafeBitCast(_imp(self, 2516), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[2516]!)!)) }\n 107 |   open var configuration: UISceneConfiguration { _w(UISceneConfiguration.self, unsafeBitCast(_imp(self, 236), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[236]!))! }\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
   },
   {
+   "by": "eb472176",
+   "kind": "train",
    "prs": [
     1000083,
-    1000078,
-    1000079
+    1000088,
+    1000087,
+    1000084,
+    1000085,
+    1000086,
+    1000089
    ],
    "shas": [
     "053ac456bb86bd6d940fc8a78b95b02465e90c07",
-    "090dd5e6202e4b9d17699239a5348385abdd4356",
-    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd"
+    "28e6cbe30b528cc5656d6624f013bf53032cfb38",
+    "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
+    "a0a427c20d5910f9c7904d40a238a4ee59c82891",
+    "5672eaf6d98a7e9668c613e3e643a022b4b67d33",
+    "16c25001cfea9f5a457dd071ffadd555f02ad0c2",
+    "6c1c108b12775c7e7dc4b424c311d7194fbebbff"
    ],
-   "onto": "f35ed4c9b90dc28a496fb7ef29bed874b37faec5",
-   "error": "Built renderer in 35 s\nBuilt simbuild in 180 s\nBuilt frameworks in 192 s\nBuilt swiftui in 82 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\n     |         `- note: add missing case: '.some(_)'\n 661 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 662 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n 103 | @preconcurrency @MainActor open class UISceneSession: _SIMObject, @unchecked Sendable {\n 104 |   /// What the app kept to open the window as it was. It is there until the app ends.\n 105 |   open var stateRestorationActivity: NSUserActivity?\n     |            `- error: invalid redeclaration of 'stateRestorationActivity'\n 106 |   open var role: UISceneSession.Role { UISceneSession.Role(rawValue: _string(unsafeBitCast(_imp(self, 2516), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[2516]!)!)) }\n 107 |   open var configuration: UISceneConfiguration { _w(UISceneConfiguration.self, unsafeBitCast(_imp(self, 236), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[236]!))! }\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
+   "since": 1798677110.4001045,
+   "beat": 1798677110.4001048
   }
  ],
+ "failed": [],
  "landed": [
   467,
   469,
