@@ -131,6 +131,8 @@ open class AVCaptureInput: NSObject, @unchecked Sendable {
     init(_ i: AVCaptureInput, _ t: AVMediaType) { input = i; mediaType = t }
     /// What the device sends, once its format is known
     open var formatDescription: CMFormatDescription? { mediaType == .video ? (input as? AVCaptureDeviceInput)?.device.activeFormat.formatDescription : nil }
+    open var sourceDeviceType: AVCaptureDevice.DeviceType? { (input as? AVCaptureDeviceInput)?.device.deviceType }
+    open var sourceDevicePosition: AVCaptureDevice.Position { (input as? AVCaptureDeviceInput)?.device.position ?? .unspecified }
   }
   open var ports: [Port] { [] }
 }
@@ -145,6 +147,9 @@ open class AVCaptureDeviceInput: AVCaptureInput, @unchecked Sendable {
   }
   private lazy var own = [AVMediaType.video, .audio].filter(device.hasMediaType).map { Port(self, $0) }
   open override var ports: [Port] { own }
+  open func ports(for mediaType: AVMediaType?, sourceDeviceType: AVCaptureDevice.DeviceType?, sourceDevicePosition: AVCaptureDevice.Position) -> [Port] {
+    own.filter { (mediaType == nil || $0.mediaType == mediaType) && (sourceDeviceType == nil || $0.sourceDeviceType == sourceDeviceType) && (sourceDevicePosition == .unspecified || $0.sourceDevicePosition == sourceDevicePosition) }
+  }
 }
 open class AVCaptureOutput: NSObject, @unchecked Sendable {
   /// The connection to the running session's camera or microphone, if there is one

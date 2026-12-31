@@ -1822,7 +1822,6 @@ extension AVCaptureDeviceInput {
   public func isMultichannelAudioModeSupported(_ a: AVCaptureMultichannelAudioMode) -> Bool { _idle(); return false }
   public func follow(_ a: AVExternalSyncDevice, videoFrameDuration: CMTime, delegate: (any AVExternalSyncDeviceDelegate)? = nil) { _idle() }
   public func unfollowExternalSyncDevice() { _idle() }
-  public func ports(for a: AVMediaType? = nil, sourceDeviceType: AVCaptureDevice.DeviceType? = nil, sourceDevicePosition: AVCaptureDevice.Position) -> [AVCaptureInput.Port] { _idle(); return [] }
 }
 public enum AVCaptureMultichannelAudioMode: Int, Sendable {
   case none = 0

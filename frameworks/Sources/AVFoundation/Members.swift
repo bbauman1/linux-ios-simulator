@@ -975,7 +975,6 @@ extension AVCapturePhoto {
   public var previewPixelBuffer: CVPixelBuffer? { get { _simKept(self, "previewPixelBuffer") ?? nil } set { _simKeep(self, "previewPixelBuffer", newValue) } }
   public var depthData: AVDepthData? { get { _simKept(self, "depthData") ?? nil } set { _simKeep(self, "depthData", newValue) } }
   public var cameraCalibrationData: AVCameraCalibrationData? { get { _simKept(self, "cameraCalibrationData") ?? nil } set { _simKeep(self, "cameraCalibrationData", newValue) } }
-  public var sourceDeviceType: AVCaptureDevice.DeviceType? { get { _simKept(self, "sourceDeviceType") ?? nil } set { _simKeep(self, "sourceDeviceType", newValue) } }
   public var portraitEffectsMatte: AVPortraitEffectsMatte? { get { _simKept(self, "portraitEffectsMatte") ?? nil } set { _simKeep(self, "portraitEffectsMatte", newValue) } }
   public var constantColorCenterWeightedMeanConfidenceLevel: Float { get { _simKept(self, "constantColorCenterWeightedMeanConfidenceLevel") ?? 0 } set { _simKeep(self, "constantColorCenterWeightedMeanConfidenceLevel", newValue) } }
   public var constantColorConfidenceMap: CVPixelBuffer? { get { _simKept(self, "constantColorConfidenceMap") ?? nil } set { _simKeep(self, "constantColorConfidenceMap", newValue) } }
