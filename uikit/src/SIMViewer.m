@@ -50,9 +50,14 @@ __attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLIN
 
 static simlink *gLink;
 static _Atomic double gLastFrame;  // when the main thread last began one, or 0 while it hasn't
+static void *MoreMemory(int32_t width, int32_t height) {
+  void *pixels = simlink_begin_frame(gLink, width, height);
+  if (pixels) sr_pixels_stay(pixels, simlink_frame_life(gLink));
+  return pixels;
+}
 static void *Memory(int32_t width, int32_t height) {
   gLastFrame = SIMNow();
-  return simlink_begin_frame(gLink, width, height);
+  return MoreMemory(width, height);
 }
 static double gDrawStart, gDrawTime;  // of the last frame; the main thread looks after waiting for it
 static void Drawn(void *link) {
@@ -64,7 +69,6 @@ static void Drawn(void *link) {
 // While the main thread is busy for longer than a frame, animations go on from what it showed last, as Apple's render server does.
 // Touches, scrolling and what display links do still wait for it.
 static double gCarriedFrom;
-static void *MoreMemory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
 static BOOL StillBusy(void) { return gLastFrame == gCarriedFrom && !SIMDrawingFrame; }  // looked at with the surface held
 static void *CarryOn(void *link) {
   prctl(PR_SET_NAME, "animations");
