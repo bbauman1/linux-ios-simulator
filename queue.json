@@ -122,6 +122,14 @@
    "title": "Shaders of 3D engines run eight pixels at once",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nShaders of 3D engines ran one pixel at a time, because each used something that the version for eight pixels didn't know. Found with Satin, an open source 3D engine, whose shaders now all compile for eight pixels:\n\n- Texture offsets, sizes and counts of levels, reading and writing a side or level of a texture\n- Textures, arrays of them and pointers in a struct (argument buffers), as shadows use them\n- `sincos` and `modf` where only some pixels take part, enum values that differ by pixel, `typedef struct {} Name;`, functions with several versions, and fields with names such as `xyz`\n- Rows of one or two pixels, where the shader needs its neighbours: models made of small triangles\n\nFour cores, debug build of the app, iPhone 16 size:\n\n| | before | now |\n| --- | --- | --- |\n| Environment light worked out when a material page opens | over 35 s | about 12 s |\n| FXAA page, a picture | 300 to 450 ms | 130 ms |\n| 132 spheres of tiny triangles, a picture | not measured (2.1 s with the rest of this change) | 1.1 s |\n| 500,000 small triangles with a simple texture | 442 ms | 285 ms |\n\nTests: a new one compares eight pixels at once with one at a time (12 checks) and makes sure that the first really runs. All other Metal tests and the 89 shader checks of the Objective-C side pass.\n\n`TAPSIM_METAL_ONE=1` makes all shaders run one pixel at a time, to compare results.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798693577.242139
+  },
+  {
+   "pr": 1000197,
+   "branch": "sound/apps",
+   "sha": "ab114f9869270c890c0e3e2f462a89013374a947",
+   "title": "Apps about sound: AudioKit's C++, a file picker for UIKit, lock screen controls and more iOS fonts",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nOpen source apps about sound, built without changing them: what stopped them is fixed here.\n\n- `tapsim now_playing` shows what an app puts on the lock screen about its sound, and presses its buttons there (`command=pause`, `next`, `position value=30`). Targets added with a selector are called too, and `removeTarget` removes.\n- AudioKit's C++ sound code (.mm files with blocks) compiles without the Objective-C compiler. Its structures are shared with Swift through the module CoreAudioCTypes.\n- `NetService` finds services that the app itself announces. Speech takes SSML.\n- `#colorLiteral` for `CGColor`, the older `NSLinguisticTagger.tag(at:scheme:tokenRange:sentenceRange:)`, `NSArray(objects:)` with plain values, iCloud file calls that fail as they do without an account, more of Core Animation's names for Swift 4 targets.\n- `import AVFoundation` no longer brings SwiftUI along, so SwiftUI's names don't clash with an app's own. A system font from Core Text isn't optional.\n- More than 30 fonts that iOS brings, such as Damascus and Hiragino Mincho, have a stand-in, so `UIFont(name:size:)` isn't nil for them.\n- **UIKit's file picker works.** `UIDocumentPickerViewController` could only be cancelled. Now it shows folders and files of the wanted types, takes one or several, hands over copies for `asCopy`, and saves what an app exports. It shows `SIM_FILES`, or the app's own Documents, like SwiftUI's.\n- An app's own audio unit is asked to free its resources only when it has some. AudioKit's effects crashed.\n- `RoundedRectangle(cornerRadius: .infinity)` is round, not square.\n- A closure may hold a timer of Dispatch weakly (`[weak timer]`), and packages in a folder of the project find their compiled downloads.\n- SwiftUI pages with several nested `ForEach` type-check much faster (a metronome's page: over 4.8 s and an error, now 0.1 s).\n\nBuilt without changes, opened without a network and heard: ZenTuner, HKLStepSequencer (now in `scripts/outside-apps.txt`), Voice-Recorder, Bemol, DrumMachine, AmbientSound, metro-mate-ios, Mavis-AAC-iOS, YouTag, and all seven pages of 100-Lines-of-Code-AudioKit-Examples.\n\nTests: UIKit 1160 checks, renderer, simbuild 131, viewer actions 41, sound and system modules (audio units 965 and 33, Core Text 171, streams 45, now playing 25, service discovery 35, additions 220), all pass. New ones cover the picker, the lock screen, audio units, fonts and the C++ route.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798693859.9644089
   }
  ],
  "refused": {
@@ -139,8 +147,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798693847.5378327,
-  "beat": 1798693847.5378327
+  "since": 1798693861.665407,
+  "beat": 1798693861.6654072
  },
  "limit": 8,
  "runs": [
@@ -470,7 +478,7 @@
   1000186,
   1000187
  ],
- "last": 1000196,
+ "last": 1000197,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
