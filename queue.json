@@ -63,8 +63,8 @@
    "body": "Gaps that stopped open source apps and packages (a Pixelfed client, an AniList client, the Markdown package `textual`) from building:\n\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n- `Font(_: CTFont)` and `CTFont(_: UIFontDescriptor, size:)`.\n- `AttributedString(markdown:including:)` for Data.\n- The source rewriter: a struct with a `CTFont` property can be made with a `UIFont`, and `Self()` works in an extension of `NSCache`, `DateFormatter` and `NumberFormatter`.\n\nEach new rule has a test.",
    "since": 1798689164.5615268,
    "hurry": false,
-   "ok": "c2dc1083b9cec57ae929fd419e042f863acfad47",
-   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
+   "ok": "46b9b8d511d0b9a49685b4ec152199647b7a1b8a",
+   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a"
   },
   {
    "pr": 1000174,
@@ -174,23 +174,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798692834.6067288,
-  "beat": 1798692834.606729
+  "since": 1798692843.751327,
+  "beat": 1798692843.7513273
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "3c6fb12b",
-   "kind": "check",
-   "prs": [
-    1000172
-   ],
-   "shas": [
-    "46b9b8d511d0b9a49685b4ec152199647b7a1b8a"
-   ],
-   "since": 1798691656.5566192,
-   "beat": 1798692752.533175
-  },
   {
    "by": "7f9ded1d",
    "kind": "train",
