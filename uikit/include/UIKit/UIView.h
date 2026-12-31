@@ -227,7 +227,7 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
     UIAccessibilityTraitSearchField, UIAccessibilityTraitImage, UIAccessibilityTraitSelected, UIAccessibilityTraitPlaysSound, UIAccessibilityTraitKeyboardKey,
     UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
     UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar,
-    UIAccessibilityTraitToggleButton;
+    UIAccessibilityTraitToggleButton, UIAccessibilityTraitSupportsZoom;
 /// Only what a UI test looks for has one: views, bar items, actions, menu items and images. An app's page can have its own property of this name.
 @protocol UIAccessibilityIdentification <NSObject>
 @property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
