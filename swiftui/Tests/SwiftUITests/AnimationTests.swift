@@ -350,7 +350,7 @@ import Testing
             var body: some View {
                 VStack {
                     if model.isOn { Color.red.frame(width: 10, height: 10).transition(.modifier(active: Dots(progress: 0), identity: Dots(progress: 1))) }
-                    Color.blue.frame(width: 20, height: 20).colorEffect(ShaderLibrary.wave(.float(model.other)))
+                    Color.blue.frame(width: 20, height: 20).colorEffect(ShaderLibrary.wave(.float(model.other), .floatArray([Float(model.other)]), .color(model.isOn ? .white : .black)))
                 }
             }
         }
@@ -364,6 +364,10 @@ import Testing
         player.commit(at: 0)
         #expect(abs((value("dots", 1, 0.25) ?? 0) - 0.25) < 0.01 && value("dots", 0, 0.25) == 10)
         #expect(abs((value("wave", 0, 0.25) ?? 0) - 2) < 0.01)
+        func all(_ node: RenderNode) -> [ShaderEffect] { node.shaders + node.children.flatMap(all) }
+        let wave = all(player.animator.frame(at: 0.21)).first { $0.shader.name == "wave" }?.shader.values
+        #expect(wave?[1] == .array([8]), "arrays jump")
+        if case .colors(let c)? = wave?[2] { #expect(abs(c[0].red * 255 - 127) < 1, "colors mix in linear light") } else { Issue.record("no color") }
         #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
     }
     /// As the package Inferno writes its transitions: the old view waits under the new one.
