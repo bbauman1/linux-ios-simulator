@@ -77,6 +77,12 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
   return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { BOOL d = t.userInterfaceStyle == UIUserInterfaceStyleDark; return [UIColor colorWithWhite:d alpha:d ? dark : light]; }];
 }
 
+static UIFont *Designed(CGFloat size, UIFontWeight w, UIFontDescriptorSystemDesign d) {
+  UIFont *f = [UIFont systemFontOfSize:size weight:w];
+  UIFontDescriptor *x = d ? [f.fontDescriptor fontDescriptorWithDesign:d] : nil;
+  return x ? [UIFont fontWithDescriptor:x size:size] : f;
+}
+
 #pragma mark Days
 
 @interface _UICalendarDay : UIControl
@@ -85,6 +91,7 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
 @property(nonatomic) UIView *circle, *mark;
 @property(nonatomic) BOOL decorated, chosen, today, onGlass;
 @property(nonatomic) NSString *said;
+@property(nonatomic) UIFontDescriptorSystemDesign design;
 @end
 @implementation _UICalendarDay
 - (instancetype)initWithFrame:(CGRect)f {
@@ -98,7 +105,7 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
 }
 - (void)simUpdate {
   UIColor *tint = self.tintColor;
-  _number.font = [UIFont systemFontOfSize:20 weight:_chosen ? UIFontWeightSemibold : UIFontWeightRegular];
+  _number.font = Designed(20, _chosen ? UIFontWeightSemibold : UIFontWeightRegular, _design);
   BOOL solid = Now() && _chosen && !_today;  // a circle in the label color
   _number.textColor = !self.enabled ? (_onGlass ? Faint(0.25, 0.17) : UIColor.quaternaryLabelColor) : solid ? [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.blackColor : UIColor.whiteColor; }] : _chosen && _today ? UIColor.whiteColor : _chosen || _today ? tint : UIColor.labelColor;
   _circle.hidden = !_chosen;
@@ -118,7 +125,7 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
   _mark.center = CGPointMake(b.width / 2, 53.67);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _said; }
 - (NSString *)accessibilityValue { return _mark.accessibilityValue; }
 - (NSArray *)simAccessibilityChildren { return @[ _number ]; }
@@ -140,7 +147,7 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _said; }
 - (NSString *)accessibilityIdentifier { return _ident; }
 - (NSString *)accessibilityValue { return _title.text; }
@@ -151,7 +158,7 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
 @end
 @implementation _UICalendarHeader
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return @"Month"; }
 - (NSString *)accessibilityValue { return _name.title.text; }
 - (NSArray *)simAccessibilityChildren { return @[ _back, _forward, _name ]; }
@@ -289,6 +296,7 @@ static _UICalendarHeaderButton *Arrow(SIMMonthView *to, NSString *symbol, NSStri
   }
   if (_monthChanged) _monthChanged(from);
 }
+- (void)setDesign:(UIFontDescriptorSystemDesign)d { _design = [d copy]; _header.name.title.font = Designed(17, UIFontWeightSemibold, d); [_header setNeedsLayout]; [self refresh]; }
 static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOrderedDescending; }
 - (void)refresh {
   NSArray *names = _dates.weekdays;
@@ -296,7 +304,6 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
     for (UIView *v in _names.subviews) [v removeFromSuperview];
     for (NSUInteger i = 0; i < names.count; i++) {
       UILabel *l = [UILabel new];
-      l.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
       l.textAlignment = NSTextAlignmentCenter;
       l.isAccessibilityElement = NO;
       [_names addSubview:l];
@@ -306,6 +313,7 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
   for (NSUInteger i = 0; i < names.count; i++) {
     UILabel *l = _names.subviews[i];
     l.text = names[i];
+    l.font = Designed(13, UIFontWeightSemibold, _design);
     l.textColor = !Now() ? UIColor.tertiaryLabelColor : onGlass ? Faint(0.4, 0.345) : UIColor.secondaryLabelColor;
   }
   _header.back.plain = _header.forward.plain = onGlass;
@@ -548,6 +556,8 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
 - (void)setTimeZone:(NSTimeZone *)z { _timeZone = z; [self simDatesChanged]; }
 - (void)setWantsDateDecorations:(BOOL)w { _wantsDateDecorations = _view.decorated = w; [_view refresh]; [self invalidateIntrinsicContentSize]; }
 - (NSDateComponents *)visibleDateComponents { return [self simParts:_view.month]; }
+- (UIFontDescriptorSystemDesign)fontDesign { return _view.design ?: UIFontDescriptorSystemDesignDefault; }
+- (void)setFontDesign:(UIFontDescriptorSystemDesign)d { _view.design = d; }
 - (void)setVisibleDateComponents:(NSDateComponents *)c { [self setVisibleDateComponents:c animated:NO]; }
 - (void)setVisibleDateComponents:(NSDateComponents *)c animated:(BOOL)a {
   NSDateComponents *p = [NSDateComponents new];

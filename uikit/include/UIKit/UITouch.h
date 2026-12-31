@@ -32,7 +32,7 @@ typedef NS_ENUM(NSInteger, UIEventType) { UIEventTypeTouches, UIEventTypeMotion,
 typedef NS_OPTIONS(NSInteger, UIEventButtonMask) { UIEventButtonMaskPrimary = 1 << 0, UIEventButtonMaskSecondary = 1 << 1 };
 @interface UIEvent : NSObject
 @property(nonatomic, readonly) UIEventType type;
-/// Nothing shakes the phone and there is no mouse, so these say none.
+/// A shake is the only motion, and there is no mouse.
 @property(nonatomic, readonly) UIEventSubtype subtype;
 @property(nonatomic, readonly) UIEventButtonMask buttonMask;
 @property(nonatomic, readonly) NSTimeInterval timestamp;

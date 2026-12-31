@@ -67,7 +67,7 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
 - (void)simDrawPad:(CGRect)f ink:(UIColor *)ink dark:(BOOL)dark;
 @end
 @implementation _UIKBKey
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)setDown:(BOOL)d { if (d != _down) { _down = d; [self setNeedsDisplay]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self setNeedsDisplay]; }
@@ -772,7 +772,8 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
 @implementation _UIKBHost
 @end
 @implementation UITextEffectsWindow
-- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self ? nil : v; }
+// One that is sliding away takes no more touches.
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = SIMKeyboardHeight() > 0 ? [super hitTest:p withEvent:e] : nil; return v == self ? nil : v; }
 @end
 
 static UITextEffectsWindow *gWindow;

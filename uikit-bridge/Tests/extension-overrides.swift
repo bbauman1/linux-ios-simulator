@@ -17,11 +17,24 @@ final class Below: Base {
 }
 final class Other: UIViewController {}
 final class Split: Base {}
+final class Field: UITextField {
+    var given = 0
+    weak override var delegate: UITextFieldDelegate? { get { super.delegate } set { given += 1; super.delegate = newValue } }
+    override weak var preferredFocusedView: UIView? { self }
+}
+final class Typing: NSObject, UITextFieldDelegate {}
+// Objects in storyboards that are no views
+class Helper: NSObject { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
+final class Second: Helper { override func awakeFromNib() { super.awakeFromNib(); woken += 10 } }
+final class Third: Typed { var woken = 0; override func awakeFromNib() { woken += 1 } }
+class Typed: NSObject {}
+final class Space: NSLayoutConstraint { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }
     override func greet(_ name: String) -> String { super.greet(name) + "?" }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override func shouldPerformSegue(withIdentifier _: String, sender _: Any?) -> Bool { false }
 }
 
 @main struct Test {
@@ -33,6 +46,16 @@ extension Split {
         precondition(all.map { $0.greet("x") } == ["hello x", "hello x!", "hello x"])
         let split = Split(), any: UIViewController = split
         precondition(any.label == "split, base, controller" && any.greet("x") == "hello x?" && any.preferredStatusBarStyle == .lightContent)
+        precondition(!any.shouldPerformSegue(withIdentifier: "a", sender: nil) && other.shouldPerformSegue(withIdentifier: "a", sender: nil))
+        let field = Field(), typing = Typing(); field.delegate = typing
+        precondition(field.given == 1 && field.delegate === typing && field.preferredFocusedView === field)
+        let helper = Second(), third = Third(), space = Space(), wake = Selector(("awakeFromNib"))
+        for o in [helper, third, space] as [NSObject] { o.perform(wake) }
+        precondition(helper.woken == 11 && third.woken == 1 && space.woken == 1, "\(helper.woken) \(third.woken) \(space.woken)")
+        let someone: UITextFieldDelegate = typing
+        precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
+        precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
+        precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
         print("extension-overrides: all passed")
     }
 }

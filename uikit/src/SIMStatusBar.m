@@ -82,6 +82,15 @@ void SIMStatusBarChanged(void) { gAsk = YES; gTime = SIMAnimationState.current.d
 void SIMStatusBarWay(UIStatusBarAnimation way) { gAppWay = way; gTime = way == UIStatusBarAnimationNone ? 0 : 0.35; }
 static UIViewController *PageThatHides(void);
 static BOOL PagesDecide(void);
+/// The window whose page decides: the frontmost one that fills the screen, whether or not it's key.
+static UIWindow *Deciding(void) {
+  UIWindow *best = nil;
+  for (UIWindow *w in UIApplication.sharedApplication.windows) {  // without the system's own
+    if (w.hidden || !w.rootViewController || (best && w.windowLevel < best.windowLevel)) continue;
+    if (CGRectContainsRect(w.frame, SIMWindowBounds())) best = w;
+  }
+  return best ?: UIApplication.sharedApplication.keyWindow;
+}
 /// Fades or slides, as the page wants, if it was asked for inside an animation.
 static void SetAway(BOOL away, BOOL side) {
   double time = side ? 0 : gTime;
@@ -130,7 +139,7 @@ UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
 static BOOL PagesChanged(void) {
   const void *now[24] = {0};
   int n = 0;
-  UIWindow *w = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = Deciding();
   now[n++] = (__bridge void *)w;
   for (UIViewController *c = w.rootViewController; c && n < 22;) {
     now[n++] = (__bridge void *)c;
@@ -148,7 +157,7 @@ static void Show(int look) {
   gBar->_look = look;
   [gBar setNeedsDisplay];
 }
-static UIViewController *PageThatHides(void) { return SIMStatusBarPage(UIApplication.sharedApplication.keyWindow, @selector(childViewControllerForStatusBarHidden)); }
+static UIViewController *PageThatHides(void) { return SIMStatusBarPage(Deciding(), @selector(childViewControllerForStatusBarHidden)); }
 /// Before a frame is drawn.
 void SIMUpdateStatusBar(CALayer *screen) {
   if (!gBar) {
@@ -176,7 +185,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
   if (PagesChanged()) gAsk = YES;
   if (gAsk) {
     gAsk = NO;
-    UIWindow *w = UIApplication.sharedApplication.keyWindow;
+    UIWindow *w = Deciding();
     gHomeAway = SIMStatusBarPage(w, @selector(childViewControllerForHomeIndicatorAutoHidden)).prefersHomeIndicatorAutoHidden;
     if (PagesDecide() && w.rootViewController) {
       gStyle = SIMStatusBarPage(w, @selector(childViewControllerForStatusBarStyle)).preferredStatusBarStyle;

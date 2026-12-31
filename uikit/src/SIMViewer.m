@@ -13,7 +13,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
 #import "simlink.h"
 
 static void ReplyTree(simlink *link, int64_t id) {
-  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:0 error:NULL];
+  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostTreeForViewer() options:0 error:NULL];
   NSString *s = j ? [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] : nil;
   if (s) simlink_reply_tree(link, id, s.UTF8String);
   else simlink_reply_error(link, id, "could not write the accessibility tree");

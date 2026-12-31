@@ -341,9 +341,12 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
       if (!v) [NSException raise:NSInternalInconsistencyException format:@"the collection view's data source did not return a valid view for supplementary elements of kind %@ at %@", a.representedElementKind, p];
       break;
     case UICollectionElementCategoryDecorationView: {
-      Class k = _collectionViewLayout.simDecorations[a.representedElementKind];
-      if (!k) [NSException raise:NSInternalInconsistencyException format:@"no class registered for decoration views of kind %@", a.representedElementKind];
-      v = [[k alloc] initWithFrame:(CGRect){CGPointZero, a.size}];
+      id k = _collectionViewLayout.simDecorations[a.representedElementKind];
+      if (!k) [NSException raise:NSInternalInconsistencyException format:@"no class or nib registered for decoration views of kind %@", a.representedElementKind];
+      if ([k isKindOfClass:[UINib class]]) {
+        for (id x in [(UINib *)k instantiateWithOwner:nil options:nil]) if ([x isKindOfClass:[UICollectionReusableView class]]) { v = x; break; }
+        if (!v) [NSException raise:NSInternalInconsistencyException format:@"the nib registered for decoration views of kind %@ has no UICollectionReusableView at its top", a.representedElementKind];
+      } else v = [[(Class)k alloc] initWithFrame:(CGRect){CGPointZero, a.size}];
       v.simKind = a.representedElementKind;
     }
   }

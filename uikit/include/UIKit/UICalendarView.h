@@ -69,6 +69,7 @@ typedef NS_ENUM(NSInteger, UICalendarViewDecorationSize) { UICalendarViewDecorat
 @property(nullable, nonatomic, strong) NSTimeZone *timeZone;
 @property(nonatomic, copy) NSDateComponents *visibleDateComponents;
 @property(nonatomic) BOOL wantsDateDecorations;
+@property(nonatomic) UIFontDescriptorSystemDesign fontDesign;
 /// An NSDateInterval.
 @property(nonatomic, copy) id availableDateRange;
 - (void)setVisibleDateComponents:(NSDateComponents *)dateComponents animated:(BOOL)animated NS_SWIFT_NAME(setVisibleDateComponents(_:animated:));

@@ -110,6 +110,10 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (void)sendEvent:(UIEvent *)event NS_SWIFT_NAME(sendEvent(_:));
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
 @end
+@interface UIApplication (Orientations)
+/// What the app allows, by its delegate or Info.plist.
+- (UIInterfaceOrientationMask)supportedInterfaceOrientationsForWindow:(nullable UIWindow *)window;
+@end
 @interface UIApplication (UIRemoteNotifications)
 @property(nonatomic, readonly, getter=isRegisteredForRemoteNotifications) BOOL registeredForRemoteNotifications;
 /// Fails: application:didFailToRegisterForRemoteNotificationsWithError: is called.

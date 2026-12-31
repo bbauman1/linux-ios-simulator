@@ -32,7 +32,7 @@ UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, 
 
 UIKIT_EXTERN NSNotificationName const UIScreenCapturedDidChangeNotification;
 UIKIT_EXTERN NSNotificationName const UIScreenBrightnessDidChangeNotification;
-@interface UIScreen (UIScreenDetails)
+@interface UIScreen (UIScreenDetails) <UITraitEnvironment>
 /// A picture of everything on the screen, every window with it.
 - (UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;

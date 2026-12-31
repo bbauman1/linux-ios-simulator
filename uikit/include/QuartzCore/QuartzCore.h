@@ -106,6 +106,8 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 @property(nonatomic) CATransform3D sublayerTransform;
 /// Smooths the edges of rotated square layers.
 @property(nonatomic) BOOL allowsEdgeAntialiasing;
+/// Kept: only when a layer is drawn could change, not how it looks.
+@property(nonatomic) BOOL drawsAsynchronously;
 /// Kept, but nothing is cached as a picture: layers are always drawn sharp.
 @property(nonatomic) BOOL shouldRasterize;
 @property(nonatomic) CGFloat rasterizationScale;

@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, weak) id<UIPickerViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UIPickerViewDelegate> delegate;
 @property(nonatomic, readonly) NSInteger numberOfComponents;
+/// Deprecated by Apple since iOS 13: the selected row always has its mark, whatever this says.
+@property(nonatomic) BOOL showsSelectionIndicator;
 - (NSInteger)numberOfRowsInComponent:(NSInteger)component;
 - (CGSize)rowSizeForComponent:(NSInteger)component;
 - (nullable UIView *)viewForRow:(NSInteger)row forComponent:(NSInteger)component;

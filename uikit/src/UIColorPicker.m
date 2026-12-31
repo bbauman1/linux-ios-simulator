@@ -122,7 +122,7 @@ static UIColor *GridColor(int column, int row) {
   _dot.layer.cornerRadius = (d - 10) / 2;
 }
 - (void)setSelectedColor:(UIColor *)c { _selectedColor = c; _dot.backgroundColor = c; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSString *)accessibilityLabel { return [super accessibilityLabel] ?: _title ?: @"Color well"; }
 - (void)simOpen {
