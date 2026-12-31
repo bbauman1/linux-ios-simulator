@@ -118,6 +118,14 @@
    "title": "Dynamic Island as a setting for recordings, and Predictive Text off",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nTwo settings for recordings and comparisons.\n\n- `SIM_ISLAND=1` draws the Dynamic Island over the app, on iPhones that have one. Apple's simulator shows it in recordings and leaves it out of screenshots, so it is off unless asked for. The size and place were measured in a recording of an iPhone 17 on iOS 27.2 (125.3 x 36.7 points, 14 points from the top); on other phones the place is a guess. It takes no touches and isn't in the accessibility tree. Works in UIKit and SwiftUI apps.\n- `SIM_PREDICTIVE_TEXT=0` takes away the row for word suggestions above the keys in UIKit apps, as Predictive Text in Settings does. The keyboard is then as high as for a field without autocorrection.\n\nChecked: the UIKit tests pass, and both settings were looked at in a large UIKit app on iOS 27. The SwiftUI side was only compiled.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798689190.6079648
+  },
+  {
+   "pr": 1000174,
+   "branch": "xcode-build/libraries",
+   "sha": "9851c9fcc2ccf58c45e774155ba5183a748fdb5c",
+   "title": "Swift Playgrounds apps, storyboard fixes, Swift 4 names, and packages for iOS 27",
+   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Apps made in Swift Playgrounds (`.swiftpm` packages with `.iOSApplication`) build and run.\n- Project files written as XML are read.\n- Compiled libraries of a package are found when its name has capitals, and no Core ML class is generated if the app has its own.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for Swift Playgrounds apps, XML projects, storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798689480.3873715
   }
  ],
  "refused": {
@@ -134,8 +142,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798689483.5796435,
-  "beat": 1798689483.5796437
+  "since": 1798689487.5488355,
+  "beat": 1798689487.5488358
  },
  "limit": 8,
  "runs": [
@@ -477,7 +485,7 @@
   1000157,
   1000159
  ],
- "last": 1000173,
+ "last": 1000174,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
