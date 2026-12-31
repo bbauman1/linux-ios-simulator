@@ -53,6 +53,12 @@ struct BinaryLibrary {
         }
     }
 
+    /// Whether it was compiled for Apple's C++ library. Linux's is another one, so it links, but stops the app as soon as it uses a
+    /// string or a file. Its public source is better, if there is one.
+    func needsAppleCxx() throws -> Bool {
+        try Self.members(of: archive).contains { try AppleObject(name: $0.name, bytes: $0.bytes).neededNames.contains { $0.contains("NSt3__1") } }
+    }
+
     // MARK: Conversion
 
     /// Writes a static library for Linux. `support` is the C file with the system functions that work differently here.

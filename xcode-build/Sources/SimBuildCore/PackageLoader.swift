@@ -566,7 +566,12 @@ final class PackageLoader {
         guard options.toolchain.modulePathsWhenImported[name] == nil, OwnLibrary.path(for: name) == nil, let address = json["url"] as? String,
               let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return false }
         let reason: String
-        do { try BinaryLibrary.find(in: path).check(); return false } catch { reason = "\(error)" }
+        do {
+            let library = try BinaryLibrary.find(in: path)
+            try library.check()
+            guard try library.needsAppleCxx() else { return false }
+            reason = "for Apple's C++ library"
+        } catch { reason = "\(error)" }
         do {
             var made: [(targets: [[String: Any]], folder: String, manifest: [String: Any], part: PublicSource)] = []
             for part in PublicSource.parts(of: name, address: address) {
