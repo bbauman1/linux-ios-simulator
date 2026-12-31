@@ -151,6 +151,14 @@
    "title": "SwiftUI: colors mix in Oklab, Display P3 colors, transitions frame by frame",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree things that move in SwiftUI. The colors were compared with numbers read on iOS 18.0 and 27.2.\n\n- **Animated colors mix in Oklab**, with the opacity multiplied in. They mixed in plain sRGB before, so red to green went through a dark olive instead of orange. This holds for fills, strokes, backgrounds, text, symbols, gradient stops and `colorMultiply`. A color that fades in from clear keeps its own color.\n- **`Color(.displayP3, \u2026)`** was read as if its numbers were sRGB, so these colors came out too pale, also those from asset catalogs. They are converted now. Strong ones keep parts outside sRGB until they are drawn, as in Apple's `Color.Resolved`.\n- **Transitions made of animatable modifiers** run the modifier's body for each frame, as SwiftUI does for `Animatable`. They only blended the first and last picture before, so whatever is decided along the way was missing. Masks move in transitions too, they jumped. Found with Pow, an open source package of transitions.\n\nThe colors are tested with Apple's readings for five pairs of colors, each within 2 of 255, and with the whole SwiftUI suite.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798680132.1679964
+  },
+  {
+   "pr": 1000119,
+   "branch": "compiler/interop",
+   "sha": "3df2838b6f680ebf94a638f56eca6a067df0bdcb",
+   "title": "Objective-C compiler: fields far below an Objective-C class keep to their own memory",
+   "body": "The Objective-C compiler's runtime placed the fields of a Swift class over those of its superclass, when that superclass was itself written in Swift below an Objective-C class whose size is only known at run time. Two classes further down, writing one field changed another. Wikipedia found it. Fields now start behind the size that the superclass has once it is registered (patch 0020).\n\nTested: the language checks, with new ones two and three levels below an Objective-C class, also on a clean system with the packaged compiler (464 pass). Not tested: arm64.",
+   "since": 1798680171.5486786
   }
  ],
  "refused": {
@@ -164,8 +172,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680172.3371587,
-  "beat": 1798680172.3371587
+  "since": 1798680174.6565897,
+  "beat": 1798680174.6565897
  },
  "limit": 8,
  "runs": [
@@ -526,7 +534,7 @@
   1000085,
   1000101
  ],
- "last": 1000118,
+ "last": 1000119,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
