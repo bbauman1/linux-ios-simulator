@@ -137,6 +137,8 @@ apps.ipad	match	tablet, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
 apps.ipad.landscape	match	tablet, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
 apps.iphone	match	phone, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
 apps.iphone.badge.plus	match	phone, badge, plus, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
+arcade.stick	match	joystick	Phosphor Icons 2.1.1 (MIT)
+arcade.stick.fill	match	joystick	Phosphor Icons 2.1.1 (MIT)
 archivebox	match	archive_box	this project
 archivebox.fill	match	archive_box	this project
 arkit	match	cube-focus	Phosphor Icons 2.1.1 (MIT)
@@ -662,6 +664,8 @@ cross.vial.fill	match	vial	this project
 crown	match	crown-simple	Phosphor Icons 2.1.1 (MIT)
 crown.fill	match	crown-simple	Phosphor Icons 2.1.1 (MIT)
 cube	match	cube	Phosphor Icons 2.1.1 (MIT)
+cube.box	match	package	Phosphor Icons 2.1.1 (MIT)
+cube.box.fill	match	package	Phosphor Icons 2.1.1 (MIT)
 cube.fill	match	cube	Phosphor Icons 2.1.1 (MIT)
 cube.transparent	match	cube-transparent	Phosphor Icons 2.1.1 (MIT)
 cube.transparent.fill	match	cube-transparent	Phosphor Icons 2.1.1 (MIT)
@@ -885,7 +889,9 @@ figure.2.and.child.holdinghands	match	family_3	this project
 figure.and.child.holdinghands	match	family_2	this project
 figure.arms.open	match	person-arms-spread	Phosphor Icons 2.1.1 (MIT)
 figure.bowling	match	figure_bowling	this project
+figure.boxing	match	figure_boxing	this project
 figure.cooldown	match	figure_cooldown	this project
+figure.golf	match	figure_golf	this project
 figure.hiking	match	person-simple-hike	Phosphor Icons 2.1.1 (MIT)
 figure.jumprope	match	jump_rope	this project
 figure.mind.and.body	match	figure_lotus	this project
@@ -1562,6 +1568,7 @@ photo.badge.exclamationmark.fill	match	photo, badge, exclamation-mark	this proje
 photo.badge.plus	match	photo, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 photo.badge.plus.fill	match	photo, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 photo.fill	match	photo	this project
+photo.fill.on.rectangle.fill	match	two_photos	this project
 photo.on.rectangle	match	two_photos	this project
 photo.on.rectangle.angled	match	rectangle, photo	this project
 photo.on.rectangle.angled.fill	match	rectangle, photo	this project
@@ -1653,6 +1660,7 @@ questionmark.diamond	match	diamond, question-mark	Phosphor Icons 2.1.1 (MIT)
 questionmark.diamond.fill	match	diamond, question-mark	Phosphor Icons 2.1.1 (MIT)
 questionmark.folder	match	folder-simple, question-mark	Phosphor Icons 2.1.1 (MIT)
 questionmark.folder.fill	match	folder-simple, question-mark	Phosphor Icons 2.1.1 (MIT)
+questionmark.square.dashed	match	app_dashed, question-mark	this project; Phosphor Icons 2.1.1 (MIT)
 questionmark.video	match	video, question-mark	this project; Phosphor Icons 2.1.1 (MIT)
 questionmark.video.fill	match	video, question-mark	this project; Phosphor Icons 2.1.1 (MIT)
 quote.bubble	match	bubble, quote_open	this project
@@ -1889,6 +1897,7 @@ smoke.fill	match	smoke_drift	this project
 snow	match	snowflake	Phosphor Icons 2.1.1 (MIT)
 snowflake	match	snowflake	Phosphor Icons 2.1.1 (MIT)
 soccerball	match	soccer-ball	Phosphor Icons 2.1.1 (MIT)
+soccerball.inverse	match	soccer-ball	Phosphor Icons 2.1.1 (MIT)
 sofa	match	couch	Phosphor Icons 2.1.1 (MIT)
 sofa.fill	match	couch	Phosphor Icons 2.1.1 (MIT)
 space	match	space	this project
@@ -2048,6 +2057,8 @@ sun.max.trianglebadge.exclamationmark	match	sun, warning_badge	Phosphor Icons 2.
 sun.max.trianglebadge.exclamationmark.fill	match	sun, warning_badge	Phosphor Icons 2.1.1 (MIT); this project
 sun.min	match	sun-dim	Phosphor Icons 2.1.1 (MIT)
 sun.min.fill	match	sun-dim	Phosphor Icons 2.1.1 (MIT)
+sun.rain	match	sun, rain	Phosphor Icons 2.1.1 (MIT); this project
+sun.rain.fill	match	sun, rain	Phosphor Icons 2.1.1 (MIT); this project
 sunglasses	match	sunglasses	Phosphor Icons 2.1.1 (MIT)
 sunglasses.fill	match	sunglasses	Phosphor Icons 2.1.1 (MIT)
 sunrise	match	sun-horizon, arrow-up	Phosphor Icons 2.1.1 (MIT)
@@ -2188,6 +2199,8 @@ tv	match	television	this project
 tv.fill	match	television	this project
 tv.music.note	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 tv.music.note.fill	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
+tv.slash	match	television, slash	this project
+tv.slash.fill	match	television, slash	this project
 uiwindow.split.2x1	match	rectangle_split_x	this project
 umbrella	match	umbrella	Phosphor Icons 2.1.1 (MIT)
 umbrella.fill	match	umbrella	Phosphor Icons 2.1.1 (MIT)

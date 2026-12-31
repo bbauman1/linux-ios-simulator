@@ -614,7 +614,7 @@ metronome metronome f
 dial.min own:dial_min f
 dial.low own:dial_low f
 dial.medium own:dial_medium f
-tv soft:television f
+tv soft:television f s
 film soft:film f
 movieclapper film-slate|round=28 f
 photo soft:photo f b=plus,checkmark,exclamationmark
@@ -1402,3 +1402,11 @@ widget.medium own:wide_widget b=plus
 arrow.down.circle.badge.pause arrow-circle-down|badge=pause f
 arrow.down.circle.badge.xmark arrow-circle-down|badge=xmark f
 01.square soft:square|with=own:zero_one@128,128,112 f
+sun.rain sun|at=128,88,172|over=-soft:rain@128,216,120 f=sun!|at=128,88,172|over=-soft:rain@128,216,120
+arcade.stick joystick f
+cube.box package f
+photo.fill.on.rectangle.fill soft:two_photos!
+questionmark.square.dashed own:app_dashed|with=question-mark@128,128,108
+soccerball.inverse soccer-ball!
+figure.boxing own:figure_boxing
+figure.golf own:figure_golf

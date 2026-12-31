@@ -1329,6 +1329,20 @@ def figure_kick(w, solid):
     return union(disc(128, 44, 22), *(stroke(limb, w * 1.4) for limb in limbs))
 
 
+def figure_boxing(w, solid):
+    """A boxer: one fist forward, the other at the chin."""
+    limbs = [polyline((100, 88), (100, 152)), polyline((100, 152), (132, 188), (124, 232)), polyline((100, 152), (76, 192), (44, 228)),
+             polyline((104, 92), (148, 104), (204, 92)), polyline((100, 92), (100, 128), (140, 72))]
+    return union(disc(104, 40, 22), disc(212, 90, 18), disc(144, 66, 16), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
+def figure_golf(w, solid):
+    """A player at the end of a swing, the club over the shoulder."""
+    limbs = [polyline((120, 92), (128, 152)), polyline((128, 152), (112, 192), (108, 232)), polyline((128, 152), (156, 188), (164, 232)),
+             polyline((120, 94), (156, 88), (172, 52)), polyline((120, 94), (148, 72), (172, 52))]
+    return union(disc(112, 44, 22), stroke(polyline((172, 52), (104, 12), (72, 16)), w), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
 def kicked_ball(w, solid):
     return disc(214, 212, 20)
 
