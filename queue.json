@@ -122,7 +122,9 @@
    "title": "Start an app at another date",
    "body": "`tapsim restart date=+3d` or `date=\"2027-01-01 09:00\"` starts the app at another date, for streaks, calendars, trials and reminders. `SIM_DATE` does the same for `tapsim run`, and `date=now` takes it back. The clock runs on from there, and only the app sees it.\n\n- simbuild loads a small library into the app (viewer/clock/simdate.c), which moves the clock and also the waits that end at a date, so timers and tasks fire on time.\n- Not covered: files keep the computer's date, the status bar stays at 9:41, and servers don't know about it, so a certificate can count as expired.\n\nTried with an app that shows dates in SwiftUI and with DateFormatter, a timer, a task, a wait until a date and a DatePicker, on a leap day, 400 days ahead, and back again.",
    "since": 1798690408.2632802,
-   "hurry": false
+   "hurry": false,
+   "ok": "9d247bde4e68dda7decc1c76a877f286a2737733",
+   "on": "5afa62a912fad1878d1bb39814bb25cb57f14ee0"
   },
   {
    "pr": 1000180,
@@ -166,8 +168,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691065.3327804,
-  "beat": 1798691065.3327806
+  "since": 1798691084.3378994,
+  "beat": 1798691084.3378994
  },
  "limit": 8,
  "runs": [
@@ -194,18 +196,6 @@
    ],
    "since": 1798690260.4833765,
    "beat": 1798691017.3054512
-  },
-  {
-   "by": "1e226839",
-   "kind": "check",
-   "prs": [
-    1000179
-   ],
-   "shas": [
-    "9d247bde4e68dda7decc1c76a877f286a2737733"
-   ],
-   "since": 1798690448.0557103,
-   "beat": 1798690995.5475676
   },
   {
    "by": "b82c4a52",
