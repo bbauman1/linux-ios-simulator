@@ -92,7 +92,9 @@
    "sha": "099f947d5e9dc8c604dc946dc3539c089ed9f64b",
    "title": "Web addresses in placeholders stay plain text",
    "body": "Web addresses in a localized text become links by themselves. In the placeholder of a text field or search field they were drawn as links too, in the tint color. On iOS they stay gray like the rest of the placeholder, and now they do here.\n\nTested: the link and text field tests, with a new check for placeholders.",
-   "since": 1798694871.289338
+   "since": 1798694871.289338,
+   "ok": "099f947d5e9dc8c604dc946dc3539c089ed9f64b",
+   "on": "a6277127f05aaf50a59dc5ee6a2e9cd7d341aeaf"
   },
   {
    "pr": 1000204,
@@ -118,8 +120,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798695711.2039816,
-  "beat": 1798695711.2039816
+  "since": 1798695714.533838,
+  "beat": 1798695714.533838
  },
  "limit": 8,
  "runs": [
@@ -146,18 +148,6 @@
    ],
    "since": 1798694816.101026,
    "beat": 1798695683.650682
-  },
-  {
-   "by": "f4484098",
-   "kind": "check",
-   "prs": [
-    1000202
-   ],
-   "shas": [
-    "099f947d5e9dc8c604dc946dc3539c089ed9f64b"
-   ],
-   "since": 1798694884.4093459,
-   "beat": 1798695637.8668032
   },
   {
    "by": "4cc75434",
