@@ -274,6 +274,7 @@ public struct NavigationStack<Data, Root: View>: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.splitColumn) private var column
+    @Environment(\.splitToggle) private var splitToggle
     @Environment(\.previousBar) private var previousBar
     @Environment(\.moreTab) private var moreTab
     @Environment(\.usesGlass) private var usesGlass
@@ -366,13 +367,13 @@ public struct NavigationStack<Data, Root: View>: View {
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title).environment(\.moreTab, nil)
                 .environment(\.outerSearch, nil)
-                .observePreference(BarKey.self) { [outerSearch, column, hasSmallTitles, before = previous.map(store.title(for:))] in
+                .observePreference(BarKey.self) { [outerSearch, column, hasToggle = splitToggle != nil, hasSmallTitles, before = previous.map(store.title(for:))] in
                     var content = $0
                     if id == 0, column == nil, content.search == nil { content.search = outerSearch?.content }
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
-                    title.hasNoBar.set(previous == nil && leave == nil && (!isWide || column == nil) && $0.hasNothing && content.search == nil, transaction: .current)
+                    title.hasNoBar.set(previous == nil && leave == nil && (!isWide || column == nil && !hasToggle) && $0.hasNothing && content.search == nil, transaction: .current)
                     title.hasSubtitle.set(usesGlass && $0.hasLargeSubtitle, transaction: .current)
                     title.asksForLarge = $0.isLarge(after: before)
                     title.isLarge.set(title.asksForLarge && $0.asShown.title?.isBlank == false && !hasSmallTitles, transaction: .current)
@@ -551,6 +552,7 @@ private struct NavigationBarHost: View {
     @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
     let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, floats: (SearchContent) -> Bool, back: @MainActor () -> Void
     @Environment(\.splitColumn) private var splitColumn
+    @Environment(\.splitToggle) private var splitToggle
     /// Whether the bar of the More tab is above this one.
     var isBelowBar = false
     @Environment(\.isInSheet) private var isInSheet
@@ -561,7 +563,7 @@ private struct NavigationBarHost: View {
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
-        if previous == nil, !isWide || splitColumn == nil, content.hasNothing {
+        if previous == nil, !isWide || splitColumn == nil && splitToggle == nil, content.hasNothing {
             // Nothing to show.
         } else if !content.isHidden, !(floats && isSearching) {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
