@@ -69,6 +69,7 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
     _items = [i copy]; _own = [a copy];
     // On an iPad it points at what the app names as its source. A narrow window has the sheet instead.
     self.modalPresentationStyle = SIMOnPad() ? UIModalPresentationPopover : UIModalPresentationPageSheet;
+    self.popoverPresentationController.backgroundColor = UIColor.systemGroupedBackgroundColor;  // the arrow too
     (self.popoverPresentationController.adaptiveSheetPresentationController ?: self.sheetPresentationController).detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
   }
   return self;
