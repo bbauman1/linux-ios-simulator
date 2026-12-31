@@ -494,8 +494,8 @@ template <uint32_t Format, bool Together, class P> TM_IN F4 texels(P p) {
   }
   return o;
 }
-template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, int level, const i8 *x, const i8 *y, const f8 *f, F4 *out) {
-  const uint8_t *base = t->bytes[level];
+template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, int level, const i8 *x, const i8 *y, const f8 *f, F4 *out, uint32_t slice = 0) {
+  const uint8_t *base = t->bytes[level] + slice * t->slice;
   const size_t stride = t->stride[level];
   const i8 count = {0, 1, 2, 3, 4, 5, 6, 7};
 #ifdef __AVX2__
@@ -561,7 +561,7 @@ TM_IN bool wrapped(i8 &i, int n, int mode) {
   return !any_of(i < 0);
 }
 // One level of a plain picture. False where that isn't enough.
-__attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, F4 *out, int level, bool smooth) {
+__attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, F4 *out, int level, bool smooth, uint32_t slice = 0) {
   if (!t || !t->levels || t->swizzled || t->volume) return false;
   const int w = t->width[level], h = t->height[level];
   if (!s.pixels) x *= (float)w, y *= (float)h;
@@ -572,7 +572,7 @@ __attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSample
   i8 i[2] = {__builtin_convertvector(lowX, i8), 0}, j[2] = {__builtin_convertvector(lowY, i8), 0};
   if (smooth) f[0] = x - lowX, f[1] = y - lowY, i[1] = i[0] + 1, j[1] = j[0] + 1;
   if (!wrapped(i[0], w, s.s) || !wrapped(j[0], h, s.t) || (smooth && (!wrapped(i[1], w, s.s) || !wrapped(j[1], h, s.t)))) return false;
-#define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, level, i, j, f, out); else look_up<N, BYTES, false>(t, level, i, j, f, out); return true;
+#define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, level, i, j, f, out, slice); else look_up<N, BYTES, false>(t, level, i, j, f, out, slice); return true;
   switch (t->format) {
     TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(30, 2) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
   }
@@ -580,13 +580,13 @@ __attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSample
   return false;
 }
 // With the level of detail that each pixel wants, as in tm_look
-__attribute__((noinline)) static bool detailed8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, f8 lod, F4 *out) {
+__attribute__((noinline)) static bool detailed8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, f8 lod, F4 *out, uint32_t slice = 0) {
   if (!t || !t->levels) return false;
   lod = vmax(lod, (f8)(s.lodMin / 128.f));
   const i8 less = (i8)(lod > 0);
   if (s.min != s.mag && any_of(less) && any_of(~less)) return false;
   const bool smooth = any_of(less) ? s.min : s.mag;
-  if (!s.mip || t->levels == 1) return sample8(t, s, x, y, out, 0, smooth);
+  if (!s.mip || t->levels == 1) return sample8(t, s, x, y, out, 0, smooth, slice);
   if (s.lodMax) lod = vmin(lod, (f8)((s.lodMax - 1) / 128.f));
   const int most = t->levels - 1;
   lod = vmin(vmax(lod, (f8)0.f), (f8)(float)most);
@@ -599,10 +599,71 @@ __attribute__((noinline)) static bool detailed8(const TMTexture *t, const TMSamp
     const f8 share = (f8)((i8)((f8)(1 - f)) & (i8)(l == k)) + (f8)((i8)f & (i8)(l == k - 1));
     if (!any_of((i8)(share > 0))) continue;
     F4 c;
-    if (!sample8(t, s, x, y, &c, k, smooth)) return false;
+    if (!sample8(t, s, x, y, &c, k, smooth, slice)) return false;
     for (int n = 0; n < 4; n++) all.v[n] = all.v[n].v + c.v[n].v * share;
   }
   *out = all;
+  return true;
+}
+// Which side of a cube each direction meets, and where, as in tm_cube
+TM_IN i8 cube8(const V<F, 3> &p, f8 &u, f8 &v) {
+  const f8 x = p.x.v, y = p.y.v, z = p.z.v, ax = vmax(x, -x), ay = vmax(y, -y), az = vmax(z, -z);
+  const i8 onX = (i8)(ax >= ay) & (i8)(ax >= az), onY = ~onX & (i8)(ay >= az), lowX = (i8)(x < 0), lowY = (i8)(y < 0), lowZ = (i8)(z < 0);
+  const f8 most = pick(onX, ax, pick(onY, ay, az)), k = pick((i8)(most > 0), 0.5f / most, (f8)(i8)0);
+  u = pick(onX, pick(lowX, z, -z), pick(onY, x, pick(lowZ, -x, x))) * k + 0.5f;
+  v = pick(onY, pick(lowY, -z, z), -y) * k + 0.5f;
+  return (onX & (lowX & 1)) | (onY & (2 + (lowY & 1))) | (~(onX | onY) & (4 + (lowZ & 1)));
+}
+// Neighbors mostly look at the same side of a cube, or at two of them.
+__attribute__((noinline)) static bool around8(const TMTexture *t, const TMSampler &s, const V<F, 3> &p, const f8 &lod, F4 *out) {
+  if (!t || t->slices < 6 || any_of((i8)(p.x.v != p.x.v) | (i8)(p.y.v != p.y.v) | (i8)(p.z.v != p.z.v))) return false;
+  f8 u, v;
+  const i8 face = cube8(p, u, v);
+  i8 left = (i8)(face >= 0);
+  do {
+    int k = 0;
+    while (!left[k]) k++;
+    const i8 here = (i8)(face == face[k]);
+    F4 c;
+    if (!detailed8(t, s, u, v, lod, &c, (uint32_t)face[k])) return false;
+    for (int n = 0; n < 4; n++) out->v[n] = pick(here, c.v[n].v, out->v[n].v);
+    left &= ~here;
+  } while (any_of(left));
+  return true;
+}
+// Numbers of a plain depth picture, at places that lie in it
+TM_IN f8 depth8(const TMTexture *t, const i8 &x, const i8 &y) {
+  const uint8_t *base = t->bytes[0];
+  const size_t stride = t->stride[0];
+#ifdef __AVX2__
+  const i8 at = y * (int)(stride / 4) + x;
+  return (f8)__builtin_ia32_gatherd_ps256((__attribute__((vector_size(32))) float){}, (const float *)base, (__attribute__((vector_size(32))) int)at, (__attribute__((vector_size(32))) float)(i8)(at | -1), 4);
+#else
+  f8 o;
+  for (int i = 0; i < L; i++) o[i] = *(const float *)(base + (size_t)y[i] * stride + (size_t)x[i] * 4);
+  return o;
+#endif
+}
+TM_IN bool plain_depth(const TMTexture *t) { return t && t->levels && t->format == 252 && !t->swizzled && !t->volume && (size_t)t->stride[0] * t->height[0] < 0x7fffffff; }
+__attribute__((noinline)) static bool compared8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, const f8 &to, f8 *out) {
+  if (!plain_depth(t) || s.s == 5 || s.t == 5) return false;
+  const int w = t->width[0], h = t->height[0];
+  if (!s.pixels) x *= (float)w, y *= (float)h;
+  x = vmin(vmax(x, -1e6f), 1e6f), y = vmin(vmax(y, -1e6f), 1e6f);
+  if (s.mag) x -= 0.5f, y -= 0.5f;
+  const f8 lowX = vfloor(x), lowY = vfloor(y), fx = x - lowX, fy = y - lowY;
+  i8 i[2] = {__builtin_convertvector(lowX, i8), 0}, j[2] = {__builtin_convertvector(lowY, i8), 0};
+  i[1] = i[0] + 1, j[1] = j[0] + 1;
+  if (!wrapped(i[0], w, s.s) || !wrapped(j[0], h, s.t) || !wrapped(i[1], w, s.s) || !wrapped(j[1], h, s.t)) return false;
+  auto one = [&](int a, int b) {
+    const f8 v = depth8(t, i[a], j[b]);
+    i8 m;
+    switch (s.compare) { case 0: m = (i8)(v != v) & 0; break; case 1: m = (i8)(to < v); break; case 2: m = (i8)(to == v); break; case 3: m = (i8)(to <= v); break; case 4: m = (i8)(to > v); break; case 5: m = (i8)(to != v); break; case 6: m = (i8)(to >= v); break; default: m = (i8)(v == v) | -1; }
+    return (f8)(m & (i8)(f8)((f8)(i8)0 + 1.f));
+  };
+  if (!s.mag) { *out = one(0, 0); return true; }
+  const f8 a = one(0, 0), b = one(1, 0), c = one(0, 1), d = one(1, 1), top = a + (b - a) * fx, low = c + (d - c) * fx;
+  *out = top + (low - top) * fy;
   return true;
 }
 // Whether the eight pixels are a block of four by two. Then each has its neighbors for derivatives and levels of detail.
@@ -728,7 +789,20 @@ template <class T, access A = access::sample> struct depth2d {
   template <class... O> TM_IN F sample_compare(const sampler &s, const V<F, 2> &p, const F &to, const O &...o) const { const auto m = one(); return each_one([&](int i) { return m.sample_compare(s, place2(p, i), to.v[i], o...); }); }
   TM_IN F4 gather(const sampler &s, const V<F, 2> &p) const { const auto m = one(); return each_pixel([&](int i) { return m.gather(s, place2(p, i)); }); }
   TM_IN F4 gather_compare(const sampler &s, const V<F, 2> &p, const F &to) const { const auto m = one(); return each_pixel([&](int i) { return m.gather_compare(s, place2(p, i), to.v[i]); }); }
-  TM_IN F read(const V<U, 2> &p) const { const auto m = one(); return each_one([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN F sample_compare(const sampler &s, const V<F, 2> &p, const F &to) const {
+    f8 o;
+    if (__builtin_expect(compared8(t, s.v, p.x.v, p.y.v, to.v, &o), 1)) return o;
+    const auto m = one();
+    return each_one([&](int i) { return m.sample_compare(s, place2(p, i), to.v[i]); });
+  }
+  TM_IN F read(const V<U, 2> &p) const {
+    if (__builtin_expect(plain_depth(t), 1)) {  // 0 outside
+      const i8 in = (i8)(p.x.v < t->width[0]) & (i8)(p.y.v < t->height[0]);
+      return (f8)((i8)depth8(t, (i8)p.x.v & in, (i8)p.y.v & in) & in);
+    }
+    const auto m = one();
+    return each_one([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); });
+  }
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };
@@ -751,6 +825,8 @@ template <access A> struct texturecube<F, A> {
   TM_IN metal::texturecube<float> one() const { return metal::texturecube<float>{t}; }
   TM_IN F4 sample(const sampler &s, const V<F, 3> &p) const { return sample(s, p, bias(0.f)); }
   TM_IN F4 sample(const sampler &s, const V<F, 3> &p, const bias &b) const {
+    F4 o;
+    if (__builtin_expect(around8(t, s.v, p, detail(p, b.v.v), &o), 1)) return o;
     const auto m = one();
     auto one3 = [](const V<F, 3> &a, int i) { return float3{a.x.v[i], a.y.v[i], a.z.v[i]}; };
     if (!tm_quads) return each_pixel([&](int i) { return m.sample(s, one3(p, i), metal::bias(b.v.v[i])); });
@@ -758,7 +834,14 @@ template <access A> struct texturecube<F, A> {
     const V<F, 3> x = dfdx(p) * far, y = dfdy(p) * far;
     return each_pixel([&](int i) { return m.sample(s, one3(p, i), metal::gradientcube(one3(x, i), one3(y, i))); });
   }
-  TM_IN F4 sample(const sampler &s, const V<F, 3> &p, const level &l) const { const auto m = one(); return each_pixel([&](int i) { return m.sample(s, float3{p.x.v[i], p.y.v[i], p.z.v[i]}, metal::level(l.v.v[i])); }); }
+  // How far the direction turns from pixel to pixel, as a share of the side
+  TM_IN f8 detail(const V<F, 3> &p, const f8 &bias) const {
+    if (!tm_quads || !t) return bias;
+    const V<F, 3> x = tm_across(p), y = tm_down(p);
+    const f8 a = vmax(vmax(vmax(p.x.v, -p.x.v), vmax(p.y.v, -p.y.v)), vmax(vmax(p.z.v, -p.z.v), (f8)1e-12f)), size = t->width[0] * 0.5f / a;
+    return 0.5f * log2(F(vmax(vmax(dot(x, x).v, dot(y, y).v) * size * size, (f8)1e-12f))).v + bias;
+  }
+  TM_IN F4 sample(const sampler &s, const V<F, 3> &p, const level &l) const { F4 o; if (__builtin_expect(around8(t, s.v, p, l.v.v, &o), 1)) return o; const auto m = one(); return each_pixel([&](int i) { return m.sample(s, float3{p.x.v[i], p.y.v[i], p.z.v[i]}, metal::level(l.v.v[i])); }); }
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };

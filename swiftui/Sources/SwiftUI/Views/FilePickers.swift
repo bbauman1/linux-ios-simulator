@@ -40,6 +40,11 @@ func fileName(_ name: String?, _ type: UTType) -> String {
 struct FileEntry: Identifiable {
     let url: URL, isFolder: Bool, size: Int, date: Date?
     var id: String { url.path }
+    /// A folder that the app reads as one document.
+    func isPackage(for types: [UTType]) -> Bool {
+        guard isFolder, let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        return types.contains { type.conforms(to: $0) }
+    }
     var type: UTType? { isFolder ? .folder : UTType(filenameExtension: url.pathExtension) }
     var icon: String {
         guard let type, !isFolder else { return isFolder ? "folder.fill" : "doc" }
@@ -68,9 +73,9 @@ struct FilePanel: View {
 struct FileFolder: View {
     let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void
     @State private var chosen: Set<String> = []
+    private var types: [UTType] { switch purpose { case .open(let all, _), .browse(let all): all; default: [] } }
     private func isChoice(_ entry: FileEntry) -> Bool {
-        let types: [UTType]
-        switch purpose { case .open(let all, _), .browse(let all): types = all; default: return false }
+        if entry.isPackage(for: types) { return true }
         guard let type = entry.type else { return false }
         return types.contains { type.conforms(to: $0) }
     }
@@ -96,7 +101,7 @@ struct FileFolder: View {
         List {
             if case .save(let name) = purpose { Section { LabeledContent("Name") { Text(verbatim: name) } } }
             ForEach(entries) { entry in
-                if entry.isFolder {
+                if entry.isFolder, !entry.isPackage(for: types) {
                     NavigationLink { FileFolder(folder: entry.url, title: entry.url.lastPathComponent, purpose: purpose, finish: finish) } label: { label(entry) }
                 } else {
                     Button {
@@ -169,7 +174,11 @@ extension View {
         let shows = Binding(get: { isPresented.wrappedValue && item != nil }, set: { isPresented.wrappedValue = $0 })
         return exporter(shows, fileName(defaultFilename, type), { url in
             guard let item else { return }
-            try await item.exported(as: type).write(to: url, options: .atomic)
+            // As a file, since it may be a folder that counts as one.
+            try await item.withExportedFile(contentType: type) { file in
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                try FileManager.default.moveItem(at: file, to: url)
+            }
         }, onCompletion, onCancellation)
     }
     nonisolated public func fileExporter<C: Collection, T: Transferable>(isPresented: Binding<Bool>, items: C, contentTypes: [UTType] = [], onCompletion: @escaping (Result<[URL], any Error>) -> Void,

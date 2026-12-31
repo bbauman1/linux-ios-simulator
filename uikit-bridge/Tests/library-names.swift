@@ -55,6 +55,9 @@ final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoi
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
 typealias Face = UIFont
+final class Archived: UIView {
+  override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode("tab", forKey: "kind") }
+}
 @main @MainActor struct Main {
   static var failed = 0
   static func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
@@ -67,6 +70,9 @@ typealias Face = UIFont
     let l = CALayer(); l.setValue(2, forKeyPath: "transform.scale"); check(l.transform.m11 == 2 && (l.value(forKeyPath: "transform.scale") as? NSNumber)?.doubleValue == 2, "key paths"); l.minificationFilterBias = 1
     UIView.beginAnimations("a", context: nil); UIView.setAnimationDuration(0.3); UIView.setAnimationCurve(.easeIn); UIView.setAnimationDelay(0); UIView.setAnimationRepeatCount(1)
     UIView.setAnimationDelegate(Owner()); UIView.setAnimationDidStop(#selector(Owner.stopped)); UIView.setAnimationBeginsFromCurrentState(true); UIView.setAnimationTransition(.flipFromLeft, for: v, cache: true); UIView.commitAnimations()
+    let inner = UISegmentedControl(items: ["a", "b"]).subviews
+    check(inner.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && inner.contains { NSStringFromClass(type(of: $0)) == "_UILiquidLensView" }, "names of inner views")
+    check("\(type(of: v)) \(type(of: s)) \(type(of: 1))" == "UIView Swipe Int" && NSStringFromClass(type(of: UILabel())).hasSuffix("UILabel"), "names of other classes")
     check(UISegmentedControl.noSegment == -1 && UISegmentedControl().selectedSegmentIndex == UISegmentedControl.noSegment, "noSegment")
     if failed > 100 { _ = Bundle.main.loadNibNamed("Missing", owner: nil, options: nil)?.first as? UIView }  // stops the app, as Apple's does
     let a = UIView(); v.addSubview(a)
@@ -90,7 +96,7 @@ typealias Face = UIFont
     let window = UIApplication.shared.delegate?.window; check(window??.isHidden != true, "a delegate's window in a constant")
     let session = UIApplication.shared.openSessions.first; session?.stateRestorationActivity = NSUserActivity(activityType: "a"); check(session == nil || session!.stateRestorationActivity?.activityType == "a", "a session's activity")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
-    #if !_runtime(_ObjC)  // The rewriter turns these casts into calls. The compiler for Objective-C uses no rewriter.
+    #if !_runtime(_ObjC) || REWRITTEN  // The rewriter turns these casts into calls, for the compiler for Objective-C too.
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
     #endif
@@ -98,6 +104,8 @@ typealias Face = UIFont
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
+    #endif
+    #if !_runtime(_ObjC) || REWRITTEN
     let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))
     for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
       let own = CTRunGetAttributes(run) as NSDictionary, all = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
@@ -118,6 +126,8 @@ typealias Face = UIFont
     let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")
     let red = NSMutableAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red]); red.append(NSAttributedString(string: "b", attributes: [.foregroundColor: UIColor.red]))
     check(Set([Line(text: red), Line(text: NSAttributedString(string: "ab", attributes: [.foregroundColor: UIColor.red]))]).count == 1, "equal texts")
+    let writer = NSKeyedArchiver(requiringSecureCoding: false); Archived().encode(with: writer); writer.finishEncoding()
+    check((try? NSKeyedUnarchiver(forReadingFrom: writer.encodedData))?.decodeObject(forKey: "kind") as? String == "tab", "a view that is written to an archive")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

@@ -242,6 +242,7 @@ SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *)
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);
+SR_API SrColor sr_context_fill_color(const SrContext *);  // the one in force; black in a new context
 SR_API void sr_context_set_stroke_color(SrContext *, SrColor);
 SR_API void sr_context_set_line_width(SrContext *, double);
 SR_API void sr_context_set_line_cap(SrContext *, SrLineCap);

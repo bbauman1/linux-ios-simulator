@@ -3411,6 +3411,30 @@ static void anchors_in_front() {
     sr_release(root);
 }
 // Apps ask for iOS's own fonts by name and expect to get one.
+// SF Mono never joins two signs into one, as our stand-in would: the first of "!=" looks like that of "!x".
+static void mono_signs() {
+    SrFont *f = sr_font_create("system-mono", 20, 400, false);
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = f;
+    SrContext *c[2];
+    double cell = 0;
+    for (int i = 0; i < 2; i++) {
+        SrText *t = sr_text_create();
+        sr_text_append(t, i ? "!x" : "!=", 2, &a);
+        SrParagraphStyle st = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &st);
+        cell = sr_text_layout_size(l).width / 2;
+        c[i] = sr_context_create_bitmap(40, 40, 2);
+        sr_context_draw_text(c[i], l, SrPoint{0, 0});
+        sr_release(l); sr_release(t);
+    }
+    bool same = true;
+    std::vector<uint8_t> px[2];
+    for (int i = 0; i < 2; i++) { px[i].resize(80 * 80 * 4); SrImage *o = sr_context_copy_image(c[i]); sr_image_read_rgba(o, px[i].data(), 320, true); sr_release(o); }
+    for (int y = 0; y < 80; y++) same = same && !std::memcmp(&px[0][y * 320], &px[1][y * 320], ((size_t)(cell * 2) - 1) * 4);
+    CHECK(same);
+    sr_release(c[0]); sr_release(c[1]); sr_release(f);
+}
 static void ios_font_names() {
     auto check = [](const char *name, double weight, bool italic) {
         SrFont *f = sr_font_create_postscript(name, 12);
@@ -3420,6 +3444,12 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    // Weights inside one variable font go by the names that the file gives them.
+    if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
+        SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);
+        CHECK(bold && sr_font_weight(bold) > sr_font_weight(thin));
+        sr_release(bold); sr_release(thin);
+    }
     CHECK(!sr_font_create_postscript("HelveticaNeue-Bouncy", 12) && !sr_font_create_postscript("Lobster-Regular", 12) && !sr_font_create_postscript("System", 12));
 }
 // Pages over pages: what something solid hides isn't drawn, and a page in a round clip isn't copied. Neither may show.
@@ -4769,6 +4799,7 @@ int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     old_png_gamma();
     ios_font_names();
+    mono_signs();
     display_p3();
     paths();
     corners();
