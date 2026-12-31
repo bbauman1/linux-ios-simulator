@@ -101,6 +101,14 @@
    "since": 1798678066.7438653,
    "ok": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
    "on": "d8cc5a8fe75a9e659ef654add7faad5cdf812fc5"
+  },
+  {
+   "pr": 1000100,
+   "branch": "sound/players-on-main",
+   "sha": "884b2b003c475975e540962cb2b3309a5df022ea",
+   "title": "Sound players are made at once and leave no files behind",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA game that makes a pool of sound players at launch froze for about 2 seconds, and left a temporary file behind for each player made from data.\n\n**Speed:** each `AVAudioPlayer` started ffprobe and waited for it. The length, channels and rate of WAV, AIFF, CAF, MP3 and AAC in M4A now come straight from the file's header. Anything unusual (Apple Lossless, fragmented files, HE-AAC) still goes to ffprobe, once per file.\n\n| In an app, debug build, four cores | Before | Now |\n| --- | --- | --- |\n| 10 players from one WAV file | about 1000 ms (reported) | 1.1 to 1.5 ms |\n| 10 players from data | about 1100 ms (reported) | 0.4 to 0.6 ms |\n| 21 players from data | about 2 s (reported) | 0.2 to 0.3 ms |\n\n**Files:** `AVAudioPlayer(data:)` keeps the sound in a nameless file in memory, which players of the same sound share. It is gone when the app ends, also after a crash or a kill.\n\n**Checks:** SoundTests passes 91 of 91, with new ones for pools, data that isn't sound, files left behind, and lengths of 11 kinds of files. An app that was started, restarted and stopped three times left no files (62 per two launches before).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798678652.7086046
   }
  ],
  "refused": {
@@ -114,8 +122,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678638.1877685,
-  "beat": 1798678638.187769
+  "since": 1798678654.5220995,
+  "beat": 1798678654.5220997
  },
  "limit": 8,
  "runs": [
@@ -397,7 +405,7 @@
   1000078,
   1000092
  ],
- "last": 1000099,
+ "last": 1000100,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
