@@ -1021,6 +1021,7 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
+    @State private var depths = SheetDepths()
     /// Sheets that leave what is behind them usable.
     @State private var open: Set<Int> = []
     @Environment(\.editing) private var editing
@@ -1052,7 +1053,7 @@ struct PresentationRoot<Content: View>: View {
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
                     $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
-                .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .modifyItems { [ids = usesGlass ? [] : presented.map(\.id), isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard, depth: { [depths] in ids.compactMap { depths.values[$0] }.max() }) }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
@@ -1060,7 +1061,7 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(item: item, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
                 .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
@@ -1092,7 +1093,7 @@ struct PresentationRoot<Content: View>: View {
 }
 struct PresentationView: View {
     let item: Presentation
-    var isBehind = false, isOver = false
+    var depths: SheetDepths?, isBehind = false, isOver = false
     let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
@@ -1103,7 +1104,7 @@ struct PresentationView: View {
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
-            SheetView(item: item, isBehind: isBehind, isOver: isOver, setFull: setFull)
+            SheetView(item: item, depths: depths, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
         case .dialog where (usesGlass || isWide) && item.anchor != nil:
@@ -1143,23 +1144,28 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
-        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = isCard ? (window.width - 32) / window.width : 1
+        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
+        // The way down is even, and the sides come in a little sooner, by up to 16 points.
+        let depth = self.depth() ?? (isCard ? 1 : 0), scale = 1 - 32 * depth * (1 + 0.38 * (1 - depth)) / max(window.width, 33)
         var black = RenderNode(id: -id, frame: window)
-        black.opacity = isCard ? 1 : 0
+        black.opacity = depth > 0 ? 1 : 0
+        // There from the first moment to the last.
+        black.animation = depth > 0 ? .use(nil) : .transform { $0.map { _ in .linear(duration: 0.05).delay(0.35) } }
         black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: isCard ? context.safeArea.minY - context.container.minY : 0))
+        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: depth * (context.safeArea.minY - context.container.minY)))
         // Never quite square, so that both forms have the same corners to blend.
-        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0.001).path(in: card.bounds)
+        card.clip = RoundedRectangle(cornerRadius: depth == 1 ? 10 / scale : max(min(20 * depth, 1) * (context.safeArea.minY > 30 ? 55 - 45 * depth : 10), 0.001)).path(in: card.bounds)
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
-        dim.opacity = isCard ? 1 : 0
+        // Below the full height, the sheet's own shade covers the window.
+        dim.opacity = isCard ? depth : 0
         card.children.append(dim)
         return [black, card]
     }

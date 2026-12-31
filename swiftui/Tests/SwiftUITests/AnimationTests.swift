@@ -686,6 +686,30 @@ import Testing
         // What is in the row goes on with the app's animation.
         #expect(late.opacity > 0.5 && late.opacity < 0.95 && start.opacity > end.opacity)
     }
+    /// The numbers are read off Apple's recording of test app 11: the top of the sheet, and the top and side of the screen behind it.
+    @Test(arguments: [(323, 13, 4.67), (231, 29, 9.67), (121, 49, 14.0)]) func screensSinkBackWithTheFinger(top: Double, down: Double, side: Double) throws {
+        struct Page: View { var body: some View { Color.red.sheet(isPresented: .constant(true)) { Text("Here").frame(maxWidth: .infinity, maxHeight: .infinity).presentationDetents([.medium, .large]) } } }
+        var environment = EnvironmentValues()
+        environment.systemVersion = 18
+        let h = ViewHost(size: CGSize(width: 393, height: 852), safeAreaInsets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0), environment: environment, rootView: Page())
+        func card() -> CGRect? {
+            func find(_ node: RenderNode, _ y: CGFloat) -> CGRect? {
+                if case .scale(let x, _, .top)? = node.transforms.first, node.frame.width == 393, node.clip != nil { return CGRect(x: 393 * (1 - x) / 2, y: y + node.frame.minY, width: 0, height: 0) }
+                for child in node.children { if let found = find(child, y + node.frame.minY) { return found } }
+                return nil
+            }
+            return find(h.render(), 0)
+        }
+        #expect(card()?.origin == .zero)
+        // At medium height, the sheet begins at 396.
+        h.touchBegan(at: CGPoint(x: 200, y: 450), time: 1)
+        for step in 1...10 { h.touchMoved(at: CGPoint(x: 200, y: 450 - (396 - top) * Double(step) / 10), time: 1 + Double(step) / 10) }
+        let place = try #require(card())
+        #expect(abs(place.minY - down) < 2.5 && abs(place.minX - side) < 0.7, "\(place)")
+        h.touchEnded(at: CGPoint(x: 200, y: 200), time: 5)
+        h.advance(to: 9)
+        #expect(card().map { [0, 59].contains($0.minY) } == true)
+    }
     @Test func lastRowsOfMenusComeLater() throws {
         struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
         let h = phone(Page()), player = Player(h)
