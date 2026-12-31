@@ -18,8 +18,8 @@
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Apps made in Swift Playgrounds (`.swiftpm` packages with `.iOSApplication`) build and run.\n- Project files written as XML are read.\n- Compiled libraries of a package are found when its name has capitals, and no Core ML class is generated if the app has its own.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for Swift Playgrounds apps, XML projects, storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n**More for apps made in Swift Playgrounds and for packages**\n- `import SwiftUICore` works as `import SwiftUI`; `#colorLiteral` can be a `CGColor`; `NSDictionary(contentsOf:error:)`, `Text(DateInterval)`, `TabView` with an optional selection, `GCMouseInput.mouseMovedHandler`.\n- Files that import GameplayKit see SpriteKit and SceneKit, and files that import Vision see Core ML.\n- A package that describes its demo app only where `AppleProductTypes` can be imported builds that app. Demo apps of its dependencies are left out.\n- A folder's package is opened rather than CocoaPods' `_Pods.xcodeproj` or a project that an old SwiftPM made from it.\n- `#if canImport(CoreML.MLState)` is true for the modules we have, and `os` has what the newest swift-argument-parser asks of a lock.\n\n**Objective-C**\n- `action == @selector(copy:)` compares names. Linux's runtime can hold several records for one name, so it was false for selectors from UIKit.\n\n**Stopping and messages**\n- When simbuild is stopped, by Ctrl-C or a time limit, the build or compiler setup that it started ends too. It used to go on for many minutes and could write into the next setup's files.\n- If a project is built without the workspace that has its packages, the message names that workspace.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798689480.3873715,
    "hurry": false,
-   "ok": "9851c9fcc2ccf58c45e774155ba5183a748fdb5c",
-   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
+   "ok": "5e7fd03feb775dfb627d45b494386c00377d020a",
+   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412"
   },
   {
    "pr": 1000182,
@@ -102,23 +102,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798695583.415681,
-  "beat": 1798695583.415681
+  "since": 1798695589.7525947,
+  "beat": 1798695589.7525947
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c17c5113",
-   "kind": "check",
-   "prs": [
-    1000174
-   ],
-   "shas": [
-    "5e7fd03feb775dfb627d45b494386c00377d020a"
-   ],
-   "since": 1798693934.7311895,
-   "beat": 1798695478.980582
-  },
   {
    "by": "2a3a1243",
    "kind": "check",
