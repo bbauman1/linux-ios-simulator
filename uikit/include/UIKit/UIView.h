@@ -146,6 +146,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (CGRect)alignmentRectForFrame:(CGRect)frame;
 - (CGRect)frameForAlignmentRect:(CGRect)alignmentRect;
 /// The view inside this one whose text the baselines follow. This view itself unless a subclass says otherwise.
+/// From before iOS 9, with one view for both
+- (UIView *)viewForBaselineLayout NS_SWIFT_NAME(forBaselineLayout());
 @property(nonatomic, readonly, strong) UIView *viewForFirstBaselineLayout NS_SWIFT_NAME(forFirstBaselineLayout);
 @property(nonatomic, readonly, strong) UIView *viewForLastBaselineLayout NS_SWIFT_NAME(forLastBaselineLayout);
 - (void)drawRect:(CGRect)rect;
@@ -229,7 +231,6 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
 @property(nullable, nonatomic, copy) NSString *accessibilityValue;
 @property(nullable, nonatomic, copy) NSString *accessibilityHint;
-@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
 @property(nonatomic) UIAccessibilityTraits accessibilityTraits;
 @property(nonatomic) BOOL accessibilityViewIsModal;
 /// Whether something that folds is open.

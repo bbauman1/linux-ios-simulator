@@ -236,6 +236,7 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }  // comes back here with a frame
 - (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
 - (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {

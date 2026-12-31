@@ -217,3 +217,9 @@ extension String {
 }
 public let kCFURLContentModificationDateKey: CFString = "NSURLContentModificationDateKey", kCFURLCreationDateKey: CFString = "NSURLCreationDateKey"
 public let kCFURLFileSizeKey: CFString = "NSURLFileSizeKey", kCFURLIsDirectoryKey: CFString = "NSURLIsDirectoryKey", kCFURLIsExcludedFromBackupKey: CFString = "NSURLIsExcludedFromBackupKey"
+
+extension Locale {
+  private static func direction(_ n: Int) -> LanguageDirection { let all: [LanguageDirection] = [.unknown, .leftToRight, .rightToLeft, .topToBottom, .bottomToTop]; return all.indices.contains(n) ? all[n] : .unknown }
+  public static func characterDirection(forLanguage code: String) -> LanguageDirection { direction(Int(NSLocale.characterDirection(forLanguage: code))) }
+  public static func lineDirection(forLanguage code: String) -> LanguageDirection { direction(Int(NSLocale.lineDirection(forLanguage: code))) }
+}

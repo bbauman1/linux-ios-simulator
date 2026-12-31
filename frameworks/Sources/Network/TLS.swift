@@ -8,6 +8,7 @@ public typealias sec_protocol_options_t = SecProtocolOptions
 public typealias sec_protocol_metadata_t = SecProtocolMetadata
 public final class SecProtocolOptions: @unchecked Sendable {
     var protocols: [String] = [], serverName: String?, least: tls_protocol_version_t?, most: tls_protocol_version_t?, verifies = true
+    var identity: sec_identity_t?
     var decide: (block: sec_protocol_verify_t, queue: DispatchQueue)?
 }
 public final class SecProtocolMetadata: @unchecked Sendable {

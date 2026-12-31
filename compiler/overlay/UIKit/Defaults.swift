@@ -9,6 +9,8 @@ extension UIAction {
     if state != .off { self.state = state }
   }
 }
+public typealias UIActionHandler = UIAction.Handler
+extension UICollectionViewFlowLayout { public class var automaticSize: CGSize { UICollectionViewFlowLayoutAutomaticSize } }
 extension UIControl.State {
   /// C's zero flag is hidden from Swift, so UIKit adds it back.
   public static var normal: UIControl.State { [] }

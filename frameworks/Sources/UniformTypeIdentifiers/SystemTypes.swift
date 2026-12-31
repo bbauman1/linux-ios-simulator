@@ -71,6 +71,7 @@ let systemTypes: [(String, String, String, String, String)] = [
     ("public.jpeg", "public.image", "jpeg jpg jpe jfif", "image/jpeg image/jpg", "JPEG image"),
     ("public.tiff", "public.image", "tiff tif", "image/tiff", "TIFF image"),
     ("public.jpeg-2000", "public.image", "jp2 jpf jpx j2k j2c", "image/jp2", "JPEG 2000 image"),
+    ("com.adobe.raw-image", "public.camera-raw-image", "dng", "image/x-adobe-dng", "Digital Negative image"),
     ("public.jpeg-xl", "public.image", "jxl", "image/jxl", "JPEG XL image"),
     ("public.avif", "public.heif-standard", "avif", "image/avif", "AVIF image"),
     ("com.compuserve.gif", "public.image", "gif", "image/gif", "GIF image"),
@@ -204,6 +205,7 @@ extension UTType {
     public static let webArchive = UTType(known: "com.apple.webarchive")
     public static let image = UTType(known: "public.image")
     public static let jpeg = UTType(known: "public.jpeg")
+    public static let dng = UTType(known: "com.adobe.raw-image")
     public static let jpegxl = UTType(known: "public.jpeg-xl")
     public static let tiff = UTType(known: "public.tiff")
     public static let gif = UTType(known: "com.compuserve.gif")

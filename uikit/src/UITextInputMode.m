@@ -7,4 +7,6 @@ NSNotificationName const UITextInputCurrentInputModeDidChangeNotification = @"UI
 @end
 @implementation UIResponder (UITextInputMode)
 - (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
+- (NSString *)textInputContextIdentifier { return nil; }
++ (void)clearTextInputContextIdentifier:(NSString *)identifier {}
 @end

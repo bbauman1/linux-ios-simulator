@@ -470,6 +470,7 @@ def main(src, dst):
             t, k = re.subn(a, b, t, flags=re.M)
             if not k: sys.exit(f'{name}: nothing matches {a}')
         for block in SENDABLE.get(name, []): t = sendable(t, block)
+        if name == 'NSException.h': t = t.replace('NSUncaughtExceptionHandler(NSException *exception)', 'NSUncaughtExceptionHandler(NSException *_Nonnull exception)')
         if name == 'NSValue.h': t = numbers(t)
         # A pointer into the object: with this, Swift keeps the object while the pointer is used.
         t = re.sub(r'(?m)^(@property [^\n;]*[ *](?:bytes|mutableBytes|UTF8String|fileSystemRepresentation|objCType|methodReturnType));', r'\1 __attribute__((objc_returns_inner_pointer));', t)

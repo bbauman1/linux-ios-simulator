@@ -285,7 +285,7 @@ open class AVAssetResourceLoadingRequest: NSObject, @unchecked Sendable {
   open func finishLoading(with error: (any Error)?) { failure = error ?? AVError(.unknown); finishLoading() }
 }
 open class AVAssetResourceLoadingContentInformationRequest: NSObject, @unchecked Sendable {
-  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, renewalDate: Date?
+  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, isEntireLengthAvailableOnDemand = false, renewalDate: Date?
   open var allowedContentTypes: [String]? { nil }
 }
 open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {

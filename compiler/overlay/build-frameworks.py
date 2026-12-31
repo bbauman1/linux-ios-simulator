@@ -88,7 +88,7 @@ def coremidi(): modules('CoreMIDITypes'); return []
 OBJC = {'Contacts', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView'}
@@ -116,7 +116,7 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
-        module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
+        module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(own(n), f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:

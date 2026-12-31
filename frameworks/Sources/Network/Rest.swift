@@ -442,27 +442,6 @@ public struct nw_quic_stream_type_t: RawRepresentable, Hashable, @unchecked Send
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
-public struct Bonjour: @unchecked Sendable {
-  init() {}
-}
-extension Bonjour { public struct Endpoint: Equatable, Identifiable, @unchecked Sendable {
-  public static func == (a: Self, b: Self) -> Bool { _idle(); return String(describing: a) == String(describing: b) }
-  public var domain: String = ""
-  public var id: String = ""
-  public var name: String = ""
-  private var _nwEndpoint: NWEndpoint?; public var nwEndpoint: NWEndpoint { get { _nwEndpoint ?? _missing() } set { _nwEndpoint = newValue } }
-  private var _result: NWBrowser.Result?; public var result: NWBrowser.Result { get { _result ?? _missing() } set { _result = newValue } }
-  private var _txtRecord: NWTXTRecord?; public var txtRecord: NWTXTRecord { get { _txtRecord ?? NWTXTRecord([:] as [String: String]) } set { _txtRecord = newValue } }
-  public var type: String = ""
-  init() {}
-} }
-public struct BonjourListenerProvider: @unchecked Sendable {
-  public init(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) {  }
-  init() {}
-}
-public struct Coder: @unchecked Sendable {
-  init() {}
-}
 public struct DTLS: @unchecked Sendable {
   public init() {  }
   public init(_ a: @escaping () -> UDP) {  }
@@ -494,25 +473,9 @@ public struct IP: @unchecked Sendable {
   public func receiveTimeCalculated(_ a: Bool) -> IP { _idle(); return IP() }
   public func version(_ a: NWProtocolIP.Options.Version) -> IP { _idle(); return IP() }
 }
-public struct NWParametersBuilder: @unchecked Sendable {
-  init() {}
-}
-public struct NetworkJSONCoder: @unchecked Sendable {
-  init() {}
-  public func makeDecoder() -> JSONDecoder { _missing("makeDecoder") }
-  public func makeEncoder() -> JSONEncoder { _missing("makeEncoder") }
-}
-public struct NetworkPropertyListCoder: @unchecked Sendable {
-  init() {}
-  public func makeDecoder() -> PropertyListDecoder { _missing("makeDecoder") }
-  public func makeEncoder() -> PropertyListEncoder { _missing("makeEncoder") }
-}
 public struct ProtocolMetadataBuilder: @unchecked Sendable {
   init() {}
   public static func buildBlock(_ a: NWProtocolMetadata...) -> [NWProtocolMetadata] { _idle(); return [] }
-}
-public struct ProtocolStackBuilder: @unchecked Sendable {
-  init() {}
 }
 public struct QUIC: @unchecked Sendable {
   private var _tls: QUIC.TLS?; public var tls: QUIC.TLS { get { _tls ?? QUIC.TLS() } set { _tls = newValue } }
@@ -554,62 +517,14 @@ extension QUICStream { public enum Initiator: Sendable {
   case client
   case server
 } }
-public struct TCP: @unchecked Sendable {
-  public init() {  }
-  public init(_ a: @escaping () -> IP) {  }
-  public func ackStretchingDisabled(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func connectionTimeout(_ a: UInt32) -> TCP { _idle(); return TCP() }
-  public func ecnDisabled(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func fastOpenAllowed(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func keepalive(idleTimeInSeconds: UInt32, count: UInt32, intervalInSeconds: UInt32) -> TCP { _idle(); return TCP() }
-  public func maximumSegmentSize(_ a: UInt32) -> TCP { _idle(); return TCP() }
-  public func noDelay(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func noOptions(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func noPush(_ a: Bool) -> TCP { _idle(); return TCP() }
-  public func persistTimeout(_ a: UInt32) -> TCP { _idle(); return TCP() }
-  public func retransmitConnectionDropTime(_ a: UInt32) -> TCP { _idle(); return TCP() }
-  public func retransmitFinDrop(_ a: Bool) -> TCP { _idle(); return TCP() }
-}
-public struct TLS: @unchecked Sendable {
-  public init() {  }
-  public init(_ a: @escaping () -> TCP) {  }
-  public func applicationProtocols(_ a: [String]) -> TLS { _idle(); return TLS() }
-  public func earlyDataEnabled(_ a: Bool) -> TLS { _idle(); return TLS() }
-  public func peerAuthentication(_ a: TLS.PeerAuthentication) -> TLS { _idle(); return TLS() }
-  public func ticketsEnabled(_ a: Bool) -> TLS { _idle(); return TLS() }
-}
-extension TLS { public enum PeerAuthentication: Sendable {
-  case none
-  case optional
-  case required
-} }
-public struct TLV: @unchecked Sendable {
-  public init<BelowProtocol>(_ a: @escaping () -> BelowProtocol) {  }
-  public init<T, L, BelowProtocol>(type: T.Type, length: L.Type, _ c: @escaping () -> BelowProtocol) {  }
-  init() {}
-}
 public struct TXTRecordDecoder: @unchecked Sendable {
   public init() {  }
   public func decode<T>(_ a: T.Type, from: NWTXTRecord) throws -> T { throw _unavailable() }
-}
-public struct UDP: @unchecked Sendable {
-  public init() {  }
-  public init(_ a: @escaping () -> IP) {  }
-  public func noChecksumPreferred(_ a: Bool) -> UDP { _idle(); return UDP() }
 }
 public struct UnexpectedEndpointType: @unchecked Sendable {
   private var _endpoint: NWEndpoint?; public var endpoint: NWEndpoint { get { _endpoint ?? _missing() } set { _endpoint = newValue } }
   public init(endpoint: NWEndpoint) { self.endpoint = endpoint }
   init() {}
-}
-public struct WebSocket: @unchecked Sendable {
-  public init<BelowProtocol>(_ a: @escaping () -> BelowProtocol) {  }
-  init() {}
-  public func additionalHeaders(_ a: [(name: String, value: String)]) -> WebSocket { _idle(); return WebSocket() }
-  public func autoReplyPing(_ a: Bool) -> WebSocket { _idle(); return WebSocket() }
-  public func maximumMessageSize(_ a: Int) -> WebSocket { _idle(); return WebSocket() }
-  public func skipHandshake(_ a: Bool) -> WebSocket { _idle(); return WebSocket() }
-  public func subprotocols(_ a: [String]) -> WebSocket { _idle(); return WebSocket() }
 }
 public struct nw_link_quality_t: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt8
@@ -620,107 +535,10 @@ open class NWMultiplexGroup: NSObject, @unchecked Sendable {
   open var members: [NWEndpoint] = []
   public convenience init(to: NWEndpoint) { self.init() }
 }
-open class NetworkBrowser: NSObject, @unchecked Sendable {
-}
-extension NetworkBrowser { public enum RunResult: Sendable {
-  case `continue`
-} }
-extension NetworkBrowser { public enum State: Sendable {
-  case cancelled
-  case failed(NWError)
-  case ready
-  case setup
-  case waiting(NWError)
-} }
-open class NetworkChannel: NSObject, @unchecked Sendable {
-  open var id: String = ""
-  open var maximumDatagramSize: Int = 0
-  private var _parameters: NWParameters?; open var parameters: NWParameters { get { if let it = _parameters { return it }; let it: NWParameters = NWParameters(); _parameters = it; return it } set { _parameters = newValue } }
-  open func close(code: NWProtocolWebSocket.CloseCode, reason: String? = nil, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func dataTransferReport() async throws -> NWConnection.DataTransferReport { throw _unavailable() }
-  open func establishmentReport() async throws -> NWConnection.EstablishmentReport { throw _unavailable() }
-  open func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { _idle(); return nil }
-  @discardableResult open func onBetterPathUpdate(_ a: @escaping (Self, Bool) -> Void) -> Self { _missing("onBetterPathUpdate") }
-  @discardableResult open func onPathUpdate(_ a: @escaping (Self, NWPath) -> Void) -> Self { _missing("onPathUpdate") }
-  @discardableResult open func onViabilityUpdate(_ a: @escaping (Self, Bool) -> Void) -> Self { _missing("onViabilityUpdate") }
-  open func ping<Content>(_ a: Content?, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func pong<Content>(_ a: Content?, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func send<Value>(_ a: Value, endOfStream: Bool, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func send<Content>(_ a: Content, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func send(_ a: String, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func send<Content>(_ a: Content, type: Int, lastMessage: Bool, metadata: @escaping () -> [NWProtocolMetadata]) async throws { throw _unavailable() }
-  open func sendIdempotent<Content>(_ a: Content, endOfStream: Bool, metadata: @escaping () -> [NWProtocolMetadata]) { _idle() }
-  open func sendIdempotent(_ a: String, metadata: @escaping () -> [NWProtocolMetadata]) { _idle() }
-  open func sendIdempotent<Content>(_ a: Content, metadata: @escaping () -> [NWProtocolMetadata]) { _idle() }
-  open func sendIdempotent<Content>(_ a: Content, type: Int, lastMessage: Bool, metadata: @escaping () -> [NWProtocolMetadata]) { _idle() }
-  open func startSend(_ a: String, metadata: @escaping () -> [NWProtocolMetadata], handler: @escaping ((String, Bool) async throws -> Void) async throws -> Void) async throws { throw _unavailable() }
-  open func startSend<Content>(_ a: Content, metadata: @escaping () -> [NWProtocolMetadata], handler: @escaping ((Content, Bool) async throws -> Void) async throws -> Void) async throws { throw _unavailable() }
-}
-extension NetworkChannel { public enum State: Sendable {
-  case cancelled
-  case failed(NWError)
-  case preparing
-  case ready
-  case setup
-  case waiting(NWError)
-} }
-open class NetworkConnection: NSObject, @unchecked Sendable {
-  private var _applicationError: NWProtocolQUIC.ApplicationError?; open var applicationError: NWProtocolQUIC.ApplicationError { get { _applicationError ?? _missing() } set { _applicationError = newValue } }
-  open var currentPath: NWPath? = nil
-  open var keepalive: NWProtocolQUIC.Metadata.KeepAliveBehavior = .on
-  open var localEndpoint: NWEndpoint? = nil
-  open var negotiatedALPN: String? = nil
-  open var remoteEndpoint: NWEndpoint? = nil
-  open var remoteIdleTimeout: Int = 0
-  open var remoteMaxStreamsBidirectional: Int = 0
-  open var remoteMaxStreamsUnidirectional: Int = 0
-  open var usableDatagramFrameSize: Int = 0
-  open func start() -> Self { _missing("start") }
-  open func tryNextEndpoint() { _idle() }
-}
-open class NetworkListener: NSObject, @unchecked Sendable {
-  open var newConnectionLimit: Int = 0
-  open var port: NWEndpoint.Port? = nil
-  open var service: NWListener.Service? = nil
-  open func newConnectionLimit(_ a: Int) -> Self { _missing("newConnectionLimit") }
-}
-extension NetworkListener { public enum ServiceRegistrationChange: Sendable {
-  case add(NWEndpoint)
-  case remove(NWEndpoint)
-} }
-extension NetworkListener { public enum State: Sendable {
-  case cancelled
-  case failed(NWError)
-  case ready
-  case setup
-  case waiting(NWError)
-} }
-public protocol BrowserProvider {
-  associatedtype Endpoint
-  static func bonjour(_ a: String, domain: String?, includeTxtRecord: Bool) -> Bonjour
-}
-extension BrowserProvider {
-  public static func bonjour(_ a: String, domain: String?, includeTxtRecord: Bool) -> Bonjour { Bonjour() }
-}
-public protocol Connectable {
-}
 public protocol ConnectionStorage {
-}
-public protocol DatagramProtocol {
 }
 public protocol FramerProtocol {
   static var definition: NWProtocolFramer.Definition { get }
-}
-public protocol ListenerProvider {
-  var service: NWListener.Service { get }
-  static func bonjour(name: String?, type: String, domain: String?, txtRecord: NWTXTRecord?) -> BonjourListenerProvider
-}
-extension ListenerProvider {
-  public static func bonjour(name: String?, type: String, domain: String?, txtRecord: NWTXTRecord?) -> BonjourListenerProvider { BonjourListenerProvider() }
-}
-public protocol MessageProtocol {
-  associatedtype ContentType
-  associatedtype LegacyMessage
 }
 public protocol MultiplexProtocol {
 }
@@ -745,36 +563,7 @@ public protocol NWParametersProvider {
   func serviceClass(_ a: NWParameters.ServiceClass) -> Self
   func ultraConstrainedPathsAllowed(_ a: Bool) -> Self
 }
-public protocol NetworkCoder {
-  associatedtype Decoder
-  associatedtype Encoder
-  func makeDecoder() -> Self.Decoder
-  func makeEncoder() -> Self.Encoder
-  static var json: NetworkJSONCoder { get }
-  static var propertyList: NetworkPropertyListCoder { get }
-}
-public protocol NetworkDecoder {
-  func decode<T>(_ a: T.Type, from: Data) throws -> T
-}
-extension NetworkDecoder {
-  public func decode<T>(_ a: T.Type, from: Data) throws -> T { throw _unavailable() }
-}
-public protocol NetworkEncoder {
-  func encode<T>(_ a: T) throws -> Data
-}
-public protocol NetworkFixedWidthInteger {
-  var bigEndian: Self { get }
-}
 public protocol NetworkMetadataProtocol {
-}
-public protocol NetworkProtocolOptions {
-  associatedtype BelowProtocol
-  associatedtype Metadata
-  associatedtype ProtocolStorage
-}
-public protocol OneToOneProtocol {
-}
-public protocol StreamProtocol {
 }
 // let nw_connection_group_state_invalid: nw_connection_group_state_t
 // let nw_connection_group_state_waiting: nw_connection_group_state_t

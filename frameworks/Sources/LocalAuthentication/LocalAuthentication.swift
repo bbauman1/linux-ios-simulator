@@ -6,7 +6,10 @@ public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
   public static let LABiometryNone = Self.none }
 public let LAErrorDomain = "com.apple.LocalAuthentication"
 public struct LAError: CustomNSError, Error, Sendable {
-  public enum Code: Int, Sendable { case authenticationFailed = -1, userCancel = -2, userFallback = -3, systemCancel = -4, passcodeNotSet = -5, biometryNotAvailable = -6, biometryNotEnrolled = -7, biometryLockout = -8, appCancel = -9, invalidContext = -10, notInteractive = -1004 }
+  public enum Code: Int, Sendable { case authenticationFailed = -1, userCancel = -2, userFallback = -3, systemCancel = -4, passcodeNotSet = -5, biometryNotAvailable = -6, biometryNotEnrolled = -7, biometryLockout = -8, appCancel = -9, invalidContext = -10, notInteractive = -1004, companionNotAvailable = -11
+    // The names from before Face ID
+    public static let touchIDNotAvailable = Self.biometryNotAvailable, touchIDNotEnrolled = Self.biometryNotEnrolled, touchIDLockout = Self.biometryLockout
+  }
   public let code: Code
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { LAErrorDomain }

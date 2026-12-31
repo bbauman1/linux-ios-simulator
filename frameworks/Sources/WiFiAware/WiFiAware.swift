@@ -2,7 +2,6 @@
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
 import Network
-import Network
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("WiFiAware: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
@@ -37,16 +36,25 @@ public struct WAPublishableService: Identifiable, @unchecked Sendable {
   public var name: String = ""
   init() {}
 }
-public struct WAPairedDevice: @unchecked Sendable {
+public struct WAPairedDevice: Identifiable, Hashable, @unchecked Sendable {
+  public static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+  public func hash(into h: inout Hasher) { h.combine(id) }
   public static var allDevices: WAPairedDevice.DevicesSequence { WAPairedDevice.DevicesSequence() }
-  public var id: UUID = UUID()
+  public var id: UInt64 = 0
   public var name: String? = nil
   public var pairingInfo: WAPairedDevice.PairingInfo? = nil
   init() {}
   public static func allDevices(matching: Predicate<WAPairedDevice>) -> WAPairedDevice.DevicesSequence { WAPairedDevice.DevicesSequence() }
 }
-extension WAPairedDevice { public struct DevicesSequence: @unchecked Sendable {
+/// There are no paired devices, so it gives nothing and waits for one until its task is canceled.
+extension WAPairedDevice { public struct DevicesSequence: AsyncSequence, Sendable {
+  public typealias Element = [WAPairedDevice.ID: WAPairedDevice]
   init() {}
+  public func current() async throws -> Element? { [:] }
+  public struct AsyncIterator: AsyncIteratorProtocol {
+    public mutating func next() async throws -> Element? { try await Task.sleep(for: .seconds(1 << 30)); return nil }
+  }
+  public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
 } }
 extension WAPairedDevice { public struct PairingInfo: @unchecked Sendable {
   public var vendorName: String = ""
@@ -103,7 +111,9 @@ public struct WAParameters: @unchecked Sendable {
   public init(performanceMode: WAPerformanceMode) { self.performanceMode = performanceMode }
   init() {}
 }
-public struct WAEndpoint: Hashable, @unchecked Sendable {
+public struct WAEndpoint: Hashable, Connectable, @unchecked Sendable {
+  public var _endpoint: NWEndpoint { .unix(path: "") }
+  public var _problem: NWError? { _noRadio }
   public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { h.combine(String(describing: self)) }
   public var publishedService: WAPublishableService? = nil
   public var subscribedService: WASubscribableService? = nil
@@ -243,3 +253,15 @@ public struct WAPerformanceForecast: @unchecked Sendable {
   public var unavailabilityLatencyCeiling: Duration? = nil
   init() {}
 }
+
+// iOS 26's connections. A simulated phone has no Wi-Fi Aware radio, so they fail when they start.
+let _noRadio = NWError.posix(.ENODEV)
+public struct WAListenerProvider: ListenerProvider { public var service: NWListener.Service? { nil }; public var _problem: NWError? { _noRadio } }
+extension ListenerProvider where Self == WAListenerProvider { public static func wifiAware(_ action: WAPublisherListener.Action) -> WAListenerProvider { WAListenerProvider() } }
+public struct WABrowserProvider: BrowserProvider {
+  public func _browse(_ state: @escaping @Sendable (NWBrowser.State) -> Void) -> AsyncThrowingStream<[WAEndpoint], any Error> {
+    state(.failed(_noRadio)); return AsyncThrowingStream { $0.finish(throwing: _noRadio) }
+  }
+}
+extension BrowserProvider where Self == WABrowserProvider { public static func wifiAware(_ action: WASubscriberBrowser.Action) -> WABrowserProvider { WABrowserProvider() } }
+extension NWParametersBuilder { public func wifiAware(_ change: @escaping @Sendable (inout WAParameters) -> Void) -> Self { self } }

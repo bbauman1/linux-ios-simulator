@@ -1,5 +1,5 @@
 import CoreGraphics
-import UIKit
+@_exported import UIKit
 
 extension Notification.Name { static let tapsimMapMoved = Notification.Name("TapsimMapMoved") }
 

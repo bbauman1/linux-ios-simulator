@@ -69,6 +69,7 @@ public final class NWParameters: @unchecked Sendable, CustomDebugStringConvertib
     public var prohibitExpensivePaths = false, prohibitConstrainedPaths = false, preferNoProxies = false, includePeerToPeer = false, allowFastOpen = false
     public var serviceClass = ServiceClass.bestEffort, multipathServiceType = MultipathServiceType.disabled, expiredDNSBehavior = ExpiredDNSBehavior.systemDefault
     var usesTLS = false
+    var wantedPort: NWEndpoint.Port?  // for NetworkListener
     var tlsOptions: SecProtocolOptions? { usesTLS ? (defaultProtocolStack.applicationProtocols.lazy.compactMap { $0 as? NWProtocolTLS.Options }.first ?? NWProtocolTLS.Options()).securityProtocolOptions : nil }
 
     /// The protocols on top of TLS, the one closest to the app first

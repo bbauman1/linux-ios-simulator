@@ -6,6 +6,16 @@ extension NSKeyedUnarchiver {
   }
   /// GNUstep's own versions of these ignore the classes and give no errors.
   public class func unarchivedObject<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> T? { try unarchivedObject(ofClasses: [type], from: data) as? T }
+  public class func unarchivedArrayOfObjects<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> [T]? { try unarchivedArrayOfObjects(ofClasses: [type], from: data) as? [T] }
+  /// Throws if one of the objects has another class.
+  public class func unarchivedArrayOfObjects(ofClasses classes: [AnyClass], from data: Data) throws -> [Any]? {
+    let list = try unarchivedObject(ofClasses: [NSArray.self] + classes, from: data)
+    guard let list = list as? [Any], list.allSatisfy({ object in classes.contains { (object as AnyObject).isKind(of: $0) } }) else { throw CocoaError(.coderReadCorrupt) }
+    return list
+  }
+  public class func unarchivedDictionary<K: NSObject & NSCopying & NSCoding, V: NSObject & NSCoding>(ofKeyClass keys: K.Type, objectClass values: V.Type, from data: Data) throws -> [K: V]? {
+    try unarchivedObject(ofClasses: [NSDictionary.self, keys, values], from: data) as? [K: V]
+  }
   public class func unarchivedObject(ofClasses classes: [AnyClass], from data: Data) throws -> Any? {
     let reader = try NSKeyedUnarchiver(forReadingFrom: data); defer { reader.finishDecoding() }
     guard let object = reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey) else { return nil }
@@ -25,6 +35,18 @@ extension NSKeyedUnarchiver {
 extension NSCoder {
   public func decodeObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) -> T? { (decodeObject(of: type as AnyClass, forKey: key) as AnyObject?) as? T }
   public func decodeObject(of types: [AnyClass]?, forKey key: String) -> Any? { decodeObject(forKey: key).flatMap { object in types?.contains { (object as AnyObject).isKind(of: $0) } ?? true ? object : nil } }
+  public func decodeArrayOfObjects<T: NSObject & NSCoding>(ofClass type: T.Type, forKey key: String) -> [T]? { decodeArrayOfObjects(ofClasses: [type], forKey: key) as? [T] }
+  /// nil if one of the objects has another class
+  public func decodeArrayOfObjects(ofClasses types: [AnyClass], forKey key: String) -> [Any]? {
+    guard let list = decodeObject(forKey: key) as? [Any], list.allSatisfy({ object in types.contains { (object as AnyObject).isKind(of: $0) } }) else { return nil }
+    return list
+  }
+  public func decodeDictionary<K: NSObject & NSCopying & NSCoding, V: NSObject & NSCoding>(withKeyClass keys: K.Type, objectClass values: V.Type, forKey key: String) -> [K: V]? {
+    guard let found = decodeObject(forKey: key) as? NSDictionary else { return nil }
+    var result: [K: V] = [:]
+    for (k, v) in found { guard let k = k as? K, let v = v as? V else { return nil }; result[k] = v }
+    return result
+  }
 }
 
 /// The name under which the outermost object is stored

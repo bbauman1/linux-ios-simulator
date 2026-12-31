@@ -173,6 +173,8 @@ open class PHCollectionList: PHCollection, @unchecked Sendable {
   open class func fetchCollections(in collectionList: PHCollectionList, options: PHFetchOptions?) -> PHFetchResult<PHCollection> { PHFetchResult([]) }
 }
 open class PHAssetCollection: PHCollection, @unchecked Sendable {
+  /// One without anything in it, for apps that need a placeholder
+  public convenience init() { self.init("", "", .album, .albumRegular) { _ in false } }
   public let assetCollectionType: PHAssetCollectionType, assetCollectionSubtype: PHAssetCollectionSubtype
   private let has: (PHAsset) -> Bool
   init(_ id: String, _ title: String, _ type: PHAssetCollectionType, _ subtype: PHAssetCollectionSubtype, _ has: @escaping (PHAsset) -> Bool) { assetCollectionType = type; assetCollectionSubtype = subtype; self.has = has; super.init(id, title) }

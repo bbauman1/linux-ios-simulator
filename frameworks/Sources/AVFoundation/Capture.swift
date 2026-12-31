@@ -101,17 +101,7 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open func cancelVideoZoomRamp() {}
   /// In millimeters; -1 when unknown
   open var minimumFocusDistance: Int { -1 }
-  open class Format: NSObject, @unchecked Sendable {
-    open var formatDescription: CMFormatDescription { CMFormatDescription(_mediaType: .video, subType: .h264, dimensions: CMVideoDimensions(width: size.0, height: size.1)) }
-    let size: (Int32, Int32), isReal: Bool
-    public override init() { size = (1920, 1080); isReal = false }
-    init(_ w: Int32, _ h: Int32) { size = (w, h); isReal = true }
-    open var videoFieldOfView: Float { isReal ? 70 : 0 }
-    open var videoMaxZoomFactor: CGFloat { isReal ? 16 : 1 }
-    open var videoSupportedFrameRateRanges: [AVFrameRateRange] { isReal ? [AVFrameRateRange(1, 30)] : [] }
-    open var minISO: Float { isReal ? 50 : 0 }
-    open var maxISO: Float { isReal ? 3200 : 0 }
-  }
+  public typealias Format = AVCaptureDeviceFormat
   private static let sizes = [Format(640, 480), Format(1280, 720), Format(1920, 1080), Format(1920, 1440), Format(3840, 2160)]
   open var formats: [Format] { sees ? Self.sizes : [] }
   open var activeFormat = Format(), activeVideoMinFrameDuration = CMTime.invalid, activeVideoMaxFrameDuration = CMTime.invalid
@@ -122,6 +112,18 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open func hasMediaType(_ t: AVMediaType) -> Bool { t == .video && sees || t == .audio && lens == .microphone }
   open func lockForConfiguration() throws { if lens != nil { return }; throw AVError(.applicationIsNotAuthorizedToUseDevice) }
   open func unlockForConfiguration() { changed() }
+}
+/// Under Objective-C's name, so that a format from an Objective-C library is this class too
+open class AVCaptureDeviceFormat: NSObject, @unchecked Sendable {
+  open var formatDescription: CMFormatDescription { CMFormatDescription(_mediaType: .video, subType: .h264, dimensions: CMVideoDimensions(width: size.0, height: size.1)) }
+  let size: (Int32, Int32), isReal: Bool
+  public override init() { size = (1920, 1080); isReal = false }
+  init(_ w: Int32, _ h: Int32) { size = (w, h); isReal = true }
+  open var videoFieldOfView: Float { isReal ? 70 : 0 }
+  open var videoMaxZoomFactor: CGFloat { isReal ? 16 : 1 }
+  open var videoSupportedFrameRateRanges: [AVFrameRateRange] { isReal ? [AVFrameRateRange(1, 30)] : [] }
+  open var minISO: Float { isReal ? 50 : 0 }
+  open var maxISO: Float { isReal ? 3200 : 0 }
 }
 open class AVCaptureInput: NSObject, @unchecked Sendable {
   open class Port: NSObject, @unchecked Sendable {

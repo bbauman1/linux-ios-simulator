@@ -43,7 +43,7 @@ extension NSObject: CVarArg {
 @_silgen_name("objc_autoreleasePoolPop") private func poolPop(_ pool: OpaquePointer?)
 
 /// Runs `body`, then releases every object autoreleased by it.
-public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result {
+public func autoreleasepool<E: Error, Result: ~Copyable>(invoking body: () throws(E) -> Result) throws(E) -> Result {
   let pool = poolPush()
   defer { poolPop(pool) }
   return try body()
