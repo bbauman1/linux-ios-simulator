@@ -74,6 +74,14 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Pow, an open source library of SwiftUI effects. No code of it is in this repository.\n\n- Transitions made of modifiers that carry an animation of their own now move in every picture, and asymmetric ones keep separate animations for coming and going. Vanish dissolves into dots instead of disappearing at once.\n- A transition's body also hears, through `onChange`, that its view has arrived.\n- An opacity that isn't a number counts as 0. It used to stop a transition from being drawn at all, so rings around a button never showed.\n- The older `onChange(of:perform:)` runs the closure from before the change, as Apple documents. Particle effects compare the old value with the new one.\n- Several views in a button's label lie side by side in one button. They were drawn as several buttons.\n\nTests: all 536 SwiftUI tests pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798686689.3111138,
    "hurry": false
+  },
+  {
+   "pr": 1000157,
+   "branch": "viewer/release-check",
+   "sha": "901c8fc47017d684728a7961c36ae5c1e5c46e0a",
+   "title": "Build Ice Cubes before each merge, and say why a release was held back",
+   "body": "The release of 705642f was held back because Ice Cubes no longer built, hours after the change that broke it had landed.\n\n- A branch's own check now also builds and opens Ice Cubes, about 100 seconds. The tests of several branches together keep to the four quick apps.\n- When the final test of a release fails, the run gets a note that names the app and shows the end of the output. Cloud sessions can read that, but not the log.",
+   "since": 1798687141.935532
   }
  ],
  "refused": {
@@ -89,8 +97,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687126.0336916,
-  "beat": 1798687126.0336916
+  "since": 1798687143.7472248,
+  "beat": 1798687143.7472248
  },
  "limit": 8,
  "runs": [
@@ -385,7 +393,7 @@
   1000150,
   1000151
  ],
- "last": 1000156,
+ "last": 1000157,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
