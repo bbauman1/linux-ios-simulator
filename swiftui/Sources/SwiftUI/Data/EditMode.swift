@@ -10,10 +10,18 @@ extension EnvironmentValues { public var editMode: Binding<EditMode>? { get { se
 
 public struct EditButton: View {
     @Environment(\.editMode) private var mode
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isInBar) private var isInBar
     public init() {}
     public var body: some View {
         let isEditing = mode?.wrappedValue.isEditing == true
-        Button { withAnimation { mode?.wrappedValue = isEditing ? .inactive : .active } } label: { Text(isEditing ? "Done" : "Edit").fontWeight(isEditing ? .semibold : .regular) }
+        let change: @MainActor () -> Void = { withAnimation { mode?.wrappedValue = isEditing ? .inactive : .active } }
+        // As measured in bars of iOS 18.0 and 27.2.
+        if isEditing, usesGlass, isInBar { Button("Done", systemImage: "checkmark", action: change).buttonStyle(.glassProminent) } else {
+            let button = Button(action: change) { Text(isEditing ? "Done" : "Edit").lineLimit(1).fixedSize() }
+            // It doesn't share its glass with the buttons beside it.
+            if usesGlass, isInBar { button.buttonStyle(.glass) } else { button }
+        }
     }
 }
 

@@ -68,11 +68,11 @@ import SwiftUI
             case "split-column": SplitColumnPage()
             case "group-boxes": GroupBoxesPage()
             case "big-text": BigTextPage()
+            case "named": NamedPage()
             case "status-text": StatusPage(kind: 0)
             case "status-pair": StatusPage(kind: 1)
             case "status-between": StatusPage(kind: 2)
             case "status-button": StatusPage(kind: 3)
-            case "named": NamedPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1592,6 +1592,22 @@ private struct BigTextPage: View {
         }
     }
 }
+/// Where items with the placement `status` go in the bar at the bottom, beside others.
+private struct StatusPage: View {
+    let kind: Int
+    var body: some View {
+        NavigationStack {
+            List(0..<4) { Text("Row \($0)") }.navigationTitle("Status").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
+                    ToolbarItem(placement: .status) { Text("Updated now") }
+                    if kind == 1 { ToolbarItem(placement: .status) { Button("Stop", systemImage: "stop") {} } }
+                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Right", systemImage: "square.and.pencil") {} } }
+                    if kind == 3 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
+                }
+        }
+    }
+}
 /// What a screen reader gets for pictures, colors and shapes.
 private struct NamedPage: View {
     private var picture: Image {
@@ -1616,22 +1632,6 @@ private struct NamedPage: View {
             Button {} label: { Color.purple.frame(width: 40, height: 20) }
             Button {} label: { Color.purple.frame(width: 40, height: 20) }.accessibilityLabel("Named button")
             HStack { ForEach(["flame.fill", "bell.fill", "star", "wand.and.stars", "figure.walk"], id: \.self) { Image(systemName: $0) } }
-        }
-    }
-}
-/// Where items with the placement `status` go in the bar at the bottom, beside others.
-private struct StatusPage: View {
-    let kind: Int
-    var body: some View {
-        NavigationStack {
-            List(0..<4) { Text("Row \($0)") }.navigationTitle("Status").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
-                    ToolbarItem(placement: .status) { Text("Updated now") }
-                    if kind == 1 { ToolbarItem(placement: .status) { Button("Stop", systemImage: "stop") {} } }
-                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Right", systemImage: "square.and.pencil") {} } }
-                    if kind == 3 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
-                }
         }
     }
 }
