@@ -966,6 +966,13 @@ final class Rewriter: SyntaxVisitor {
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // On Apple's systems AnyObject has the methods of every class
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "isEqual", let base = m.base, !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
+           n.trailingClosure == nil, n.arguments.count == 1, let argument = n.arguments.first, argument.label?.text == "to", n.root.description.contains("AnyObject") {
+            let start = range(base).lowerBound
+            edits.append((start..<start, "_simEqual("))
+            edits.append((range(base).upperBound..<range(argument.expression).lowerBound, ", "))
+        }
         // Foundation for Linux answers with NSURL
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description

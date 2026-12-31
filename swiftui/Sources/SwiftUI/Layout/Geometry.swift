@@ -58,7 +58,7 @@ public struct UnitPoint: Hashable, Sendable {
     public static let bottomLeading = UnitPoint(x: 0, y: 1), bottomTrailing = UnitPoint(x: 1, y: 1)
 }
 
-public struct Angle: Hashable, Comparable, Sendable {
+public struct Angle: Hashable, Comparable, Codable, Sendable {
     public var radians: Double
     public var degrees: Double { get { radians * 180 / .pi } set { radians = newValue * .pi / 180 } }
     public init() { radians = 0 }

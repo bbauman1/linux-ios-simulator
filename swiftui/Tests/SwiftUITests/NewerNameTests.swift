@@ -120,4 +120,8 @@ private func text(_ color: Color, _ string: String) -> AttributedString {
         } })
         #expect((host.control(label: "Lake")?.frame[2] ?? 999) < 60 && (host.control(label: "Row")?.frame[2] ?? 0) > 200)
     }
+    @Test func anglesCanBeSaved() throws {
+        let angle = Angle.degrees(30)
+        #expect(try JSONDecoder().decode([Angle].self, from: JSONEncoder().encode([angle])) == [angle])
+    }
 }

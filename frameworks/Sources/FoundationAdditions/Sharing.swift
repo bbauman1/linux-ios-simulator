@@ -28,6 +28,8 @@ open class NSUserActivity: NSObject, @unchecked Sendable {
   open var isEligibleForPublicIndexing = false
   open var isEligibleForPrediction = false
   open var persistentIdentifier: NSUserActivityPersistentIdentifier?
+  /// For AppIntents: which of the app's entities this is about.
+  public var _entity: Any?
   private static let state = State()
   private final class State: @unchecked Sendable { let lock = NSLock(); weak var current: NSUserActivity? }
 

@@ -138,23 +138,25 @@ public struct LongRunningTaskOptions: @unchecked Sendable {
   public static var requiresGPU: LongRunningTaskOptions { var it = LongRunningTaskOptions(); it._which = "requiresGPU"; return it }
   init() {}
 }
-public protocol PredictableIntent {
-  static var predictionConfiguration: Self.Prediction { get }
-  associatedtype Prediction
+/// Predictions tell the system what to suggest. Nothing asks for them here.
+public protocol PredictableIntent: AppIntent {
+  associatedtype PredictionConfiguration: IntentPredictionConfiguration
+  @IntentPredictionsBuilder<Self> static var predictionConfiguration: PredictionConfiguration { get }
 }
-public struct IntentPrediction: @unchecked Sendable {
-  public init(displayRepresentation: @escaping () -> DisplayRepresentation) {  }
-  init() {}
+public protocol IntentPredictionConfiguration<Intent> {
+  associatedtype Intent: AppIntent
 }
-public protocol IntentPredictionConfiguration {
-  associatedtype Intent
+public struct IntentPrediction<Intent: AppIntent>: IntentPredictionConfiguration, @unchecked Sendable {
+  public init(displayRepresentation: @escaping () -> DisplayRepresentation) {}
+  public init<Value>(parameters: KeyPath<Intent, IntentParameter<Value>>, displayRepresentation: @escaping (Value) -> DisplayRepresentation) {}
+  public init<A, B, each Value>(parameters: (KeyPath<Intent, IntentParameter<A>>, KeyPath<Intent, IntentParameter<B>>, repeat KeyPath<Intent, IntentParameter<each Value>>),
+                                displayRepresentation: @escaping (A, B, repeat each Value) -> DisplayRepresentation) {}
 }
-public enum IntentPredictionsBuilder: Sendable {
-  public static func buildBlock<A0>(_ a: A0) -> A0 { _missing("buildBlock") }
-  public static func buildExpression<A0>(_ a: A0) -> A0 { _missing("buildExpression") }
-}
-public struct TupleIntentPrediction: @unchecked Sendable {
-  init() {}
+public struct TupleIntentPrediction<Intent: AppIntent>: IntentPredictionConfiguration, @unchecked Sendable {}
+@resultBuilder public enum IntentPredictionsBuilder<Intent: AppIntent> {
+  public static func buildExpression(_ prediction: IntentPrediction<Intent>) -> IntentPrediction<Intent> { prediction }
+  public static func buildBlock(_ prediction: IntentPrediction<Intent>) -> IntentPrediction<Intent> { prediction }
+  public static func buildBlock(_ predictions: IntentPrediction<Intent>...) -> TupleIntentPrediction<Intent> { TupleIntentPrediction() }
 }
 extension IntentParameter {
   public convenience init<OptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, optionsProvider: OptionsProvider) { self.init() }
@@ -1185,4 +1187,21 @@ public protocol CustomAppIntentErrorConvertible {
 public protocol AudioStartingIntent {
 }
 public protocol LiveActivityStartingIntent {
+}
+extension NSUserActivity {
+  /// Which of the app's entities is on screen. Nothing asks for it here.
+  public var appEntityIdentifier: EntityIdentifier? {
+    get {
+      #if SIM_OBJC_RUNTIME
+      nil
+      #else
+      _entity as? EntityIdentifier
+      #endif
+    }
+    set {
+      #if !SIM_OBJC_RUNTIME
+      _entity = newValue
+      #endif
+    }
+  }
 }

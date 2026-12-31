@@ -86,7 +86,11 @@ enum KeyValue {
 protocol OptionalValue { var content: Any? { get } }
 extension Optional: OptionalValue { var content: Any? { self } }
 extension Array where Element == Any { init(anything collection: some Collection) { self = collection.map { $0 as Any } } }
+/// For `isEqual(to:)` of something that is only known as AnyObject.
+public func _simEqual(_ a: Any, _ b: Any?) -> Bool { (a as? NSObject)?.isEqual(b) ?? false }
 extension NSObject {
+  /// Objective-C's classes answer what their objects do.
+  @_disfavoredOverload public class func classForCoder() -> AnyClass { self }
   /// Properties by name, for the classes that have them that way: managed objects, dictionaries, and stored properties of Swift classes.
   @_disfavoredOverload public func value(forKeyPath path: String) -> Any? { KeyValue.value(self, path: path.split(separator: ".").map(String.init)) }
 }

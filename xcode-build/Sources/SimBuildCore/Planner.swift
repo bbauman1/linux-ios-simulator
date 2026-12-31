@@ -651,6 +651,8 @@ public final class Planner {
         let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
+        // For #bundle, which is Bundle.module where a package has one.
+        if sources.contains(where: { $0.hasSuffix("/resource_bundle_accessor.swift") }) { arguments += ["-D", "SWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE"] }
         arguments += SwiftFeatures.flags(settings)
         arguments += otherSwiftFlags(settings)
         arguments += ["-I", layout.modules]
