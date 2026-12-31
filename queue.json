@@ -159,6 +159,14 @@
    "title": "Share sheet: files, Save to Files and gray close buttons",
    "body": "The share sheet, from reports by apps built with tapsim.\n\n- Shared items that can be files are written into the app's folder for temporary files, and the log says where. The sheet says what they are, such as \"PDF Document \u00b7 695 KB\".\n- \"Save to Files\" opens the Files panel in the same sheet and copies the files to the chosen folder.\n- The close buttons of the share sheet and the color picker are gray and don't take on the app's tint.\n- The preview of a held list row no longer hands its own menu to the page, which made the page update without end (since #626).\n\nTests: ShareSheetTests saves a file through the sheet. Also tried in a running app, together with sharing from inside a menu.",
    "since": 1798691265.6821246
+  },
+  {
+   "pr": 1000186,
+   "branch": "metal/layer-size",
+   "sha": "e04f8dfaa670da084c4e22a71f9b748fc6f8b57c",
+   "title": "Metal layers with Apple's sizes, pictures with 16 and 32 bits per color, HDR files",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Satin, an open source 3D engine on Metal. It now builds unmodified, and 42 of its pages draw. Before, they were black.\n\nMetal layers and views, as measured on Apple's simulator with iOS 18.0 and 27.2:\n- The size of a layer's drawables is 0 until it is set or the first one is asked for. Later it doesn't follow the layer.\n- A view on a Metal layer has scale 1, unless it has a `draw(_ rect:)`. `draw(_ rect:)` isn't called on it, and `display(_ layer:)` only where both exist.\n\nShaders:\n- `saturate`, `min`, `max` and `clamp` leave out what isn't a number, as graphics chips do. 0 / 0 used to turn whole pages black. It costs about 1% more time.\n- `bool2`, `bool3` and `bool4` in buffers take one byte for each value.\n\nCore Graphics and Image I/O:\n- `CGImage` and `CGContext` take 16 bits per component, and 16 or 32 bits as floating point numbers. Pictures drawn into such a context keep all their bits and their light beyond white. Paths and text are still drawn with 8 bits and laid over.\n- Radiance files (.hdr) open as pictures with 16-bit floating point numbers in linear light.\n- Core Text: a text always fits in the size that was suggested for it.\n\nNot measured on Apple's side yet: the properties of a Radiance picture, and the byte order when a bitmap format names none (the higher byte comes first here).\n\nTests: new ones for Metal layers (8), what isn't a number (3), bools in buffers (3) and deep pictures (26). The Metal, Core Graphics and Core Text tests pass too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798691422.3262842
   }
  ],
  "refused": {
@@ -175,8 +183,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691417.450993,
-  "beat": 1798691417.450993
+  "since": 1798691423.4196334,
+  "beat": 1798691423.4196334
  },
  "limit": 8,
  "runs": [
@@ -541,7 +549,7 @@
   1000173,
   1000166
  ],
- "last": 1000185,
+ "last": 1000186,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
