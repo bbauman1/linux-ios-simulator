@@ -109,7 +109,9 @@
    "title": "Web views for apps with Objective-C again",
    "body": "Since pages show up in `tapsim tree`, WebKit used a type that UIKit doesn't have with the compiler for Objective-C. So apps with Objective-C missed WebKit, SafariServices, AuthenticationServices and the SwiftUI parts of both. The type is now in the part of WebKit that only this compiler reads.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798689532.4317355,
-   "hurry": false
+   "hurry": false,
+   "ok": "912d53ef60e3ac995b58a4b18389842b5f649990",
+   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
   },
   {
    "pr": 1000176,
@@ -160,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690647.8159027,
-  "beat": 1798690647.815903
+  "since": 1798690660.3883097,
+  "beat": 1798690660.3883097
  },
  "limit": 8,
  "runs": [
@@ -188,18 +190,6 @@
    ],
    "since": 1798689492.7368388,
    "beat": 1798690598.8510303
-  },
-  {
-   "by": "034639ed",
-   "kind": "check",
-   "prs": [
-    1000175
-   ],
-   "shas": [
-    "912d53ef60e3ac995b58a4b18389842b5f649990"
-   ],
-   "since": 1798689538.6360335,
-   "beat": 1798690635.5903468
   },
   {
    "by": "ae6756ef",
