@@ -155,6 +155,14 @@
    "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.",
    "since": 1798679307.4004493,
    "hurry": false
+  },
+  {
+   "pr": 1000111,
+   "branch": "apps/after",
+   "sha": "38a9da2c71ff14c4a535dda83d8bef081da3a9db",
+   "title": "Build and open more open source apps unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nAbout 35 more open source apps were tried unedited. This closes most of the gaps they showed.\n\n- Apps that need iOS 26 or newer open with the iOS 27 look by themselves. `--ios` still decides if it's given.\n- UIKit views follow the `@Observable` models that they read, as on iOS 26: in `layoutSubviews`, `updateProperties`, `draw`, view controllers, cells and buttons.\n- SwiftUI: titles from string resources in all controls, spoken labels made of views, `GestureState` that tells its last value, window titles with values.\n- UIKit: pasteboard item providers, effect views and other views whose Swift subclasses write `init(frame:)` without `override`, button behavior styles.\n- Frameworks: `NSLinguisticTagger`, scroll position of `WebView`, Core Data query generations, intent buttons in files that only import WidgetKit.\n- Building: package manifests for iOS 27, git file names in other alphabets, a view's own type called `State`.\n\nTested with new tests for models, tagging, gestures and labels, and by opening the apps without a network.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798679461.751266
   }
  ],
  "refused": {
@@ -168,8 +176,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679458.2538338,
-  "beat": 1798679458.2538338
+  "since": 1798679467.0003355,
+  "beat": 1798679467.0003357
  },
  "limit": 8,
  "runs": [
@@ -557,7 +565,7 @@
   1000093,
   1000095
  ],
- "last": 1000110,
+ "last": 1000111,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
