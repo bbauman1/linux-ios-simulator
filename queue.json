@@ -112,6 +112,14 @@
    "title": "44 frameworks for apps with Objective-C again",
    "body": "Apps with Objective-C missed 44 frameworks, among them AVFoundation, AVKit, Photos, MediaPlayer, RealityKit and MusicKit, because three modules stopped compiling with their compiler:\n\n- AudioToolbox and SceneKit: members that NSObject already has there need `override`, marked the way the other frameworks do it.\n- HealthKit: one method crashed that compiler. It is written more simply now and does the same.\n\nAll 44 compile again. MortyUI, an open source app that needs AVKit, builds.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798686091.1635776
+  },
+  {
+   "pr": 1000156,
+   "branch": "swiftui/transitions-inside",
+   "sha": "cd00cc21ee33ad0805c907b178aee98c5b9a9901",
+   "title": "SwiftUI: transitions with their own animations, rings, particles and buttons with several views",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Pow, an open source library of SwiftUI effects. No code of it is in this repository.\n\n- Transitions made of modifiers that carry an animation of their own now move in every picture, and asymmetric ones keep separate animations for coming and going. Vanish dissolves into dots instead of disappearing at once.\n- A transition's body also hears, through `onChange`, that its view has arrived.\n- An opacity that isn't a number counts as 0. It used to stop a transition from being drawn at all, so rings around a button never showed.\n- The older `onChange(of:perform:)` runs the closure from before the change, as Apple documents. Particle effects compare the old value with the new one.\n- Several views in a button's label lie side by side in one button. They were drawn as several buttons.\n\nTests: all 536 SwiftUI tests pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798686689.3111138
   }
  ],
  "refused": {
@@ -127,8 +135,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686684.383616,
-  "beat": 1798686684.383616
+  "since": 1798686690.296261,
+  "beat": 1798686690.296261
  },
  "limit": 8,
  "runs": [
@@ -457,7 +465,7 @@
   1000147,
   1000146
  ],
- "last": 1000155,
+ "last": 1000156,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
