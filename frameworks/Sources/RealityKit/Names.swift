@@ -140,7 +140,7 @@ public struct RealityViewLayoutOption: @unchecked Sendable {
   init() {}
   fileprivate init(_name: String) { self._name = _name }
 }
-public protocol EntityCollection {
+@MainActor public protocol EntityCollection {
   func append(_ a: Entity)
   func append<S>(contentsOf: S)
   func insert(_ a: Entity, beforeIndex: Int)
@@ -169,11 +169,11 @@ public enum Model3DPhase: Sendable {
   public var model: ResolvedModel3D? { nil }
   public var error: (any Error)? { nil }
 }
-public struct ResolvedModel3D: @unchecked Sendable {
+@preconcurrency @MainActor public struct ResolvedModel3D: @unchecked Sendable {
   init() {}
   public func resizable(_ a: Bool) -> ResolvedModel3D { _missing("resizable") }
 }
-public struct Model3DPlaceholderContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct Model3DPlaceholderContent: @unchecked Sendable {
   init() {}
 }
 open class Model3DAsset: NSObject, @unchecked Sendable {
@@ -242,10 +242,10 @@ extension RealityRenderer { public struct MetalEventAction: @unchecked Sendable 
   public var value: UInt64 = 0
   init() {}
 } }
-public struct RealityViewAttachmentBuilderContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct RealityViewAttachmentBuilderContent: @unchecked Sendable {
   init() {}
 }
-public struct Attachment: Identifiable, @unchecked Sendable {
+@preconcurrency @MainActor public struct Attachment: Identifiable, @unchecked Sendable {
   private var _id: AnyHashable?; public var id: AnyHashable { get { _id ?? _missing() } set { _id = newValue } }
   init() {}
 }
@@ -253,7 +253,7 @@ public struct RealityViewAttachments: @unchecked Sendable {
   init() {}
   public func entity(for a: some Hashable) -> ViewAttachmentEntity? { nil }
 }
-open class ViewAttachmentEntity: Entity, @unchecked Sendable {
+@preconcurrency @MainActor open class ViewAttachmentEntity: Entity, @unchecked Sendable {
   private var _attachment: ViewAttachmentComponent?; open var attachment: ViewAttachmentComponent { get { _attachment ?? _missing() } set { _attachment = newValue } }
 }
 public struct ViewAttachmentComponent: Component, Identifiable, @unchecked Sendable {
@@ -430,23 +430,23 @@ public struct AttachmentContentBuilder: @unchecked Sendable {
   public static func buildExpression<Content>(_ a: Content) -> Content { a }
   public static func buildIf<Content>(_ a: Content?) -> Content? { nil }
 }
-public protocol AttachmentContent {
+@preconcurrency @MainActor public protocol AttachmentContent {
   associatedtype Body
   var body: Self.Body { get }
 }
-public struct TuplePackAttachmentContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct TuplePackAttachmentContent: @unchecked Sendable {
   init() {}
 }
 public struct ConditionalAttachmentContent: @unchecked Sendable {
   init() {}
 }
-public struct EmptyAttachmentContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct EmptyAttachmentContent: @unchecked Sendable {
   public init() {  }
 }
-public struct TupleAttachmentContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct TupleAttachmentContent: @unchecked Sendable {
   init() {}
 }
-public struct AnyAttachmentContent: @unchecked Sendable {
+@preconcurrency @MainActor public struct AnyAttachmentContent: @unchecked Sendable {
   public init<Content>(_ a: Content) {  }
   init() {}
 }
@@ -789,7 +789,7 @@ extension SceneUnderstandingComponent { public enum Origin: Sendable {
   case system
   case user
 } }
-public protocol HasSceneUnderstanding: Entity {
+@preconcurrency @MainActor public protocol HasSceneUnderstanding: Entity {
   var sceneUnderstanding: SceneUnderstandingComponent { get }
 }
 public enum AnchorStateEvents: Sendable {
@@ -1365,11 +1365,11 @@ extension PhotogrammetrySample { public struct Camera: Identifiable, @unchecked 
   public var transform: simd_float4x4 = matrix_identity_float4x4
   init() {}
 } }
-public struct ObjectCaptureView: @unchecked Sendable {
+@preconcurrency @MainActor public struct ObjectCaptureView: @unchecked Sendable {
   public init(session: ObjectCaptureSession) {  }
   init() {}
 }
-open class ObjectCaptureSession: NSObject, @unchecked Sendable {
+@MainActor open class ObjectCaptureSession: NSObject, @unchecked Sendable {
   public static var isSupported: Bool { false }
   open var feedback: Set<ObjectCaptureSession.Feedback> = []
   open var isPaused: Bool = false
@@ -1444,7 +1444,7 @@ extension ObjectCaptureSession { public struct Updates: @unchecked Sendable {
 extension ObjectCaptureSession.Updates { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-public struct ObjectCapturePointCloudView: @unchecked Sendable {
+@MainActor public struct ObjectCapturePointCloudView: @unchecked Sendable {
   public init(session: ObjectCaptureSession) {  }
   init() {}
   public func showShotLocations(_ a: Bool) -> ObjectCapturePointCloudView { _missing("showShotLocations") }
@@ -2003,7 +2003,7 @@ extension TextureResource { open class Drawable: NSObject, @unchecked Sendable {
   open func present() {  }
   open func presentOnSceneUpdate() {  }
 } }
-open class LowLevelTexture: NSObject, @unchecked Sendable {
+@MainActor open class LowLevelTexture: NSObject, @unchecked Sendable {
   private var _descriptor: LowLevelTexture.Descriptor?; open var descriptor: LowLevelTexture.Descriptor { get { _descriptor ?? _missing() } set { _descriptor = newValue } }
   public convenience init(deviceResource: LowLevelDeviceResource, using: (any MTLCommandBuffer)?) throws { self.init() }
   public convenience init(descriptor: LowLevelTexture.Descriptor) throws { self.init(); self.descriptor = descriptor }
@@ -2608,9 +2608,9 @@ extension BodyTrackingComponent { public enum Target: Sendable, Equatable {
   case `any`
   case body(identifier: UUID)
 } }
-open class BodyTrackedEntity: Entity, @unchecked Sendable {
+@preconcurrency @MainActor open class BodyTrackedEntity: Entity, @unchecked Sendable {
 }
-public protocol HasBodyTracking: HasTransform {
+@preconcurrency @MainActor public protocol HasBodyTracking: HasTransform {
   var bodyTracking: BodyTrackingComponent { get }
 }
 public struct ProjectiveTransformCameraComponent: Component, @unchecked Sendable {
@@ -2797,7 +2797,7 @@ extension VideoPlayerComponent { public enum ImmersiveViewingMode: Sendable {
   case portal
   case progressive
 } }
-open class VideoPlaybackController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class VideoPlaybackController: NSObject, @unchecked Sendable {
   open var audioInputMode: AudioResource.InputMode = .nonSpatial
   open var currentImageSize: CGSize? = nil
   open var currentViewingMode: VideoPlaybackController.ViewingMode? = nil
@@ -4083,7 +4083,7 @@ public struct PhysicsJointsComponent: Component, @unchecked Sendable {
   private var _joints: PhysicsJoints?; public var joints: PhysicsJoints { get { _joints ?? _missing() } set { _joints = newValue } }
   public init() {  }
 }
-public struct EntityGeometricPins: @unchecked Sendable {
+@MainActor public struct EntityGeometricPins: @unchecked Sendable {
   public var count: Int = 0
   private var _entity: Entity?; public var entity: Entity { get { _entity ?? _missing() } set { _entity = newValue } }
   public var isEmpty: Bool = true

@@ -4,7 +4,7 @@ import SwiftUI
 import _SwiftUI_UIKit
 
 /// Shows a scene. There is no camera to look through, as in Apple's simulator, so the scene has a camera of its own.
-open class ARView: UIView, SCNSceneRendererDelegate {
+@preconcurrency @MainActor open class ARView: UIView, SCNSceneRendererDelegate {
   public enum CameraMode: Hashable, Sendable { case ar, nonAR }
   public struct DebugOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let none: Self = [], showPhysics = Self(rawValue: 1), showStatistics = Self(rawValue: 2), showAnchorOrigins = Self(rawValue: 4), showAnchorGeometry = Self(rawValue: 8), showWorldOrigin = Self(rawValue: 16), showFeaturePoints = Self(rawValue: 32), showSceneUnderstanding = Self(rawValue: 64) }
   public struct RenderOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let disableAREnvironmentLighting = Self(rawValue: 1), disableHDR = Self(rawValue: 2), disableMotionBlur = Self(rawValue: 4), disableDepthOfField = Self(rawValue: 8), disableCameraGrain = Self(rawValue: 16), disableGroundingShadows = Self(rawValue: 32), disablePersonOcclusion = Self(rawValue: 64), disableFaceMesh = Self(rawValue: 128) }
@@ -91,7 +91,7 @@ private final class Together: NSObject, UIGestureRecognizerDelegate {
   func gestureRecognizer(_ a: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { guard let one = a as? any EntityGestureRecognizer, let view = a.view as? ARView else { return true }; return view.entity(at: touch.location(in: view)).map { var up: Entity? = $0; while let e = up { if e === one.entity { return true }; up = e.parent }; return false } ?? false }
 }
 public protocol EntityGestureRecognizer: UIGestureRecognizer { var entity: (any HasCollision)? { get } }
-public final class EntityTranslationGestureRecognizer: UIPanGestureRecognizer, EntityGestureRecognizer {
+@preconcurrency @MainActor public final class EntityTranslationGestureRecognizer: UIPanGestureRecognizer, EntityGestureRecognizer {
   public private(set) weak var entity: (any HasCollision)?
   private weak var screen: ARView?; private var from: (SIMD3<Float>, SIMD3<Float>)?
   init(_ view: ARView, _ entity: any HasCollision) { screen = view; self.entity = entity; super.init(target: nil, action: nil); addTarget(self, action: #selector(moved)) }
@@ -101,19 +101,19 @@ public final class EntityTranslationGestureRecognizer: UIPanGestureRecognizer, E
   }
   public func translation(in other: Entity?) -> SIMD3<Float>? { guard let from, let entity else { return nil }; let d = entity.position(relativeTo: nil) - from.1; return other?.transformMatrix(relativeTo: nil).inverse.direction(d) ?? d }
 }
-public final class EntityRotationGestureRecognizer: UIRotationGestureRecognizer, EntityGestureRecognizer {
+@preconcurrency @MainActor public final class EntityRotationGestureRecognizer: UIRotationGestureRecognizer, EntityGestureRecognizer {
   public private(set) weak var entity: (any HasCollision)?
   init(_ view: ARView, _ entity: any HasCollision) { self.entity = entity; super.init(target: nil, action: nil); addTarget(self, action: #selector(turned)) }
   @objc private func turned(_ g: UIRotationGestureRecognizer) { guard let entity else { return }; entity.orientation = simd_quatf(angle: -Float(rotation), axis: [0, 1, 0]) * entity.orientation; rotation = 0 }
 }
-public final class EntityScaleGestureRecognizer: UIPinchGestureRecognizer, EntityGestureRecognizer {
+@preconcurrency @MainActor public final class EntityScaleGestureRecognizer: UIPinchGestureRecognizer, EntityGestureRecognizer {
   public private(set) weak var entity: (any HasCollision)?
   init(_ view: ARView, _ entity: any HasCollision) { self.entity = entity; super.init(target: nil, action: nil); addTarget(self, action: #selector(pinched)) }
   @objc private func pinched(_ g: UIPinchGestureRecognizer) { guard let entity else { return }; entity.scale *= Float(scale); scale = 1 }
 }
 
 /// Light and sky from a picture of everything around
-public final class EnvironmentResource: @unchecked Sendable {
+@preconcurrency @MainActor public final class EnvironmentResource: @unchecked Sendable {
   let image: CGImage
   init(_ image: CGImage) { self.image = image }
   public static func load(named name: String, in bundle: Bundle? = nil) throws -> EnvironmentResource { .init(try TextureResource.load(named: name, in: bundle).image) }
@@ -151,7 +151,7 @@ public struct RealityViewCameraContent: RealityViewContentProtocol {
   public func hitTest(point p: CGPoint, in space: some CoordinateSpaceProtocol = .local, query: CollisionCastQueryType = .nearest, mask: CollisionGroup = .all) -> [CollisionCastHit] { view.hitTest(p, query: query, mask: mask) }
 }
 public typealias RealityViewContent = RealityViewCameraContent
-public struct RealityViewDefaultPlaceholder: SwiftUI.View { public init() {}; public var body: some SwiftUI.View { Color.clear } }
+@preconcurrency @MainActor public struct RealityViewDefaultPlaceholder: SwiftUI.View { public init() {}; public var body: some SwiftUI.View { Color.clear } }
 
 /// `.realityViewCameraControls`: what a drag does to the camera
 public struct CameraControls: Hashable, Sendable { let name: String; public static let none = Self(name: "none"), orbit = Self(name: "orbit"), dolly = Self(name: "dolly"), pan = Self(name: "pan"), tilt = Self(name: "tilt") }
@@ -176,7 +176,7 @@ extension Entity {
 }
 public struct InputTargetComponent: Component { public struct InputType: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let direct = Self(rawValue: 1), indirect = Self(rawValue: 2), all: Self = [.direct, .indirect] }; public var allowedInputTypes: InputType, isEnabled = true; public init(allowedInputTypes: InputType = .all) { self.allowedInputTypes = allowedInputTypes } }
 
-public struct RealityView<Content: SwiftUI.View>: SwiftUI.View {
+@preconcurrency @MainActor public struct RealityView<Content: SwiftUI.View>: SwiftUI.View {
   public typealias MakeClosure = (inout RealityViewCameraContent) async -> Void
   private let make: MakeClosure, update: ((inout RealityViewCameraContent) -> Void)?, placeholder: Content
   @State private var ready = false
