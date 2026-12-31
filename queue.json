@@ -50,7 +50,9 @@
    "sha": "901c8fc47017d684728a7961c36ae5c1e5c46e0a",
    "title": "Build Ice Cubes before each merge, and say why a release was held back",
    "body": "The release of 705642f was held back because Ice Cubes no longer built, hours after the change that broke it had landed.\n\n- A branch's own check now also builds and opens Ice Cubes, about 100 seconds. The tests of several branches together keep to the four quick apps.\n- When the final test of a release fails, the run gets a note that names the app and shows the end of the output. Cloud sessions can read that, but not the log.",
-   "since": 1798687141.935532
+   "since": 1798687141.935532,
+   "ok": "901c8fc47017d684728a7961c36ae5c1e5c46e0a",
+   "on": "998eac91292a9810dec73dd98bff0ea6c210b6ef"
   },
   {
    "pr": 1000158,
@@ -82,8 +84,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687768.4986353,
-  "beat": 1798687768.4986353
+  "since": 1798687777.8869038,
+  "beat": 1798687777.8869038
  },
  "limit": 8,
  "runs": [
@@ -115,18 +117,6 @@
    "clashing": [
     1000142
    ]
-  },
-  {
-   "by": "f016637b",
-   "kind": "check",
-   "prs": [
-    1000157
-   ],
-   "shas": [
-    "901c8fc47017d684728a7961c36ae5c1e5c46e0a"
-   ],
-   "since": 1798687168.0790062,
-   "beat": 1798687709.1182547
   },
   {
    "by": "f3e3dd84",
