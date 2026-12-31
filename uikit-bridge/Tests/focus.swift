@@ -22,6 +22,8 @@ struct Content: View {
             Editor(view: text).frame(height: 100).focused($focus, equals: 1)
             Field(page: page).frame(height: 40).focused($focus, equals: 2)
             Color.red.frame(height: 40).focusable().focused($focus, equals: 3).onKeyPress("a") { .handled }
+            TextField("Dark", text: .constant("")).focused($focus, equals: 4).environment(\.colorScheme, .dark)
+            TextField("Light", text: .constant("")).focused($focus, equals: 5)
         }
         .onAppear { focus = 1; set = { focus = $0 }; now = { focus }; Task { await run() } }
     }
@@ -44,6 +46,9 @@ struct Content: View {
     check("with a keyboard", isUp)
     set(3); await turn(); check("a view that takes only keys", now() == 3 && !text.isFirstResponder && !isUp)
     set(2); await turn(); check("and back to a field", page.field.isFirstResponder && isUp)
+    func keyboard(_ v: UIView) -> Bool? { v.isFirstResponder ? (v as? any _SIMTypedText)?._keyboardWanted.isDark : v.subviews.lazy.compactMap(keyboard).first }
+    set(4); await turn(); check("a dark keyboard for a dark field", keyboard(text.window!) == true)
+    set(5); await turn(); check("and a light one again", keyboard(text.window!) == false)
     print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
 }
 @main struct Test: App { var body: some Scene { WindowGroup { Content() } } }

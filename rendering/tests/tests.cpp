@@ -3005,6 +3005,36 @@ static void blur_masks() {
     }
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade); sr_release(rounded);
 }
+// An even blur of what is behind, next to a Gaussian with the picture's mirror image at its edges.
+static void even_backdrop_blur() {
+    const int w = 390, h = 300;
+    for (const bool upright : {true, false}) for (const double blur : {1., 2., 3.5, 6., 10., 18., 30.}) {
+        SrLayer *root = box({{0, 0}, {w / 3., h / 3.}}, {1, 1, 1, 1});
+        const int n = upright ? w : h;
+        std::vector<double> bars(n, 255);
+        for (const auto &[from, to] : {std::pair{0, 21}, {60, 63}, {90, 180}, {240, 270}}) {
+            const double a = from / 3., b = (to - from) / 3.;
+            box(upright ? SrRect{{a, 0}, {b, h / 3.}} : SrRect{{0, a}, {w / 3., b}}, {0, 0, 0, 1}, root);
+            std::fill(bars.begin() + from, bars.begin() + to, 0);
+        }
+        sr_layer_set_number(box({{0, 0}, {w / 3., h / 3.}}, none, root), SR_BACKDROP_BLUR_RADIUS, blur);
+        const Pixels p = render(root, w / 3., h / 3., 3);
+        const double sigma = blur * 3;
+        int worst = 0;
+        for (int i = 0; i < n; i++) {
+            double sum = 0, total = 0;
+            for (int k = -(int)(4 * sigma); k <= 4 * sigma; k++) {
+                int j = ((i + k) % (2 * n) + 2 * n) % (2 * n);
+                const double g = std::exp(-.5 * k * k / (sigma * sigma));
+                sum += g * bars[j < n ? j : 2 * n - 1 - j], total += g;
+            }
+            worst = std::max(worst, std::abs((upright ? p.at(i, h / 2) : p.at(w / 2, i))[1] - (int)std::lround(sum / total)));
+        }
+        printf("even blur behind, %g points, %s: %d\n", blur, upright ? "across" : "down", worst);
+        CHECK(worst <= 5);
+        sr_release(root);
+    }
+}
 // What is behind a layer, through a saturation and a matrix, held between 0 and 1 after each, with and without a blur.
 static void recolored_backdrop() {
     const double none[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, m[20] = {.5, .5, 0, 0, .1, 0, 2, 0, 0, 0, 0, 0, -1, 0, .9, 0, 0, 0, 1, 0};
@@ -4912,6 +4942,7 @@ int main() {
     pinned_layers();
     steady_shadows();
     blur_masks();
+    even_backdrop_blur();
     recolored_backdrop();
     faded_blur();
     shadow_around_solid();

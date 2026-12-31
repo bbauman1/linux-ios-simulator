@@ -748,5 +748,8 @@ private final class SchemeTask: NSObject, WKURLSchemeTask {
   func didReceive(_ response: URLResponse) { self.response = response }
   func didReceive(_ data: Data) { self.data += data }
   func didFinish() { done?(response, data); done = nil }
-  func didFailWithError(_ error: any Error) { done?(nil, nil); done = nil }
+  func didFailWithError(_ error: any Error) {
+    if Browser.logs { Browser.log("the app has no answer for \(request.url?.absoluteString ?? ""): \(error)", []) }
+    done?(nil, nil); done = nil
+  }
 }
