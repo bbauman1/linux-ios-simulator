@@ -10981,6 +10981,19 @@ static void TestEditorBarsOnAPad(void) {
   w.hidden = YES;
 }
 // The bar of a page shares its row with an iPad's tabs. Numbers from Apple's pictures of test app 24, page tabs-bars.
+// A button with only a symbol says what Apple's says.
+static void TestSpokenButtons(void) {
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
+  CHECK([b.accessibilityLabel isEqual:@"Close"]);
+  [b setTitle:@"Stop" forState:UIControlStateNormal];
+  CHECK([b.accessibilityLabel isEqual:@"Stop"]);
+  b.accessibilityLabel = @"Mine";
+  CHECK([b.accessibilityLabel isEqual:@"Mine"]);
+  UIButtonConfiguration *c = [UIButtonConfiguration plainButtonConfiguration];
+  c.image = [UIImage systemImageNamed:@"xmark"];
+  CHECK([[UIButton buttonWithConfiguration:c primaryAction:nil].accessibilityLabel isEqual:@"Close"]);
+}
 static void TestBarsBesideTabs(void) {
   const BOOL glass = SIMSystemVersion() >= 26, wide = UIScreen.mainScreen.bounds.size.width > 1000;
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -11590,7 +11603,7 @@ int main(int argc, char **argv) {
     TestSidewaysPages();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestButtonBaselines(); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
+    TestAutoLayout(dir); TestButtonBaselines(); TestSpokenButtons(); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestSameText();

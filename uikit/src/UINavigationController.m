@@ -471,7 +471,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
   else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, SIMIsPad() ? b.size.width - _lead - _trail : i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
-  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
+  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? (b.size.width - t.width < 5 ? MAX(0, (b.size.width - t.width) / 2) : 0) : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -631,8 +631,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
     if (apart > 0) s.width = MAX(s.width, 47);
     const BOOL symbol = _symbolEnds && !Glass() && v == _rights.firstObject;  // it is further from the edge
     if (symbol) { r += 8; s.width = 48; }
+    // iOS 18: a title beside a symbol has less room of its own. Measured with one title.
+    const BOOL beside = !Glass() && [v isKindOfClass:[_UIButtonBarButton class]] && !IsSymbol(v) && v != _rights.firstObject && IsSymbol(_rights[[_rights indexOfObjectIdenticalTo:v] - 1]);
+    if (beside) s.width -= 5;
     v.frame = CGRectMake(w - r - s.width, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
-    r += s.width + ([self simJoined:v rights:YES] ? 0 : gap) + (apart ?: IsSymbol(v) ? between : 0);
+    r += s.width + ([self simJoined:v rights:YES] ? 0 : gap) + (apart ?: IsSymbol(v) || beside ? between : 0);
   }
   if (_middles.count) {  // in the middle, or as far from it as the buttons after them ask for
     CGFloat (^after)(UIView *) = ^CGFloat(UIView *v) { return !Glass() ? kInlineGap : [self simJoined:v rights:NO] ? 0 : gap; };
@@ -653,7 +656,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   t.width = MAX(t.width, u.width);  // the two are placed as one
   BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
   if (_titleRow > 0) { l = r = m; blocked = NO; }
-  l += 4; r += 4;
+  // iOS 27 lets a title that can't be centred come close to the buttons: 12 at its start, measured. The 8 at its end are a guess.
+  if (blocked && !_leads && _lefts.count && _rights.count) r -= 4; else { l += 4; r += 4; }
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.

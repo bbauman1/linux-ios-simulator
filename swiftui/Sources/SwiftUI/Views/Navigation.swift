@@ -772,7 +772,7 @@ struct NavigationBar: View {
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 1)) { search.isSearching.set(true, transaction: .current) } } label: { Image(systemName: "magnifyingglass").accessibilityLabel(Text("Search")) }
                     .modifier(SearchSymbolLook()).fontWeight(usesGlass ? .medium : nil).padding(EdgeInsets(top: 0, leading: usesGlass ? 0 : 13.5, bottom: 0, trailing: usesGlass ? 0 : 10))
             } else {
-                SearchRow(search: content, title: search, isSearching: isSearching, isAlone: hidesAll).frame(width: hidesField ? usesGlass ? 280 : 344 : isSearching ? 310 : usesGlass ? 240 : 238).environment(\.isInBar, false).imageScale(.medium)
+                SearchRow(search: content, title: search, isSearching: isSearching, isAlone: hidesAll).frame(width: hidesField ? usesGlass ? 280 : 344 : isSearching ? 310 : usesGlass ? 240 : 238).environment(\.isInBar, false).environment(\.tintColor, tintColor).imageScale(.medium)
             }
         }
     }
