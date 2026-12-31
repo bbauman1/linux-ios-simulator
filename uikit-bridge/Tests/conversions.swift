@@ -57,6 +57,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("Font as CTFont", resolved(.body).pointSize == 17 && resolved(.system(size: 20, weight: .bold)).fontDescriptor.symbolicTraits.contains(.traitBold)
             && resolved(.body.italic()).fontDescriptor.symbolicTraits.contains(.traitItalic) && resolved(.system(size: 12, design: .monospaced)).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
         check("UIFont as CTFont", CTFontGetSize(large as CTFont) == 40)
+        check("a CTFont from UIKit's descriptor", CTFontGetSize(CTFont(large.fontDescriptor, size: 12)) == 12 && CTFont(large.fontDescriptor, size: 12)._uiFont.familyName == large.familyName)
         check("a font from a CTFont", Font(large as CTFont) == Font(large))
         check("legibility weights", UILegibilityWeight(LegibilityWeight.bold) == .bold && UILegibilityWeight(nil) == .unspecified && LegibilityWeight(UILegibilityWeight.unspecified) == nil)
         check("scaled fonts", resolved(.body.scaled(by: 2).scaled(by: 0.75)).pointSize == 25.5)
