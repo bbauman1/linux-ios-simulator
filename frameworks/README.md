@@ -233,6 +233,8 @@ for another compiler.
   recordings. Without the viewer, sounds take their time and nobody hears them. `Tests/Support/Ear.swift` listens in tests.
 - **Passkeys.** `SIM_PASSKEYS=1` creates and uses passkeys without asking. They are in `Library/Passkeys.json` of the app.
 - **Siri.** `SIM_SIRI=authorized|denied` answers the question for permission. `SIM_FOCUS=on|off` says whether a Focus is on, and lets the app know.
+- **Taps.** `MTAudioProcessingTap` gets a film's sound before the player's volume, in an `AVAudioMix`: left and right as 32-bit floats at 48,000 a second.
+  In a composition it gets all tracks at once. Readers and exports leave it out.
 - **Calls and headphones.** `tapsim audio_event event=call_start` pauses players, films, engines and recorders, posts the audio session's interruption and
   keeps the app silent until `call_end`. `headphones_in` and `headphones_out` change the session's route, and taking them out pauses films.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.

@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import SceneKit
 import SpriteKit
+import MediaToolbox
 import WebKit
 
 /// Moves the simulator's clock.
@@ -79,6 +80,25 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     heard = hear(0.4) { film.isMuted = true }; check(heard.tone(800, from: 0.1) < 0.01, "muted")
     heard = hear(0.4) { film.isMuted = false; film.volume = 0.5 }; near(heard.tone(800, from: 0.1), 0.25, 0.03, "volume")
     heard = hear(0.4) { film.pause() }; check(heard.tone(800, from: 0.1) < 0.01, "paused film")
+
+    // A tap: the app's own code in the way of a film's sound. This one turns the left side down, and the right side off.
+    final class Seen: @unchecked Sendable { var calls: [String] = [], frames = 0, starts = 0, loudest: Float = 0, last = 0.0 }
+    let seen = Seen(), tapped = AVPlayerItem(url: b), second = AVPlayer(playerItem: tapped)
+    do {
+      var callbacks = MTAudioProcessingTapCallbacks(version: kMTAudioProcessingTapCallbacksVersion_0, clientInfo: Unmanaged.passUnretained(seen).toOpaque(), init: { _, info, storage in storage.pointee = info; Unmanaged<Seen>.fromOpaque(info!).takeUnretainedValue().calls.append("init") },
+        finalize: { Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage($0)).takeUnretainedValue().calls.append("finalize") }, prepare: { tap, most, format in let s = Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue(); s.calls.append("prepare \(most >= 480) \(format.pointee.mChannelsPerFrame) \(format.pointee.mSampleRate)") },
+        unprepare: { Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage($0)).takeUnretainedValue().calls.append("unprepare") }, process: { tap, frames, _, list, made, out in
+          let s = Unmanaged<Seen>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue(); var range = CMTimeRange()
+          guard MTAudioProcessingTapGetSourceAudio(tap, frames, list, out, &range, made) == noErr else { return }
+          s.frames += made.pointee; s.last = range.end.seconds; if out.pointee & kMTAudioProcessingTapFlag_StartOfStream != 0 { s.starts += 1 }
+          for (c, buffer) in UnsafeMutableAudioBufferListPointer(list).enumerated() { let all = buffer.mData!.assumingMemoryBound(to: Float.self); for i in 0..<made.pointee { s.loudest = max(s.loudest, abs(all[i])); all[i] *= c == 0 ? 0.5 : 0 } }
+        })
+      var tap: MTAudioProcessingTap?; same(MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap), noErr, "made")
+      let parameters = AVMutableAudioMixInputParameters(track: tapped.asset.tracks(withMediaType: .audio).first), mix = AVMutableAudioMix(); parameters.audioTapProcessor = tap; mix.inputParameters = [parameters]; tapped.audioMix = mix
+    }
+    second.volume = 0.5; heard = hear(1.2) { second.play() }
+    near(heard.tone(800, from: 0.7), 0.125, 0.02, "a quarter as loud"); check(heard.tone(800, right: true, from: 0.7) < 0.001, "one side only"); near(Double(seen.loudest), 0.5, 0.02, "before the volume"); check(seen.starts == 1 && seen.frames > 20000, "\(seen.starts) starts, \(seen.frames) frames"); near(seen.last, second.currentTime().seconds, 0.2, "its place")
+    second.pause(); tapped.audioMix = nil; heard = hear(0.8) { second.play() }; near(heard.tone(800, right: true, from: 0.4), 0.25, 0.03, "without it"); second.pause(); second.replaceCurrentItem(with: nil); _ = hear(0.1); same(seen.calls, ["init", "prepare true 2 48000.0", "unprepare", "finalize"], "calls")
 
     // A phone call, and headphones
     let event = unsafeBitCast(dlsym(nil, "tapsim_sound_event"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self), session = AVAudioSession.sharedInstance()

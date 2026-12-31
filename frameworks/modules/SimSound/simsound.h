@@ -33,6 +33,11 @@ typedef struct simsound_player simsound_player;
 /// `location` is a path or an http(s) address. Nothing is read before `prepare` or `play`.
 simsound_player *simsound_player_open(const char *location);
 void simsound_player_close(simsound_player *player);
+/// Changes the player's sound before its volume is applied: left and right in turn. `seconds` is the place in the file.
+enum { SIMSOUND_BEGINS = 1, SIMSOUND_ENDS = 2 };
+typedef void (*simsound_filter)(void *context, float *samples, uint32_t frames, double seconds, int state);
+/// Before the player first plays. The filter runs on the mixer's thread, and no more once the player is closed.
+void simsound_player_set_filter(simsound_player *player, simsound_filter filter, void *context);
 /// `ended` runs each time the sound has played to its end or can't be read, on the mixer's thread. It must not wait for anything.
 /// Once this or `simsound_player_close` returns, the old `ended` isn't running and won't be called, unless it is `ended` that called them.
 void simsound_player_on_end(simsound_player *player, void (*ended)(void *context), void *context);
