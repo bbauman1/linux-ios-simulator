@@ -240,6 +240,8 @@ the build. These modules are compiled whole after a change, because one file's r
   Objective-C interop. All 32 model versions in the test apps compile.
 - Core ML models (`.mlmodel`, `.mlpackage`) go into the app as `<name>.mlmodelc`, and the Swift class that Xcode writes for them is
   generated, unless `COREML_CODEGEN_LANGUAGE` is `None`. Inputs and outputs that are pictures have the type `Any`, because there is no `CVPixelBuffer`.
+- Intent definitions (`.intentdefinition`) become the Swift classes, handling protocols, enumerations and resolution results that Xcode
+  writes for them, unless `INTENTS_CODEGEN_LANGUAGE` is `None` or `Objective-C`, or the target says "No Generated Classes".
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - Strings that were typed into a catalog get Swift names, as in Xcode 26 (`STRING_CATALOG_GENERATE_SYMBOLS`): `String(localized: .itemsCount(3))`.

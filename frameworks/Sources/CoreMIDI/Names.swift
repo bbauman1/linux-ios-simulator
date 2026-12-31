@@ -216,15 +216,14 @@ open class MIDIUMPFunctionBlock: NSObject, @unchecked Sendable {
   open var uiHint: MIDIUMPFunctionBlockUIHint = .unknown
   open var umpEndpoint: MIDIUMPEndpoint? = nil
 }
-open class MIDIUMPMutableEndpoint: NSObject, @unchecked Sendable {
+open class MIDIUMPMutableEndpoint: MIDIUMPEndpoint, @unchecked Sendable {
   open var isEnabled: Bool = false
   open var mutableFunctionBlocks: [MIDIUMPMutableFunctionBlock] = []
   open func registerFunctionBlocks(_ a: [MIDIUMPMutableFunctionBlock], markAsStatic: Bool) throws { throw _unavailable() }
   open func setEnabled(_ a: Bool) throws { throw _unavailable() }
   open func setName(_ a: String) throws { throw _unavailable() }
 }
-open class MIDIUMPMutableFunctionBlock: NSObject, @unchecked Sendable {
-  open var umpEndpoint: MIDIUMPMutableEndpoint? = nil
+open class MIDIUMPMutableFunctionBlock: MIDIUMPFunctionBlock, @unchecked Sendable {
   open func setEnabled(_ a: Bool) throws { throw _unavailable() }
   open func setName(_ a: String) throws { throw _unavailable() }
 }

@@ -151,7 +151,7 @@ typedef NS_ENUM(NSInteger, UISheetPresentationControllerPlacement) { UISheetPres
 @property(nonatomic) BOOL widthFollowsPreferredContentSizeWhenEdgeAttached;
 @property(nonatomic) BOOL prefersGrabberVisible;
 /// UISheetPresentationControllerAutomaticDimension keeps the system's radius.
-@property(nonatomic) CGFloat preferredCornerRadius;
+@property(nonatomic) CGFloat preferredCornerRadius NS_SWIFT_NAME(_cornerRadius);  // Swift apps see one that may be nil
 @property(nonatomic, copy) NSArray<UISheetPresentationControllerDetent *> *detents;
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier selectedDetentIdentifier;
 /// The screen behind stays bright and usable up to this height.

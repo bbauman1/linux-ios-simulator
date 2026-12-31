@@ -13,13 +13,14 @@ public struct PHPhotosError: CustomNSError, Hashable, Sendable {
   public enum Code: Int, Sendable {
     case internalError = -1, userCancelled = 3072, libraryVolumeOffline = 3114, relinquishingLibraryBundleToWriter = 3142, switchingSystemPhotoLibrary = 3143, networkAccessRequired = 3164, networkError = 3169
     case identifierNotFound = 3201, multipleIdentifiersFound = 3202, changeNotSupported = 3300, operationInterrupted = 3301, invalidResource = 3302, missingResource = 3303, notEnoughSpace = 3305, requestNotSupportedForAsset = 3306
-    case accessRestricted = 3310, accessUserDenied = 3311
+    case persistentChangeTokenExpired = 3105, persistentChangeDetailsUnavailable = 3210, accessRestricted = 3310, accessUserDenied = 3311
     public static func ~= (code: Code, error: any Error) -> Bool { (error as? PHPhotosError)?.code == code }
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { PHPhotosErrorDomain }
   public var errorCode: Int { code.rawValue }
+  public static let persistentChangeTokenExpired = Code.persistentChangeTokenExpired, persistentChangeDetailsUnavailable = Code.persistentChangeDetailsUnavailable
   public static let userCancelled = Code.userCancelled, accessUserDenied = Code.accessUserDenied, changeNotSupported = Code.changeNotSupported, invalidResource = Code.invalidResource, identifierNotFound = Code.identifierNotFound
 }
 
@@ -43,6 +44,7 @@ private final class State: @unchecked Sendable {
       lock.lock(); isTelling = false; let all = observers.compactMap { $0() }; lock.unlock()
       let change = PHChange()
       for o in all { o.photoLibraryDidChange(change) }
+      PHPhotoLibrary.tellPersistentObservers()
     }
   }
 }
@@ -53,7 +55,7 @@ extension PHPhotoLibrary {
     switch setting { case "deny": .denied; case "limited": accessLevel == .addOnly ? .authorized : .limited; case "allow" where State.shared.asked: .authorized; default: kept(accessLevel) }
   }
   public class func authorizationStatus() -> PHAuthorizationStatus { let s = authorizationStatus(for: .readWrite); return s == .limited ? .authorized : s }
-  public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
+  @preconcurrency public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
     let finish: @Sendable () -> Void = { State.shared.asked = true; State.shared.queue.async { handler(authorizationStatus(for: accessLevel)) } }
     guard setting.isEmpty, authorizationStatus(for: accessLevel) == .notDetermined else { return finish() }
     let isAdding = accessLevel == .addOnly
@@ -67,7 +69,7 @@ extension PHPhotoLibrary {
     return (UserDefaults.standard.object(forKey: key(level)) as? Bool).map { $0 ? .authorized : .denied } ?? .notDetermined
   }
   public class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus { await withCheckedContinuation { c in requestAuthorization(for: accessLevel) { c.resume(returning: $0) } } }
-  public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
+  @preconcurrency public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
 
   public var unavailabilityReason: (any Error)? { nil }
   public func register(_ observer: any PHPhotoLibraryChangeObserver) { let s = State.shared; s.lock.lock(); s.observers.removeAll { $0() == nil }; s.observers.append { [weak observer] in observer }; s.lock.unlock() }

@@ -1,6 +1,7 @@
 // The names of Apple's AccessorySetupKit, as its public documentation lists them. Nothing here does anything by itself:
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
+import CoreBluetooth
 @_exported import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("AccessorySetupKit: \(what) is not available on Linux") }
@@ -94,6 +95,7 @@ public enum ASAccessoryEventType: Int, Sendable {
 }
 open class ASDiscoveryDescriptor: NSObject, @unchecked Sendable {
   private var _bluetoothCompanyIdentifier: ASBluetoothCompanyIdentifier?; open var bluetoothCompanyIdentifier: ASBluetoothCompanyIdentifier { get { _bluetoothCompanyIdentifier ?? _missing() } set { _bluetoothCompanyIdentifier = newValue } }
+  open var bluetoothServiceUUID: CBUUID? = nil
   open var bluetoothManufacturerDataBlob: Data? = nil
   open var bluetoothManufacturerDataMask: Data? = nil
   open var bluetoothServiceDataBlob: Data? = nil

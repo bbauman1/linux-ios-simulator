@@ -1,5 +1,5 @@
 import SceneKit
-@_exported import SwiftUI
+import SwiftUI
 @_exported import Spatial
 import _SwiftUI_UIKit
 

@@ -60,18 +60,18 @@ public class CKContainer: NSObject, @unchecked Sendable {
 
     private var status: CKAccountStatus { Store.setting == nil ? .noAccount : .available }
     public func accountStatus() async throws -> CKAccountStatus { status }
-    public func accountStatus(completionHandler: @escaping @Sendable (CKAccountStatus, (any Error)?) -> Void) { answer { completionHandler(self.status, nil) } }
+    @preconcurrency public func accountStatus(completionHandler: @escaping @Sendable (CKAccountStatus, (any Error)?) -> Void) { answer { completionHandler(self.status, nil) } }
     private func user() throws -> CKRecord.ID {
         if status != .available { throw CKError(.notAuthenticated, "No iCloud account is configured") }
         return Store.user
     }
     public func userRecordID() async throws -> CKRecord.ID { try user() }
-    public func fetchUserRecordID(completionHandler: @escaping @Sendable (CKRecord.ID?, (any Error)?) -> Void) {
+    @preconcurrency public func fetchUserRecordID(completionHandler: @escaping @Sendable (CKRecord.ID?, (any Error)?) -> Void) {
         answer { let result = Result { try self.user() }; completionHandler(result.value, result.error) }
     }
     public func applicationPermissionStatus(for permission: ApplicationPermissions) async throws -> ApplicationPermissionStatus { .denied }
     public func requestApplicationPermission(_ permission: ApplicationPermissions) async throws -> ApplicationPermissionStatus { .denied }
-    public func requestApplicationPermission(_ permission: ApplicationPermissions, completionHandler: @escaping @Sendable (ApplicationPermissionStatus, (any Error)?) -> Void) {
+    @preconcurrency public func requestApplicationPermission(_ permission: ApplicationPermissions, completionHandler: @escaping @Sendable (ApplicationPermissionStatus, (any Error)?) -> Void) {
         answer { completionHandler(.denied, nil) }
     }
 }
@@ -104,11 +104,11 @@ public class CKDatabase: NSObject, @unchecked Sendable {
     private func drop(_ id: CKRecord.ID) throws -> CKRecord.ID { try store.modify(save: [], delete: [id], policy: .ifServerRecordUnchanged, atomic: true).deleted[0].1.get(); return id }
 
     public func record(for recordID: CKRecord.ID) async throws -> CKRecord { try one(recordID) }
-    public func fetch(withRecordID recordID: CKRecord.ID, completionHandler: @escaping @Sendable (CKRecord?, (any Error)?) -> Void) { reply(completionHandler) { try self.one(recordID) } }
+    @preconcurrency public func fetch(withRecordID recordID: CKRecord.ID, completionHandler: @escaping @Sendable (CKRecord?, (any Error)?) -> Void) { reply(completionHandler) { try self.one(recordID) } }
     @discardableResult public func save(_ record: CKRecord) async throws -> CKRecord { try put(record) }
-    public func save(_ record: CKRecord, completionHandler: @escaping @Sendable (CKRecord?, (any Error)?) -> Void) { reply(completionHandler) { try self.put(record) } }
+    @preconcurrency public func save(_ record: CKRecord, completionHandler: @escaping @Sendable (CKRecord?, (any Error)?) -> Void) { reply(completionHandler) { try self.put(record) } }
     @discardableResult public func deleteRecord(withID recordID: CKRecord.ID) async throws -> CKRecord.ID { try drop(recordID) }
-    public func delete(withRecordID recordID: CKRecord.ID, completionHandler: @escaping @Sendable (CKRecord.ID?, (any Error)?) -> Void) { reply(completionHandler) { try self.drop(recordID) } }
+    @preconcurrency public func delete(withRecordID recordID: CKRecord.ID, completionHandler: @escaping @Sendable (CKRecord.ID?, (any Error)?) -> Void) { reply(completionHandler) { try self.drop(recordID) } }
 
     public func records(for ids: [CKRecord.ID], desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> [CKRecord.ID: Result<CKRecord, any Error>] {
         Dictionary(try store.fetch(ids, keys: desiredKeys)) { $1 }
@@ -142,7 +142,7 @@ public class CKDatabase: NSObject, @unchecked Sendable {
                       completionHandler: @escaping @Sendable (Result<Matches, any Error>) -> Void) {
         answer { completionHandler(Result { try self.matches(queryCursor, desiredKeys, resultsLimit) }) }
     }
-    public func perform(_ query: CKQuery, inZoneWith zoneID: CKRecordZone.ID?, completionHandler: @escaping @Sendable ([CKRecord]?, (any Error)?) -> Void) {
+    @preconcurrency public func perform(_ query: CKQuery, inZoneWith zoneID: CKRecordZone.ID?, completionHandler: @escaping @Sendable ([CKRecord]?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.store.query(query, zone: zoneID, keys: nil, from: 0, limit: 0).records }
     }
 
@@ -175,15 +175,15 @@ public class CKDatabase: NSObject, @unchecked Sendable {
         return zone
     }
     public func allRecordZones() async throws -> [CKRecordZone] { try store.zones() }
-    public func fetchAllRecordZones(completionHandler: @escaping @Sendable ([CKRecordZone]?, (any Error)?) -> Void) { reply(completionHandler) { try self.store.zones() } }
+    @preconcurrency public func fetchAllRecordZones(completionHandler: @escaping @Sendable ([CKRecordZone]?, (any Error)?) -> Void) { reply(completionHandler) { try self.store.zones() } }
     public func recordZone(for id: CKRecordZone.ID) async throws -> CKRecordZone { try zone(id) }
-    public func fetch(withRecordZoneID id: CKRecordZone.ID, completionHandler: @escaping @Sendable (CKRecordZone?, (any Error)?) -> Void) { reply(completionHandler) { try self.zone(id) } }
+    @preconcurrency public func fetch(withRecordZoneID id: CKRecordZone.ID, completionHandler: @escaping @Sendable (CKRecordZone?, (any Error)?) -> Void) { reply(completionHandler) { try self.zone(id) } }
     @discardableResult public func save(_ zone: CKRecordZone) async throws -> CKRecordZone { try store.modifyZones(save: [zone], delete: []); return zone }
-    public func save(_ zone: CKRecordZone, completionHandler: @escaping @Sendable (CKRecordZone?, (any Error)?) -> Void) {
+    @preconcurrency public func save(_ zone: CKRecordZone, completionHandler: @escaping @Sendable (CKRecordZone?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.store.modifyZones(save: [zone], delete: []); return zone }
     }
     @discardableResult public func deleteRecordZone(withID id: CKRecordZone.ID) async throws -> CKRecordZone.ID { try store.modifyZones(save: [], delete: [id]); return id }
-    public func delete(withRecordZoneID id: CKRecordZone.ID, completionHandler: @escaping @Sendable (CKRecordZone.ID?, (any Error)?) -> Void) {
+    @preconcurrency public func delete(withRecordZoneID id: CKRecordZone.ID, completionHandler: @escaping @Sendable (CKRecordZone.ID?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.store.modifyZones(save: [], delete: [id]); return id }
     }
 
@@ -193,17 +193,17 @@ public class CKDatabase: NSObject, @unchecked Sendable {
         return found
     }
     public func allSubscriptions() async throws -> [CKSubscription] { try store.subscriptions() }
-    public func fetchAllSubscriptions(completionHandler: @escaping @Sendable ([CKSubscription]?, (any Error)?) -> Void) { reply(completionHandler) { try self.store.subscriptions() } }
+    @preconcurrency public func fetchAllSubscriptions(completionHandler: @escaping @Sendable ([CKSubscription]?, (any Error)?) -> Void) { reply(completionHandler) { try self.store.subscriptions() } }
     public func subscription(for id: CKSubscription.ID) async throws -> CKSubscription { try subscription(id) }
-    public func fetch(withSubscriptionID id: CKSubscription.ID, completionHandler: @escaping @Sendable (CKSubscription?, (any Error)?) -> Void) {
+    @preconcurrency public func fetch(withSubscriptionID id: CKSubscription.ID, completionHandler: @escaping @Sendable (CKSubscription?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.subscription(id) }
     }
     @discardableResult public func save(_ subscription: CKSubscription) async throws -> CKSubscription { try store.modifySubscriptions(save: [subscription], delete: []); return subscription }
-    public func save(_ subscription: CKSubscription, completionHandler: @escaping @Sendable (CKSubscription?, (any Error)?) -> Void) {
+    @preconcurrency public func save(_ subscription: CKSubscription, completionHandler: @escaping @Sendable (CKSubscription?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.store.modifySubscriptions(save: [subscription], delete: []); return subscription }
     }
     @discardableResult public func deleteSubscription(withID id: CKSubscription.ID) async throws -> CKSubscription.ID { try store.modifySubscriptions(save: [], delete: [id]); return id }
-    public func delete(withSubscriptionID id: CKSubscription.ID, completionHandler: @escaping @Sendable (CKSubscription.ID?, (any Error)?) -> Void) {
+    @preconcurrency public func delete(withSubscriptionID id: CKSubscription.ID, completionHandler: @escaping @Sendable (CKSubscription.ID?, (any Error)?) -> Void) {
         reply(completionHandler) { try self.store.modifySubscriptions(save: [], delete: [id]); return id }
     }
 }

@@ -27,7 +27,7 @@ extension CLLocationManagerDelegate {
   public func locationManager(_ a: CLLocationManager, didRangeBeacons: [CLBeacon], in c: CLBeaconRegion) {  }
   public func locationManager(_ a: CLLocationManager, rangingBeaconsDidFailFor: CLBeaconRegion, withError: any Error) {  }
 }
-public protocol CLBodyIdentifiable {
+public protocol CLBodyIdentifiable: NSObjectProtocol {
 }
 extension CLLocationUpdate.Updates { public struct Iterator: @unchecked Sendable {
   init() {}
@@ -39,7 +39,7 @@ extension CLGeocoder {
   public func geocodeAddressString(_ a: String, in b: CLRegion? = nil) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressString(a, in: b, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func geocodeAddressDictionary(_ a: [AnyHashable : Any]) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressDictionary(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-public protocol CLLocationPushServiceExtension {
+public protocol CLLocationPushServiceExtension: NSObjectProtocol {
   func didReceiveLocationPushPayload(_ a: [String : Any], completion: @escaping () -> Void)
   func serviceExtensionWillTerminate()
 }
@@ -60,11 +60,11 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
   public static var unsupportedPlatform: CLLocationPushServiceError.Code { .unsupportedPlatform }
 }
 extension CLLocationPushServiceError { public enum Code: Int, Sendable {
-  case unknown
-  case missingPushExtension
-  case missingPushServerEnvironment
-  case missingEntitlement
-  case unsupportedPlatform
+  case unknown = 0
+  case missingPushExtension = 1
+  case missingPushServerEnvironment = 2
+  case missingEntitlement = 3
+  case unsupportedPlatform = 4
 } }
 extension CLError {
   public static var rangingUnavailable: CLError.Code { .rangingUnavailable }
