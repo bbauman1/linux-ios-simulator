@@ -18,6 +18,7 @@
 #include "src/core/SkImageFilter_Base.h"
 #include "src/core/SkPathPriv.h"
 
+#include <atomic>
 #include <cmath>
 #include <list>
 
@@ -35,8 +36,13 @@ public:
         this->resetCanvas(seen ? *seen : SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000));
         if (seen) add(*seen);
     }
+    // A sum for each strip of rows of a frame, see strip_sums. Then `sum` is only that of the thing at hand.
+    Fingerprint(SkISize size, int strip) : SkNWayCanvas(1, 1), from_{0, 0}, partly_(true), size_(size), strip_(strip), sums_((size_t)((size.height() + strip - 1) / strip)) {
+        this->resetCanvas(SkIRect::MakeSize(size));
+    }
     uint64_t sum = 0;
     bool known = true;
+    std::vector<uint64_t> take_sums() { return std::move(sums_); }
 
 private:
     using Base = SkNWayCanvas;
@@ -46,6 +52,7 @@ private:
     static int near(float v) { return (int)std::lround(std::clamp(v, -1e6f, 1e6f) * 32); }
     void place(char op) {
         const SkM44 m = this->getLocalToDevice();
+        if (strip_) { add(op, m); return; }
         const SkMatrix flat = m.asM33();
         if (flat.hasPerspective()) { known = false; return; }
         const float turn[4] = {flat.getScaleX(), flat.getSkewX(), flat.getSkewY(), flat.getScaleY()};
@@ -91,7 +98,14 @@ private:
     }
 
     // With `seen`, only what draws there counts. So a group in which nothing does leaves no trace, whatever its place and clip.
-    struct Group { uint64_t before; bool drew; };
+    struct Group {
+        uint64_t before;  // the sum, or the state for strips
+        bool drew, layer = false;
+        enum { NOWHERE, SOFT, ALL } spreads = NOWHERE;
+        sk_sp<SkImageFilter> filter = nullptr;
+        SkMatrix matrix = SkMatrix::I();
+        SkIRect clip = SkIRect::MakeEmpty(), touched = SkIRect::MakeEmpty();
+    };
     bool unseen(const SkRect &r, const SkPaint *p) {
         if (!partly_) return false;
         SkRect room;
@@ -100,9 +114,75 @@ private:
         if (!groups_.empty()) groups_.back().drew = true;
         return false;
     }
+    // ---- strips
+    // Something that is drawn, between its first and last number. `reads`: it also depends on all that is there already.
+    struct Each {
+        Fingerprint &f;
+        bool seen = true;
+        SkIRect area = SkIRect::MakeEmpty(), below = SkIRect::MakeEmpty();
+        // All that the clip leaves
+        explicit Each(Fingerprint *f) : f(*f) { if (f->strip_) start(f->getDeviceClipBounds()); else f->draws(); }
+        Each(Fingerprint *f, const SkRect &r, const SkPaint *p) : f(*f) {
+            if (!f->strip_) { seen = !f->unseen(r, p); return; }
+            const SkMatrix m = f->getTotalMatrix();
+            SkIRect clip = f->getDeviceClipBounds();
+            SkRect room;
+            if ((!p || p->canComputeFastBounds()) && !m.hasPerspective() && !clip.intersect(m.mapRect(p ? p->computeFastBounds(r, &room) : r).makeOutset(2, 2).roundOut())) { seen = false; return; }
+            start(clip);
+        }
+        void start(const SkIRect &r) { area = r, seen = !r.isEmpty(), f.sum = f.state_; }
+        void reads(const SkIRect &r) { below = r; }
+        explicit operator bool() const { return seen; }
+        ~Each() { if (seen && f.strip_) f.finish(area, below); }
+    };
+    static uint64_t mixed(uint64_t a, uint64_t b) { a = (a ^ b) * 0x9E3779B97F4A7C15u; return a ^ a >> 29; }
+    template <class Work> void in_strips(const SkIRect &r, Work work) {
+        if (r.isEmpty()) return;
+        for (int i = std::max(0, r.top()) / strip_, end = std::min((int)sums_.size(), (r.bottom() + strip_ - 1) / strip_); i < end; i++) work(sums_[(size_t)i]);
+    }
+    uint64_t unique() {
+        static std::atomic<uint64_t> next{1};
+        return mixed(next++, 0x7461707369u);
+    }
+    void finish(SkIRect r, const SkIRect &below) {
+        if (!known) sum = unique(), known = true;
+        in_strips(below, [&](uint64_t s) { sum = mixed(sum, s); });
+        r.join(below);
+        for (size_t i = groups_.size(); i-- > 0;) if (Group &g = groups_[i]; g.layer) {
+            if (g.spreads == Group::ALL) r = g.clip;
+            else if (g.spreads == Group::SOFT) r.join(g.filter->filterBounds(r, g.matrix, SkImageFilter::kForward_MapDirection, nullptr).makeOutset(2, 2));
+            // A blur outside takes in what is beyond the clip here
+            g.touched.join(r);
+        }
+        in_strips(r, [&](uint64_t &s) { s = mixed(s, sum); });
+    }
+    void begin_layer(const SaveLayerRec &rec, Group &g, bool plain) {
+        const SkImageFilter *f = rec.fPaint ? rec.fPaint->getImageFilter() : nullptr;
+        g.layer = true, g.matrix = this->getTotalMatrix(), g.clip = this->getDeviceClipBounds();
+        if (f) g.filter = sk_ref_sp(f), g.spreads = is_soft(f) && !g.matrix.hasPerspective() ? Group::SOFT : Group::ALL;
+        if (!known) sum = unique(), known = true;
+        state_ = sum;
+        if (rec.fBackdrop || (rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag)) finish(g.clip, g.clip), g.touched = g.clip;
+        else if (!plain) finish(g.clip, SkIRect::MakeEmpty()), g.touched = g.clip;
+    }
+    void clipped() {
+        if (!strip_) return;
+        if (!known) sum = unique(), known = true;
+        state_ = sum;
+    }
+
     void draws() { if (!groups_.empty()) groups_.back().drew = true; }
-    void willSave() override { const uint64_t before = sum; add('s'); groups_.push_back({before, false}); Base::willSave(); }
+    void willSave() override { if (strip_) { groups_.push_back({state_, false}); Base::willSave(); return; } const uint64_t before = sum; add('s'); groups_.push_back({before, false}); Base::willSave(); }
     void willRestore() override {
+        if (strip_) {
+            const Group g = std::move(groups_.back());
+            groups_.pop_back();
+            // Two layers with one thing each aren't one with both.
+            if (g.layer) in_strips(g.touched, [&](uint64_t &s) { s = mixed(s, state_ + 1); });
+            state_ = g.before;
+            Base::willRestore();
+            return;
+        }
         add('r');
         if (!groups_.empty()) {
             const Group g = groups_.back();
@@ -112,6 +192,7 @@ private:
         Base::willRestore();
     }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        if (strip_) sum = state_;
         const uint64_t before = sum;
         // Where a layer begins says nothing about its pixels, unless it has edges or a filter.
         if (partly_ && !rec.fBounds && !(rec.fPaint && rec.fPaint->getImageFilter())) add('L'); else place('L');
@@ -121,35 +202,43 @@ private:
         add(rec.fSaveLayerFlags);
         // An empty layer can change pixels too, unless it is only put on top.
         const bool plain = !rec.fPaint || (rec.fPaint->isSrcOver() && !rec.fPaint->getColorFilter() && (!rec.fPaint->getImageFilter() || is_soft(rec.fPaint->getImageFilter())));
-        groups_.push_back({before, !plain});
+        Group g{before, !plain};
+        if (strip_) begin_layer(rec, g, plain);
+        groups_.push_back(std::move(g));
         return Base::getSaveLayerStrategy(rec);
     }
-    void onDrawPaint(const SkPaint &p) override { draws(); place('p'); paint(p); }
-    void onDrawRect(const SkRect &r, const SkPaint &p) override { if (unseen(r, &p)) return; place('R'); add(r); paint(p); }
-    void onDrawOval(const SkRect &r, const SkPaint &p) override { if (unseen(r, &p)) return; place('O'); add(r); paint(p); }
-    void onDrawArc(const SkRect &r, SkScalar a, SkScalar b, bool c, const SkPaint &p) override { if (unseen(r, &p)) return; place('A'); add(r, a, b, c); paint(p); }
-    void onDrawRRect(const SkRRect &r, const SkPaint &p) override { if (unseen(r.rect(), &p)) return; place('Q'); add(r); paint(p); }
-    void onDrawDRRect(const SkRRect &a, const SkRRect &b, const SkPaint &p) override { if (unseen(a.rect(), &p)) return; place('D'); add(a, b); paint(p); }
-    void onDrawPath(const SkPath &path, const SkPaint &p) override { if (path.isInverseFillType() ? (draws(), false) : unseen(path.getBounds(), &p)) return; place('P'); shape(path); paint(p); }
-    void onDrawPoints(PointMode mode, size_t count, const SkPoint points[], const SkPaint &p) override { draws(); place('.'); add((int)mode); bytes(points, count * sizeof(SkPoint)); paint(p); }
+    void onDrawPaint(const SkPaint &p) override { Each e(this); if (!e) return; place('p'); paint(p); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { Each e(this, r, &p); if (!e) return; place('R'); add(r); paint(p); }
+    void onDrawOval(const SkRect &r, const SkPaint &p) override { Each e(this, r, &p); if (!e) return; place('O'); add(r); paint(p); }
+    void onDrawArc(const SkRect &r, SkScalar a, SkScalar b, bool c, const SkPaint &p) override { Each e(this, r, &p); if (!e) return; place('A'); add(r, a, b, c); paint(p); }
+    void onDrawRRect(const SkRRect &r, const SkPaint &p) override { Each e(this, r.rect(), &p); if (!e) return; place('Q'); add(r); paint(p); }
+    void onDrawDRRect(const SkRRect &a, const SkRRect &b, const SkPaint &p) override { Each e(this, a.rect(), &p); if (!e) return; place('D'); add(a, b); paint(p); }
+    void onDrawPath(const SkPath &path, const SkPaint &p) override {
+        const auto work = [&] { place('P'); shape(path); paint(p); };
+        if (path.isInverseFillType()) { Each e(this); if (e) work(); } else { Each e(this, path.getBounds(), &p); if (e) work(); }
+    }
+    void onDrawPoints(PointMode mode, size_t count, const SkPoint points[], const SkPaint &p) override { Each e(this); if (!e) return; place('.'); add((int)mode); bytes(points, count * sizeof(SkPoint)); paint(p); }
     void onDrawTextBlob(const SkTextBlob *blob, SkScalar x, SkScalar y, const SkPaint &p) override {
-        if (unseen(blob->bounds().makeOffset(x, y), &p)) return;
+        Each e(this, blob->bounds().makeOffset(x, y), &p);
+        if (!e) return;
         static const SkSerialProcs procs = by_id();
         place('T');
         add(x, y);
-        if (auto data = blob->serialize(procs)) bytes(data->data(), data->size()); else known = false;
+        if (strip_) add(blob->uniqueID());
+        else if (auto data = blob->serialize(procs)) bytes(data->data(), data->size()); else known = false;
         paint(p);
     }
-    void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { if (unseen(SkRect::MakeXYWH(x, y, (float)i->width(), (float)i->height()), p)) return; place('i'); add(x, y); image(i, s); paint(p); }
+    void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { Each e(this, SkRect::MakeXYWH(x, y, (float)i->width(), (float)i->height()), p); if (!e) return; place('i'); add(x, y); image(i, s); paint(p); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
-        if (unseen(r, p)) return;
+        Each e(this, r, p);
+        if (!e) return;
         place('I');
         add(from, r, (int)c);
         image(i, s);
         paint(p);
     }
     void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *with) override {
-        if (with) { known = false; return; }
+        if (with) { unknown(); return; }
         this->save();
         if (m) this->concat(*m);
         p->playback(this);
@@ -159,9 +248,38 @@ private:
         const char *name = d->getTypeName();
         this->save();
         if (m) this->concat(*m);
-        if (partly_ && this->quickReject(d->getBounds())) { this->restore(); return; }
         const bool nested = name && (!std::strcmp(name, "SkRecordedDrawable") || !std::strcmp(name, "SrWhole"));
-        if (!nested) draws();
+        if (nested) {
+            if (!partly_ || !this->quickReject(d->getBounds())) d->draw(this);
+        } else if (strip_) {
+            if (!this->quickReject(d->getBounds())) one_drawable(d, name);
+        } else if (!partly_ || !this->quickReject(d->getBounds())) {
+            draws();
+            drawable(d, name);
+        }
+        this->restore();
+    }
+    void one_drawable(SkDrawable *d, const char *name) {
+        const SkMatrix m = this->getTotalMatrix();
+        if (!name || std::strcmp(name, "SrLive")) {
+            Each e(this, d->getBounds(), nullptr);
+            if (!e) return;
+            place('g');
+            if (is_rows(d)) add(rows_key(d)); else known = false;
+            return;
+        }
+        auto *live = static_cast<LiveDrawable *>(d);
+        SkIRect all = SkIRect::MakeSize(size_);
+        if (live->whole != kAnywhere && !m.hasPerspective() && !all.intersect(m.mapRect(live->whole).makeOutset(4, 4).roundOut())) return;
+        Each e(this);
+        if (!e) return;
+        e.area = all, e.reads(all);
+        place('G');
+        add(live->key, live->whole, live->area);
+        if (!live->key) known = false;
+    }
+    void unknown() { Each e(this); known = false; }
+    void drawable(SkDrawable *d, const char *name) {
         if (name && !std::strcmp(name, "SrLive")) {
             // Its place is in its bounds, since some have a matrix and some don't. Where the clip cuts it, only roughly.
             auto *live = static_cast<LiveDrawable *>(d);
@@ -174,8 +292,6 @@ private:
                                edge(r.left(), cut.left()), edge(r.top(), cut.top()), edge(r.right(), cut.right()), edge(r.bottom(), cut.bottom())};
             if (!key || m.hasPerspective()) known = false;
             add('G', key, at);
-        } else if (nested) {
-            d->draw(this);
         } else if (is_rows(d)) {
             const SkRect r = this->getTotalMatrix().mapRect(d->getBounds()).makeOffset(-from_);
             const int at[4] = {near(r.left()), near(r.top()), near(r.right()), near(r.bottom())};
@@ -183,36 +299,40 @@ private:
         } else {
             known = false;
         }
-        this->restore();
     }
-    void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { place('1'); add(r, (int)op, (int)e); Base::onClipRect(r, op, e); }
-    void onClipRRect(const SkRRect &r, SkClipOp op, ClipEdgeStyle e) override { place('2'); add(r, (int)op, (int)e); Base::onClipRRect(r, op, e); }
-    void onClipPath(const SkPath &p, SkClipOp op, ClipEdgeStyle e) override { place('3'); shape(p); add((int)op, (int)e); Base::onClipPath(p, op, e); }
-    void onClipShader(sk_sp<SkShader> s, SkClipOp op) override { known = false; Base::onClipShader(std::move(s), op); }
-    void onClipRegion(const SkRegion &r, SkClipOp op) override { known = false; Base::onClipRegion(r, op); }
-    void onResetClip() override { known = false; Base::onResetClip(); }
+    void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { if (strip_) sum = state_; place('1'); add(r, (int)op, (int)e); clipped(); Base::onClipRect(r, op, e); }
+    void onClipRRect(const SkRRect &r, SkClipOp op, ClipEdgeStyle e) override { if (strip_) sum = state_; place('2'); add(r, (int)op, (int)e); clipped(); Base::onClipRRect(r, op, e); }
+    void onClipPath(const SkPath &p, SkClipOp op, ClipEdgeStyle e) override { if (strip_) sum = state_; place('3'); shape(p); add((int)op, (int)e); clipped(); Base::onClipPath(p, op, e); }
+    void onClipShader(sk_sp<SkShader> s, SkClipOp op) override { if (strip_) sum = state_; known = false; clipped(); Base::onClipShader(std::move(s), op); }
+    void onClipRegion(const SkRegion &r, SkClipOp op) override { if (strip_) sum = state_; known = false; clipped(); Base::onClipRegion(r, op); }
+    void onResetClip() override { if (strip_) sum = state_; known = false; clipped(); Base::onResetClip(); }
     // Not used here so far
-    void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { known = false; }
-    void onDrawSlug(const sktext::gpu::Slug *, const SkPaint &) override { known = false; }
-    void onDrawPatch(const SkPoint[12], const SkColor[4], const SkPoint[4], SkBlendMode, const SkPaint &) override { known = false; }
-    void onDrawBehind(const SkPaint &) override { known = false; }
-    bool onDoSaveBehind(const SkRect *) override { known = false; return false; }
-    void onDrawRegion(const SkRegion &, const SkPaint &) override { known = false; }
-    void onDrawImageLattice2(const SkImage *, const Lattice &, const SkRect &, SkFilterMode, const SkPaint *) override { known = false; }
-    void onDrawAtlas2(const SkImage *, const SkRSXform[], const SkRect[], const SkColor[], int, SkBlendMode, const SkSamplingOptions &, const SkRect *, const SkPaint *) override { known = false; }
-    void onDrawMesh(const SkMesh &, sk_sp<SkBlender>, const SkPaint &) override { known = false; }
-    void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { known = false; }
-    void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { known = false; }
+    void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { unknown(); }
+    void onDrawSlug(const sktext::gpu::Slug *, const SkPaint &) override { unknown(); }
+    void onDrawPatch(const SkPoint[12], const SkColor[4], const SkPoint[4], SkBlendMode, const SkPaint &) override { unknown(); }
+    void onDrawBehind(const SkPaint &) override { unknown(); }
+    bool onDoSaveBehind(const SkRect *) override { unknown(); return false; }
+    void onDrawRegion(const SkRegion &, const SkPaint &) override { unknown(); }
+    void onDrawImageLattice2(const SkImage *, const Lattice &, const SkRect &, SkFilterMode, const SkPaint *) override { unknown(); }
+    void onDrawAtlas2(const SkImage *, const SkRSXform[], const SkRect[], const SkColor[], int, SkBlendMode, const SkSamplingOptions &, const SkRect *, const SkPaint *) override { unknown(); }
+    void onDrawMesh(const SkMesh &, sk_sp<SkBlender>, const SkPaint &) override { unknown(); }
+    void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { unknown(); }
+    void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { unknown(); }
     void onDrawAnnotation(const SkRect &, const char what[], SkData *id) override {
         if (!std::strcmp(what, kPiecesBegin) && id && id->size() == 4) std::memcpy(&whole_, id->data(), 4);
         else if (!std::strcmp(what, kPiecesEnd)) whole_ = 0;
     }
     uint32_t whole_ = 0;  // the image whose pieces follow
-    void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { known = false; }
-    void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { known = false; }
+    void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { unknown(); }
+    void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { unknown(); }
     SkPoint from_;
     const bool partly_;
     std::vector<Group> groups_;
+    // Only for strips
+    const SkISize size_ = {0, 0};
+    const int strip_ = 0;
+    std::vector<uint64_t> sums_;
+    uint64_t state_ = 0;  // of the clips and layers around
 };
 
 std::list<KeptLayer> &layers() { static thread_local auto &l = *new std::list<KeptLayer>; return l; }
@@ -223,6 +343,11 @@ std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw,
     draw(&f);
     if (!f.known) return {};
     return f.sum;
+}
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip) {
+    Fingerprint f(size, strip);
+    calls->draw(&f);
+    return f.take_sums();
 }
 uint64_t live_key(std::initializer_list<double> numbers, uint64_t more) {
     const uint64_t k = SkChecksum::Hash64(numbers.begin(), numbers.size() * sizeof(double), more);

@@ -6383,6 +6383,15 @@ static void TestMovedCaret(void) {
   v.text = @"a";
   CHECK(empty == 0 && [v caretRectForPosition:v.beginningOfDocument].origin.x == 0);
 }
+static void TestContainerOfTheApp(void) {
+  // A container without a size takes the width of its text view, so the text has lines.
+  NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
+  NSTextContainer *c = [[NSTextContainer alloc] initWithSize:CGSizeZero]; [l addTextContainer:c];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectZero textContainer:c];
+  v.scrollEnabled = NO;
+  v.text = @"Good design begins with clear structure and careful details";
+  CHECK(c.widthTracksTextView && [v sizeThatFits:CGSizeMake(120, CGFLOAT_MAX)].height > 3 * v.font.lineHeight);
+}
 static void TestTimeZone(void) {
   const char *was = getenv("TZ");
   NSString *before = was ? @(was) : nil;
@@ -7452,6 +7461,21 @@ static void TestLayerHits(void) {
   CHECK([v.layer.presentationLayer hitTest:CGPointMake(120, 320)] && ![v.layer.presentationLayer hitTest:CGPointMake(220, 320)] && [v.layer hitTest:CGPointMake(220, 320)] == v.layer);
   SIMHostAdvance(1);
   CHECK(![UIImage systemImageNamed:@"star"].isHighDynamicRange);
+}
+static void TestTemplateDrawing(void) {
+  CGSize s = CGSizeMake(10, 10);
+  UIImage *green = [[[UIGraphicsImageRenderer alloc] initWithSize:s] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.greenColor setFill]; UIRectFill(CGRectMake(0, 0, 10, 10)); }];
+  UIImage *mark = [green imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+  UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 10)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [mark drawInRect:CGRectMake(0, 0, 10, 10)];
+    CGContextSaveGState(c.CGContext); [UIColor.redColor setFill]; [mark drawInRect:CGRectMake(10, 0, 10, 10)]; CGContextRestoreGState(c.CGContext);
+    [mark drawInRect:CGRectMake(20, 0, 10, 10)]; [UIColor.redColor setFill]; [green drawInRect:CGRectMake(30, 0, 10, 10)];
+  }];
+  int k = drawn.scale;
+  CHECK(PixelAt(drawn, 5 * k, 5 * k, 1) < 0.01 && PixelAt(drawn, 5 * k, 5 * k, 3) > 0.99, "a template is black at first");
+  CHECK(PixelAt(drawn, 15 * k, 5 * k, 0) > 0.9 && PixelAt(drawn, 15 * k, 5 * k, 1) < 0.1, "a template takes the fill color");
+  CHECK(PixelAt(drawn, 25 * k, 5 * k, 0) < 0.01, "and the one before after the state is restored");
+  CHECK(PixelAt(drawn, 35 * k, 5 * k, 1) > 0.9, "other images keep their colors");
 }
 static void TestEmptyImage(void) {
   UIImage *none = [UIImage new];
@@ -9932,6 +9956,15 @@ static void TestNestedAnimationGroups(void) {
   NEAR(((CALayer *)l.presentationLayer).position.x, 31.1, 0.5);
   SIMHostAdvance(1);
   CHECK(((CALayer *)l.presentationLayer).hidden);
+  // Places are asked for in the tree as it is shown, also of what lies inside something that moves.
+  CALayer *mid = [CALayer layer], *leaf = [CALayer layer]; [w.layer addSublayer:mid]; [mid addSublayer:leaf];
+  mid.frame = CGRectMake(100, 0, 50, 50); leaf.frame = CGRectMake(5, 7, 10, 10);
+  CABasicAnimation *slide = [CABasicAnimation animationWithKeyPath:@"position.x"]; slide.fromValue = @25; slide.toValue = @125; slide.duration = 2;
+  [mid addAnimation:slide forKey:@"slide"]; SIMHostAdvance(0.02);
+  CALayer *seenLeaf = leaf.presentationLayer; CGFloat at = ((CALayer *)mid.presentationLayer).position.x - 25;
+  NEAR([(CALayer *)w.layer.presentationLayer convertRect:seenLeaf.bounds fromLayer:seenLeaf].origin.x, at + 5, 0.1);
+  NEAR([seenLeaf convertPoint:CGPointZero toLayer:w.layer].x, at + 5, 0.1);
+  NEAR([leaf convertPoint:CGPointZero toLayer:w.layer].x, 105, 0.01);
   CGPathRelease(thin); CGPathRelease(wide);
   w.hidden = YES;
 }
@@ -10806,6 +10839,7 @@ int main(int argc, char **argv) {
     TestPlaceholders(dir);
     TestTextItems(dir);
     TestTimeZone();
+    TestContainerOfTheApp();
     TestMovedCaret();
     TestLooseCoordinateSpaces();
     TestInsetKeepsPossibleOffset();
@@ -10814,7 +10848,7 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestRareNames();
     TestFontNames();
-    TestEmptyImage();
+    TestTemplateDrawing(); TestEmptyImage();
     TestLayerHits();
     TestMarginsAfterMoving();
     TestTextPlaceholder();

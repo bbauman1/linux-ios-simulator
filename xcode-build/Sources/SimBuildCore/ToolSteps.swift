@@ -215,15 +215,17 @@ public enum ToolSteps {
 
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
+    ///
+    /// By default `\b` finds no word in `width:UIScreen`, as Unicode keeps letters around a colon or a point together.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
-            || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
-            || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
+            || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#.wordBoundaryKind(.simple))
+            || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#.wordBoundaryKind(.simple))
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
-            || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
+            || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
             || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
@@ -242,7 +244,7 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, hideDarwin: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, isLenient: Bool = false, hideDarwin: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -269,7 +271,8 @@ public enum ToolSteps {
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
             let versions = rewriteVersionChecks(numbered ?? text) ?? numbered
-            let bundles = nameBundle(versions ?? text, hasOwn: hasOwnBundle) ?? versions
+            let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
+            let bundles = nameBundle(actors ?? text, hasOwn: hasOwnBundle) ?? actors
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
@@ -519,6 +522,18 @@ public enum ToolSteps {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
         return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
     }
+    /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
+    /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
+    /// Foundation for Linux, which is written in Swift, it is an error.
+    static func relaxActors(_ text: String) -> String? {
+        guard text.contains("@MainActor") else { return nil }
+        let words = "open|public|package|internal|fileprivate|private|final|static|override|lazy|weak|unowned|required|convenience|dynamic|indirect|mutating|nonmutating"
+        let pattern = #"(@preconcurrency\s+)?@MainActor(?=(?:\s+(?:@(?!preconcurrency)\w+(?:\([^()\n]*\))?|(?:"# + words + #")(?:\(\w+\))?))*\s+(?:class|struct|enum|protocol|func|var|let|init|subscript)\b)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let result = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "@preconcurrency @MainActor")
+        return result == text ? nil : result
+    }
+
     /// Apple's SwiftUI makes colors and images from those of UIKit in every module. Ours does so in a module with a file that imports
     /// both. If a module seems to need that and has no such file, this gives the first file with SwiftUI and what to put there.
     static func bringUIKit(_ files: some Sequence<(String, String)>) -> (String, String)? {
@@ -538,7 +553,7 @@ public enum ToolSteps {
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.
     static func qualifyNetworking(_ text: String) -> String? {
         guard text.contains("Foundation.") else { return nil }
-        let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#
+        let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#.wordBoundaryKind(.simple)
         let result = text.replacing(pattern) { "FoundationNetworking.\($0.1)" }
         return result == text ? nil : result
     }

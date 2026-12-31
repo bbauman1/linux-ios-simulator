@@ -161,7 +161,8 @@ enum Ticks {
     // Whole steps are the round ones nearest to it. Below 1 there are no quarters.
     if raw < 1 { return ([1, 2, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size }
     let round = [1, 2, 2.5, 5, 10].map { $0 * size }.filter { $0 == $0.rounded() }
-    let nearest = round.min { abs($0 - raw) < abs($1 - raw) } ?? size
+    // Of two that are equally near, the wider one: 30 in 4 parts has steps of 10.
+    let nearest = round.reversed().min { abs($0 - raw) < abs($1 - raw) } ?? size
     // One that leaves less room at the end is better: 625 is on an axis up to 750 in steps of 250, not up to 800. Measured with test app 15.
     func end(_ step: Double) -> Double { (span / step - 1e-9).rounded(.up) * step }
     let others = round.filter { (3...max(Double(count), 3)).contains((span / $0 - 1e-9).rounded(.up)) }
@@ -193,8 +194,9 @@ enum Ticks {
     let all = dates(start, high + length * 1.2, by: unit, step, calendar)
     return (Array(all.dropFirst(max((all.firstIndex { $0 > low + 0.5 } ?? 1) - 1, 0))), unit, length < 86400 * 1.5)
   }
-  static func dates(_ low: Double, _ high: Double, _ count: Int) -> ([Double], Calendar.Component) {
-    let found = units.first { (high - low) / $0.2 <= Double(count) + 1 } ?? units.last!
+  /// `shown` is how much of it a scrolling chart shows at a time.
+  static func dates(_ low: Double, _ high: Double, _ count: Int, shown: Double? = nil) -> ([Double], Calendar.Component) {
+    let found = units.first { (shown ?? high - low) / $0.2 <= Double(count) + 1 } ?? units.last!
     return (dates(low, high, by: found.0, found.1, .autoupdatingCurrent), found.0)
   }
   static func dates(_ low: Double, _ high: Double, by unit: Calendar.Component, _ count: Int, _ calendar: Calendar) -> [Double] {
