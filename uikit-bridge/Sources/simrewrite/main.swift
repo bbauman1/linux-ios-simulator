@@ -989,6 +989,8 @@ final class Rewriter: SyntaxVisitor {
               n.trailingClosure == nil, n.nextToken(viewMode: .sourceAccurate)?.text == "as" else { return false }
         let file = n.root.description
         guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
+        // What a loop takes from a list of dictionaries is one
+        if let loop = file.range(of: "for \(name) in "), file[loop.upperBound...].prefix(while: { $0 != "\n" }).contains("[[String: ") { return false }
         return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
     }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
