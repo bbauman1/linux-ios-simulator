@@ -54,7 +54,7 @@ final class Browser: UIDocumentBrowserViewController, @unchecked Sendable {}
         precondition(UIView.instancesRespond(to: #selector(UIView.layoutSubviews)) && !NSObject.instancesRespond(to: Selector(("nothing"))))
         precondition(NSSortDescriptor(key: "a", ascending: true).selector == Selector(("compare:")))
         let undo: Foundation.UndoManager = Foundation.UndoManager(); precondition(!undo.canUndo)
-        try Data("y".utf8).write(to: file); try FileManager.default.replaceItem(at: file, withItemAt: now!, backupItemName: nil, options: [], resultingItemURL: nil); precondition(try String(contentsOf: file, encoding: .utf8) == "x")
+        try Data("y".utf8).write(to: file); try FileManager.default.replaceItem(at: file, withItemAt: now!, backupItemName: nil, options: [], resultingItemURL: nil); let swapped = try String(contentsOf: file, encoding: .utf8); precondition(swapped == "x")
         print("text-names: all passed")
     }
 }

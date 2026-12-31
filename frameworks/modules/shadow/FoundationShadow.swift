@@ -86,3 +86,8 @@ extension NSNumber {
 @usableFromInline nonisolated var stdin: UnsafeMutablePointer<FILE> { simulatorStream(0) }
 @usableFromInline nonisolated var stdout: UnsafeMutablePointer<FILE> { simulatorStream(1) }
 @usableFromInline nonisolated var stderr: UnsafeMutablePointer<FILE> { simulatorStream(2) }
+extension Foundation.FileManager {
+  @discardableResult public nonisolated func replaceItemAt(_ originalItemURL: Foundation.URL, withItemAt newItemURL: Foundation.URL, backupItemName: String? = nil, options: Foundation.FileManager.ItemReplacementOptions = []) throws -> Foundation.URL? {
+    try simulatorReplaceItem(self, originalItemURL, newItemURL, backupItemName, options); return originalItemURL
+  }
+}

@@ -212,8 +212,18 @@ extension NSCalendar {
 extension FileManager {
   /// Apple gives the new place through a pointer. Swift's own Foundation returns it.
   public func replaceItem(at old: URL, withItemAt new: URL, backupItemName: String?, options: FileManager.ItemReplacementOptions = [], resultingItemURL: UnsafeMutablePointer<NSURL?>?) throws {
-    let at = try replaceItemAt(old, withItemAt: new, backupItemName: backupItemName, options: options)
-    resultingItemURL?.pointee = (at ?? old) as NSURL
+    try simulatorReplaceItem(self, old, new, backupItemName, options); resultingItemURL?.pointee = old as NSURL
   }
+}
+/// Puts one file or folder in the place of another. Swift's own on Linux throws and leaves neither at that place when there is no name for a backup.
+public func simulatorReplaceItem(_ manager: FileManager, _ old: URL, _ new: URL, _ backupItemName: String?, _ options: FileManager.ItemReplacementOptions) throws {
+  let kept = try manager.attributesOfItem(atPath: old.path)
+  _ = try manager.attributesOfItem(atPath: new.path)
+  let backup = old.deletingLastPathComponent().appendingPathComponent(backupItemName ?? ".\(old.lastPathComponent).\(UUID().uuidString)")
+  if backupItemName != nil, manager.fileExists(atPath: backup.path) { try manager.removeItem(at: backup) }
+  try manager.moveItem(at: old, to: backup)
+  do { try manager.moveItem(at: new, to: old) } catch { try? manager.moveItem(at: backup, to: old); throw error }
+  if !options.contains(.usingNewMetadataOnly), let mode = kept[.posixPermissions] { try? manager.setAttributes([.posixPermissions: mode], ofItemAtPath: old.path) }
+  if backupItemName == nil || !options.contains(.withoutDeletingBackupItem) { try? manager.removeItem(at: backup) }
 }
 #endif

@@ -44,6 +44,15 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     let queue = Foundation.OperationQueue(), working: any Working = queue, hits = Hits()
     working.addOperation { hits.add() }; queue.addOperation { hits.add() }; queue.waitUntilAllOperationsAreFinished()
     precondition(hits.count == 2)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("own-\(UUID().uuidString)"), manager = FileManager.default
+    try! manager.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? manager.removeItem(at: folder) }
+    let old = folder.appendingPathComponent("old"), new = folder.appendingPathComponent("new"), kept = folder.appendingPathComponent("kept")
+    func text(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+    try! Data("1".utf8).write(to: old); try! Data("2".utf8).write(to: new)
+    precondition(try! manager.replaceItemAt(old, withItemAt: new) == old && text(old) == "2" && text(new) == nil)
+    try! Data("3".utf8).write(to: new); try! manager.replaceItemAt(old, withItemAt: new, backupItemName: "kept", options: .withoutDeletingBackupItem)
+    precondition(text(old) == "3" && text(kept) == "2")
+    precondition((try? manager.replaceItemAt(old, withItemAt: new)) == nil && text(old) == "3")
     print("Types of an app with Foundation's names: passed")
   }
 }
