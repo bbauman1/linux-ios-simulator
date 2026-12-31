@@ -5,7 +5,7 @@
 set -euo pipefail
 repo=${TAPSIM_REPO:-bbauman1/tapsim}
 download() {  # file, to: from the latest release
-  curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
+  curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
   echo "Could not download $1 from the latest release of github.com/$repo" >&2; return 1
 }
 # What apps saved lies inside the old install. The new one gets it before the old one goes, so stopping halfway loses nothing.
@@ -50,9 +50,11 @@ main() {
   if [ ${#missing[@]} -gt 0 ]; then
     echo "Installing ${#missing[@]} Ubuntu packages: ${missing[*]}"
     [ "$(id -u)" = 0 ] || sudo=sudo
-    local install=($sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${missing[@]}")
+    # A mirror that stands still ends with an error. The time limits are inside sudo, because only root can end what root started.
+    local get=($sudo timeout -k 10 15m env DEBIAN_FRONTEND=noninteractive apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=300)
+    local install=("${get[@]}" install -y --no-install-recommends "${missing[@]}")
     # The package lists are often there already, and fetching them again takes a while.
-    "${install[@]}" > "$work/apt.log" 2>&1 || { $sudo apt-get update -q && "${install[@]}"; } > "$work/apt.log" 2>&1 \
+    "${install[@]}" > "$work/apt.log" 2>&1 || { "${get[@]}" update && "${install[@]}"; } > "$work/apt.log" 2>&1 \
       || { tail -20 "$work/apt.log"; echo "Could not install the Ubuntu packages"; exit 1; }
   fi
 

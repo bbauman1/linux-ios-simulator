@@ -165,7 +165,7 @@ open class SCNView: UIView, SCNSceneRenderer {
   open var autoenablesDefaultLighting: Bool { get { _core.defaultLight } set { _core.defaultLight = newValue; Changes.note() } }
   open var isPlaying = false, loops = false, rendersContinuously = false, isJitteringEnabled = false, isTemporalAntialiasingEnabled = false, usesReverseZ = true
   open var showsStatistics = false { didSet { setNeedsDisplay() } }
-  open var debugOptions: SCNDebugOptions = []
+  open var debugOptions: SCNDebugOptions = [] { didSet { if !debugOptions.isEmpty { Missing.tell("a view's debugOptions show nothing.") } } }
   open var antialiasingMode = SCNAntialiasingMode.none { didSet { setNeedsDisplay() } }
   open var preferredFramesPerSecond = 60 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
   open func play(_ sender: Any?) { isPlaying = true; scene?.isPaused = false }
