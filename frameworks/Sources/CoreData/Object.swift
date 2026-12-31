@@ -35,7 +35,6 @@ struct IDList: Equatable {
 /// What the store, or the parent context, has for one object. To-one relationships are IDs, to-many ones are left out.
 struct Snapshot { var version: Int64, values: [String: Any] }
 
-#if !SIM_OBJC_RUNTIME  // Every NSObject has it there.
 private final class WatchToken: Sendable {}
 extension NSObjectProtocol where Self: NSManagedObject {
   public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
@@ -49,10 +48,9 @@ extension NSObjectProtocol where Self: NSManagedObject {
       last = now
       changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
     }
-    return NSKeyValueObservation { [weak self] in withExtendedLifetime(token) { self?._watchers[id] = nil } }
+    return NSKeyValueObservation(_stop: { [weak self] in withExtendedLifetime(token) { self?._watchers[id] = nil } })
   }
 }
-#endif
 
 open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, NSFetchRequestResult {
   public let entity: NSEntityDescription
@@ -227,10 +225,9 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   func announce() {
     for observer in _observers.values { observer() }
-    // Refreshing and rolling back change the values after this.
-    if !_watchers.isEmpty { DispatchQueue.main.async { [weak self] in self?.tellWatchers() } }
   }
-  private func tellWatchers() { for watcher in _watchers.values { watcher() } }
+  /// After a change. Refreshing and rolling back call it once the values are there.
+  func tellWatchers() { for watcher in _watchers.values { watcher() } }
   func forgetEvent() { eventKeys = [] }
   /// Back to a fault.
   func empty() {
@@ -307,8 +304,18 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   open func didTurnIntoFault() {}
   open func willAccessValue(forKey key: String?) { load() }
   open func didAccessValue(forKey key: String?) {}
-  open /*override*/ func willChangeValue(forKey key: String) { announce() }
-  open /*override*/ func didChangeValue(forKey key: String) { if entity.propertiesByName[key] != nil { store(raw(key), key, quietly: true) } }
+  open /*override*/ func willChangeValue(forKey key: String) {
+    announce()
+    #if SIM_OBJC_RUNTIME  // For those that called addObserver
+    super.willChangeValue(forKey: key)
+    #endif
+  }
+  open /*override*/ func didChangeValue(forKey key: String) {
+    if entity.propertiesByName[key] != nil { store(raw(key), key, quietly: true) }
+    #if SIM_OBJC_RUNTIME
+    super.didChangeValue(forKey: key)
+    #endif
+  }
   open func validateForInsert() throws { try validate() }
   open func validateForUpdate() throws { try validate() }
   open func validateForDelete() throws {

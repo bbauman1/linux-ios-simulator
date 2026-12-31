@@ -2990,6 +2990,20 @@ static void soft_edges() {
     }
     // Nothing in it, and a scaled canvas that is turned over
     const double blur[] = {2}, one[] = {.5};
+    // Sideways: sharp at one side, and as wide as an even blur far from it.
+    for (const bool right : {true, false}) {
+        auto side = [&](SrContext *c) { white(c); sr_context_begin_side_blur_layer(c, {{0, 0}, {200, 300}}, right, 60, 8); content(c); sr_context_end_layer(c); };
+        auto even = [&](double blur) { return shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_filter_layer(c, blur, nullptr); content(c); sr_context_end_layer(c); }); };
+        const Pixels got = shot(false, 2, side), sharp = even(0), wide = even(8);
+        int most[2] = {0, 0};
+        for (int y = 0; y < 600; y++) for (int i = 0; i < 400; i++) for (int k = 0; k < 4; k++) {
+            const int x = right ? i : 399 - i, at = (y * 400 + x) * 4 + k;
+            if (i < 1) most[0] = std::max(most[0], std::abs(got.v[at] - sharp.v[at]));
+            if (i > 122) most[1] = std::max(most[1], std::abs(got.v[at] - wide.v[at]));
+        }
+        std::printf("blur sideways, right %d: %d %d\n", right, most[0], most[1]);
+        CHECK(most[0] <= 3 && most[1] <= 3);
+    }
     const Pixels empty = shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, true, 0, blur, one, nullptr, 0, 1); sr_context_end_layer(c); });
     CHECK(is(empty.at(100, 100), 255, 255, 255));
     const double glow[] = {.3};
@@ -3118,7 +3132,7 @@ static void long_texts() {
     auto paragraph = [&] { Paragraph p; if (next(6)) for (int k = next(5); k >= 0; k--) p.push_back(part()); return p; };
     std::vector<Paragraph> all;
     for (int i = 0; i < 60; i++) all.push_back(paragraph());
-    auto lay = [&](size_t from, size_t to) {
+    auto lay = [&](size_t from, size_t to, int limit = 0) {
         SrText *t = sr_text_create();
         for (size_t i = from; i < to; i++) {
             for (auto &p : all[i]) sr_text_append(t, p.s.data(), p.s.size(), &p.a);
@@ -3128,12 +3142,21 @@ static void long_texts() {
         }
         SrParagraphStyle style = sr_paragraph_style_default();
         style.max_width = 300;
+        style.max_lines = limit;
         SrTextLayout *l = sr_text_layout_create(t, &style);
         sr_release(t);
         return l;
     };
     for (int round = 0; round < 6; round++) {
         SrTextLayout *whole = lay(0, all.size());
+        {   // a limit that the text just keeps to changes nothing, and one line less cuts it off
+            const int lines = sr_text_layout_line_count(whole);
+            SrTextLayout *fits = lay(0, all.size(), lines), *cut = lay(0, all.size(), lines - 1);
+            const SrSize a = sr_text_layout_size(whole), b = sr_text_layout_size(fits);
+            CHECK(sr_text_layout_line_count(fits) == lines && !sr_text_layout_is_truncated(fits) && a.width == b.width && a.height == b.height);
+            CHECK(sr_text_layout_line_count(cut) == lines - 1 && sr_text_layout_is_truncated(cut));
+            sr_release(fits), sr_release(cut);
+        }
         std::vector<SrTextLayout *> alone;
         std::vector<double> tops;
         int line = 0, wrong = 0;
@@ -4309,6 +4332,31 @@ static void backdrop_in_a_fade() {
         sr_release(i); sr_release(c); sr_release(root);
     }
 }
+// The same behind a mask: it says how much of the blurred or recolored page shows.
+static void backdrop_in_a_mask() {
+    const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0}, half[8] = {0, 0, 0, .5, 0, 0, 0, .5};
+    for (const bool blurs : {false, true}) for (const bool gradient : {false, true}) for (const bool inside : {false, true}) {
+        SrLayer *root = box({{0, 0}, {300, 400}}, red), *outer = box({{20, 20}, {260, 360}}, none, root), *l = inside ? box({{0, 0}, {260, 360}}, none, outer) : outer;
+        SrLayer *mask = sr_layer_create(gradient ? SR_LAYER_GRADIENT : SR_LAYER_PLAIN);
+        sr_layer_set_frame(mask, {{0, 0}, {260, 180}});
+        if (gradient) sr_layer_set(mask, SR_GRADIENT_COLORS, half, 8); else sr_layer_set_color(mask, SR_BACKGROUND_COLOR, {0, 0, 0, .5});
+        sr_layer_set_mask(outer, mask);
+        sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, grey, 20);
+        if (blurs) sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 10);
+        SrContext *c = sr_context_create_bitmap(600, 800, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        auto near = [&](int x, int y, double r, double g) {
+            const uint8_t *q = &p.v[(y * 600 + x) * 4];
+            CHECK(std::abs(q[0] - r) < 3 && std::abs(q[1] - g) < 3 && std::abs(q[2] - g) < 3 && q[3] == 255);
+        };
+        near(300, 200, 191, 64);
+        near(300, 600, 255, 0);  // where the mask ends
+        near(10, 10, 255, 0);
+        sr_release(i); sr_release(c); sr_release(mask); sr_release(root);
+    }
+}
 // A recording of a layer in perspective knows where it draws, on both sides of the screen's middle.
 static void tilted_layers() {
     const int w = 1200;
@@ -4489,6 +4537,7 @@ int main() {
     covered();
     pictures_by_rows();
     backdrop_in_a_fade();
+    backdrop_in_a_mask();
     drawn_later();
     reading_together();
     reading_in_round_clips();

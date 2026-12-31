@@ -5,6 +5,14 @@ import Foundation
 struct Item: Identifiable { let name: String, count: Int, kind: String; var id: String { name + kind } }
 @MainActor final class Found { var proxy: ChartProxy? }
 
+final class Window: ObservableObject { @Published var start = 0 }
+private struct Sliding: View {
+  @ObservedObject var window: Window
+  var body: some View {
+    Chart(window.start..<(window.start + 150), id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0 % 7)) }
+      .chartXScale(domain: window.start...(window.start + 150)).chartYScale(domain: 0...10).chartXAxis(.hidden).chartYAxis(.hidden)
+  }
+}
 @main @MainActor struct ChartsTests {
   /// The rectangles that the marks named `mark` cover, and the chart's proxy.
   static func draw(_ chart: some View) -> (nodes: [RenderNode], proxy: ChartProxy?) {
@@ -46,6 +54,38 @@ struct Item: Identifiable { let name: String, count: Int, kind: String; var id: 
     }
     same(read(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).foregroundStyle(by: .value("City", $0.kind)) }), ["a: 10 to 20, 2 Cities", "b: 30"], "names are read")
     same(read(Chart(0..<20, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0 * 2)) }).first, "0 to 2: 0 to 2, 2 values", "numbers are read in stretches")
+
+    func isRound(_ node: RenderNode) -> Bool {
+      var isRound = false
+      if case .shape(let path, _, _) = node.content { path.forEach { if case .curve = $0 { isRound = true } } }
+      return isRound
+    }
+    // Many plain dots are one drawing, unless something needs them to be apart.
+    func pieces(_ count: Int, _ change: @escaping (PointMark) -> some ChartContent) -> Int {
+      draw(Chart(0..<count, id: \.self) { change(PointMark(x: .value("x", $0), y: .value("y", $0 * 2))) }.chartXAxis(.hidden).chartYAxis(.hidden)).nodes.count { isRound($0) }
+    }
+    same(pieces(200) { $0 }, 1, "200 dots"); same(pieces(20) { $0 }, 20, "20 dots")
+    same(pieces(200) { $0.opacity(0.5) }, 200, "see-through dots"); same(pieces(200) { $0.foregroundStyle(.red.opacity(0.5)) }, 200, "see-through color")
+
+    // A dot that goes away doesn't send the others to their neighbors' places, and new ones are there at once.
+    let window = Window(), host = ViewHost(size: CGSize(width: 300, height: 200), rootView: Sliding(window: window))
+    host.playsAnimatedValues = true
+    func middles(at time: Double) -> [CGFloat] {
+      host.advance(to: time)
+      var found: [CGFloat] = []
+      func collect(_ node: RenderNode) {
+        if isRound(node), case .shape(let path, _, _) = node.content { path.forEach { if case .move(let to) = $0 { found.append(to.x.rounded()) } } }
+        node.children.forEach(collect)
+      }
+      collect(host.render(at: time)); return found
+    }
+    let before = middles(at: 0)
+    withAnimation(.linear(duration: 1)) { window.start = 30 }
+    _ = middles(at: 1); let between = middles(at: 1.5), after = middles(at: 3)
+    same(before.count, 150, "dots before"); same(after.count, 150, "dots after")
+    // Each step is two points: 30 steps to the left.
+    same(before[30] - after[0], 60, "the first dot that stays"); same(before[30] - between[0], 30, "halfway")
+    same(between[149], after[149], "a new dot")
 
     let texts = draw(Chart(items) { LineMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }).nodes.compactMap { node -> String? in if case .text(let text) = node.content { text.runs.map(\.string).joined() } else { nil } }
     same(Set(["a", "b", "0", "10", "20", "30"]).isSubset(of: Set(texts)), true, "labels: \(texts)")

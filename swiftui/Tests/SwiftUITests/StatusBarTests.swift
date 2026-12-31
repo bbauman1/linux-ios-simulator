@@ -80,6 +80,21 @@ import Testing
             Text("Two").tabItem { Text("Second") }
         })
         #expect(!tabs.labels.contains("Second"))
+        // What is set on several tabs together counts for each, and other tabs' own settings still don't
+        let group = phone(TabView {
+            Group {
+                Text("One").tabItem { Text("First") }
+                Text("Two").tabItem { Text("Second") }
+            }.toolbar(.hidden, for: .tabBar)
+        })
+        #expect(!group.labels.contains("Second"))
+        let other = phone(TabView {
+            Group {
+                Text("One").tabItem { Text("First") }
+                Text("Two").toolbar(.hidden, for: .tabBar).tabItem { Text("Second") }
+            }
+        })
+        #expect(other.labels.contains("Second"))
         struct Page: View {
             @State private var tab = 0
             var body: some View {
