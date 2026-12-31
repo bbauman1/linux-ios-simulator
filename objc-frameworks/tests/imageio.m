@@ -122,7 +122,37 @@ int main(void) {
     s = CGImageSourceCreateWithData(CF(CFDataRef, [@"nonsense" dataUsingEncoding:NSUTF8StringEncoding]), NULL);
     CHECK(s && CGImageSourceGetCount(s) == 0 && CGImageSourceGetStatus(s) == kCGImageStatusUnknownType && !CGImageSourceCreateImageAtIndex(s, 0, NULL));
     CFRelease(s);
-    CHECK(!Write(@"public.heic", @[ solid ], @[ @{} ], nil));
+
+    // An animated PNG
+    NSDictionary *(^rest)(double) = ^(double t) { return @{K(kCGImagePropertyPNGDictionary) : @{K(kCGImagePropertyAPNGDelayTime) : @(t)}}; };
+    s = CGImageSourceCreateWithData(CF(CFDataRef, Write(@"public.png", @[ solid, faint ], @[ rest(0.25), rest(0.5) ], @{K(kCGImagePropertyPNGDictionary) : @{K(kCGImagePropertyAPNGLoopCount) : @3}})), NULL);
+    CHECK(CGImageSourceGetCount(s) == 2 && [(__bridge NSString *)CGImageSourceGetType(s) isEqualToString:@"public.png"]);
+    all = (__bridge_transfer NSDictionary *)CGImageSourceCopyProperties(s, NULL);
+    CHECK([all[K(kCGImagePropertyPNGDictionary)][K(kCGImagePropertyAPNGLoopCount)] intValue] == 3 && [Properties(s, 1)[K(kCGImagePropertyPNGDictionary)][K(kCGImagePropertyAPNGDelayTime)] doubleValue] == 0.5);
+    a = CGImageSourceCreateImageAtIndex(s, 0, NULL); b = CGImageSourceCreateImageAtIndex(s, 1, NULL);
+    CHECK(Pixel(a, 5, 15) == 0xFF0000FF && Pixel(b, 5, 15) == 0 && Pixel(b, 5, 5) == 0x0000FFFF);
+    CGImageRelease(a); CGImageRelease(b); CFRelease(s);
+
+    // A TIFF with pages of different sizes
+    id little = (__bridge_transfer id)Picture(10, 6, 1);
+    s = CGImageSourceCreateWithData(CF(CFDataRef, Write(@"public.tiff", @[ solid, little ], @[ side, @{} ], nil)), NULL);
+    CHECK(CGImageSourceGetCount(s) == 2 && [(__bridge NSString *)CGImageSourceGetType(s) isEqualToString:@"public.tiff"] && [Properties(s, 0)[K(kCGImagePropertyOrientation)] intValue] == 6);
+    CHECK([Properties(s, 1)[K(kCGImagePropertyPixelWidth)] intValue] == 10 && [Properties(s, 0)[K(kCGImagePropertyPixelWidth)] intValue] == 40);
+    i = CGImageSourceCreateImageAtIndex(s, 1, NULL);
+    CHECK(CGImageGetWidth(i) == 10 && Pixel(i, 5, 0) == 0x0000FFFF && Pixel(i, 5, 5) == 0xFF0000FF);
+    CGImageRelease(i); CFRelease(s);
+
+    // HEIC, where its encoder is installed
+    NSData *photograph = Write(@"public.heic", @[ solid ], @[ side ], nil), *simple = UIImageHEICRepresentation([UIImage imageWithCGImage:CF(CGImageRef, solid)]);
+    CHECK(!photograph == !simple);
+    if (photograph) {
+      s = CGImageSourceCreateWithData(CF(CFDataRef, photograph), NULL);
+      CHECK([(__bridge NSString *)CGImageSourceGetType(s) isEqualToString:@"public.heic"] && [Properties(s, 0)[K(kCGImagePropertyOrientation)] intValue] == 6);
+      i = CGImageSourceCreateImageAtIndex(s, 0, NULL);
+      CHECK(CGImageGetWidth(i) == 40 && Near(Pixel(i, 5, 2), 0x0000FFFF) && Near(Pixel(i, 5, 16), 0xFF0000FF));
+      CGImageRelease(i); CFRelease(s);
+      CHECK([UIImage imageWithData:simple].size.width == 40);
+    }
     d = CGImageDestinationCreateWithData(CF(CFMutableDataRef, [NSMutableData data]), CFSTR("public.png"), 2, NULL);
     CGImageDestinationAddImage(d, CF(CGImageRef, solid), NULL);
     CHECK(!CGImageDestinationFinalize(d));
