@@ -80,6 +80,7 @@ struct LiveDrawable final : SkDrawable {
     // the clip's edge, in whole pixels, lies a little further out.
     static constexpr float kMore = 3;
     SkRect area, whole;
+    SkRect tight = SkRect::MakeEmpty();  // if it reads and draws in no pixel that this doesn't touch
     uint64_t key = 0;
     const void *cache = nullptr;  // what it keeps between frames. Two with the same are never drawn at the same time.
     const char *getTypeName() const override { return "SrLive"; }
@@ -87,7 +88,7 @@ struct LiveDrawable final : SkDrawable {
     void onDraw(SkCanvas *c) override { draw(c); }
 };
 uint64_t live_key(std::initializer_list<double> numbers, uint64_t more = 1);
-void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)>, uint64_t key = 0, const void *cache = nullptr);
+void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)>, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty());
 // Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.
 void draw_whole(SkCanvas *, sk_sp<SkPicture>);
 // Calls `work` with 0 ..< count, on several cores where it can.

@@ -1362,12 +1362,12 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty()) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache, tight); return true; }
         if (groups.empty() && !recorder) return false;
         auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->whole = area, d->key = key, d->cache = cache;
+        d->whole = area, d->key = key, d->cache = cache, d->tight = tight;
         d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
         if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
@@ -1714,7 +1714,7 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     static_assert(sizeof *m % sizeof(double) == 0);
     uint64_t key = live_key({alpha});
     for (size_t i = 0; i < sizeof *m / sizeof(double); i++) key = live_key({((const double *)m)[i]}, key);
-    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key)) draw(c->canvas);
+    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key, nullptr, path.getBounds())) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

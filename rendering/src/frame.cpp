@@ -579,12 +579,13 @@ public:
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
 void sr_thread_yields(bool yields) { Pool::yields = yields; }
-void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache, const SkRect &tight) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
     d->area = d->whole = area;
     d->key = key;
     d->cache = cache;
+    d->tight = tight;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -1055,7 +1056,7 @@ private:
         bool meets(const Reader &o) const { return SkIRect::Intersects(area, o.area) || (what->cache && what->cache == o.what->cache); }
     };
     void read_later(sk_sp<LiveDrawable> what, const SkM44 &matrix, const SkRect &exact) {
-        const SkRect outer = exact.makeOutset(2, 2);
+        const SkRect outer = what->tight.isEmpty() ? exact.makeOutset(2, 2) : exact;
         SkIRect area = SkIRect::MakeWH(surface_->width(), surface_->height());
         if (!outer.intersects(SkRect::Make(area)) || !area.intersect(outer.roundOut())) return;
         finish();
@@ -1656,6 +1657,7 @@ private:
         } else {
             SkRect area = d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive") ? ((LiveDrawable *)d)->whole : kAnywhere;  // it can read more than the clip shows
             if (area != kAnywhere) {
+                if (const SkRect &tight = ((LiveDrawable *)d)->tight; !tight.isEmpty()) area = tight;
                 if (m) m->mapRect(&area);
                 this->getTotalMatrix().mapRect(&area);
             }

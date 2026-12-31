@@ -286,7 +286,10 @@ private:
         auto *live = static_cast<LiveDrawable *>(d);
         SkIRect all = SkIRect::MakeSize(size_);
         readers_.push_back({live, SkIRect::MakeEmpty(), 0});
-        if (live->whole != kAnywhere && !m.hasPerspective() && !all.intersect(m.mapRect(live->whole).makeOutset(4, 4).roundOut())) return;
+        if (live->whole != kAnywhere && !m.hasPerspective()) {
+            const SkIRect reach = live->tight.isEmpty() ? m.mapRect(live->whole).makeOutset(4, 4).roundOut() : m.mapRect(live->tight).roundOut();
+            if (!all.intersect(reach)) return;
+        }
         Each e(this);
         if (!e) return;
         e.area = all, e.reads(all);
