@@ -107,6 +107,7 @@ GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutP3, UIDisplayGamut
 GET(UIForceTouchCapability, forceTouchCapability, integerValue, UIForceTouchCapabilityUnavailable, UIForceTouchCapabilityUnknown)
 GET(UIAccessibilityContrast, accessibilityContrast, integerValue, UIAccessibilityContrastNormal, UIAccessibilityContrastUnspecified)
 GET(UILegibilityWeight, legibilityWeight, integerValue, UILegibilityWeightRegular, UILegibilityWeightUnspecified)
+GET(UITabAccessoryEnvironment, tabAccessoryEnvironment, integerValue, UITabAccessoryEnvironmentNone, UITabAccessoryEnvironmentUnspecified)
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o {
   return !o || o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel || o.accessibilityContrast != self.accessibilityContrast;
 }

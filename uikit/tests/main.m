@@ -6436,8 +6436,13 @@ static void TestGlass(NSString *root) {
   l.text = @"Now playing";
   l.accessibilityIdentifier = @"accessory";
   tabs.bottomAccessory = [[UITabAccessory alloc] initWithContentView:l];
+  CHECK(l.traitCollection.tabAccessoryEnvironment != UITabAccessoryEnvironmentInline);
+  __block int moved = 0;
+  [l registerForTraitChanges:@[ UITraitTabAccessoryEnvironment.class ] withHandler:^(id who, UITraitCollection *old) { moved++; }];
   gWindow.rootViewController = tabs;
   SIMHostAdvance(0.1);
+  CHECK(l.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular && tabs.view.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentNone);
+  moved = 0;
   CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
   CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
   UIView *button = SIMViewOfTab(tabs.tabs[1]);  // what a popover from a tab points at
@@ -6454,6 +6459,7 @@ static void TestGlass(NSString *root) {
   SIMHostAdvance(2);
   CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48) && Near(FrameOf(@"Search"), 326, 798, 48, 48) && CGRectIsNull(FrameOf(@"Library")));
   CHECK(Near(FrameOf(@"accessory"), 90, 798, 222, 48));
+  CHECK(l.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentInline && moved == 1);
   CHECK(fabs(inset - scroll.adjustedContentInset.bottom - 56) < 0.5);
   // Scrolling up a little keeps it small, a tap brings it back.
   SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 400), 0.6);
