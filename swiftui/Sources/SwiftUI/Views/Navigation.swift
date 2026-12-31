@@ -405,7 +405,7 @@ struct SearchRow: View {
         let title = title, search = search, _ = title.search = search
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
-                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
+                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { search.wasUsed?.set(true, transaction: .current); title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
             if isSearching {
                 let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false }
                 if usesGlass {
@@ -417,6 +417,7 @@ struct SearchRow: View {
         // An app can start and end the search too.
         .onChange(of: search.isPresented?.wrappedValue, initial: true) { _, wanted in
             guard let wanted, wanted != title.isSearching.current else { return }
+            if wanted { search.wasUsed?.set(true, transaction: .current) }
             withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(wanted, transaction: .current) }
         }
     }
@@ -459,7 +460,9 @@ struct SearchRow: View {
 }
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
-    static let titleHeight: CGFloat = 52, searchHeight: CGFloat = 54
+    static let titleHeight: CGFloat = 52
+    /// On iOS 27.2 the field that folds away is a little lower until someone has searched, also from another tab.
+    var searchHeight: CGFloat { search?.wasUsed?.get() == true ? 54 : 52 }
     let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
@@ -482,7 +485,7 @@ struct SearchRow: View {
     var collapsed: CGFloat { isSearching.current ? 0 : min(max(offset.current, 0), stops.last!) }
     /// The scroll positions where the field and the title are fully open or closed.
     var stops: [CGFloat] {
-        let fold = foldsSearch.current ? Self.searchHeight : 0
+        let fold = foldsSearch.current ? searchHeight : 0
         return [0] + (fold > 0 ? [fold] : []) + (isLarge.current ? [fold + height] : [])
     }
 }
@@ -522,7 +525,7 @@ private struct NavigationBarHost: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
-        let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
+        let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if previous == nil, !isWide, content.hasNothing {
             // Nothing to show.
         } else if !content.isHidden, !(floats && isSearching) {
@@ -762,10 +765,10 @@ struct NavigationBar: View {
                     .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : isWide && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
-            if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
+            if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
