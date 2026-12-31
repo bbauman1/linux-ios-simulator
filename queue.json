@@ -172,6 +172,14 @@
    "body": "SwiftUI, mostly from the reports of apps built with the public download.\n\n- Colors, shapes and pictures made in code are in the accessibility tree once they have a name or identifier, also inside buttons.\n- Elements behind a sheet, cover, alert, dialog or popover have `\"covered\": true` in the tree. Trees for UI tests stay as they were.\n- SwiftUI elements in apps that also use UIKit report `enabled: false`.\n- `@Environment(\\.undoManager)`, with command+Z and shift+command+Z, and `contextMenu(forSelectionType:menu:primaryAction:)`.\n- The share sheet belongs to the window: it opens from a ShareLink in a menu, and the app's styles don't reach it.\n- A tap on a sheet's grabber goes to its next height.\n- Second lines in form rows, section footers, list icons, `safeAreaPadding` and views that scroll both ways match the captures of iOS 18 and 27.\n- Several fingers at once: each touch belongs to the view below it, so two pads can be held together. Two fingers on one view, or below a magnify or rotate gesture, stay a pinch.\n- A `Toggle` in a bar is a button that is filled while it is on. `ImageRenderer.render(rasterizationScale:renderer:)` draws a view into a PDF.\n- `GroupBox` takes `backgroundStyle`, \"Done\" of an `EditButton` stays on one line, and the system's questions keep the system's blue.",
    "since": 1798680538.0379086,
    "hurry": false
+  },
+  {
+   "pr": 1000127,
+   "branch": "viewer/agent-asks",
+   "sha": "5cf333a07936551e25c1270401919e3d662ebf57",
+   "title": "Drag, draw, several fingers, steps and shorter answers for agents",
+   "body": "Agents that built five apps with tapsim asked for these. All are actions of the command line, the MCP server and the HTTP API; `tapsim help` lists them.\n\n- `drag` from one element or point to another, with a hold first for drag and drop and for moving rows. `draw` follows free strokes. `touches` puts several fingers down at once, for chords and games.\n- `press_key` takes letters and modifiers, such as `key=s modifiers=command`. `type_text replace=true` replaces what a field holds. `keyboard` shows or hides the software keyboard. In SwiftUI, Command with A, X, C and V now edits text.\n- `steps` runs several actions in one call. `performance` counts the pictures a second.\n- Shorter answers: `tree=changes` or `tree=none` on every action, and the keyboard is one line.\n- What lies behind a sheet or an alert is marked, and tapping it is refused instead of hitting what is on top. A name that doesn't match says when scrolling may help.\n- Commands no longer wait 5 seconds each time in an app that never stops moving.\n- `logs` can filter, and counts repeated lines. `data` tells where an app keeps its files, and `restart fresh=true` starts it as if just installed.\n- A swipe can start at a point, an empty text field answers to its placeholder, and after a crash only the first command shows the whole stack.\n- Errors name the value that is missing or unknown. A swipe that starts under the home bar is kept inside the safe area.",
+   "since": 1798680973.467013
   }
  ],
  "refused": {
@@ -186,8 +194,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680974.0584939,
-  "beat": 1798680974.058494
+  "since": 1798680977.6469924,
+  "beat": 1798680977.6469924
  },
  "limit": 8,
  "runs": [
@@ -561,7 +569,7 @@
   1000105,
   1000108
  ],
- "last": 1000126,
+ "last": 1000127,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
