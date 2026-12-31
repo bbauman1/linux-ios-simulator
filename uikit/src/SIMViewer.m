@@ -218,7 +218,7 @@ static BOOL Turn(void) {
     calm = busy ? 0 : calm + 1;
     // The second one also has what the main queue and timers did after the first.
     // Animations without an end, such as spinners, draw in every frame. After 0.4 s of nothing else it is only them.
-    if (quiet > 1 || calm > 24) {
+    if ((quiet > 1 || calm > 24) && waiting.count && !simlink_app_waits_for()) {
       for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
       [waiting removeAllObjects];
     }

@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 public let UNNotificationDefaultActionIdentifier = "com.apple.UNNotificationDefaultActionIdentifier"
@@ -131,6 +132,18 @@ extension NSString {
     return calendar.nextDate(after: date, matching: wanted, matchingPolicy: .nextTime)
   }
   open func nextTriggerDate() -> Date? { next(after: Date()) }
+}
+/// Fires when the device enters or leaves a place, as the region's `notifyOnEntry` and `notifyOnExit` say. The app needs permission for the place too.
+/*@objc(UNLocationNotificationTrigger)*/ /*@objcMembers*/ open class UNLocationNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+  /*@NSCopying*/ public let region: CLRegion
+  public init(region: CLRegion, repeats: Bool) { self.region = region; super.init(repeats: repeats) }
+}
+/// Watches the place of one request for as long as it exists.
+final class RegionWatch: NSObject, CLLocationManagerDelegate {
+  private let manager = CLLocationManager(), fire: () -> Void
+  init(_ region: CLRegion, _ fire: @escaping () -> Void) { self.fire = fire; super.init(); manager.delegate = self; manager.startMonitoring(for: region) }
+  func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) { fire() }
+  func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) { fire() }
 }
 
 // MARK: Requests, notifications and answers
