@@ -7,7 +7,9 @@
    "title": "Open the release's test apps before trying an update",
    "body": "The release tried an update before opening the open source apps without a network. An update drops the source of the packages that were downloaded for an app, so seven of the twelve apps could no longer be opened. This was hidden so far, because the update check stopped before it.\n\nThe apps are now opened first, and the update is tried last.",
    "since": 1798693161.8481438,
-   "hurry": true
+   "hurry": true,
+   "ok": "103b03d4fcab91c4c296a1113f0802418cfd5244",
+   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412"
   },
   {
    "pr": 1000142,
@@ -129,23 +131,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694455.7070835,
-  "beat": 1798694455.7070835
+  "since": 1798694459.8676836,
+  "beat": 1798694459.867684
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "855a4093",
-   "kind": "check",
-   "prs": [
-    1000194
-   ],
-   "shas": [
-    "103b03d4fcab91c4c296a1113f0802418cfd5244"
-   ],
-   "since": 1798693166.4260414,
-   "beat": 1798694452.4948845
-  },
   {
    "by": "2a3a1243",
    "kind": "check",
