@@ -82,7 +82,8 @@ struct Modifiers: Hashable {
         var rest = String(line)
         if part == .arguments {
           while let m = Self.declared.firstMatch(in: rest, range: NSRange(location: 0, length: (rest as NSString).length)) {
-            let all = rest as NSString; take(all.substring(with: m.range(at: 1)), all.substring(with: m.range(at: 2)), m.range(at: 3).location == NSNotFound ? nil : all.substring(with: m.range(at: 3))); rest = all.substring(from: m.range.location + m.range.length)
+            let all = rest as NSString; take(all.substring(with: m.range(at: 1)), all.substring(with: m.range(at: 2)), nil)   // Apple's takes no first value from here either.
+            rest = all.substring(from: m.range.location + m.range.length)
           }
           let left = rest.trimmingCharacters(in: .whitespaces); if left.isEmpty || left.hasPrefix("//") { continue }
           part = split ? .globals : .body

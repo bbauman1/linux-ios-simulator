@@ -12,11 +12,6 @@ struct Around {
   /// 1 for a cube, 2 for a panorama, 3 for a ball, as the shaders count.
   var kind: Int32 { layout == .panorama ? 2 : layout == .ball ? 3 : 1 }
   var picture: (any MTLTexture)? { kind == 1 ? texture.cube : texture.picture }
-  /// How blurred it can get: at the end a side of a cube is only a few pixels wide.
-  var deepest: Float {
-    let w = texture.picture.width, h = texture.picture.height, side = Float(layout == .across ? h : layout == .down ? w : layout == .cross || layout == .tallCross ? max(w, h) / 4 : h / 2)
-    return max(0, log2(max(side, 1)) - 2)
-  }
 
   static func layout(_ width: Int, _ height: Int) -> Layout? {
     func near(_ ratio: Double) -> Bool { abs(Double(width) / Double(height) / ratio - 1) < 0.02 }
@@ -28,10 +23,38 @@ struct Around {
     guard let layout = Around.layout(texture.picture.width, texture.picture.height) ?? (ball ? .ball : nil), ball || layout != .ball, ball || p.wholeCube || (layout != .cross && layout != .tallCross) else { return nil }
     (self.texture, self.layout) = (texture, layout)
   }
+  /// A cube of what surfaces reflect, sharp at first and with a roughness of 1 at the last level, worked out once.
+  func reflected() -> (any MTLTexture)? {
+    if let known = texture.rough { return known }
+    let side = 128, levels = Self.levels, d = MTLTextureDescriptor.textureCubeDescriptor(pixelFormat: .rgba16Float, size: side, mipmapped: true); d.usage = [.renderTarget, .shaderRead]; d.mipmapLevelCount = levels
+    guard let from = picture, let to = Drawing.device.makeTexture(descriptor: d), let buffer = Drawing.queue.makeCommandBuffer() else { return nil }
+    let wide = Float(kind == 1 ? from.width : from.height / 2), deepest = Float(from.mipmapLevelCount - 1)
+    for level in 0..<levels {
+      let rough = Float(level) / Float(levels - 1), a2 = rough * rough * rough * rough, n = level == 0 ? 1 : 64
+      var spots = (0..<n).map { i -> SIMD4<Float> in
+        if level == 0 { return SIMD4(0, 0, 1, max(0, min(deepest, log2(wide / Float(side))))) }
+        // Halfway between looking and light, as often as the surface's tiny mirrors face there
+        let e = (Float(i) + 0.5) / Float(n), a = Float(i) * 2.3999632, c = ((1 - e) / (1 + (a2 - 1) * e)).squareRoot(), s = (1 - c * c).squareRoot(), k = c * c * (a2 - 1) + 1, share = a2 / (.pi * k * k) / 4
+        return SIMD4(2 * c * s * cos(a), 2 * c * s * sin(a), 2 * c * c - 1, max(0, min(deepest, 0.5 * log2(1 / (Float(n) * share) / (4 * .pi / (6 * wide * wide))) + 1)))
+      }.filter { $0.z > 0 }
+      for face in 0..<6 {
+        let p = MTLRenderPassDescriptor(), c = p.colorAttachments[0]!; c.texture = to; c.level = level; c.slice = face; c.loadAction = .dontCare; c.storeAction = .store
+        guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_rough", look: Look(around: kind), blend: nil, color: .rgba16Float, modifiers: nil)), let e = buffer.makeRenderCommandEncoder(descriptor: p) else { return nil }
+        var one = SIMD4<Int32>(Int32(face), Int32(spots.count), 0, 0)
+        e.setRenderPipelineState(way); e.setFragmentBytes(&one, length: 16, index: 0); e.setFragmentBytes(&spots, length: spots.count * 16, index: 1); e.setFragmentTexture(from, index: 12)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding()
+      }
+    }
+    buffer.commit(); buffer.waitUntilCompleted(); texture.rough = to; return to
+  }
+  static let levels = 5
+  /// The light on physically based surfaces of a scene without lights and surroundings, seen from the camera: more from above, as measured on Apple's simulator.
+  static let usual: [SIMD4<Float>] = [0.4023, -0.109, 0.302, 0.403, 0, 0.15, 0, 0.0178, -0.0715].map { SIMD4($0, $0, $0, 0) }
+
   /// How bright the light is that falls on a surface, for each way it can face: a few numbers are enough for something this smooth.
   func soft() -> [SIMD4<Float>] {
     if let known = texture.soft { return known }
-    var soft = [SIMD3<Float>](repeating: .zero, count: 9); let n = 1024, deep = deepest / 2, levels = texture.levels, low = min(levels.count - 1, Int(deep)), part = deep - Float(low)
+    var soft = [SIMD3<Float>](repeating: .zero, count: 9); let n = 1024, deep = max(0, log2(Float(kind == 1 ? texture.cube?.width ?? 1 : texture.picture.height / 2)) - 2) / 2, levels = texture.levels, low = min(levels.count - 1, Int(deep)), part = deep - Float(low)
     for i in 0..<n {   // evenly spread directions
       let y = 1 - (Float(i) + 0.5) * 2 / Float(n), r = (1 - y * y).squareRoot(), a = Float(i) * 2.3999632, d = SIMD3(cos(a) * r, y, sin(a) * r)
       var c = read(d, levels[low]); if part > 0.01, low + 1 < levels.count { c = c * (1 - part) + read(d, levels[low + 1]) * part }; c *= 4 / Float(n) * Float.pi
@@ -46,7 +69,7 @@ struct Around {
     let width = level.width, height = level.height
     switch layout {
     case .panorama:
-      let u = 0.5 + atan2(d.x, -d.z) / (2 * .pi), v = acos(max(-1, min(1, d.y))) / .pi
+      let u = 0.75 + atan2(d.x, -d.z) / (2 * .pi), v = acos(max(-1, min(1, d.y))) / .pi
       return mix(level, u * Float(width) - 0.5, v * Float(height) - 0.5, 0, width, 0, height, around: true)
     case .ball:
       let s = d, m = 2 * (s.x * s.x + s.y * s.y + (s.z + 1) * (s.z + 1)).squareRoot(), u = m > 0 ? s.x / m + 0.5 : 0.5, v = m > 0 ? 0.5 - s.y / m : 0.5

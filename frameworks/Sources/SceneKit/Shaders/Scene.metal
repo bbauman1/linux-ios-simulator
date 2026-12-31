@@ -134,32 +134,38 @@ static float4 scn_mod(float4 a, float4 b) { return a - b * floor(a / b); }
 static float4 scn_texture(texture2d<float> t, float2 at) { constexpr sampler s(filter::linear, mip_filter::linear, address::repeat); return t.sample(s, at); }
 static float4 scn_texture(texturecube<float> t, float3 at) { constexpr sampler s(filter::linear, mip_filter::linear); return t.sample(s, at); }
 #endif
+static float3 scn_encoded(float3 c) { c = max(c, 0.0f); return float3(c.x <= 0.0031308f ? c.x * 12.92f : 1.055f * pow(c.x, 1 / 2.4f) - 0.055f, c.y <= 0.0031308f ? c.y * 12.92f : 1.055f * pow(c.y, 1 / 2.4f) - 0.055f, c.z <= 0.0031308f ? c.z * 12.92f : 1.055f * pow(c.z, 1 / 2.4f) - 0.055f); }
 static float2 scn_moved(scn_property p, float2 at) { float3 h = float3(at, 1); return float2(dot(p.x.xyz, h), dot(p.y.xyz, h)); }
 
 // What is around, in a direction of the world
-static float2 scn_panorama(float3 d) { return float2(0.5f + atan2(d.x, -d.z) * 0.15915494f, acos(clamp(d.y, -1.0f, 1.0f)) * 0.31830989f); }
+static float2 scn_panorama(float3 d) { return float2(0.75f + atan2(d.x, -d.z) * 0.15915494f, acos(clamp(d.y, -1.0f, 1.0f)) * 0.31830989f); }
 static float2 scn_ball(float3 s) { float m = 2 * sqrt(s.x * s.x + s.y * s.y + (s.z + 1) * (s.z + 1)); return m > 0 ? float2(s.x / m + 0.5f, 0.5f - s.y / m) : float2(0.5f); }
 
 static float scn_cover(depth2d<float> map, constant scn_lamp &lamp, float3 place, float3 n, float slope) {
   float4 c = lamp.shadow * float4(place, 1);
-  float radius = lamp.map.y, size = lamp.map.x;
-  c = lamp.shadow * float4(place + n * ((lamp.map.z + lamp.map.w * c.w) * (0.5f + slope) * (2 + radius)), 1);
+  float radius = lamp.cone.z > 1 ? lamp.map.y : 0, size = lamp.map.x;
+  c = lamp.shadow * float4(place + n * ((lamp.map.z + lamp.map.w * c.w) * (0.1f + slope * (0.8f + max(radius, 1.0f) * (lamp.cone.z > 1 ? 1 : 0)))), 1);   // a place of the map is a step on what faces the light at a slant
   if (c.w <= 0) return 0;
   float x = (c.x / c.w * 0.5f + 0.5f) * size - 0.5f, y = (0.5f - c.y / c.w * 0.5f) * size - 0.5f, z = c.z / c.w - 0.00025f;
   if (x <= 0 || y <= 0 || x >= size || y >= size || z >= 1) return 0;
+  if (lamp.cone.z <= 1) return map.read(uint2(x + 0.5f, y + 0.5f)) < z ? 1 : 0;
   float step = max(radius * 0.5f, 0.5f), hit = 0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     float u = floor(x + 0.5f + i * step), v = floor(y + 0.5f + j * step);
-    if (u >= 0 && v >= 0 && u < size && v < size && map.read(uint2(u, v)) < z) hit += 1;
+    if (u >= 0 && v >= 0 && u < size && v < size && map.read(uint2(u, v)) < z) hit += (3 - abs(i)) * (3 - abs(j));
   }
-  return hit * 0.04f;
+  return hit / 81;
 }
 
-// How much a physically based surface reflects of what is around it, after Karis, "Physically Based Shading on Mobile"
-static float3 scn_reflects(float3 f0, float rough, float facing) {
-  float4 r = float4(-1, -0.0275f, -0.572f, 0.022f) * rough + float4(1, 0.0425f, 1.04f, -0.04f);
-  float a = min(r.x * r.x, exp2(-9.28f * facing)) * r.x + r.y;
-  return f0 * (-1.04f * a + r.z) + (1.04f * a + r.w);
+// How much a physically based surface reflects of what is around it: fitted to the sum over all directions, and to what Apple's simulator gives, which is half of that for rough surfaces.
+static float3 scn_reflects(float3 f0, float r, float facing) {
+  float c = 1 - facing, r2 = r * r, c2 = c * c, c4 = c2 * c2;
+  float edge = max(1.1023f - 2.5827f * r + 1.5285f * r2, 0.0f) * pow(c, 4 - 0.5f * r);
+  float all = 1 + r2 * (0.154f - 3.595f * r + 2.608f * r2) + c * (1.082f * r + r2 * (-8.535f + 16.763f * r - 9.312f * r2)) + c2 * r2 * (2.465f - 8.902f * r + 6.67f * r2) + c4 * r * (-1.848f + 6.833f * r - 4.953f * r2);
+  return f0 * max(all - edge, 0.0f) + edge;
+}
+static float3 scn_softly(constant float4 *s, float3 w) {
+  return max(s[0].rgb + s[1].rgb * w.x + s[2].rgb * w.y + s[3].rgb * w.z + s[4].rgb * (w.x * w.y) + s[5].rgb * (w.y * w.z) + s[6].rgb * (w.x * w.z) + s[7].rgb * (3 * w.z * w.z - 1) + s[8].rgb * (w.x * w.x - w.y * w.y), 0.0f);
 }
 
 #define SCN_AT(p, name) (scn_picture_##name.sample(scn_sampler_##name, p) * float4(float3(scn_material.name.x.w), 1))
@@ -177,7 +183,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
     texture2d<float> scn_picture_roughness [[texture(9), function_constant(kRough)]], sampler scn_sampler_roughness [[sampler(9), function_constant(kRough)]],
     texture2d<float> scn_picture_occlusion [[texture(10), function_constant(kOcclusion)]], sampler scn_sampler_occlusion [[sampler(10), function_constant(kOcclusion)]],
     texture2d<float> scn_picture_glow [[texture(11), function_constant(kGlow)]], sampler scn_sampler_glow [[sampler(11), function_constant(kGlow)]],
-    texturecube<float> scn_around_cube [[texture(12), function_constant(kAroundCube)]], texture2d<float> scn_around_flat [[texture(12), function_constant(kAroundFlat)]],
+    texturecube<float> scn_around_cube [[texture(12), function_constant(kAroundCube)]],   // blurred more from level to level
     texturecube<float> scn_mirror_cube [[texture(13), function_constant(kMirrorCube)]], texture2d<float> scn_mirror_flat [[texture(13), function_constant(kMirrorFlat)]],
     depth2d<float> scn_shadow_0 [[texture(14), function_constant(kShadows)]], depth2d<float> scn_shadow_1 [[texture(15), function_constant(kShadows)]],
     depth2d<float> scn_shadow_2 [[texture(16), function_constant(kShadows)]], depth2d<float> scn_shadow_3 [[texture(17), function_constant(kShadows)]]
@@ -191,7 +197,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
   _surface.position = in.place;
   _surface.view = normalize(-in.place);
   float3 scn_n = dot(in.normal, in.normal) > 0 ? normalize(in.normal) : in.normal;
-  if (!scn_front && !kCorners) scn_n = -scn_n;
+  if (!scn_front && !kCorners && scn_material.numbers.w > 0) scn_n = -scn_n;
   _surface.normal = scn_n; _surface.geometryNormal = scn_n; _surface._normalTS = float3(0, 0, 1); _surface.tangent = float3(1, 0, 0); _surface.bitangent = float3(0, 1, 0);
 
   _surface.diffuseTexcoord = scn_moved(scn_material.diffuse, in.picture);
@@ -215,7 +221,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
   _surface.roughness = kModel != 4 ? 1 : kRough ? SCN_AT(_surface.roughnessTexcoord, roughness).x : scn_material.roughness.color.x;
   _surface.ambientOcclusionTexcoord = scn_moved(scn_material.occlusion, in.picture);
   _surface.ambientOcclusion = kOcclusion ? SCN_AT(_surface.ambientOcclusionTexcoord, occlusion).x : kHasOcclusion ? scn_material.occlusion.color.x : 1;
-  _surface.reflective = scn_material.reflective.color; _surface.shininess = scn_material.numbers.x; _surface.fresnel = scn_material.numbers.z; _surface.clearCoat = 0; _surface.clearCoatRoughness = 0;
+  _surface.reflective = scn_material.reflective.color; _surface.shininess = scn_material.numbers.x; _surface.fresnel = scn_material.numbers.z > 0 ? scn_material.numbers.z : 1; _surface.clearCoat = 0; _surface.clearCoatRoughness = 0;
   _surface.normalTexcoord = scn_moved(scn_material.normal, in.picture);
   if (kNormal) {
     // Which way the picture's sides run on the surface, from how both change between pixels
@@ -234,14 +240,14 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
 #endif
   /*@surface@*/
 
-  float alpha = scn_material.numbers.y * _surface.diffuse.a;
-  if (kHasTransparent) alpha *= kRGBZero ? 1 - dot(_surface.transparent.rgb, float3(0.212671f, 0.71516f, 0.072169f)) : _surface.transparent.a;
+  float alpha = _surface.diffuse.a; float3 thin = float3(1);
+  if (kHasTransparent) { if (kRGBZero) { thin = 1 - clamp(scn_encoded(_surface.transparent.rgb), 0.0f, 1.0f); alpha *= dot(thin, float3(0.212671f, 0.71516f, 0.072169f)); } else alpha *= _surface.transparent.a; }
   SCNShaderOutput _output; float3 out;
   if (kModel == 0) out = _surface.diffuse.rgb + _surface.emission.rgb;
   else {
     float3 n = _surface.normal, v = _surface.view, base = _surface.diffuse.rgb;
     bool physical = kModel == 4;
-    float metal = clamp(_surface.metalness, 0.0f, 1.0f), rough = physical ? clamp(_surface.roughness, 0.045f, 1.0f) : 1.0f;
+    float metal = clamp(_surface.metalness, 0.0f, 1.0f), rough = physical ? clamp(_surface.roughness, 0.135f, 1.0f) : 1.0f;
     float3 f0 = 0.04f * (1 - metal) + base * metal; float a2 = rough * rough * rough * rough;
     SCNShaderLightingContribution _lightingContribution; _lightingContribution.ambient = scn_frame.ambientLightingColor.rgb; _lightingContribution.diffuse = 0; _lightingContribution.specular = 0; _lightingContribution.modulate = 1;
     float dark = 0; float3 dark_tint = 0;
@@ -252,12 +258,13 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
       if (lamp.light.w != 1) {
         float3 d = lamp.place.xyz - in.place; far = length(d); l = d / max(far, 1e-9f);
         if (lamp.reach.y > 0) power = far >= lamp.reach.y ? 0 : far <= lamp.reach.x ? 1 : pow((lamp.reach.y - far) / (lamp.reach.y - lamp.reach.x), lamp.reach.z);
-        if (lamp.light.w == 2) power *= smoothstep(lamp.cone.y, lamp.cone.x, -dot(l, lamp.way.xyz));
+        if (kModel == 4) power *= 318.30989f / max(far * far, 1e-4f);   // 1000 lumens give 1000 / pi at a distance of 1
+        if (lamp.light.w == 2) power *= clamp((-dot(l, lamp.way.xyz) - lamp.cone.y) / (lamp.cone.x - lamp.cone.y), 0.0f, 1.0f);
       }
       float facing = dot(n, l); float3 color = lamp.light.rgb * power;
       if (kShadows && lamp.map.x > 0) {
-        float c = facing <= 0 || power <= 0 ? 0.0f : i == 0 ? scn_cover(scn_shadow_0, lamp, in.place, n, 1 - facing) : i == 1 ? scn_cover(scn_shadow_1, lamp, in.place, n, 1 - facing)
-          : i == 2 ? scn_cover(scn_shadow_2, lamp, in.place, n, 1 - facing) : scn_cover(scn_shadow_3, lamp, in.place, n, 1 - facing);
+        float c = facing <= 0 || power <= 0 ? 0.0f : i == 0 ? scn_cover(scn_shadow_0, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f))) : i == 1 ? scn_cover(scn_shadow_1, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f)))
+          : i == 2 ? scn_cover(scn_shadow_2, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f))) : scn_cover(scn_shadow_3, lamp, in.place, n, sqrt(max(1 - facing * facing, 0.0f)));
         c *= lamp.tint.w;
         if (c > dark) { dark = c; dark_tint = lamp.tint.rgb; }
         color = color * (1 - c) + lamp.tint.rgb * color * c;
@@ -269,10 +276,10 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
       if (kModel == 5) continue;
       float lit = max(facing, 0.0f);
       if (physical) {
-        float3 h = normalize(l + v); float nh = max(dot(n, h), 0.0f), nv = max(dot(n, v), 1e-3f), k = rough * rough * 0.5f, e = nh * nh * (a2 - 1) + 1;
+        float3 h = normalize(l + v); float nh = max(dot(n, h), 0.0f), nv = max(fabs(dot(n, v)), 1e-3f), e = nh * nh * (a2 - 1) + 1;
         float t = 1 - max(dot(h, v), 0.0f), t2 = t * t; float3 f = f0 + (1 - f0) * (t2 * t2 * t);
-        float g = 1 / ((lit * (1 - k) + k) * (nv * (1 - k) + k)), d = a2 / (e * e);
-        _lightingContribution.diffuse += color * lit * (1 - f) * (1 - metal); _lightingContribution.specular += color * lit * f * (d * g * 0.25f);
+        float g = 0.5f / max(lit * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(lit * lit * (1 - a2) + a2), 1e-6f), d = a2 / (e * e);
+        _lightingContribution.diffuse += color * lit * (1 - metal); _lightingContribution.specular += color * lit * f * (d * g);
       } else {
         _lightingContribution.diffuse += color * lit;
         if (kHasSpecular && (kModel == 2 || kModel == 3)) {
@@ -283,26 +290,28 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
 #endif
     }
     float open = _surface.ambientOcclusion;
-    if (kModel == 5) { out = dark_tint * dark; alpha = scn_material.numbers.y; float4 c = float4(out, dark) * alpha; _output.color = c; }
+    if (kModel == 5) { out = dark_tint * dark; _output.color = float4(out, dark); }
     else {
       out = base * _lightingContribution.diffuse;
-      out += (kHasAmbient || kAmbient ? _surface.ambient.rgb : base * (1 - metal)) * _lightingContribution.ambient * open;
+      // Ambient light falls on both colors, and without one of its own the ambient color is the diffuse one.
+      out += (physical ? base * (1 - metal) : base + _surface.ambient.rgb) * _lightingContribution.ambient * open;
       float3 mirrored = reflect(-v, n);
       if (physical && kAround != 0) {
-        float nv = max(dot(n, v), 1e-3f); float3 w = (scn_frame.inverseViewTransform * float4(n, 0)).xyz, m = (scn_frame.inverseViewTransform * float4(mirrored, 0)).xyz;
-        float3 soft = scn_soft[0].rgb + scn_soft[1].rgb * w.x + scn_soft[2].rgb * w.y + scn_soft[3].rgb * w.z + scn_soft[4].rgb * (w.x * w.y) + scn_soft[5].rgb * (w.y * w.z) + scn_soft[6].rgb * (w.x * w.z) + scn_soft[7].rgb * (3 * w.z * w.z - 1) + scn_soft[8].rgb * (w.x * w.x - w.y * w.y);
-        out += base * max(soft, 0.0f) * ((1 - metal) * open);
-        float deep = rough * scn_lights.around.y;
-        float3 seen = kAroundCube ? scn_around_cube.sample(scn_smooth, float3(m.x, m.y, -m.z), level(deep)).rgb : kAround == 2 ? scn_around_flat.sample(scn_wide, scn_panorama(m), level(deep)).rgb : kAround == 3 ? scn_around_flat.sample(scn_smooth, scn_ball(mirrored), level(deep)).rgb : float3(0);
-        out += seen * scn_lights.around.x * scn_reflects(f0, rough, nv) * open;
+        float nv = max(fabs(dot(n, v)), 1e-3f); float3 w = n, m = 2 * nv * n - v;
+        m = normalize(mix(n, m, (1 - rough) * (sqrt(1 - rough) + rough)));   // what a rough surface mirrors is more ahead of it, after Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering"
+        // The light where a scene has none comes from the camera's side.
+        if (kAroundCube) { w = (scn_frame.inverseViewTransform * float4(w, 0)).xyz; m = (scn_frame.inverseViewTransform * float4(m, 0)).xyz; }
+        out += base * scn_softly(scn_soft, w) * ((1 - metal) * open * (1 - 0.2f * rough * rough));
+        float3 seen = kAroundCube ? scn_around_cube.sample(scn_smooth, float3(m.x, m.y, -m.z), level(clamp(_surface.roughness, 0.0f, 1.0f) * scn_lights.around.y)).rgb * scn_lights.around.x : scn_softly(scn_soft, m);
+        out += seen * scn_reflects(f0, rough, nv) * open;
       }
       if (kMirror != 0) {
-        float part = _surface.fresnel > 0 ? pow(1 - max(dot(n, v), 0.0f), _surface.fresnel) : 1; float3 m = (scn_frame.inverseViewTransform * float4(mirrored, 0)).xyz;
+        float part = scn_material.numbers.z > 0 || _surface.fresnel != 1 ? pow(1 - max(dot(n, v), 0.0f), _surface.fresnel) : 1; float3 m = (scn_frame.inverseViewTransform * float4(mirrored, 0)).xyz;
         float3 seen = kMirrorCube ? scn_mirror_cube.sample(scn_smooth, float3(m.x, m.y, -m.z), level(0)).rgb * scn_material.reflective.x.w : kMirror == 2 ? scn_mirror_flat.sample(scn_wide, scn_panorama(m), level(0)).rgb * scn_material.reflective.x.w
           : kMirror == 3 ? scn_mirror_flat.sample(scn_smooth, scn_ball(mirrored), level(0)).rgb * scn_material.reflective.x.w : _surface.reflective.rgb;
         out += seen * part;
       }
-      if (physical) out += _lightingContribution.specular + _lightingContribution.ambient * f0 * open;
+      if (physical) out += _lightingContribution.specular;
 #ifdef SCN_LIGHTING
       else out += _lightingContribution.specular * _surface.specular.rgb;
 #else
@@ -315,11 +324,13 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
   if (kModel != 5) {
     if (kHasMultiply || kMultiply) out *= _surface.multiply.rgb;
     if (kHasFog) { float f = pow(clamp(1 - (length(in.place) * scn_frame.fogParameters.x + scn_frame.fogParameters.y), 0.0f, 1.0f), scn_frame.fogParameters.z); out = mix(out, scn_frame.fogColor.rgb, f); }
-    _output.color = float4(out * alpha, alpha);
+    _output.color = float4(out * thin * (kRGBZero && kHasTransparent ? _surface.diffuse.a : alpha), alpha);
   }
   /*@fragment@*/
+#ifndef SCN_MODIFIED
   if (kSolid) _output.color.a = 1;
-  return _output.color;
+#endif
+  return _output.color * scn_material.numbers.y;
 }
 
 #ifndef SCN_MODIFIED
@@ -337,5 +348,97 @@ fragment float4 scn_sky(scn_sky_in in [[stage_in]], constant float4x4 &back [[bu
   float2 p = float2(in.at.x * 2 - 1, 1 - in.at.y * 2); float4 a = back * float4(p, 0, 1), b = back * float4(p, 0.9f, 1);
   float3 d = normalize(b.xyz * a.w - a.xyz * b.w) * (a.w * b.w < 0 ? -1.0f : 1.0f);
   return float4((kAroundCube ? cube.sample(scn_smooth, float3(d.x, d.y, -d.z), level(0)).rgb : wide.sample(scn_wide, scn_panorama(d), level(0)).rgb) * numbers.x, 1);
+}
+
+// One side of a cube with what is around, as a surface of some roughness reflects it. The spots are directions around the way it faces, and how detailed the picture is read there.
+fragment float4 scn_rough(scn_sky_in in [[stage_in]], constant int4 &side [[buffer(0)]], constant float4 *spots [[buffer(1)]], texturecube<float> cube [[texture(12), function_constant(kAroundCube)]], texture2d<float> wide [[texture(12), function_constant(kAroundFlat)]]) {
+  constexpr sampler scn_smooth(filter::linear, mip_filter::linear, address::clamp_to_edge), scn_wide(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
+  float u = in.at.x * 2 - 1, v = in.at.y * 2 - 1; int f = side.x;
+  float3 n = normalize(f == 0 ? float3(1, -v, -u) : f == 1 ? float3(-1, -v, u) : f == 2 ? float3(u, 1, v) : f == 3 ? float3(u, -1, -v) : f == 4 ? float3(u, -v, 1) : float3(-u, -v, -1));
+  float3 x = normalize(cross(f == 2 || f == 3 ? float3(1, 0, 0) : float3(0, 1, 0), n)), y = cross(n, x), sum = float3(0); float all = 0;
+  for (int i = 0; i < side.y; i++) {
+    float3 d = x * spots[i].x + y * spots[i].y + n * spots[i].z;
+    sum += (kAroundCube ? cube.sample(scn_smooth, d, level(spots[i].w)).rgb : wide.sample(scn_wide, scn_panorama(float3(d.x, d.y, -d.z)), level(spots[i].w)).rgb) * spots[i].z; all += spots[i].z;
+  }
+  return float4(sum / all, 1);
+}
+
+// What a camera does with the finished picture. All of it works on linear, premultiplied colors.
+struct scn_effects {
+  float4 tone;      // exposure, 1 / the brightest white squared, whether there is a curve, how much of the bloom is added
+  float4 grade;     // saturation, contrast, vignetting: strength and power
+  float4 fringe;    // strength, share, width / height, whether there is a table of colors
+  float4 focus;     // blur for each unit of 1 - focus / distance in pixels, focus, the largest blur, samples
+  float4 lens;      // to a distance from a depth: a / (b - depth), or a + b * depth where the third is 1
+  float4 size;      // of the picture, and 1 / that
+};
+static float scn_blurriness(constant scn_effects &fx, float depth) {
+  float away = fx.lens.z > 0 ? fx.lens.x + fx.lens.y * depth : fx.lens.x / max(fx.lens.y - depth, 1e-6f);
+  float blur = fx.focus.x * (1 - fx.focus.y / max(away, 1e-4f));
+  return blur / (1 + fabs(blur) / fx.focus.z);   // it nears the largest blur softly
+}
+// Half as large, with how blurred each place is where the opacity was
+fragment float4 scn_far(scn_sky_in in [[stage_in]], constant scn_effects &fx [[buffer(0)]], texture2d<float> picture [[texture(0)]], depth2d<float> depths [[texture(1)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  return float4(picture.sample(s, in.at).rgb, scn_blurriness(fx, depths.read(uint2(clamp(in.at * fx.size.xy, float2(0), fx.size.xy - 1)))));
+}
+// Every place gathers the ones whose blur reaches it. `spots` are places on the open lens.
+fragment float4 scn_gather(scn_sky_in in [[stage_in]], constant scn_effects &fx [[buffer(0)]], constant float4 *spots [[buffer(1)]], texture2d<float> picture [[texture(0)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  float4 middle = picture.sample(s, in.at);
+  float own = fabs(middle.a), widest = fx.focus.z; float3 sum = middle.rgb; float all = 1;
+  for (int i = 0; i < int(fx.focus.w); i++) {
+    float4 c = picture.sample(s, in.at + spots[i].xy * widest * fx.size.zw);
+    float theirs = fabs(c.a), reach = c.a > middle.a ? min(theirs, own) : theirs;   // what lies behind doesn't spread over what is sharp before it
+    float share = clamp(reach - spots[i].z * widest + 1, 0.0f, 1.0f);
+    sum += c.rgb * share; all += share;
+  }
+  return float4(sum / all, own);
+}
+fragment float4 scn_near(scn_sky_in in [[stage_in]], constant scn_effects &fx [[buffer(0)]], texture2d<float> picture [[texture(0)]], texture2d<float> soft [[texture(1)]], depth2d<float> depths [[texture(2)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  float4 sharp = picture.sample(s, in.at), blurred = soft.sample(s, in.at);
+  float own = max(fabs(scn_blurriness(fx, depths.read(uint2(clamp(in.at * fx.size.xy, float2(0), fx.size.xy - 1))))), blurred.a);
+  return float4(mix(sharp.rgb, blurred.rgb, clamp(own - 0.5f, 0.0f, 1.0f)), sharp.a);
+}
+// How bright the picture is, in a few places
+fragment float4 scn_small(scn_sky_in in [[stage_in]], texture2d<float> picture [[texture(0)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge); float3 sum = float3(0);
+  for (int y = -1; y < 3; y++) for (int x = -1; x < 3; x++) sum += picture.sample(s, in.at + (float2(x, y) - 0.5f) / 64).rgb;
+  return float4(sum / 16, 1);
+}
+// What is brighter than the bloom's threshold
+fragment float4 scn_bright(scn_sky_in in [[stage_in]], constant float4 &numbers [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  float3 c = max(picture.sample(s, in.at).rgb, 0.0f); float gray = dot(c, float3(0.2126f, 0.7152f, 0.0722f)), over = max(gray - numbers.x, 0.0f);
+  float k = 1 / (1 + 0.4f * over); k = k * k * k * k * k;   // fitted to Apple's: a little light shines most, and none more than 1
+  return float4(c * ((1 - k) / max(gray, 1e-6f)), 1);
+}
+fragment float4 scn_blur(scn_sky_in in [[stage_in]], constant float4 *taps [[buffer(0)]], constant int4 &count [[buffer(1)]], texture2d<float> picture [[texture(0)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  float4 sum = float4(0);
+  for (int i = 0; i < count.x; i++) sum += picture.sample(s, in.at + taps[i].xy) * taps[i].z;
+  return sum;
+}
+fragment float4 scn_finish(scn_sky_in in [[stage_in]], constant scn_effects &fx [[buffer(0)]], texture2d<float> picture [[texture(0)]], texture2d<float> glow [[texture(1)]], texture2d<float> table [[texture(2)]]) {
+  constexpr sampler s(filter::linear, address::clamp_to_edge);
+  float4 c = picture.sample(s, in.at);
+  float2 out = (in.at - 0.5f) * 2;
+  if (fx.fringe.x > 0) {
+    float2 step = float2(out.x * length(out) * fx.fringe.x * 0.0203f, 0);
+    c.rgb = mix(c.rgb, float3(picture.sample(s, in.at - step).r, c.g, picture.sample(s, in.at + step).b), fx.fringe.y);
+  }
+  if (fx.tone.w > 0) c.rgb += glow.sample(s, in.at).rgb * fx.tone.w;
+  if (fx.tone.z > 0) { float3 x = c.rgb * fx.tone.x; c.rgb = x * (1 + x * fx.tone.y) / (1 + x); }
+  if (fx.grade.z > 0) c.rgb *= max(1 - fx.grade.z * (1 - pow(max((1 - out.x * out.x) * (1 - out.y * out.y), 0.0f), fx.grade.w)), 0.0f);
+  float gray = dot(c.rgb, float3(0.2126f, 0.7152f, 0.0722f));
+  c.rgb = max(mix(float3(gray), c.rgb, fx.grade.x), 0.0f);
+  if (fx.grade.y != 0) { float3 x = clamp(c.rgb, 0.0f, 1.0f); c.rgb = mix(x, x * x * (3 - 2 * x), fx.grade.y * 0.5f); }
+  if (fx.fringe.w > 0) {   // a strip of squares: red goes across, green down, blue from square to square
+    float n = fx.fringe.w; float3 g = clamp(c.rgb, 0.0f, 1.0f) * n; float b = clamp(g.b - 0.5f, 0.0f, n - 1), low = floor(b);
+    float2 one = float2(clamp(g.r, 0.5f, n - 0.5f) / (n * n), g.g / n);
+    c.rgb = mix(table.sample(s, one + float2(low / n, 0)).rgb, table.sample(s, one + float2(min(low + 1, n - 1) / n, 0)).rgb, b - low);
+  }
+  return c;
 }
 #endif

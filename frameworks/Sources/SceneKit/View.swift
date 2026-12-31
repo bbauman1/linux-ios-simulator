@@ -194,16 +194,23 @@ open class SCNView: UIView, SCNSceneRenderer {
     times.removeAll { $0 < now - 1 }
   }
   private var ground: SIMD4<Float> { backgroundColor.map { let c = linear($0.resolvedColor(with: traitCollection).cgColor); return SIMD4(c.xyz * c.w, c.w) } ?? .zero }
-  open override func draw(_ rect: CGRect) {
+  /// The picture goes to the layer as it is, without being drawn a second time.
+  @objc(displayLayer:) open func _simDisplay(_ layer: CALayer) {
     _core.size = bounds.size
     // The time goes with the number of pixels.
     let fine = coarse ? max(1, contentScaleFactor * CGFloat(min(1, 1 / 40 / max(full, 1e-6)).squareRoot())) : contentScaleFactor, start = DispatchTime.now().uptimeNanoseconds
-    guard let image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
+    guard var image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
     if !coarse { full = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
-    UIImage(cgImage: image, scale: fine, orientation: .up).draw(in: bounds)
-    guard showsStatistics else { return }
+    if showsStatistics { image = counted(image, fine) }
+    layer.contentsScale = fine; layer.contents = image
+  }
+  private func counted(_ image: CGImage, _ scale: CGFloat) -> CGImage {
+    let format = UIGraphicsImageRendererFormat(); format.scale = scale
     let words = String(format: "%d fps  nodes:%d  faces:%d", max(times.count - 1, 0), Painter.drawnNodes, Painter.drawnFaces)
-    NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.6)]).draw(at: CGPoint(x: 6, y: bounds.height - safeAreaInsets.bottom - 18))
+    return UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+      UIImage(cgImage: image, scale: scale, orientation: .up).draw(in: bounds)
+      NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.6)]).draw(at: CGPoint(x: 6, y: bounds.height - safeAreaInsets.bottom - 18))
+    }.cgImage ?? image
   }
 
   // MARK: Moving the camera with the fingers. The scene's own camera stays where it is.

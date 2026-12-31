@@ -117,6 +117,7 @@ enum Drawing {
 /// Textures that a view draws into, kept from one frame to the next.
 final class Canvas {
   private var kept: [String: any MTLTexture] = [:]
+  var light: Float = 0.18, adapted = 0.0   // how bright a picture the eye is used to, and since when
   func texture(_ name: String, _ format: MTLPixelFormat, _ w: Int, _ h: Int, samples: Int = 1, _ usage: MTLTextureUsage = [.renderTarget, .shaderRead]) -> (any MTLTexture)? {
     if let t = kept[name], t.width == w, t.height == h, t.pixelFormat == format, t.sampleCount == samples { return t }
     let t = Drawing.texture(format, w, h, samples: samples, usage); kept[name] = t; return t
