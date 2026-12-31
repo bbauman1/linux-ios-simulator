@@ -3737,6 +3737,57 @@ static void drawn_later() {
     for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
 }
 // Frames that go into the same few buffers again draw only the rows that changed. They have to look like whole ones.
+// A card with a shadow that changes its size a little in every frame is drawn from one picture, and exactly once it rests.
+static void cards_that_shrink() {
+    const int w = 500, h = 500;
+    auto draw = [&](SrContext *c, double scale, double y) {
+        sr_context_set_fill_color(c, sr_rgba(.9, .9, 1, 1));
+        sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+        sr_context_translate(c, w / 2., y);
+        sr_context_scale(c, scale, scale);
+        sr_context_set_view_shadow(c, {0, 6}, 20, sr_rgba(0, 0, 0, .4));
+        sr_context_begin_layer(c);
+        SrPath *round = sr_path_create();
+        sr_path_add_rounded_rect(round, sr_rect(-200, -130, 400, 260), 24, 24);
+        sr_context_clip_path(c, round, false);
+        const SrColor colors[] = {sr_rgba(.1, .2, .4, 1), sr_rgba(.4, .7, .9, 1)};
+        sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {-200, 0}, 0, {200, 0}, 0, 3);
+        sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+        sr_context_fill_rect(c, sr_rect(-200, 20, 400, 110));
+        sr_context_set_fill_color(c, sr_rgba(.8, .1, .1, 1));
+        SrPath *dot = sr_path_create();
+        sr_path_add_ellipse(dot, sr_rect(60, -90, 80, 80));
+        sr_context_draw_path(c, dot, SR_DRAW_FILL);
+        sr_release(dot);
+        sr_release(round);
+        sr_context_end_layer(c);
+    };
+    std::vector<uint8_t> now(w * h * 4), exact(w * h * 4);
+    double most = 0;
+    int rest = 0;
+    for (int i = 0; i < 24; i++) {
+        const int step = std::min(i, 18);  // then it rests
+        const double scale = 1 - step * .012, y = 250.3 - step * 1.7;
+        SrContext *c = sr_context_create_later_on(now.data(), w, h, w * 4, 1);
+        draw(c, scale, y);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        // at the same place without a frame, so that nothing is kept
+        c = sr_context_create_bitmap_on(exact.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+        draw(c, scale, y);
+        sr_context_flush(c);
+        sr_release(c);
+        double sum = 0;
+        int worst = 0;
+        for (size_t k = 0; k < now.size(); k++) { const int d = std::abs(now[k] - exact[k]); sum += d, worst = std::max(worst, d); }
+        most = std::max(most, sum / (double)now.size());
+        if (i >= 21) rest = std::max(rest, worst);
+    }
+    std::printf("cards that shrink: %.2f of 255 from the exact picture on average, at rest at most %d\n", most, rest);
+    CHECK(most < .6);
+    CHECK(rest <= 4);
+}
 static void only_what_changed() {
     const int w = 400, h = 1500, buffers = 3;
     const SrColor white = sr_rgba(1, 1, 1, 1);
@@ -4944,6 +4995,7 @@ int main() {
     backdrop_in_a_mask();
     drawn_later();
     only_what_changed();
+    cards_that_shrink();
     reading_together();
     reading_in_round_clips();
     carried_on();

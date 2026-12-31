@@ -58,6 +58,7 @@ extension NSCoder {
   public func decodeCGRect(forKey key: String) -> CGRect { decodeRect(forKey: key) }
 }
 
+#endif
 extension NSLocale {
   public func localizedString(forLocaleIdentifier identifier: String) -> String { (self as Locale).localizedString(forIdentifier: identifier) ?? identifier }
   public func localizedString(forLanguageCode code: String) -> String? { (self as Locale).localizedString(forLanguageCode: code) }
@@ -70,4 +71,3 @@ extension NSLocale {
 }
 /// Says why the network can't be used, in an error's userInfo.
 public let NSURLErrorNetworkUnavailableReasonKey = "NSURLErrorNetworkUnavailableReasonKey"
-#endif

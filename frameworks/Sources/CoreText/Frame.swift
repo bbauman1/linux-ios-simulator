@@ -30,7 +30,7 @@ public final class CTTypesetter: NSObject, _CFTyped, @unchecked Sendable {
                 if i > from, flags[i] & Break.character != 0 { character = i }
                 if i > from, flags[i] & Break.line != 0 { word = i }
                 used += widths[i]
-                if used <= width + 1e-6 || isSpace(source.units[base + i]) { continue }  // spaces may hang over the end
+                if used <= width + slack(width) || isSpace(source.units[base + i]) { continue }  // spaces may hang over the end
                 if words && word > 0 { return word - from }
                 if character > 0 { return character - from }
                 var end = i + 1  // at least one goes on each line
@@ -65,6 +65,8 @@ public final class CTFrame: NSObject, _CFTyped, @unchecked Sendable {
         origins = fill.baselines.map { CGPoint(x: $0.x, y: height - $0.y) }
     }
 }
+/// Paths keep their numbers with 32 bits, so a box may be a little smaller than the size that it was made with.
+private func slack(_ size: CGFloat) -> CGFloat { size.isFinite ? max(size * 1e-6, 1e-4) : 0 }
 /// Lines from the top of a box down, for as long as they fit.
 private struct Fill {
     var range: Range<Int>, visible: Range<Int>, lines: [CTLine] = [], baselines: [CGPoint] = [], used = CGSize.zero  // y from the top
@@ -89,7 +91,7 @@ private struct Fill {
             if p[.minimumLineHeight] > tall { stretch(p[.minimumLineHeight]) }
             if p[.maximumLineHeight] > 0, p[.maximumLineHeight] < tall { stretch(p[.maximumLineHeight]) }
             let top = y + (first && !lines.isEmpty ? p[.paragraphSpacingBefore] : 0)
-            if top + tall > box.height + 1e-6 { break }
+            if top + tall > box.height + slack(box.height) { break }
             let last = at + count >= units.count || isNewline(units[at + count - 1])
             let align: CTTextAlignment = p.alignment == .natural || p.alignment == .justified && last ? (line.isRightToLeft ? .right : .left) : p.alignment
             if align == .justified, room.isFinite { line = line.justified(1, room) ?? line }
