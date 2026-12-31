@@ -73,7 +73,9 @@
    "title": "SwiftUI: transitions with their own animations, rings, particles and buttons with several views",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Pow, an open source library of SwiftUI effects. No code of it is in this repository.\n\n- Transitions made of modifiers that carry an animation of their own now move in every picture, and asymmetric ones keep separate animations for coming and going. Vanish dissolves into dots instead of disappearing at once.\n- A transition's body also hears, through `onChange`, that its view has arrived.\n- An opacity that isn't a number counts as 0. It used to stop a transition from being drawn at all, so rings around a button never showed.\n- The older `onChange(of:perform:)` runs the closure from before the change, as Apple documents. Particle effects compare the old value with the new one.\n- Several views in a button's label lie side by side in one button. They were drawn as several buttons.\n\nTests: all 536 SwiftUI tests pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798686689.3111138,
-   "hurry": false
+   "hurry": false,
+   "ok": "cd00cc21ee33ad0805c907b178aee98c5b9a9901",
+   "on": "1b917793fb051da47b781f95be278af3f8f9ed65"
   },
   {
    "pr": 1000157,
@@ -105,23 +107,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798687294.9788375,
-  "beat": 1798687294.9788377
+  "since": 1798687301.3196082,
+  "beat": 1798687301.3196082
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "63cd379c",
-   "kind": "check",
-   "prs": [
-    1000156
-   ],
-   "shas": [
-    "cd00cc21ee33ad0805c907b178aee98c5b9a9901"
-   ],
-   "since": 1798686692.5862775,
-   "beat": 1798687226.9143515
-  },
   {
    "by": "42e0d34f",
    "kind": "check",
