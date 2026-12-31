@@ -10,10 +10,6 @@ import MapKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("CarPlay: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension UISceneSession.Role {
-  public static let carTemplateApplication = UISceneSession.Role(rawValue: "CPTemplateApplicationSceneSessionRoleApplication")
-}
-
 @preconcurrency @MainActor public protocol CPTemplateApplicationSceneDelegate: UISceneDelegate {
   func templateApplicationScene(_ a: CPTemplateApplicationScene, didConnect: CPInterfaceController)
   func templateApplicationScene(_ a: CPTemplateApplicationScene, didConnect: CPInterfaceController, to: CPWindow)

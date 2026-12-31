@@ -1699,10 +1699,6 @@ extension AVCaptureSessionDeferredStartDelegate {
   public func sessionWillRunDeferredStart(_ a: AVCaptureSession) {  }
 }
 extension AVCaptureSessionControlsDelegate {
-  public func sessionControlsDidBecomeActive(_ a: AVCaptureSession) {  }
-  public func sessionControlsWillEnterFullscreenAppearance(_ a: AVCaptureSession) {  }
-  public func sessionControlsWillExitFullscreenAppearance(_ a: AVCaptureSession) {  }
-  public func sessionControlsDidBecomeInactive(_ a: AVCaptureSession) {  }
 }
 extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
   case videoDeviceNotAvailableInBackground = 1

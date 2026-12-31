@@ -34,7 +34,7 @@ def machine(home, number, few):
                 n = path.split("/")[1]
                 if method == "PATCH": pulls[n]["state"] = fields["state"]; file.write_text(json.dumps(pulls))
             return show(n)
-    def test(parts):
+    def test(parts, **more):
         for _ in range(random.randint(8, 14)):
             time.sleep(0.25)
             if getattr(m, "stopped", False): break

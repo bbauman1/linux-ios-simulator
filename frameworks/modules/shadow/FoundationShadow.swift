@@ -97,3 +97,10 @@ extension Foundation.RunLoop {
   @preconcurrency @usableFromInline
   nonisolated func perform(_ block: @escaping @Sendable () -> Void) { simulatorPerform(self, block) }
 }
+
+// `numbers.map(NSNumber.init)`: Apple's compiler takes init(value:). Foundation for Linux has these too, as equals, so nothing decides between them.
+extension NSNumber {
+  @_disfavoredOverload @usableFromInline nonisolated convenience init(integerLiteral value: Int) { self.init(value: value) }
+  @_disfavoredOverload @usableFromInline nonisolated convenience init(floatLiteral value: Double) { self.init(value: value) }
+  @_disfavoredOverload @usableFromInline nonisolated convenience init(booleanLiteral value: Bool) { self.init(value: value) }
+}

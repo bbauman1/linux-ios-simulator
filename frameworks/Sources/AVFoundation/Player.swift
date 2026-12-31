@@ -30,7 +30,14 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   /// The end was announced already
   var ended = false
   /// The player's clock: when `at` was right, and how fast it goes on from there
-  var clock: (host: Double, rate: Double)?
+  var clock: (host: Double, rate: Double)? { didSet { if base != nil, clock?.rate != oldValue?.rate || clock == nil { follow() } } }
+  private var base: CMTimebase?
+  private func follow() { try? base?.setTime(currentTime()); try? base?.setRate(clock?.rate ?? 0) }
+  open var timebase: CMTimebase? {
+    guard status == .readyToPlay else { return nil }
+    if base == nil { base = try? CMTimebase(sourceClock: .hostTimeClock) }
+    follow(); return base
+  }
   open var videoComposition: AVVideoComposition? { didSet { composer = nil; jumps += 1; let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.shows() } } }
   open var audioMix: AVAudioMix? { didSet {
     if sounds != nil { DispatchQueue.global().async { self.mixSound(); DispatchQueue.main.async { (self.owner as? AVPlayer)?.sounds() } } }
@@ -147,8 +154,8 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   open func pause() { rate = 0 }
   open func playImmediately(atRate r: Float) { rate = r }
   open func setRate(_ r: Float, time: CMTime, atHostTime: CMTime) { if time.isNumeric { seek(to: time) }; rate = r }
-  @preconcurrency open func preroll(atRate r: Float, completionHandler h: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.main.async { h?(true) } }
-  open func preroll(atRate r: Float) async -> Bool { true }
+  @preconcurrency open func preroll(atRate r: Float, completionHandler h: (@Sendable (Bool) -> Void)?) { DispatchQueue.main.async { h?(true) } }
+  @discardableResult open func preroll(atRate r: Float) async -> Bool { await withCheckedContinuation { c in preroll(atRate: r) { c.resume(returning: $0) } } }
   open func cancelPendingPrerolls() {}
   open func replaceCurrentItem(with item: AVPlayerItem?) { guard item !== currentItem else { return }; currentItem = item }
 

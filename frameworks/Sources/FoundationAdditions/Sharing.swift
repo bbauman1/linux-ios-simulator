@@ -80,6 +80,14 @@ public protocol NSItemProviderWriting {
   static var writableTypeIdentifiersForItemProvider: [String] { get }
   func loadData(withTypeIdentifier typeIdentifier: String, forItemProviderCompletionHandler completionHandler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress?
 }
+extension NSItemProviderWriting {
+  /// Of this one object, where it differs from its class
+  public var writableTypeIdentifiersForItemProvider: [String]? { nil }
+}
+extension ObjectIdentifier {
+  /// Only objects are items on Apple's systems. Strings and addresses are here too.
+  @_disfavoredOverload public init(_ item: any NSItemProviderWriting) { self.init(item as AnyObject) }
+}
 public protocol NSItemProviderReading {
   static var readableTypeIdentifiersForItemProvider: [String] { get }
   static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self

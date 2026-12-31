@@ -64,6 +64,16 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
     let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveTranscription), analyzer = SpeechAnalyzer(modules: [transcriber]), (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
     try await analyzer.start(inputSequence: stream); for _ in 0..<3 { input.yield(AnalyzerInput(buffer: out)) }; input.finish(); try await analyzer.finalizeAndFinishThroughEndOfInput()
     var texts: [String] = []; for try await result in transcriber.results { texts.append(String(result.text.characters) + (result.isFinal ? "." : "")) }; same(texts, ["open", "open the", "open the garden", "open the garden door."], "transcriber")
+    // Words with the times at which they were said
+    do {
+      let timed = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .timeIndexedProgressiveTranscription), listening = SpeechAnalyzer(modules: [timed]), (input, feed) = AsyncStream<AnalyzerInput>.makeStream()
+      try await listening.start(inputSequence: input); let whole = Double(out.frameLength) / out.format.sampleRate * 2
+      for _ in 0..<2 { feed.yield(AnalyzerInput(buffer: out)) }; feed.finish(); try await listening.finalizeAndFinishThroughEndOfInput()
+      var last: SpeechTranscriber.Result?; for try await one in timed.results where one.isFinal { last = one }
+      let ranges = last?.text.runs.compactMap { $0[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] } ?? []
+      same(ranges.count, 4, "a time for each word"); same(last.map { String($0.text.characters) }, "open the garden door", "same text")
+      check(abs((ranges.last?.end.seconds ?? 0) - whole) < 0.01, "to the end"); check(abs((last?.range.duration.seconds ?? 0) - whole) < 0.01, "range"); check(zip(ranges, ranges.dropFirst()).allSatisfy { abs($0.end.seconds - $1.start.seconds) < 0.002 }, "one after the other")
+    }
     // Dictation and the detector hear the same sound.
     do {
       let words = DictationTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveLongDictation), detector = SpeechDetector(detectionOptions: .init(sensitivityLevel: .high), reportResults: true), all: [any SpeechModule] = [words, detector]
@@ -72,11 +82,6 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
       for _ in 0..<3 { let one = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 100)!; one.frameLength = 100; feed.yield(AnalyzerInput(buffer: one)) }; feed.finish(); try await listening.finalizeAndFinishThroughEndOfInput()
       var last: DictationTranscriber.Result?, finals = 0, heard = 0; for try await one in words.results { last = one; finals += one.isFinal ? 1 : 0 }; for try await one in detector.results where one.speechDetected { heard += 1 }
       same(finals, 1, "one result at the end"); check(last?.text.characters.isEmpty == false && last?.isFinal == true, "words"); same(heard, 3, "speech in each piece")
-      // Each word knows its time where the app asks for it.
-      let timed = DictationTranscriber(locale: Locale(identifier: "en-US"), preset: .timeIndexedLongDictation), second = SpeechAnalyzer(modules: [timed]), (more, push) = AsyncStream<AnalyzerInput>.makeStream(); try await second.start(inputSequence: more)
-      let tone = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 100)!; tone.frameLength = 100; push.yield(AnalyzerInput(buffer: tone)); push.finish(); try await second.finalizeAndFinishThroughEndOfInput()
-      var times: [String: Double] = [:]; for try await one in timed.results where one.isFinal { for run in one.text.runs { if let range = run[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] { times[String(one.text[run.range].characters).trimmingCharacters(in: .whitespaces)] = range.start.seconds } } }
-      same(times, ["open": 0, "the": 0.2, "garden": 0.4, "door": 0.6], "times of the words")
     } catch { check(false, "dictation: \(error)") }
     let wrapped = AVError(_nsError: NSError(domain: AVFoundationErrorDomain, code: AVError.Code.diskFull.rawValue, userInfo: [AVErrorFileSizeKey: Int64(9)])); same(wrapped.code, .diskFull, "code"); same(wrapped.fileSize, 9, "what came with it")
     finish("Speech and the audio engine")

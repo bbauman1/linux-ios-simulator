@@ -391,15 +391,22 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "task_vm_info_data_t"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+        }
+        if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
+            return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
             return text.replacing("import AVFoundation", with: "import AVFoundation; import os", maxReplacements: 1)
         }
+        // Its StoreKit brings UIKit. Ours is for apps without UIKit too.
+        if text.contains("import StoreKit"), text.contains(#/\bUI(?:Application|WindowScene|ViewController|View)\b/#), !text.contains(#/import (?:UIKit|SwiftUI)\b/#) {
+            return text.replacing("import StoreKit", with: "import StoreKit; import UIKit", maxReplacements: 1)
+        }
         // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("func memset_s(") else { return nil }
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("extension LocalizedStringResource") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
