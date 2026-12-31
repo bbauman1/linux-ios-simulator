@@ -65,9 +65,9 @@
   {
    "pr": 1000172,
    "branch": "apps/more-package-gaps",
-   "sha": "c2dc1083b9cec57ae929fd419e042f863acfad47",
-   "title": "Make empty attributed strings, and bundles of empty string catalogs",
-   "body": "Two gaps that stopped open source apps from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, which Foundation on Linux doesn't have.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n\nEach has a test.",
+   "sha": "6feabd3db8067ab599b39bf70e19fdac39ce3394",
+   "title": "Fonts, Markdown scopes and empty string catalogs for more packages",
+   "body": "Gaps that stopped open source apps and packages (a Pixelfed client, an AniList client, the Markdown package `textual`) from building:\n\n- `NSAttributedString()` and `NSMutableAttributedString()` without arguments, also in code that doesn't import UIKit. They were in UIKit and are in the Foundation additions now.\n- A package whose only resource is a string catalog without any text, as Xcode's templates make them. It gave no file, so the package's bundle was never made and copying it into the app failed.\n- `Font(_: CTFont)`, `CTFont(_: UIFontDescriptor, size:)`, and `UILegibilityWeight` from SwiftUI's `LegibilityWeight` and back.\n- `AttributedString(markdown:including:options:baseURL:)`. An app's own attributes in the Markdown aren't read yet.\n- The source rewriter: a struct with a `CTFont` property can be made with a `UIFont`, and `Self()` works in an extension of `NSCache`, `DateFormatter` and `NumberFormatter`.\n\nEach has a test.",
    "since": 1798689164.5615268,
    "hurry": false,
    "ok": "c2dc1083b9cec57ae929fd419e042f863acfad47",
@@ -204,8 +204,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691592.904984,
-  "beat": 1798691592.904984
+  "since": 1798691598.5622408,
+  "beat": 1798691598.5622408
  },
  "limit": 8,
  "runs": [
