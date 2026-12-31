@@ -126,7 +126,9 @@
    "sha": "2103e25ca07479c15a331d3a927883836d6bb314",
    "title": "Fetch the second version of the compiler for Objective-C apps",
    "body": "Apps with Objective-C code now get the second version of the compiler, the release `compiler-2`. It was built on GitHub from the source in `compiler/`, without the compiler's internal checks, so an app such as Blear no longer stops at one of them.\n\n- Tested with the published download: 464 of 464 checks of the compiler pass, all 250 modules build, and 41 of 43 test apps pass. The other two are the iPad app in UIKit and in SwiftUI, whose same steps also stop elsewhere. NetNewsWire builds from its unmodified project and shows an article.\n- The checksum was compared with the downloaded file.\n- `compiler/overlay/ProtocolReferences.c` stays for now, until an app that needs it has been linked without it.\n- Not tested: arm64, where there is no such compiler yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798699217.8054814
+   "since": 1798699217.8054814,
+   "ok": "2103e25ca07479c15a331d3a927883836d6bb314",
+   "on": "c7d393b74e7936cf10c5b7b2146e100b1471a5bc"
   }
  ],
  "refused": {
@@ -144,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798700219.0939474,
-  "beat": 1798700219.0939474
+  "since": 1798700281.888164,
+  "beat": 1798700281.888164
  },
  "limit": 8,
  "runs": [
@@ -160,18 +162,6 @@
    ],
    "since": 1798699233.062611,
    "beat": 1798700208.2986913
-  },
-  {
-   "by": "a3967722",
-   "kind": "check",
-   "prs": [
-    1000213
-   ],
-   "shas": [
-    "2103e25ca07479c15a331d3a927883836d6bb314"
-   ],
-   "since": 1798699237.610299,
-   "beat": 1798700219.093944
   },
   {
    "by": "26391f5f",
