@@ -121,6 +121,8 @@ import Foundation
     var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
+    /// Views that are never on the screen but keep their state, such as an app's commands.
+    var keptNodes: [Int: Node] = [:]
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
     /// The focused view, where it isn't a text field.

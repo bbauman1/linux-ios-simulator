@@ -629,12 +629,12 @@ struct Raster {
           for (int i = 0; i < n; i++) here[i] = (live[i] != 0) & pass[i] >> s, all &= here[i], some |= here[i];
           if (!some) continue;
           if (!g.blends && g.writes == 15 && d.samples > 1 && all) {  // the same bytes for every sample
-            if (!made) StoreRow(stored, format, n, given), made = true;
+            if (!made) StoreRow(stored, format, n, given), made = true, known = false;
             __builtin_memcpy(row, stored, n * bytes);
             continue;
           }
           if (!g.blends && g.writes == 15 && bytes == 4 && !all) {
-            if (!made) StoreRow(stored, format, n, given), made = true;
+            if (!made) StoreRow(stored, format, n, given), made = true, known = false;
             uint32_t a[Most], b[Most];
             __builtin_memcpy(a, stored, n * 4), __builtin_memcpy(b, row, n * 4);
             for (int i = 0; i < n; i++) b[i] = here[i] ? a[i] : b[i];
