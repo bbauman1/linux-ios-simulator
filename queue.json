@@ -104,8 +104,7 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000080": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000077": "it conflicts with main in compiler/overlay/build.sh, frameworks/Sources/Accounts/Accounts.swift, frameworks/Sources/AppIntents/Intent.swift, frameworks/Sources/AppIntents/Rest.swift, frameworks/Sources/CoreML/Rest.swift, frameworks/Sources/_AppIntents_SwiftUI/SwiftUI.swift, frameworks/Tests/FoundationAdditionsTests.swift, frameworks/scripts/services.txt and others. Merge origin/main into your branch, commit, and run this again"
+  "1000080": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
