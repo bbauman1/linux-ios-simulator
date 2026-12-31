@@ -1414,14 +1414,17 @@ private:
         if (soft && image && kept && kept->image == image) {
             // The whole of it, to be used again wherever the picture goes
             const auto now = soft_key(flat);
-            if (!kept->soft || kept->made != now) {
+            // One that changes from frame to frame is made for this frame only.
+            const bool once = !kept->soft || kept->made != now;
+            if (once || kept->soft_once) {
+                kept->soft_once = once;
                 SkMatrix scale = flat;
                 scale.setTranslateX(0), scale.setTranslateY(0);
-                kept->soft = soft_prepared(outer_.paint.getImageFilter(), scale, image, {0, 0}, SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)), kept->made = now;
+                kept->soft = soft_prepared(outer_.paint.getImageFilter(), scale, image, {0, 0}, SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000), once), kept->made = now;
             }
             done = kept->soft, corner = area.topLeft();
         } else if (soft && image) {
-            done = soft_prepared(outer_.paint.getImageFilter(), flat, image, area.topLeft(), outer_.clip);
+            done = soft_prepared(outer_.paint.getImageFilter(), flat, image, area.topLeft(), outer_.clip, true);
         }
         // Nothing shows through the solid middle of a picture, so it is copied without looking at the shadow under it. In the clear
         // middle of a frame, there is nothing to draw where its shadow doesn't reach.

@@ -154,7 +154,9 @@ struct Axis {
 class Blurred {
 public:
     // The picture's top left corner is at `at`. Only `area` will be asked for.
-    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels) : n_(channels), x_(sx), y_(sy) {
+    // `once`: for one frame. A large picture with a small blur is then blurred a band at a time, when its rows are asked for:
+    // the numbers for a whole screen are more than any cache holds.
+    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels, bool once = false) : n_(channels), x_(sx), y_(sy) {
         SkIRect box = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
         const SkIRect source = box;
         box.outset((x_.reach() + 1) * x_.cell, (y_.reach() + 1) * y_.cell);
@@ -179,6 +181,11 @@ public:
             else for (int i = 0; i < parts; i++) look(i);
             set = all_set, differ = all_differ;
             for (int k = 0; k < 3; k++) kinds_[k] = !(set >> 8 * k & 255) ? kClear : !(differ >> 8 * k & 255) ? kAlpha : kOwn;
+        }
+        if (once && x_.cell == 1 && y_.cell == 1 && (int64_t)source.width() * source.height() > 250000) {
+            static std::atomic<uint64_t> last{0};
+            id_ = ++last, in_ = in, source_ = source;
+            return;
         }
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
@@ -236,7 +243,7 @@ public:
     ~Blurred() { if (small_.size() > spare().size() && small_.size() < 8000000) spare() = std::move(small_); }
     Blurred(const Blurred &) = delete;
     Blurred &operator=(const Blurred &) = delete;
-    bool empty() const { return small_.empty(); }
+    bool empty() const { return !id_ && small_.empty(); }
     int cells_at(int y) const {
         int cy;
         float ty;
@@ -248,7 +255,7 @@ public:
         int cy, first = w_, last = -1;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
-        const float *a = &small_[((size_t)(n_ - 1) * h_ + cy) * w_];  // the alpha
+        const float *a = cells(n_ - 1, cy);  // the alpha
         for (int i = 0; i < 2; i++, a += w_) {
             for (int x = 0; x < first; x++) if (a[x] >= 0.49f) first = x;
             for (int x = w_ - 1; x > last; x--) if (a[x] >= 0.49f) last = x;
@@ -269,13 +276,14 @@ public:
         int cy, first = 0, last = 0;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
-        const float *a = &small_[(size_t)cy * w_];
+        const float *a = cells(0, cy);
+        const size_t channel = (size_t)(id_ ? kBand + 1 : h_) * w_;
         // Two places in such a stretch are the same, too. Most rows of small things have none.
         const int step = std::max(1, 64 / x_.cell / 2);
         bool any = false;
         for (int x = begin; x + step < end && !any; x += step) {
             any = true;
-            for (int k = 0; k < n_ && any; k++) any = kinds_[k] != kOwn || std::fabs(a[(size_t)k * h_ * w_ + x] - a[(size_t)k * h_ * w_ + x + step]) < 0.008f;
+            for (int k = 0; k < n_ && any; k++) any = kinds_[k] != kOwn || std::fabs(a[k * channel + x] - a[k * channel + x + step]) < 0.008f;
         }
         if (!any) return {0, 0};
         for (int from = begin; from < end;) {
@@ -283,7 +291,7 @@ public:
             for (; x < end; x++) {
                 bool same = true;
                 for (int k = 0; k < n_ && same; k++) {
-                    const float *b = a + (size_t)k * h_ * w_;
+                    const float *b = a + k * channel;
                     same = kinds_[k] != kOwn || (std::fabs(b[x] - b[from]) < 0.004f && std::fabs(b[w_ + x] - b[w_ + from]) < 0.004f);
                 }
                 if (!same) break;
@@ -303,7 +311,7 @@ public:
         for (int k = n_ - 1; k >= 0; k--) {
             if (kinds_[k] == kClear) { std::fill_n(out + k * n, n, 0.f); continue; }
             if (kinds_[k] == kAlpha) { std::copy_n(out + 3 * n, n, out + k * n); continue; }
-            const float *a = &small_[((size_t)k * h_ + cy) * w_];
+            const float *a = cells(k, cy);
             if (x_.cell == 1 && y_.cell == 1 && at[first] + n <= w_) { std::copy_n((ty > 0.5f ? a + w_ : a) + at[first], n, out + k * n); continue; }  // cells are pixels
             std::fill(between.begin(), between.end(), 0.f);
             add_scaled(between.data(), a, 1 - ty, w_);
@@ -313,6 +321,44 @@ public:
     }
 
 private:
+    // Row cy of a channel. The next row follows it.
+    const float *cells(int k, int cy) const {
+        if (!id_) return &small_[((size_t)k * h_ + cy) * w_];
+        return band(cy / kBand) + ((size_t)k * (kBand + 1) + cy % kBand) * w_;
+    }
+    const float *band(int number) const {
+        struct Last { uint64_t id = 0; int number = 0; std::vector<float> done, rows, line; };
+        static thread_local Last last;
+        if (last.id == id_ && last.number == number) return last.done.data();
+        last.id = id_, last.number = number;
+        const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, h = kBand + 1, first = top_ + number * kBand;
+        if (last.done.size() < (size_t)n_ * h * w_) last.done.resize((size_t)n_ * h * w_);
+        if (last.rows.size() < (size_t)(h + 2 * ry) * pw) last.rows.resize((size_t)(h + 2 * ry) * pw);
+        last.line.resize(pw);
+        std::vector<const float *> from(2 * std::max(rx, ry) + 1);
+        std::vector<float> across(2 * rx + 1), along(2 * ry + 1);
+        for (int j = -rx; j <= rx; j++) across[rx + j] = x_.g[std::abs(j)];
+        for (int j = -ry; j <= ry; j++) along[ry + j] = y_.g[std::abs(j)];
+        const int left = std::max(left_ - rx, source_.left()), right = std::min(left_ - rx + pw, source_.right());
+        for (int k = 0; k < n_; k++) {
+            if (kinds_[k] != kOwn) continue;
+            for (int i = 0; i < h + 2 * ry; i++) {
+                float *to = &last.rows[(size_t)i * pw];
+                std::fill_n(to, pw, 0.f);
+                const int y = first - ry + i;
+                if (y >= source_.top() && y < source_.bottom() && left < right)
+                    add_channel(to + left - (left_ - rx), in_.getAddr32(left - source_.left(), y - source_.top()), n_ == 1 ? 24 : 8 * k, right - left);
+            }
+            for (int i = 0; i < h; i++) {
+                for (int j = 0; j <= 2 * ry; j++) from[j] = &last.rows[(size_t)(i + j) * pw];
+                weigh(last.line.data(), from.data(), along.data(), 2 * ry + 1, pw);
+                for (int j = 0; j <= 2 * rx; j++) from[j] = &last.line[j];
+                weigh(&last.done[((size_t)k * h + i) * w_], from.data(), across.data(), 2 * rx + 1, w_);
+            }
+        }
+        return last.done.data();
+    }
+    static constexpr int kBand = 32;
     static std::vector<float> &spare() { static thread_local std::vector<float> v; return v; }
     static void spot(int i, int start, int cell, int cells, int &at, float &t) {
         const float p = std::clamp((i - start + 0.5f) / cell - 0.5f, 0.f, cells - 1.001f);
@@ -321,6 +367,9 @@ private:
     int n_, left_ = 0, top_ = 0, w_ = 0, h_ = 0;
     Axis x_, y_;
     std::vector<float> small_;
+    uint64_t id_ = 0;  // not 0: worked out in bands, from `in_`
+    SkBitmap in_;
+    SkIRect source_ = SkIRect::MakeEmpty();
     enum Kind { kOwn, kClear, kAlpha } kinds_[4] = {};  // of a channel: `kAlpha` if it is the same as the alpha
 };
 
@@ -547,9 +596,9 @@ public:
 // The result for a picture that is known already, in pixels of the screen. What it is put on doesn't matter.
 class PreparedFilter final : public SkImageFilter_Base {
 public:
-    PreparedFilter(sk_sp<SkImage> image, const SkBitmap &in, SkIPoint at, const Mapped &m, std::optional<SkColor4f> color, SkIRect area)
+    PreparedFilter(sk_sp<SkImage> image, const SkBitmap &in, SkIPoint at, const Mapped &m, std::optional<SkColor4f> color, SkIRect area, bool once)
         : SkImageFilter_Base(nullptr, 0), image_(std::move(image)), in_(in), at_(at), m_(m), color_(color), area_(area),
-          soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4) {}
+          soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4, once) {}
     SkRect computeFastBounds(const SkRect &) const override { return SkRect::Make(area_); }
     // Straight into the canvas's pixels, without a layer and a picture in between. False if that isn't possible.
     bool draw(SkCanvas *c, SkIRect r, const SkPaint &paint) const {
@@ -1306,14 +1355,14 @@ bool draw_blurred_backdrop(SkCanvas *canvas, const SkImageFilter *blur, const st
     return true;
 }
 
-sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen) {
+sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen, bool once) {
     SkPixmap pixels;
     SkBitmap in;
     if (!is_soft(f) || !image->peekPixels(&pixels) || pixels.info().bytesPerPixel() != 4 || !in.installPixels(pixels)) return nullptr;
     auto *soft = static_cast<const SoftFilter *>(f);
     const Mapped mapped(m, soft->sigma_, soft->offset_);
     if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
-    return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
+    return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen, once);
 }
 SkIRect soft_reach(const SkImageFilter *f, const SkMatrix &m, SkIRect content) {
     auto *soft = static_cast<const SoftFilter *>(f);
