@@ -1231,6 +1231,20 @@ static void TestTextSizes(NSString *root) {
   CHECK(Center(@"Home").y > Center(@"Network").y + 30);
   SIMHostSetContentSizeCategory(UIContentSizeCategoryLarge);
   [NSNotificationCenter.defaultCenter removeObserver:token];
+
+  // The other settings: what changed is told, and the contrast is a trait
+  NSMutableArray *changes = [NSMutableArray new];
+  id motion = [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [changes addObject:@"motion"]; }];
+  id contrast = [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [changes addObject:@"contrast"]; }];
+  UIView *page = gWindow.rootViewController.view;
+  CHECK(page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal && !UIAccessibilityIsReduceMotionEnabled());
+  SIMHostSetAccessibility(@"reduce_motion,increase_contrast");
+  CHECK(page.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh && UIAccessibilityIsReduceMotionEnabled() && UIAccessibilityDarkerSystemColorsEnabled());
+  SIMHostSetAccessibility(@"increase_contrast");
+  SIMHostSetAccessibility(@"");
+  CHECK(page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal && !UIAccessibilityIsReduceMotionEnabled());
+  CHECK([changes isEqual:(@[ @"motion", @"contrast", @"motion", @"contrast" ])], "%@", changes);
+  [NSNotificationCenter.defaultCenter removeObserver:motion]; [NSNotificationCenter.defaultCenter removeObserver:contrast];
 }
 
 static void TestSettings(NSString *root) {

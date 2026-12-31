@@ -42,13 +42,13 @@ open class TCTouchController: NSObject, @unchecked Sendable {
   open func removeAllControls() {  }
 }
 open class TCTouchControllerDescriptor: NSObject, @unchecked Sendable {
-  private var _colorPixelFormat: MTLPixelFormat?; open var colorPixelFormat: MTLPixelFormat { get { _colorPixelFormat ?? _missing() } set { _colorPixelFormat = newValue } }
-  private var _depthAttachmentPixelFormat: MTLPixelFormat?; open var depthAttachmentPixelFormat: MTLPixelFormat { get { _depthAttachmentPixelFormat ?? _missing() } set { _depthAttachmentPixelFormat = newValue } }
+  private var _colorPixelFormat: MTLPixelFormat?; open var colorPixelFormat: MTLPixelFormat { get { _colorPixelFormat ?? .invalid } set { _colorPixelFormat = newValue } }
+  private var _depthAttachmentPixelFormat: MTLPixelFormat?; open var depthAttachmentPixelFormat: MTLPixelFormat { get { _depthAttachmentPixelFormat ?? .invalid } set { _depthAttachmentPixelFormat = newValue } }
   private var _device: (any MTLDevice)?; open var device: any MTLDevice { get { _device ?? _missing() } set { _device = newValue } }
   open var drawableSize: CGSize = .zero
   open var sampleCount: Int = 0
   open var size: CGSize = .zero
-  private var _stencilAttachmentPixelFormat: MTLPixelFormat?; open var stencilAttachmentPixelFormat: MTLPixelFormat { get { _stencilAttachmentPixelFormat ?? _missing() } set { _stencilAttachmentPixelFormat = newValue } }
+  private var _stencilAttachmentPixelFormat: MTLPixelFormat?; open var stencilAttachmentPixelFormat: MTLPixelFormat { get { _stencilAttachmentPixelFormat ?? .invalid } set { _stencilAttachmentPixelFormat = newValue } }
 }
 open class TCButtonDescriptor: NSObject, @unchecked Sendable {
   open var contents: TCControlContents? = nil

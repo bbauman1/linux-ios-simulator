@@ -23,7 +23,7 @@ extension MLModel {
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
   open var pixelsHigh: Int = 0
-  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? _missing() } set { _pixelFormatType = newValue } }
+  private var _pixelFormatType: OSType?; open var pixelFormatType: OSType { get { _pixelFormatType ?? 0 } set { _pixelFormatType = newValue } }
   private var _sizeConstraint: MLImageSizeConstraint?; open var sizeConstraint: MLImageSizeConstraint { get { if let it = _sizeConstraint { return it }; let it: MLImageSizeConstraint = MLImageSizeConstraint(); _sizeConstraint = it; return it } set { _sizeConstraint = newValue } }
 }
 open class MLImageSizeConstraint: NSObject, @unchecked Sendable {
@@ -217,8 +217,8 @@ open class MLModelAsset: NSObject, @unchecked Sendable {
   open func functionNames(completionHandler: @escaping ([String]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func modelDescription(completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func modelDescription(ofFunctionNamed: String, completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func functionNames() async throws -> [String] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func modelDescription() async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+  open var functionNames: [String] { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
+  open var modelDescription: MLModelDescription { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
   open func modelDescription(ofFunctionNamed: String) async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(ofFunctionNamed: ofFunctionNamed, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 public enum MLComputeDevice: Sendable {

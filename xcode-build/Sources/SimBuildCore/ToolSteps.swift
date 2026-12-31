@@ -251,6 +251,8 @@ public enum ToolSteps {
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
+            // A block that Foundation for Linux wants to keep
+            || text.contains(".enumerateMatches(in:")
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -287,7 +289,8 @@ public enum ToolSteps {
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text, keepOpaque: rewriter.isEmpty) ?? networking
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
-            let bundles = nameBundle(actors ?? text, hasOwn: hasOwnBundle) ?? actors
+            let matches = enumerateAtOnce(actors ?? text) ?? actors
+            let bundles = nameBundle(matches ?? text, hasOwn: hasOwnBundle) ?? matches
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
@@ -401,6 +404,13 @@ public enum ToolSteps {
         }
     }
 
+    /// The block that NSRegularExpression runs for each match doesn't outlive the call on Apple's systems, so it can use other blocks
+    /// that don't. Foundation for Linux wants one to keep. FoundationAdditions has a method that takes both.
+    static func enumerateAtOnce(_ text: String) -> String? {
+        guard text.contains(".enumerateMatches(in:"), !text.contains("func enumerateMatches(in ") else { return nil }
+        return text.replacing(".enumerateMatches(in:", with: "._simEnumerateMatches(in:")
+    }
+
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
     ///
@@ -475,6 +485,11 @@ public enum ToolSteps {
         guard text.contains("import Combine"), text.contains(#/(?m)^\s*public import /#) else { return nil }
         let result = text.replacing(#/(?m)^(\s*)import Combine\b/#) { "\($0.1)public import Combine" }
         return result == text ? nil : result
+    }
+
+    /// A queue of the app's own that takes over adding a block, not an operation.
+    static func overridesAddOperation(_ text: String) -> Bool {
+        text.contains("addOperation") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+addOperation\s*\(\s*_\s+\w+\s*:\s*(?:@|\()/#)
     }
 
     /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
@@ -601,6 +616,8 @@ public enum ToolSteps {
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
                   modules.contains(String(match.2)) else { return String(line) }
             changed = true
+            // These parts are what connects the module with another one, and bring that along.
+            if ["SceneKit.ModelIO", "MetalKit.ModelIO"].contains(match.2 + match.3) { return "\(match.1); import ModelIO" + line[match.range.upperBound...] }
             return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil

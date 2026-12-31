@@ -17,7 +17,7 @@ extension SCNScene {
   public var screenSpaceReflectionStride: CGFloat { get { _simKept(self, "screenSpaceReflectionStride") ?? 0 } set { _simKeep(self, "screenSpaceReflectionStride", newValue) } }
 }
 extension SCNView {
-  public var cameraControlConfiguration: any SCNCameraControlConfiguration { get { _simKept(self, "cameraControlConfiguration") ?? _missing() } set { _simKeep(self, "cameraControlConfiguration", newValue) } }
+  public var cameraControlConfiguration: any SCNCameraControlConfiguration { get { _simKept(self, "cameraControlConfiguration") ?? CameraControls() } set { _simKeep(self, "cameraControlConfiguration", newValue) } }
   public var drawableResizesAsynchronously: Bool { get { _simKept(self, "drawableResizesAsynchronously") ?? false } set { _simKeep(self, "drawableResizesAsynchronously", newValue) } }
 }
 extension SCNCameraController {
