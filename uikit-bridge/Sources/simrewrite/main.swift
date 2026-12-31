@@ -1026,6 +1026,7 @@ final class Rewriter: SyntaxVisitor {
     /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure
     /// together with the call around it. As a statement of its own the condition is quick. Only for calls of Swift's collections, whose closures answer with a Bool.
     override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        nameDeferredArguments(n)
         guard n.signature == nil, n.statements.count == 1, let sequence = n.statements.first?.item.as(SequenceExprSyntax.self), sequence.trimmedDescription.contains("$1") else { return .visitChildren }
         let signs = sequence.elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
         guard signs.filter({ $0 == "&&" || $0 == "||" }).count > 1, !sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) || $0.is(AssignmentExprSyntax.self) }) else { return .visitChildren }
@@ -1202,8 +1203,8 @@ final class Rewriter: SyntaxVisitor {
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
     /// `{ defer { $0 = true }; return $0 }`: Swift before 6.4 doesn't see the arguments of a block inside `defer`, so they get names.
-    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        guard n.signature == nil, n.statements.contains(where: { $0.item.is(DeferStmtSyntax.self) }) else { return .visitChildren }
+    func nameDeferredArguments(_ n: ClosureExprSyntax) {
+        guard n.signature == nil, n.statements.contains(where: { $0.item.is(DeferStmtSyntax.self) }) else { return }
         final class Find: SyntaxVisitor {
             var found: [TokenSyntax] = [], isDeferred = false, inside = 0
             override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
@@ -1215,11 +1216,10 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         let find = Find(viewMode: .sourceAccurate); find.walk(n.statements)
-        guard find.isDeferred, let last = find.found.compactMap({ Int($0.text.dropFirst()) }).max() else { return .visitChildren }
+        guard find.isDeferred, let last = find.found.compactMap({ Int($0.text.dropFirst()) }).max() else { return }
         let after = n.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
         edits.append((after..<after, " " + (0...last).map { "_argument\($0)" }.joined(separator: ", ") + " in"))
         for token in find.found { edits.append((range(token), "_argument" + token.text.dropFirst())) }
-        return .visitChildren
     }
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
         if case .identifier(let s) = t.tokenKind, let owners = packageTypes[s], !declared.contains(where: { $0 == s || $0.hasSuffix("." + s) }),
