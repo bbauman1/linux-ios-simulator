@@ -28,6 +28,9 @@ def optional_methods(frameworks):
     protocols = {name for text in files for name in re.findall(r'protocol (\w+(?:Delegate|DataSource|Observer))\s*:[^{]*\bNSObjectProtocol', text)}
     result = {}
     for text in files:
+        # Methods of other protocols are marked by hand
+        for method in re.finditer(r'func (\w+)\((.*?)\)(?: *-> *([^/\n]+?))? *// optional at Apple', text):
+            result[f"{method[1]}({''.join(l + ':' for l in labels(method[2]))})"] = "value" if method[3] and method[3] not in ("Void", "()") else "Void"
         for extension in START.finditer(text):
             if extension[1] not in protocols: continue
             body = text[extension.end():end(text, extension.end() - 1, "{}")]

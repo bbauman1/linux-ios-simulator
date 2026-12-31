@@ -32,7 +32,8 @@ SkSerialProcs by_id() {
 
 class Fingerprint final : public SkNWayCanvas {
 public:
-    Fingerprint(SkPoint from, const SkIRect *seen) : SkNWayCanvas(1, 1), from_(from), partly_(seen) {
+    // `scale`: a number for any scale, if this is the one now. 0: only for this one.
+    Fingerprint(SkPoint from, const SkIRect *seen, float scale = 0) : SkNWayCanvas(1, 1), from_(from), partly_(seen), scale_(scale) {
         this->resetCanvas(seen ? *seen : SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000));
         if (seen) add(*seen);
     }
@@ -43,6 +44,16 @@ public:
     uint64_t sum = 0;
     bool known = true;
     std::vector<uint64_t> take_sums() { return std::move(sums_); }
+    std::vector<ReaderSum> take_readers() {
+        // What is drawn more than once can't be told apart later.
+        std::sort(readers_.begin(), readers_.end(), [](const ReaderSum &a, const ReaderSum &b) { return a.what < b.what; });
+        std::vector<ReaderSum> once;
+        for (size_t i = 0, end; i < readers_.size(); i = end) {
+            for (end = i + 1; end < readers_.size() && readers_[end].what == readers_[i].what;) end++;
+            if (end == i + 1 && !readers_[i].area.isEmpty()) once.push_back(readers_[i]);
+        }
+        return once;
+    }
 
 private:
     using Base = SkNWayCanvas;
@@ -55,6 +66,13 @@ private:
         if (strip_) { add(op, m); return; }
         const SkMatrix flat = m.asM33();
         if (flat.hasPerspective()) { known = false; return; }
+        if (scale_ > 0) {
+            const auto part = [&](float v) { return (int)std::lround(std::clamp(v / scale_, -1e5f, 1e5f) * 4096); };
+            const int turn[4] = {part(flat.getScaleX()), part(flat.getSkewX()), part(flat.getSkewY()), part(flat.getScaleY())};
+            const int at[2] = {near((flat.getTranslateX() - from_.x()) / scale_), near((flat.getTranslateY() - from_.y()) / scale_)};
+            add(op, turn, at);
+            return;
+        }
         const float turn[4] = {flat.getScaleX(), flat.getSkewX(), flat.getSkewY(), flat.getScaleY()};
         const int at[2] = {near(flat.getTranslateX() - from_.x()), near(flat.getTranslateY() - from_.y())};
         add(op, turn, at);
@@ -133,7 +151,8 @@ private:
         void start(const SkIRect &r) { area = r, seen = !r.isEmpty(), f.sum = f.state_; }
         void reads(const SkIRect &r) { below = r; }
         explicit operator bool() const { return seen; }
-        ~Each() { if (seen && f.strip_) f.finish(area, below); }
+        void done() { if (seen && f.strip_) f.finish(area, below); seen = false; }
+        ~Each() { done(); }
     };
     static uint64_t mixed(uint64_t a, uint64_t b) { a = (a ^ b) * 0x9E3779B97F4A7C15u; return a ^ a >> 29; }
     template <class Work> void in_strips(const SkIRect &r, Work work) {
@@ -146,7 +165,7 @@ private:
     }
     void finish(SkIRect r, const SkIRect &below) {
         if (!known) sum = unique(), known = true;
-        in_strips(below, [&](uint64_t s) { sum = mixed(sum, s); });
+        if (!below.isEmpty()) for (const Drawn &d : drawn_) if (SkIRect::Intersects(d.area, below)) sum = mixed(sum, d.sum);
         r.join(below);
         for (size_t i = groups_.size(); i-- > 0;) if (Group &g = groups_[i]; g.layer) {
             if (g.spreads == Group::ALL) r = g.clip;
@@ -155,6 +174,7 @@ private:
             g.touched.join(r);
         }
         in_strips(r, [&](uint64_t &s) { s = mixed(s, sum); });
+        drawn_.push_back({r, sum});
     }
     void begin_layer(const SaveLayerRec &rec, Group &g, bool plain) {
         const SkImageFilter *f = rec.fPaint ? rec.fPaint->getImageFilter() : nullptr;
@@ -178,7 +198,10 @@ private:
             const Group g = std::move(groups_.back());
             groups_.pop_back();
             // Two layers with one thing each aren't one with both.
-            if (g.layer) in_strips(g.touched, [&](uint64_t &s) { s = mixed(s, state_ + 1); });
+            if (g.layer) {
+                in_strips(g.touched, [&](uint64_t &s) { s = mixed(s, state_ + 1); });
+                drawn_.push_back({g.touched, state_ + 1});
+            }
             state_ = g.before;
             Base::willRestore();
             return;
@@ -197,7 +220,9 @@ private:
         // Where a layer begins says nothing about its pixels, unless it has edges or a filter.
         if (partly_ && !rec.fBounds && !(rec.fPaint && rec.fPaint->getImageFilter())) add('L'); else place('L');
         if (rec.fBackdrop) known = false;
-        if (rec.fBounds) add(*rec.fBounds);
+        // Often whole pixels around the contents, so they change a little while a layer moves. Their contents say the rest.
+        if (rec.fBounds && strip_) add(*rec.fBounds);
+        else if (rec.fBounds) for (float v : {rec.fBounds->fLeft, rec.fBounds->fTop, rec.fBounds->fRight, rec.fBounds->fBottom}) add(std::floor(v / 8));
         paint(rec.fPaint);
         add(rec.fSaveLayerFlags);
         // An empty layer can change pixels too, unless it is only put on top.
@@ -252,7 +277,7 @@ private:
         if (nested) {
             if (!partly_ || !this->quickReject(d->getBounds())) d->draw(this);
         } else if (strip_) {
-            if (!this->quickReject(d->getBounds())) one_drawable(d, name);
+            if (!this->quickReject(d->getBounds())) one_drawable(d, name); else readers_.push_back({d, SkIRect::MakeEmpty(), 0});
         } else if (!partly_ || !this->quickReject(d->getBounds())) {
             draws();
             drawable(d, name);
@@ -270,16 +295,24 @@ private:
         }
         auto *live = static_cast<LiveDrawable *>(d);
         SkIRect all = SkIRect::MakeSize(size_);
-        if (live->whole != kAnywhere && !m.hasPerspective() && !all.intersect(m.mapRect(live->whole).makeOutset(4, 4).roundOut())) return;
+        readers_.push_back({live, SkIRect::MakeEmpty(), 0});
+        if (live->whole != kAnywhere && !m.hasPerspective()) {
+            const SkIRect reach = live->tight.isEmpty() ? m.mapRect(live->whole).makeOutset(4, 4).roundOut() : m.mapRect(live->tight).roundOut();
+            if (!all.intersect(reach)) return;
+        }
         Each e(this);
         if (!e) return;
         e.area = all, e.reads(all);
         place('G');
         add(live->key, live->whole, live->area);
-        if (!live->key) known = false;
+        if (!live->key) { known = false; return; }
+        if (std::any_of(groups_.begin(), groups_.end(), [](const Group &g) { return g.layer; })) return;
+        e.done();
+        readers_.back() = {live, all, sum};
     }
     void unknown() { Each e(this); known = false; }
     void drawable(SkDrawable *d, const char *name) {
+        if (scale_ > 0) { known = false; return; }  // made for this scale
         if (name && !std::strcmp(name, "SrLive")) {
             // Its place is in its bounds, since some have a matrix and some don't. Where the clip cuts it, only roughly.
             auto *live = static_cast<LiveDrawable *>(d);
@@ -327,11 +360,15 @@ private:
     void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { unknown(); }
     SkPoint from_;
     const bool partly_;
+    const float scale_ = 0;
     std::vector<Group> groups_;
     // Only for strips
     const SkISize size_ = {0, 0};
     const int strip_ = 0;
     std::vector<uint64_t> sums_;
+    struct Drawn { SkIRect area; uint64_t sum; };
+    std::vector<Drawn> drawn_;  // so far, and where
+    std::vector<ReaderSum> readers_;
     uint64_t state_ = 0;  // of the clips and layers around
 };
 
@@ -344,9 +381,16 @@ std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw,
     if (!f.known) return {};
     return f.sum;
 }
-std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip) {
+std::optional<uint64_t> fingerprint_at_any_scale(const std::function<void(SkCanvas *)> &draw, SkPoint from, float scale) {
+    Fingerprint f(from, nullptr, scale);
+    draw(&f);
+    if (!f.known) return {};
+    return f.sum;
+}
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip, std::vector<ReaderSum> *readers) {
     Fingerprint f(size, strip);
     calls->draw(&f);
+    if (readers) *readers = f.take_readers();
     return f.take_sums();
 }
 uint64_t live_key(std::initializer_list<double> numbers, uint64_t more) {

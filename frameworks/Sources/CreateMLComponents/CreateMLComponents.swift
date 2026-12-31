@@ -362,7 +362,7 @@ extension VideoReader { public struct AsyncFrames: AsyncSequence, @unchecked Sen
   public var count: Int? = nil
   public var frameSize: CGSize = .zero
   public var nominalFrameRate: Float = 0
-  private var _timescale: CMTimeScale?; public var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
+  private var _timescale: CMTimeScale?; public var timescale: CMTimeScale { get { _timescale ?? 0 } set { _timescale = newValue } }
   public var url: URL = URL(fileURLWithPath: "/")
   public var videoDuration: CMTime = .invalid
   init() {}

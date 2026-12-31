@@ -80,7 +80,13 @@ extension CLError {
   public static var historicalLocationError: CLError.Code { .historicalLocationError }
 }
 extension CLBeaconRegion {
-  public func peripheralData(withMeasuredPower: NSNumber? = nil) -> NSMutableDictionary { _missing("peripheralData") }
+  /// What a device that is a beacon itself advertises: the region's three numbers and how strong its signal is at one metre
+  public func peripheralData(withMeasuredPower power: NSNumber? = nil) -> NSMutableDictionary {
+    var data = withUnsafeBytes(of: uuid.uuid) { Data($0) }
+    for part in [major, minor] { let n = part?.uint16Value ?? 0; data.append(contentsOf: [UInt8(n >> 8), UInt8(n & 255)]) }
+    data.append(UInt8(bitPattern: power?.int8Value ?? -59))
+    return NSMutableDictionary(dictionary: ["kCBAdvDataAppleBeaconKey": data])
+  }
 }
 // let CLLocationDistanceMax: CLLocationDistance
 // let kCLDistanceFilterNone: CLLocationDistance
