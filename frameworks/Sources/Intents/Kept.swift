@@ -125,3 +125,19 @@ open class INIntentResponse: _INRecord, @unchecked Sendable {
   open var userActivity: NSUserActivity?
   open override func copy(with zone: NSZone? = nil) -> Any { let new = super.copy(with: zone) as! INIntentResponse; new.userActivity = userActivity; return new }
 }
+
+// MARK: - What simbuild's classes for an app's own .intentdefinition files are made of
+
+extension _INRecord {
+  public final func _kept<T>(_ key: String) -> T? { value(key) }
+  public final func _kept<T: RawRepresentable>(_ key: String) -> T? { value(key) }
+  public final func _kept<T: RawRepresentable>(_ key: String) -> [T]? { value(key) }
+  public final func _keep(_ value: Any?, _ key: String) { set(value, key) }
+}
+extension INIntentResolutionResult {
+  public final class func _success(_ value: Any) -> Self { make(.success, value) }
+  public final class func _confirm(_ value: Any?) -> Self { make(.confirmationRequired, value) }
+  public final class func _choose(_ values: [Any]) -> Self { make(.disambiguation, values) }
+  public final class func _unsupported(_ reason: Any) -> Self { make(.unsupported, reason: reason) }
+  public convenience init(_kept other: INIntentResolutionResult) { self.init(other) }
+}

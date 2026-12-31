@@ -1,5 +1,6 @@
 // Messages on tags, and the tag that SIM_NFC holds to the phone.
 import Foundation
+import FoundationAdditions
 
 // MARK: Messages
 
@@ -102,7 +103,10 @@ extension NFCMiFareTag {
 }
 /// An NTAG216, the common sticker with 888 bytes. SIM_NFC says what is on it: an address, other words, or the path of a file with a message, which is also written to.
 final class StickerTag: NSObject, NFCMiFareTag, @unchecked Sendable {
-  static let shared: StickerTag? = ProcessInfo.processInfo.environment["SIM_NFC"].flatMap { $0.isEmpty || $0 == "none" ? nil : StickerTag($0) }
+  static let shared: StickerTag? = {
+    if let text = ProcessInfo.processInfo.environment["SIM_NFC"], !text.isEmpty { return text == "none" ? nil : StickerTag(text) }
+    simulatorHint("SIM_NFC", "There is no NFC tag to read. Start the app with SIM_NFC=<address, words or file> to hold one to the phone."); return nil
+  }()
   static let room = 888
   private let lock = NSLock(), file: URL?
   private var memory = [UInt8](repeating: 0, count: 16 + room), isLocked = false

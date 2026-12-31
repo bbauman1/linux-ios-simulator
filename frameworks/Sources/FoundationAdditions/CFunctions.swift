@@ -20,6 +20,7 @@ import Glibc
 @inlinable @_disfavoredOverload public func CGRectOffset(_ rect: CGRect, _ dx: CGFloat, _ dy: CGFloat) -> CGRect { rect.offsetBy(dx: dx, dy: dy) }
 
 // More limits are in Limits.swift.
+public let NSIntegerMax = Int.max, NSIntegerMin = Int.min, NSUIntegerMax = UInt.max
 public let INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG_MAX = UInt.max, LLONG_MIN = Int64.min, ULLONG_MAX = UInt64.max
 
 // Flags of a network interface, whose type is Int32 on Apple's systems and Int in Glibc. Glibc's stay the first choice, so `Int32(IFF_UP)` works too.
