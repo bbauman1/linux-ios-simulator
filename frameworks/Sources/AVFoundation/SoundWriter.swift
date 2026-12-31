@@ -65,11 +65,11 @@ final class PlainSound: SoundWriter {
     if bits == wide * 8 || bits == 64 { data = Data(samples) } else {
       // The upper bytes of each number
       let keep = bits / 8; data = Data(count: samples.count / wide * keep)
-      data.withUnsafeMutableBytes { out in for i in 0..<samples.count / wide { for j in 0..<keep { out[i * keep + j] = samples[i * wide + wide - keep + j] } } }
+      data.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) in for i in 0..<samples.count / wide { for j in 0..<keep { out[i * keep + j] = samples[i * wide + wide - keep + j] } } }
     }
-    if bits == 8, kind == .wave { data.withUnsafeMutableBytes { for i in $0.indices { $0[i] ^= 0x80 } } }
+    if bits == 8, kind == .wave { data.withUnsafeMutableBytes { (all: UnsafeMutableRawBufferPointer) in for i in all.indices { all[i] ^= 0x80 } } }
     let step = bits / 8
-    if big, step > 1 { data.withUnsafeMutableBytes { all in for at in stride(from: 0, to: all.count, by: step) { for j in 0..<step / 2 { all.swapAt(at + j, at + step - 1 - j) } } } }
+    if big, step > 1 { data.withUnsafeMutableBytes { (all: UnsafeMutableRawBufferPointer) in for at in stride(from: 0, to: all.count, by: step) { for j in 0..<step / 2 { all.swapAt(at + j, at + step - 1 - j) } } } }
     try file.write(contentsOf: data); size += data.count
     // The sizes at the front
     try file.seek(toOffset: 0); try file.write(contentsOf: Self.header(kind, about, size)); try file.seek(toOffset: UInt64(head + size))
