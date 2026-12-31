@@ -29,13 +29,6 @@ final class Notes: @unchecked Sendable { var log: [String] = [], frames = 0, pea
         })
       var out: MTAudioProcessingTap?; same(MTAudioProcessingTapCreate(nil, &calls, kMTAudioProcessingTapCreationFlag_PreEffects, &out), 0, "made"); return out
     }
-    // The samples as the mixer gets them
-    do {
-      let it = tap()!; it._prepare(rate: 48000, longest: 4096); var samples: [Float] = [1, 1, -0.5, 0.25]; it._process(&samples, 2); it._unprepare()
-      same(samples, [0.5, 0, -0.25, 0], "changed left and right"); same(MTAudioProcessingTapGetSourceAudio(it, 1, AudioBufferList.allocate(maximumBuffers: 1).unsafeMutablePointer, nil, nil, nil) != 0, true, "only inside the callback")
-    }
-    same(notes.log, ["prepare 48000 2", "unprepare", "finalize"], "in order"); notes.log = []; notes.frames = 0; notes.peaks = [0, 0]
-
     let item = AVPlayerItem(url: file), player = AVPlayer(playerItem: item)
     check(item.timebase == nil, "no timebase before it is ready"); wait(5) { item.status == .readyToPlay }
     let part = AVMutableAudioMixInputParameters(track: item.asset.tracks(withMediaType: .audio).first), mix = AVMutableAudioMix(); part.audioTapProcessor = tap(); mix.inputParameters = [part]

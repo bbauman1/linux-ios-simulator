@@ -298,9 +298,17 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   public let url: URL, fileFormat: AVAudioFormat, processingFormat: AVAudioFormat
   open var framePosition: AVAudioFramePosition = 0
   open private(set) var length: AVAudioFramePosition = 0
-  private var data = Data(), writes = false
-  /// How the samples are kept, and what ffmpeg needs to compress them
-  private let store: AVAudioFormat, codec: [String]?
+  private var data = Data()
+  /// How the samples are kept in memory
+  private let store: AVAudioFormat
+  private var writer: (any SoundWriter)?
+  /// What was written so far, for an app that reads the file that it writes. One that is compressed can only be read once it's closed.
+  private var written: (length: AVAudioFramePosition, file: AVAudioFile)?
+  private func reader() throws -> AVAudioFile {
+    if let written, written.length == length { return written.file }
+    guard over || writer is PlainSound else { throw Self.bad(-38) }  // not open for reading
+    let new = try AVAudioFile(forReading: url, commonFormat: processingFormat.commonFormat, interleaved: processingFormat.isInterleaved); written = (length, new); return new
+  }
   private static func bad(_ code: Int = 0x7479_703F) -> NSError { NSError(domain: "com.apple.coreaudio.avfaudio", code: code) }
   public convenience init(forReading fileURL: URL) throws { try self.init(forReading: fileURL, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forReading fileURL: URL, commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
@@ -324,7 +332,7 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
     guard let kind, let samples, format != .otherFormat else { throw Self.bad() }; let work = AVAudioFormat(plain: kind.sampleRate, Int(kind.channelCount), format, interleaved: interleaved)
     let many = Int(kind.channelCount), layout = many > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | UInt32(many)) : nil
     var one = told ?? Self.packed(fileURL, kind)
-    url = fileURL; fileFormat = one.mChannelsPerFrame == kind.channelCount ? AVAudioFormat(streamDescription: &one, channelLayout: layout) ?? kind : kind; store = kind; codec = nil; processingFormat = work; data = samples; super.init(); length = AVAudioFramePosition(samples.count / (kind.width * Int(kind.channelCount)))
+    url = fileURL; fileFormat = one.mChannelsPerFrame == kind.channelCount ? AVAudioFormat(streamDescription: &one, channelLayout: layout) ?? kind : kind; store = kind; processingFormat = work; data = samples; super.init(); length = AVAudioFramePosition(samples.count / (kind.width * Int(kind.channelCount)))
   }
   /// How the samples lie in the file, for the kinds that AudioToolbox reads
   private static func kept(_ url: URL) -> AudioStreamBasicDescription? {
@@ -342,12 +350,20 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   public convenience init(forWriting fileURL: URL, settings: [String: Any]) throws { try self.init(forWriting: fileURL, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forWriting fileURL: URL, settings: [String: Any], commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
     guard let asked = AVAudioFormat(settings: settings), format != .otherFormat else { throw Self.bad() }
-    let raw = asked.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM, kind = AVAudioFormat(plain: asked.sampleRate, Int(asked.channelCount), asked.commonFormat == .otherFormat ? raw && asked.width < 3 ? .pcmFormatInt16 : .pcmFormatFloat32 : asked.commonFormat, interleaved: true)
-    if raw { codec = nil } else { guard let found = AVAudioRecorder.codec(fileURL, settings) else { throw Self.bad(0x666D_743F) }; codec = found }
-    url = fileURL; fileFormat = raw ? kind : asked; store = kind; processingFormat = AVAudioFormat(plain: kind.sampleRate, Int(kind.channelCount), format, interleaved: interleaved); writes = true; super.init(); try save()
+    let about = asked.streamDescription.pointee, channels = Int(asked.channelCount), layout = asked.channelLayout ?? (channels > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channels)) : nil)
+    guard let codec = AVAudioRecorder.codec(fileURL, settings) else { throw Self.bad(0x666D_743F) }  // 'fmt?'
+    if about.mFormatID == kAudioFormatLinearPCM {
+      guard let plain = try PlainSound(fileURL, about) else { throw Self.bad(0x666D_743F) }
+      var kept = plain.about; writer = plain; store = AVAudioFormat(plain: asked.sampleRate, channels, plain.memory, interleaved: true); fileFormat = AVAudioFormat(streamDescription: &kept, channelLayout: layout) ?? store
+    } else {
+      store = AVAudioFormat(plain: asked.sampleRate, channels, .pcmFormatFloat32, interleaved: true); fileFormat = asked
+      guard let press = EncodedSound(fileURL, input: ["-f", "f32le", "-ar", String(Int(asked.sampleRate)), "-ac", String(channels)], output: codec) else { throw Self.bad(0x7768_743F) }; writer = press  // 'wht?'
+    }
+    url = fileURL; processingFormat = AVAudioFormat(plain: asked.sampleRate, channels, format, interleaved: interleaved); super.init()
   }
   open func read(into buffer: AVAudioPCMBuffer) throws { try read(into: buffer, frameCount: buffer.frameCapacity) }
   open func read(into buffer: AVAudioPCMBuffer, frameCount frames: AVAudioFrameCount) throws {
+    if writer != nil { let file = try reader(); file.framePosition = framePosition; defer { framePosition = file.framePosition }; return try file.read(into: buffer, frameCount: frames) }
     let count = min(Int(frames), Int(buffer.frameCapacity), Int(length - framePosition)), size = store.width * Int(store.channelCount)
     guard count > 0, let part = AVAudioPCMBuffer(pcmFormat: store, frameCapacity: UInt32(count)) else { buffer.frameLength = 0; if framePosition >= length, length > 0 { throw Self.bad(-39) }; return }
     data.withUnsafeBytes { part.list[0].mData!.copyMemory(from: $0.baseAddress! + Int(framePosition) * size, byteCount: count * size) }
@@ -356,32 +372,20 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   }
   /// Frames from anywhere in the file, for a player.
   func unpack(_ from: Int, _ count: Int, into block: Block, at: Int) {
+    if writer != nil { (try? reader())?.unpack(from, count, into: block, at: at); return }
     let format = store, frame = format.width * Int(format.channelCount), count = min(count, Int(length) - from); guard count > 0 else { return }
     data.withUnsafeBytes { all in AVFoundation.unpack({ all.baseAddress! + from * frame + $0 * format.width }, format, Int(format.channelCount), count, into: block, at: at) }
   }
   open func write(from buffer: AVAudioPCMBuffer) throws {
-    guard writes, !over, let part = AVAudioPCMBuffer(pcmFormat: store, frameCapacity: max(1, buffer.frameLength)) else { throw Self.bad() }
+    guard let writer, !over, let part = AVAudioPCMBuffer(pcmFormat: store, frameCapacity: max(1, buffer.frameLength)) else { throw Self.bad() }
     for channel in 0..<Int(store.channelCount) { for frame in 0..<Int(buffer.frameLength) { part.set(channel, frame, buffer.get(min(channel, Int(buffer.format.channelCount) - 1), frame)) } }
-    let new = Data(bytes: part.list[0].mData!, count: Int(buffer.frameLength) * store.width * Int(store.channelCount)); data.append(new)
-    length += AVAudioFramePosition(buffer.frameLength); framePosition = length; if codec != nil { return }
-    let file = try FileHandle(forUpdating: url); defer { try? file.close() }
-    try file.seekToEnd(); try file.write(contentsOf: new)
-    for (place, size) in [(4, 36 + data.count), (40, data.count)] { try file.seek(toOffset: UInt64(place)); try withUnsafeBytes(of: UInt32(truncatingIfNeeded: size).littleEndian) { try file.write(contentsOf: Data($0)) } }
+    try writer.write(UnsafeRawBufferPointer(start: part.list[0].mData!, count: Int(buffer.frameLength) * store.width * Int(store.channelCount)))
+    length += AVAudioFramePosition(buffer.frameLength); framePosition = length
   }
   open var isOpen: Bool { !over }
   private var over = false
   open func close() {
-    guard !over else { return }; over = true
-    guard writes, let codec, let ffmpeg = Media.tool("ffmpeg") else { return }
-    let rest = Process(), pipe = Pipe(); rest.executableURL = URL(fileURLWithPath: ffmpeg); rest.arguments = ["-v", "error", "-y", "-f", "wav", "-i", "-"] + codec + [url.path]; rest.standardInput = pipe; rest.standardOutput = FileHandle.nullDevice; rest.standardError = FileHandle.nullDevice
-    guard (try? rest.run()) != nil else { return }; try? pipe.fileHandleForWriting.write(contentsOf: wave); try? pipe.fileHandleForWriting.close(); rest.finish()
+    guard !over else { return }; over = true; writer?.end()
   }
   deinit { close() }
-  private func save() throws { try (codec == nil ? wave : Data()).write(to: url) }
-  private var wave: Data {
-    var all = Data("RIFF".utf8); func put(_ value: Int, _ bytes: Int) { for index in 0..<bytes { all.append(UInt8(truncatingIfNeeded: value >> (8 * index))) } }
-    let frame = store.width * Int(store.channelCount), float = store.commonFormat == .pcmFormatFloat32 || store.commonFormat == .pcmFormatFloat64
-    put(36 + data.count, 4); all += Data("WAVEfmt ".utf8); put(16, 4); put(float ? 3 : 1, 2); put(Int(store.channelCount), 2); put(Int(store.sampleRate), 4); put(Int(store.sampleRate) * frame, 4); put(frame, 2); put(store.width * 8, 2)
-    all += Data("data".utf8); put(data.count, 4); all += data; return all
-  }
 }

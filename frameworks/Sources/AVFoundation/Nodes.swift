@@ -510,6 +510,7 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open func disconnectNodeOutput(_ node: AVAudioNode, bus: AVAudioNodeBus) { core.cut(node, bus) }
   open func prepare() {}
   open func start() throws {
+    if !isInManualRenderingMode { if SoundEvents.onCall { throw SoundEvents.busy }; SoundEvents.join(self) }
     let listens = !isInManualRenderingMode && !isRunning && core.uses(core.input)
     if listens { AVCaptureDevice.listens(); simsound_microphone_prepare(48000) }
     lock.withLock { guard !running else { return }; running = true; if !isInManualRenderingMode { core.start() } }

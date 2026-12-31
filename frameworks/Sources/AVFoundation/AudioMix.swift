@@ -1,6 +1,5 @@
 import CoreImage
 import Foundation
-import MediaToolbox
 
 // Volumes of an asset's tracks over time, for players, readers and exports
 
@@ -9,7 +8,7 @@ open class AVAudioMixInputParameters: NSObject, NSCopying, NSMutableCopying, @un
   public override init() { super.init() }
   open var trackID: CMPersistentTrackID { id }
   open var audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm? { algorithm }
-  /// Runs on what a player plays, not on exports
+  /// The app's own code, which gets the track's sound in a player. Readers and exports leave it out.
   open var audioTapProcessor: MTAudioProcessingTap? { tap }
   open func getVolumeRamp(for t: CMTime, startVolume s: UnsafeMutablePointer<Float>?, endVolume e: UnsafeMutablePointer<Float>?, timeRange r: UnsafeMutablePointer<CMTimeRange>?) -> Bool {
     guard let v = volumes.at(t) else { return false }; s?.pointee = v.start; e?.pointee = v.end; r?.pointee = v.range; return true
@@ -42,8 +41,9 @@ open class AVAudioMix: NSObject, NSCopying, NSMutableCopying, @unchecked Sendabl
   public override init() { super.init() }
   open var inputParameters: [AVAudioMixInputParameters] { held }
   func volume(of track: CMPersistentTrackID, at t: Double) -> Float { held.first { $0.id == track }?.volume(at: t) ?? 1 }
+  /// The tap of a track. One for no track in particular gets the sound of any.
+  func tap(_ track: CMPersistentTrackID?) -> MTAudioProcessingTap? { (held.first { $0.id == track } ?? held.first { ($0.id == kCMPersistentTrackID_Invalid || track == nil) && $0.tap != nil })?.tap }
   func expression(_ track: CMPersistentTrackID, from start: Double) -> String { held.first { $0.id == track }?.expression(from: start) ?? "1" }
-  func tap(of track: CMPersistentTrackID?) -> MTAudioProcessingTap? { held.first { $0.id == track && $0.tap != nil }?.tap }
   /// ffmpeg's arguments for the sound of an export: the first track of a file, or all tracks of a composition
   static func filters(_ m: AVAudioMix?, _ asset: AVAsset, _ info: Probe, from start: Double, input: Int = 0) -> [String] {
     let sounds = info.tracks.filter { $0.kind == .audio }, all = asset.source is AVComposition ? sounds : Array(sounds.prefix(1))
