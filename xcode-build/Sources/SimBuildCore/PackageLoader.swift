@@ -50,6 +50,8 @@ final class PackageLoader {
     private var identityByName: [String: String] = [:]
     private var pluginProducts: [String: [Product]] = [:]
     private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
+    /// Targets whose shaders simbuild compiles in place of a plugin.
+    private var shaderTargets: Set<String> = []
     private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
@@ -495,9 +497,9 @@ final class PackageLoader {
         // It needs Apple's tools, and simbuild does that by itself.
         let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
             : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
-        if shaders.isEmpty {
-            for use in uses { pluginUses.append((target, identity, use)) }
-        } else {
+        for use in uses { pluginUses.append((target, identity, use)) }
+        if !shaders.isEmpty {
+            shaderTargets.insert(target.id)
             target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
             let known = Set(target.headers.map(\.path))
             for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
@@ -678,8 +680,11 @@ final class PackageLoader {
         func skipped(_ reason: String) {
             graph.diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
         }
-        guard !ids.isEmpty else { return skipped("\(name) was not found") }
+        let compilesShaders = shaderTargets.contains(target.id)
+        guard !ids.isEmpty else { return compilesShaders ? () : skipped("\(name) was not found") }
         for id in ids {
+            // Other plugins of such a target still run, as SwiftTerm's, which writes its version.
+            if compilesShaders, graph.plugins[id]?.sources.contains(where: { readText($0)?.contains(#/(?i)metal/#) != false }) != false { continue }
             guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
             if let checker = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary && BuildToolProgram.isChecker($0.name) }) {
                 skipped("\(name) only checks the code, with \(checker.name)")
