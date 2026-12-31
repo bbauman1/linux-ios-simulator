@@ -211,15 +211,16 @@
    "by": "e4f6eec7",
    "kind": "train",
    "prs": [
-    1000203,
-    1000207
+    1000203
    ],
    "shas": [
-    "9f13f4d04178ee2314b2b5fa39d9e8dbfefea78b",
-    "d28c2531495fd23bf8c9be57a2a756f6577c4be0"
+    "9f13f4d04178ee2314b2b5fa39d9e8dbfefea78b"
    ],
    "since": 1798697690.7680845,
-   "beat": 1798697690.7680848
+   "beat": 1798697690.7680848,
+   "clashing": [
+    1000207
+   ]
   }
  ],
  "failed": [],
