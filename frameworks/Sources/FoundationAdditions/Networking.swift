@@ -231,3 +231,12 @@ extension URLResponse {
 extension HTTPURLResponse {
   public convenience init(_simulatorHTTP: Void = ()) { self.init(url: URL(string: "about:blank")!, statusCode: 200, httpVersion: nil, headerFields: nil)! }
 }
+
+#if !SIM_OBJC_RUNTIME
+extension URLRequest.NetworkServiceType {
+  public static var avStreaming: Self { .video }
+  public static var responsiveAV: Self { .video }
+  public static var responsiveData: Self { .default }
+  public static var callSignaling: Self { .networkServiceTypeCallSignaling }
+}
+#endif

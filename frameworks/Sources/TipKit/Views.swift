@@ -145,18 +145,22 @@ private struct TipShape: Shape {
   }
 }
 
+private struct Turn: Equatable { let tip: String?, wanted: Bool }
 private struct TipPopover: ViewModifier {
   let tip: AnyTip?, wanted: Binding<Bool>, anchor: PopoverAttachmentAnchor, edge: Edge?, action: (Tips.Action) -> Void
   @State private var shown = false
+  @State private var own = UUID()
   func body(content: Content) -> some View {
     content
-      .popover(isPresented: Binding { shown && wanted.wrappedValue && tip != nil } set: { if !$0 { shown = false; wanted.wrappedValue = false } }, attachmentAnchor: anchor, arrowEdge: edge) {
+      .popover(isPresented: Binding { shown && wanted.wrappedValue && tip != nil } set: { if !$0 { shown = false; wanted.wrappedValue = false; Store.shared.leavesPopover(own, forGood: false) } }, attachmentAnchor: anchor, arrowEdge: edge) {
         if let tip { TipContent(tip: tip, action: action).frame(idealWidth: 320, maxWidth: 360).presentationCompactAdaptation(.popover) }
       }
-      .task(id: tip?.id) {
+      .task(id: Turn(tip: tip?.id, wanted: wanted.wrappedValue)) {
         shown = false
         guard let tip else { return }
-        for await now in tip.shouldDisplayUpdates { shown = now }
+        let own = own, isWanted = wanted.wrappedValue
+        for await now in Store.shared.updates({ Store.shared.takesPopover(own, ready: tip.shouldDisplay && isWanted) }) { shown = now }
+        Store.shared.leavesPopover(own, forGood: true)
       }
   }
 }

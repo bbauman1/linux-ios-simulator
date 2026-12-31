@@ -300,6 +300,10 @@ def cells_3x2(w, solid):
     return cells(3, 2, 68, 14, w * 0.9, solid)
 
 
+def cells_4x3(w, solid):
+    return cells(4, 3, 50, 12, w * 0.85, solid)
+
+
 def split_3x1(w, solid):
     bars = union(*(round_rect(x, 30, w * 0.9, 196, 1) for x in (88 - w * 0.45, 168 - w * 0.45)))
     return cut_or_add(rectangle(w, solid), pathops.op(bars, round_rect(20, 44, 216, 168, 4), PathOp.INTERSECTION), solid)
@@ -1121,6 +1125,10 @@ def chart_axes(w, solid):
 
 def trend_up(w, solid):
     return union(stroke(polyline((60, 168), (108, 116), (140, 144), (208, 72)), w), stroke(polyline((160, 68), (212, 68), (212, 120)), w))
+
+
+def trend_flat(w, solid):
+    return stroke(polyline((20, 128), (236, 128)), w)
 
 
 def trend_down(w, solid):

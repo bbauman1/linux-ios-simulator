@@ -57,18 +57,18 @@ extension PDFAnnotation {
   public func removeAllAppearanceStreams() { _idle() }
   public func draw(with: PDFDisplayBox) { _idle() }
 }
-open class PDFActionNamed: NSObject, @unchecked Sendable {
+open class PDFActionNamed: PDFAction, @unchecked Sendable {
   open var name: PDFActionNamedName = .none
   public convenience init(name: PDFActionNamedName) { self.init(); self.name = name }
 }
-open class PDFActionRemoteGoTo: NSObject, @unchecked Sendable {
+open class PDFActionRemoteGoTo: PDFAction, @unchecked Sendable {
   open var pageIndex: Int = 0
   open var point: CGPoint = .zero
   open var url: URL = URL(fileURLWithPath: "/")
   public convenience init(pageIndex: Int, at: CGPoint, fileURL: URL) { self.init(); self.pageIndex = pageIndex }
   public convenience init(pageIndex: Int, atPoint: CGPoint, fileURL: URL) { self.init(); self.pageIndex = pageIndex }
 }
-open class PDFActionResetForm: NSObject, @unchecked Sendable {
+open class PDFActionResetForm: PDFAction, @unchecked Sendable {
   open var fields: [String]? = nil
   open var fieldsIncludedAreCleared: Bool = false
 }
@@ -173,7 +173,7 @@ public enum PDFWidgetCellState: Int, Sendable {
   case offState = 0
   case mixedState = -1
 }
-open class PDFAnnotationButtonWidget: NSObject, @unchecked Sendable {
+open class PDFAnnotationButtonWidget: PDFAnnotation, @unchecked Sendable {
   open func controlType() -> PDFWidgetControlType { _idle(); return .unknownControl }
   open func setControlType(_ a: PDFWidgetControlType) { _idle() }
   open func state() -> Int { _idle(); return 0 }
@@ -187,7 +187,7 @@ open class PDFAnnotationButtonWidget: NSObject, @unchecked Sendable {
   open func setFieldName(_ a: String!) { _idle() }
   open func setAllowsToggleToOff(_ a: Bool) { _idle() }
 }
-open class PDFAnnotationChoiceWidget: NSObject, @unchecked Sendable {
+open class PDFAnnotationChoiceWidget: PDFAnnotation, @unchecked Sendable {
   open func stringValue() -> String! { _idle(); return nil }
   open func setStringValue(_ a: String!) { _idle() }
   open func fieldName() -> String! { _idle(); return nil }
@@ -197,16 +197,16 @@ open class PDFAnnotationChoiceWidget: NSObject, @unchecked Sendable {
   open func choices() -> [Any]! { _idle(); return nil }
   open func setChoices(_ a: [Any]!) { _idle() }
 }
-open class PDFAnnotationCircle: NSObject, @unchecked Sendable {
+open class PDFAnnotationCircle: PDFAnnotation, @unchecked Sendable {
 }
-open class PDFAnnotationFreeText: NSObject, @unchecked Sendable {
+open class PDFAnnotationFreeText: PDFAnnotation, @unchecked Sendable {
   open func alignment() -> NSTextAlignment { _missing("alignment") }
   open func setAlignment(_ a: NSTextAlignment) { _idle() }
 }
-open class PDFAnnotationInk: NSObject, @unchecked Sendable {
+open class PDFAnnotationInk: PDFAnnotation, @unchecked Sendable {
   open func paths() -> [Any]! { _idle(); return nil }
 }
-open class PDFAnnotationLine: NSObject, @unchecked Sendable {
+open class PDFAnnotationLine: PDFAnnotation, @unchecked Sendable {
   open func startPoint() -> NSPoint { _missing("startPoint") }
   open func setStart(_ a: NSPoint) { _idle() }
   open func endPoint() -> NSPoint { _missing("endPoint") }
@@ -216,33 +216,33 @@ open class PDFAnnotationLine: NSObject, @unchecked Sendable {
   open func endLineStyle() -> PDFLineStyle { _idle(); return .none }
   open func setEnd(_ a: PDFLineStyle) { _idle() }
 }
-open class PDFAnnotationLink: NSObject, @unchecked Sendable {
+open class PDFAnnotationLink: PDFAnnotation, @unchecked Sendable {
   open func destination() -> PDFDestination! { _idle(); return nil }
   open func setDestination(_ a: PDFDestination!) { _idle() }
   open func url() -> URL! { _idle(); return nil }
   open func setURL(_ a: URL!) { _idle() }
 }
-open class PDFAnnotationMarkup: NSObject, @unchecked Sendable {
+open class PDFAnnotationMarkup: PDFAnnotation, @unchecked Sendable {
   open func quadrilateralPoints() -> [Any]! { _idle(); return nil }
   open func setQuadrilateralPoints(_ a: [Any]!) { _idle() }
   open func markupType() -> PDFMarkupType { _idle(); return .highlight }
   open func setMarkupType(_ a: PDFMarkupType) { _idle() }
 }
-open class PDFAnnotationPopup: NSObject, @unchecked Sendable {
+open class PDFAnnotationPopup: PDFAnnotation, @unchecked Sendable {
   open func isOpen() -> Bool { _idle(); return false }
   open func setIsOpen(_ a: Bool) { _idle() }
 }
-open class PDFAnnotationSquare: NSObject, @unchecked Sendable {
+open class PDFAnnotationSquare: PDFAnnotation, @unchecked Sendable {
 }
-open class PDFAnnotationStamp: NSObject, @unchecked Sendable {
+open class PDFAnnotationStamp: PDFAnnotation, @unchecked Sendable {
   open func name() -> String! { _idle(); return nil }
   open func setName(_ a: String!) { _idle() }
 }
-open class PDFAnnotationText: NSObject, @unchecked Sendable {
+open class PDFAnnotationText: PDFAnnotation, @unchecked Sendable {
   open func iconType() -> PDFTextAnnotationIconType { _idle(); return .comment }
   open func setIconType(_ a: PDFTextAnnotationIconType) { _idle() }
 }
-open class PDFAnnotationTextWidget: NSObject, @unchecked Sendable {
+open class PDFAnnotationTextWidget: PDFAnnotation, @unchecked Sendable {
   open func stringValue() -> String! { _idle(); return nil }
   open func setStringValue(_ a: String!) { _idle() }
   open func maximumLength() -> Int { _idle(); return 0 }
@@ -258,7 +258,7 @@ open class PDFAnnotationTextWidget: NSObject, @unchecked Sendable {
   open func setAttributedStringValue(_ a: NSAttributedString!) { _idle() }
   open func setIsMultiline(_ a: Bool) { _idle() }
 }
-public protocol PDFPageOverlayViewProvider {
+public protocol PDFPageOverlayViewProvider: NSObjectProtocol {
   func pdfView(_ a: PDFView, overlayViewFor: PDFPage) -> UIView?
   func pdfView(_ a: PDFView, willDisplayOverlayView: UIView, for c: PDFPage)
   func pdfView(_ a: PDFView, willEndDisplayingOverlayView: UIView, for c: PDFPage)

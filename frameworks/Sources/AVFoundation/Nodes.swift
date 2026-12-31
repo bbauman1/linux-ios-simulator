@@ -1,3 +1,4 @@
+@_spi(Simulator) import AudioToolbox
 import Foundation
 internal import SimSound
 
@@ -19,7 +20,10 @@ final class Block {
   }
   func clear() { for channel in channels { channel.update(repeating: 0, count: frames) } }
   /// Takes over the sound of another one, whatever its channels: mono goes everywhere, and into mono goes the average.
-  func copy(_ from: Block) { clear(); add(from, [1, 1], [1, 1]) }
+  func copy(_ from: Block) {
+    guard from.frames >= frames, from.channels.count == channels.count || from.channels.count == 1 else { clear(); add(from, [1, 1], [1, 1]); return }
+    for c in channels.indices { channels[c].update(from: from.channels[from.channels.count == 1 ? 0 : c], count: frames) }
+  }
   /// Adds the sound of another one. Loudness on the left and the right goes from one value to the other, so that nothing clicks.
   func add(_ from: Block, _ old: [Float], _ new: [Float]) {
     let count = min(frames, from.frames), have = from.channels.count; guard have > 0, count > 0 else { return }
@@ -41,7 +45,10 @@ final class Block {
 }
 /// Samples of any uncompressed kind as numbers from -1 to 1.
 func unpack(_ from: UnsafeRawPointer, _ kind: AVAudioCommonFormat, _ stride: Int, _ count: Int, _ to: UnsafeMutablePointer<Float>, _ scale: Float = 1, adding: Bool = false) {
-  if !adding { to.update(repeating: 0, count: count) }
+  if !adding {
+    if kind == .pcmFormatFloat32 { let p = from.assumingMemoryBound(to: Float.self); for i in 0..<count { to[i] = p[i * stride] * scale }; return }
+    to.update(repeating: 0, count: count)
+  }
   switch kind {
   case .pcmFormatInt16: let p = from.assumingMemoryBound(to: Int16.self); for i in 0..<count { to[i] += Float(p[i * stride]) * (scale / 32768) }
   case .pcmFormatInt32: let p = from.assumingMemoryBound(to: Int32.self); for i in 0..<count { to[i] += Float(p[i * stride]) * (scale / 2_147_483_648) }
@@ -78,6 +85,7 @@ struct Round { let graph: Graph, number: UInt64, host: UInt64 }
 final class Link {
   let from: AVAudioNode, bus: Int, format: AVAudioFormat, asked: Bool
   var gains: [Float]?
+  lazy var speed = Rate()
   private let rate = Rate()
   init(_ from: AVAudioNode, _ bus: Int, _ format: AVAudioFormat, asked: Bool) { self.from = from; self.bus = bus; self.format = format; self.asked = asked }
   func pull(_ frames: Int, _ wanted: Double, _ round: Round) -> Block {
@@ -89,12 +97,14 @@ final class Link {
 final class Tap {
   let size: Int, format: AVAudioFormat, call: AVAudioNodeTapBlock
   private let rate = Rate(), lock = NSLock()
-  private var off = false, buffer: AVAudioPCMBuffer?, have = 0, first: Int64 = 0, host: UInt64 = 0
+  private var waiting: [(AVAudioPCMBuffer, AVAudioTime)] = [], buffer: AVAudioPCMBuffer?, have = 0, first: Int64 = 0, host: UInt64 = 0
   init(_ size: AVAudioFrameCount, _ format: AVAudioFormat, _ call: @escaping AVAudioNodeTapBlock) {
     // From a tenth of a second to 0.4 s, as on iOS.
     self.size = max(1, Int(max(format.sampleRate * 0.1, min(format.sampleRate * 0.4, Double(size))))); self.format = format; self.call = call
   }
-  func stop() { lock.withLock { off = true } }
+  /// What was heard before is still told, right away, as on iOS.
+  func stop() { while tell() {} }
+  @discardableResult private func tell() -> Bool { guard let (buffer, time) = lock.withLock({ waiting.isEmpty ? nil : waiting.removeFirst() }) else { return false }; call(buffer, time); return true }
   func hear(_ block: Block, _ from: Double, _ time: UInt64, _ queue: DispatchQueue) {
     var block = block
     if from != format.sampleRate {
@@ -111,7 +121,7 @@ final class Tap {
       have += count; at += count
       if have == size {
         buffer.frameLength = UInt32(size); let time = AVAudioTime(hostTime: host, sampleTime: first, atRate: format.sampleRate); first += Int64(size); self.buffer = nil
-        queue.async { if !self.lock.withLock({ self.off }) { self.call(buffer, time) } }
+        lock.withLock { waiting.append((buffer, time)) }; queue.async { self.tell() }
       }
     }
   }
@@ -130,11 +140,23 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   fileprivate private(set) var clock: Int64 = 0, moment: (host: UInt64, sample: Int64) = (0, 0)
   open var numberOfInputs: Int { 1 }
   open var numberOfOutputs: Int { 1 }
+  private lazy var stand = Host(stands)
+  /// The unit that Apple's node of this kind is made of.
+  var stands: AudioComponentDescription { Self.about(kAudioUnitType_Generator, kAudioUnitSubType_ScheduledSoundPlayer) }
+  var unit: AudioUnit { stand!.unit }
+  /// An app's own unit, which this node only holds.
+  var hosted: AUAudioUnit? { nil }
+  private var asked: AUAudioUnit?
+  /// Its name in Objective-C, for apps that ask by name.
+  @objc(AUAudioUnit) func _auAudioUnit() -> Any? { auAudioUnit }
+  open var auAudioUnit: AUAudioUnit { if let hosted { return hosted }; if let asked = guarded.withLock({ asked }) { return asked }; let new = AUAudioUnit._wrap(unit); return guarded.withLock { if asked == nil { asked = new }; return asked! } }
   open var latency: TimeInterval { 0 }
   open var outputPresentationLatency: TimeInterval { 0 }
   open var lastRenderTime: AVAudioTime? {
     guard let engine, engine.isRunning else { return nil }
-    let now = guarded.withLock { moment }; return AVAudioTime(hostTime: now.host == 0 ? engine.core.began : now.host, sampleTime: now.sample, atRate: outputFormat(forBus: 0).sampleRate)
+    let (now, next) = guarded.withLock { (moment, clock) }
+    // Rendered by hand, the time goes on with what was asked for.
+    return AVAudioTime(hostTime: now.host == 0 ? engine.core.began : now.host, sampleTime: engine.isInManualRenderingMode ? next : now.sample, atRate: outputFormat(forBus: 0).sampleRate)
   }
   open func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { engine?.core.link(self, bus)?.format ?? Self.standard }
   open func outputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { guarded.withLock { formats[bus] } ?? Self.standard }
@@ -142,9 +164,9 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   open func name(forOutputBus bus: AVAudioNodeBus) -> String? { nil }
   open func reset() {}
   open func installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, block tapBlock: @escaping AVAudioNodeTapBlock) {
-    let tap = Tap(bufferSize, format ?? outputFormat(forBus: bus), tapBlock); guarded.withLock { taps[bus]?.stop(); taps[bus] = tap }
+    let tap = Tap(bufferSize, format ?? outputFormat(forBus: bus), tapBlock); guarded.withLock { taps.updateValue(tap, forKey: bus) }?.stop()
   }
-  open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus)?.stop() } }
+  open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus) }?.stop() }
 
   var isTapped: Bool { guarded.withLock { !taps.isEmpty } }
   func set(_ format: AVAudioFormat, _ bus: Int) { guarded.withLock { formats[bus] = format } }
@@ -162,6 +184,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
     block.size(width(bus), frames); numbers[bus] = round.number
     guard !busy else { block.clear(); return block }  // connected in a circle
     busy = true; if bus == 0 { guarded.withLock { moment = (round.host, clock) } }
+    if bus == 0, let asked = guarded.withLock({ asked }) { asked.hand(clock, frames, round.host) }
     render(bus, block, round); busy = false
     let (tap, rate) = guarded.withLock { if bus == 0 { clock += Int64(frames) }; return (taps[bus], formats[bus]?.sampleRate) }
     tap?.hear(block, rate ?? outputFormat(forBus: bus).sampleRate, round.host, AVAudioEngine.calls); return block
@@ -178,6 +201,8 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
 open class AVAudioIONode: AVAudioNode, @unchecked Sendable {
   open private(set) var isVoiceProcessingEnabled = false
   open var presentationLatency: TimeInterval { 0 }
+  override var stands: AudioComponentDescription { Self.about(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO) }
+  open var audioUnit: AudioUnit? { unit }
   open func setVoiceProcessingEnabled(_ enabled: Bool) throws { isVoiceProcessingEnabled = enabled }
 }
 public typealias AVAudioSourceNodeRenderBlock = (UnsafeMutablePointer<ObjCBool>, UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafeMutablePointer<AudioBufferList>) -> OSStatus
@@ -232,8 +257,10 @@ open class AVAudioInputNode: AVAudioIONode, AVAudioMixing, @unchecked Sendable {
   open var volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   private var given: (format: AVAudioFormat, call: AVAudioIONodeInputBlock)?
-  open override func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { given?.format ?? Self.microphone }
-  open override func outputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { given?.format ?? Self.microphone }
+  open override func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { given?.format ?? byHand ?? Self.microphone }
+  open override func outputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { given?.format ?? byHand ?? Self.microphone }
+  /// An engine that renders by hand has its own format on both sides.
+  private var byHand: AVAudioFormat? { engine.flatMap { $0.isInManualRenderingMode ? $0.manualRenderingFormat : nil } }
   /// Sound for an engine that renders by hand.
   open func setManualRenderingInputPCMFormat(_ format: AVAudioFormat, inputBlock block: @escaping AVAudioIONodeInputBlock) -> Bool { given = (format, block); return true }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
@@ -255,20 +282,30 @@ open class AVAudioMixerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   open var outputVolume: Float = 1, volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   private var last: Float?
+  override var stands: AudioComponentDescription { Self.about(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer) }
   public override init() {}
   open override var numberOfInputs: Int { max(1, nextAvailableInputBus) }
   open var nextAvailableInputBus: AVAudioNodeBus { engine?.core.free(self) ?? 0 }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
   override func begin() { super.begin(); last = nil }
+  // For an environment: before the first source, after each, and after the last
+  func begin(_ frames: Int, _ channels: Int) {}
+  var changesSpeed: Bool { false }
+  func heard(_ source: AVAudioNode, _ block: Block, _ old: [Float], _ new: [Float]) {}
+  func finish(_ block: Block, _ rate: Double) {}
   /// How loud a source is on the left and on the right.
   func gains(_ source: AVAudioNode) -> [Float] { let (volume, pan) = source.level; return [max(0, volume) * min(1, 1 - pan), max(0, volume) * min(1, 1 + pan)] }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
-    block.clear(); let rate = outputFormat(forBus: bus).sampleRate
-    for (_, link) in round.graph.inputs[ObjectIdentifier(self)] ?? [:] {
-      let heard = link.pull(block.frames, rate, round); var source = link.from
-      while source.passes, let before = source.link(0, round) { source = before.from }
-      let new = gains(source); block.add(heard, link.gains ?? new, new); link.gains = new
+    block.clear(); let rate = outputFormat(forBus: bus).sampleRate; begin(block.frames, block.channels.count); var isFirst = true
+    // In order, because sums of the same numbers differ a little with it
+    for (_, link) in (round.graph.inputs[ObjectIdentifier(self)] ?? [:]).sorted(by: { $0.key < $1.key }) {
+      var source = link.from; while source.passes, let before = source.link(0, round) { source = before.from }
+      let fast = Double((changesSpeed ? source as? any AVAudio3DMixing : nil).map { max(0.5, min(2, $0.simPlace.rate)) } ?? 1)
+      let heard = fast == 1 ? link.pull(block.frames, rate, round) : link.speed.run(fast, block.frames, link.from.width(link.bus)) { link.pull($0, rate, round) }
+      let new = gains(source); let old = link.gains ?? new
+      if isFirst, old == [1, 1], new == [1, 1] { block.copy(heard) } else { block.add(heard, old, new) }; isFirst = false; self.heard(source, heard, link.gains ?? new, new); link.gains = new
     }
+    finish(block, rate)
     let loud = max(0, outputVolume); block.scale(last ?? loud, loud); last = loud
   }
 }
@@ -283,8 +320,8 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
     var loops: Bool, place = 0
   }
   private let lock = NSLock()
-  private var pieces: [Piece] = [], playing = false, start: AVAudioTime?, played: Int64 = 0, before: Int64 = 0
-  open var volume: Float = 1, pan: Float = 0, rate: Float = 1
+  private var pieces: [Piece] = [], playing = false, start: AVAudioTime?, played: Int64 = 0, before: Int64 = 0, isFresh = true
+  open var volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   public override init() {}
   open override var numberOfInputs: Int { 0 }
@@ -294,15 +331,15 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
 
   open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionHandler: AVAudioNodeCompletionHandler? = nil) { add(buffer, when, options) { completionHandler?() } }
-  open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) {
+  @preconcurrency open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) {
     add(buffer, when, options) { completionHandler?(callbackType) }
   }
   open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = []) async { await withCheckedContinuation { done in scheduleBuffer(buffer, at: when, options: options, completionHandler: { done.resume() }) } }
   open func scheduleFile(_ file: AVAudioFile, at when: AVAudioTime?, completionHandler: AVAudioNodeCompletionHandler? = nil) { add(file, 0, Int(file.length), when) { completionHandler?() } }
-  open func scheduleFile(_ file: AVAudioFile, at when: AVAudioTime?, completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) { add(file, 0, Int(file.length), when) { completionHandler?(callbackType) } }
+  @preconcurrency open func scheduleFile(_ file: AVAudioFile, at when: AVAudioTime?, completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) { add(file, 0, Int(file.length), when) { completionHandler?(callbackType) } }
   open func scheduleFile(_ file: AVAudioFile, at when: AVAudioTime?) async { await withCheckedContinuation { done in scheduleFile(file, at: when, completionHandler: { done.resume() }) } }
   open func scheduleSegment(_ file: AVAudioFile, startingFrame startFrame: AVAudioFramePosition, frameCount numberFrames: AVAudioFrameCount, at when: AVAudioTime?, completionHandler: AVAudioNodeCompletionHandler? = nil) { add(file, Int(startFrame), Int(numberFrames), when) { completionHandler?() } }
-  open func scheduleSegment(_ file: AVAudioFile, startingFrame startFrame: AVAudioFramePosition, frameCount numberFrames: AVAudioFrameCount, at when: AVAudioTime?, completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) {
+  @preconcurrency open func scheduleSegment(_ file: AVAudioFile, startingFrame startFrame: AVAudioFramePosition, frameCount numberFrames: AVAudioFrameCount, at when: AVAudioTime?, completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) {
     add(file, Int(startFrame), Int(numberFrames), when) { completionHandler?(callbackType) }
   }
   private func add(_ buffer: AVAudioPCMBuffer, _ when: AVAudioTime?, _ options: AVAudioPlayerNodeBufferOptions, _ done: @escaping () -> Void) {
@@ -326,33 +363,37 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   open func play(at when: AVAudioTime?) { lock.withLock { if !playing || when != nil { start = when }; playing = true } }
   open func pause() { lock.withLock { playing = false } }
   open func stop() {
-    let dropped = lock.withLock { () -> [Piece] in defer { pieces = []; playing = false; start = nil; played = 0; before = 0 }; return pieces }
+    let dropped = lock.withLock { () -> [Piece] in defer { pieces = []; playing = false; start = nil; played = 0; before = 0; isFresh = true }; return pieces }
     dropped.forEach { $0.done() }
   }
   open override func reset() { stop() }
+  /// The node's time when the player was at `before`: its last round, or the next one if it didn't play yet.
+  private var origin: Int64 { let fresh = lock.withLock { isFresh }; return guarded.withLock { fresh ? clock : moment.sample } }
   open func playerTime(forNodeTime nodeTime: AVAudioTime) -> AVAudioTime? {
     guard nodeTime.isSampleTimeValid, engine?.isRunning == true else { return nil }
-    let rate = outputFormat(forBus: 0).sampleRate, now = guarded.withLock { moment.sample }
+    let rate = outputFormat(forBus: 0).sampleRate, now = origin
     return lock.withLock { playing && start == nil ? AVAudioTime(hostTime: nodeTime.hostTime, sampleTime: max(0, before + Int64(Double(nodeTime.sampleTime) * rate / max(nodeTime.sampleRate, 1)) - now), atRate: rate) : nil }
   }
   open func nodeTime(forPlayerTime playerTime: AVAudioTime) -> AVAudioTime? {
     guard playerTime.isSampleTimeValid, isPlaying else { return nil }
-    let now = guarded.withLock { moment.sample }; return AVAudioTime(sampleTime: playerTime.sampleTime - lock.withLock { before } + now, atRate: outputFormat(forBus: 0).sampleRate)
+    let now = origin; return AVAudioTime(sampleTime: playerTime.sampleTime - lock.withLock { before } + now, atRate: outputFormat(forBus: 0).sampleRate)
   }
   /// How far into this block a time is. The numbers of frames are the player's own, or those since the engine started.
-  private func offset(_ time: AVAudioTime, _ now: Int64, _ host: UInt64, _ rate: Double) -> Int {
+  /// Rendered by hand, times of the real clock mean nothing, and the sound starts at once.
+  private func offset(_ time: AVAudioTime, _ now: Int64, _ host: UInt64, _ rate: Double, _ byHand: Bool) -> Int {
+    if !time.isSampleTimeValid, byHand { return 0 }; return
     time.isSampleTimeValid ? Int(Double(time.sampleTime) * rate / max(time.sampleRate, 1) - Double(now)) : Int((Double(time.hostTime) - Double(host)) / 1e9 * rate)
   }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
-    block.clear(); let rate = outputFormat(forBus: bus).sampleRate, now = guarded.withLock { clock }
-    lock.lock(); var over: [(Int, () -> Void)] = []; before = played
+    block.clear(); let rate = outputFormat(forBus: bus).sampleRate, now = guarded.withLock { clock }, byHand = engine?.isInManualRenderingMode == true
+    lock.lock(); var over: [(Int, () -> Void)] = []; before = played; isFresh = false
     if playing {
       var at = 0
-      if let first = start { at = max(0, offset(first, now, round.host, rate)); if at < block.frames { start = nil } }
+      if let first = start { at = max(0, offset(first, now, round.host, rate, byHand)); if at < block.frames { start = nil } }
       let begin = at
       while at < block.frames, let piece = pieces.first {
         if piece.place == 0, let when = piece.when {
-          let wait = when.isSampleTimeValid ? offset(when, played, 0, rate) + begin : offset(when, 0, round.host, rate); if wait >= block.frames { break }; at = max(at, wait)
+          let wait = when.isSampleTimeValid ? offset(when, played, 0, rate, byHand) + begin : offset(when, 0, round.host, rate, byHand); if wait >= block.frames { break }; at = max(at, wait)
         }
         let count = min(block.frames - at, piece.frames - piece.place); if count > 0 { piece.read(piece.place, count, block, at) }
         at += max(count, 0); pieces[0].place += count
@@ -410,7 +451,7 @@ final class Core: @unchecked Sendable {
   func learn(_ node: AVAudioNode, _ format: AVAudioFormat) {
     lock.withLock {
       let open = graph.inputs.flatMap { to, links in links.filter { $0.value.from === node && !$0.value.asked }.map { (to, $0.key) } }
-      guard !open.isEmpty, let new = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: format.channelCount) else { return }
+      guard !open.isEmpty else { return }; let new = AVAudioFormat(plain: format.sampleRate, Int(format.channelCount))
       node.set(new, 0); for (to, bus) in open { graph.inputs[to]![bus] = Link(node, 0, new, asked: true) }
     }
   }

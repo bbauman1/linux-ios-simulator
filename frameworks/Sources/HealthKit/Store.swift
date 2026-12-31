@@ -35,8 +35,9 @@ final class Database: @unchecked Sendable {
     struct Event: Codable { var type: Int, start: Date, end: Date }
     struct Sample: Codable {
       var number: Int, id: UUID, type: String, start: Date, end: Date, metadata: Data?, source: [String]; var amount: Amount?, value: Int?
-      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?, rows: [[Double]]?
+      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, flights: Amount?, strokes: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?, rows: [[Double]]?, kept: Data?, sections: [Section]?
     }
+    struct Section: Codable { var id: UUID, activity: UInt, place: Int, start: Date, end: Date? }
     struct Gone: Codable { var number: Int, type: String, id: UUID }
     var last = 0, samples: [Sample] = [], deleted: [Gone] = [], share: [String: Bool] = [:], read: Set<String> = []
   }
@@ -44,7 +45,7 @@ final class Database: @unchecked Sendable {
     file = URL.libraryDirectory.appending(path: "Health/store.json")
     guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
     last = saved.last; share = saved.share; read = saved.read
-    samples = saved.samples.map { ($0.number, Self.sample($0)) }
+    samples = saved.samples.compactMap { s in Self.sample(s).map { (s.number, $0) } }
     deleted = saved.deleted.map { ($0.number, .stored($0.type), $0.id) }
   }
   private static func amount(_ quantity: HKQuantity?) -> Saved.Amount? { quantity.map { .init(value: $0.value, unit: $0.unit.unitString.replacingOccurrences(of: "·", with: "*")) } }
@@ -56,14 +57,16 @@ final class Database: @unchecked Sendable {
     out.amount = amount((sample as? HKQuantitySample)?.quantity); out.value = (sample as? HKCategorySample)?.value
     out.device = sample.device.map { [$0.name, $0.manufacturer, $0.model, $0.hardwareVersion, $0.firmwareVersion, $0.softwareVersion, $0.localIdentifier, $0.udiDeviceIdentifier] }
     if let workout = sample as? HKWorkout {
-      out.activity = workout.workoutActivityType.rawValue; out.duration = workout.duration; out.energy = amount(workout.totalEnergyBurned); out.distance = amount(workout.totalDistance)
+      out.activity = workout.workoutActivityType.rawValue; out.duration = workout.duration; out.energy = amount(workout.totalEnergyBurned); out.distance = amount(workout.totalDistance); out.flights = amount(workout.flights); out.strokes = amount(workout.strokes)
       out.events = workout.workoutEvents?.map { .init(type: $0.type.rawValue, start: $0.dateInterval.start, end: $0.dateInterval.end) }
     }
     out.parts = (sample as? HKCorrelation)?.objects.map { saved(0, $0) }
-    out.rows = (sample as? HKSeriesSample)?.rows
+    out.rows = (sample as? HKSeriesSample)?.rows; out.kept = (sample as? any Kept)?.kept
+    if let parts = (sample as? HKWorkout)?.parts, !parts.isEmpty { out.sections = parts.map { .init(id: $0.uuid, activity: $0.workoutConfiguration.activityType.rawValue, place: $0.workoutConfiguration.locationType.rawValue, start: $0.startDate, end: $0.endDate) } }
     return out
   }
-  private static func sample(_ s: Saved.Sample) -> HKSample {
+  /// nil for a sample that can't be read any more.
+  private static func sample(_ s: Saved.Sample) -> HKSample? {
     let plain = s.metadata.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
     let metadata = plain?.mapValues { value -> Any in
       guard let parts = value as? [String: Any], let number = parts["HKQuantity"] as? Double, let unit = parts["unit"] as? String else { return value }
@@ -74,12 +77,20 @@ final class Database: @unchecked Sendable {
     switch type {
     case let type as HKQuantityType: result = HKQuantitySample(type: type, quantity: quantity(s.amount)!, start: s.start, end: s.end, device: device, metadata: metadata)
     case let type as HKCategoryType: result = HKCategorySample(type: type, value: s.value ?? 0, start: s.start, end: s.end, device: device, metadata: metadata)
-    case let type as HKCorrelationType: result = HKCorrelation(type: type, start: s.start, end: s.end, objects: Set((s.parts ?? []).map(sample)), metadata: metadata)
+    case let type as HKCorrelationType: result = HKCorrelation(type: type, start: s.start, end: s.end, objects: Set((s.parts ?? []).compactMap(sample)), device: device, metadata: metadata)
     case let type as HKSeriesType:
       result = type == .workoutRoute() ? HKWorkoutRoute(type, s.start, s.end, s.rows ?? [], device, metadata) : HKHeartbeatSeriesSample(type, s.start, s.end, s.rows ?? [], device, metadata)
+    case _ where !(type is HKWorkoutType):
+      guard let kind = keptClasses[type.identifier], let kept = s.kept, let made = kind.read(kept, Frame(type: type, start: s.start, end: s.end, device: device, metadata: metadata)) else { return nil }
+      result = made
     default:
       let events = s.events?.map { HKWorkoutEvent(type: .init(rawValue: $0.type) ?? .marker, dateInterval: DateInterval(start: $0.start, end: $0.end), metadata: nil) }
       result = HKWorkout(.init(rawValue: s.activity ?? 3000) ?? .other, s.start, s.end, duration: s.duration, energy: quantity(s.energy), distance: quantity(s.distance), events: events, device: device, metadata: metadata)
+      (result as? HKWorkout)?.flights = quantity(s.flights); (result as? HKWorkout)?.strokes = quantity(s.strokes)
+      (result as? HKWorkout)?.parts = (s.sections ?? []).map { one in
+        let c = HKWorkoutConfiguration(); c.activityType = .init(rawValue: one.activity) ?? .other; c.locationType = .init(rawValue: one.place) ?? .unknown
+        let part = HKWorkoutActivity(workoutConfiguration: c, start: one.start, end: one.end); part.uuid = one.id; return part
+      }
     }
     result.uuid = s.id; result.sourceRevision = HKSourceRevision(source: HKSource(name: s.source[0], bundleIdentifier: s.source[1]), version: s.source.count > 2 ? s.source[2] : nil)
     return result
@@ -90,7 +101,7 @@ final class Database: @unchecked Sendable {
     try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) } catch { throw HKError(.errorDatabaseInaccessible) }
   }
-  private func changed(_ types: Set<HKSampleType>) { for (_, wanted, run) in watchers.values where !wanted.isDisjoint(with: types) { queue.async(execute: run) } }
+  private func changed(_ types: Set<HKSampleType>) { for (query, wanted, run) in watchers.values where !wanted.isDisjoint(with: types) { let news = wanted.intersection(types); queue.async { query.news.formUnion(news); run() } } }
 
   /// Asks once for what wasn't asked for before. The question allows or refuses all of it, where iOS has a switch for each type.
   func ask(share types: Set<HKSampleType>, read others: Set<HKObjectType>, _ done: @escaping @Sendable ((any Error)?) -> Void) {
@@ -166,7 +177,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func requestAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
     try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in database.ask(share: share, read: read) { if let error = $0 { done.resume(throwing: error) } else { done.resume() } } }
   }
-  open func getRequestStatusForAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping @Sendable (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
+  @preconcurrency open func getRequestStatusForAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping @Sendable (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
     let known = database.lock.withLock { share.allSatisfy { database.share[$0.identifier] != nil } && read.allSatisfy { database.read.contains($0.identifier) } }
     database.queue.async { completion(known ? .unnecessary : .shouldRequest, nil) }
   }
@@ -182,7 +193,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func delete(_ object: HKObject) async throws { try database.delete([object].compactMap { $0 as? HKSample }) }
   open func delete(_ objects: [HKObject]) async throws { try database.delete(objects.compactMap { $0 as? HKSample }) }
   private func matching(_ type: HKObjectType, _ predicate: NSPredicate) throws -> [HKSample] { guard let type = type as? HKSampleType else { throw HKError(.errorInvalidArgument) }; return try database.find(type, predicate) }
-  open func deleteObjects(of type: HKObjectType, predicate: NSPredicate, withCompletion completion: @escaping @Sendable (Bool, Int, (any Error)?) -> Void) {
+  @preconcurrency open func deleteObjects(of type: HKObjectType, predicate: NSPredicate, withCompletion completion: @escaping @Sendable (Bool, Int, (any Error)?) -> Void) {
     nonisolated(unsafe) let predicate = predicate
     database.queue.async { [self] in do { let found = try matching(type, predicate); if !found.isEmpty { try Database.shared.delete(found) }; completion(true, found.count, nil) } catch { completion(false, 0, error) } }
   }
@@ -195,7 +206,7 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   @preconcurrency open func disableBackgroundDelivery(for type: HKObjectType, withCompletion completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   @preconcurrency open func disableAllBackgroundDelivery(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) {} }
   /// The unit that people in the device's region use.
-  open func preferredUnits(for types: Set<HKQuantityType>, completion: @escaping @Sendable ([HKQuantityType: HKUnit], (any Error)?) -> Void) { let units = Self.units(types); database.queue.async { completion(units, nil) } }
+  @preconcurrency open func preferredUnits(for types: Set<HKQuantityType>, completion: @escaping @Sendable ([HKQuantityType: HKUnit], (any Error)?) -> Void) { let units = Self.units(types); database.queue.async { completion(units, nil) } }
   open func preferredUnits(for types: Set<HKQuantityType>) async throws -> [HKQuantityType: HKUnit] { Self.units(types) }
   private static func units(_ types: Set<HKQuantityType>) -> [HKQuantityType: HKUnit] {
     let us = Locale.current.measurementSystem == .us

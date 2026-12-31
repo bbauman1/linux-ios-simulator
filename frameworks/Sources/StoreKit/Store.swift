@@ -1,4 +1,5 @@
 @_exported import Foundation
+import FoundationAdditions
 
 /// The products of a .storekit file, as Xcode writes it, and what this app has bought.
 final class Store: @unchecked Sendable {
@@ -44,6 +45,14 @@ final class Store: @unchecked Sendable {
     let groups = (root["subscriptionGroups"] as? [[String: Any]] ?? []).flatMap { group in (group["subscriptions"] as? [[String: Any]] ?? []).compactMap { product($0, group) } }
     products = single + groups
     return true
+  }
+
+  /// The products with these names. The app's output says why some are missing, since stores just show nothing then.
+  func products(named names: Set<String>) -> [Product] {
+    let found = products.filter { names.contains($0.id) }, missing = names.subtracting(found.map(\.id)).sorted().joined(separator: ", ")
+    if products.isEmpty, !names.isEmpty { simulatorHint("SIMULATOR_STOREKIT_CONFIG", "There are no products to buy. The app asked for \(missing). Start it with SIMULATOR_STOREKIT_CONFIG=<file.storekit> that describes them.") }
+    else if !missing.isEmpty { simulatorHint("products", "The StoreKit configuration has no \(missing).") }
+    return found
   }
 
   private func product(_ entry: [String: Any], _ group: [String: Any]?) -> Product? {
