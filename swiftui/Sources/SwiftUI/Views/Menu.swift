@@ -483,7 +483,7 @@ struct MenuRows<Content: View>: View {
                 }
             }
             .padding(.top, header == nil && children.first?.traits.menu.isColumns == true ? 0 : end).padding(.bottom, end).frame(width: width)
-            ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
+            ViewThatFits(in: .vertical) { rows; ScrollView { rows }.scrollIndicatorsFlash(onAppear: true) }
         }
     }
     private var opaque: some View {
@@ -522,7 +522,7 @@ struct MenuRows<Content: View>: View {
                 }
             }
             .frame(width: isWide ? FloatingMetrics.menuWidth + room : nil)
-            ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
+            ViewThatFits(in: .vertical) { rows; ScrollView { rows }.scrollIndicatorsFlash(onAppear: true) }
         }
     }
 }
