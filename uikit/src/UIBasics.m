@@ -2,6 +2,7 @@
 #import <objc/message.h>
 
 const UIEdgeInsets UIEdgeInsetsZero = {0, 0, 0, 0};
+const NSDirectionalEdgeInsets NSDirectionalEdgeInsetsZero = {0, 0, 0, 0};
 NSString *NSStringFromCGPoint(CGPoint p) { return [NSString stringWithFormat:@"{%g, %g}", p.x, p.y]; }
 NSString *NSStringFromCGSize(CGSize s) { return [NSString stringWithFormat:@"{%g, %g}", s.width, s.height]; }
 NSString *NSStringFromCGRect(CGRect r) {

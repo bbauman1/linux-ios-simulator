@@ -557,6 +557,10 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @interface UIWindow ()
 - (void)endEditingForPresentation;
 @end
+@interface UITab ()
+/// Its button in the bar, for popovers.
+- (UIView *)simButton;
+@end
 @interface UITextField ()
 @property(nonatomic) BOOL simInAlert;
 @end

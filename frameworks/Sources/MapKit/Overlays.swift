@@ -174,7 +174,7 @@ public struct MKTileOverlayPath: Hashable, Sendable {
 /// Apple's renderers draw in a space of their own, whose unit is a map point. A subclass of the app does that here too.
 /// The shapes below are drawn directly on the view instead, which also works on a map that leans back.
 /*@objc(MKOverlayRenderer)*/ @preconcurrency @MainActor open class MKOverlayRenderer: NSObject {
-  public nonisolated let overlay: any MKOverlay
+  public nonisolated(unsafe) let overlay: any MKOverlay
   open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var blendMode = CGBlendMode.normal
   open private(set) var contentScaleFactor: CGFloat = 3

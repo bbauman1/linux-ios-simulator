@@ -59,6 +59,7 @@ typedef NS_ENUM(NSInteger, UITabPlacement) { UITabPlacementAutomatic, UITabPlace
 typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 /// One tab of a tab bar controller. Its page is made when the tab is added.
 @interface UITab : NSObject <UIPopoverPresentationControllerSourceItem>
+- (CGRect)simPlaceIn:(UIView *)view NS_SWIFT_NAME(_place(in:));
 - (instancetype)initWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(NSString *)identifier viewControllerProvider:(nullable UITabViewControllerProvider)provider;
 @property(nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;

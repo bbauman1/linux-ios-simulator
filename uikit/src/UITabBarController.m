@@ -12,6 +12,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 
 @interface UITabBar ()
 - (void)simReload;
+- (UIView *)simButtonOf:(UITabBarItem *)item;
 @property(nonatomic) BOOL simWide, simShrinks;      // as wide as the screen allows, for an accessory; may become small
 @property(nonatomic, readonly) BOOL simSmall;
 @property(nonatomic, weak) UITabBarItem *simSearchItem;
@@ -319,6 +320,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (_UITabBarButton *b in _buttons) if (b->_item != _simSearchItem) [a addObject:b];
   return a;
 }
+- (UIView *)simButtonOf:(UITabBarItem *)i { for (_UITabBarButton *b in _buttons) if (b->_item == i) return b; return nil; }
 - (_UITabBarButton *)simSearchView { for (_UITabBarButton *b in _buttons) if (_simSearchItem && b->_item == _simSearchItem) return b; return nil; }
 - (NSInteger)simSelected { NSArray<_UITabBarButton *> *in = self.simInside; for (NSUInteger i = 0; i < in.count; i++) if (in[i]->_item == _selectedItem) return (NSInteger)i; return -1; }
 - (BOOL)simTiny { return _simSmall || _simKept; }
@@ -620,6 +622,8 @@ UIView *SIMViewOfTab(id tab) {
   _viewController.tabBarItem = i;
   return _viewController;
 }
+- (UIView *)simButton { return [_tabBarController.tabBar simButtonOf:_viewController.tabBarItem]; }
+- (CGRect)simPlaceIn:(UIView *)v { UIView *b = self.simButton; return b ? [b simPlaceIn:v] : CGRectNull; }
 - (void)setTitle:(NSString *)t { _title = [t copy]; _viewController.tabBarItem.title = t; }
 - (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }
 - (void)setBadgeValue:(NSString *)b { _badgeValue = [b copy]; _viewController.tabBarItem.badgeValue = b; }

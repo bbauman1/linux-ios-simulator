@@ -198,6 +198,20 @@ import Testing
         #expect(host.element(label: "Copy").map { host.tap($0) } == true)
         #expect(TextEditing.clipboard.read() == "Hello there")
     }
+    /// A sheet over a sheet has heights of its own, also when it comes from a row of a form.
+    @Test func sheetsOverSheetsHaveTheirOwnHeights() {
+        struct Row: View { @State var shown = false
+            var body: some View { Button("Open") { shown = true }.sheet(isPresented: $shown) { Text("Upper").frame(maxHeight: .infinity, alignment: .top).presentationDetents([.height(640), .large]) } } }
+        for inForm in [false, true] {
+            let host = phone(Color.red.sheet(isPresented: .constant(true)) {
+                Group { if inForm { NavigationStack { Form { Row() } } } else { Row() } }.presentationDetents([.medium, .large])
+            })
+            #expect(host.element(label: "Open").map { host.tap($0) } == true)
+            _ = host.render()
+            let top = host.element(label: "Upper")?.frame[1] ?? 0
+            #expect(abs(top - 200) < 2, "\(top) \(inForm)")
+        }
+    }
     /// A root view with closures can't be compared, and once ran again whenever its own sheet had something new.
     @Test func sheetsOverPlainRootViewsSettle() {
         var runs = 0
