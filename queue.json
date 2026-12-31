@@ -54,7 +54,9 @@
    "sha": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
    "title": "Heights of empty texts, dots in shortened texts, and commands that keep their state",
    "body": "SwiftUI: the last findings of earlier reviews, and text heights measured on Apple's simulator.\n\n- An empty text has no width but is 14 points high, as on iOS 18 and 27.\n- Texts shortened at the start or in the middle show their dots when a text renderer draws them.\n- A sideways lazy row grows when taller cells further on come into view.\n- A background given to a subscription store itself is drawn.\n- An app's commands keep their state between keyboard shortcuts.\n- Small capitals are read aloud as they were written.",
-   "since": 1798687778.9866338
+   "since": 1798687778.9866338,
+   "ok": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
+   "on": "6b97afda0a80943c2eb1a6ac6c468559b95d481c"
   },
   {
    "pr": 1000161,
@@ -79,8 +81,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798688580.3901782,
-  "beat": 1798688580.3901782
+  "since": 1798688597.7134883,
+  "beat": 1798688597.7134883
  },
  "limit": 8,
  "runs": [
@@ -95,18 +97,6 @@
    ],
    "since": 1798687251.476695,
    "beat": 1798688580.3901768
-  },
-  {
-   "by": "d40f01b7",
-   "kind": "check",
-   "prs": [
-    1000160
-   ],
-   "shas": [
-    "c848e336d554a3eb52c69bc4435e0cfe10b040c3"
-   ],
-   "since": 1798687794.0017357,
-   "beat": 1798688557.4378598
   },
   {
    "by": "54dcf47a",
