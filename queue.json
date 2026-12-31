@@ -36,7 +36,9 @@
    "title": "Unit tests that use only Swift Testing build, and failed builds show the line of code",
    "body": "Fixes for what the first new test apps reported.\n\n- **Unit tests that use only Swift Testing build.** This is what Xcode's template for a new project makes. The program that runs the tests needs our additions to XCTest, but got them only if a test file imported XCTest, or on a second run, when its own file was already there. The error was \"cannot find 'XCTestHost' in scope\".\n- **A failed build shows the line of code** with each error. Unknown members of the app's own types, and unknown names in lower case, are no longer listed as \"Names that tapsim does not know\", but with the errors of the app's own code.\n- **No warning \"folder is missing\" for a test target without files.** Git keeps no empty folders, so this is common, and the app's log repeated it at each start.\n\nTests were added for the first two.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798678913.801483,
-   "hurry": false
+   "hurry": false,
+   "ok": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
+   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
    "pr": 1000098,
@@ -178,23 +180,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679955.824738,
-  "beat": 1798679955.824738
+  "since": 1798679960.2326066,
+  "beat": 1798679960.2326066
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "99128c43",
-   "kind": "check",
-   "prs": [
-    1000103
-   ],
-   "shas": [
-    "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14"
-   ],
-   "since": 1798678926.344242,
-   "beat": 1798679928.1102457
-  },
   {
    "by": "a767af8d",
    "kind": "check",
