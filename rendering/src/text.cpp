@@ -845,10 +845,26 @@ static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
     }
     l->truncated = l->exceeded;
     const double min_width = l->min_width, ideal_width = l->ideal_width;
+    // The dots stand right beside a letter: spaces next to the cut go with it, but none of the lines above.
+    auto tighten = [&](const std::vector<Run> &full, const std::u16string &text, int64_t first) {
+        const int64_t cut = l->cut, len = l->cut_len;
+        int64_t from = cut, to = cut + len;
+        while (from > first && (text[from - 1] == ' ' || text[from - 1] == 0xa0)) from--;
+        while (to < l->original_length && (text[to] == ' ' || text[to] == 0xa0)) to++;
+        if (from == cut && to == cut + len) return;
+        auto place = [&](int64_t a, int64_t n) {
+            l->cut = a, l->cut_len = n;
+            l->set_runs(cut_runs(full, a, n));
+            l->arrange(max_lines, w);
+            return !l->exceeded;
+        };
+        if (!place(from, to - from)) place(cut, len);
+    };
     if (l->truncated && tail) {
         // Keep as many characters of the last line as fit with an ellipsis.
         const std::vector<Run> full = l->runs;
-        auto breaks = grapheme_breaks(l->text);
+        const std::u16string whole = l->text;
+        auto breaks = grapheme_breaks(whole);
         const Line last = l->lines.back();
         auto index = [&](int64_t at) { return (int)(std::lower_bound(breaks.begin(), breaks.end(), at) - breaks.begin()); };
         // SkParagraph wrapped the line by word, so part of the next word may
@@ -869,12 +885,14 @@ static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
             if (attempt(m)) lo = m; else hi = m - 1;
         }
         attempt(lo);
+        tighten(full, whole, last.start);
     }
     if (l->truncated && mid) {
         // Remove as little as possible: from the start, or around the middle
         // of the last line.
         const std::vector<Run> full = l->runs;
-        auto breaks = grapheme_breaks(l->text);
+        const std::u16string whole = l->text;
+        auto breaks = grapheme_breaks(whole);
         int n = (int)breaks.size() - 1, first = 0;
         while (first < n && breaks[first] < l->lines.back().start) first++;
         int span = n - first, lo = 1, hi = span;
@@ -890,7 +908,7 @@ static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
             int m = (lo + hi) / 2;
             if (attempt(m)) hi = m; else lo = m + 1;
         }
-        if (span > 0) attempt(lo);
+        if (span > 0) attempt(lo), tighten(full, whole, breaks[first]);
     }
     l->min_width = min_width;
     l->ideal_width = ideal_width;

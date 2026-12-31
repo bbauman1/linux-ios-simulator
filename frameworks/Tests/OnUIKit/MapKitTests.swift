@@ -173,6 +173,9 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
       let colors = RoundMarker.colors(.init(red: 0.5, green: 0.5, blue: 0.5, alpha: 1), dark: false); check(pixel(UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { _ in colors[0].setFill(); UIRectFill(CGRect(x: 0, y: 0, width: 40, height: 40)) }, 5, 5)[0] > 140, "lighter at the top")
     }
     own.removeAnnotation(pin); soon("and back again") { own.layoutIfNeeded(); return hasRome() }
+    // UIKit makes any view with a frame alone
+    final class Dot: MKAnnotationView { override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) { super.init(annotation: annotation, reuseIdentifier: reuseIdentifier); canShowCallout = true }; required init?(coder: NSCoder) { nil } }
+    let bare = MKAnnotationView(frame: CGRect(x: 1, y: 2, width: 30, height: 40)); same(bare.frame, CGRect(x: 1, y: 2, width: 30, height: 40), "a frame alone"); check(bare.annotation == nil, "no place"); check(Dot(frame: .zero).canShowCallout, "through its own initializer")
     finish("MapKitTests")
   }
 }

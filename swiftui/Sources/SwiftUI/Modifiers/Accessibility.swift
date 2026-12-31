@@ -70,3 +70,40 @@ extension View {
     nonisolated public func accessibilityChartDescriptor<R: AXChartDescriptorRepresentable>(_ representable: R) -> some View { self }
 }
 #endif
+
+// MARK: Labels made of views
+
+extension View {
+    /// The label is what the texts in `content` say, one after the other. `content` gets the view itself, for labels that add to its own.
+    nonisolated public func accessibilityLabel<V: View>(@ViewBuilder content: (_ label: PlaceholderContentView<Self>) -> V) -> some View {
+        SpokenLabelView(content: self, label: content(PlaceholderContentView(view: AnyView(self))))
+    }
+}
+struct SpokenLabelView<Content: View, Label: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, label: Label
+    nonisolated init(content: Content, label: Label) { (self.content, self.label) = (content, label) }
+    func makeNode(_ context: NodeContext) -> Node { SpokenLabelNode<Content, Label>(context) }
+}
+final class SpokenLabelNode<Content: View, Label: View>: Node {
+    private var content: Node?, label: Node?
+    override var children: [Node] { [content, label].compactMap { $0 } }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let views: (any View, any View) = apart { let view = view as! SpokenLabelView<Content, Label>; return (view.content, view.label) }
+        content = reconcile(content, views.0, env)
+        label = reconcile(label, views.1, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] {
+        _ = label?.items  // also makes the parts, and this again when they change
+        let string = label.map(Self.texts)?.joined(separator: ", ") ?? ""
+        return (content?.items ?? []).wrapped { [host, id, env] in
+            EffectItem($0, id: host.itemID(id, $0.id), env: env) { if !string.isEmpty { $0.accessibility = AccessibilityProperties(label: string) } }
+        }
+    }
+    private static func texts(_ node: Node) -> [String] {
+        if let text = node.view as? Text { let string = text.resolve(in: node.env).string; return string.isEmpty ? [] : [string] }
+        return node.children.flatMap(texts)
+    }
+}

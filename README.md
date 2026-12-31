@@ -96,7 +96,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
-Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
+Apps run on an iPhone and look like iOS 18, or 27 if they need iOS 26 or newer. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
 
 ### Your app's tests
 

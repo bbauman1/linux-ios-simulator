@@ -64,6 +64,8 @@ struct KeyboardTraits: Hashable {
     let selection = StateLocation<Range<Int>?>(nil)
     /// The keyboard on the screen.
     let keyboard = StateLocation<KeyboardTraits?>(nil)
+    /// What the share sheet shows. It belongs to the window, because the button that opened it may be in a menu that closes.
+    let shared = StateLocation<SharedItems?>(nil)
     enum Shift { case off, on, locked }
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
     /// A selectable text that a finger rested on, and its place in the window. The menu then offers to copy it.

@@ -60,6 +60,8 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
     if _classes.members.updateValue(m, forKey: ObjectIdentifier(c)) == nil { _classes.registered.append(c) }
     if !actions.isEmpty { _classes.extend(c, actions.keys.map { $0 }) }
 }
+/// The class's `@objc init()`, which isn't an override in Swift when the parent has other initializers. Objective-C's `init` reaches it all the same.
+public func _simInit(_ type: AnyClass, _ make: @escaping @MainActor @Sendable () -> AnyObject) { _classes.inits[ObjectIdentifier(type)] = unsafeBitCast(make, to: (() -> AnyObject).self) }
 public struct _SIMArguments {
     var a: [Any?]
     public func callAsFunction<T>(_ i: Int) -> T {

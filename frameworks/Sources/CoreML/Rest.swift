@@ -73,7 +73,7 @@ open class MLNumericConstraint: NSObject, @unchecked Sendable {
   open var maxNumber: NSNumber = 0
   open var enumeratedNumbers: Set<NSNumber>? = nil
 }
-open class MLParameterKey: NSObject, @unchecked Sendable {
+open class MLParameterKey: MLKey, @unchecked Sendable {
   public static let numberOfNeighbors: MLParameterKey = MLParameterKey()
   public static let linkedModelFileName: MLParameterKey = MLParameterKey()
   public static let linkedModelSearchPath: MLParameterKey = MLParameterKey()
@@ -139,7 +139,7 @@ public enum MLTaskState: Int, Sendable {
   case completed = 4
   case failed = 5
 }
-open class MLUpdateTask: NSObject, @unchecked Sendable {
+open class MLUpdateTask: MLTask, @unchecked Sendable {
   public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
   public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
   public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
@@ -164,12 +164,12 @@ public struct MLUpdateProgressEvent: OptionSet, @unchecked Sendable {
   public static let miniBatchEnd = MLUpdateProgressEvent(rawValue: 4)
   public static let epochEnd = MLUpdateProgressEvent(rawValue: 2)
 }
-open class MLMetricKey: NSObject, @unchecked Sendable {
+open class MLMetricKey: MLKey, @unchecked Sendable {
   public static let lossValue: MLMetricKey = MLMetricKey()
   public static let epochIndex: MLMetricKey = MLMetricKey()
   public static let miniBatchIndex: MLMetricKey = MLMetricKey()
 }
-public protocol MLWritable {
+public protocol MLWritable: NSObjectProtocol {
   func write(to: URL) throws
 }
 extension MLWritable {
@@ -235,7 +235,7 @@ open class MLGPUComputeDevice: NSObject, @unchecked Sendable {
 open class MLNeuralEngineComputeDevice: NSObject, @unchecked Sendable {
   open var totalCoreCount: Int = 0
 }
-public protocol MLComputeDeviceProtocol {
+public protocol MLComputeDeviceProtocol: NSObjectProtocol {
 }
 open class MLComputePlan: NSObject, @unchecked Sendable {
   open var modelStructure: MLModelStructure = .unsupported

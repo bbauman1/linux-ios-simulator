@@ -210,7 +210,11 @@ private struct GlassButtonBody: View {
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : own != nil ? own! : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
+            .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
+                // A symbol alone gets a circle in a bar.
+                let side = isInBar && $0.traits.textLeading == nil ? min(side, 10) : side
+                return PaddingItem($0, id: $1, env: $2, insets: EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
+            }.padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
             .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar, isPressed: configuration.isPressed))
             .trait { $0.drawsOwnGlass = true }
@@ -566,7 +570,7 @@ struct GlassTabBar: View {
         let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
         let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
         let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != searchButton }
-        let tabs = shown.filter { !$0.element.isSearch } + shown.filter(\.element.isSearch)  // the search tab is always last
+        let tabs = shown.filter { !$0.element.isSearch && !$0.element.isMore } + shown.filter(\.element.isSearch) + shown.filter(\.element.isMore)  // the search tab is always last
         let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
             let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap

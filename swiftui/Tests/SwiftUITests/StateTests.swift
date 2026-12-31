@@ -75,6 +75,35 @@ import Testing
         model.used = 1234
         #expect(h.labels == ["1,234"])
     }
+    /// Each read goes through a key path that holds an object of its own, so what is still observed keeps that object.
+    final class Watched: Observable, @unchecked Sendable {
+        final class Read: Hashable, @unchecked Sendable {
+            static func == (a: Read, b: Read) -> Bool { a === b }
+            func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+        }
+        final class Weak { weak var read: Read?; init(_ r: Read) { read = r } }
+        let registrar = ObservationRegistrar()
+        var reads: [Weak] = []
+        subscript(read: Read) -> Int { 1 }
+        func value() -> Int {
+            let read = Read()
+            reads.append(Weak(read))
+            registrar.access(self, keyPath: \.[read])
+            return 1
+        }
+        var observed: Int { reads.filter { $0.read != nil }.count }
+    }
+    @Test func redrawnViewObservesOnce() {
+        struct V: View { let model: Watched; let n: Int; var body: some View { Text("\(n + model.value())") } }
+        struct Root: View { let model: Watched; @State var n = 0; var body: some View { VStack { Button("more") { n += 1 }; if n < 21 { V(model: model, n: n) } } } }
+        let model = Watched(), h = host(Root(model: model))
+        for _ in 0..<20 { h.tap(h.element(label: "more")) }
+        #expect(h.labels == ["more", "21"])
+        #expect(model.reads.count == 21)
+        #expect(model.observed <= 2)
+        h.tap(h.element(label: "more"))
+        #expect(model.observed <= 1)
+    }
     final class Legacy: ObservableObject { @Published var n = 0; nonisolated(unsafe) static var made = 0; init() { Self.made += 1 } }
     @Test func stateObjectIsMadeOnce() {
         struct V: View { @StateObject var model = Legacy(); let tag: Int; var body: some View { Button("n\(model.n)") { model.n += 1 } } }

@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 @_exported import UIKit
 
 // Signing in. There is no account here, so every request ends as if the person had closed the sheet.
@@ -8,13 +9,18 @@ public typealias ASPresentationAnchor = UIWindow
 let simulatedUser = ProcessInfo.processInfo.environment["SIM_APPLE_ID"].flatMap { $0.isEmpty ? nil : $0 }
 
 public let ASAuthorizationErrorDomain = "com.apple.AuthenticationServices.AuthorizationError"
-public struct ASAuthorizationError: CustomNSError, Hashable, Sendable {
+public struct ASAuthorizationError: CustomNSError, Hashable, @unchecked Sendable {
   public enum Code: Int, Sendable {
     case unknown = 1000, canceled, invalidResponse, notHandled, failed, notInteractive, matchedExcludedCredential, credentialImport, credentialExport, preferSignInWithApple, deviceNotConfiguredForPasskeyCreation
     public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASAuthorizationError)?.code == code }
   }
   public let code: Code
-  public init(_ code: Code) { self.code = code }
+  private let info: [String: Any]
+  public init(_ code: Code) { self.init(code, userInfo: [:]) }
+  public init(_ code: Code, userInfo: [String: Any]) { self.code = code; info = userInfo }
+  public var errorUserInfo: [String: Any] { info }
+  public static func == (a: Self, b: Self) -> Bool { a.code == b.code }
+  public func hash(into h: inout Hasher) { h.combine(code) }
   public static var errorDomain: String { ASAuthorizationErrorDomain }
   public var errorCode: Int { code.rawValue }
   public static let unknown = Code.unknown, canceled = Code.canceled, invalidResponse = Code.invalidResponse, notHandled = Code.notHandled, failed = Code.failed, notInteractive = Code.notInteractive, matchedExcludedCredential = Code.matchedExcludedCredential
@@ -63,7 +69,7 @@ public final class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProv
   public static let credentialRevokedNotification = NSNotification.Name("ASAuthorizationAppleIDCredentialRevokedNotification")
   public func createRequest() -> ASAuthorizationAppleIDRequest { ASAuthorizationAppleIDRequest(provider: self) }
   public func credentialState(forUserID userID: String) async throws -> CredentialState { userID == simulatedUser ? .authorized : .notFound }
-  public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
+  @preconcurrency public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
 }
 
 // MARK: Passwords, of which there are none
@@ -126,6 +132,13 @@ extension ASAuthorizationControllerDelegate {
         default: break
         }
       } catch { problem = error }
+    }
+    for request in requests {
+      switch request {
+      case is ASAuthorizationAppleIDRequest: simulatorHint("SIM_APPLE_ID", "Sign in with Apple was cancelled, because no account is set. Start the app with SIM_APPLE_ID=<user identifier> to sign in.")
+      case is ASAuthorizationPasswordRequest: simulatorHint("passwords", "The app asked for a saved password. There are none here, so the request was cancelled.")
+      default: if !PasskeyStore.isOn { simulatorHint("SIM_PASSKEYS", "The request for a passkey was cancelled. Start the app with SIM_PASSKEYS=1 to create and use passkeys.") }
+      }
     }
     return .failure(problem)
   }

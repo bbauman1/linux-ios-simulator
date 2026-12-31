@@ -268,7 +268,10 @@ private extension ResolvedText.Run.Line {
     var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash: 4; case .dashDot: 5; case .dashDotDot: 6 } }
 }
 extension SrColor {
-    init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
+    init(_ c: SwiftUI.Color.Resolved) {
+        func shown(_ v: Float) -> Double { Double(min(max(v, 0), 1)) }
+        self.init(r: shown(c.red), g: shown(c.green), b: shown(c.blue), a: Double(c.opacity))
+    }
 }
 private extension ResolvedText {
     func scaled(by scale: CGFloat) -> ResolvedText {

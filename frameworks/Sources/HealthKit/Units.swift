@@ -18,7 +18,7 @@ public enum HKMetricPrefix: Int, Sendable {
 
 /// A unit is a factor to base units and the power of each base dimension.
 open class HKUnit: NSObject, @unchecked Sendable {
-  enum Base: String, CaseIterable { case gram, meter, second, kelvin, liter, joule, pascal, siemens, volt, count, mole, hertz, decibel, unit, diopter, lux, appleEffort }
+  enum Base: String, CaseIterable { case gram, meter, second, kelvin, liter, joule, pascal, siemens, volt, count, mole, hertz, decibel, unit, diopter, prism, lux, angle, hearing, appleEffort }
   let factor: Double, offset: Double, powers: [Base: Int]
   open private(set) var unitString: String
   init(_ text: String, _ factor: Double, _ powers: [Base: Int], offset: Double = 0) {
@@ -37,7 +37,8 @@ open class HKUnit: NSObject, @unchecked Sendable {
     case "cal": return smallCalorie(); case "kcal": return kilocalorie(); case "Cal": return largeCalorie()
     case "mmHg": return millimeterOfMercury(); case "cmAq": return centimeterOfWater(); case "atm": return atmosphere(); case "inHg": return inchesOfMercury()
     case "fl_oz_us": return fluidOunceUS(); case "fl_oz_imp": return fluidOunceImperial(); case "pt_us": return pintUS(); case "pt_imp": return pintImperial()
-    case "cup_us": return cupUS(); case "cup_imp": return cupImperial(); case "IU": return internationalUnit(); case "dBASPL": return decibelAWeightedSoundPressureLevel()
+    case "cup_us": return cupUS(); case "cup_imp": return cupImperial(); case "IU": return internationalUnit(); case "dBASPL": return decibelAWeightedSoundPressureLevel(); case "dBHL": return decibelHearingLevel()
+    case "D": return diopter(); case "pD": return prismDiopter(); case "deg": return degreeAngle(); case "appleEffortScore": return appleEffortScore()
     default: break
     }
     for prefix in prefixes where text.hasPrefix(prefix.text) {
@@ -45,6 +46,7 @@ open class HKUnit: NSObject, @unchecked Sendable {
       case "g": return gramUnit(with: prefix); case "m": return meterUnit(with: prefix); case "s": return secondUnit(with: prefix)
       case "L", "l": return literUnit(with: prefix); case "J": return jouleUnit(with: prefix); case "Pa": return pascalUnit(with: prefix)
       case "S": return siemenUnit(with: prefix); case "V": return voltUnit(with: prefix); case "Hz": return hertzUnit(with: prefix); case "W": return wattUnit(with: prefix)
+      case "rad": return radianAngleUnit(with: prefix); case "lx": return luxUnit(with: prefix)
       case let rest where rest.hasPrefix("mol<"): return Double(rest.dropFirst(4).dropLast()).map { moleUnit(with: prefix, molarMass: $0) }
       default: continue
       }
@@ -88,6 +90,21 @@ open class HKUnit: NSObject, @unchecked Sendable {
   open override var description: String { unitString }
 
   private class func si(_ prefix: HKMetricPrefix, _ text: String, _ base: Base, _ factor: Double = 1) -> HKUnit { HKUnit(prefix.text + text, prefix.factor * factor, [base: 1]) }
+  open class func calorie() -> HKUnit { smallCalorie() }
+  open class func decibelHearingLevel() -> HKUnit { HKUnit("dBHL", 1, [.hearing: 1]) }
+  open class func diopter() -> HKUnit { HKUnit("D", 1, [.diopter: 1]) }
+  open class func prismDiopter() -> HKUnit { HKUnit("pD", 1, [.prism: 1]) }
+  open class func radianAngleUnit(with prefix: HKMetricPrefix) -> HKUnit { si(prefix, "rad", .angle) }
+  open class func radianAngle() -> HKUnit { radianAngleUnit(with: .none) }
+  open class func degreeAngle() -> HKUnit { HKUnit("deg", .pi / 180, [.angle: 1]) }
+  open class func luxUnit(with prefix: HKMetricPrefix) -> HKUnit { si(prefix, "lx", .lux) }
+  open class func lux() -> HKUnit { luxUnit(with: .none) }
+  open class func appleEffortScore() -> HKUnit { HKUnit("appleEffortScore", 1, [.appleEffort: 1]) }
+  // Which unit a formatter should use for this one. Others than those of the formatter are an error, as in Apple's.
+  private static func same<U>(_ unit: HKUnit, _ all: [(HKUnit, U)]) -> U { all.first { $0.0 == unit }?.1 ?? all.first { $0.0.powers == unit.powers }?.1 ?? { fatalError("no formatter unit for \(unit)") }() }
+  open class func energyFormatterUnit(from unit: HKUnit) -> EnergyFormatter.Unit { same(unit, [(.kilocalorie(), .kilocalorie), (.smallCalorie(), .calorie), (.jouleUnit(with: .kilo), .kilojoule), (.joule(), .joule)]) }
+  open class func lengthFormatterUnit(from unit: HKUnit) -> LengthFormatter.Unit { same(unit, [(.meter(), .meter), (.meterUnit(with: .kilo), .kilometer), (.meterUnit(with: .centi), .centimeter), (.meterUnit(with: .milli), .millimeter), (.inch(), .inch), (.foot(), .foot), (.yard(), .yard), (.mile(), .mile)]) }
+  open class func massFormatterUnit(from unit: HKUnit) -> MassFormatter.Unit { same(unit, [(.gramUnit(with: .kilo), .kilogram), (.gram(), .gram), (.pound(), .pound), (.ounce(), .ounce), (.stone(), .stone)]) }
   open class func gramUnit(with prefix: HKMetricPrefix) -> HKUnit { si(prefix, "g", .gram) }
   open class func gram() -> HKUnit { gramUnit(with: .none) }
   open class func ounce() -> HKUnit { HKUnit("oz", 28.349523125, [.gram: 1]) }

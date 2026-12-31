@@ -17,7 +17,7 @@ public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
   public init(mapItem: MKMapItem) { coordinate = nil; self.mapItem = mapItem }
   public var scene: MKLookAroundScene? { get async throws { if isCancelled { throw CancellationError() }; return nil } }
   /// No scene and no error: that is how iOS says that a place has none.
-  public func getSceneWithCompletionHandler(_ handler: @escaping @Sendable (MKLookAroundScene?, (any Error)?) -> Void) {
+  @preconcurrency public func getSceneWithCompletionHandler(_ handler: @escaping @Sendable (MKLookAroundScene?, (any Error)?) -> Void) {
     lock.withLock { loading = true }
     DispatchQueue.main.async { [self] in
       let stopped = lock.withLock { loading = false; return cancelled }
@@ -73,7 +73,7 @@ public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
   public init(scene: MKLookAroundScene, options: Options) {}
   /// Nobody has a scene to take a picture of.
   public var snapshot: Snapshot { get async throws { throw MKError(.serverFailure) } }
-  public func getSnapshotWithCompletionHandler(_ handler: @escaping @Sendable (Snapshot?, (any Error)?) -> Void) { DispatchQueue.main.async { handler(nil, MKError(.serverFailure)) } }
+  @preconcurrency public func getSnapshotWithCompletionHandler(_ handler: @escaping @Sendable (Snapshot?, (any Error)?) -> Void) { DispatchQueue.main.async { handler(nil, MKError(.serverFailure)) } }
   public func cancel() {}
 }
 

@@ -321,17 +321,17 @@ public enum SSLClientCertificateState: Int32, Sendable {
   case certSent
   case certRejected
 }
-public protocol OS_sec_certificate {
+public protocol OS_sec_certificate: NSObjectProtocol {
 }
-public protocol OS_sec_identity {
+public protocol OS_sec_identity: NSObjectProtocol {
 }
-public protocol OS_sec_object {
+public protocol OS_sec_object: NSObjectProtocol {
 }
-public protocol OS_sec_protocol_metadata {
+public protocol OS_sec_protocol_metadata: NSObjectProtocol {
 }
-public protocol OS_sec_protocol_options {
+public protocol OS_sec_protocol_options: NSObjectProtocol {
 }
-public protocol OS_sec_trust {
+public protocol OS_sec_trust: NSObjectProtocol {
 }
 public struct extension_data_format: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
@@ -390,7 +390,6 @@ nonisolated(unsafe) public let kSecMatchWidthInsensitive: CFString = "kSecMatchW
 nonisolated(unsafe) public let kSecUseKeychain: CFString = "kSecUseKeychain"
 public func SecAccessControlGetTypeID() -> CFTypeID { _missing("SecAccessControlGetTypeID") }
 @discardableResult public func SecItemExport(_ a: CFTypeRef, _ b: SecExternalFormat, _ c: SecItemImportExportFlags, _ d: UnsafePointer<SecItemImportExportKeyParameters>?, _ e: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
-public let SEC_KEY_IMPORT_EXPORT_PARAMS_VERSION: Int32 = 0
 public let kSecKeyKeyClass: Int32 = 0
 public let kSecKeyPrintName: Int32 = 0
 public let kSecKeyAlias: Int32 = 0
@@ -461,15 +460,7 @@ nonisolated(unsafe) public let kSecCodeAttributeUniversalFileOffset: CFString = 
 public func SecStaticCodeGetTypeID() -> CFTypeID { _missing("SecStaticCodeGetTypeID") }
 @discardableResult public func SecCodeCopyPath(_ a: SecStaticCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFURL?>) -> OSStatus { _idle(); return -4 }
 public func SecCodeCopyStaticCode(_ a: SecCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecStaticCode?>) -> OSStatus { _idle(); return -4 }
-public let kSecCSUseAllArchitectures: UInt32 = 0
 @discardableResult public func SecCodeCopySigningInformation(_ a: SecStaticCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFDictionary?>) -> OSStatus { _idle(); return -4 }
-public let kSecCSInternalInformation: UInt32 = 0
-public let kSecCSSigningInformation: UInt32 = 0
-public let kSecCSRequirementInformation: UInt32 = 0
-public let kSecCSDynamicInformation: UInt32 = 0
-public let kSecCSContentInformation: UInt32 = 0
-public let kSecCSSkipResourceDirectory: UInt32 = 0
-public let kSecCSCalculateCMSDigest: UInt32 = 0
 nonisolated(unsafe) public let kSecCodeInfoCdHashes: CFString = "kSecCodeInfoCdHashes"
 nonisolated(unsafe) public let kSecCodeInfoCertificates: CFString = "kSecCodeInfoCertificates"
 nonisolated(unsafe) public let kSecCodeInfoChangedFiles: CFString = "kSecCodeInfoChangedFiles"
@@ -505,8 +496,6 @@ public func SecRequirementCreateWithString(_ a: CFString, _ b: SecCSFlags, _ c: 
 @discardableResult public func SecRequirementCreateWithStringAndErrors(_ a: CFString, _ b: SecCSFlags, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?, _ d: UnsafeMutablePointer<SecRequirement?>) -> OSStatus { _idle(); return -4 }
 public func SecCodeCopyGuestWithAttributes(_ a: SecCode?, _ b: CFDictionary?, _ c: SecCSFlags, _ d: UnsafeMutablePointer<SecCode?>) -> OSStatus { _idle(); return -4 }
 // let kSecNoGuest: SecGuestRef
-public let kSecCSDedicatedHost: UInt32 = 0
-public let kSecCSGenerateGuestHash: UInt32 = 0
 nonisolated(unsafe) public let kSecGuestAttributeArchitecture: CFString = "kSecGuestAttributeArchitecture"
 nonisolated(unsafe) public let kSecGuestAttributeAudit: CFString = "kSecGuestAttributeAudit"
 nonisolated(unsafe) public let kSecGuestAttributeCanonical: CFString = "kSecGuestAttributeCanonical"
@@ -527,102 +516,7 @@ public func SecTaskCopyValuesForEntitlements(_ a: SecTask, _ b: CFArray, _ c: Un
 public func SecCodeCheckValidityWithErrors(_ a: SecCode, _ b: SecCSFlags, _ c: SecRequirement?, _ d: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecStaticCodeCheckValidity(_ a: SecStaticCode, _ b: SecCSFlags, _ c: SecRequirement?) -> OSStatus { _idle(); return -4 }
 public func SecStaticCodeCheckValidityWithErrors(_ a: SecStaticCode, _ b: SecCSFlags, _ c: SecRequirement?, _ d: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> OSStatus { _idle(); return -4 }
-public let kSecCSCheckAllArchitectures: UInt32 = 0
-public let kSecCSDoNotValidateExecutable: UInt32 = 0
-public let kSecCSDoNotValidateResources: UInt32 = 0
-public let kSecCSBasicValidateOnly: UInt32 = 0
-public let kSecCSCheckNestedCode: UInt32 = 0
-public let kSecCSStrictValidate: UInt32 = 0
-public let kSecCSFullReport: UInt32 = 0
-public let kSecCSCheckGatekeeperArchitectures: UInt32 = 0
-public let kSecCSRestrictSymlinks: UInt32 = 0
-public let kSecCSRestrictToAppLike: UInt32 = 0
-public let kSecCSRestrictSidebandData: UInt32 = 0
-public let kSecCSUseSoftwareSigningCert: UInt32 = 0
-public let kSecCSValidatePEH: UInt32 = 0
-public let kSecCSSingleThreaded: UInt32 = 0
-public let errSecCSAmbiguousBundleFormat: OSStatus = 0
-public let errSecCSBadBundleFormat: OSStatus = 0
-public let errSecCSBadDictionaryFormat: OSStatus = 0
-public let errSecCSBadDiskImageFormat: OSStatus = 0
-public let errSecCSBadObjectFormat: OSStatus = 0
-public let errSecCSDBAccess: OSStatus = 0
-public let errSecCSDBDenied: OSStatus = 0
-public let errSecCSDbCorrupt: OSStatus = 0
-public let errSecCSSigDBAccess: OSStatus = 0
-public let errSecCSSigDBDenied: OSStatus = 0
-public let errSecCSHostProtocolContradiction: OSStatus = 0
-public let errSecCSHostProtocolDedicationError: OSStatus = 0
-public let errSecCSHostProtocolInvalidAttribute: OSStatus = 0
-public let errSecCSHostProtocolInvalidHash: OSStatus = 0
-public let errSecCSHostProtocolNotProxy: OSStatus = 0
-public let errSecCSHostProtocolRelativePath: OSStatus = 0
-public let errSecCSHostProtocolStateError: OSStatus = 0
-public let errSecCSHostProtocolUnrelated: OSStatus = 0
-public let errSecCSSignatureFailed: OSStatus = 0
-public let errSecCSSignatureInvalid: OSStatus = 0
-public let errSecCSSignatureNotVerifiable: OSStatus = 0
-public let errSecCSSignatureUnsupported: OSStatus = 0
-public let errSecCSUnsigned: OSStatus = 0
-public let errSecCSUnsignedNestedCode: OSStatus = 0
-public let errSecCSUnsupportedDigestAlgorithm: OSStatus = 0
-public let errSecCSSignatureUntrusted: OSStatus = 0
-public let errSecCSDSStoreSymlink: OSStatus = 0
-public let errSecCSFileHardQuarantined: OSStatus = 0
-public let errSecCSInvalidSymlink: OSStatus = 0
-public let errSecCSNoMainExecutable: OSStatus = 0
-public let errSecCSRegularFile: OSStatus = 0
-public let errSecCSUnsealedAppRoot: OSStatus = 0
-public let errSecCSUnsealedFrameworkRoot: OSStatus = 0
-public let errSecCSResourceDirectoryFailed: OSStatus = 0
-public let errSecCSResourceNotSupported: OSStatus = 0
-public let errSecCSResourceRulesInvalid: OSStatus = 0
-public let errSecCSResourcesInvalid: OSStatus = 0
-public let errSecCSResourcesNotFound: OSStatus = 0
-public let errSecCSResourcesNotSealed: OSStatus = 0
-public let errSecCSBadCallbackValue: OSStatus = 0
-public let errSecCSBadFrameworkVersion: OSStatus = 0
-public let errSecCSBadLVArch: OSStatus = 0
-public let errSecCSBadMainExecutable: OSStatus = 0
-public let errSecCSBadNestedCode: OSStatus = 0
-public let errSecCSBadResource: OSStatus = 0
-public let errSecCSCMSTooLarge: OSStatus = 0
-public let errSecCSCancelled: OSStatus = 0
-public let errSecCSGuestInvalid: OSStatus = 0
-public let errSecCSHelperFailed: OSStatus = 0
-public let errSecCSHostReject: OSStatus = 0
-public let errSecCSInfoPlistFailed: OSStatus = 0
-public let errSecCSInternalError: OSStatus = 0
-public let errSecCSInvalidAttributeValues: OSStatus = 0
-public let errSecCSInvalidFlags: OSStatus = 0
-public let errSecCSInvalidObjectRef: OSStatus = 0
-public let errSecCSInvalidPlatform: OSStatus = 0
-public let errSecCSMultipleGuests: OSStatus = 0
-public let errSecCSNoMatches: OSStatus = 0
-public let errSecCSNoSuchCode: OSStatus = 0
-public let errSecCSNotAHost: OSStatus = 0
-public let errSecCSNotAppLike: OSStatus = 0
-public let errSecCSNotSupported: OSStatus = 0
-public let errSecCSObjectRequired: OSStatus = 0
-public let errSecCSOutdated: OSStatus = 0
-public let errSecCSReqFailed: OSStatus = 0
-public let errSecCSReqInvalid: OSStatus = 0
-public let errSecCSReqUnsupported: OSStatus = 0
-public let errSecCSStaticCodeChanged: OSStatus = 0
-public let errSecCSStaticCodeNotFound: OSStatus = 0
-public let errSecCSTooBig: OSStatus = 0
-public let errSecCSUnimplemented: OSStatus = 0
-public let errSecCSUnsupportedGuestAttributes: OSStatus = 0
-public let errSecCSVetoed: OSStatus = 0
-public let errSecCSWeakResourceEnvelope: OSStatus = 0
-public let errSecCSWeakResourceRules: OSStatus = 0
-public let errSecCSBadTeamIdentifier: OSStatus = 0
-public let errSecCSInvalidAssociatedFileData: OSStatus = 0
-public let errSecCSInvalidTeamIdentifier: OSStatus = 0
 public let errSecMultipleExecSegments: OSStatus = 0
-public let errSecCSInvalidEntitlements: OSStatus = 0
-public let errSecCSInvalidRuntimeVersion: OSStatus = 0
-public let errSecCSRevokedNotarization: OSStatus = 0
 nonisolated(unsafe) public let kSecCFErrorArchitecture: CFString = "kSecCFErrorArchitecture"
 nonisolated(unsafe) public let kSecCFErrorPattern: CFString = "kSecCFErrorPattern"
 nonisolated(unsafe) public let kSecCFErrorResourceSeal: CFString = "kSecCFErrorResourceSeal"
@@ -869,12 +763,6 @@ public func SecTrustGetNetworkFetchAllowed(_ a: SecTrust, _ b: UnsafeMutablePoin
 public func SecTrustSetSignedCertificateTimestamps(_ a: SecTrust, _ b: CFArray?) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecTrustSettingsCopyCertificates(_ a: SecTrustSettingsDomain, _ b: UnsafeMutablePointer<CFArray?>?) -> OSStatus { _idle(); return -4 }
 public func SecTrustSettingsCopyModificationDate(_ a: SecCertificate, _ b: SecTrustSettingsDomain, _ c: UnsafeMutablePointer<CFDate?>) -> OSStatus { _idle(); return -4 }
-public let kSecTrustSettingsPolicy: String = "kSecTrustSettingsPolicy"
-public let kSecTrustSettingsApplication: String = "kSecTrustSettingsApplication"
-public let kSecTrustSettingsPolicyString: String = "kSecTrustSettingsPolicyString"
-public let kSecTrustSettingsKeyUsage: String = "kSecTrustSettingsKeyUsage"
-public let kSecTrustSettingsAllowedError: String = "kSecTrustSettingsAllowedError"
-public let kSecTrustSettingsResult: String = "kSecTrustSettingsResult"
 @discardableResult public func SecTrustSettingsCopyTrustSettings(_ a: SecCertificate, _ b: SecTrustSettingsDomain, _ c: UnsafeMutablePointer<CFArray?>) -> OSStatus { _idle(); return -4 }
 public func SecTrustSettingsCreateExternalRepresentation(_ a: SecTrustSettingsDomain, _ b: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecTrustSettingsImportExternalRepresentation(_ a: SecTrustSettingsDomain, _ b: CFData) -> OSStatus { _idle(); return -4 }
@@ -1314,154 +1202,15 @@ nonisolated(unsafe) public let kCMSEncoderDigestAlgorithmSHA256: CFString = "kCM
 // let CSSM_X509_DATAFORMAT_PAIR: extension_data_format
 // let CSSM_X509_DATAFORMAT_PARSED: extension_data_format
 public let errSSLEarlyDataRejected: OSStatus = -9890
-public let errSecCSCMSConstructionFailed: OSStatus = 0
-public let errSecCSRemoteSignerFailed: OSStatus = 0
 public let errSecCertificateDuplicateExtension: OSStatus = -67903
 public let errSecCertificateIsCA: OSStatus = -67902
 public let errSecInvalidCRLAuthority: OSStatus = -67827
 public let errSecInvalidTupleCredentials: OSStatus = -67852
 public let errSecRestrictedAPI: OSStatus = -34020
 // let kCSSM_APPLEDL_MASK_MODE: cssm_appledl_open_parameters_mask
-public let kSecCSAllowNetworkAccess: UInt32 = 0
-public let kSecCSFastExecutableValidation: UInt32 = 0
-public let CE_CD_AffiliationChanged: Int32 = 0
-public let CE_CD_CACompromise: Int32 = 0
-public let CE_CD_CertificateHold: Int32 = 0
-public let CE_CD_CessationOfOperation: Int32 = 0
-public let CE_CD_KeyCompromise: Int32 = 0
-public let CE_CD_Superseded: Int32 = 0
-public let CE_CD_Unspecified: Int32 = 0
-public let CE_CR_AffiliationChanged: Int32 = 0
-public let SecCECR_AffiliationChanged: Int32 = 0
-public let CE_CR_CACompromise: Int32 = 0
-public let SecCECR_CACompromise: Int32 = 0
-public let CE_CR_CertificateHold: Int32 = 0
-public let SecCECR_CertificateHold: Int32 = 0
-public let CE_CR_CessationOfOperation: Int32 = 0
-public let SecCECR_CessationOfOperation: Int32 = 0
-public let CE_CR_KeyCompromise: Int32 = 0
-public let SecCECR_KeyCompromise: Int32 = 0
-public let CE_CR_RemoveFromCRL: Int32 = 0
-public let SecCECR_RemoveFromCRL: Int32 = 0
-public let CE_CR_Superseded: Int32 = 0
-public let SecCECR_Superseded: Int32 = 0
-public let CE_CR_Unspecified: Int32 = 0
-public let SecCECR_Unspecified: Int32 = 0
-public let CE_KU_CRLSign: Int32 = 0
-public let SecCEKU_CRLSign: Int32 = 0
-public let CE_KU_DataEncipherment: Int32 = 0
-public let SecCEKU_DataEncipherment: Int32 = 0
-public let CE_KU_DecipherOnly: Int32 = 0
-public let SecCEKU_DecipherOnly: Int32 = 0
-public let CE_KU_DigitalSignature: Int32 = 0
-public let SecCEKU_DigitalSignature: Int32 = 0
-public let CE_KU_EncipherOnly: Int32 = 0
-public let SecCEKU_EncipherOnly: Int32 = 0
-public let CE_KU_KeyAgreement: Int32 = 0
-public let SecCEKU_KeyAgreement: Int32 = 0
-public let CE_KU_KeyCertSign: Int32 = 0
-public let SecCEKU_KeyCertSign: Int32 = 0
-public let CE_KU_KeyEncipherment: Int32 = 0
-public let SecCEKU_KeyEncipherment: Int32 = 0
-public let CE_KU_NonRepudiation: Int32 = 0
-public let SecCEKU_NonRepudiation: Int32 = 0
-public let APPLE_ADS_OID_LENGTH: Int32 = 0
-public let APPLE_ALG_OID_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_APPLEID_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_APPLEID_SHARING_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_MACAPPSTORE_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_MACAPPSTORE_RECEIPT_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_MOBILE_STORE_SIGNING_LENGTH: Int32 = 0
-public let APPLE_CERT_POLICIES_TEST_MOBILE_STORE_SIGNING_LENGTH: Int32 = 0
-public let APPLE_DOTMAC_CERT_EXTEN_OID_LENGTH: Int32 = 0
-public let APPLE_DOTMAC_CERT_OID_LENGTH: Int32 = 0
-public let APPLE_DOTMAC_CERT_REQ_OID_LENGTH: Int32 = 0
-public let APPLE_DOTMAC_CERT_REQ_VALUE_OID_LENGTH: Int32 = 0
-public let APPLE_EKU_CODE_SIGNING_LENGTH: Int32 = 0
-public let APPLE_EKU_OID_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_AAI_INTERMEDIATE_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_APPLEID_INTERMEDIATE_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_APPLEID_SHARING_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_CODE_SIGNING_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_ESCROW_SERVICE_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_INTERMEDIATE_MARKER_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_ITMS_INTERMEDIATE_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_MACAPPSTORE_RECEIPT_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_OID_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_SYSINT2_INTERMEDIATE_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_WWDR_INTERMEDIATE_LENGTH: Int32 = 0
-public let APPLE_OID_LENGTH: Int32 = 0
-public let APPLE_TP_OID_LENGTH: Int32 = 0
-public let INTEL_CDSASECURITY_LENGTH: Int32 = 0
-public let INTEL_CERT_AND_PRIVATE_KEY_2_0_LENGTH: Int32 = 0
-public let INTEL_LENGTH: Int32 = 0
-public let INTEL_SEC_ALGS_LENGTH: Int32 = 0
-public let INTEL_SEC_FORMATS_LENGTH: Int32 = 0
-public let INTEL_SEC_OBJECT_BUNDLE_LENGTH: Int32 = 0
-public let INTEL_X509V2_CRL_R08_LENGTH: Int32 = 0
-public let INTEL_X509V3_CERT_PRIVATE_EXTENSIONS_LENGTH: Int32 = 0
-public let INTEL_X509V3_CERT_R08_LENGTH: Int32 = 0
-public let INTEL_X509V3_SIGN_R08_LENGTH: Int32 = 0
-public let INTEL_X509_C_DATATYPE: Int32 = 0
-public let INTEL_X509_LDAPSTRING_DATATYPE: Int32 = 0
 public let NETSCAPE_BASE_OID_LEN: Int32 = 0
 public let NETSCAPE_CERT_EXTEN_LENGTH: Int32 = 0
 public let NETSCAPE_CERT_POLICY_LENGTH: Int32 = 0
-public let OID_AD_LENGTH: Int32 = 0
-public let OID_AD_OCSP_LENGTH: Int32 = 0
-public let OID_ANSI_X9_42_LEN: Int32 = 0
-public let OID_ANSI_X9_42_NAMED_SCHEME_LEN: Int32 = 0
-public let OID_ANSI_X9_42_SCHEME_LEN: Int32 = 0
-public let OID_ANSI_X9_62_ELL_CURVE_LEN: Int32 = 0
-public let OID_ANSI_X9_62_LEN: Int32 = 0
-public let OID_ANSI_X9_62_SIG_TYPE_LEN: Int32 = 0
-public let OID_ATTR_TYPE_LENGTH: Int32 = 0
-public let OID_CERTICOM_ELL_CURVE_LEN: Int32 = 0
-public let OID_CERTICOM_LEN: Int32 = 0
-public let OID_DS: Int32 = 0
-public let OID_DS_LENGTH: Int32 = 0
-public let OID_ETSI_LENGTH: Int32 = 0
-public let OID_ETSI_QCS_LENGTH: Int32 = 0
-public let OID_EXTENSION_LENGTH: Int32 = 0
-public let OID_ISO_CCITT_DIR_SERVICE: Int32 = 0
-public let OID_ISO_IDENTIFIED_ORG: Int32 = 0
-public let OID_ISO_MEMBER: Int32 = 0
-public let OID_ISO_MEMBER_LENGTH: Int32 = 0
-public let OID_ISO_STANDARD: Int32 = 0
-public let OID_ITU_RFCDATA: Int32 = 0
-public let OID_ITU_RFCDATA_2342_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_2342_UCL_DIRECTORYPILOT_ATTRIBUTES_DOMAINCOMPONENT_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_2342_UCL_DIRECTORYPILOT_ATTRIBUTES_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_2342_UCL_DIRECTORYPILOT_ATTRIBUTES_USERID_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_2342_UCL_DIRECTORYPILOT_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_2342_UCL_LENGTH: Int32 = 0
-public let OID_ITU_RFCDATA_MEMBER_LENGTH: Int32 = 0
-public let OID_KERBv5_LEN: Int32 = 0
-public let OID_KERBv5_PKINIT_LEN: Int32 = 0
-public let OID_KP_LENGTH: Int32 = 0
-public let OID_NIST_HASHALG_LENGTH: Int32 = 0
-public let OID_OIW_ALGORITHM_LENGTH: Int32 = 0
-public let OID_OIW_LENGTH: Int32 = 0
-public let OID_OIW_SECSIG_LENGTH: Int32 = 0
-public let OID_OTHER_NAME_LENGTH: Int32 = 0
-public let OID_PDA_LENGTH: Int32 = 0
-public let OID_PE_LENGTH: Int32 = 0
-public let OID_PKCS_11_LENGTH: Int32 = 0
-public let OID_PKCS_12_LENGTH: Int32 = 0
-public let OID_PKCS_1_LENGTH: Int32 = 0
-public let OID_PKCS_3_LENGTH: Int32 = 0
-public let OID_PKCS_5_LENGTH: Int32 = 0
-public let OID_PKCS_7_LENGTH: Int32 = 0
-public let OID_PKCS_9_LENGTH: Int32 = 0
-public let OID_PKCS_LENGTH: Int32 = 0
-public let OID_PKIX_LENGTH: Int32 = 0
-public let OID_QCS_LENGTH: Int32 = 0
-public let OID_QT_LENGTH: Int32 = 0
-public let OID_RSA_ENCRYPT_LENGTH: Int32 = 0
-public let OID_RSA_HASH_LENGTH: Int32 = 0
-public let OID_RSA_LENGTH: Int32 = 0
-public let OID_US_LENGTH: Int32 = 0
 // let oidAdCAIssuer: DERItem
 // let oidAdOCSP: DERItem
 // let oidAnsip384r1: DERItem
@@ -1542,17 +1291,6 @@ public let OID_US_LENGTH: Int32 = 0
 // let oidSubjectAltName: DERItem
 // let oidSubjectInfoAccess: DERItem
 // let oidSubjectKeyIdentifier: DERItem
-public let APPLE_EXTENSION_DEVELOPER_AUTHENTICATION_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_PROVISIONING_PROFILE_SIGNING_LENGTH: Int32 = 0
-public let APPLE_EXTENSION_SERVER_AUTHENTICATION_LENGTH: Int32 = 0
-public let CE_NCT_ObjSign: Int32 = 0
-public let CE_NCT_ObjSignCA: Int32 = 0
-public let CE_NCT_Reserved: Int32 = 0
-public let CE_NCT_SMIME: Int32 = 0
-public let CE_NCT_SMIME_CA: Int32 = 0
-public let CE_NCT_SSL_CA: Int32 = 0
-public let CE_NCT_SSL_Client: Int32 = 0
-public let CE_NCT_SSL_Server: Int32 = 0
 public let kKeychainDbSuffix: String = "kKeychainDbSuffix"
 public func SSLCreateContext(_ a: CFAllocator?, _ b: SSLProtocolSide, _ c: SSLConnectionType) -> SSLContext? { _idle(); return nil }
 public func SSLContextGetTypeID() -> CFTypeID { _missing("SSLContextGetTypeID") }
@@ -1870,8 +1608,6 @@ public func sec_protocol_options_get_default_min_dtls_protocol_version() -> tls_
 public func sec_protocol_options_get_default_min_tls_protocol_version() -> tls_protocol_version_t { _idle(); return .TLSv10 }
 public func sec_release(_ a: UnsafeMutableRawPointer!) { _idle() }
 public func sec_retain(_ a: UnsafeMutableRawPointer!) -> UnsafeMutableRawPointer! { _idle(); return nil }
-public let errSecErrnoBase: Int32 = 0
-public let errSecErrnoLimit: Int32 = 0
 public let kKeychainSuffix: String = "kKeychainSuffix"
 public let kSystemKeychainDir: String = "kSystemKeychainDir"
 public let kSystemKeychainName: String = "kSystemKeychainName"
@@ -1884,14 +1620,8 @@ nonisolated(unsafe) public let kSecMatchHostOrSubdomainOfHost: CFString = "kSecM
 @discardableResult public func SecCodeValidateFileResource(_ a: SecStaticCode, _ b: CFString, _ c: CFData, _ d: SecCSFlags) -> OSStatus { _idle(); return -4 }
 public func SecTaskGetCodeSignStatus(_ a: SecTask) -> UInt32 { _idle(); return 0 }
 // let TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256: SSLCipherSuite
-public let errSecCSDetachedCertificates: OSStatus = 0
-public let errSecCSMultipleSelfSigning: OSStatus = 0
-public let errSecCSRemoteSignerFirstSlotFull: OSStatus = 0
-public let errSecCSRemoteSignerSecondSlotFull: OSStatus = 0
-public let errSecCSUnsupportedAlgorithm: OSStatus = 0
 public let errSecMissingQualifiedCertStatement: OSStatus = -67904
 nonisolated(unsafe) public let kSecCFErrorDetachedCertificates: CFString = "kSecCFErrorDetachedCertificates"
-public let kSecCSMaxSignatures: Int = 0
 nonisolated(unsafe) public let kSecCodeInfoChosenSignature: CFString = "kSecCodeInfoChosenSignature"
 nonisolated(unsafe) public let kSecCodeInfoSignerInfoSKID: CFString = "kSecCodeInfoSignerInfoSKID"
 nonisolated(unsafe) public let kSecCodeInfoTotalSignatures: CFString = "kSecCodeInfoTotalSignatures"

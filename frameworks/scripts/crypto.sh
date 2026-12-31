@@ -5,17 +5,19 @@
 set -euo pipefail
 commit=df01f95c89b1e93435419ed15ffd51c9d98293db   # 5.4.0
 work=${FRAMEWORKS_CACHE:-$HOME/.cache/simulator-frameworks}/swift-crypto-$commit
-prepared="$work/prepared-3"
+prepared="$work/prepared-4"
 if [ ! -e "$prepared/done" ]; then
   exec 3>&1 1>&2
   mkdir -p "$work"
-  if [ ! -d "$work/src/.git" ]; then
+  if ! git --git-dir="$work/src/.git" rev-parse -q --verify HEAD > /dev/null 2>&1; then  # also after a download that was cut off
     git init -q "$work/src"
     git -C "$work/src" fetch -q --depth 1 https://github.com/apple/swift-crypto "$commit"
     git -C "$work/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
   fi
   src="$work/src/Sources"
   export src prepared
+  mkdir -p "$prepared"
+  [ ! -e "$work/prepared-3/done" ] || cp -n "$work/prepared-3/libCCryptoBoringSSL.a" "$prepared/"
   if [ ! -e "$prepared/libCCryptoBoringSSL.a" ]; then   # the slow part
   mkdir -p "$prepared/objects"
   # The same files that swift-crypto's Package.swift leaves out.
@@ -46,7 +48,7 @@ if [ ! -e "$prepared/done" ]; then
     fi
     printf -- '-Xcc -fmodule-map-file=%s -Xcc -I%s ' "$map" "$src/$m/include"
   done > "$prepared/swift-flags"
-  printf -- '-I %s -package-name swift-crypto -DCRYPTO_IN_SWIFTPM -enable-experimental-feature Lifetimes -enable-experimental-feature SourceWarningControl -enable-upcoming-feature MemberImportVisibility\n' "$prepared/support" >> "$prepared/swift-flags"
+  printf -- '-I %s -package-name cryptokit -DCRYPTO_IN_SWIFTPM -enable-experimental-feature Lifetimes -enable-experimental-feature SourceWarningControl -enable-upcoming-feature MemberImportVisibility\n' "$prepared/support" >> "$prepared/swift-flags"
   ar rcs "$prepared/libCryptoSupport.a" "$prepared"/support/*.o
 
   # Crypto re-exports CryptoKit where that exists. Here it is CryptoKit, so that branch has to go. The wrapper module
@@ -55,6 +57,8 @@ if [ ! -e "$prepared/done" ]; then
   cp -rT "$src/Crypto" "$prepared/CryptoKit"
   mkdir "$prepared/CryptoKit/BoringWrapper"
   find "$src/CryptoBoringWrapper" -name '*.swift' | while read -r f; do cp "$f" "$prepared/CryptoKit/BoringWrapper/Wrapper_$(basename "$f")"; done
+  # An app can have swift-crypto itself, whose public names would clash with these.
+  sed -i -E 's/^( *)public /\1/; s/@usableFromInline package /@usableFromInline /' "$prepared"/CryptoKit/BoringWrapper/*.swift
   # Two small helpers exist in both modules.
   rm "$prepared/CryptoKit/BoringWrapper/Wrapper_Data+Span.swift" "$prepared/CryptoKit/Util/BoringSSL/RNG_boring.swift"
   find "$prepared/CryptoKit" -name '*.swift' -exec sed -i -E 's/#if canImport\(CryptoKit\)$/#if false/; s/\bCrypto\./CryptoKit./g; s/\bCryptoBoringWrapper\./CryptoKit./g; /^import CryptoBoringWrapper$/d' {} +

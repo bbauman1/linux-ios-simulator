@@ -6,14 +6,14 @@ public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
   public static let LABiometryNone = Self.none }
 public let LAErrorDomain = "com.apple.LocalAuthentication"
 public struct LAError: CustomNSError, Error, Sendable {
-  public enum Code: Int, Sendable { case authenticationFailed = -1, userCancel = -2, userFallback = -3, systemCancel = -4, passcodeNotSet = -5, biometryNotAvailable = -6, biometryNotEnrolled = -7, biometryLockout = -8, appCancel = -9, invalidContext = -10, notInteractive = -1004 }
+  public enum Code: Int, Sendable { case authenticationFailed = -1, userCancel = -2, userFallback = -3, systemCancel = -4, passcodeNotSet = -5, biometryNotAvailable = -6, biometryNotEnrolled = -7, biometryLockout = -8, appCancel = -9, invalidContext = -10, companionNotAvailable = -11, notInteractive = -1004 }
   public let code: Code
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { LAErrorDomain }
   public var errorCode: Int { code.rawValue }
   public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: "\(code)"] }
   public static let authenticationFailed = Code.authenticationFailed, userCancel = Code.userCancel, userFallback = Code.userFallback, systemCancel = Code.systemCancel, passcodeNotSet = Code.passcodeNotSet
-  public static let biometryNotAvailable = Code.biometryNotAvailable, biometryNotEnrolled = Code.biometryNotEnrolled, biometryLockout = Code.biometryLockout, appCancel = Code.appCancel, invalidContext = Code.invalidContext
+  public static let biometryNotAvailable = Code.biometryNotAvailable, biometryNotEnrolled = Code.biometryNotEnrolled, biometryLockout = Code.biometryLockout, appCancel = Code.appCancel, invalidContext = Code.invalidContext, companionNotAvailable = Code.companionNotAvailable
 }
 
 /// Answers at once, without a prompt. `SIM_BIOMETRY` is the hardware: `face` (the default), `touch`, `none` or `unenrolled`.

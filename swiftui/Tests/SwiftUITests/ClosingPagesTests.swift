@@ -57,4 +57,37 @@ import Testing
         host.tap(host.control(label: "Row"))
         #expect(host.labels.contains("Taps 1"))
     }
+
+    /// A stack's state has actions that hold the stack. Whatever the app gave the pages stayed in memory with it.
+    private final class Model { nonisolated(unsafe) static var count = 0; let text = "Inside"; init() { Self.count += 1 }; deinit { Self.count -= 1 } }
+    private struct Settings: View {
+        @State private var model = Model()
+        @State private var path: [Int] = []
+        @Environment(\.dismiss) private var dismiss
+        var body: some View {
+            NavigationStack(path: $path) {
+                List { Button("Next") { path = [1] }; Text(model.text) }
+                    .navigationDestination(for: Int.self) { Text("Number \($0) \(model.text)") }
+                    .toolbar { Button("Done") { dismiss() } }.navigationTitle("Settings")
+            }
+        }
+    }
+    private struct Opener: View {
+        @State var isShown = false
+        var body: some View { Button("Open") { isShown = true }.sheet(isPresented: $isShown) { Settings() } }
+    }
+    @Test func aClosedStackLeavesNothingBehind() {
+        let host = phone(Opener())
+        var time = 0.0
+        func settle() { for _ in 0..<80 { time += 1 / 30.0; host.advance(to: time) } }
+        for _ in 0..<4 {
+            host.tap(host.control(label: "Open")); settle()
+            host.tap(host.control(label: "Next")); settle()
+            #expect(host.labels.contains("Number 1 Inside"))
+            host.tap(host.control(label: "Settings")); settle()
+            host.tap(host.control(label: "Done")); settle()
+            #expect(!host.labels.contains("Inside"))
+        }
+        #expect(Model.count <= 1)  // the drawing can still have the last one
+    }
 }

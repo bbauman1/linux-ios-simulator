@@ -34,6 +34,7 @@ public struct AccessibilityCustomContentKey: Equatable, Sendable {
     let id: String
     nonisolated public init(_ label: Text, id: String) { self.id = id }
     nonisolated public init(_ labelKey: LocalizedStringKey, id: String) { self.id = id }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ labelKey: S, id: String) { self.id = id }
     nonisolated public init(_ labelKey: LocalizedStringKey) { id = labelKey.key }
 }
 public struct AccessibilitySystemRotor: Hashable, Sendable {
@@ -95,6 +96,7 @@ extension View {
     nonisolated public func accessibilityScrollAction(_ handler: @escaping (Edge) -> Void) -> some View { self }
     nonisolated public func accessibilityScrollStatus(_ status: Text, isEnabled: Bool = true) -> some View { self }
     nonisolated public func accessibilityScrollStatus(_ status: LocalizedStringKey, isEnabled: Bool = true) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityScrollStatus<S: StringProtocol>(_ status: S, isEnabled: Bool = true) -> some View { self }
     nonisolated public func accessibilityDefaultFocus<V: Hashable>(_ binding: AccessibilityFocusState<V>.Binding, _ value: V) -> some View { self }
     nonisolated public func accessibilityRotorEntry<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
     nonisolated public func accessibilityRotor<C: AccessibilityRotorContent>(_ systemRotor: AccessibilitySystemRotor, @AccessibilityRotorContentBuilder entries: @escaping () -> C) -> some View { self }
@@ -104,12 +106,15 @@ extension View {
     nonisolated public func accessibilityRotor<Entry: Identifiable>(_ systemRotor: AccessibilitySystemRotor, entries: [Entry], entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor<Entry: Identifiable>(_ label: Text, entries: [Entry], entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor<Entry: Identifiable>(_ labelKey: LocalizedStringKey, entries: [Entry], entryLabel: KeyPath<Entry, String>) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityRotor<S: StringProtocol, Entry: Identifiable>(_ labelKey: S, entries: [Entry], entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor<Entry, ID: Hashable>(_ systemRotor: AccessibilitySystemRotor, entries: [Entry], entryID: KeyPath<Entry, ID>, entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor<Entry, ID: Hashable>(_ label: Text, entries: [Entry], entryID: KeyPath<Entry, ID>, entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor<Entry, ID: Hashable>(_ labelKey: LocalizedStringKey, entries: [Entry], entryID: KeyPath<Entry, ID>, entryLabel: KeyPath<Entry, String>) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityRotor<S: StringProtocol, Entry, ID: Hashable>(_ labelKey: S, entries: [Entry], entryID: KeyPath<Entry, ID>, entryLabel: KeyPath<Entry, String>) -> some View { self }
     nonisolated public func accessibilityRotor(_ systemRotor: AccessibilitySystemRotor, textRanges: [Range<String.Index>]) -> some View { self }
     nonisolated public func accessibilityRotor(_ label: Text, textRanges: [Range<String.Index>]) -> some View { self }
     nonisolated public func accessibilityRotor(_ labelKey: LocalizedStringKey, textRanges: [Range<String.Index>]) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityRotor<S: StringProtocol>(_ labelKey: S, textRanges: [Range<String.Index>]) -> some View { self }
 }
 extension Text {
     nonisolated public func accessibilityHeading(_ level: AccessibilityHeadingLevel) -> Text { self }
@@ -122,7 +127,9 @@ extension View {
     @_disfavoredOverload nonisolated public func accessibilityCustomContent<V: StringProtocol>(_ key: AccessibilityCustomContentKey, _ value: V, importance: AXCustomContent.Importance = .default) -> some View { self }
     nonisolated public func accessibilityCustomContent(_ label: Text, _ value: Text, importance: AXCustomContent.Importance = .default) -> some View { self }
     nonisolated public func accessibilityCustomContent(_ labelKey: LocalizedStringKey, _ value: Text, importance: AXCustomContent.Importance = .default) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityCustomContent<S: StringProtocol>(_ labelKey: S, _ value: Text, importance: AXCustomContent.Importance = .default) -> some View { self }
     nonisolated public func accessibilityCustomContent(_ labelKey: LocalizedStringKey, _ valueKey: LocalizedStringKey, importance: AXCustomContent.Importance = .default) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityCustomContent<S: StringProtocol>(_ labelKey: S, _ valueKey: S, importance: AXCustomContent.Importance = .default) -> some View { self }
     @_disfavoredOverload nonisolated public func accessibilityCustomContent<V: StringProtocol>(_ labelKey: LocalizedStringKey, _ value: V, importance: AXCustomContent.Importance = .default) -> some View { self }
 }
 #endif

@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 
 public let SKErrorDomain = "SKErrorDomain"
 public struct SKError: CustomNSError, Error, Sendable {
@@ -115,7 +116,7 @@ open class SKProductsRequest: SKRequest, @unchecked Sendable {
   /// Asks for nothing.
   public override init() { identifiers = [] }
   override func finish() {
-    let found = Store.shared.products.filter { identifiers.contains($0.id) }
+    let found = Store.shared.products(named: Set(identifiers))
     (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: SKProductsResponse(found.map(SKProduct.init), identifiers.subtracting(found.map(\.id)).sorted()))
   }
 }

@@ -150,7 +150,9 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
+        // The installed tools don't know the names of systems newer than themselves, such as `.iOS(.v27)`.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
+            .replacing(#/\.v(?:2[7-9]|[3-9][0-9])(?:_[0-9]+)?\b/#, with: ".v26")
     }
 
     /// Asked for only once, and only when there are packages to read.

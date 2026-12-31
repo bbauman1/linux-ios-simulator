@@ -2,7 +2,7 @@
 // sound in space, skeletons and captures. The other files hold what works.
 @_exported import Foundation
 @_exported import UIKit
-@_exported import SwiftUI
+import SwiftUI
 @_exported import CoreGraphics
 import CoreVideo
 import CoreMedia
@@ -34,7 +34,7 @@ extension Entity {
   public func applyTapForBehaviors() -> Bool { false }
   public func playAudio(_ a: AudioResource, at: AVAudioTime) throws -> AudioPlaybackController { throw _unavailable() }
 }
-public protocol Resource {
+public protocol Resource: Sendable {
 }
 public struct ReferenceComponent: @unchecked Sendable {
   public var loadingPolicy: ReferenceComponent.LoadingPolicy = .immediate
@@ -251,7 +251,7 @@ public struct RealityViewAttachments: @unchecked Sendable {
   init() {}
   public func entity(for a: some Hashable) -> ViewAttachmentEntity? { nil }
 }
-open class ViewAttachmentEntity: NSObject, @unchecked Sendable {
+open class ViewAttachmentEntity: Entity, @unchecked Sendable {
   private var _attachment: ViewAttachmentComponent?; open var attachment: ViewAttachmentComponent { get { _attachment ?? _missing() } set { _attachment = newValue } }
 }
 public struct ViewAttachmentComponent: Identifiable, @unchecked Sendable {
@@ -374,7 +374,7 @@ extension ARView { public struct RenderCallbacks: @unchecked Sendable {
   public var postProcess: ((ARView.PostProcessContext) -> Void)? = nil
   public init() {  }
 } }
-public protocol PostProcessEffect {
+public protocol PostProcessEffect: Sendable {
   func prepare(for a: any MTLDevice)
 }
 extension PostProcessEffect {
@@ -417,7 +417,7 @@ extension RealityCoordinateSpaceProjecting {
 public struct AttachmentContentBuilder: @unchecked Sendable {
   init() {}
   public static func buildBlock() -> EmptyAttachmentContent { _missing("buildBlock") }
-  public static func buildExpression<Content>(_ a: Content) -> Content { _missing("buildExpression") }
+  public static func buildExpression<Content>(_ a: Content) -> Content { a }
   public static func buildIf<Content>(_ a: Content?) -> Content? { nil }
 }
 public protocol AttachmentContent {
@@ -751,7 +751,7 @@ extension SceneUnderstandingComponent { public enum Origin: Sendable {
   case system
   case user
 } }
-public protocol HasSceneUnderstanding {
+public protocol HasSceneUnderstanding: Entity {
   var sceneUnderstanding: SceneUnderstandingComponent { get }
 }
 public enum AnchorStateEvents: Sendable {
@@ -1144,9 +1144,9 @@ open class BehaviorTreeResource: NSObject, @unchecked Sendable {
   public convenience init(definition: Data) throws { self.init() }
   public static func validate(definition: Data) -> [String] { [] }
 }
-public protocol BehaviorTreeAction {
+public protocol BehaviorTreeAction: EntityAction {
 }
-public protocol BehaviorTreeActionHandler {
+public protocol BehaviorTreeActionHandler: ActionHandlerProtocol {
 }
 public enum ActionResult: Sendable {
   case success
@@ -1644,7 +1644,7 @@ public struct OrientedBoundingBox: @unchecked Sendable {
 extension MeshBufferContainer {
   public var blendShapeNames: [String] { [] }
 }
-public protocol MeshBufferSemantic {
+public protocol MeshBufferSemantic: Identifiable {
   associatedtype Element
   var id: MeshBuffers.Identifier { get }
 }
@@ -2618,9 +2618,9 @@ extension BodyTrackingComponent { public enum Target: Sendable, Equatable {
   case `any`
   case body(identifier: UUID)
 } }
-open class BodyTrackedEntity: NSObject, @unchecked Sendable {
+open class BodyTrackedEntity: Entity, @unchecked Sendable {
 }
-public protocol HasBodyTracking {
+public protocol HasBodyTracking: HasTransform {
   var bodyTracking: BodyTrackingComponent { get }
 }
 public struct ProjectiveTransformCameraComponent: @unchecked Sendable {
@@ -2774,7 +2774,7 @@ extension NetworkCompatibilityToken { public enum Compatibility: Sendable {
   case compatible
   case sessionProtocolVersionMismatch
 } }
-public protocol TransientComponent {
+public protocol TransientComponent: Component {
 }
 public struct SpatialAudioComponent: @unchecked Sendable {
   private var _directivity: Audio.Directivity?; public var directivity: Audio.Directivity { get { _directivity ?? _missing() } set { _directivity = newValue } }
@@ -2812,7 +2812,7 @@ public struct AudioGeneratorConfiguration: @unchecked Sendable {
   public init(layoutTag: AudioChannelLayoutTag, mixGroupName: String?) { self.layoutTag = layoutTag; self.mixGroupName = mixGroupName }
   init() {}
 }
-open class AudioFileResource: NSObject, @unchecked Sendable {
+open class AudioFileResource: AudioResource, @unchecked Sendable {
   private var _configuration: AudioFileResource.Configuration?; open var configuration: AudioFileResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
   private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
   open var name: String = ""
@@ -2842,13 +2842,13 @@ extension AudioFileResource { public enum LoadingStrategy: Sendable {
   case preload
   case stream
 } }
-open class AudioFileGroupResource: NSObject, @unchecked Sendable {
+open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
   open var resources: [AudioFileResource] = []
   public convenience init(_ a: [AudioFileResource]) throws { self.init() }
   public convenience init(named: String, from: String, in c: Bundle) async throws { self.init() }
   public static func load(named: String, from: String, in c: Bundle?) throws -> AudioFileGroupResource { throw _unavailable() }
 }
-open class AudioBufferResource: NSObject, @unchecked Sendable {
+open class AudioBufferResource: AudioResource, @unchecked Sendable {
   private var _configuration: AudioBufferResource.Configuration?; open var configuration: AudioBufferResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
   private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
   open var shouldLoop: Bool = false
@@ -3101,7 +3101,7 @@ public struct MeshDeformerComponent: @unchecked Sendable {
   public init(from: [MeshDeformationStack]) throws {  }
   init() {}
 }
-public protocol MeshDeformer {
+public protocol MeshDeformer: Decodable, Encodable, Equatable, Sendable {
   static var type: String { get }
   var type: String { get }
   var mode: MeshDeformerExecutionMode { get }
@@ -3513,7 +3513,6 @@ extension BindPath { public enum Part: Sendable, Equatable {
 extension BindTarget { public struct ScenePath: @unchecked Sendable {
   public var `self`: BindTarget = .jointTransforms
   init() {}
-  public func anchorEntity(_ a: String) -> BindTarget.EntityPath { _missing("anchorEntity") }
 } }
 extension BindTarget.EntityPath {
   public func blendShapeWeights() -> BindTarget { .jointTransforms }
@@ -4459,7 +4458,7 @@ public struct GeometricPinsComponent: @unchecked Sendable {
   public func removePin(named: String) -> GeometricPin? { nil }
   public func set(pin: GeometricPin) {  }
 }
-public protocol PhysicsJoint {
+public protocol PhysicsJoint: Equatable {
   var checksForInternalCollisions: Bool { get }
   var isActive: Bool { get }
   var pin0: GeometricPin { get }

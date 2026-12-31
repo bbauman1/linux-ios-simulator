@@ -22,6 +22,7 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | Coastlines, countries, states, lakes, rivers and main roads of [Natural Earth](https://www.naturalearthdata.com), simplified by `frameworks/scripts/make-world.py`, and its airports | `world.bin` and `places.bin` in `frameworks/Sources/_MapData` | Public domain |
 | Names, places and populations of cities from [GeoNames](https://www.geonames.org), by way of [geonamescache](https://github.com/yaph/geonamescache) | `frameworks/Sources/_MapData/places.bin` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), data of GeoNames shortened and converted |
 | [bcdec](https://github.com/iOrange/bcdec) and [etcdec](https://github.com/iOrange/etcdec) by Sergii Kudlai, unchanged | `objc-frameworks/src/third_party/` | MIT or public domain, [text](licenses/bcdec-etcdec.txt) |
+| [libfacedetection](https://github.com/ShiqiYu/libfacedetection) at 6e55db2, unchanged | `frameworks/Sources/CoreImage/faces/libfacedetection/` | BSD 3-Clause, [text](licenses/libfacedetection.txt) |
 | [LZFSE](https://github.com/lzfse/lzfse) at e634ca5, unchanged | `frameworks/Sources/Compression/lzfse/` | BSD 3-Clause, [text](licenses/lzfse.txt) |
 
 ## Downloaded while an app shows a map
@@ -53,6 +54,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [PDFium](https://pdfium.googlesource.com/pdfium/) 8244, as built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDF in Core Graphics and PDFKit | BSD-3-Clause and Apache 2.0; its libraries (FreeType, libjpeg-turbo, OpenJPEG, Little CMS and others) have licenses of their own |
 | [QuickJS](https://github.com/quickjs-ng/quickjs) 0.19.0 (quickjs-ng) | JavaScriptCore | MIT |
 | [swift-system](https://github.com/apple/swift-system) 1.9.1 | System | Apache 2.0 with Runtime Library Exception |
+| [SQLite](https://sqlite.org) 3.54.0, from [swift-toolchain-sqlite](https://github.com/swiftlang/swift-toolchain-sqlite), built with the options that Apple's has | Databases of apps, Core Data, SwiftData | Public domain |
 | [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | SceneKit's physics | zlib |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
@@ -75,7 +77,7 @@ JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has 
 its CommonCrypto. `setup` does not install Mesa yet.
 HEIC and AVIF pictures are read by [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) (LGPL-3.0)
 and libaom (BSD), if those packages are installed. The renderer loads libheif while an app runs.
-`frameworks/` loads the system's OpenSSL 3 for connections with TLS in Network, and Brotli (MIT) and liblzma (public domain) in Compression, if they are installed.
+`frameworks/` loads the system's OpenSSL 3 for connections with TLS in Network, Brotli (MIT) and liblzma (public domain) in Compression, and [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0) in Vision, if they are installed.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package

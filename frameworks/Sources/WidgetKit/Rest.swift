@@ -60,7 +60,7 @@ public struct RelevanceEntriesProviderContext: @unchecked Sendable {
   public var isPreview: Bool = false
   init() {}
 }
-public protocol RelevanceEntry {
+public protocol RelevanceEntry: Sendable {
 }
 public struct WidgetRelevance: @unchecked Sendable {
   init() {}

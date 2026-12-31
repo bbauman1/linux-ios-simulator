@@ -12,25 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension PKPaymentAuthorizationController {
-  public static func supportsDisbursements() -> Bool { _idle(); return false }
-  public static func supportsDisbursements(using: [PKPaymentNetwork]) -> Bool { _idle(); return false }
-  public static func supportsDisbursements(using: [PKPaymentNetwork], capabilities: PKMerchantCapability) -> Bool { _idle(); return false }
-  public func dismiss() async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in dismiss(completion: { _idle(); return done.resume(returning: ()) }) } }
-}
-extension PKPaymentAuthorizationControllerDelegate {
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectPaymentMethod: PKPaymentMethod, handler: @escaping (PKPaymentRequestPaymentMethodUpdate) -> Void) {  }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectPaymentMethod: PKPaymentMethod, completion: @escaping ([PKPaymentSummaryItem]) -> Void) { completion([]) }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didChangeCouponCode: String, handler: @escaping (PKPaymentRequestCouponCodeUpdate) -> Void) {  }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectShippingContact: PKContact, handler: @escaping (PKPaymentRequestShippingContactUpdate) -> Void) {  }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectShippingContact: PKContact, completion: @escaping (PKPaymentAuthorizationStatus, [PKShippingMethod], [PKPaymentSummaryItem]) -> Void) { completion(.success, [], []) }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectShippingMethod: PKShippingMethod, handler: @escaping (PKPaymentRequestShippingMethodUpdate) -> Void) {  }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectShippingMethod: PKShippingMethod, completion: @escaping (PKPaymentAuthorizationStatus, [PKPaymentSummaryItem]) -> Void) { completion(.success, []) }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didRequestMerchantSessionUpdate: @escaping (PKPaymentRequestMerchantSessionUpdate) -> Void) {  }
-  public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didAuthorizePayment: PKPayment, completion: @escaping (PKPaymentAuthorizationStatus) -> Void) { completion(.success) }
-}
-public protocol PKPaymentAuthorizationViewControllerDelegate: NSObjectProtocol {
-}
 public enum PKPaymentButtonType: Int, Sendable {
   case plain = 0
   case buy = 1
@@ -56,52 +37,6 @@ public enum PKPaymentButtonStyle: Int, Sendable {
   case black
   case automatic
 }
-public struct PayWithApplePayButton: @unchecked Sendable {
-  public init(_ a: PayWithApplePayButtonLabel, action: @escaping () -> Void) {  }
-  public init(_ a: PayWithApplePayButtonLabel, request: PKPaymentRequest, onPaymentAuthorizationChange: @escaping (PayWithApplePayButtonPaymentAuthorizationPhase) -> Void) {  }
-  public init(_ a: PayWithApplePayButtonLabel, request: PKPaymentRequest, onPaymentAuthorizationChange: @escaping (PayWithApplePayButtonPaymentAuthorizationPhase) -> Void, onMerchantSessionRequested: @escaping () async -> PKPaymentRequestMerchantSessionUpdate) {  }
-  init() {}
-}
-public struct PayWithApplePayButtonLabel: @unchecked Sendable {
-  private var _which = ""
-  public static var addMoney: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "addMoney"; return it }
-  public static var book: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "book"; return it }
-  public static var buy: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "buy"; return it }
-  public static var checkout: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "checkout"; return it }
-  public static var `continue`: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "continue"; return it }
-  public static var contribute: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "contribute"; return it }
-  public static var donate: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "donate"; return it }
-  public static var inStore: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "inStore"; return it }
-  public static var order: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "order"; return it }
-  public static var plain: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "plain"; return it }
-  public static var reload: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "reload"; return it }
-  public static var rent: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "rent"; return it }
-  public static var setUp: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "setUp"; return it }
-  public static var subscribe: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "subscribe"; return it }
-  public static var support: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "support"; return it }
-  public static var tip: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "tip"; return it }
-  public static var topUp: PayWithApplePayButtonLabel { var it = PayWithApplePayButtonLabel(); it._which = "topUp"; return it }
-  init() {}
-}
-public struct PayWithApplePayButtonStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var automatic: PayWithApplePayButtonStyle { var it = PayWithApplePayButtonStyle(); it._which = "automatic"; return it }
-  public static var black: PayWithApplePayButtonStyle { var it = PayWithApplePayButtonStyle(); it._which = "black"; return it }
-  public static var white: PayWithApplePayButtonStyle { var it = PayWithApplePayButtonStyle(); it._which = "white"; return it }
-  public static var whiteOutline: PayWithApplePayButtonStyle { var it = PayWithApplePayButtonStyle(); it._which = "whiteOutline"; return it }
-  init() {}
-}
-extension PKPaymentRequest {
-  public static func paymentBillingAddressInvalidError(withKey: String, localizedDescription: String? = nil) -> any Error { _missing("paymentBillingAddressInvalidError") }
-  public static func paymentContactInvalidError(withContactField: PKContactField, localizedDescription: String? = nil) -> any Error { _missing("paymentContactInvalidError") }
-  public static func paymentShippingAddressInvalidError(withKey: String, localizedDescription: String? = nil) -> any Error { _missing("paymentShippingAddressInvalidError") }
-  public static func paymentShippingAddressUnserviceableError(withLocalizedDescription: String? = nil) -> any Error { _missing("paymentShippingAddressUnserviceableError") }
-  public static func paymentCouponCodeInvalidError(localizedDescription: String? = nil) -> any Error { _missing("paymentCouponCodeInvalidError") }
-  public static func paymentCouponCodeExpiredError(localizedDescription: String? = nil) -> any Error { _missing("paymentCouponCodeExpiredError") }
-}
-extension PKPaymentRequest { public struct MerchantCategoryCode: @unchecked Sendable {
-  init() {}
-} }
 open class PKRecurringPaymentRequest: NSObject, @unchecked Sendable {
   open var paymentDescription: String = ""
   open var billingAgreement: String? = nil
@@ -118,9 +53,6 @@ open class PKAutomaticReloadPaymentRequest: NSObject, @unchecked Sendable {
   open var managementURL: URL = URL(fileURLWithPath: "/")
   open var tokenNotificationURL: URL? = nil
   public convenience init(paymentDescription: String, automaticReloadBilling: PKAutomaticReloadPaymentSummaryItem, managementURL: URL) { self.init(); self.paymentDescription = paymentDescription; self.automaticReloadBilling = automaticReloadBilling; self.managementURL = managementURL }
-}
-open class PKAutomaticReloadPaymentSummaryItem: NSObject, @unchecked Sendable {
-  private var _thresholdAmount: NSDecimalNumber?; open var thresholdAmount: NSDecimalNumber { get { _thresholdAmount ?? _missing() } set { _thresholdAmount = newValue } }
 }
 open class PKDeferredPaymentRequest: NSObject, @unchecked Sendable {
   open var freeCancellationDate: Date? = nil
@@ -185,24 +117,12 @@ open class PKDisbursementRequest: NSObject, @unchecked Sendable {
   public static func disbursementCardUnsupportedError() -> any Error { _missing("disbursementCardUnsupportedError") }
   public static func disbursementContactInvalidError(withContactField: PKContactField, localizedDescription: String? = nil) -> any Error { _missing("disbursementContactInvalidError") }
 }
-open class PKDisbursementSummaryItem: NSObject, @unchecked Sendable {
-}
-open class PKInstantFundsOutFeeSummaryItem: NSObject, @unchecked Sendable {
-}
 open class PKPaymentOrderDetails: NSObject, @unchecked Sendable {
   open var authenticationToken: String = ""
   open var orderIdentifier: String = ""
   open var orderTypeIdentifier: String = ""
   open var webServiceURL: URL = URL(fileURLWithPath: "/")
   public convenience init(orderTypeIdentifier: String, orderIdentifier: String, webServiceURL: URL, authenticationToken: String) { self.init(); self.orderTypeIdentifier = orderTypeIdentifier; self.orderIdentifier = orderIdentifier; self.webServiceURL = webServiceURL; self.authenticationToken = authenticationToken }
-}
-open class PKPaymentRequestMerchantSessionUpdate: NSObject, @unchecked Sendable {
-  open var status: PKPaymentAuthorizationStatus = .success
-  open var session: PKPaymentMerchantSession? = nil
-  public convenience init(status: PKPaymentAuthorizationStatus, merchantSession: PKPaymentMerchantSession? = nil) { self.init(); self.status = status }
-}
-open class PKPaymentMerchantSession: NSObject, @unchecked Sendable {
-  public convenience init(dictionary: [AnyHashable : Any]) { self.init() }
 }
 open class PKPaymentInformationEventExtension: NSObject, @unchecked Sendable {
 }
@@ -261,9 +181,9 @@ public struct PKDisbursementError: CustomNSError, Hashable, Sendable {
   public static var unsupportedCardError: PKDisbursementError.Code { .unsupportedCardError }
 }
 extension PKDisbursementError { public enum Code: Int, Sendable {
-  case recipientContactInvalidError
-  case unsupportedCardError
-  case unknownError
+  case recipientContactInvalidError = 2
+  case unsupportedCardError = 1
+  case unknownError = -1
 } }
 public struct PKDisbursementErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -284,12 +204,12 @@ public struct PKPaymentError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKPaymentError.Code { .unknownError }
 }
 extension PKPaymentError { public enum Code: Int, Sendable {
-  case couponCodeExpiredError
-  case couponCodeInvalidError
-  case billingContactInvalidError
-  case shippingContactInvalidError
-  case shippingAddressUnserviceableError
-  case unknownError
+  case couponCodeExpiredError = 5
+  case couponCodeInvalidError = 4
+  case billingContactInvalidError = 2
+  case shippingContactInvalidError = 1
+  case shippingAddressUnserviceableError = 3
+  case unknownError = -1
 } }
 public struct PKPaymentErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -302,8 +222,6 @@ public enum PKApplePayLaterAvailability: Int, Sendable {
   case unavailableItemIneligible
   case unavailableRecurringTransaction
 }
-open class PKObject: NSObject, @unchecked Sendable {
-}
 public enum PKAddPassButtonStyle: Int, Sendable {
   case black
   case blackOutline
@@ -313,40 +231,10 @@ open class PKLabeledValue: NSObject, @unchecked Sendable {
   open var value: String = ""
   public convenience init(label: String, value: String) { self.init(); self.label = label; self.value = value }
 }
-public struct AddPassToWalletButton: @unchecked Sendable {
-  public init(_ a: PKEncryptionScheme, cardholderName: String, passStyle: PKAddPaymentPassStyle, primaryAccountSuffix: String? = nil, cardDetails: [PKLabeledValue]? = nil, description: String? = nil, filters: [AddPassToWalletButtonFilter], onRequest: @escaping (AddPassToWalletButtonResponse) async -> PKAddPaymentPassRequest, onCompletion: @escaping (Result<PKSecureElementPass, any Error>) -> Void) {  }
-  public init(_ a: [PKPass], onCompletion: @escaping (Bool) -> Void) {  }
-  public init(_ a: PKAddSecureElementPassConfiguration, onCompletion: @escaping (Result<[PKSecureElementPass], any Error>) -> Void) {  }
-  public init(_ a: PKAddPaymentPassRequestConfiguration, onRequest: @escaping (AddPassToWalletButtonResponse) async -> PKAddPaymentPassRequest, onCompletion: @escaping (Result<PKSecureElementPass, any Error>) -> Void) {  }
-  public init(_ a: PKEncryptionScheme, primaryAccountSuffix: String, passStyle: PKAddPaymentPassStyle, cardDetails: [PKLabeledValue]? = nil, description: String? = nil, filters: [AddPassToWalletButtonFilter], onRequest: @escaping (AddPassToWalletButtonResponse) async -> PKAddPaymentPassRequest, onCompletion: @escaping (Result<PKSecureElementPass, any Error>) -> Void) {  }
-  public init(action: @escaping () -> Void) {  }
-  public init(carKeyPassword: String, supportedRadioTechnologies: PKRadioTechnology, issuerIdentifier: String, onCompletion: @escaping (Result<PKSecureElementPass, any Error>) -> Void) {  }
-  init() {}
-}
-public struct AddPassToWalletButtonFilter: @unchecked Sendable {
-  init() {}
-  public static func paymentNetwork(_ a: PKPaymentNetwork) -> AddPassToWalletButtonFilter { _idle(); return AddPassToWalletButtonFilter() }
-  public static func primaryAccountIdentifier(_ a: String) -> AddPassToWalletButtonFilter { _idle(); return AddPassToWalletButtonFilter() }
-  public static func productIdentifier(_ a: String) -> AddPassToWalletButtonFilter { _idle(); return AddPassToWalletButtonFilter() }
-}
-public struct AddPassToWalletButtonResponse: @unchecked Sendable {
-  public var certificates: [Data] = []
-  public var nonce: Data = Data()
-  public var nonceSignature: Data = Data()
-  init() {}
-}
-public struct AddPassToWalletButtonStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var black: AddPassToWalletButtonStyle { var it = AddPassToWalletButtonStyle(); it._which = "black"; return it }
-  public static var blackOutline: AddPassToWalletButtonStyle { var it = AddPassToWalletButtonStyle(); it._which = "blackOutline"; return it }
-  init() {}
-}
 extension PKPassLibrary {
   public func serviceProviderData(for a: PKSecureElementPass, completion: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  public func requestAuthorization(for a: PKPassLibrary.Capability, completion: @escaping (PKPassLibrary.AuthorizationStatus) -> Void) { _idle(); return completion(.notDetermined) }
   public func canAddSecureElementPass(primaryAccountIdentifier: String) -> Bool { _idle(); return false }
   public func canAddFelicaPass() -> Bool { _idle(); return false }
-  public func replacePass(with: PKPass) -> Bool { _idle(); return false }
   public func present(_ a: PKSecureElementPass) { _idle() }
   public static func isSuppressingAutomaticPassPresentation() -> Bool { _idle(); return false }
   public func openPaymentSetup() { _idle() }
@@ -356,10 +244,6 @@ extension PKPassLibrary {
   public func isPaymentPassActivationAvailable() -> Bool { _idle(); return false }
   public func present(_ a: PKPaymentPass) { _idle() }
   public func remotePaymentPasses() -> [PKPaymentPass] { _idle(); return [] }
-  public func addPasses(data: [Data], completion: @escaping (PKPassLibraryAddPassesStatus) -> Void) { _idle(); return completion(.didAddPasses) }
-  public func addPasses(fromArchiveAt: URL, completion: @escaping (PKPassLibraryAddPassesStatus) -> Void) { _idle(); return completion(.didAddPasses) }
-  public func addPasses(fromArchiveData: Data, completion: @escaping (PKPassLibraryAddPassesStatus) -> Void) { _idle(); return completion(.didAddPasses) }
-  public func authorizationStatus(for a: PKPassLibrary.Capability) -> PKPassLibrary.AuthorizationStatus { _idle(); return .notDetermined }
   public func encryptedServiceProviderData(for a: PKSecureElementPass, completion: @escaping ([AnyHashable : Any]?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   public func openPaymentSetup(merchantIdentifier: String) { _idle() }
   public func passes(withReaderIdentifier: String) -> Set<PKSecureElementPass> { _idle(); return [] }
@@ -368,13 +252,13 @@ extension PKPassLibrary {
   public func encryptedServiceProviderData(for a: PKSecureElementPass) async throws -> [AnyHashable : Any] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AnyHashable : Any], any Error>) in encryptedServiceProviderData(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 extension PKPassLibrary { public enum AuthorizationStatus: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
-  case restricted
+  case authorized = 1
+  case denied = 0
+  case notDetermined = -1
+  case restricted = 2
 } }
 extension PKPassLibrary { public enum Capability: Int, Sendable {
-  case backgroundAddPasses
+  case backgroundAddPasses = 0
 } }
 public enum PKPassLibraryAddPassesStatus: Int, Sendable {
   case didAddPasses
@@ -405,37 +289,16 @@ public struct PKPassLibraryNotificationName: RawRepresentable, Hashable, @unchec
   public static let PKPassLibraryRemotePaymentPassesDidChange = PKPassLibraryNotificationName(rawValue: "PKPassLibraryRemotePaymentPassesDidChange")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-open class PKSecureElementPass: NSObject, @unchecked Sendable {
-  open var passActivationState: PKSecureElementPass.PassActivationState = .requiresActivation
-  open var deviceAccountIdentifier: String = ""
-  open var deviceAccountNumberSuffix: String = ""
-  open var devicePassIdentifier: String? = nil
-  open var pairedTerminalIdentifier: String? = nil
-  open var primaryAccountIdentifier: String = ""
-  open var primaryAccountNumberSuffix: String = ""
-  open var isProvisioningAvailable: Bool = false
-}
 extension PKSecureElementPass { public enum PassActivationState: Int, Sendable {
-  case requiresActivation
-  case activating
-  case activated
-  case suspended
-  case deactivated
+  case requiresActivation = 1
+  case activating = 2
+  case activated = 0
+  case suspended = 3
+  case deactivated = 4
 } }
 open class PKAddSecureElementPassConfiguration: NSObject, @unchecked Sendable {
   open var issuerIdentifier: String? = nil
   open var localizedDescription: String? = nil
-}
-public protocol PKAddSecureElementPassViewControllerDelegate: NSObjectProtocol {
-}
-extension PKPass {
-  public func localizedValue(forFieldKey: String) -> Any? { _idle(); return nil }
-}
-open class PKPassRelevantDate: NSObject, @unchecked Sendable {
-  open var date: Date? = nil
-  open var interval: DateInterval? = nil
-}
-public protocol PKAddPassesViewControllerDelegate: NSObjectProtocol {
 }
 public struct AsyncShareablePassConfiguration: @unchecked Sendable {
   init() {}
@@ -445,8 +308,6 @@ extension AsyncShareablePassConfiguration { public enum Result: Sendable {
   case loading
   case success(PKAddShareablePassConfiguration)
 } }
-public protocol PKShareSecureElementPassViewControllerDelegate: NSObjectProtocol {
-}
 extension PKShareablePassMetadata { open class Preview: NSObject, @unchecked Sendable {
   open var ownerDisplayName: String? = nil
   open var provisioningTemplateIdentifier: String? = nil
@@ -468,7 +329,7 @@ open class PKIdentityDriversLicenseDescriptor: NSObject, @unchecked Sendable {
 open class PKIdentityNationalIDCardDescriptor: NSObject, @unchecked Sendable {
   open var region: Locale.Region? = nil
 }
-open class PKAddIdentityDocumentMetadata: NSObject, @unchecked Sendable {
+open class PKAddIdentityDocumentMetadata: PKIdentityDocumentMetadata, @unchecked Sendable {
   private var _preview: PKAddPassMetadataPreview?; open var preview: PKAddPassMetadataPreview { get { if let it = _preview { return it }; let it: PKAddPassMetadataPreview = PKAddPassMetadataPreview(); _preview = it; return it } set { _preview = newValue } }
   public convenience init(provisioningCredentialIdentifier: String, sharingInstanceIdentifier: String, cardTemplateIdentifier: String, issuingCountryCode: String, documentType: PKAddIdentityDocumentType, preview: PKAddPassMetadataPreview) { self.init(); self.preview = preview }
 }
@@ -477,7 +338,7 @@ public enum PKAddIdentityDocumentType: Int, Sendable {
   case mDL
   case photoID
 }
-open class PKAddIdentityDocumentConfiguration: NSObject, @unchecked Sendable {
+open class PKAddIdentityDocumentConfiguration: PKAddSecureElementPassConfiguration, @unchecked Sendable {
   private var _metadata: PKIdentityDocumentMetadata?; open var metadata: PKIdentityDocumentMetadata { get { if let it = _metadata { return it }; let it: PKIdentityDocumentMetadata = PKIdentityDocumentMetadata(); _metadata = it; return it } set { _metadata = newValue } }
   public static func forMetadata(_ a: PKIdentityDocumentMetadata, completion: @escaping (PKAddIdentityDocumentConfiguration?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   public static func forMetadata(_ a: PKIdentityDocumentMetadata) async throws -> PKAddIdentityDocumentConfiguration { try await withCheckedThrowingContinuation { (done: CheckedContinuation<PKAddIdentityDocumentConfiguration, any Error>) in forMetadata(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
@@ -545,7 +406,7 @@ open class PKIdentityDocumentMetadata: NSObject, @unchecked Sendable {
   open var documentType: PKAddIdentityDocumentType = .idCard
   open var issuingCountryCode: String = ""
 }
-open class PKJapanIndividualNumberCardMetadata: NSObject, @unchecked Sendable {
+open class PKJapanIndividualNumberCardMetadata: PKIdentityDocumentMetadata, @unchecked Sendable {
   open var authenticationPassword: String? = nil
   private var _preview: PKAddPassMetadataPreview?; open var preview: PKAddPassMetadataPreview { get { if let it = _preview { return it }; let it: PKAddPassMetadataPreview = PKAddPassMetadataPreview(); _preview = it; return it } set { _preview = newValue } }
   open var signingPassword: String? = nil
@@ -563,7 +424,7 @@ open class PKIdentityIntentToStore: NSObject, @unchecked Sendable {
   public static let willNotStore: PKIdentityIntentToStore = PKIdentityIntentToStore()
   public static func mayStore(days: Int) -> Self { _missing("mayStore") }
 }
-public protocol PKIdentityDocumentDescriptor {
+public protocol PKIdentityDocumentDescriptor: NSObjectProtocol {
   var elements: [PKIdentityElement] { get }
   var issuerIdentifiers: [Data] { get }
   func addElements(_ a: [PKIdentityElement], intentToStore: PKIdentityIntentToStore)
@@ -611,36 +472,12 @@ open class PKIdentityRequest: NSObject, @unchecked Sendable {
 open class PKIdentityDocument: NSObject, @unchecked Sendable {
   open var encryptedData: Data = Data()
 }
-public struct VerifyIdentityWithWalletButton: @unchecked Sendable {
-  public init(_ a: VerifyIdentityWithWalletButtonLabel, action: @escaping () -> Void) {  }
-  public init(_ a: VerifyIdentityWithWalletButtonLabel, request: PKIdentityRequest, onCompletion: @escaping (Result<PKIdentityDocument, any Error>) -> Void) {  }
-  init() {}
-}
-public struct VerifyIdentityWithWalletButtonLabel: @unchecked Sendable {
-  private var _which = ""
-  public static var `continue`: VerifyIdentityWithWalletButtonLabel { var it = VerifyIdentityWithWalletButtonLabel(); it._which = "continue"; return it }
-  public static var verify: VerifyIdentityWithWalletButtonLabel { var it = VerifyIdentityWithWalletButtonLabel(); it._which = "verify"; return it }
-  public static var verifyAge: VerifyIdentityWithWalletButtonLabel { var it = VerifyIdentityWithWalletButtonLabel(); it._which = "verifyAge"; return it }
-  public static var verifyIdentity: VerifyIdentityWithWalletButtonLabel { var it = VerifyIdentityWithWalletButtonLabel(); it._which = "verifyIdentity"; return it }
-  init() {}
-}
-public struct VerifyIdentityWithWalletButtonStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var black: VerifyIdentityWithWalletButtonStyle { var it = VerifyIdentityWithWalletButtonStyle(); it._which = "black"; return it }
-  public static var blackOutline: VerifyIdentityWithWalletButtonStyle { var it = VerifyIdentityWithWalletButtonStyle(); it._which = "blackOutline"; return it }
-  init() {}
-}
-open class PKPaymentPass: NSObject, @unchecked Sendable {
-  open var activationState: PKPaymentPassActivationState = .activated
-}
 public enum PKPaymentPassActivationState: UInt, Sendable {
   case activated
   case requiresActivation
   case activating
   case suspended
   case deactivated
-}
-public protocol PKAddPaymentPassViewControllerDelegate: NSObjectProtocol {
 }
 open class PKAddPaymentPassRequest: NSObject, @unchecked Sendable {
   open var activationData: Data? = nil
@@ -676,22 +513,14 @@ public enum PKAddPaymentPassStyle: Int, Sendable {
   case access = 1
   case payment = 0
 }
-open class PKTransitPassProperties: NSObject, @unchecked Sendable {
-  open var expirationDate: Date? = nil
+open class PKTransitPassProperties: PKStoredValuePassProperties, @unchecked Sendable {
   open var isInStation: Bool = false
-  open var isBlocked: Bool = false
-  open var isBlacklisted: Bool = false
   private var _transitBalance: NSDecimalNumber?; open var transitBalance: NSDecimalNumber { get { _transitBalance ?? _missing() } set { _transitBalance = newValue } }
   open var transitBalanceCurrencyCode: String = ""
 }
-open class PKSuicaPassProperties: NSObject, @unchecked Sendable {
-  open var isBlocked: Bool = false
-  open var isBlacklisted: Bool = false
+open class PKSuicaPassProperties: PKTransitPassProperties, @unchecked Sendable {
   open var isGreenCarTicketUsed: Bool = false
   open var isInShinkansenStation: Bool = false
-  open var isInStation: Bool = false
-  private var _transitBalance: NSDecimalNumber?; open var transitBalance: NSDecimalNumber { get { _transitBalance ?? _missing() } set { _transitBalance = newValue } }
-  open var transitBalanceCurrencyCode: String = ""
   open var isBalanceAllowedForCommute: Bool = false
   open var isLowBalanceGateNotificationEnabled: Bool = false
   public convenience init?(for a: PKPass) { self.init() }
@@ -713,10 +542,10 @@ open class PKStoredValuePassBalance: NSObject, @unchecked Sendable {
 extension PKStoredValuePassBalance { public struct BalanceType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let cash = BalanceType(rawValue: "cash")
-  public static let loyaltyPoints = BalanceType(rawValue: "loyaltyPoints")
+  public static let cash = BalanceType(rawValue: "com.apple.wallet.storedvaluepassbalancetype.cash")
+  public static let loyaltyPoints = BalanceType(rawValue: "com.apple.wallet.storedvaluepassbalancetype.loyaltypoints")
 } }
-open class PKAddShareablePassConfiguration: NSObject, @unchecked Sendable {
+open class PKAddShareablePassConfiguration: PKAddSecureElementPassConfiguration, @unchecked Sendable {
   open var primaryAction: PKAddShareablePassConfigurationPrimaryAction = .add
   open var credentialsMetadata: [PKShareablePassMetadata] = []
   open var provisioningPolicyIdentifier: String = ""
@@ -745,7 +574,7 @@ public enum PKAddShareablePassConfigurationPrimaryAction: UInt, Sendable {
   case add
   case share
 }
-open class PKAddCarKeyPassConfiguration: NSObject, @unchecked Sendable {
+open class PKAddCarKeyPassConfiguration: PKAddSecureElementPassConfiguration, @unchecked Sendable {
   open var manufacturerIdentifier: String? = nil
   open var productPlanIdentifier: String? = nil
   open var supportedRadioTechnologies: PKRadioTechnology = []
@@ -795,10 +624,10 @@ open class PKIssuerProvisioningExtensionPassEntry: NSObject, @unchecked Sendable
   open var title: String = ""
   open var identifier: String = ""
 }
-open class PKIssuerProvisioningExtensionPaymentPassEntry: NSObject, @unchecked Sendable {
+open class PKIssuerProvisioningExtensionPaymentPassEntry: PKIssuerProvisioningExtensionPassEntry, @unchecked Sendable {
   private var _addRequestConfiguration: PKAddPaymentPassRequestConfiguration?; open var addRequestConfiguration: PKAddPaymentPassRequestConfiguration { get { if let it = _addRequestConfiguration { return it }; let it: PKAddPaymentPassRequestConfiguration = PKAddPaymentPassRequestConfiguration(); _addRequestConfiguration = it; return it } set { _addRequestConfiguration = newValue } }
 }
-public protocol PKIssuerProvisioningExtensionAuthorizationProviding {
+public protocol PKIssuerProvisioningExtensionAuthorizationProviding: NSObjectProtocol {
   var completionHandler: ((PKIssuerProvisioningExtensionAuthorizationResult) -> Void)? { get }
 }
 extension PKIssuerProvisioningExtensionAuthorizationProviding {
@@ -831,13 +660,13 @@ public struct PKAddSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var osVersionNotSupportedError: PKAddSecureElementPassError.Code { .osVersionNotSupportedError }
 }
 extension PKAddSecureElementPassError { public enum Code: Int, Sendable {
-  case deviceNotReadyError
-  case deviceNotSupportedError
-  case genericError
-  case invalidConfigurationError
-  case osVersionNotSupportedError
-  case unavailableError
-  case userCanceledError
+  case deviceNotReadyError = 5
+  case deviceNotSupportedError = 4
+  case genericError = 0
+  case invalidConfigurationError = 3
+  case osVersionNotSupportedError = 6
+  case unavailableError = 2
+  case userCanceledError = 1
   public static var unknownError: PKAddSecureElementPassError.Code { .deviceNotReadyError }
 } }
 public struct PKIdentityError: CustomNSError, Hashable, Sendable {
@@ -857,15 +686,15 @@ public struct PKIdentityError: CustomNSError, Hashable, Sendable {
   public static var regionNotSupported: PKIdentityError.Code { .regionNotSupported }
 }
 extension PKIdentityError { public enum Code: Int, Sendable {
-  case cancelled
-  case invalidElement
-  case invalidNonce
-  case notSupported
-  case networkUnavailable
-  case noElementsRequested
-  case requestAlreadyInProgress
-  case unknown
-  case regionNotSupported
+  case cancelled = 2
+  case invalidElement = 7
+  case invalidNonce = 6
+  case notSupported = 1
+  case networkUnavailable = 3
+  case noElementsRequested = 4
+  case requestAlreadyInProgress = 5
+  case unknown = 0
+  case regionNotSupported = 8
 } }
 public struct PKShareSecureElementPassError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -877,37 +706,13 @@ public struct PKShareSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKShareSecureElementPassError.Code { .unknownError }
 }
 extension PKShareSecureElementPassError { public enum Code: Int, Sendable {
-  case setupError
-  case unknownError
+  case setupError = 1
+  case unknownError = 0
 } }
 public enum PKVehicleConnectionErrorCode: Int, Sendable {
   case sessionNotActive = 2
   case sessionUnableToStart = 1
   case unknown = 0
-}
-public enum PayWithApplePayButtonPaymentAuthorizationPhase: Sendable {
-  case didFinish
-  case willAuthorize
-}
-public struct PayLaterView: @unchecked Sendable {
-  public init(amount: Decimal, currency: Locale.Currency) {  }
-  init() {}
-}
-public struct PayLaterViewAction: @unchecked Sendable {
-  private var _which = ""
-  public static var calculator: PayLaterViewAction { var it = PayLaterViewAction(); it._which = "calculator"; return it }
-  public static var learnMore: PayLaterViewAction { var it = PayLaterViewAction(); it._which = "learnMore"; return it }
-  init() {}
-}
-public struct PayLaterViewDisplayStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var standard: PayLaterViewDisplayStyle { var it = PayLaterViewDisplayStyle(); it._which = "standard"; return it }
-  public static var badge: PayLaterViewDisplayStyle { var it = PayLaterViewDisplayStyle(); it._which = "badge"; return it }
-  public static var checkout: PayLaterViewDisplayStyle { var it = PayLaterViewDisplayStyle(); it._which = "checkout"; return it }
-  public static var price: PayLaterViewDisplayStyle { var it = PayLaterViewDisplayStyle(); it._which = "price"; return it }
-  init() {}
-}
-public protocol PKPayLaterViewDelegate: NSObjectProtocol {
 }
 public enum PKPayLaterAction: Int, Sendable {
   case calculator = 1
@@ -921,26 +726,6 @@ public enum PKPayLaterDisplayStyle: Int, Sendable {
 }
 public enum PKPayLater: Sendable {
   public static func validate(amount: Decimal, currency: Locale.Currency) async -> Bool { _idle(); return false }
-}
-public struct ApplePayMerchandisingAction: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let learnMore = ApplePayMerchandisingAction(rawValue: "learnMore")
-}
-public struct ApplePayMerchandisingPartnerConfiguration: @unchecked Sendable {
-  private var _which = ""
-  public static var all: ApplePayMerchandisingPartnerConfiguration { var it = ApplePayMerchandisingPartnerConfiguration(); it._which = "all"; return it }
-  public static var none: ApplePayMerchandisingPartnerConfiguration { var it = ApplePayMerchandisingPartnerConfiguration(); it._which = "none"; return it }
-  init() {}
-  public static func limited(partnerIdentifiers: [String]) -> ApplePayMerchandisingPartnerConfiguration { _idle(); return ApplePayMerchandisingPartnerConfiguration() }
-}
-public struct ApplePayMerchandisingStyle: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let standard = ApplePayMerchandisingStyle(rawValue: "standard")
-}
-public struct ApplePayMerchandisingView: @unchecked Sendable {
-  init() {}
 }
 public let PKPaymentErrorDomain: String = "PKPaymentErrorDomain"
 public let PKDisbursementErrorDomain: String = "PKDisbursementErrorDomain"

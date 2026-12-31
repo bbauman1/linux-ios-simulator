@@ -45,6 +45,58 @@ import Testing
         #expect(pad(NavigationView { list; Text("Choose") }.navigationViewStyle(.stack)).labels.contains("Folder 1"))
         #expect(phone(NavigationView { list; Text("Choose") }).labels.contains("Folder 1"))
     }
+    private struct SidebarTabs: View {
+        @State var tab = 1
+        var body: some View {
+            TabView(selection: $tab) {
+                Tab("Pinned", systemImage: "pin", value: 0) { Text("page 0") }.tabPlacement(.pinned)
+                Tab("One", systemImage: "circle", value: 1) { Text("page 1") }
+                Tab("Aside", systemImage: "circle", value: 2) { Text("page 2") }.tabPlacement(.sidebarOnly)
+                Tab("Top", systemImage: "circle", value: 3) { Text("page 3") }.defaultVisibility(.hidden, for: .sidebar)
+                TabSection("") { Tab("Loose", systemImage: "circle", value: 4) { Text("page 4") } }
+                TabSection("Group") { Tab("Inner", systemImage: "circle", value: 5) { Text("page 5") } }.sectionActions { Button("New") {} }
+                TabSection("Shut") { Tab("Within", systemImage: "circle", value: 6) { Text("page 6") } }.defaultSectionExpansion(.collapsed)
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .tabViewSidebarHeader { Text("Header") }.tabViewSidebarFooter { Text("Footer") }.tabViewSidebarBottomBar { Text("Low") }
+        }
+    }
+    @Test func tabsStandWhereTheAppWantsThemInAWideWindow() {
+        let view = SidebarTabs().environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular), pad = host(834, 1210, view)
+        func x(_ label: String) -> Double? { pad.control(label: label)?.frame[0] }
+        // "Top" isn't in the sidebar, and neither in the bar, as on Apple's.
+        #expect(x("Aside") == nil && x("Inner") == nil && x("Within") == nil && x("Group") != nil && x("Shut") != nil)
+        #expect(x("Top") == nil && x("Loose") == nil && (x("One") ?? 999) < (x("Shut") ?? 0) && (x("Shut") ?? 999) < (x("Pinned") ?? 0))
+        pad.tap(pad.element(identifier: "ToggleSidebar")); pad.advance(to: 1)
+        for label in ["Pinned", "One", "Aside", "Loose", "Inner", "New"] { #expect(x(label) != nil, "\(label)") }
+        #expect(x("Top") == nil && x("Within") == nil)
+        #expect(["Header", "Footer", "Low"].allSatisfy(pad.labels.contains))
+        pad.tap(pad.control(label: "Shut")); pad.advance(to: 2)
+        #expect(x("Within") != nil)
+        // A page that has no place in the bar shows there while it is open.
+        pad.tap(pad.control(label: "Aside")); pad.advance(to: 3)
+        #expect(pad.labels.contains("page 2") && x("Aside") != nil && x("Within") == nil)
+    }
+    @Test func moreThanFiveTabsAreInAList() {
+        // The pinned tab keeps its place, and the last one opens the list.
+        let few = phone(SidebarTabs())
+        #expect(["One", "Aside", "Pinned", "More"].allSatisfy { few.control(label: $0) != nil } && few.control(label: "Within") == nil)
+        few.tap(few.control(label: "More")); few.advance(to: 1)
+        #expect(!few.labels.contains("page 1") && few.control(label: "Within") != nil)
+        few.tap(few.control(label: "Within")); few.advance(to: 2)
+        #expect(few.labels.contains("page 6") && few.control(label: "Inner") == nil)
+        few.tap(few.control(label: "One")); few.advance(to: 3)
+        #expect(few.labels.contains("page 1"))
+        // A page with a stack of its own has the way back in its bar.
+        let stacks = phone(TabView { ForEach(1..<8) { n in NavigationStack { Text("page \(n)").navigationTitle("Title \(n)") }.tabItem { Label("Tab \(n)", systemImage: "circle") } } })
+        #expect(stacks.control(label: "Tab 4") != nil && stacks.control(label: "Tab 5") == nil)
+        stacks.tap(stacks.element(label: "More")); stacks.advance(to: 1)
+        stacks.tap(stacks.control(label: "Tab 6")); stacks.advance(to: 2)
+        #expect(stacks.labels.contains("page 6"))
+        // Its button is above the bar's.
+        stacks.tap(at: CGPoint(x: 30, y: 80)); stacks.advance(to: 3)
+        #expect(!stacks.labels.contains("page 6") && stacks.control(label: "Tab 7") != nil)
+    }
     private struct Columns: View {
         @State var top = NavigationSplitViewColumn.detail
         var body: some View {

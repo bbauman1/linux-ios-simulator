@@ -35,7 +35,7 @@ export async function serveMcp(getSession: () => Session): Promise<void> {
           content.push({ type: "text", text: `Saved ${file}` });
         } else if (name === "status") content.push({ type: "text", text: JSON.stringify({ ...json.data, viewer: session.viewerUrl }) });
         else if (!image) content.push({ type: "text", text: json.text });
-        if (!settled) content.push({ type: "text", text: "Note: the app was still animating when this was read." });
+        if (!settled) content.push({ type: "text", text: "Note: the app was still moving when this was read. settle_timeout=<ms> sets how long to wait for it." });
         return { content };
       },
     );

@@ -145,25 +145,25 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   open func pause() { rate = 0 }
   open func playImmediately(atRate r: Float) { rate = r }
   open func setRate(_ r: Float, time: CMTime, atHostTime: CMTime) { if time.isNumeric { seek(to: time) }; rate = r }
-  open func preroll(atRate r: Float, completionHandler h: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.main.async { h?(true) } }
+  @preconcurrency open func preroll(atRate r: Float, completionHandler h: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.main.async { h?(true) } }
   open func cancelPendingPrerolls() {}
   open func replaceCurrentItem(with item: AVPlayerItem?) { guard item !== currentItem else { return }; currentItem = item }
 
   open func currentTime() -> CMTime { currentItem?.currentTime() ?? .zero }
   open func seek(to t: CMTime) { seek(to: t, completionHandler: { _ in }) }
   open func seek(to t: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime) { seek(to: t) }
-  open func seek(to t: CMTime, completionHandler h: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open func seek(to t: CMTime, completionHandler h: @escaping @Sendable (Bool) -> Void) {
     guard let item = currentItem else { DispatchQueue.main.async { h(false) }; return }
     item.seek(to: t, completionHandler: h)
   }
-  open func seek(to t: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime, completionHandler h: @escaping @Sendable (Bool) -> Void) { seek(to: t, completionHandler: h) }
+  @preconcurrency open func seek(to t: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime, completionHandler h: @escaping @Sendable (Bool) -> Void) { seek(to: t, completionHandler: h) }
   @discardableResult open func seek(to t: CMTime) async -> Bool { await withCheckedContinuation { c in seek(to: t) { c.resume(returning: $0) } } }
   @discardableResult open func seek(to t: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime) async -> Bool { await withCheckedContinuation { c in seek(to: t) { c.resume(returning: $0) } } }
 
-  open func addPeriodicTimeObserver(forInterval i: CMTime, queue: DispatchQueue?, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
+  @preconcurrency open func addPeriodicTimeObserver(forInterval i: CMTime, queue: DispatchQueue?, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
     ids += 1; watches.append(Watch(id: ids, period: max(i.seconds.isFinite ? i.seconds : 1, 0.001), times: [], queue: queue, call: block, mark: -.infinity)); return ids
   }
-  open func addBoundaryTimeObserver(forTimes times: [NSValue], queue: DispatchQueue?, using block: @escaping @Sendable () -> Void) -> Any {
+  @preconcurrency open func addBoundaryTimeObserver(forTimes times: [NSValue], queue: DispatchQueue?, using block: @escaping @Sendable () -> Void) -> Any {
     ids += 1; watches.append(Watch(id: ids, period: nil, times: times.map(\.timeValue.seconds), queue: queue, call: { _ in block() }, mark: currentItem?.at ?? 0)); return ids
   }
   open func removeTimeObserver(_ o: Any) { watches.removeAll { $0.id == o as? Int } }

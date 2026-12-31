@@ -194,8 +194,10 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (_updating) return;
   if (_configuration || _configurationUpdateHandler) {
     _updating = YES;
-    [self updateConfiguration];
-    if (_configurationUpdateHandler) _configurationUpdateHandler(self);
+    // The model has its new value only after this call, and a button updates at once.
+    __weak UIButton *weak = self;
+    SIMTrackModelAlways(self, @selector(updateConfiguration), ^{ [self updateConfiguration]; if (self->_configurationUpdateHandler) self->_configurationUpdateHandler(self); },
+                   ^{ dispatch_async(dispatch_get_main_queue(), ^{ [weak setNeedsUpdateConfiguration]; }); });
     _updating = NO;
   }
   [self simNew];
@@ -249,6 +251,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   for (int i = 0; i < 3; i++) v[i] += (1 - v[i]) * k;
   return [UIColor colorWithRed:v[0] green:v[1] blue:v[2] alpha:v[3]];
 }
+- (UIBehavioralStyle)behavioralStyle { return UIBehavioralStylePad; }
 - (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; if (_configuration) [self simUpdate]; }
 // One item is always on: the picked one, else the one that was, else the first.
 - (void)simPick:(UIAction *)a {

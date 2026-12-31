@@ -103,7 +103,7 @@ private struct Corner { var world: SIMD3<Float>, normal: SIMD3<Float>, place: SI
 private struct Triangle {
   var x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Float>, w: SIMD3<Float>, area: Double, a: Corner, b: Corner, c: Corner, item: Int32, front: Bool, top: Int32, bottom: Int32
 }
-private struct Item { var node: SCNNode, geometry: SCNGeometry, world: simd_float4x4, part: Int, look: Look, order: Int, distance: Float, mask: Int, casts: Bool }
+private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, look: Look, order: Int, distance: Float, mask: Int, casts: Bool }
 
 /// The light in a scene, as plain values.
 private struct Stage {
@@ -198,6 +198,7 @@ final class Painter {
   }
 
   private func prepare() {
+    SCNIKConstraint.solve(scene.rootNode, shot.time)
     let (world, lens) = Painter.eye(scene, shot.pointOfView, shot.time)
     let p = world.parts; eye = simd_float4x4(position: p.position, p.turn, scale: .one); camera = lens; view = eye.inverse; SCNBillboardConstraint.camera = eye
     var lights: [(SCNLight, simd_float4x4)] = [], reach: (Float, Float) = (.infinity, 0), casters: (min: SIMD3<Float>, max: SIMD3<Float>)?
@@ -209,12 +210,20 @@ final class Painter {
       if var g = n.geometry, n.categoryBitMask & lens.categoryBitMask != 0 {
         let first = g.mesh.box, center = m.point((first.min + first.max) / 2), distance = simd_length(center - eye.columns.3.xyz)
         if let levels = g.levelsOfDetail, let level = levels.filter({ $0.worldSpaceDistance > 0 && Float($0.worldSpaceDistance) <= distance }).max(by: { $0.worldSpaceDistance < $1.worldSpaceDistance }) { if let other = level.geometry { g = other } else { return n.childNodes.forEach { visit($0, m, alpha) } } }
-        for corner in corners(g.mesh.box) {
+        let (mesh, m) = n.shape(g, m, at: shot.time)
+        for corner in corners(mesh.box) {
           let p = m.point(corner), z = -view.point(p).z
           reach = (min(reach.0, z), max(reach.1, z)); if n.castsShadow, !(g is SCNFloor) { casters = casters.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
         }
-        for part in g.mesh.parts.indices {
-          items.append(Item(node: n, geometry: g, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha, view: view), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
+        for part in mesh.parts.indices {
+          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha, view: view), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
+        }
+      }
+      for cloud in n.clouds {
+        cloud.draw(cloud.frame ?? m, eye, shot.time) { mesh, one in
+          var look = Look(one.system.material, opacity: alpha, view: view); look.clear = true; one.shape.materials = []
+          for corner in corners(mesh.box) { let z = -view.point(corner).z; reach = (min(reach.0, z), max(reach.1, z)) }
+          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, look: look, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false))
         }
       }
       for c in n.childNodes { visit(c, m, alpha) }
@@ -252,7 +261,7 @@ final class Painter {
     let even = light.type == .directional, wide = even ? 2 * r / Float(size) : 0, narrow = even ? 0 : 2 * tan(min(outer, 1.5)) / Float(size)
     let made = Shadow(.init(size: size, matrix: lens * back, tint: tint, radius: Float(light.shadowRadius), depth: .allocate(capacity: size * size), wide: wide, narrow: narrow)), shadow = made.map; shadows.append(made)
     for item in items where item.casts && item.look.model != .shadow && item.mask & light.categoryBitMask != 0 && !(item.geometry is SCNFloor) {
-      let mesh = item.geometry.mesh, part = mesh.parts[item.part], all = shadow.matrix * item.world; guard part.type != .line, part.type != .point else { continue }
+      let mesh = item.mesh, part = mesh.parts[item.part], all = shadow.matrix * item.world; guard part.type != .line, part.type != .point else { continue }
       let clip = mesh.points.map { all * SIMD4($0, 1) }
       for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
         let (a, b, c) = (clip[Int(part.faces[i])], clip[Int(part.faces[i + 1])], clip[Int(part.faces[i + 2])]); guard a.w > 1e-4, b.w > 1e-4, c.w > 1e-4 else { continue }
@@ -304,7 +313,7 @@ final class Painter {
       let (s, t, u, v) = (moved(a, side), moved(a, -side), moved(b, -side), moved(b, side)); add(s, t, u, item, always: true); add(s, u, v, item, always: true)
     }
     for (index, item) in items.enumerated() {
-      let mesh = item.geometry.mesh, part = mesh.parts[item.part], turned = item.world.inverse.transpose, all = project * item.world
+      let mesh = item.mesh, part = mesh.parts[item.part], turned = item.world.inverse.transpose, all = project * item.world
       if outside(mesh.box, all) { continue }
       done.insert(ObjectIdentifier(item.node))
       var made = [Vertex?](repeating: nil, count: mesh.points.count)

@@ -115,6 +115,15 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   if (!h) [self simInstallRoot];
   [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
+// A window without a scene isn't on any screen, though it doesn't count as hidden and nobody is told (measured on iOS 18.0 and 27.2).
+// Some libraries take their windows away like this.
+- (void)setWindowScene:(UIWindowScene *)s {
+  UIWindowScene *old = _windowScene;
+  _windowScene = s;
+  if (!old == !s || self.hidden) return;
+  if (!s) [UIApplication.sharedApplication simWindow:self visible:NO];
+  else if (!self.layer.superlayer) [UIApplication.sharedApplication simWindow:self visible:YES];
+}
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (BOOL)canBecomeKeyWindow { return YES; }
@@ -348,6 +357,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<UIWindow *> *_visible;
+  __weak UIWindow *_earlierKey;
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
@@ -419,12 +429,21 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    if (_key == w) [self simMakeKey:nil];
+    if (_key == w) [self simMakeKey:[self simKeyAfter:w]];
   }
+}
+// When the key window goes away, the one before it is key again, or else the one in front.
+- (UIWindow *)simKeyAfter:(UIWindow *)gone {
+  NSArray<UIWindow *> *all = self.windows;
+  if (_earlierKey && _earlierKey != gone && [all containsObject:_earlierKey]) return _earlierKey;
+  UIWindow *front = nil;
+  for (UIWindow *w in all) if (w != gone && w.canBecomeKeyWindow && (!front || w.windowLevel >= front.windowLevel)) front = w;
+  return front;
 }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
+  if (old) _earlierKey = old;
   UIResponder *f = self.simFirstResponder;
   self.simTouched = nil;
   if (!w || w == self.simSetAside) self.simSetAside = nil;
@@ -599,7 +618,7 @@ void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
 BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevice); }
 
-static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+static void Layout(void) { SIMUpdateStaleProperties(); for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
 static UIInterfaceOrientationMask FromInfo(void) {
   NSDictionary *info = NSBundle.mainBundle.infoDictionary;
@@ -1106,7 +1125,8 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"frame" : @[ Rounded(f.origin.x), Rounded(f.origin.y), Rounded(f.size.width), Rounded(f.size.height) ],
     @"children" : kids,
   } mutableCopy];
-  if ([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) d[@"enabled"] = @NO;
+  if ([v isKindOfClass:[UIControl class]] ? !((UIControl *)v).enabled : leaf && (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
+  if (!gFull && [v.simTestDetails isEqualToString:@"{\"covered\":true}"]) d[@"covered"] = @YES;  // a SwiftUI element behind a sheet or an alert
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
@@ -1116,6 +1136,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   return d;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
+  [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],

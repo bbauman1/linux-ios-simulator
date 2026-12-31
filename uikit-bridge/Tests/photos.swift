@@ -60,6 +60,7 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
 
         // Changes
         let watcher = Watcher(); PHPhotoLibrary.shared().register(watcher)
+        let start = PHPhotoLibrary.shared().currentChangeToken
         let red = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 20)).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 30, height: 20)) }
         var new: String?, album: String?
         do {
@@ -77,6 +78,15 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
         await until { !watcher.changes.isEmpty }
         let details = watcher.changes.first?.changeDetails(for: all)
         check("told", details?.insertedObjects == [made!] && details?.fetchResultAfterChanges.count == 9 && details?.removedIndexes?.isEmpty == true, details as Any)
+        do {
+            // A token can be kept and read again in a later run.
+            let kept = try NSKeyedUnarchiver.unarchivedObject(ofClass: PHPersistentChangeToken.self, from: NSKeyedArchiver.archivedData(withRootObject: start, requiringSecureCoding: true))
+            check("token", kept == start && kept != PHPhotoLibrary.shared().currentChangeToken, kept as Any)
+            let since = Array(try PHPhotoLibrary.shared().fetchPersistentChanges(since: kept!))
+            let pictures = try since.first?.changeDetails(for: .asset), albums = try since.first?.changeDetails(for: .assetCollection)
+            check("history", since.count == 1 && pictures?.insertedLocalIdentifiers == [new!] && pictures?.deletedLocalIdentifiers == [] && albums?.insertedLocalIdentifiers == [album!], since)
+            check("nothing new", Array(try PHPhotoLibrary.shared().fetchPersistentChanges(since: since[0].changeToken)).isEmpty)
+        } catch { check("history", false, error) }
         do { try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets([made!] as NSArray) } } catch { check("deleting", false, error) }
         check("deleted", PHAsset.fetchAssets(with: nil).count == 8 && favorites.estimatedAssetCount == 0)
         check("cancelled", !late)

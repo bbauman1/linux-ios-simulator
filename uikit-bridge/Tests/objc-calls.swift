@@ -60,7 +60,7 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), button = UIButton(frame: CGRect(x: 10, y: 10, width: 20, height: 20)), other = UIWindow(frame: window.frame)
         window.addSubview(button); button.setTitle("Go", for: .normal)
         window.makeKeyAndVisible(); other.makeKeyAndVisible(); other.isHidden = true
-        check(seen == ["visible", "key", "visible", "no key", "key", "no key", "hidden"], "\(seen)")
+        check(seen == ["visible", "key", "visible", "no key", "key", "no key", "key", "hidden"], "\(seen)")
         let found = window.accessibilityHitTest(CGPoint(x: 15, y: 15), event: nil) as? NSObject
         check(found === button && window.accessibilityHitTest(CGPoint(x: 80, y: 80), event: nil) == nil, "the element at a point: \(found as Any)")
         let store = WKWebsiteDataStore(forIdentifier: UUID()), settings = WKPreferences()

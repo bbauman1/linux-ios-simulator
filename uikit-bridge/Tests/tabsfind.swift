@@ -13,6 +13,24 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   let session = UIFindSession()
   func findInteraction(_ i: UIFindInteraction, sessionFor v: UIView) -> UIFindSession? { session }
 }
+final class Rows: NSObject, UITabBarController.Sidebar.Delegate {
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, itemFor request: UITabSidebarItem.Request) -> UITabSidebarItem {
+    let item = UITabSidebarItem(request: request)
+    if case .tab(let tab) = request.content {
+      var c = item.defaultContentConfiguration()
+      check(c.text == tab.title)
+      c.text = "own"
+      item.contentConfiguration = c
+      item.accessories = [.label(text: "3")]
+      item.backgroundConfiguration = item.defaultBackgroundConfiguration()
+    }
+    return item
+  }
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, update item: UITabSidebarItem) { _ = item.configurationState.isSelected }
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, contextMenuConfigurationFor tab: UITab) -> UIContextMenuConfiguration? { nil }
+  func tabBarController(_ t: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating) { animator.addAnimations {}; animator.addCompletion {} }
+  func tabBarController(_ t: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar) {}
+}
 @main struct Main { @MainActor static func main() {
   let page: (UITab) -> UIViewController = { t in let c = UIViewController(); c.title = t.title; return c }
   let a = UITab(title: "A", image: nil, identifier: "a", viewControllerProvider: page)
@@ -26,6 +44,29 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   t.selectedTab = b
   check(group.selectedChild === b && b.parent === group && t.tab(forIdentifier: "a") === a)
   check(t.moreNavigationController.viewControllers.count == 1)
+  let rows = Rows(), side = UITabBarController(tabs: [a, group])
+  side.sidebar.delegate = rows
+  side.sidebar.preferredLayout = .tile
+  side.sidebar.preferredPlacement = .sidebar
+  var title = UIListContentConfiguration.sidebarHeader()
+  title.text = "Title"
+  side.sidebar.headerContentConfiguration = title
+  side.sidebar.footerContentConfiguration = title
+  check((side.sidebar.headerContentConfiguration as? UIListContentConfiguration)?.text == "Title")
+  side.sidebar.bottomBarView = UILabel()
+  side.sidebar.scroll(to: .tab(a), animated: false)
+  side.sidebar.scroll(to: .header, animated: false)
+  side.sidebar.reconfigureItem(for: a)
+  check(!side.sidebar.isAvailable)
+  group.sidebarActions = [UIAction(title: "Add") { _ in }]
+  group.sidebarAppearance = .inline
+  group.displayOrderIdentifiers = ["b", "a"]
+  check(group.displayOrder.first === b)
+  group.isSidebarDestination = true; group.isCollapsedByDefault = true
+  a.preferredPlacement = .pinned; a.selectedImage = nil
+  side.performBatchUpdates { a.isHiddenByDefault = true }
+  check(a.isHidden && !a.hasVisiblePlacement && a.managingTabGroup == nil)
+  _ = side.contentLayoutGuide
 
   let text = UITextView()
   text.isFindInteractionEnabled = true

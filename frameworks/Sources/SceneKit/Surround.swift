@@ -28,10 +28,12 @@ struct Surround {
     for i in 0..<n {   // evenly spread directions
       let y = 1 - (Float(i) + 0.5) * 2 / Float(n), r = (1 - y * y).squareRoot(), a = Float(i) * 2.3999632, d = SIMD3(cos(a) * r, y, sin(a) * r), c = at(d, blur: 0.5) * (4 / Float(n))
       soft.0 += c * 0.282095 * 0.282095
-      soft.1 += c * (0.488603 * 0.488603 * 2 / 3 * d.x); soft.2 += c * (0.488603 * 0.488603 * 2 / 3 * d.y); soft.3 += c * (0.488603 * 0.488603 * 2 / 3 * d.z)
+      let one: Float = 0.488603 * 0.488603 * 2 / 3
+      soft.1 += c * (one * d.x); soft.2 += c * (one * d.y); soft.3 += c * (one * d.z)
       let k: Float = 1.092548 * 1.092548 / 4
-      soft.4 += c * (k * d.x * d.y); soft.5 += c * (k * d.y * d.z); soft.6 += c * (k * d.x * d.z)
-      soft.7 += c * (0.315392 * 0.315392 / 4 * (3 * d.z * d.z - 1)); soft.8 += c * (0.546274 * 0.546274 / 4 * (d.x * d.x - d.y * d.y))
+      let xy: Float = k * d.x * d.y, yz: Float = k * d.y * d.z, xz: Float = k * d.x * d.z
+      let up: Float = 3 * d.z * d.z - 1, side: Float = d.x * d.x - d.y * d.y, k7: Float = 0.315392 * 0.315392 / 4, k8: Float = 0.546274 * 0.546274 / 4
+      soft.4 += c * xy; soft.5 += c * yz; soft.6 += c * xz; soft.7 += c * (k7 * up); soft.8 += c * (k8 * side)
     }
     let pi = Float.pi; soft = (soft.0 * pi, soft.1 * pi, soft.2 * pi, soft.3 * pi, soft.4 * pi, soft.5 * pi, soft.6 * pi, soft.7 * pi, soft.8 * pi)
   }

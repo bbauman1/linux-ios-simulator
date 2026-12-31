@@ -4,8 +4,8 @@ import Dispatch
 import Foundation
 internal import SimSound
 
-// Audio units, versions 2: outputs, mixers, the converter, a low-pass and a high-pass filter and the file player work. Other effects let sound pass
-// unchanged, and instruments are silent. An output plays what it gets.
+// Audio units, versions 2: outputs, mixers, converters and the file player are here, effects in UnitEffects.swift. The spatial mixer has no places, and the
+// iPod's equalizer lets sound pass unchanged. Instruments are silent unless the audio engine plays them. An output plays what it gets.
 
 public typealias AudioUnit = OpaquePointer
 public typealias AudioComponent = OpaquePointer
@@ -39,16 +39,22 @@ public struct ScheduledAudioFileRegion {
   }
 }
 
-private final class Component: @unchecked Sendable {
-  let about: AudioComponentDescription, name: String
-  init(_ type: OSType, _ subtype: OSType, _ name: String) { about = .init(componentType: type, componentSubType: subtype, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 2, componentFlagsMask: 0); self.name = "Apple: " + name }
-  static let all: [Component] = [
+final class Component: @unchecked Sendable {
+  let about: AudioComponentDescription, name: String, isBuiltIn: Bool
+  init(_ type: OSType, _ subtype: OSType, _ name: String) { about = .init(componentType: type, componentSubType: subtype, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 2, componentFlagsMask: 0); self.name = "Apple: " + name; isBuiltIn = true }
+  /// An app's own audio unit, from AUAudioUnit.registerSubclass
+  init(_ about: AudioComponentDescription, _ name: String) { self.about = about; self.name = name; isBuiltIn = false }
+  nonisolated(unsafe) private static var registered: [Component] = []
+  private static let guarded = NSLock()
+  static func add(_ one: Component) { guarded.withLock { registered.removeAll { $0.about.componentSubType == one.about.componentSubType && $0.about.componentType == one.about.componentType && $0.about.componentManufacturer == one.about.componentManufacturer }; registered.append(one) } }
+  static var all: [Component] { builtIn + guarded.withLock { registered } }
+  private static let builtIn: [Component] = [
     .init(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO, "AURemoteIO"), .init(kAudioUnitType_Output, kAudioUnitSubType_VoiceProcessingIO, "AUVoiceProcessor"), .init(kAudioUnitType_Output, kAudioUnitSubType_GenericOutput, "GenericOutput"),
     .init(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer, "AUMultiChannelMixer"), .init(kAudioUnitType_Mixer, kAudioUnitSubType_MatrixMixer, "AUMatrixMixer"), .init(kAudioUnitType_Mixer, kAudioUnitSubType_SpatialMixer, "AUSpatialMixer"),
-    .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter, "AUConverter"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_Varispeed, "AUVarispeed"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_NewTimePitch, "AUNewPitch"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUiPodTimeOther, "AUTimePitch"),
+    .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter, "AUConverter"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_Varispeed, "AUVarispeed"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_NewTimePitch, "AUNewTimePitch"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUiPodTimeOther, "AUTimePitch"),
     .init(kAudioUnitType_Effect, kAudioUnitSubType_LowPassFilter, "AULowpass"), .init(kAudioUnitType_Effect, kAudioUnitSubType_HighPassFilter, "AUHipass"), .init(kAudioUnitType_Effect, kAudioUnitSubType_BandPassFilter, "AUBandpass"), .init(kAudioUnitType_Effect, kAudioUnitSubType_HighShelfFilter, "AUHighShelfFilter"),
     .init(kAudioUnitType_Effect, kAudioUnitSubType_LowShelfFilter, "AULowShelfFilter"), .init(kAudioUnitType_Effect, kAudioUnitSubType_ParametricEQ, "AUParametricEQ"), .init(kAudioUnitType_Effect, kAudioUnitSubType_NBandEQ, "AUNBandEQ"), .init(kAudioUnitType_Effect, kAudioUnitSubType_PeakLimiter, "AUPeakLimiter"),
-    .init(kAudioUnitType_Effect, kAudioUnitSubType_DynamicsProcessor, "AUDynamicsProcessor"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Reverb2, "AUReverb2"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Delay, "AUDelay"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Distortion, "AUDistortion"), .init(kAudioUnitType_Effect, kAudioUnitSubType_AUiPodEQ, "AUiPodEQ"),
+    .init(kAudioUnitType_Effect, kAudioUnitSubType_DynamicsProcessor, "AUDynamicsProcessor"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Reverb2, "AUReverb2"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Delay, "AUDelay"), .init(kAudioUnitType_Effect, kAudioUnitSubType_Distortion, "AUDistortion"), .init(kAudioUnitType_Effect, kAudioUnitSubType_AUiPodEQ, "AUiPodEQ"), .init(kAudioUnitType_Effect, kAudioUnitSubType_NewTimePitch, "AUNewPitch"),
     .init(kAudioUnitType_Generator, kAudioUnitSubType_AudioFilePlayer, "AUAudioFilePlayer"), .init(kAudioUnitType_Generator, kAudioUnitSubType_ScheduledSoundPlayer, "AUScheduledSoundPlayer"), .init(kAudioUnitType_MusicDevice, kAudioUnitSubType_Sampler, "AUSampler"), .init(kAudioUnitType_MusicDevice, kAudioUnitSubType_MIDISynth, "AUMIDISynth"),
   ]
   var id: AudioComponent { OpaquePointer(Unmanaged.passUnretained(self).toOpaque()) }
@@ -69,7 +75,19 @@ private final class Unit: @unchecked Sendable {
   let component: Component, lock = NSRecursiveLock(); var kind: OSType { component.about.componentSubType }
   var formats: [Key: AudioStreamBasicDescription] = [:], sources: [UInt32: Source] = [:], parameters: [Key: Float32] = [:], other: [Key: Data] = [:], elements: [UInt32: UInt32], listeners: [(AudioUnitPropertyID, AudioUnitPropertyListenerProc, UnsafeMutableRawPointer)] = []
   var ready = false, running = false, most: UInt32 = 1156, takesInput = false, gives = true, inputCall: AURenderCallbackStruct?, notified: [AURenderCallbackStruct] = [], last = noErr
-  var converters: [UInt32: Converter] = [:], memory: [Double] = [], own: UnsafeMutableRawPointer?, ownSize = 0, regions: [ScheduledAudioFileRegion] = [], playing = 0, startsAt = 0.0, begun = false
+  var converters: [UInt32: Converter] = [:], effect: Processor?, stretcher: Stretcher?, bands = 16, linked: Linked?, midi: ((UInt8, UInt8, UInt8) -> Void)?, own: UnsafeMutableRawPointer?, ownSize = 0, regions: [ScheduledAudioFileRegion] = [], playing = 0, startsAt = 0.0, begun = false
+  /// Parameters that live elsewhere, in a node of the audio engine.
+  struct Linked { let get: (UInt32) -> Float?, set: (UInt32, Float) -> Void }
+  var bypassed: Bool { linked?.get(simBypass).map { $0 != 0 } ?? (other[Key(id: kAudioUnitProperty_BypassEffect, scope: 0, element: 0)]?.first ?? 0 != 0) }
+  private(set) lazy var knobs = Knob.all(kind, bands: bands)
+  func use(bands: Int) { self.bands = bands; knobs = Knob.all(kind, bands: bands); effect = nil }
+  /// What a parameter is now, or what it is at first.
+  func value(_ id: UInt32, _ scope: UInt32 = 0, _ element: UInt32 = 0) -> Float {
+    if scope == 0, let known = linked?.get(id) { return known }
+    if let known = parameters[Key(id: id, scope: scope, element: element)] ?? effect?.meter(id).map(Float.init) { return known }
+    if component.about.componentType == kAudioUnitType_Mixer { return kind == kAudioUnitSubType_MatrixMixer ? (id == kMatrixMixerParam_Enable ? 1 : 0) : id < 2 ? 1 : 0 }
+    return knobs.first { $0.id == id }?.normal ?? 0
+  }
   init(_ component: Component) { self.component = component; elements = [kAudioUnitScope_Global: 1, kAudioUnitScope_Input: component.about.componentType == kAudioUnitType_Mixer ? 8 : component.about.componentSubType == kAudioUnitSubType_RemoteIO || component.about.componentSubType == kAudioUnitSubType_VoiceProcessingIO ? 2 : 1, kAudioUnitScope_Output: component.about.componentSubType == kAudioUnitSubType_RemoteIO || component.about.componentSubType == kAudioUnitSubType_VoiceProcessingIO ? 2 : 1]; if component.about.componentType == kAudioUnitType_Generator || component.about.componentType == kAudioUnitType_MusicDevice { elements[kAudioUnitScope_Input] = 0 } }
   deinit { own?.deallocate() }
   var id: AudioUnit { OpaquePointer(Unmanaged.passUnretained(self).toOpaque()) }
@@ -122,6 +140,7 @@ private final class Unit: @unchecked Sendable {
       for channel in 0..<channels { for i in 0..<min(frames, output.frames) { output.write(Double(heard[i]), channel, i) } }
       return noErr
     }
+    if kind == kAudioUnitSubType_MatrixMixer { return matrix(output, frames, at, bus) }
     if component.about.componentType == kAudioUnitType_Mixer {
       var sum = Array(repeating: [Double](repeating: 0, count: frames), count: channels)
       for element in 0..<(elements[kAudioUnitScope_Input] ?? 1) {
@@ -138,7 +157,7 @@ private final class Unit: @unchecked Sendable {
       return noErr
     }
     let from = format(kAudioUnitScope_Input, 0), to = kind == kAudioUnitSubType_AUConverter ? format(kAudioUnitScope_Output, 0) : { var same = from; same.mChannelsPerFrame = UInt32(channels); return same }()
-    var rate = 1.0; if kind == kAudioUnitSubType_Varispeed { rate = parameter(kVarispeedParam_PlaybackRate, 0, 0, 1) }
+    var rate = 1.0; if kind == kAudioUnitSubType_Varispeed, !bypassed { rate = max(0.25, min(4, Double(value(kVarispeedParam_PlaybackRate)) * pow(2, Double(linked == nil ? value(kVarispeedParam_PlaybackCents) : 0) / 1200))) }
     if from.mSampleRate != to.mSampleRate || rate != 1 {
       var faster = from; faster.mSampleRate *= rate
       if converters[0] == nil || converters[0]!.from.mSampleRate != faster.mSampleRate { converters[0] = Converter(faster, to) }
@@ -146,19 +165,47 @@ private final class Unit: @unchecked Sendable {
       while converter.ready(ended: false) < frames { let wanted = Int((Double(frames - converter.ready(ended: false)) * converter.step).rounded(.up)) + 1, (input, _, status, done) = pull(0, wanted, at); defer { done() }; guard status == noErr else { return status }; guard let input else { return kAudioUnitErr_FormatNotSupported }; converter.take(input, wanted) }
       converter.put(output, 0, frames); return noErr
     }
-    let (input, _, status, done) = pull(0, frames, at); defer { done() }; guard status == noErr, let input else { return status == noErr ? kAudioUnitErr_FormatNotSupported : status }
-    let filters = (kind == kAudioUnitSubType_LowPassFilter || kind == kAudioUnitSubType_HighPassFilter) && other[Key(id: kAudioUnitProperty_BypassEffect, scope: 0, element: 0)]?.first ?? 0 == 0
-    if filters, memory.count != 4 * channels { memory = [Double](repeating: 0, count: 4 * channels) }
-    // A second order filter with the cutoff in hertz and the resonance in decibels
-    let high = kind == kAudioUnitSubType_HighPassFilter, turn = 2 * Double.pi * min(parameter(0, 0, 0, 6900), from.mSampleRate * 0.49) / max(from.mSampleRate, 1), alpha = sin(turn) / (2 * pow(10, parameter(1, 0, 0, 0) / 20) * 0.5.squareRoot()), a0 = 1 + alpha, middle = high ? -(1 + cos(turn)) : 1 - cos(turn)
-    for channel in 0..<channels where input.starts.count == 1 || channel < input.starts.count {
-      let source = input.starts.count == 1 ? 0 : channel
-      if !filters { for i in 0..<min(frames, input.frames) { output.write(input.read(source, i), channel, i) }; continue }
-      for i in 0..<frames {
-        let x = input.read(source, i), m = 4 * channel, y = (abs(middle) / 2 * (x + memory[m + 1]) + middle * memory[m] + 2 * cos(turn) * memory[m + 2] - (1 - alpha) * memory[m + 3]) / a0
-        memory[m + 1] = memory[m]; memory[m] = x; memory[m + 3] = memory[m + 2]; memory[m + 2] = y; output.write(y, channel, i)
+    if !bypassed, kind == kAudioUnitSubType_NewTimePitch || kind == kAudioUnitSubType_AUiPodTimeOther {
+      var status = noErr; if stretcher == nil { stretcher = Stretcher() }
+      let made = stretcher!.run(Int(from.mChannelsPerFrame), frames, max(from.mSampleRate, 1), speed: Double(max(1 / 32, min(32, value(0)))), cents: Double(max(-2400, min(2400, value(1))))) { wanted in
+        // Not more at once than the unit before may be asked for
+        var all = Array(repeating: [Float](), count: Int(from.mChannelsPerFrame)), left = wanted, time = at.pointee; time.mSampleTime = asked
+        while left > 0 { let many = min(left, Int(most)), (input, _, now, done) = pull(0, many, &time); defer { done() }; status = now; guard now == noErr, let input else { return nil }; for c in all.indices { for i in 0..<many { all[c].append(Float(input.read(min(c, input.starts.count - 1), i))) } }; left -= many; time.mSampleTime += Double(many) }
+        asked = time.mSampleTime; return all
       }
+      guard let made else { return status == noErr ? kAudioUnitErr_FormatNotSupported : status }
+      for channel in 0..<channels { let source = made[min(channel, made.count - 1)]; for i in 0..<frames { output.write(Double(source[i]), channel, i) } }; return noErr
     }
+    let (input, _, status, done) = pull(0, frames, at); defer { done() }; guard status == noErr, let input else { return status == noErr ? kAudioUnitErr_FormatNotSupported : status }
+    if effect == nil { effect = Processor.make(kind) }
+    guard !bypassed, let effect else {
+      for channel in 0..<channels where input.starts.count == 1 || channel < input.starts.count { let source = input.starts.count == 1 ? 0 : channel; for i in 0..<min(frames, input.frames) { output.write(input.read(source, i), channel, i) } }
+      return noErr
+    }
+    var sound = (0..<channels).map { channel -> [Float] in let source = input.starts.count == 1 ? 0 : channel; return source < input.starts.count ? (0..<frames).map { $0 < input.frames ? Float(input.read(source, $0)) : 0 } : .init(repeating: 0, count: frames) }
+    effect.run(&sound, max(from.mSampleRate, 1)) { $0 == .max ? Double(bands) : Double(value($0)) }
+    for channel in 0..<channels { for i in 0..<frames { output.write(Double(sound[channel][i]), channel, i) } }
+    return noErr
+  }
+  private var asked = 0.0
+  /// Every channel of every input goes to every output, as loud as the input, the output, the crossing and the whole together say.
+  func levels() -> (inputs: Int, outputs: Int, [Float]) {
+    let ins = (0..<(elements[kAudioUnitScope_Input] ?? 0)).reduce(0) { $0 + Int(format(kAudioUnitScope_Input, $1).mChannelsPerFrame) }, outs = (0..<(elements[kAudioUnitScope_Output] ?? 0)).reduce(0) { $0 + Int(format(kAudioUnitScope_Output, $1).mChannelsPerFrame) }
+    var all: [Float] = []
+    for i in 0...ins { for o in 0...outs { all.append(value(kMatrixMixerParam_Volume, i < ins && o < outs || i == ins && o == outs ? 0 : i < ins ? 1 : 2, i < ins && o < outs ? UInt32(i) << 16 | UInt32(o) : i < ins ? UInt32(i) : o < outs ? UInt32(o) : .max)) } }
+    return (ins, outs, all)
+  }
+  private func matrix(_ output: Channels, _ frames: Int, _ at: UnsafePointer<AudioTimeStamp>, _ bus: UInt32) -> OSStatus {
+    let (_, outs, all) = levels(), wide = outs + 1, first = (0..<bus).reduce(0) { $0 + Int(format(kAudioUnitScope_Output, $1).mChannelsPerFrame) }; var sum = Array(repeating: [Double](repeating: 0, count: frames), count: output.starts.count), row = 0
+    for element in 0..<(elements[kAudioUnitScope_Input] ?? 0) {
+      let many = Int(format(kAudioUnitScope_Input, element).mChannelsPerFrame), begin = row; row += many
+      guard case let source = sources[element] ?? .none, value(kMatrixMixerParam_Enable, kAudioUnitScope_Input, element) != 0 else { continue }; if case .none = source { continue }
+      let (input, _, status, done) = pull(element, frames, at); defer { done() }; guard status == noErr else { return status }; guard let input else { continue }
+      for from in 0..<min(many, input.starts.count) { for to in sum.indices where first + to < outs {
+        let loud = Double(all[(begin + from) * wide + first + to] * all[(begin + from) * wide + outs] * all[(all.count / wide - 1) * wide + first + to] * all[all.count - 1]); if loud != 0 { for i in 0..<min(frames, input.frames) { sum[to][i] += input.read(from, i) * loud } }
+      } }
+    }
+    for to in sum.indices { for i in 0..<frames { output.write(sum[to][i], to, i) } }
     return noErr
   }
   private func play(_ output: Channels, _ frames: Int, _ now: Double) {
@@ -206,7 +253,7 @@ public func AudioComponentInstantiate(_ component: AudioComponent, _ options: Au
 public func AudioComponentInstanceGetComponent(_ unit: AudioComponentInstance) -> AudioComponent? { Unit.of(unit).component.id }
 @discardableResult public func AudioUnitInitialize(_ unit: AudioUnit) -> OSStatus { Unit.of(unit).ready = true; return noErr }
 @discardableResult public func AudioUnitUninitialize(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); one.stop(); one.ready = false; return noErr }
-@discardableResult public func AudioUnitReset(_ unit: AudioUnit, _ scope: AudioUnitScope, _ element: AudioUnitElement) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.converters = [:]; one.memory = []; one.regions = []; one.playing = 0; one.begun = false }; return noErr }
+@discardableResult public func AudioUnitReset(_ unit: AudioUnit, _ scope: AudioUnitScope, _ element: AudioUnitElement) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.converters = [:]; one.effect = nil; one.stretcher = nil; one.regions = []; one.playing = 0; one.begun = false }; return noErr }
 public func AudioUnitRender(_ unit: AudioUnit, _ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>?, _ at: UnsafePointer<AudioTimeStamp>, _ bus: UInt32, _ frames: UInt32, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus { var own = flags?.pointee ?? []; let status = Unit.of(unit).render(&own, at, bus, frames, out); flags?.pointee = own; return status }
 /// Core Audio asks for a time that starts at zero.
 @discardableResult public func AudioOutputUnitStart(_ unit: AudioUnit) -> OSStatus {
@@ -234,8 +281,12 @@ public func AudioUnitSetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
   case kAudioUnitProperty_ScheduledFileIDs: return noErr
   case kAudioUnitProperty_ScheduledFileRegion: guard let region = value(ScheduledAudioFileRegion.self) else { return bad }; one.regions.append(region)
   case kAudioUnitProperty_ScheduleStartTimeStamp: guard let at = value(AudioTimeStamp.self) else { return bad }; one.startsAt = at.mSampleTime
-  case kAudioOutputUnitProperty_IsRunning, kAudioUnitProperty_Latency, kAudioUnitProperty_SupportedNumChannels, kAudioOutputUnitProperty_HasIO, kAudioUnitProperty_LastRenderError: return kAudioUnitErr_PropertyNotWritable
-  default: guard let data, property < 4000 else { return kAudioUnitErr_InvalidProperty }; one.other[.init(id: property, scope: scope, element: element)] = Data(bytes: data, count: Int(size))
+  case kAUNBandEQProperty_NumberOfBands where one.kind == kAudioUnitSubType_NBandEQ: guard let many = value(UInt32.self), many > 0, many <= 64 else { return bad }; one.use(bands: Int(many))
+  case kAudioUnitProperty_MatrixLevels where one.kind == kAudioUnitSubType_MatrixMixer:
+    let (ins, outs, all) = one.levels(); guard let data, Int(size) >= all.count * 4 else { return bad }; let new = data.assumingMemoryBound(to: Float32.self)
+    for i in 0...ins { for o in 0...outs { one.parameters[.init(id: 0, scope: i < ins && o < outs || i == ins && o == outs ? 0 : i < ins ? 1 : 2, element: i < ins && o < outs ? UInt32(i) << 16 | UInt32(o) : i < ins ? UInt32(i) : o < outs ? UInt32(o) : .max)] = new[i * (outs + 1) + o] } }
+  case kAudioUnitProperty_ParameterList, kAudioUnitProperty_ParameterInfo, kAudioUnitProperty_TailTime, kAudioUnitProperty_MatrixDimensions, kAUNBandEQProperty_MaxNumberOfBands, kAudioOutputUnitProperty_IsRunning, kAudioUnitProperty_Latency, kAudioUnitProperty_SupportedNumChannels, kAudioOutputUnitProperty_HasIO, kAudioUnitProperty_LastRenderError: return kAudioUnitErr_PropertyNotWritable
+  default: guard let data, property < 4000 else { return kAudioUnitErr_InvalidProperty }; one.other[.init(id: property, scope: scope, element: element)] = Data(bytes: data, count: Int(size)); if property == kAudioUnitProperty_BypassEffect { one.linked?.set(simBypass, (value(UInt32.self) ?? 0) == 0 ? 0 : 1) }
   }
   one.changed(property, scope, element); return noErr
 }
@@ -246,7 +297,13 @@ public func AudioUnitGetPropertyInfo(_ unit: AudioUnit, _ property: AudioUnitPro
   case kAudioUnitProperty_Latency, kAudioUnitProperty_TailTime: size?.pointee = 8; writable?.pointee = false
   case kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitProperty_ElementCount, kAudioOutputUnitProperty_EnableIO: size?.pointee = 4; writable?.pointee = true
   case kAudioOutputUnitProperty_IsRunning, kAudioOutputUnitProperty_HasIO, kAudioUnitProperty_LastRenderError: size?.pointee = 4; writable?.pointee = false
-  case kAudioUnitProperty_ParameterList: size?.pointee = 0; writable?.pointee = false
+  case kAudioUnitProperty_ParameterList: size?.pointee = scope == 0 ? UInt32(Unit.of(unit).knobs.count * 4) : 0; writable?.pointee = false
+  case kAudioUnitProperty_ParameterInfo: size?.pointee = UInt32(MemoryLayout<AudioUnitParameterInfo>.size); writable?.pointee = false
+  case kAudioUnitProperty_BypassEffect: size?.pointee = 4; writable?.pointee = true
+  case kAUNBandEQProperty_NumberOfBands where Unit.of(unit).kind == kAudioUnitSubType_NBandEQ: size?.pointee = 4; writable?.pointee = true
+  case kAUNBandEQProperty_MaxNumberOfBands where Unit.of(unit).kind == kAudioUnitSubType_NBandEQ: size?.pointee = 4; writable?.pointee = false
+  case kAudioUnitProperty_MatrixLevels where Unit.of(unit).kind == kAudioUnitSubType_MatrixMixer: size?.pointee = UInt32(Unit.of(unit).levels().2.count * 4); writable?.pointee = true
+  case kAudioUnitProperty_MatrixDimensions where Unit.of(unit).kind == kAudioUnitSubType_MatrixMixer: size?.pointee = 8; writable?.pointee = false
   default: guard let known = Unit.of(unit).other[.init(id: property, scope: scope, element: element)] else { return kAudioUnitErr_InvalidProperty }; size?.pointee = UInt32(known.count); writable?.pointee = true
   }
   return noErr
@@ -256,7 +313,18 @@ public func AudioUnitGetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
   switch property {
   case kAudioUnitProperty_StreamFormat: guard element < one.elements[scope] ?? 1 else { return kAudioUnitErr_InvalidElement }; return give(one.format(scope, element), size, out, bad)
   case kAudioUnitProperty_SampleRate: return give(one.format(scope, element).mSampleRate, size, out, bad)
-  case kAudioUnitProperty_Latency, kAudioUnitProperty_TailTime: return give(0.0, size, out, bad)
+  case kAudioUnitProperty_Latency: return give(0.0, size, out, bad)
+  case kAudioUnitProperty_TailTime: return give((one.effect ?? Processor.make(one.kind))?.tail { Double(one.value($0)) } ?? 0, size, out, bad)
+  case kAudioUnitProperty_ParameterList: return give(scope == 0 ? one.knobs.map(\.id).withUnsafeBytes { Data($0) } : Data(), size, out, bad)
+  case kAudioUnitProperty_ParameterInfo:
+    guard scope == 0, let knob = one.knobs.first(where: { $0.id == element }) else { return kAudioUnitErr_InvalidElement }
+    var info = AudioUnitParameterInfo(); info.cfNameString = .passRetained(knob.title as NSString); info.unit = knob.unit; info.minValue = knob.least; info.maxValue = knob.most; info.defaultValue = knob.normal
+    info.flags = knob.readsOnly ? [.flag_IsReadable, .flag_HasCFNameString, .flag_CFNameRelease] : [.flag_IsReadable, .flag_IsWritable, .flag_HasCFNameString, .flag_CFNameRelease, .flag_CanRamp]; return give(info, size, out, bad)
+  case kAudioUnitProperty_BypassEffect: return give(UInt32(one.bypassed ? 1 : 0), size, out, bad)
+  case kAUNBandEQProperty_NumberOfBands where one.kind == kAudioUnitSubType_NBandEQ: return give(UInt32(one.bands), size, out, bad)
+  case kAUNBandEQProperty_MaxNumberOfBands where one.kind == kAudioUnitSubType_NBandEQ: return give(UInt32(64), size, out, bad)
+  case kAudioUnitProperty_MatrixLevels where one.kind == kAudioUnitSubType_MatrixMixer: return give(one.levels().2.withUnsafeBytes { Data($0) }, size, out, bad)
+  case kAudioUnitProperty_MatrixDimensions where one.kind == kAudioUnitSubType_MatrixMixer: let (ins, outs, _) = one.levels(); return give((UInt32(ins), UInt32(outs)), size, out, bad)
   case kAudioUnitProperty_MaximumFramesPerSlice: return give(one.most, size, out, bad)
   case kAudioUnitProperty_ElementCount: return give(one.elements[scope] ?? 0, size, out, bad)
   case kAudioOutputUnitProperty_EnableIO: return give(UInt32(scope == 1 ? (one.takesInput ? 1 : 0) : (one.gives ? 1 : 0)), size, out, bad)
@@ -267,17 +335,23 @@ public func AudioUnitGetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
   default: return one.other[.init(id: property, scope: scope, element: element)].map { give($0, size, out, bad) } ?? kAudioUnitErr_InvalidProperty
   }
 }
-@discardableResult public func AudioUnitSetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ value: AudioUnitParameterValue, _ offset: UInt32) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.parameters[.init(id: id, scope: scope, element: element)] = value }; return noErr }
+@discardableResult public func AudioUnitSetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ value: AudioUnitParameterValue, _ offset: UInt32) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.parameters[.init(id: id, scope: scope, element: element)] = value; if scope == 0 { one.linked?.set(id, value) } }; return noErr }
 public func AudioUnitGetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ out: UnsafeMutablePointer<AudioUnitParameterValue>) -> OSStatus {
-  let one = Unit.of(unit), mixer = one.component.about.componentType == kAudioUnitType_Mixer
-  out.pointee = one.lock.withLock { one.parameters[.init(id: id, scope: scope, element: element)] ?? (mixer && id < 2 ? 1 : id == 0 && (one.kind == kAudioUnitSubType_LowPassFilter || one.kind == kAudioUnitSubType_HighPassFilter) ? 6900 : id == 0 && (one.kind == kAudioUnitSubType_Varispeed || one.kind == kAudioUnitSubType_NewTimePitch) ? 1 : 0) }; return noErr
+  let one = Unit.of(unit); out.pointee = one.lock.withLock { one.value(id, scope, element) }; return noErr
 }
 @discardableResult public func AudioUnitAddPropertyListener(_ unit: AudioUnit, _ property: AudioUnitPropertyID, _ call: @escaping AudioUnitPropertyListenerProc, _ user: UnsafeMutableRawPointer?) -> OSStatus { Unit.of(unit).listeners.append((property, call, user ?? UnsafeMutableRawPointer(bitPattern: 8)!)); return noErr }
 @discardableResult public func AudioUnitRemovePropertyListenerWithUserData(_ unit: AudioUnit, _ property: AudioUnitPropertyID, _ call: @escaping AudioUnitPropertyListenerProc, _ user: UnsafeMutableRawPointer?) -> OSStatus { Unit.of(unit).listeners.removeAll { $0.0 == property && $0.2 == user ?? UnsafeMutableRawPointer(bitPattern: 8)! }; return noErr }
 @discardableResult public func AudioUnitAddRenderNotify(_ unit: AudioUnit, _ call: @escaping AURenderCallback, _ user: UnsafeMutableRawPointer?) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.notified.append(.init(inputProc: call, inputProcRefCon: user)) }; return noErr }
 @discardableResult public func AudioUnitRemoveRenderNotify(_ unit: AudioUnit, _ call: @escaping AURenderCallback, _ user: UnsafeMutableRawPointer?) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.notified.removeAll { $0.inputProcRefCon == user } }; return noErr }
-@discardableResult public func MusicDeviceMIDIEvent(_ unit: AudioUnit, _ status: UInt32, _ data1: UInt32, _ data2: UInt32, _ offset: UInt32) -> OSStatus { noErr }
+@discardableResult public func MusicDeviceMIDIEvent(_ unit: AudioUnit, _ status: UInt32, _ data1: UInt32, _ data2: UInt32, _ offset: UInt32) -> OSStatus { Unit.of(unit).midi?(UInt8(truncatingIfNeeded: status), UInt8(truncatingIfNeeded: data1), UInt8(truncatingIfNeeded: data2)); return noErr }
 @discardableResult public func MusicDeviceSysEx(_ unit: AudioUnit, _ data: UnsafePointer<UInt8>, _ count: UInt32) -> OSStatus { noErr }
+
+/// The number that stands for kAudioUnitProperty_BypassEffect here.
+@_spi(Simulator) public let simBypass = UInt32.max - 1
+/// For the audio engine: a unit that stands for a node, whose parameters and notes belong to the node.
+@_spi(Simulator) public func simLink(_ unit: AudioUnit, get: @escaping (UInt32) -> Float?, set: @escaping (UInt32, Float) -> Void, midi: ((UInt8, UInt8, UInt8) -> Void)? = nil) { let one = Unit.of(unit); one.lock.withLock { one.linked = .init(get: get, set: set); one.midi = midi } }
+/// Whether the component is one of this list, and what it is called.
+@_spi(Simulator) public func simComponents() -> [(about: AudioComponentDescription, name: String)] { Component.all.map { ($0.about, $0.name) } }
 
 // MARK: Graphs
 

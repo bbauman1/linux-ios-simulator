@@ -1,6 +1,6 @@
 @_exported import WidgetKit
 @_spi(Host) import SwiftUI
-import AppIntents
+import _AppIntents_SwiftUI  // also loads its `Button(intent:)` for files that only import WidgetKit
 import Intents
 import ActivityKit
 
@@ -104,7 +104,7 @@ public struct IntentConfiguration<Intent: INIntent, Content: View>: _OneConfigur
     item = .init(kind: .widget, id: kind, families: everywhere, load: { family, preview, size in
       let context = TimelineProviderContext(_simulator: family, isPreview: preview, displaySize: size)
       if preview { return views(Timeline(entries: [provider.placeholder(in: context)], policy: .never), content) }
-      return views(await once { provider.getTimeline(for: Intent(), in: context, completion: $0) }, content)
+      return views(await once { provider.getTimeline(for: Intent._simDefaults(), in: context, completion: $0) }, content)
     })
   }
   public func _add(to list: inout _WidgetList) { list.items.append(item) }

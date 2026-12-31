@@ -17,10 +17,10 @@ packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate
 [ -z "${SIM_QUICK_BUILD:-}" ] || packages+=(ccache)  # see below
 if ! dpkg -s "${packages[@]}" > /dev/null 2>&1; then
   echo "Installing Ubuntu packages"
-  sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-  { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${packages[@]}"; } \
-    > "$logs/packages.log" 2>&1 || { tail -20 "$logs/packages.log"; exit 1; }
+  scripts/install-packages.sh "${packages[@]}" > "$logs/packages.log" 2>&1 || { tail -20 "$logs/packages.log"; exit 1; }
 fi
+# A download that stands still for a minute ends with an error, instead of holding everything up.
+export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
 node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 18) ? 0 : 1)' 2> /dev/null \
   || { echo "Node.js 22.18 or later is needed. See https://nodejs.org/en/download"; exit 1; }
 

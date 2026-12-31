@@ -1,6 +1,11 @@
 @_exported import struct CoreFoundation.AutoreleasingUnsafeMutablePointer
 import Foundation
 
+#if !SIM_OBJC_RUNTIME
+/// A plain pointer, because stock Swift passes `&error` only to one of those.
+public typealias NSErrorPointer = UnsafeMutablePointer<NSError?>?
+#endif
+
 // Names that Apple's Foundation takes from C and Objective-C.
 public typealias NSInteger = Int
 public typealias NSUInteger = UInt
@@ -22,6 +27,8 @@ extension Progress {
 extension URLError.Code {
   /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
   public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+  /// The source rewriter calls this one, because in a `switch` the other two are equally good.
+  public init(_number rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
 }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
@@ -36,6 +43,22 @@ extension Scanner {
   @discardableResult
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanUpToString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanCharacters(from: set) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanUpToCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanUpToCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToCharacters(from: set) else { return false }
     result?.pointee = NSString(string: text)
     return true
   }
@@ -71,6 +94,18 @@ extension Formatter {
   }
 }
 
+/// The framework or app that holds the code at an address
+public func simulatorBundle(_ code: UnsafeRawPointer) -> Bundle {
+  var info = (file: UnsafePointer<CChar>?.none, base: UnsafeRawPointer?.none, symbol: UnsafePointer<CChar>?.none, address: UnsafeRawPointer?.none)
+  guard withUnsafeMutablePointer(to: &info, { _whereIs(code, $0) }) != 0, let file = info.file else { return .main }
+  var place = URL(fileURLWithPath: String(cString: file)).deletingLastPathComponent()
+  for _ in 0..<4 {
+    if ["framework", "app", "appex", "bundle"].contains(place.pathExtension) { return place == Bundle.main.bundleURL ? .main : Bundle(url: place) ?? .main }
+    place.deleteLastPathComponent()
+  }
+  return .main
+}
+@_silgen_name("dladdr") private func _whereIs(_ address: UnsafeRawPointer?, _ info: UnsafeMutableRawPointer?) -> Int32
 /// Linux Foundation doesn't know what kind of file one is. UniformTypeIdentifiers tells it from the name, so that is read too.
 public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues {
   var keys = keys

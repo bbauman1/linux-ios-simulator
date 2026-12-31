@@ -35,7 +35,7 @@ Options of run:
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11,
                              ipad-pro-11
   --dark                     Start in dark mode
-  --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
+  --ios <18 | 27>            Whose look to use. 27 has Liquid Glass, and is the default for apps that need iOS 26 or newer
   --session <name>           Run several apps side by side. Pass it to the other commands too
   --port <n>, --host <address>
 TEXT
@@ -101,7 +101,13 @@ case ${1:-} in
   run)
     need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
-    simbuild build "$app" "${building[@]}"; "${command[@]}"
+    simbuild build "$app" "${building[@]}"
+    { built=$("${command[@]}" | tee /dev/fd/3 | sed -n 's/^application //p'); } 3>&1
+    # An app for iOS 26 or newer can't run on 18.
+    if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
+      needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)
+      [ "${needs:-0}" -lt 26 ] || options+=(--ios 27)
+    fi
     simbuild run "$app" "${building[@]}"
     [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")
     exec "$simview" run --id "$sim/apps/$id" "${options[@]}" -- "${command[@]}" ;;

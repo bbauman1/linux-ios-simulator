@@ -6,7 +6,10 @@ import FoundationAdditions
 /// SIM_ICLOUD=1 signs in to it, and the files go to the app's Library/Caches/CloudKit. SIM_ICLOUD=<folder> keeps them there, so that
 /// they outlive the app. Without it nobody is signed in, as in a new simulator: only the public database can be read.
 final class Store: @unchecked Sendable {
-    static let setting = ProcessInfo.processInfo.environment["SIM_ICLOUD"].flatMap { $0.isEmpty || $0 == "0" ? nil : $0 }
+    static let setting: String? = {
+        if let text = ProcessInfo.processInfo.environment["SIM_ICLOUD"], !text.isEmpty { return text == "0" ? nil : text }
+        simulatorHint("SIM_ICLOUD", "No iCloud account is signed in. Start the app with SIM_ICLOUD=1 to sign in to a stand-in for CloudKit."); return nil
+    }()
     static let folder = setting.flatMap { $0 == "1" ? nil : URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/CloudKit")
     static let user = CKRecord.ID(recordName: "_simulated-user")
 
@@ -60,7 +63,10 @@ final class Store: @unchecked Sendable {
         try read { contents in
             ids.map { id in
                 guard let zone = contents.zones[id.zoneID.zoneName] else { return (id, .failure(Store.missing(id.zoneID))) }
-                guard let item = zone.items[id.recordName] else { return (id, .failure(Store.missing(id))) }
+                guard let item = zone.items[id.recordName] else {
+                    // The account's own record is always there.
+                    return (id, id.recordName == Store.user.recordName ? .success(CKRecord(recordType: CKRecord.SystemType.userRecord, recordID: id)) : .failure(Store.missing(id)))
+                }
                 return (id, .success(item.record.record.copy(keys: keys)))
             }
         }

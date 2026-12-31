@@ -72,22 +72,36 @@ extension Gesture {
                 withTransaction(transaction) { state.set(current) }
                 changed(value)
             }
-            actions.finished = { withTransaction(state.reset) { state.set(state.initial) }; finished() }
+            actions.finished = { state.goBack(); finished() }
         }
     }
 }
 
 @propertyWrapper public struct GestureState<Value>: DynamicProperty {
     let initial: Value, reset: Transaction
+    private var onReset: ((Value, inout Transaction) -> Void)?
     private var state: State<Value>
     public init(wrappedValue: Value) { self.init(wrappedValue: wrappedValue, resetTransaction: Transaction()) }
     public init(initialValue: Value) { self.init(wrappedValue: initialValue) }
     public init(wrappedValue: Value, resetTransaction: Transaction) { (initial, reset, state) = (wrappedValue, resetTransaction, State(wrappedValue: wrappedValue)) }
+    /// `reset` gets the last value when the gesture ends, and can change how the state goes back.
+    public init(wrappedValue: Value, reset: @escaping (Value, inout Transaction) -> Void) { self.init(wrappedValue: wrappedValue); onReset = reset }
+    public init(initialValue: Value, reset: @escaping (Value, inout Transaction) -> Void) { self.init(wrappedValue: initialValue, reset: reset) }
+    public init(initialValue: Value, resetTransaction: Transaction) { self.init(wrappedValue: initialValue, resetTransaction: resetTransaction) }
+    func goBack() {
+        var transaction = reset
+        onReset?(state.wrappedValue, &transaction)
+        withTransaction(transaction) { set(initial) }
+    }
     public var wrappedValue: Value { state.wrappedValue }
     public var projectedValue: GestureState<Value> { self }
     func set(_ value: Value) { state.wrappedValue = value }
 }
-extension GestureState where Value: ExpressibleByNilLiteral { public init() { self.init(wrappedValue: nil) } }
+extension GestureState where Value: ExpressibleByNilLiteral {
+    public init() { self.init(wrappedValue: nil) }
+    public init(resetTransaction: Transaction) { self.init(wrappedValue: nil, resetTransaction: resetTransaction) }
+    public init(reset: @escaping (Value, inout Transaction) -> Void) { self.init(wrappedValue: nil, reset: reset) }
+}
 
 public struct TapGesture: Gesture {
     public typealias Body = Never

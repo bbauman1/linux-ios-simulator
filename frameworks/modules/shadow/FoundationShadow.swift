@@ -34,6 +34,10 @@ extension Bundle {
   @usableFromInline
   nonisolated static func preferredLocalizations(from available: [String], forPreferences wanted: [String]?) -> [String] { simulatorLanguages(from: available, for: wanted) }
 }
+extension Bundle {
+  /// What `#bundle` stands for in a module without a resource bundle of its own: the framework or app that holds the code.
+  nonisolated static func _simOwn(_ code: UnsafeRawPointer) -> Bundle { simulatorBundle(code) }
+}
 extension URL {
   @usableFromInline
   nonisolated func resourceValues(forKeys keys: Swift.Set<URLResourceKey>) throws -> URLResourceValues { try simulatorResourceValues(self, keys) }

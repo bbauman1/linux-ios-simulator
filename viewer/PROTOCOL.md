@@ -123,9 +123,10 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 `checkBox`. Scrolling containers are `scrollView`.
 
 `role` and `frame` are required, the rest may be left out. Extra fields pass
-through untouched. The server reads two of them: `enabled: false` makes an
-element refuse taps, and `activationPoint` [x, y] says where to tap when that is
-not the middle.
+through untouched. The server reads three of them: `enabled: false` makes an
+element refuse taps, `activationPoint` [x, y] says where to tap when that is
+not the middle, and `covered: true` says that it and its children are behind an
+alert, a sheet or a menu, where nothing can be tapped until that is closed.
 
 ### For UI tests
 

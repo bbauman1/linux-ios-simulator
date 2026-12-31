@@ -212,30 +212,31 @@ struct Playing {
     let one = a.duration > 0 ? a.duration : 0.25
     return (time - start - max(a.beginTime, 0)) * Double(a.speed) >= (a.repeatDuration > 0 ? a.repeatDuration : one * (a.autoreverses ? 2 : 1) * Double(a.repeatCount > 0 ? a.repeatCount : 1))
   }
-  func apply(to pose: inout Pose, at time: Double) { Playing.apply(animation, time - start, nil, &pose) }
-  private static func apply(_ a: CAAnimation, _ elapsed: Double, _ whole: Double?, _ pose: inout Pose) {
+  func apply(to pose: inout Pose, at time: Double) { var p = pose; Playing.follow(animation, time - start, nil, { p.value($0) }) { p.set($0, $1) }; pose = p }
+  /// Hands on what an animation says now. `value` gives what a path has without it, or nil for one that isn't meant.
+  static func follow(_ a: CAAnimation, _ elapsed: Double, _ whole: Double?, _ value: (String) -> SIMD4<Float>?, _ set: (String, SIMD4<Float>) -> Void) {
     guard let t = progress(a, elapsed, whole) else { return }
     let e = a.timingFunction.map { easing($0)(Float(t)) } ?? Float(t)
     switch a {
     case let g as CAAnimationGroup:
       let long = a.duration > 0 ? a.duration : 0.25
-      for child in g.animations ?? [] { apply(child, Double(e) * long, long, &pose) }
+      for child in g.animations ?? [] { follow(child, Double(e) * long, long, value, set) }
     case let b as CABasicAnimation:
-      guard let path = b.keyPath, let now = pose.value(path) else { return }
+      guard let path = b.keyPath, let now = value(path) else { return }
       let from = number(b.fromValue), to = number(b.toValue), by = number(b.byValue)
       let start = from ?? (to != nil && by != nil ? to! - by! : now), end = to ?? (by != nil ? start + by! : now)
-      pose.set(path, start + (end - start) * e)
+      set(path, start + (end - start) * e)
     case let k as CAKeyframeAnimation:
-      guard let path = k.keyPath else { return }
+      guard let path = k.keyPath, value(path) != nil else { return }
       let values = (k.values ?? []).compactMap(number); guard let first = values.first else { return }
-      let last = values.count - 1; guard last > 0 else { return pose.set(path, first) }
+      let last = values.count - 1; guard last > 0 else { return set(path, first) }
       let times = k.keyTimes.flatMap { $0.count == values.count ? $0.map(\.floatValue) : nil } ?? values.indices.map { Float($0) / Float(last) }
       let i = max(0, min(last - 1, (times.lastIndex { $0 <= e } ?? 0))), part = times[i + 1] > times[i] ? min(1, (e - times[i]) / (times[i + 1] - times[i])) : 1
-      pose.set(path, k.calculationMode == .discrete ? values[part >= 1 ? i + 1 : i] : values[i] + (values[i + 1] - values[i]) * part)
+      set(path, k.calculationMode == .discrete ? values[part >= 1 ? i + 1 : i] : values[i] + (values[i + 1] - values[i]) * part)
     default: break
     }
   }
-  private static func number(_ v: Any?) -> SIMD4<Float>? {
+  static func number(_ v: Any?) -> SIMD4<Float>? {
     switch v {
     case let v as SCNVector3: SIMD4(v.x, v.y, v.z, 0)
     case let v as SCNVector4: SIMD4(v)
@@ -243,11 +244,13 @@ struct Playing {
     case let v as SIMD4<Float>: v
     case let v as NSNumber: SIMD4(repeating: v.floatValue)
     case let v as NSValue: SIMD4(v.scnVector4Value)
+    case let v as UIColor: linear(v.cgColor)
     case let v as Double: SIMD4(repeating: Float(v))
     case let v as Float: SIMD4(repeating: v)
     case let v as CGFloat: SIMD4(repeating: Float(v))
     case let v as Int: SIMD4(repeating: Float(v))
-    default: nil
+    case let v?: CFGetTypeID(v as AnyObject) == CGColor.typeID ? linear(v as! CGColor) : nil
+    case nil: nil
     }
   }
 }
@@ -269,9 +272,12 @@ extension NSValue {
 /// What an animation can change in a node.
 struct Pose {
   var position: SIMD3<Float>, orientation: simd_quatf, scale: SIMD3<Float>, opacity: Float
+  /// Numbers with a path of their own, such as the weights of a morpher
+  var others: [String: Float] = [:]
   var matrix: simd_float4x4 { simd_float4x4(position: position, orientation, scale: scale) }
   private static let axes: [Substring: Int] = ["x": 0, "y": 1, "z": 2, "w": 3]
   func value(_ path: String) -> SIMD4<Float>? {
+    if let one = others[path] { return SIMD4(repeating: one) }
     let parts = path.split(separator: "."), whole: SIMD4<Float>
     switch parts.first {
     case "position": whole = SIMD4(position, 0)
@@ -285,6 +291,7 @@ struct Pose {
     return parts.count > 1 ? Pose.axes[parts[1]].map { SIMD4(repeating: whole[$0]) } : whole
   }
   mutating func set(_ path: String, _ v: SIMD4<Float>) {
+    if others[path] != nil { others[path] = v.x; return }
     let parts = path.split(separator: "."); guard var whole = parts.first.flatMap({ value(String($0)) }) else { return }
     if parts.count > 1, let i = Pose.axes[parts[1]] { whole[i] = v.x } else { whole = v }
     switch parts[0] {

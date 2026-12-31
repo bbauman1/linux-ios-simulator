@@ -138,10 +138,10 @@ public final class ASCredentialIdentityStoreState: NSObject, @unchecked Sendable
 public final class ASCredentialIdentityStore: NSObject, @unchecked Sendable {
   public static let shared = ASCredentialIdentityStore()
   public func state() async -> ASCredentialIdentityStoreState { .init() }
-  public func getState(_ completion: @escaping @Sendable (ASCredentialIdentityStoreState) -> Void) { completion(.init()) }
+  @preconcurrency public func getState(_ completion: @escaping @Sendable (ASCredentialIdentityStoreState) -> Void) { completion(.init()) }
   @discardableResult public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
   @discardableResult public func removeAllCredentialIdentities() async throws -> Bool { false }
-  public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
+  @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
 }

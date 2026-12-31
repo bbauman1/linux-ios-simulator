@@ -15,7 +15,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 open class CTFontCollection: NSObject, @unchecked Sendable {
 }
-open class CTMutableFontCollection: NSObject, @unchecked Sendable {
+open class CTMutableFontCollection: CTFontCollection, @unchecked Sendable {
 }
 public struct CTFontCollectionCopyOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32

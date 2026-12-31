@@ -217,6 +217,7 @@ func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P
     let old = t.c
     t.c = _Construction(pending: _Pending(type: type, object: p, isInitialized: false), next: which, arguments: arguments)
     defer { t.c = old }
+    if arguments.isEmpty, let make = _classes.inits[ObjectIdentifier(type)] { return .some(Unmanaged.passRetained(make() as! _SIMObject).takeUnretainedValue()._p) }
     guard let maker = _classes.maker(for: base) else { return .none }
     let new = so_make(maker, unsafeBitCast(type, to: _P.self))  // +1, which goes to the caller
     return .some(Unmanaged<_SIMObject>.fromOpaque(new).takeUnretainedValue()._p)
@@ -235,6 +236,8 @@ public func _new(_ type: AnyClass) -> AnyObject {
         so_release(r)
         return o
     }
+    _classes.loadMembers()
+    if let make = _classes.inits[ObjectIdentifier(type)] { return make() }
     return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
 /// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
@@ -267,6 +270,7 @@ final class _Classes: @unchecked Sendable {
     private var makers: [ObjectIdentifier: _P] = [:]
     private var entries: [ObjectIdentifier: [_Entry]] = [:]
     var members: [ObjectIdentifier: _SIMMembers] = [:], registered: [AnyClass] = []
+    var inits: [ObjectIdentifier: () -> AnyObject] = [:]  // see _simInit
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
     private var loaded = 0
     private lazy var conformances = _Conformances(_generatedProtocols.map(\.type))
