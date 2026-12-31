@@ -65,6 +65,28 @@ import Testing
         #expect(host.frame(label: "Row 39")![1] < 840)
     }
 
+    @Test func aSecondTextInAMenuIsSmaller() throws {
+        for ios in [18, 27] {
+            let host = phone(Menu("More") { ForEach(0..<2) { n in Button {} label: { Text("Title \(n)"); Text("Detail \(n)") } } }, ios: ios)
+            host.tap(host.element(label: "More"))
+            func size(_ n: RenderNode, _ text: String) -> CGFloat? {
+                if case .text(let t) = n.content, t.string == text { return t.runs.first?.font.size }
+                return n.children.lazy.compactMap { size($0, text) }.first
+            }
+            let tree = host.render()
+            #expect(size(tree, "Title 1") == 17 && size(tree, "Detail 1") == 13)
+        }
+    }
+    @Test func thePageBehindAHeldViewGoesByTheSchemeOfTheApp() {
+        let host = phone(Text("Hold").contextMenu { Button("Rename") {} }.preferredColorScheme(.dark), ios: 27)
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        func isDimmed(_ n: RenderNode) -> Bool {
+            if case .shape(_, .color(let c), _) = n.content, c.red == 0, c.green == 0, c.blue == 0, abs(c.opacity - 0.48) < 0.01 { return true }
+            return n.children.contains(where: isDimmed)
+        }
+        #expect(isDimmed(host.render()))
+    }
     @Test func contextMenuOpensOnLongPress() {
         struct Content: View {
             @State var text = "Hold"

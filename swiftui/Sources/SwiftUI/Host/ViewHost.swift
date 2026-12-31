@@ -113,6 +113,7 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    let fingers = Fingers()
     var pinch: PinchTracker?
     /// Views that appear once the host is in a window.
     private var outOfWindow: [any DrawnNode] = []
@@ -448,10 +449,12 @@ import Foundation
     }
     /// Types into the focused text field, as a hardware keyboard does. "\n" is the return key and "\u{8}" deletes.
     /// With `capitalizes`, sentences start with a capital.
-    @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool {
+    @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool { type(string, capitalizes: capitalizes, asksHandlers: true) }
+    /// The app's key handlers are asked once per key, so not here if they have been already.
+    private func type(_ string: String, capitalizes: Bool, asksHandlers: Bool) -> Bool {
         guard editing.input != nil || keyFocus != nil else { return false }
         for character in string {
-            if press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
+            if asksHandlers, press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
             guard let input = editing.input else { continue }
             let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
             switch character {
@@ -462,6 +465,9 @@ import Foundation
         }
         return true
     }
+    /// The undo manager, and where to find that of the window around this host. Kept as objects, because this module can be built without the class.
+    var ownUndoManager: AnyObject?
+    @_spi(Host) public var outerUndoManager: (() -> AnyObject?)?
     /// Presses a key of a hardware keyboard: "return", "delete", "tab", "escape", "space", "up", "down", "left", "right" or a
     /// character, with "command+", "shift+", "option+" or "control+" before it. The focused view comes first,
     /// then `keyboardShortcut`, and then what the key does in a text field.
@@ -470,15 +476,15 @@ import Foundation
         if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
         let isPlain = press.modifiers.isSubset(of: .shift)
         // Plain keys belong to the text field, except those that it has no use for.
-        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) { return true }
+        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) || undo(for: press) { return true }
         guard isPlain, editing.input != nil else { return false }
         switch press.key {
         case .leftArrow: return moveCaret(by: -1)
         case .rightArrow: return moveCaret(by: 1)
-        case .return: return type("\n")
-        case .delete: return type("\u{8}")
+        case .return: return type("\n", capitalizes: true, asksHandlers: false)
+        case .delete: return type("\u{8}", capitalizes: true, asksHandlers: false)
         case .escape, .tab, .upArrow, .downArrow, .deleteForward: return false
-        default: return type(press.characters, capitalizes: false)
+        default: return type(press.characters, capitalizes: false, asksHandlers: false)
         }
     }
     private func performShortcut(_ press: KeyPress) -> Bool {
@@ -551,7 +557,9 @@ import Foundation
             }
             return nil
         }
-        return search(accessibilityElements())
+        // What can be used now comes first.
+        let all = accessibilityElements()
+        return search(all.filter { $0.covered != true }) ?? search(all.filter { $0.covered == true })
     }
     /// Taps the middle of an element, as the test scripts do.
     @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {

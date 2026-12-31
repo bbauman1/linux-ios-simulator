@@ -49,12 +49,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private var end = 0.0, loops = false
     private var statusBar: StatusBar!
 
-    /// The finger that is down, and what to add to its times to get ours.
-    private var finger: (id: Int64, clockOffset: Double)?
-    private var place = CGPoint.zero
-    /// The second finger of a pinch, and where both were when it came down.
-    private var second: (id: Int64, place: CGPoint, start: CGSize, middle: CGPoint)?
-    private var turn = 0.0  // of the second finger around the first, in radians
+    /// The fingers that are down, and what to add to their times to get ours.
+    private var clockOffsets: [Int: Double] = [:]
     private var lastFrame = 0.0
     private var frameTimes = FrameTimes(), startedAt = 0.0, lastDraw = 0.0
 
@@ -190,6 +186,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         needsSettling = false
         let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
+        sr_pixels_stay(pixels, simlink_frame_life(link))
         started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
         startedAt = now()
         drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
@@ -306,6 +303,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         result["identifier"] = element.identifier
         result["value"] = element.value
         result["enabled"] = element.enabled
+        result["covered"] = element.covered
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
         if let details = element.details {
             result["type"] = details.type
@@ -320,47 +318,18 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     /// Touch times come from the viewer's clock. They are what velocity is worked out from, so the
     /// distance between them must stay as it is: one offset serves the whole touch.
     private func touch(_ event: simlink_event) {
-        let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
+        let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000, id = Int(event.touch_id)
         if event.phase == SIMLINK_BEGAN {
-            if finger != nil, second == nil {
-                turn = 0
-                let middle = CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2)
-                second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y), middle)
-                host.pinchBegan(at: middle, time: now())
-                return
-            }
-            guard finger == nil else { return }
-            place = point
-            finger = (event.touch_id, now() - sent)
-            host.touchBegan(at: point, time: now())
-            return
+            guard clockOffsets[id] == nil else { return }
+            clockOffsets[id] = now() - sent
+            return host.fingerBegan(id, at: point, time: now())
         }
-        guard let finger else { return }
-        let time = sent + finger.clockOffset
-        if let pinch = second {
-            guard event.touch_id == finger.id || event.touch_id == pinch.id else { return }
-            if event.touch_id == finger.id { place = point } else { second!.place = point }
-            if event.phase == SIMLINK_MOVED {
-                let start = pinch.start, line = CGSize(width: second!.place.x - place.x, height: second!.place.y - place.y)
-                // atan2 starts again after half a turn, so the angle goes on from the last one.
-                let angle = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
-                turn += (angle - turn).remainder(dividingBy: 2 * .pi)
-                host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn),
-                                  moved: CGSize(width: (second!.place.x + place.x) / 2 - pinch.middle.x, height: (second!.place.y + place.y) / 2 - pinch.middle.y), time: time)
-            } else {  // the other finger does nothing more, until it comes down again
-                host.pinchEnded(time: time)
-                self.finger = nil
-                second = nil
-            }
-            return
-        }
-        guard finger.id == event.touch_id else { return }
-        place = point
+        guard let offset = clockOffsets[id] else { return }
         switch event.phase {
-        case SIMLINK_MOVED: host.touchMoved(at: point, time: time)
-        case SIMLINK_ENDED: host.touchEnded(at: point, time: time)
-        default: host.touchCancelled()
+        case SIMLINK_MOVED: host.fingerMoved(id, to: point, time: sent + offset)
+        case SIMLINK_ENDED: host.fingerEnded(id, at: point, time: sent + offset)
+        default: host.fingerCancelled(id, time: sent + offset)
         }
-        if event.phase != SIMLINK_MOVED { self.finger = nil }
+        if event.phase != SIMLINK_MOVED { clockOffsets[id] = nil }
     }
 }

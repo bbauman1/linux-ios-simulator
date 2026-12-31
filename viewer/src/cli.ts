@@ -93,6 +93,7 @@ function actionHelp(name: string): string {
     return `  ${`${key}=<${kind}>`.padEnd(28)} ${[field.description, ...notes].filter(Boolean).join(", ")}`;
   });
   if ("frames" in actions[name]!.input) lines.push(`  ${"out=<file>".padEnd(28)} With frames: where to save the sheet, default frames.png`);
+  if (name === "sounds") lines.push(`  ${"out=<file>".padEnd(28)} Save the sound here, as a WAV file. Turns save on. Default sound.wav`);
   if (saves[name]) lines.push(`  ${"out=<file>".padEnd(28)} Where to save it, default ${saves[name]}`);
   return [actions[name]!.description, "", `Usage: ${me} ${name}${lines.length ? " [name=value ...]" : ""}`, ...lines].join("\n");
 }
@@ -236,10 +237,11 @@ async function main(): Promise<void> {
     input[pair.slice(0, at)] = pair.slice(at + 1);
   }
   const { out, ...given } = input;
-  const { image, video, json, settled } = await call(current(), command, convert(command, given));
-  const media = image ?? video;
+  if (command === "sounds" && out !== undefined) given.save ??= "true";
+  const { image, video, audio, json, settled } = await call(current(), command, convert(command, given));
+  const media = image ?? video ?? audio;
   if (media) {
-    const file = String(out ?? saves[command] ?? "frames.png");
+    const file = String(out ?? saves[command] ?? (audio ? "sound.wav" : "frames.png"));
     writeFileSync(file, media);
     console.log(file);
     if (json) console.log(json.text);

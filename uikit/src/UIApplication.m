@@ -70,7 +70,22 @@ NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBec
 NSNotificationName const UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
 NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification";
 NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
-@implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
+@implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
+// Nothing here keeps a window: one that its app lets go of leaves the screen.
+- (void)dealloc {
+  if (self.hidden) return;
+  [self.layer removeFromSuperlayer];
+  [UIApplication.sharedApplication simFindKeyWindow];
+}
+- (UIWindowScene *)windowScene { return _windowScene; }
+// A window without a scene isn't on any screen, though it doesn't count as hidden and nobody is told (measured on iOS 18.0 and 27.2).
+// Some libraries take their windows away like this.
+- (void)setWindowScene:(UIWindowScene *)s {
+  UIWindowScene *old = _windowScene;
+  if (s == old) return;
+  _windowScene = s;
+  if (!self.hidden && !(s && old)) [UIApplication.sharedApplication simWindow:self visible:s != nil];
+}
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -114,12 +129,6 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   [UIApplication.sharedApplication simWindow:self visible:!h];
   if (!h) [self simInstallRoot];
   [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
-}
-// A window without a scene isn't on any screen. Some libraries take their windows away like this.
-- (void)setWindowScene:(UIWindowScene *)s {
-  UIWindowScene *old = _windowScene;
-  _windowScene = s;
-  if (old && !s && !self.hidden) self.hidden = YES;
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
@@ -316,6 +325,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {}
 - (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMSceneOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
@@ -349,13 +359,18 @@ NOTE(DidFinishLaunchingNotification) NOTE(DidBecomeActiveNotification) NOTE(Will
 NOTE(WillEnterForegroundNotification) NOTE(WillTerminateNotification) NOTE(DidReceiveMemoryWarningNotification) NOTE(SignificantTimeChangeNotification)
 NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNotification) NOTE(ProtectedDataWillBecomeUnavailable) NOTE(ProtectedDataDidBecomeAvailable)
 
+static void Layout(void);
+@interface _SIMShownWindow : NSObject { @package __weak UIWindow *window; }
+@end
+@implementation _SIMShownWindow
+@end
 @implementation UIApplication {
   NSUInteger _lastTask;
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
-  NSMutableArray<UIWindow *> *_visible;
-  __weak UIWindow *_earlierKey;
-  __weak UIWindow *_key;
+  NSMutableArray<_SIMShownWindow *> *_visible;
+  __weak UIWindow *_key, *_keyBefore;
+  BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
@@ -382,10 +397,14 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   }
   return self;
 }
-- (NSArray *)simWindows { return [_visible copy]; }
+- (NSArray *)simWindows {
+  NSMutableArray *a = [NSMutableArray new];
+  for (_SIMShownWindow *s in _visible) { UIWindow *w = s->window; if (w) [a addObject:w]; }
+  return a;
+}
 // The keyboard's window is the system's.
 - (NSArray *)windows {
-  NSMutableArray *a = [_visible mutableCopy];
+  NSMutableArray *a = [self.simWindows mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
   if (SIMQuestionWindow()) [a removeObjectIdenticalTo:SIMQuestionWindow()];
@@ -420,33 +439,40 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    for (_SIMShownWindow *s in _visible) if (s->window == w) return;
+    _SIMShownWindow *shown = [_SIMShownWindow new];
+    shown->window = w;
+    [_visible addObject:shown];
     if (!w.windowScene) w.windowScene = self.simOwnScene;
-    [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
     [w.layer removeFromSuperlayer];
-    [_visible removeObjectIdenticalTo:w];
-    if (_key == w) [self simMakeKey:[self simKeyAfter:w]];
+    [_visible filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(_SIMShownWindow *s, id b) { UIWindow *one = s->window; return one && one != w; }]];
+    if (_key == w) [self simMakeKey:[self simNextKeyAfter:w]];
   }
 }
-// When the key window goes away, the one before it is key again, or else the one in front.
-- (UIWindow *)simKeyAfter:(UIWindow *)gone {
-  NSArray<UIWindow *> *all = self.windows;
-  if (_earlierKey && _earlierKey != gone && [all containsObject:_earlierKey]) return _earlierKey;
-  UIWindow *front = nil;
-  for (UIWindow *w in all) if (w != gone && w.canBecomeKeyWindow && (!front || w.windowLevel >= front.windowLevel)) front = w;
-  return front;
+// When the key window goes away, the one before it is key again, or else the frontmost of the app's ordinary windows.
+- (UIWindow *)simNextKeyAfter:(UIWindow *)gone {
+  UIWindow *best = nil;
+  for (_SIMShownWindow *s in _visible) {
+    UIWindow *w = s->window;
+    if (!w || w == gone || w.hidden || !w.canBecomeKeyWindow) continue;
+    if (w == _keyBefore) return w;
+    if (w.windowLevel == UIWindowLevelNormal) best = w;
+  }
+  return best;
 }
+- (void)simFindKeyWindow { if (_hadKey && !_key) [self simMakeKey:[self simNextKeyAfter:nil]]; }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
   UIWindow *old = _key;
-  if (old) _earlierKey = old;
   UIResponder *f = self.simFirstResponder;
   self.simTouched = nil;
   if (!w || w == self.simSetAside) self.simSetAside = nil;
   else if (old && [f isKindOfClass:[UIView class]] && ((UIView *)f).window == old) self.simSetAside = old;
   [old resignKeyWindow];
-  _key = w;
+  if (old && old != w) _keyBefore = old;
+  _key = w; _hadKey |= w != nil;
   if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
   if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
@@ -497,6 +523,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
   [self simSetActive:YES];
+  // As at Apple, the first layout comes before anything that a timer or a queue does.
+  Layout();
 }
 - (void)simSetActive:(BOOL)active {
   UIApplicationState state = active ? UIApplicationStateActive : UIApplicationStateInactive;
@@ -629,11 +657,16 @@ static UIInterfaceOrientationMask FromInfo(void) {
 }
 // Whether Info.plist names all four, or none. Only such an app can be beside others on an iPad.
 BOOL SIMTurnsAllWays(void) { return !NSBundle.mainBundle.infoDictionary[@"UISupportedInterfaceOrientations"] || FromInfo() == UIInterfaceOrientationMaskAll; }
+@implementation UIApplication (Orientations)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientationsForWindow:(UIWindow *)w {
+  id<UIApplicationDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(application:supportedInterfaceOrientationsForWindow:)] ? [d application:self supportedInterfaceOrientationsForWindow:w] : FromInfo();
+}
+@end
 // What the app allows, by its delegate or Info.plist, and the screen in front.
 static UIInterfaceOrientationMask Allowed(void) {
   UIWindow *w = gApp.keyWindow ?: gApp.windows.firstObject;
-  id<UIApplicationDelegate> d = gApp.delegate;
-  UIInterfaceOrientationMask m = [d respondsToSelector:@selector(application:supportedInterfaceOrientationsForWindow:)] ? [d application:gApp supportedInterfaceOrientationsForWindow:w] : FromInfo();
+  UIInterfaceOrientationMask m = gApp ? [gApp supportedInterfaceOrientationsForWindow:w] : FromInfo();
   UIViewController *vc = w.rootViewController;
   while (vc.presentedViewController && !vc.presentedViewController.isBeingDismissed) {
     UIViewController *next = vc.presentedViewController;
@@ -742,6 +775,10 @@ void SIMTurnIfNeeded(void) {
 }
 
 void SIMHostSetDarkMode(BOOL dark) {
+  // An app can ask for one look in its Info.plist, whatever the system uses.
+  id look = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIUserInterfaceStyle"];
+  if ([look isEqual:@"Dark"]) dark = YES;
+  else if ([look isEqual:@"Light"]) dark = NO;
   gDark = dark;
   SIMSceneTraitsChanged();
   for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];
@@ -958,10 +995,23 @@ void SIMHostLeave(void) {
   void (*save)(void) = dlsym(RTLD_DEFAULT, "sim_save_defaults");  // Swift apps have UserDefaults of their own
   if (save) save();
 }
+@interface SIMShakeEvent : UIEvent
+@end
+@implementation SIMShakeEvent
+- (UIEventType)type { return UIEventTypeMotion; }
+- (UIEventSubtype)subtype { return UIEventSubtypeMotionShake; }
+@end
+static void Shake(void) {
+  UIResponder *to = gApp.simFirstResponder ?: gApp.keyWindow;
+  UIEvent *e = [SIMShakeEvent new];
+  [to motionBegan:UIEventSubtypeMotionShake withEvent:e];
+  [to motionEnded:UIEventSubtypeMotionShake withEvent:e];
+}
 void SIMHostKey(NSString *k) {
   if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
   if ([k isEqualToString:@"foreground"]) { SIMHostSetInBackground(NO); return; }
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
+  if ([k isEqualToString:@"shake"]) { Shake(); return; }
   UIKeyModifierFlags flags = 0;
   k = SplitKey(k, &flags);
   id f = gApp.simFirstResponder;
@@ -1091,11 +1141,37 @@ static void AddRows(NSMutableArray *kids, UITableView *t, UIWindow *w) {
     return fabs(d) < 1 ? NSOrderedSame : d < 0 ? NSOrderedAscending : NSOrderedDescending;
   }];
 }
+// The frontmost view that keeps fingers from all behind it.
+static UIView *Blocker(UIView *v) {
+  if (v.hidden || v.alpha < 0.01) return nil;
+  for (UIView *s in v.subviews.reverseObjectEnumerator) { UIView *b = Blocker(s); if (b) return b; }
+  return v.simBlocksBehind ? v : nil;
+}
+static NSHashTable<UIView *> *gCovered;  // while the viewer's tree is made: the topmost views behind that one
+static NSHashTable<UIView *> *Covered(void) {
+  NSArray<UIWindow *> *all = gApp.simWindows;
+  UIView *b = nil;
+  NSInteger i = (NSInteger)all.count;
+  while (!b && --i >= 0) b = Blocker(all[(NSUInteger)i]);
+  if (!b) return nil;
+  NSHashTable *covered = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  CGRect area = CGRectInset([b convertRect:b.bounds toView:nil], -1, -1), screen = SIMWindowBounds();
+  void (^add)(UIView *) = ^(UIView *v) {
+    CGRect r = CGRectIntersection([v convertRect:v.bounds toView:nil], screen);
+    if (CGRectIsEmpty(r) || CGRectContainsRect(area, r)) [covered addObject:v];
+  };
+  for (UIView *v = b; v.superview; v = v.superview)
+    for (UIView *s in v.superview.subviews) { if (s == v) break; add(s); }
+  while (--i >= 0) add(all[(NSUInteger)i]);
+  return covered;
+}
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
   // An element speaks for what is inside it, except that a control's parts stay visible.
   NSMutableArray<UIView *> *shown = [NSMutableArray new];
   NSArray<UIView *> *fixed = v.simAccessibilityChildren;  // views that give their own order
+  // A row that the app itself made one element speaks for all that is in it.
+  if (!gFull && SIMSpeaks(v, NO) && ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]])) fixed = @[];
   for (UIView *s in fixed) if (!s.hidden && s.alpha >= 0.01) [shown addObject:s];
   // A test looks for the texts in a row, though a screen reader reads the row as one.
   BOOL row = gFull && ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]]);
@@ -1123,13 +1199,26 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"children" : kids,
   } mutableCopy];
   if ([v isKindOfClass:[UIControl class]] ? !((UIControl *)v).enabled : leaf && (v.accessibilityTraits & UIAccessibilityTraitNotEnabled)) d[@"enabled"] = @NO;
+  if (!gFull && [v.simTestDetails isEqualToString:@"{\"covered\":true}"]) d[@"covered"] = @YES;  // a SwiftUI element behind a sheet or an alert
   double x, y;
   if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
     d[@"activationPoint"] = @[ Rounded(p.x), Rounded(p.y) ];
   }
   if (gFull) AddDetails(d, v, w, f);
+  if (gCovered && [gCovered containsObject:v]) d[@"covered"] = @YES;
+  // A wheel's value is the number of its row, as in Apple's tree. An agent wants the words too.
+  if (!gFull && [role isEqualToString:@"slider"] && [v.simTestDetails containsString:@"\"value\""]) {
+    NSDictionary *said = [NSJSONSerialization JSONObjectWithData:[v.simTestDetails dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    if ([said[@"value"] isKindOfClass:[NSString class]]) d[@"valueText"] = said[@"value"];
+  }
   return d;
+}
+NSDictionary *SIMHostTreeForViewer(void) {
+  if (!gFull) gCovered = Covered();
+  NSDictionary *t = SIMHostAccessibilityTree();
+  gCovered = nil;
+  return t;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
   [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages

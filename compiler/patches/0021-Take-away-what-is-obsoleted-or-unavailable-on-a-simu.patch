@@ -1,0 +1,156 @@
+From 5b12d1575d412eef57f5c4a6786ea68d7c109596 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 02:29:52 +0000
+Subject: [PATCH] Take away what is obsoleted or unavailable on a simulated
+ iOS, and prefer written imports to those of the command line
+
+---
+ include/swift/Option/FrontendOptions.td |  4 +++
+ lib/AST/AvailabilityConstraint.cpp      | 35 +++++++++++++++++++++++++
+ lib/AST/Module.cpp                      | 33 ++++++++++++++---------
+ lib/Frontend/CompilerInvocation.cpp     | 15 +++++++++++
+ 4 files changed, 74 insertions(+), 13 deletions(-)
+
+diff --git a/include/swift/Option/FrontendOptions.td b/include/swift/Option/FrontendOptions.td
+index aba960bd..b94576a7 100644
+--- a/include/swift/Option/FrontendOptions.td
++++ b/include/swift/Option/FrontendOptions.td
+@@ -360,6 +360,10 @@ let Flags = [FrontendOption, NoDriverOption, HelpHidden, ModuleInterfaceOption]
+     Flag<["-"], "simulate-ios">,
+     HelpText<"Make os(iOS) and targetEnvironment(simulator) true, whatever the target is">;
+ 
++  def simulate_ios_version :
++    Separate<["-"], "simulate-ios-version">, MetaVarName<"<version>">,
++    HelpText<"With -simulate-ios: treat what is unavailable on iOS, or obsoleted up to this version, as unavailable">;
++
+   def objc_runtime_vendor :
+     Joined<["-"], "objc-runtime-vendor=">,
+     MetaVarName<"<apple|gnustep>">,
+diff --git a/lib/AST/AvailabilityConstraint.cpp b/lib/AST/AvailabilityConstraint.cpp
+index 8c52f960..0e7479c2 100644
+--- a/lib/AST/AvailabilityConstraint.cpp
++++ b/lib/AST/AvailabilityConstraint.cpp
+@@ -254,6 +254,20 @@ activePlatformDomainForDecl(const Decl *decl) {
+   return activeDomain;
+ }
+ 
++/// The oldest iOS that the app runs on, from -simulate-ios-version. It decides
++/// what is obsoleted. Nothing for other targets, or if it wasn't given.
++static std::optional<llvm::VersionTuple>
++getSimulatediOSVersion(const LangOptions &opts) {
++  for (auto &condition : opts.getPlatformConditionValues()) {
++    StringRef value = condition.second;
++    llvm::VersionTuple version;
++    if (condition.first == PlatformConditionKind::TargetEnvironment &&
++        value.consume_front("ios-") && !version.tryParse(value))
++      return version;
++  }
++  return std::nullopt;
++}
++
+ static void getAvailabilityConstraintsForDecl(
+     llvm::SmallVector<AvailabilityConstraint, 4> &constraints, const Decl *decl,
+     const AvailabilityContext &context, AvailabilityConstraintFlags flags) {
+@@ -272,6 +286,27 @@ static void getAvailabilityConstraintsForDecl(
+       addConstraint(constraints, *constraint, ctx);
+   }
+ 
++  // For a simulated iOS, the target is another platform, so its attributes are
++  // inactive. What they take away still has to be gone: names that a package
++  // gives up when the system has its own would be ambiguous otherwise. What
++  // they introduce is always there.
++  auto simulatediOS = getSimulatediOSVersion(ctx.LangOpts);
++  if (simulatediOS && !includeAllDomains) {
++    for (auto attr : decl->getSemanticAvailableAttrs(/*includingInactive=*/true)) {
++      auto domain = attr.getDomain();
++      if (!domain.isPlatform() || domain.getPlatformKind() != PlatformKind::iOS)
++        continue;
++      if (attr.isUnconditionallyUnavailable())
++        addConstraint(constraints,
++                      AvailabilityConstraint::unavailableUnconditionally(attr),
++                      ctx);
++      else if (attr.getObsoleted() &&
++               *attr.getObsoleted() <= *simulatediOS)
++        addConstraint(constraints,
++                      AvailabilityConstraint::unavailableObsolete(attr), ctx);
++    }
++  }
++
+   // After resolving constraints, remove any constraints that indicate the
+   // declaration is unconditionally unavailable in a domain for which
+   // the context is already unavailable.
+diff --git a/lib/AST/Module.cpp b/lib/AST/Module.cpp
+index ab10d2eb..2c6fe1c1 100644
+--- a/lib/AST/Module.cpp
++++ b/lib/AST/Module.cpp
+@@ -2748,21 +2748,28 @@ ImportDeclRequest::evaluate(Evaluator &evaluator, const SourceFile *sf,
+   auto imports = sf->getImports();
+ 
+   auto mutModule = const_cast<ModuleDecl *>(module);
+-  // Look to see if the owning module was directly imported.
+-  for (const auto &import : imports) {
+-    if (import.module.importedModule
+-            ->isSameModuleLookingThroughOverlays(mutModule))
+-      return import;
+-  }
+-
+-  // Now look for transitive imports.
+   auto &importCache = ctx.getImportCache();
+-  for (const auto &import : imports) {
+-    auto &importSet = importCache.getImportSet(import.module.importedModule);
+-    for (const auto &transitive : importSet.getTransitiveImports()) {
+-      if (transitive.importedModule
+-              ->isSameModuleLookingThroughOverlays(mutModule)) {
++
++  // Imports that the source has come before those that the command line adds,
++  // because only they can be marked, as @preconcurrency for example.
++  for (bool written : {true, false}) {
++    // Look to see if the owning module was directly imported.
++    for (const auto &import : imports) {
++      if (import.importLoc.isValid() == written &&
++          import.module.importedModule->isSameModuleLookingThroughOverlays(
++              mutModule))
+         return import;
++    }
++
++    // Now look for transitive imports.
++    for (const auto &import : imports) {
++      if (import.importLoc.isValid() != written)
++        continue;
++      auto &importSet = importCache.getImportSet(import.module.importedModule);
++      for (const auto &transitive : importSet.getTransitiveImports()) {
++        if (transitive.importedModule->isSameModuleLookingThroughOverlays(
++                mutModule))
++          return import;
+       }
+     }
+   }
+diff --git a/lib/Frontend/CompilerInvocation.cpp b/lib/Frontend/CompilerInvocation.cpp
+index 42c1d687..290b1d58 100644
+--- a/lib/Frontend/CompilerInvocation.cpp
++++ b/lib/Frontend/CompilerInvocation.cpp
+@@ -1692,6 +1692,21 @@ static bool ParseLangArgs(LangOptions &Opts, ArgList &Args,
+   std::tie(UnsupportedOS, UnsupportedArch) = Opts.setTarget(Target);
+   if (Args.hasArg(OPT_simulate_ios))
+     Opts.simulateiOSPlatformConditions();
++  if (const Arg *A = Args.getLastArg(OPT_simulate_ios_version)) {
++    llvm::VersionTuple version;
++    if (!Args.hasArg(OPT_simulate_ios) || version.tryParse(A->getValue())) {
++      Diags.diagnose(SourceLoc(), diag::error_invalid_arg_value,
++                     A->getAsString(Args), A->getValue());
++      return true;
++    }
++    // Kept beside the platform's conditions, where no source can ask for it:
++    // getSimulatediOSVersion() in AvailabilityConstraint.cpp finds it.
++    Opts.addPlatformConditionValue(PlatformConditionKind::TargetEnvironment,
++                                   "ios-" + version.getAsString());
++    // The last value is the one that counts as the environment.
++    Opts.addPlatformConditionValue(PlatformConditionKind::TargetEnvironment,
++                                   "simulator");
++  }
+ 
+   SmallVector<StringRef, 3> TargetComponents;
+   TargetArg.split(TargetComponents, "-");
+-- 
+2.43.0
+

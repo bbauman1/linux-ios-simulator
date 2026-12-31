@@ -1,16 +1,58 @@
 import Foundation
 
+/// Modifiers around others, which a transition can stop anywhere on its way if it can do so with those inside.
+protocol MovingInside {
+    func moving(to end: Any) -> ((Double) -> any ViewModifier)?
+    /// What they make of the animation of a change
+    func change(_ animation: Animation?) -> Animation?
+}
+/// The modifier from one state to another, 0 to 1, if it has animatable data.
+func moving<M: ViewModifier>(_ from: M, to end: Any) -> ((Double) -> M)? {
+    if let inside = from as? any MovingInside { return inside.moving(to: end).map { way in { way($0) as! M } } }
+    func plain<A: Animatable>(_ from: A) -> ((Double) -> M)? {
+        guard A.AnimatableData.self != EmptyAnimatableData.self, let to = end as? A else { return nil }
+        return { part in
+            var value = from, way = to.animatableData - from.animatableData
+            way.scale(by: part)
+            value.animatableData += way
+            return value as! M
+        }
+    }
+    return (from as? any Animatable).flatMap { plain($0) }
+}
+
 // Modifiers made from other modifiers, and those that SwiftUI's own methods return.
 
 /// Animates what the modifier does, and not the view that it changes.
-public struct _TransactionModifier<Base: ViewModifier>: ViewModifier {
+public struct _TransactionModifier<Base: ViewModifier>: ViewModifier, MovingInside {
     var base: Base
     let transform: (inout Transaction) -> Void
     public func body(content: Content) -> some View { content.transaction(transform) { $0.modifier(base) } }
+    func moving(to end: Any) -> ((Double) -> any ViewModifier)? {
+        guard let end = end as? Self, let way = SwiftUI.moving(base, to: end.base) else { return nil }
+        // The transition has the animation already.
+        return { var copy = self; copy.base = way($0); return copy }
+    }
+    func change(_ animation: Animation?) -> Animation? {
+        var transaction = Transaction(animation: animation)
+        transform(&transaction)
+        let own = transaction.disablesAnimations ? nil : transaction.animation
+        return (base as? any MovingInside)?.change(own) ?? own
+    }
 }
-public struct _ConcatModifier<First: ViewModifier, Second: ViewModifier>: ViewModifier {
+public struct _ConcatModifier<First: ViewModifier, Second: ViewModifier>: ViewModifier, MovingInside {
     var first: First, second: Second
     public func body(content: Content) -> some View { content.modifier(first).modifier(second) }
+    func moving(to end: Any) -> ((Double) -> any ViewModifier)? {
+        guard let end = end as? Self else { return nil }
+        let (one, two) = (SwiftUI.moving(first, to: end.first), SwiftUI.moving(second, to: end.second))
+        guard one != nil || two != nil else { return nil }
+        return { part in Self(first: one?(part) ?? (part < 1 ? first : end.first), second: two?(part) ?? (part < 1 ? second : end.second)) }
+    }
+    func change(_ animation: Animation?) -> Animation? {
+        let own = (second as? any MovingInside).map { $0.change(animation) } ?? animation
+        return (first as? any MovingInside).map { $0.change(own) } ?? own
+    }
 }
 extension ViewModifier {
     nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some ViewModifier { _TransactionModifier(base: self, transform: transform) }

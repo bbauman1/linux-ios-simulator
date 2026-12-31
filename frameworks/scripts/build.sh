@@ -67,7 +67,8 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
 swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module
 for part in network tls; do clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c "Sources/CNetwork/$part.c" -o "$objects/$part.o"; done
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
-(swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" -l_FoundationICU
+clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CLocalized/timers.c -o "$objects/timers.o"
+(swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" "$objects/timers.o" -l_FoundationICU
  swift_module CoreTransferable Sources/CoreTransferable -swift-version 5
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
@@ -132,6 +133,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
+   swift_module MediaToolbox Sources/MediaToolbox -swift-version 6
    after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    clang++ -std=c++17 -O3 -ffp-contract=fast -fPIC -shared -fvisibility=hidden -w -I Sources/CoreImage/faces Sources/CoreImage/faces/*.cpp Sources/CoreImage/faces/libfacedetection/*.cpp -o "$out/libTapsimFaces.so"
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module

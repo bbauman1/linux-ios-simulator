@@ -7,8 +7,8 @@ import {
   BEHIND, changes, intersect, coveredElements, describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
-/** With both `image` and `text`, the image is a sheet of pictures taken during the action. `image` is a PNG and `video` an MP4. `settled` is false if the app was still busy when we stopped waiting. */
-export interface Result { text?: string; image?: Buffer; video?: Buffer; data?: unknown; settled?: boolean }
+/** With both `image` and `text`, the image is a sheet of pictures taken during the action. `image` is a PNG `video` an MP4 and `audio` a WAV. `settled` is false if the app was still busy when we stopped waiting. */
+export interface Result { text?: string; image?: Buffer; video?: Buffer; audio?: Buffer; data?: unknown; settled?: boolean }
 
 export interface Action<S extends z.ZodRawShape = z.ZodRawShape> {
   description: string;
@@ -536,8 +536,8 @@ export const actions: Record<string, Action> = {
   }),
 
   sounds: action({
-    description: "When the app could be heard lately, how loud, and which files it played",
-    input: { seconds: z.number().min(1).max(3600).default(60).describe("How far to look back") },
+    description: "When the app could be heard lately, how loud, and which files it played. With save, also the sound itself as a WAV file, from the last 2 minutes at most",
+    input: { seconds: z.number().min(1).max(3600).default(60).describe("How far to look back"), save: z.boolean().default(false).describe("Save the sound too") },
     readOnly: true,
     run: async (sim, input) => {
       const now = performance.now();
@@ -545,7 +545,8 @@ export const actions: Record<string, Action> = {
       const data = sim.heard.filter((h) => h.end > now - input.seconds * 1000).map(({ start, end, peak, names }) => ({
         startedAgo: seconds(now - start), length: seconds(end - start), decibels: Math.round(20 * Math.log10(peak)), names,
       }));
-      return { data, text: data.map((h) => `${h.startedAgo} s ago, for ${h.length} s, up to ${h.decibels} dB${h.names.length ? `: ${h.names.join(", ")}` : ""}`).join("\n")
+      const audio = input.save ? sim.recentSound(input.seconds) : undefined;
+      return { data, audio, text: data.map((h) => `${h.startedAgo} s ago, for ${h.length} s, up to ${h.decibels} dB${h.names.length ? `: ${h.names.join(", ")}` : ""}`).join("\n")
         || "Nothing was heard" };
     },
   }),
@@ -738,6 +739,15 @@ export const actions: Record<string, Action> = {
       const data = (await sim.request("notifications", { request })).result as Notices;
       if (data.error) throw new Error(`${data.error.charAt(0).toUpperCase()}${data.error.slice(1)}\n${describeNotices((await sim.request("notifications", { request: {} })).result as Notices)}`);
       return deliver || open ? afterwards(sim, settle_timeout) : { data, text: describeNotices(data) };
+    },
+  }),
+
+  audio_event: action({
+    description: "Interrupt the app's sound as a phone call does, or plug headphones in and out. A call lasts until call_end",
+    input: { event: z.enum(["call_start", "call_end", "headphones_in", "headphones_out"]), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.request("sound", { event: input.event });
+      return afterwards(sim, input.settle_timeout);
     },
   }),
 

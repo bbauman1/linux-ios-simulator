@@ -240,6 +240,9 @@ export class Simulator extends EventEmitter<Events> {
   /** When the app could be heard, oldest first. */
   get heard(): readonly Heard[] { return this.#sound?.heard ?? []; }
 
+  /** What was heard lately as a WAV file, with the silence between sounds. Undefined if there was nothing. */
+  recentSound(seconds: number): Buffer | undefined { return this.#sound?.wave(seconds); }
+
   touch(touch: Touch): void {
     this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
     this.emit("touch", touch);

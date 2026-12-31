@@ -120,6 +120,8 @@ private struct PresentationBackground<Content: View>: View {
 // MARK: - Sheet
 
 /// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
+/// Whether what is behind a sheet can still be used.
+struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
 struct SheetView: View {
     let item: Presentation
     /// Tells the screen behind whether it should sink back, which it does only under a sheet of full height.
@@ -163,7 +165,12 @@ struct SheetView: View {
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
-                .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
+                .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
+                    // A tap goes on to the next height, and from the last one to the first.
+                    if heights.count > 1 {
+                        SheetGrabber().onTapGesture { [next = heights.first { $0.height > rest } ?? heights[0]] in withAnimation(.present) { chosen = next.detent; settings.selection?.wrappedValue = next.detent } }
+                    } else { SheetGrabber() }
+                } }
                 .modifyItems { SheetTopItem($0, id: $1, env: $2) }
                 .clipShape(shape)
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
@@ -188,6 +195,7 @@ struct SheetView: View {
                 .animation(.present, value: resting)
                 .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         }
+        .preference(key: OpenBehindKey.self, value: letsTouchesThrough(heights, rest))
         .onChange(of: isFull, initial: true) { setFull($1) }
     }
     private func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {

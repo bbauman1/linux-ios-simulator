@@ -69,7 +69,8 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   _back.userInteractionEnabled = NO;
   _icon = [[UIImageView alloc] initWithImage:SIMAppIcon()];
   _icon.layer.cornerRadius = kIcon * 0.2237; _icon.layer.cornerCurve = kCACornerCurveContinuous; _icon.clipsToBounds = YES;
-  if (!_icon.image) _icon.backgroundColor = UIColor.systemGray3Color;
+  // iOS puts black behind the clear parts of an icon.
+  _icon.backgroundColor = _icon.image ? UIColor.blackColor : UIColor.systemGray3Color;
   // Without a title, iOS puts the app's name there.
   NSBundle *b = NSBundle.mainBundle;
   NSString *app = [b objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [b objectForInfoDictionaryKey:@"CFBundleName"] ?: NSProcessInfo.processInfo.processName;
@@ -333,6 +334,7 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
   if (!gQuestions) {
     gQuestions = [[_UIQuestionWindow alloc] initWithFrame:SIMWindowBounds()];
     gQuestions.windowLevel = 19000;
+    gQuestions.tintColor = UIColor.systemBlueColor;  // not the app's accent color
     gQuestions.rootViewController = [UIViewController new];
   }
   UIApplication *app = UIApplication.sharedApplication;

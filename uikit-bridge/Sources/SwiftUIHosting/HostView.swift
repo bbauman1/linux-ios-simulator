@@ -43,6 +43,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     let probe = SizeProbe()
     private let animator = Animator(), reference = HostReference()
     private var shown: RenderNode?
+    private(set) lazy var glass: KeptGlass = {
+        let kept = KeptGlass()
+        kept.others = { [weak self] in self.map { [$0.glass] + $0.layerViews.map(\.glass) } ?? [] }
+        return kept
+    }()
     private var isDark = false, needsRender = true, isRendering = false
     private var elements: [ElementView] = []
     var sizesContent = false
@@ -95,6 +100,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let i = safeAreaInsets
         let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
+        host.outerUndoManager = { [weak self] in self?.undoManager }
         host.playsAnimatedValues = true
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
@@ -256,7 +262,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
@@ -295,43 +301,26 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Input
 
-    private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
-    /// The fingers on the view, first ones first. Two of them pinch and turn; from then on until all are up, none of them taps or drags.
-    private var fingers: [UITouch] = [], pinch: (center: CGPoint, distance: Double, angle: Double)?, hasPinched = false
-    private func spread() -> (center: CGPoint, distance: Double, angle: Double) {
-        let a = fingers[0].location(in: self), b = fingers[1].location(in: self)
-        return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), max(hypot(b.x - a.x, b.y - a.y), 1), atan2(b.y - a.y, b.x - a.x))
-    }
+    /// The fingers on the view, and the numbers that the host knows them by.
+    private var fingers: [(touch: UITouch, id: Int)] = [], lastFinger = 0
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        fingers += touches.filter { !fingers.contains($0) }
-        if fingers.count == 2 {
-            let s = spread()
-            pinch = s; hasPinched = true
-            host.pinchBegan(at: s.center, time: now())
-        } else if fingers.count == 1 {
-            hasPinched = false
-            host.touchBegan(at: point(touches), time: now())
+        for touch in touches where !fingers.contains(where: { $0.touch === touch }) {
+            lastFinger += 1
+            fingers.append((touch, lastFinger))
+            host.fingerBegan(lastFinger, at: touch.location(in: self), time: now())
         }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let pinch {
-            guard touches.contains(fingers[0]) || touches.contains(fingers[1]) else { return }
-            let s = spread()
-            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))),
-                              moved: CGSize(width: s.center.x - pinch.center.x, height: s.center.y - pinch.center.y), time: now())
-        } else if !hasPinched { host.touchMoved(at: point(touches), time: now()) }
+        for finger in fingers where touches.contains(finger.touch) { host.fingerMoved(finger.id, to: finger.touch.location(in: self), time: now()) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let wasPinching = lift(touches)
-        if wasPinching { host.pinchEnded(time: now()) } else if !hasPinched { host.touchEnded(at: point(touches), time: now()) }
+        lift(touches) { host.fingerEnded($0.id, at: $0.touch.location(in: self), time: now()) }
         followFocus()
     }
-    /// Whether that ended a pinch.
-    private func lift(_ touches: Set<UITouch>) -> Bool {
-        let ends = pinch != nil && fingers.prefix(2).contains(where: touches.contains)
-        fingers.removeAll(where: touches.contains)
-        if ends { pinch = nil }
-        return ends
+    private func lift(_ touches: Set<UITouch>, _ end: ((touch: UITouch, id: Int)) -> Void) {
+        let lifted = fingers.filter { touches.contains($0.touch) }
+        fingers.removeAll { touches.contains($0.touch) }
+        lifted.forEach(end)
     }
     /// The keyboard is up while a SwiftUI text field has the focus, and only then.
     private func followFocus() {
@@ -355,7 +344,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
         setNeedsLayout()
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if lift(touches) { host.pinchEnded(time: now()) } else { host.touchCancelled() } }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }
@@ -386,11 +375,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.shadowViews.forEach { $0.removeFromSuperview() }; view.removeFromSuperview(); placeViews[id] = nil }
         above = Array(parts.dropFirst())
         while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
-        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
+        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)); layerViews.last!.glass.others = glass.others }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
+            let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
+            if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral
@@ -423,7 +415,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _role = e.role
         isAccessibilityElement = e.children.isEmpty
         accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
-        _testDetails = e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
+        accessibilityTraits = e.enabled == false ? .notEnabled : []
+        _testDetails = e.covered == true ? "{\"covered\":true}" : e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
         _activation = e.activationPoint.map { CGPoint(x: $0.x - e.frame[0], y: $0.y - e.frame[1]) }
         let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
         if frame != new { frame = new }
