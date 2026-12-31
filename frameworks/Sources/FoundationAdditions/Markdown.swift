@@ -76,8 +76,21 @@ extension AttributedString {
       append(text)
     }
   }
+  /// `scope` names the app's own attributes, which text can set with `^[words](name: value)`. Those are left out here.
+  public init<S: AttributeScope>(markdown: String, including scope: KeyPath<AttributeScopes, S.Type>, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: String, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
   public init(markdown: Data, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
     try self.init(markdown: String(decoding: markdown, as: UTF8.self), options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: Data, including scope: KeyPath<AttributeScopes, S.Type>, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: Data, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
   }
 }
 

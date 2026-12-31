@@ -1,0 +1,5 @@
+// For "@import CoreServices"
+module CoreServices [system] {
+  header "CoreServices.h"
+  export *
+}

@@ -62,6 +62,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 @property(nonatomic, weak) UINavigationItem *simItem;
 @property(nonatomic, weak) UIToolbar *simToolbar;
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
+@property(nonatomic) BOOL simClose;
 @end
 
 @implementation UIBarItem { SIM_SWIFT_HALF NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
@@ -71,6 +72,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)simChanged {}
 - (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }
 - (void)setImage:(UIImage *)i { _image = i; [self simChanged]; }
+- (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
 - (void)setTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s {
   if (!_attributes) _attributes = [NSMutableDictionary new];
   _attributes[@(s)] = [a copy];
@@ -96,6 +98,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
 @implementation UIBarButtonItem { BOOL _simAlone; }
+- (CGRect)simPlaceIn:(UIView *)v { UIView *b = v.window ? SIMViewOfBarItem(v.window, self) : nil; return b ? [b simPlaceIn:v] : CGRectNull; }
 - (instancetype)init { return [super init]; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
@@ -127,6 +130,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   // iOS 26 shows these two as symbols.
   if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
   if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+  _simClose = n == UIBarButtonSystemItemClose;
   _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
 }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
@@ -312,7 +316,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
-@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
+@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; UIView *_plate; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item; _back = back;
@@ -328,6 +332,12 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
+    }
+    if (item.simClose && !Glass()) {  // the round gray button, never in the tint color. Measured on iOS 18.0
+      _plate = [UIView new];
+      _plate.backgroundColor = UIColor.tertiarySystemFillColor; _plate.layer.cornerRadius = 15; _plate.userInteractionEnabled = NO;
+      [self insertSubview:_plate atIndex:0];
+      _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightHeavy];
     }
     if (title.length && (!image || (back && !Glass()))) {
       _label = [UILabel new];
@@ -405,7 +415,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   BOOL done = _item.style == UIBarButtonItemStyleDone;
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
-  _image.tintColor = c;
+  _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
   if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet
   if (_label && self.superview) {
     UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
@@ -417,13 +427,14 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (font && ![font isEqual:_label.font]) { _label.font = font; [self.superview setNeedsLayout]; [self setNeedsLayout]; }
     if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
   }
-  _label.alpha = _image.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
+  _label.alpha = _image.alpha = _plate.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
 }
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
   if (_grouped) return CGSizeMake(w + _lead + _trail, 44);
   if (_apart) return CGSizeMake(44, 44);
+  if (_plate) return CGSizeMake(43, 44);
   if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : 20))), 44);
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
@@ -449,7 +460,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
-  } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
+  } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
+  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
@@ -1195,7 +1207,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
-@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
+@implementation UINavigationController { BOOL _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1284,7 +1296,15 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   for (NSUInteger i = 1; i <= n; i++) if (_stack[i].hidesBottomBarWhenPushed) return YES;
   return NO;
 }
-- (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight + (_toolbarHidden ? 0 : !Glass() ? ToolbarHeight() : self.tabBarController.simBarHeight ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */); }
+- (CGFloat)simTabsFor:(UIViewController *)c { return [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight; }
+// A page that hides the bars at the bottom can still ask for the toolbar once it is pushed.
+static const char kAsksForTools;
+- (BOOL)simToolsFor:(UIViewController *)c { return !_toolbarHidden && (![self simHidesTabs:c] || objc_getAssociatedObject(c, &kAsksForTools)); }
+- (CGFloat)simBottomFor:(UIViewController *)c {
+  if (!c) return 0;
+  CGFloat tabs = [self simTabsFor:c];
+  return tabs + (![self simToolsFor:c] ? 0 : !Glass() ? ToolbarHeight() : tabs ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */);
+}
 // What a page's safe area leaves to the bars. Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
 - (CGFloat)simRoomFor:(UIViewController *)c {
   CGFloat room = [self simBottomFor:c];
@@ -1311,7 +1331,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
   BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
   if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
-  BOOL tools = !_toolbarHidden, tabs = self.tabBarController.simBarHeight > 0;
+  BOOL tools = [self simToolsFor:c], tabs = [self simTabsFor:c] > 0;
   BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
   if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
   return kept;
@@ -1324,7 +1344,20 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   w->_kept = kept; w->_keptFrom = w.bounds.size;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
+// A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
+  __weak UINavigationController *me = self;
+  if (_starting) {
+    if (!_later) _later = [NSMutableArray new];
+    [_later addObject:^{ UINavigationController *n = me; if (n->_finish) n->_finish(); [n simStartTop:d animated:a gone:gone]; }];
+    return;
+  }
+  _starting = YES;
+  [self simStartTop:d animated:a gone:gone];
+  while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
+  _starting = NO;
+}
+- (void)simStartTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
   NSMutableArray *items = [NSMutableArray new];
   for (UIViewController *c in _stack) [items addObject:c.navigationItem];
@@ -1383,9 +1416,11 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   [self simLayoutBarFor:s fresh:YES];
   s.simBarOwner = self;
   __weak UINavigationController *me = self;
+  __block BOOL ended = NO;  // the animation reports its end also after the next transition has cut it short
   dispatch_block_t done = ^{
     UINavigationController *n = me;
-    if (!n || (a && !n->_finish)) return;
+    if (!n || ended || (a && !n->_finish)) return;
+    ended = YES;
     n->_finish = nil;
     if (x) {
       BOOL undo = x.transitionWasCancelled;
@@ -1496,12 +1531,13 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   [self simFit:_shown in:_wrapper];
   // Out of sight below the screen when the page has none, so that it slides.
-  BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];
-  CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? self.tabBarController.simBarHeight : 0);
+  BOOL tools = [self simToolsFor:_shown];
+  CGFloat tabs = [self simTabsFor:_shown];
+  CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? tabs : 0);
   // On iOS 27.2 the buttons reach into the safe area at the bottom, like a tab bar's.
-  _toolbar.simFloats = Glass() && !self.tabBarController.simBarHeight;
+  _toolbar.simFloats = Glass() && !(tools ? tabs : self.tabBarController.simBarHeight);
   CGFloat bar = Glass() ? 48 : ToolbarHeight();
-  if (!Glass() && SIMIsPad() && tools && !self.tabBarController.simBarHeight) under = MIN(under, 20);  // measured on iOS 18.0; pages still keep the whole of it free
+  if (!Glass() && SIMIsPad() && tools && !tabs) under = MIN(under, 20);  // measured on iOS 18.0; pages still keep the whole of it free
   if (_toolbar.simFloats) under = under > 0 ? 28 : 16;
   _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
   if (SIMIsPad() && !Glass()) _toolbar.simClear = !s || s.contentSize.height - s.contentOffset.y <= s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
@@ -1607,7 +1643,10 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 
 - (void)setToolbarHidden:(BOOL)h { [self setToolbarHidden:h animated:NO]; }
 - (void)setToolbarHidden:(BOOL)h animated:(BOOL)a {
-  if (h == _toolbarHidden) return;
+  UIViewController *top = _stack.lastObject;
+  BOOL asked = top && objc_getAssociatedObject(top, &kAsksForTools);
+  if (top) objc_setAssociatedObject(top, &kAsksForTools, h ? nil : @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  if (h == _toolbarHidden && (h || asked || ![self simHidesTabs:top])) return;
   _toolbarHidden = h;
   if (!self.viewIfLoaded) return;
   if (!h) { _toolbar.hidden = NO; [_toolbar layoutIfNeeded]; }

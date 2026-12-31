@@ -1,7 +1,7 @@
 // Clean-room ImageIO, written from public documentation.
 //
-// Reads PNG, JPEG, WebP and GIF, and writes PNG, JPEG and GIF. HEIC, TIFF and animated PNG are missing: a source for the first
-// two has no images, and a destination can't be made for them.
+// Reads PNG (also animated), JPEG, WebP, GIF, HEIC, AVIF, TIFF, BMP and Windows icons. Writes PNG (also animated), JPEG, GIF, TIFF and,
+// if libheif and its encoder are installed, HEIC and AVIF.
 #pragma once
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>

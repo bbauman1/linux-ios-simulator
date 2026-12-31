@@ -3,10 +3,14 @@
 #pragma once
 #include <strings.h>  // bzero
 #import <Foundation/NSArray.h>
+#import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDate.h>
+#import <Foundation/NSDateFormatter.h>
 #import <Foundation/NSError.h>
+#import <Foundation/NSFileManager.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSOperation.h>
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSURLCredential.h>
@@ -14,6 +18,7 @@
 #import <Foundation/NSURLRequest.h>
 #import <Foundation/NSURLResponse.h>
 #import <Foundation/NSURLSession.h>
+#import <Foundation/NSValueTransformer.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
@@ -61,6 +66,41 @@ typedef unsigned int CFStringEncoding;
 @end
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
+@end
+@interface NSCalendar (AppleNames)
+- (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options __attribute__((swift_name("components(_:from:to:options:)")));
+@end
+// A Swift class. Swift finds the original through this attribute when it reads an app's header that mentions it.
+// Its parent is Swift's ValueTransformer, not GNUstep's.
+__attribute__((external_source_symbol(language="Swift", defined_in="Foundation", generated_declaration)))
+@interface NSSecureUnarchiveFromDataTransformer : NSValueTransformer
+@property (class, readonly, copy) NSArray<Class> *allowedTopLevelClasses;
+@end
+#ifndef __swift__  // Swift code of this module has these
+#define SIM_FOUNDATION_ENUMERATES_ATTRIBUTES 1  // UIKit has the code.
+typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
+  NSAttributedStringEnumerationReverse = 1 << 1, NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = 1 << 20,
+};
+@interface NSAttributedString (SIMEnumeration)
+/// The block may change the string's attributes, or its characters after the current range.
+- (void)enumerateAttributesInRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *attributes, NSRange range, BOOL *stop))block;
+- (void)enumerateAttribute:(NSString *)name inRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(id _Nullable value, NSRange range, BOOL *stop))block;
+@end
+@interface NSString (AppleNames)
+- (NSComparisonResult)localizedStandardCompare:(NSString *)string;
+- (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
+- (NSString *)lowercaseStringWithLocale:(nullable NSLocale *)locale;
+- (NSString *)capitalizedStringWithLocale:(nullable NSLocale *)locale;
+@end
+@interface NSDateFormatter (AppleNames)
+- (void)setLocalizedDateFormatFromTemplate:(NSString *)dateFormatTemplate;
+@end
+@interface NSFileManager (AppleNames)
+- (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
+@end
+#endif
+@interface NSURLCache (AppleNames)
+- (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)dataTask completionHandler:(void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler __attribute__((swift_name("getCachedResponse(for:completionHandler:)")));
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
@@ -199,6 +239,12 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+@interface NSOperation (AppleNames)
+@property(copy, nullable) NSString *name;
+@end
+@interface NSError (AppleNames)
+@property(readonly, copy, nullable) NSString *helpAnchor;
+@end
 #if !defined(__swift__) && defined(__x86_64__)
 #include <objc/runtime.h>
 // forwarding.S. A method with this implementation always goes to -forwardInvocation:.

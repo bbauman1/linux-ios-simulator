@@ -106,7 +106,7 @@ open class SCStreamConfiguration: NSObject, @unchecked Sendable {
   open var sourceRect: CGRect = .zero
   open var destinationRect: CGRect = .zero
   open var preservesAspectRatio: Bool = false
-  private var _pixelFormat: OSType?; open var pixelFormat: OSType { get { _pixelFormat ?? _missing() } set { _pixelFormat = newValue } }
+  private var _pixelFormat: OSType?; open var pixelFormat: OSType { get { _pixelFormat ?? 0 } set { _pixelFormat = newValue } }
   private var _colorMatrix: CFString?; open var colorMatrix: CFString { get { if let it = _colorMatrix { return it }; let it: CFString = "colorMatrix" as NSString; _colorMatrix = it; return it } set { _colorMatrix = newValue } }
   private var _colorSpaceName: CFString?; open var colorSpaceName: CFString { get { if let it = _colorSpaceName { return it }; let it: CFString = "colorSpaceName" as NSString; _colorSpaceName = it; return it } set { _colorSpaceName = newValue } }
   private var _backgroundColor: CGColor?; open var backgroundColor: CGColor { get { if let it = _backgroundColor { return it }; let it: CGColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1); _backgroundColor = it; return it } set { _backgroundColor = newValue } }

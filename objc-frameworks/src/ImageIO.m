@@ -28,7 +28,7 @@ NAME(kCGImagePropertyTIFFTileWidth, "TileWidth") NAME(kCGImagePropertyTIFFTileLe
 #define TAKE(T, ...) ((__bridge_retained T)(__VA_ARGS__))
 enum { TypeSource = 110, TypeDestination };
 
-static NSString *const kTypes[] = {nil, @"public.png", @"public.jpeg", @"org.webmproject.webp", @"com.compuserve.gif", @"public.heic", @"public.avif"};  // by SrImageFormat
+static NSString *const kTypes[] = {nil, @"public.png", @"public.jpeg", @"org.webmproject.webp", @"com.compuserve.gif", @"public.heic", @"public.avif", @"public.tiff", @"com.microsoft.bmp", @"com.microsoft.ico"};  // by SrImageFormat
 
 static id Option(CFDictionaryRef o, CFStringRef key) { return ((__bridge NSDictionary *)o)[KEY(key)]; }
 static BOOL Yes(id v) { return [v isKindOfClass:NSNumber.class] && [v boolValue]; }
@@ -106,12 +106,15 @@ CGImageSourceStatus CGImageSourceGetStatusAtIndex(CGImageSourceRef s, size_t i) 
   return i < n || all != kCGImageStatusComplete ? all : kCGImageStatusInvalidData;
 }
 
-static CFStringRef Animation(SrImageFormat f) { return f == SR_IMAGE_GIF ? kCGImagePropertyGIFDictionary : f == SR_IMAGE_WEBP ? kCGImagePropertyWebPDictionary : NULL; }
+static CFStringRef Animation(const SrImageFile *file) {
+  SrImageFormat f = sr_image_file_format(file);
+  return f == SR_IMAGE_GIF ? kCGImagePropertyGIFDictionary : f == SR_IMAGE_WEBP ? kCGImagePropertyWebPDictionary : f == SR_IMAGE_PNG && sr_image_file_loop_count(file) >= 0 ? kCGImagePropertyPNGDictionary : NULL;
+}
 CFDictionaryRef CGImageSourceCopyProperties(CGImageSourceRef s, CFDictionaryRef options) {
   SrImageFile *f = File(s);
   if (!f) return NULL;
   NSMutableDictionary *d = [NSMutableDictionary dictionaryWithObject:@(((__bridge SIMImageSource *)(void *)s)->_size) forKey:KEY(kCGImagePropertyFileSize)];
-  CFStringRef kind = Animation(sr_image_file_format(f));
+  CFStringRef kind = Animation(f);
   int loops = sr_image_file_loop_count(f);
   if (kind && loops >= 0) d[KEY(kind)] = @{KEY(kCGImagePropertyGIFLoopCount) : @(loops)};
   sr_release(f);
@@ -121,7 +124,7 @@ CFDictionaryRef CGImageSourceCopyPropertiesAtIndex(CGImageSourceRef s, size_t i,
   SrImageFile *f = File(s);
   if (!f || i >= (size_t)sr_image_file_frame_count(f)) { sr_release(f); return NULL; }
   NSMutableDictionary *d = [@{
-    KEY(kCGImagePropertyPixelWidth) : @(sr_image_file_width(f)), KEY(kCGImagePropertyPixelHeight) : @(sr_image_file_height(f)),
+    KEY(kCGImagePropertyPixelWidth) : @(sr_image_file_frame_width(f, (int)i)), KEY(kCGImagePropertyPixelHeight) : @(sr_image_file_frame_height(f, (int)i)),
     KEY(kCGImagePropertyDepth) : @8, KEY(kCGImagePropertyColorModel) : KEY(kCGImagePropertyColorModelRGB),
     KEY(kCGImagePropertyHasAlpha) : @(sr_image_file_has_alpha(f)),
   } mutableCopy];
@@ -130,7 +133,7 @@ CFDictionaryRef CGImageSourceCopyPropertiesAtIndex(CGImageSourceRef s, size_t i,
     d[KEY(kCGImagePropertyOrientation)] = @(turned);
     d[KEY(kCGImagePropertyTIFFDictionary)] = @{KEY(kCGImagePropertyTIFFOrientation) : @(turned)};
   }
-  CFStringRef kind = Animation(sr_image_file_format(f));
+  CFStringRef kind = Animation(f);
   if (kind) {
     // Files often ask for no delay at all, which every viewer plays at ten frames a second.
     double wait = sr_image_file_frame_duration(f, (int)i);
@@ -143,7 +146,7 @@ CFDictionaryRef CGImageSourceCopyPropertiesAtIndex(CGImageSourceRef s, size_t i,
 CGImageRef CGImageSourceCreateImageAtIndex(CGImageSourceRef s, size_t i, CFDictionaryRef options) {
   SrImageFile *f = File(s);
   if (!f || i > INT32_MAX) { sr_release(f); return NULL; }
-  int w = sr_image_file_width(f), h = sr_image_file_height(f);
+  int w = sr_image_file_frame_width(f, (int)i), h = sr_image_file_frame_height(f, (int)i);
   double factor = Number(Option(options, kCGImageSourceSubsampleFactor), 1);
   SrImage *image = sr_image_file_copy_frame(f, (int)i, factor > 1 ? (int)ceil((w > h ? w : h) / factor) : 0);
   sr_release(f);
@@ -163,7 +166,7 @@ CGImageRef CGImageSourceCreateThumbnailAtIndex(CGImageSourceRef s, size_t i, CFD
   return Take(image);
 }
 void CGImageSourceRemoveCacheAtIndex(CGImageSourceRef s, size_t i) {}
-CFArrayRef CGImageSourceCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[1], kTypes[2], kTypes[3], kTypes[4], kTypes[SR_IMAGE_HEIC], kTypes[SR_IMAGE_AVIF] ]); }
+CFArrayRef CGImageSourceCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[1], kTypes[2], kTypes[3], kTypes[4], kTypes[SR_IMAGE_HEIC], kTypes[SR_IMAGE_AVIF], kTypes[SR_IMAGE_TIFF], kTypes[SR_IMAGE_BMP], kTypes[SR_IMAGE_ICO] ]); }
 CFTypeID CGImageSourceGetTypeID(void) { return TypeSource; }
 
 #pragma mark Writing
@@ -175,9 +178,11 @@ CFTypeID CGImageSourceGetTypeID(void) { return TypeSource; }
 SIM_TYPE_ID(TypeDestination)
 @end
 static SIMImageDestination *Dest(CGImageDestinationRef d) { return (__bridge SIMImageDestination *)(void *)d; }
+static const SrImageFormat kWritten[] = {SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_GIF, SR_IMAGE_TIFF, SR_IMAGE_HEIC, SR_IMAGE_AVIF};
 static CGImageDestinationRef Make(CFStringRef type, size_t count, NSMutableData *data, NSURL *url) {
   NSString *t = (__bridge NSString *)type;
-  SrImageFormat f = [t isEqualToString:kTypes[SR_IMAGE_PNG]] ? SR_IMAGE_PNG : [t isEqualToString:kTypes[SR_IMAGE_JPEG]] ? SR_IMAGE_JPEG : [t isEqualToString:kTypes[SR_IMAGE_GIF]] ? SR_IMAGE_GIF : SR_IMAGE_UNKNOWN;
+  SrImageFormat f = SR_IMAGE_UNKNOWN;
+  for (size_t i = 0; i < sizeof kWritten / sizeof *kWritten; i++) if ([t isEqualToString:kTypes[kWritten[i]]]) f = kWritten[i];
   if (!f || !count || (!data && !url)) return NULL;
   SIMImageDestination *d = [SIMImageDestination new];
   d->_data = data; d->_url = url; d->_format = f; d->_count = count; d->_images = [NSMutableArray array]; d->_each = [NSMutableArray array];
@@ -235,7 +240,8 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
   NSMutableData *out = [NSMutableData data];
   bool ok = false;
   NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:d->_all ?: @{}];
-  if (d->_format == SR_IMAGE_GIF) {
+  int turned = (int)Number(d->_each[0][KEY(kCGImagePropertyOrientation)], Number(p[KEY(kCGImagePropertyOrientation)], 1));
+  if (d->_format == SR_IMAGE_GIF || d->_format == SR_IMAGE_TIFF || (d->_format == SR_IMAGE_PNG && d->_count > 1)) {
     int n = (int)d->_images.count;
     SrImage **images = calloc(n, sizeof *images);
     double *waits = calloc(n, sizeof *waits);
@@ -243,11 +249,15 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
       NSMutableDictionary *own = [p mutableCopy];
       [own addEntriesFromDictionary:d->_each[i]];
       images[i] = Prepared((__bridge CGImageRef)d->_images[i], own, false);
-      NSDictionary *g = d->_each[i][KEY(kCGImagePropertyGIFDictionary)] ?: d->_each[i][KEY(kCGImagePropertyWebPDictionary)];
+      NSDictionary *each = d->_each[i], *g = each[KEY(kCGImagePropertyGIFDictionary)], *w = each[KEY(kCGImagePropertyWebPDictionary)], *m = each[KEY(kCGImagePropertyPNGDictionary)];
+      g = d->_format == SR_IMAGE_PNG ? m ?: g ?: w : g ?: w ?: m;
       waits[i] = Number(g[KEY(kCGImagePropertyGIFUnclampedDelayTime)], Number(g[KEY(kCGImagePropertyGIFDelayTime)], 0));
     }
-    int loops = (int)Number(p[KEY(kCGImagePropertyGIFDictionary)][KEY(kCGImagePropertyGIFLoopCount)], -1);
-    ok = sr_gif_encode((const SrImage *const *)images, waits, n, loops, Append, (__bridge void *)out);
+    const SrImage *const *all = (const SrImage *const *)images;
+    int loops = (int)Number(p[KEY((d->_format == SR_IMAGE_PNG ? kCGImagePropertyPNGDictionary : kCGImagePropertyGIFDictionary))][KEY(kCGImagePropertyGIFLoopCount)], -1);
+    ok = d->_format == SR_IMAGE_TIFF ? sr_tiff_encode(all, n, turned, Append, (__bridge void *)out)
+       : d->_format == SR_IMAGE_PNG ? sr_apng_encode(all, waits, n, loops, Append, (__bridge void *)out)
+       : sr_gif_encode(all, waits, n, loops, Append, (__bridge void *)out);
     for (int i = 0; i < n; i++) sr_release(images[i]);
     free(images); free(waits);
   } else {
@@ -255,9 +265,9 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
     bool jpeg = d->_format == SR_IMAGE_JPEG;
     SrImage *image = Prepared((__bridge CGImageRef)d->_images[0], p, jpeg);
     double q = fmin(fmax(Number(p[KEY(kCGImageDestinationLossyCompressionQuality)], 0.8), 0), 1);
-    ok = image && sr_image_encode(image, jpeg ? q : -1, Append, (__bridge void *)out);
+    bool avif = d->_format == SR_IMAGE_AVIF, heif = avif || d->_format == SR_IMAGE_HEIC;
+    ok = image && (heif ? sr_heif_encode(image, avif, q, turned, Append, (__bridge void *)out) : sr_image_encode(image, jpeg ? q : -1, Append, (__bridge void *)out));
     sr_release(image);
-    int turned = (int)Number(p[KEY(kCGImagePropertyOrientation)], 1);
     if (ok && jpeg && turned > 1 && turned <= 8) {
       // An Exif block with nothing but the orientation, right after the two bytes that start the file.
       uint8_t exif[] = {0xFF, 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (uint8_t)turned, 0, 0, 0, 0, 0, 0};
@@ -269,7 +279,7 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
   [d->_data appendData:out];
   return true;
 }
-CFArrayRef CGImageDestinationCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[SR_IMAGE_PNG], kTypes[SR_IMAGE_JPEG], kTypes[SR_IMAGE_GIF] ]); }
+CFArrayRef CGImageDestinationCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[SR_IMAGE_PNG], kTypes[SR_IMAGE_JPEG], kTypes[SR_IMAGE_GIF], kTypes[SR_IMAGE_TIFF], kTypes[SR_IMAGE_HEIC], kTypes[SR_IMAGE_AVIF] ]); }
 CFTypeID CGImageDestinationGetTypeID(void) { return TypeDestination; }
 
 const CFStringRef kCGImageDestinationEncodeRequest = (__bridge CFStringRef)@"kCGImageDestinationEncodeRequest";

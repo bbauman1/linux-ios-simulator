@@ -579,12 +579,13 @@ public:
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
 void sr_thread_yields(bool yields) { Pool::yields = yields; }
-void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache, const SkRect &tight) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
     d->area = d->whole = area;
     d->key = key;
     d->cache = cache;
+    d->tight = tight;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -678,6 +679,45 @@ void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkP
     });
 }
 
+// The finished pixels of things that read what is behind them, such as the blurred column beside a list. While nothing changes there,
+// they needn't be worked out again, nor what they cover.
+class ReadPixels {
+public:
+    struct Entry { uint64_t what; SkIRect area; SkColorType type; uint64_t frame = 0, saved = 0; sk_sp<SkImage> image = nullptr; };
+    void begin() { now_++; }
+    // The pixels, or where to put them if the last frames had the same there, or neither.
+    std::shared_ptr<Entry> find(uint64_t what, const SkIRect &area, SkColorType type) {
+        if ((int64_t)area.width() * area.height() < 20000) return nullptr;
+        for (auto &e : all_) if (e->what == what && e->area == area && e->type == type) { e->frame = now_; return e; }
+        all_.push_back(std::make_shared<Entry>(Entry{what, area, type, now_}));
+        return nullptr;
+    }
+    void save(Entry &e, const SkBitmap &pixels) {
+        SkBitmap copy;
+        if (!copy.tryAllocPixels(pixels.info().makeDimensions(e.area.size()))) return;
+        const int rows = e.area.height(), each = 64;
+        in_parallel((rows + each - 1) / each, [&](int i) {
+            for (int y = i * each; y < std::min(rows, (i + 1) * each); y++) std::memcpy(copy.getAddr32(0, y), pixels.getAddr32(e.area.left(), e.area.top() + y), (size_t)e.area.width() * 4);
+        });
+        copy.setImmutable();
+        e.image = copy.asImage(), e.saved = now_;
+    }
+    // `exact`: whether all was drawn in its exact place.
+    void end(bool exact) {
+        int64_t bytes = 0;
+        std::stable_sort(all_.begin(), all_.end(), [](auto &a, auto &b) { return a->frame > b->frame; });
+        std::erase_if(all_, [&](auto &e) {
+            if (!exact && e->saved == now_) e->image = nullptr;
+            if (e->image) bytes += (int64_t)e->area.width() * e->area.height() * 4;
+            return e->frame + 4 < now_ || bytes > (64 << 20);
+        });
+    }
+
+private:
+    std::vector<std::shared_ptr<Entry>> all_;
+    uint64_t now_ = 1;
+};
+
 class FrameCanvas final : public SkNWayCanvas {
 public:
     // `fresh`: the pixels from before don't count.
@@ -702,6 +742,7 @@ public:
     // are no longer in kept(), and hold what has been drawn there.
     void keep(std::vector<char> strips) { kept_ = std::move(strips); }
     const std::vector<char> &kept() const { return kept_; }
+    void know(std::vector<ReaderSum> sums, ReadPixels *pixels) { sums_ = std::move(sums), read_ = pixels; }
     sk_sp<SkSurface> surface() const { return surface_; }
     SkIRect used() const { return used_; }  // outside, nothing was drawn
     bool is_small(const SkIRect &r) const { return (int64_t)r.width() * r.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3; }
@@ -963,6 +1004,7 @@ private:
             r.what->draw(&c);
             g_reading = before;
             g_exact_pictures = was;
+            if (r.save) read_->save(*r.save, pixels);
             if (trace.on()) trace.reading += (Trace::Clock::now() - began).count();
         };
         if (!in_strips) for (const Rows &strip : rows) draw(strip, surface_->getCanvas());  // then nothing waits that reads
@@ -1010,17 +1052,39 @@ private:
         std::vector<Clip> clips;
         SkM44 matrix;
         size_t at;  // comes before this one of the recordings that wait
+        std::shared_ptr<ReadPixels::Entry> save = nullptr;  // where its pixels go
         bool meets(const Reader &o) const { return SkIRect::Intersects(area, o.area) || (what->cache && what->cache == o.what->cache); }
     };
     void read_later(sk_sp<LiveDrawable> what, const SkM44 &matrix, const SkRect &exact) {
-        const SkRect outer = exact.makeOutset(2, 2);
+        const SkRect outer = what->tight.isEmpty() ? exact.makeOutset(2, 2) : exact;
         SkIRect area = SkIRect::MakeWH(surface_->width(), surface_->height());
         if (!outer.intersects(SkRect::Make(area)) || !area.intersect(outer.roundOut())) return;
         finish();
-        read_later({std::move(what), area, clips_, matrix, 0});
+        std::shared_ptr<ReadPixels::Entry> known;
+        if (read_ && fades_.empty())
+            if (auto s = std::find_if(sums_.begin(), sums_.end(), [&](const ReaderSum &s) { return s.what == what.get(); }); s != sums_.end()) {
+                if (s->area.contains(area)) known = read_->find(s->sum, area, surface_->imageInfo().colorType());
+            }
+        if (known && known->image) {
+            if ((int64_t)area.width() * area.height() * 6 >= (int64_t)surface_->width() * surface_->height()) covers_.push_back({area, waiting_.size()});
+            waiting_.push_back({sk_make_sp<Pixels>(known->image, area.topLeft()), area, false});
+            untouched_ = false;
+        } else read_later({std::move(what), area, clips_, matrix, 0, known});
         used_.join(area), touched(area);
         start();
     }
+    // Finished pixels, whatever the clip is
+    struct Pixels final : SkDrawable {
+        sk_sp<SkImage> image;
+        SkIPoint at;
+        Pixels(sk_sp<SkImage> i, SkIPoint p) : image(std::move(i)), at(p) {}
+        SkRect onGetBounds() override { return SkRect::MakeXYWH((float)at.x(), (float)at.y(), (float)image->width(), (float)image->height()); }
+        void onDraw(SkCanvas *c) override {
+            SkPaint p;
+            p.setBlendMode(SkBlendMode::kSrc);
+            c->drawImage(image.get(), (float)at.x(), (float)at.y(), SkSamplingOptions(), &p);
+        }
+    };
     void read_later(Reader r) {
         // As early as it can be: after the last recording that draws there, and after others that read there.
         for (const Reader &o : readers_) if (r.meets(o)) r.at = std::max(r.at, o.at);
@@ -1154,6 +1218,57 @@ private:
         draw_clipped(c, shaded.get(), where, &paint);
         g_reading = before;
     }
+    // A card with a shadow that grows or shrinks a little in every frame, as at the edge of a list: its finished picture is drawn at
+    // these sizes, as a graphics chip would. It is drawn anew once it rests. False if there is no such picture.
+    bool scaled(SkDrawable *content, const SkMatrix &flat, const SkIRect &area) {
+        const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
+        const float scale = flat.getScaleX();
+        const SkPaint &paint = outer_.paint;
+        if (g_exact_pictures || !flat.isScaleTranslate() || !(scale > 0) || std::fabs(flat.getScaleY() - scale) > 1e-5f * scale || (int64_t)area.width() * area.height() < 40000) return false;
+        if (!paint.isSrcOver() || paint.getColorFilter() || outer_.flags || layers_) return false;
+        SkIRect all = contents_.all->roundOut();
+        if (outer_.bounds && !all.intersect(flat.mapRect(*outer_.bounds).roundOut())) return false;
+        if (all.isEmpty() || (int64_t)all.width() * all.height() > (int64_t)surface_->width() * surface_->height()) return false;
+        const auto what = fingerprint_at_any_scale([&](SkCanvas *c) { content->draw(c); }, from, scale);
+        if (!what) return false;
+        uint64_t key = live_key({2}, *what);
+        for (float n : soft_numbers(paint.getImageFilter())) key = live_key({n}, key);
+        KeptLayer &k = kept_layer(key);
+        const uint64_t now = frames_begun();
+        const bool again = k.frame && k.frame + 3 >= now, changes = again && k.last_scale != scale;
+        k.last = from, k.last_scale = scale, k.frame = now;
+        if (!changes) return false;
+        const float by = k.image ? scale / k.scale : 0;
+        if (by < 0.8f || by > 1.06f) {
+            TRACE(trace, "picture for several scales, %d x %d", all.width(), all.height());
+            const SkIRect whole = paint.getImageFilter()->filterBounds(all, flat, SkImageFilter::kForward_MapDirection, nullptr).makeOutset(1, 1);
+            auto draw = [&](const SkIRect &r, auto work) {
+                auto [own, old] = uncleared_surface(r.size());
+                if (!own) return sk_sp<SkImage>();
+                FrameCanvas inside(own, false, true, old);
+                inside.translate(-(float)r.left(), -(float)r.top());
+                work(&inside);
+                inside.flush();
+                return inside.surface()->makeImageSnapshot();
+            };
+            const auto image = draw(all, [&](SkCanvas *c) { content->draw(c); });
+            const auto done = image ? soft_prepared(paint.getImageFilter(), flat, image, all.topLeft(), whole) : nullptr;
+            const auto finished = done ? draw(whole, [&](SkCanvas *c) { draw_done(c, done, {0, 0}, SkIRect::MakeEmpty(), nullptr, SkPaint()); }) : nullptr;
+            if (!finished) return false;
+            k.image = finished, k.area = whole, k.from = from, k.scale = scale;
+        }
+        g_moved_pictures++;
+        const float size = scale / k.scale;
+        SkCanvas *main = recorder_.getRecordingCanvas();
+        SkPaint with;
+        with.setAlphaf(paint.getAlphaf());
+        main->save();
+        main->setMatrix(SkM44());
+        main->drawImageRect(k.image, SkRect::MakeXYWH(from.x() + ((float)k.area.left() - k.from.x()) * size, from.y() + ((float)k.area.top() - k.from.y()) * size,
+                                                     (float)k.area.width() * size, (float)k.area.height() * size), SkSamplingOptions(SkFilterMode::kLinear), &with);
+        main->restore();
+        return true;
+    }
     std::array<float, 11> soft_key(const SkMatrix &m) const {
         std::array<float, 11> key = {m.getScaleX(), m.getScaleY()};
         const auto numbers = soft_numbers(outer_.paint.getImageFilter());
@@ -1208,6 +1323,7 @@ private:
                     }
                 }
             }
+            if (soft && !(kept && kept->image) && scaled(content.get(), flat, area)) return;
             // Something small whose blur changes from frame to frame, such as a digit that rolls away, is worked out beside the others.
             const bool small = !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height();
             if (kept && soft && small && !alone_) if (const auto now = soft_key(flat); kept->made != now || kept->made_in == frames_begun()) kept->made = now, kept->made_in = kept->frame = frames_begun(), kept->last = from, kept->soft = nullptr, kept = nullptr;
@@ -1593,6 +1709,7 @@ private:
         } else {
             SkRect area = d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive") ? ((LiveDrawable *)d)->whole : kAnywhere;  // it can read more than the clip shows
             if (area != kAnywhere) {
+                if (const SkRect &tight = ((LiveDrawable *)d)->tight; !tight.isEmpty()) area = tight;
                 if (m) m->mapRect(&area);
                 this->getTotalMatrix().mapRect(&area);
             }
@@ -1623,6 +1740,8 @@ private:
     bool own_;        // they were at first
     std::vector<char> old_;  // for each strip, whether it still has to be cleared; empty if none has
     std::vector<char> kept_;  // see keep()
+    std::vector<ReaderSum> sums_;  // see know()
+    ReadPixels *read_ = nullptr;
     bool whole_ = false;  // this is the last time it plays
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers
@@ -1647,6 +1766,7 @@ std::shared_ptr<void> trace_frame(int width, int height) {
 }
 uint64_t frames_begun() { return begun; }
 void Frame::keep(std::vector<char> strips) { canvas_->keep(std::move(strips)); }
+void Frame::know(std::vector<ReaderSum> sums, ReadPixels *pixels) { canvas_->know(std::move(sums), pixels); }
 const std::vector<char> &Frame::kept() const { return canvas_->kept(); }
 void Frame::flush() { drawn_ = 0; if (canvas_) canvas_->flush(); }
 void Frame::count() { if (canvas_ && ++drawn_ > 50000) flush(); }
@@ -1754,10 +1874,11 @@ public:
 
         const int strips = (to.height() + FrameCanvas::kStrip - 1) / FrameCanvas::kStrip;
         std::vector<uint64_t> sums;
+        std::vector<ReaderSum> readers;
         std::vector<char> keep((size_t)strips);
         {
             TRACE(trace, "what changed");
-            sums = strip_sums(calls, to.dimensions(), FrameCanvas::kStrip);
+            sums = strip_sums(calls, to.dimensions(), FrameCanvas::kStrip, &readers);
             int same = 0;
             for (size_t i = 0; i < keep.size(); i++) same += 0 != (keep[i] = !here.empty() && here[i] == sums[i] ? 1 : !before.empty() && before[i] == sums[i] ? 2 : 0);
             if (!same) keep.clear();
@@ -1766,8 +1887,11 @@ public:
         const uint64_t moved = g_moved_pictures;
         auto frame = Frame::make(surface, keep.empty());
         if (!keep.empty()) frame->keep(keep);
+        read_.begin();
+        frame->know(std::move(readers), &read_);
         calls->draw(frame->canvas());
         frame->flush();
+        read_.end(g_moved_pictures == moved);
         const std::vector<char> &kept = frame->kept();
         std::vector<int> copies;
         for (size_t i = 0; i < kept.size(); i++) if (kept[i] == 2) copies.push_back((int)i);
@@ -1790,6 +1914,7 @@ private:
     struct Buffer { const void *pixels; uint64_t life; SkISize size; size_t stride; uint64_t frame; std::vector<uint64_t> sums; };
     std::mutex lock_;
     std::vector<Buffer> all_;
+    ReadPixels read_;
     uint64_t count_ = 0, last_ = 0;  // frames; the one that was drawn last, if it is complete
 };
 }  // namespace

@@ -68,6 +68,16 @@ final class Rows: NSObject, UITabBarController.Sidebar.Delegate {
   check(a.isHidden && !a.hasVisiblePlacement && a.managingTabGroup == nil)
   _ = side.contentLayoutGuide
 
+  let two = UITabBarController(), first = UITab(title: "First", image: nil, identifier: "1", viewControllerProvider: page), second = UITab(title: "Second", image: nil, identifier: "2", viewControllerProvider: page)
+  two.tabs = [first, second]
+  check(first.frame(in: two.view) == nil)  // not on the screen
+  let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+  window.rootViewController = two; window.isHidden = false; window.layoutIfNeeded()
+  if let l = first.frame(in: two.view), let r = second.frame(in: two.view) { check(l.minY > 700 && l.midX < r.midX && !l.isEmpty) } else { check(false) }
+  check(two.view.frame(in: window)?.width == 393)
+  window.isHidden = true
+  let round = UIView(); round.cornerConfiguration = .uniformCorners(radius: .fixed(9)); round.cornerConfiguration = .uniformEdges(topRadius: .fixed(4), bottomRadius: nil)
+
   let text = UITextView()
   text.isFindInteractionEnabled = true
   text.text = "one two one"

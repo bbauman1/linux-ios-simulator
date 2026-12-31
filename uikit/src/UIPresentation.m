@@ -22,6 +22,7 @@ static SIMTransitionCoordinator *gCoordinator;
   SIMTransitionCoordinator *c = [self new];
   c->_container = container; c->_from = from; c->_to = to; c->_animated = a; c->_transitionDuration = a ? d : 0;
   c->_presentationStyle = UIModalPresentationNone;
+  c->_targetTransform = CGAffineTransformIdentity;
   c->_alongside = [NSMutableArray new]; c->_after = [NSMutableArray new];
   return gCoordinator = c;
 }
@@ -37,6 +38,9 @@ static SIMTransitionCoordinator *gCoordinator;
   return !animation || !_ran;
 }
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
+- (CGFloat)completionVelocity { return 1; }
+- (BOOL)isInterruptible { return NO; }
 - (void)simInteractionStarted { _initiallyInteractive = _interactive = YES; }
 - (void)simInteractionEnded:(BOOL)cancelled { _interactive = NO; _cancelled = cancelled; for (void (^b)(id) in [_changes copy]) b(self); }
 - (UIView *)containerView { return _container; }
@@ -264,6 +268,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) BOOL busy, leaving;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic) CGFloat covered;  // by a sheet over it
+@property(nonatomic) UIView *cover;
 @property(nonatomic) BOOL wide;        // a card in the middle of a wide window
 @property(nonatomic) SIMGlassView *plate;     // the glass of a sheet on iOS 26 and later, and
 @property(nonatomic) UIView *upper, *lower;    // what cuts its contents to the upper and the lower corners
@@ -290,8 +296,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
-// An animator may move the screen behind into its container; afterwards it goes back.
+// An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
+// Otherwise it stays there until the dismissal, as side menus that push the screen away need.
 - (void)rememberHomes {
+  if (_homes) return;
   _homes = [NSMutableArray new];
   for (UIView *v = _below.view; v.superview && _homes.count < 2; v = v.superview) [_homes addObject:@[ v, v.superview, @([v.superview.subviews indexOfObjectIdenticalTo:v]) ]];
 }
@@ -314,7 +322,27 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (UIView *)front { return _style == UIModalPresentationCustom ? _controller.presentedView ?: _shown.view : _card; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
-- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() ? 0 : 10); }
+// iOS 27: a sheet over another one of full height starts 10 points below its top.
+- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() && !self.under ? 0 : 10); }
+- (SIMPresentation *)under {
+  if (!Glass() || _wide || !self.sheet) return nil;
+  SIMPresentation *p = _below.simPresenter.simPresentation;
+  return p.sheet && p.plate && !p.wide && p.height >= p.full - 0.5 ? p : nil;
+}
+// The lower one keeps its top, but gets 15 points narrower at each side and darker. `part` goes from 0 to 1.
+- (void)setCovered:(CGFloat)part {
+  if (part == _covered) return;
+  _covered = part;
+  if (!_cover) {
+    _cover = [UIView new];
+    _cover.userInteractionEnabled = NO;
+    _cover.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.3 : 0.12]; }];
+    _cover.alpha = 0;
+  }
+  if (_cover.superview != _upper) { [UIView performWithoutAnimation:^{ self->_cover.frame = self->_upper.bounds; [self->_upper addSubview:self->_cover]; }]; }
+  _cover.alpha = part;
+  self.height = _height;
+}
 - (CGFloat)full { return _wide ? self.cardSize.height : _stage.bounds.size.height - self.top; }
 // Measured on an 11-inch iPad with iOS 18.0: a page has the shape of A4 paper, and a form, which is also what a sheet without a wish
 // gets, has one size. Heights of a sheet's own make it a page. An app can ask for another size.
@@ -384,7 +412,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   // Dimmed above the largest height that keeps the screen behind usable.
   CGFloat clear = [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:stops], next = low, from = 0;
   if (clear >= 0) { next = clear; for (NSArray *s in stops) if ([s[0] doubleValue] > clear) { next = [s[0] doubleValue]; break; } from = clear; }
-  _dim.alpha = next > from ? MAX(0, MIN(1, (h - from) / (next - from))) : 0;
+  _dim.alpha = self.under ? 0 : next > from ? MAX(0, MIN(1, (h - from) / (next - from))) : 0;
   // Only a full height sheet makes the screen behind shrink.
   CGFloat before = 0;
   BOOL reaches = NO;
@@ -400,6 +428,11 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _card.bounds = CGRectMake(0, 0, W, tall);
   _card.transform = CGAffineTransformMakeScale(k, k);
   _card.center = CGPointMake(W / 2, H - 8 * (1 - p) - k * (h + _lift) + k * tall / 2);
+  if (_covered > 0) {
+    CGFloat less = 1 - 30 * _covered / W;
+    _card.transform = CGAffineTransformMakeScale(k * less, k * less);
+    _card.center = CGPointMake(W / 2, _card.center.y - k * tall * (1 - less) / 2);
+  }
   CGFloat bottom = p >= 1 ? 0 : (SIMIsPad() ? 28 : 54) / k * MIN(1, (1 - p) * 4);
   _plate.radius = r; _plate.bottomRadius = bottom;
   _upper.layer.cornerRadius = r; _lower.layer.cornerRadius = bottom;
@@ -414,7 +447,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   for (UIViewController *c in vc.childViewControllers) [self sheer:s in:c];
 }
 // At full height nothing of the glass shows, so it need not be drawn.
-- (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && CGAffineTransformIsIdentity(_card.transform); }
+- (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && (_covered > 0 || CGAffineTransformIsIdentity(_card.transform)); }
 - (void)updateGrabber {
   BOOL on = self.sheet.prefersGrabberVisible;
   if (on && !_grabber) {
@@ -461,6 +494,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 
 #pragma mark Placing
+// Measured on Apple's simulator: springs without bounce, at an angular frequency of 18 for what comes from below, 22 for alerts and 22.5 for action sheets.
+- (NSTimeInterval)simTime {
+  if (self.alert) return 9.2334 / (((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet ? 22.5 : 22);
+  if (self.popover) return 0;
+  return _style == UIModalPresentationPageSheet || _shown.modalTransitionStyle == UIModalTransitionStyleCoverVertical ? 9.2334 / 18 : 0;
+}
 - (void)place:(BOOL)open {
   CGRect b = _stage.bounds;
   if (self.alert) {
@@ -468,7 +507,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
     _card.frame = b;
     _shown.view.bounds = _card.bounds; _shown.view.center = CGPointMake(b.size.width / 2, b.size.height / 2);  // the window can get another size
     _card.alpha = open || bottom ? 1 : 0;
-    _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height / 2) : CGAffineTransformMakeScale(1.15, 1.15);
+    CGFloat top = b.size.height, large = Glass() ? 1.15 : self.leaving ? 1 : 1.2;  // on iOS 18 an alert only fades when it goes
+    if (bottom && !open) {
+      if (!self.leaving) [_shown.view layoutIfNeeded];
+      for (UIView *v in _shown.view.subviews) if (!v.hidden) top = MIN(top, v.frame.origin.y);
+    }
+    _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height - top) : CGAffineTransformMakeScale(large, large);
   } else if (self.popover) {
     if (open) [self placeBubble];
     [(_UIPopoverView *)_card setShownPart:open ? 1 : 0];
@@ -484,7 +528,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   } else if (_style == UIModalPresentationPageSheet) {
     if (open) self.height = self.rest;
     else if (_wide) { CGRect f = _card.frame; f.origin.y = b.size.height; _card.frame = f; _height = 0; }
-    else if (_plate) { _card.center = CGPointMake(b.size.width / 2, b.size.height + 30 + _card.bounds.size.height / 2); _height = 0; }
+    else if (_plate) { _card.center = CGPointMake(b.size.width / 2, b.size.height + 30 + _card.bounds.size.height / 2); _height = 0; [self shrink:0]; }
     else { _card.frame = CGRectOffset(CGRectMake(0, 0, _card.bounds.size.width, _card.bounds.size.height), 0, b.size.height); _height = 0; [self shrink:0]; }
   } else {
     UIView *f = self.front;
@@ -499,6 +543,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)shrink:(CGFloat)f {
   UIView *v = self.behind;
   CGFloat w = _stage.bounds.size.width, h = _stage.bounds.size.height, k = 1 - f * 32 / w;
+  self.under.covered = f;
   if ([self stacked] || Glass() || _wide) return;
   v.transform = f <= 0 ? CGAffineTransformIdentity : CGAffineTransformConcat(CGAffineTransformMakeScale(k, k), CGAffineTransformMakeTranslation(0, f * _stage.window.safeAreaInsets.top - h * (1 - k) / 2));
   v.layer.cornerRadius = f > 0 ? 10 : 0;
@@ -511,7 +556,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _UIPopoverView *v = (id)_card;
   UIWindow *w = _stage.window;
   id item = c.sourceItem ?: c.barButtonItem;
-  UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : c.sourceView;
+  UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : item ? SIMViewOfTab(item) : c.sourceView;
   CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
   UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
@@ -862,7 +907,7 @@ void SIMAdaptPresentations(UIViewController *below) {
     animator = [t animationControllerForPresentedController:vc presentingController:root sourceController:self];
   SIMZoom *zoom = animator || !a || alert || sheet || p.popover ? nil : [SIMZoom zoomFor:vc];
   animator = animator ?: zoom;
-  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.25 : 0.4;
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : p.simTime ?: p.popover ? 0.25 : 0.4;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:root to:vc animated:a duration:time];
   k.presentationStyle = p.style;
   if (!alert && [c.delegate respondsToSelector:@selector(presentationController:willPresentWithAdaptiveStyle:transitionCoordinator:)])
@@ -893,7 +938,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
-    [p goHome];
+    if (covers || p.transitionWasCancelled) [p goHome];
     p.busy = NO;
     if (p.transitionWasCancelled) {
       vc.simInTransition = root.simInTransition = NO;
@@ -931,7 +976,7 @@ void SIMAdaptPresentations(UIViewController *below) {
     [p rememberHomes];
     [p simStart:time alongside:show];
   } else if (!a) [UIView performWithoutAnimation:^{ show(); end(YES); }];
-  else if (sheet) [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
+  else if (p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
 }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
@@ -963,7 +1008,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   if (a && !alert && p.style != UIModalPresentationPageSheet && !p.popover && [t respondsToSelector:@selector(animationControllerForDismissedController:)]) animator = [t animationControllerForDismissedController:vc];
   SIMZoom *zoom = animator || !a || alert || p.style == UIModalPresentationPageSheet || p.popover ? nil : [SIMZoom zoomFor:vc];
   animator = animator ?: zoom;
-  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : p.simTime ?: p.popover ? 0.2 : 0.35;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
   k.presentationStyle = p.style;
   vc.beingDismissed = YES;
@@ -1016,7 +1061,8 @@ void SIMAdaptPresentations(UIViewController *below) {
     p.simInteractor = [t respondsToSelector:@selector(interactionControllerForDismissal:)] ? [t interactionControllerForDismissal:animator] : zoom.interactor;
     [p rememberHomes];
     [p simStart:time alongside:hide];
-  } else if (a) [UIView animateWithDuration:time animations:hide completion:end];
+  } else if (a && p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:hide completion:end];
+  else if (a) [UIView animateWithDuration:time animations:hide completion:end];
   else [UIView performWithoutAnimation:^{ hide(); end(YES); }];
 }
 @end

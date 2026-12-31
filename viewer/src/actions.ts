@@ -291,6 +291,20 @@ function describeShortcuts({ shortcuts, intents }: ShortcutList): string {
   ].join("\n")).join("\n");
 }
 
+type Notice = { id: string; title: string; subtitle: string; body: string; actions?: string[]; when?: string; repeats?: boolean };
+type Notices = { waiting: Notice[]; shown: Notice[]; error?: string };
+
+function describeNotices({ waiting, shown }: Notices): string {
+  const line = ({ id, title, subtitle, body, actions, when, repeats }: Notice) => [
+    `  ${id}  ${[title, subtitle, body].filter(Boolean).map((text) => JSON.stringify(text)).join(" ")}`,
+    actions && `actions: ${actions.join(", ")}`,
+  ].filter(Boolean).join("  ") + (repeats === undefined ? "" : `  ${when ? `at ${when}` : "at a place"}${repeats ? ", repeats" : ""}`);
+  return [
+    waiting.length ? "Waiting:" : "No notification waits", ...waiting.map(line),
+    shown.length ? "Shown:" : "None is in the list of those shown", ...shown.map(line),
+  ].join("\n");
+}
+
 const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right", "keyboard"];
 const direction = z.enum(["up", "down", "left", "right"]);
 const place = z.string().min(1);
@@ -640,6 +654,26 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  set_accessibility: action({
+    description: "Change Settings > Accessibility and the text size while the app runs. The app is told, as on a phone, but the look of iOS's own controls only follows the text size",
+    input: {
+      text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      reduce_motion: z.boolean().optional(),
+      reduce_transparency: z.boolean().optional(),
+      increase_contrast: z.boolean().optional(),
+      differentiate_without_color: z.boolean().optional(),
+      button_shapes: z.boolean().optional(),
+      voice_over: z.boolean().optional().describe("Only says that VoiceOver runs. Nothing is read aloud"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { text_size, settle_timeout, ...rest }) => {
+      const change = Object.fromEntries(Object.entries(rest).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
+      if (!text_size && !Object.keys(change).length) throw new InputError("Say what to change, such as text_size=A3 or reduce_motion=true");
+      await sim.setAccessibility(text_size && `UICTContentSizeCategory${TEXT_SIZES[text_size]}`, change);
+      return afterwards(sim, settle_timeout);
+    },
+  }),
+
   rotate: action({
     description: "Turn the device on its side or upright. Fails if the app does not turn that way",
     input: { orientation: z.enum(["landscape", "portrait"]), settle_timeout: settleTimeout },
@@ -682,6 +716,7 @@ export const actions: Record<string, Action> = {
     input: {
       latitude: z.number().min(-90).max(90).optional(),
       longitude: z.number().min(-180).max(180).optional(),
+      altitude: z.number().optional().describe("Meters above the sea"),
       speed: z.number().min(0).optional().describe("Meters a second that the device says it moves with. It stays where it is; use follow_route to move"),
       course: z.number().min(0).max(360).optional().describe("Direction of the movement in degrees, clockwise from north"),
       heading: z.number().min(0).max(360).optional().describe("Where the top of the device points, in degrees. Without it the compass follows the course"),
@@ -689,7 +724,7 @@ export const actions: Record<string, Action> = {
     },
     run: async (sim, { settle_timeout, ...place }) => {
       if ((place.latitude === undefined) !== (place.longitude === undefined)) throw new Error("Give latitude and longitude together");
-      if (place.latitude === undefined && (place.heading === undefined || place.speed !== undefined || place.course !== undefined)) {
+      if (place.latitude === undefined && (place.heading === undefined || place.altitude !== undefined || place.speed !== undefined || place.course !== undefined)) {
         throw new Error("Give latitude and longitude. Only heading works without them");
       }
       await sim.request("location", place);
@@ -700,17 +735,17 @@ export const actions: Record<string, Action> = {
   follow_route: action({
     description: "Move the device along a line, once a second, with speed, course and heading. Answers at once while the device goes on. set_location ends it",
     input: {
-      points: z.string().optional().describe('Latitude and longitude of each point: "40.7,-74.0 40.71,-74.01"'),
-      gpx: z.string().optional().describe("A GPX file instead of points: its track, route or waypoints"),
+      points: z.string().optional().describe('Latitude and longitude of each point, and its altitude in meters if wanted: "40.7,-74.0 40.71,-74.01" or "40.7,-74.0,12 40.71,-74.01,30"'),
+      gpx: z.string().optional().describe("A GPX file instead of points: its track, route or waypoints, with their altitudes"),
       speed: z.number().positive().optional().describe("Meters a second. 1.4 is a walk and the default, 4 a bicycle, 14 a car in town. A GPX file with times keeps its own pace without it"),
       settle_timeout: settleTimeout,
     },
     run: async (sim, input) => {
       if ((input.points === undefined) === (input.gpx === undefined)) throw new Error("Give either points or gpx");
-      if (input.points !== undefined && !/^\s*-?[\d.]+\s*,\s*-?[\d.]+([\s;]+-?[\d.]+\s*,\s*-?[\d.]+)+\s*$/.test(input.points)) {
+      if (input.points !== undefined && !/^\s*-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2}([\s;]+-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2})+\s*$/.test(input.points)) {
         throw new Error('points needs two or more places, such as "40.7,-74.0 40.71,-74.01"');
       }
-      const route = input.gpx !== undefined ? readGpx(readFileSync(input.gpx, "utf8")) : { points: input.points!.replace(/\s*,\s*/g, ",").trim().replace(/[\s;]+/g, " "), timed: false };
+      const route = input.gpx !== undefined ? readGpx(readFileSync(input.gpx, "utf8")) : { points: input.points!.replace(/\s*,\s*/g, ",").trim().split(/[\s;]+/).map((p) => p.split(",").length > 2 ? p : `${p},nan`).join(" "), timed: false };
       const ownPace = route.timed && input.speed === undefined;
       await sim.request("route", ownPace ? { points: route.points } : { points: untimed(route), speed: input.speed ?? 1.4 });
       return afterwards(sim, input.settle_timeout);
@@ -750,6 +785,26 @@ export const actions: Record<string, Action> = {
     run: async (sim, input) => {
       await sim.request("push", { payload: input.payload });
       return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  notifications: action({
+    description: "The app's own notifications: which wait, for when, and which were shown. deliver shows a waiting one now, open taps one that was shown",
+    input: {
+      deliver: z.string().min(1).optional().describe("The identifier of one that waits"),
+      open: z.string().min(1).optional().describe("The identifier of one that was shown"),
+      button: z.string().min(1).optional().describe("With open: which of its actions to choose, instead of tapping the notification"),
+      text: z.string().optional().describe("With button: what to type, for an action that asks for text"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { deliver, open, button, text, settle_timeout }) => {
+      if (deliver && open) throw new Error("Use deliver or open, not both");
+      if ((button || text !== undefined) && !open) throw new Error("button and text need open, with the notification's identifier");
+      if (open) await sim.setAway(false); // iOS opens the app for a tap
+      const request = Object.fromEntries(Object.entries({ deliver, open, action: button, text }).filter(([, value]) => value !== undefined));
+      const data = (await sim.request("notifications", { request })).result as Notices;
+      if (data.error) throw new Error(`${data.error.charAt(0).toUpperCase()}${data.error.slice(1)}\n${describeNotices((await sim.request("notifications", { request: {} })).result as Notices)}`);
+      return deliver || open ? afterwards(sim, settle_timeout) : { data, text: describeNotices(data) };
     },
   }),
 
@@ -827,6 +882,8 @@ export const actions: Record<string, Action> = {
       language: z.string().regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/).optional().describe("Such as fr, ar or pt-BR"),
       region: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("Whose dates, numbers and money, such as DE. Usually the language's own"),
       text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      date: z.string().regex(/^([-+]\d{1,5}[mhdw]|\d{4}-\d\d-\d\d([ T]\d\d:\d\d(:\d\d)?)?|now)$/, 'Write it as 2027-01-01, "2027-01-01 09:00", +3d (or w, h, m), or now').optional()
+        .describe('The device\'s date when the app starts: "2027-01-01 09:00", or from now, such as +3d or -2h. "now" takes it back. The clock in the status bar stays at 9:41, and files keep the computer\'s date'),
       settings: z.string().optional().describe('Settings of "help settings", such as "SIM_BIOMETRY=none SIM_LOCATION=deny". NAME= takes one back'),
       fresh: z.boolean().default(false).describe("Start as if just installed: deletes everything the app saved, and the answers to its permission questions"),
       settle_timeout: settleTimeout,
@@ -838,7 +895,8 @@ export const actions: Record<string, Action> = {
         if (!name) throw new InputError(`Write settings as SIM_NAME=value, with spaces between them. ${JSON.stringify(word)} is none`);
         environment[name] = value!.replaceAll(/^(["'])(.*)\1$/gs, "$2");
       }
-      const { language, region, text_size } = input;
+      const { language, region, text_size, date } = input;
+      if (date) environment.SIM_DATE = date === "now" ? "" : date;
       if (language) environment.SIM_LANGUAGES = language.replaceAll("_", "-");
       if (language || region) {
         const own = new Intl.Locale(language?.replaceAll("_", "-") ?? "en").maximize();

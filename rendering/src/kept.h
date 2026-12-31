@@ -9,10 +9,15 @@
 // What a recording draws, as a number: the same if it draws the same at another place. `from` is the layer's own origin in
 // pixels, which counts as 0 0. Nothing if part of it can't be known. With `seen`, what is drawn outside of it doesn't count.
 std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen = nullptr);
+// The same for a layer that is drawn `scale` times as large as its coordinates: the number is the same at another scale.
+std::optional<uint64_t> fingerprint_at_any_scale(const std::function<void(SkCanvas *)> &draw, SkPoint from, float scale);
 
 // For each strip of so many rows, a number for all that a frame's recording draws there, in the exact places. If it is the same as
 // for another frame, the strip's pixels are too. What can't be known gets a new number each time.
-std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip);
+// `readers`: also, for each thing outside of layers that reads pixels and is drawn once, a number for them and what it does with them. The same number
+// means the same pixels where it draws.
+struct ReaderSum { const void *what; SkIRect area; uint64_t sum; };
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip, std::vector<ReaderSum> *readers = nullptr);
 
 struct KeptLayer {
     uint64_t what = 0;
@@ -20,6 +25,7 @@ struct KeptLayer {
     uint64_t frame = 0;
     sk_sp<SkImage> image;
     SkIRect area = SkIRect::MakeEmpty();  // of the image, on the screen, when the layer was at `from`
+    float scale = 0, last_scale = 0;  // the same for its scale, if the picture serves others too
     bool exact = false;  // drawn while the layer stood still
     // The image's middle, if it is all solid or all clear
     bool looked = false, clear = false;

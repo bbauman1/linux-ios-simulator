@@ -215,8 +215,8 @@ extension AVAudioChannelLayout {
 extension AVAudioConverter {
 }
 public struct AVAudioConverterPrimeInfo: @unchecked Sendable {
-  private var _leadingFrames: AVAudioFrameCount?; public var leadingFrames: AVAudioFrameCount { get { _leadingFrames ?? _missing() } set { _leadingFrames = newValue } }
-  private var _trailingFrames: AVAudioFrameCount?; public var trailingFrames: AVAudioFrameCount { get { _trailingFrames ?? _missing() } set { _trailingFrames = newValue } }
+  private var _leadingFrames: AVAudioFrameCount?; public var leadingFrames: AVAudioFrameCount { get { _leadingFrames ?? 0 } set { _leadingFrames = newValue } }
+  private var _trailingFrames: AVAudioFrameCount?; public var trailingFrames: AVAudioFrameCount { get { _trailingFrames ?? 0 } set { _trailingFrames = newValue } }
   public init() {  }
   public init(leadingFrames: AVAudioFrameCount, trailingFrames: AVAudioFrameCount) { self.leadingFrames = leadingFrames; self.trailingFrames = trailingFrames }
 }
@@ -278,7 +278,7 @@ extension AVAudioConnectionPoint {
 extension AVAudioInputNode {
 }
 public struct AVAudioVoiceProcessingOtherAudioDuckingConfiguration: @unchecked Sendable {
-  private var _enableAdvancedDucking: ObjCBool?; public var enableAdvancedDucking: ObjCBool { get { _enableAdvancedDucking ?? _missing() } set { _enableAdvancedDucking = newValue } }
+  private var _enableAdvancedDucking: ObjCBool?; public var enableAdvancedDucking: ObjCBool { get { _enableAdvancedDucking ?? false } set { _enableAdvancedDucking = newValue } }
   public var duckingLevel: AVAudioVoiceProcessingOtherAudioDuckingConfiguration.Level = .`default`
   public init() {  }
   public init(enableAdvancedDucking: ObjCBool, duckingLevel: AVAudioVoiceProcessingOtherAudioDuckingConfiguration.Level) { self.enableAdvancedDucking = enableAdvancedDucking; self.duckingLevel = duckingLevel }

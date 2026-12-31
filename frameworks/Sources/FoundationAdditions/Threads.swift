@@ -43,3 +43,6 @@ extension DispatchQueue {
   @discardableResult public func asyncAndWait<T>(flags: DispatchWorkItemFlags = [], execute work: () throws -> T) rethrows -> T { try sync(flags: flags, execute: work) }
   public func asyncAndWait(execute item: DispatchWorkItem) { sync(execute: item) }
 }
+#if !SIM_OBJC_RUNTIME
+extension Thread { public class var main: Thread { mainThread } }
+#endif

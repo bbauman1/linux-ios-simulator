@@ -40,6 +40,7 @@ extension UIColor {
 }
 
 extension Font {
+    public init(_ font: CTFont) { self.init(font._uiFont) }
     public init(_ font: UIFont) {
         let d = font.fontDescriptor, size = font.pointSize
         let value = sr_font_weight(OpaquePointer(font._simRef))
@@ -137,6 +138,14 @@ extension UIAccessibilityContrast {
 extension ColorSchemeContrast {
     public init?(_ contrast: UIAccessibilityContrast) {
         switch contrast { case .normal: self = .standard; case .high: self = .increased; default: return nil }
+    }
+}
+extension UILegibilityWeight {
+    public init(_ weight: LegibilityWeight?) { self = weight.map { $0 == .bold ? .bold : .regular } ?? .unspecified }
+}
+extension LegibilityWeight {
+    public init?(_ weight: UILegibilityWeight) {
+        switch weight { case .regular: self = .regular; case .bold: self = .bold; default: return nil }
     }
 }
 private let categories: [(UIContentSizeCategory, DynamicTypeSize)] = [

@@ -33,10 +33,3 @@ public func _simObserved<Element: Sendable, Failure: Error>(_ read: @escaping @M
 @MainActor private func observedOnMain<Element: Sendable, Failure: Error>(_ read: @escaping @MainActor @Sendable () throws(Failure) -> Element) -> Observations<Element, Failure> {
   Observations { () throws(Failure) -> Element in try read() }
 }
-
-extension NSError {
-  /// What this error came from.
-  public var underlyingErrors: [any Error] {
-    (userInfo["NSMultipleUnderlyingErrorsKey"] as? [any Error] ?? []) + ((userInfo[NSUnderlyingErrorKey] as? any Error).map { [$0] } ?? [])
-  }
-}

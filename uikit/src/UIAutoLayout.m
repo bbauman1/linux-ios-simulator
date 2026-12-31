@@ -72,7 +72,7 @@ static void MarkRoot(UIView *r) {
   for (UIView *v = r; v; v = v.superview) { v.simWaits = YES; top = v; }
   top.simLayout->_changes++;
   top.simInsetsMoved = YES;
-  [top setNeedsLayout];
+  [top.layer setNeedsLayout];
   [r.superview simPartChanged:r];
 }
 
@@ -132,7 +132,7 @@ static void MarkRoot(UIView *r) {
 }
 // With the superview's margins, a view is also as far in as those, where it reaches into them.
 static UIEdgeInsets MarginsIn(UIView *v, UIEdgeInsets s, BOOL up, CGRect f, CGRect b, UIEdgeInsets o) {
-  UIEdgeInsets m = v.layoutMargins;
+  UIEdgeInsets m = v.simOwnMargins;
   m = UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
   if (!up) return m;
   return UIEdgeInsetsMake(MAX(m.top, o.top - (CGRectGetMinY(f) - CGRectGetMinY(b))), MAX(m.left, o.left - (CGRectGetMinX(f) - CGRectGetMinX(b))),
@@ -271,7 +271,10 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
 - (void)fit:(Expr)e to:(CGFloat)size view:(UIView *)v axis:(UILayoutConstraintAxis)axis {
   if (size < 0) return;  // UIViewNoIntrinsicMetric
   e.c -= size;
-  [self add:e rel:SIM_LE priority:[v contentHuggingPriorityForAxis:axis]];
+  UILayoutPriority hug = [v contentHuggingPriorityForAxis:axis];
+  // A label for several lines that has no text yet takes the width that others ask for just as strongly.
+  if (axis == UILayoutConstraintAxisHorizontal && size == 0 && v.simWrapsText && hug > 1) hug -= 0.5;
+  [self add:e rel:SIM_LE priority:hug];
   UILayoutPriority keep = [v contentCompressionResistancePriorityForAxis:axis];
   // Text that can wrap gives way to required widths, even when its own is required too.
   if (axis == UILayoutConstraintAxisHorizontal && v.simWrapsText) keep = MIN(keep, UILayoutPriorityRequired - 1);
@@ -457,7 +460,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   UIView *top = self;
   for (UIView *p = self; p; p = p.superview) { if (v.simWaits) p.simWaits = YES; if (v.simReads) p.simReads = YES; top = p; }
   if (v.simReads) top.simInsetsMoved = YES;
-  if (v.simReads || v.simWaits) [top setNeedsLayout];
+  if (v.simReads || v.simWaits) [top.layer setNeedsLayout];
 }
 - (void)simLayoutMaskChanged {
   SIMLayoutState *up = self.superview.simLayoutIfLoaded;
@@ -566,7 +569,7 @@ static CGPoint OffPixel(UIView *root) {
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
         s->_hasSolved = YES;
-        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview setNeedsLayout]; }
+        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview.layer setNeedsLayout]; }
       }
     SIMSolverFree(solver);
     if (!again) break;

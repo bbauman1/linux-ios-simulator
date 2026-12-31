@@ -50,14 +50,8 @@ public typealias int4 = simd_int4
 public typealias uint2 = simd_uint2
 public typealias uint3 = simd_uint3
 public typealias uint4 = simd_uint4
+public typealias simd_bool = Bool
 
-public func simd_make_float2(_ x: Float, _ y: Float) -> simd_float2 { .init(x, y) }
-public func simd_make_float3(_ x: Float, _ y: Float, _ z: Float) -> simd_float3 { .init(x, y, z) }
-public func simd_make_float3(_ v: simd_float4) -> simd_float3 { .init(v.x, v.y, v.z) }
-public func simd_make_float4(_ x: Float, _ y: Float, _ z: Float, _ w: Float) -> simd_float4 { .init(x, y, z, w) }
-public func simd_make_float4(_ v: simd_float3, _ w: Float = 0) -> simd_float4 { .init(v, w) }
-public func simd_make_double3(_ x: Double, _ y: Double, _ z: Double) -> simd_double3 { .init(x, y, z) }
-public func simd_make_double4(_ v: simd_double3, _ w: Double = 0) -> simd_double4 { .init(v, w) }
 
 @inlinable public func simd_dot<V: SIMD>(_ a: V, _ b: V) -> V.Scalar where V.Scalar: FloatingPoint { (a * b).sum() }
 @inlinable public func dot<V: SIMD>(_ a: V, _ b: V) -> V.Scalar where V.Scalar: FloatingPoint { (a * b).sum() }

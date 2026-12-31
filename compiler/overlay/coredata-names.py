@@ -92,7 +92,6 @@ func setValue( = setValue:forPragmaNamed:
 # Swift gives each case the name of its enum and its own. Apple's differ.
 CASES = {
 "NSManagedObjectContextConcurrencyType": "NSConfinementConcurrencyType NSPrivateQueueConcurrencyType NSMainQueueConcurrencyType",
-"NSFetchedResultsChangeType": "NSFetchedResultsChangeInsert NSFetchedResultsChangeDelete NSFetchedResultsChangeMove NSFetchedResultsChangeUpdate",
 "NSMergePolicyType": "NSErrorMergePolicyType NSMergeByPropertyStoreTrumpMergePolicyType NSMergeByPropertyObjectTrumpMergePolicyType NSOverwriteMergePolicyType NSRollbackMergePolicyType",
 "NSDeleteRule": "NSNoActionDeleteRule NSNullifyDeleteRule NSCascadeDeleteRule NSDenyDeleteRule",
 }
@@ -160,6 +159,11 @@ def source(text):
     # Every NSObject can be observed there. This one is the better match for stored objects, which tell more exactly.
     text = text.replace("extension NSObjectProtocol where Self: NSManagedObject {", "extension _KeyValueCodingAndObserving where Self: NSManagedObject {")
     text = text.replace("  func find(", "  @nonobjc func find(").replace("  @_disfavoredOverload public class func fetchRequest()", "  @objc @_disfavoredOverload public class func fetchRequest()")
+    # NSFetchedResultsController is in CoreDataRequests.m, and the functions of its delegate may be missing.
+    text = text.replace("final class Results {", "@objc(_SIMFetchedResults) final class Results: NSObject {").replace("self.path = path }\n  deinit", "self.path = path; super.init() }\n  deinit")
+    text = text.replace("  weak var delegate: (any NSFetchedResultsControllerDelegate)?", "  @objc weak var delegate: (any NSFetchedResultsControllerDelegate)?")
+    text = re.sub(r"(delegate\?\.controller\w*)\(", r"\1?(", text)
+    text = re.sub(r"\n[^\n]*didChangeContentWith: difference\)", "", text)  # A Swift structure, which an Objective-C protocol can't have
     out = []
     for part in re.split(r"(?=^open class )", text, flags=re.M):
         m = re.match(r"open class (\w+):", part)
@@ -172,6 +176,7 @@ def source(text):
 def others(text):
     """Rest.swift has the names that do nothing. Objective-C's own classes have some of them already, and the rest are for Swift only."""
     text = re.sub(r"^  public (?:static )?func (new|observeValue|observationInfo|setObservationInfo)\(.*\n", "", text, flags=re.M)
+    text = re.sub(r"^extension NSFetchedResultsController \{.*?^\}\n", "", text, flags=re.M | re.S)
     text = re.sub(r"^  open func (value\(forKey|setValue\()", r"  open override func \1", text, flags=re.M)
     return re.sub(r"^extension ", "@nonobjc extension ", text, flags=re.M)
 

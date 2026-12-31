@@ -19,6 +19,7 @@ TOKEN = re.compile(r"""\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*
   |0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFhHuUlL]*|[A-Za-z_]\w*|::|->|[-+*/%&|^<>=!]=|<<|>>|&&|\|\||\+\+|--|.""", re.X | re.S)
 HALVES = {f"{p}{h}": f"tm_{q}{h}" for p, q in (("", ""), ("packed_", "packed_"), ("simd_", ""), ("vector_", "")) for h in ("half2", "half3", "half4")}
 HALVES.update({f"{p}half{n}": f"tm_half{n}" for p in ("", "matrix_", "simd_") for n in ("2x2", "3x3", "4x4", "4x3", "3x4")}, half="tm_half")
+HALVES.update({f"{p}bool{n}": f"tm_{q}bool{n}" for p, q in (("", ""), ("packed_", "packed_"), ("simd_", ""), ("vector_", "")) for n in (2, 3, 4)})  # one byte each
 SPACES = ("device", "constant", "threadgroup")
 KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 
@@ -32,7 +33,25 @@ class Problem(Exception):
 
 
 def tokens(text):
-    return TOKEN.findall(text)
+    ts = TOKEN.findall(text)
+    if "]]" not in ts:
+        return ts
+    # The end of a[b[0]] is two brackets, that of [[position]] is one.
+    out, opened = [], []
+    for t in ts:
+        if t in ("[", "[["):
+            opened.append(t)
+        elif t == "]" and opened:
+            opened.pop()
+        elif t == "]]":
+            if opened and opened[-1] == "[":
+                del opened[-2:]
+                out.append("]")
+                t = "]"
+            elif opened:
+                opened.pop()
+        out.append(t)
+    return out
 
 
 def blank(t):
@@ -55,10 +74,6 @@ def closing(ts, i):
             want.append(pairs[ts[k]])
         elif want and ts[k] == want[-1]:
             want.pop()
-            if not want:
-                return k
-        elif want and ts[k] == "]]" and want[-2:] == ["]", "]"]:  # a[b[0]]
-            want = want[:-2]
             if not want:
                 return k
     raise Problem("a bracket is never closed")
@@ -2453,7 +2468,7 @@ def main():
                     + "".join(f"  f = tapsim_metal_functions_{n}(version, &c); for (uint32_t i = 0; i < c && n < 4096; i++) all[n++] = f[i];\n" for n, _, _, some in objects if some)
                     + "  *count = n;\n  return all;\n}\n")
         clang = os.environ.get("CLANGXX", "clang++")
-        flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-reciprocal-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fdeclspec", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-finite-math-only", "-fno-reciprocal-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fdeclspec", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
         pool = concurrent.futures.ThreadPoolExecutor(len(os.sched_getaffinity(0)))  # A library can have hundreds of files.
         def start(path, source, n):
             return path, source + ".o", pool.submit(subprocess.run, [clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
