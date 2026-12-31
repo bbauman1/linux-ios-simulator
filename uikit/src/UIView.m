@@ -100,7 +100,7 @@ SIM_FOCUS(@[])
   if (CGSizeEqualToSize(old, now)) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
-  [self setNeedsLayout];
+  [_layer setNeedsLayout];
 }
 // Shares the change among the flexible parts, in proportion to their size.
 static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOOL flexBefore, BOOL flexLen, BOOL flexAfter) {
@@ -156,7 +156,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self safeAreaInsetsDidChange];
   [self.simViewController viewSafeAreaInsetsDidChange];
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self setNeedsLayout];
+  [_layer setNeedsLayout];
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
@@ -245,7 +245,8 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simSubviewsChanged];
 }
 // A layout that takes its subviews out and puts new ones in each time doesn't ask for another one with that.
-- (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [self setNeedsLayout]; }
+// Not through the view's own setNeedsLayout: a cell gets its content view before a subclass has set itself up.
+- (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [_layer setNeedsLayout]; }
 - (BOOL)simSubtreeUsesLayout:(UIView *)v {
   if (v->_simLayoutIfLoaded) return YES;
   for (UIView *c in v->_subviews) if ([self simSubtreeUsesLayout:c]) return YES;
@@ -417,7 +418,7 @@ static __weak UIView *gWantsFocus;
   if (a == _semanticContentAttribute) return;
   _semanticContentAttribute = a;
   if (self.simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self setNeedsLayout]; [self setNeedsDisplay];
+  [_layer setNeedsLayout]; [self setNeedsDisplay];
 }
 - (BOOL)simRTL {
   switch (_semanticContentAttribute) {
@@ -533,7 +534,7 @@ static __weak UIView *gWantsFocus;
 - (void)setBackgroundColor:(UIColor *)c {
   BOOL tiles = c.simPattern || _backgroundColor.simPattern;
   _backgroundColor = c;
-  if (tiles) { [self simTile]; [self setNeedsLayout]; }
+  if (tiles) { [self simTile]; [_layer setNeedsLayout]; }
   [self simPaint];
 }
 - (void)simPaint {

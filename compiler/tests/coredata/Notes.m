@@ -50,6 +50,7 @@ NSString *TryNotes(NSManagedObjectContext *context) {
   results.delegate = listener;
   CHECK(!results.sections && [results performFetch:&error] && results.sections.count == 1 && results.sections[0].numberOfObjects == 2 && results.fetchedObjects.count == 2);
   CHECK([[results indexPathForObject:b] indexAtPosition:1] == 1 && [results objectAtIndexPath:[results indexPathForObject:b]] == b);
+  CHECK(![[NSPredicate predicateWithFormat:@"title == %@", nil] evaluateWithObject:b] && [[NSPredicate predicateWithFormat:@"title != %@", nil] evaluateWithObject:b]);
   __block NSInteger ran = 0;
   [context performBlockAndWait:^{ ran++; }];
   [context deleteObject:b];

@@ -343,7 +343,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   UIView *r = RootOf(self);
   r.simLayout->_dirty = YES;
   r.simLayout->_changes++;
-  [r setNeedsLayout];
+  [r.layer setNeedsLayout];
 }
 - (NSUInteger)simLayoutChanges { return RootOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
@@ -394,7 +394,7 @@ static void UpdateConstraints(UIView *v) {
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
         s->_hasSolved = YES;
-        if (![v simIsAt:s->_solved]) [v.superview setNeedsLayout];
+        if (![v simIsAt:s->_solved]) [v.superview.layer setNeedsLayout];
       }
     SIMSolverFree(solver);
     if (!again) break;

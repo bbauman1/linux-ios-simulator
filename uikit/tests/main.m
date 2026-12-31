@@ -290,6 +290,18 @@ static void TestLabel(void) {
 @implementation TapCounter
 - (void)tapped:(id)sender { _taps++; }
 @end
+// Like cells that update their fonts in here, which only works once they are set up.
+@interface CountingCell : UICollectionViewCell @property int asked; @end
+@implementation CountingCell
+- (void)setNeedsLayout { _asked++; [super setNeedsLayout]; }
+@end
+static void TestCellSetUp(void) {
+  CountingCell *cell = [[CountingCell alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  cell.preservesSuperviewLayoutMargins = NO; cell.backgroundView = [UIView new]; cell.selectedBackgroundView = [UIView new];
+  CHECK(cell.asked == 0 && cell.layer.needsLayout);
+  cell.frame = CGRectMake(0, 0, 120, 60);
+  CHECK(!cell.contentView.autoresizingMask && CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 120, 60)));
+}
 static void TestProxyTarget(void) {
   TapCounter *counter = [TapCounter new];
   PassingProxy *proxy = [PassingProxy alloc]; proxy->_to = counter;
@@ -10164,7 +10176,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures(); TestProxyTarget();
+    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
