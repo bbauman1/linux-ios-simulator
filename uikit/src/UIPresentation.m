@@ -794,6 +794,9 @@ void SIMAdaptPresentations(UIViewController *below) {
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;
   if (p.popover && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
+  // On an iPad this is a mistake that stops the app, so it must not go unnoticed here.
+  if (SIMIsPad() && (p.popover || (alert && ((UIAlertController *)vc).preferredStyle == UIAlertControllerStyleActionSheet)) && !SIMHasSource(vc.popoverPresentationController))
+    [NSException raise:NSGenericException format:@"%@ is presented as a popover, but nothing says where. On an iPad, set the sourceItem, the barButtonItem or the sourceView of its popoverPresentationController first.", vc];
   c.simPresentation = p;
   if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
   BOOL adapted = !alert && vc.modalPresentationStyle == UIModalPresentationPopover && !p.popover;

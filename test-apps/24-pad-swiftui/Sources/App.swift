@@ -23,6 +23,7 @@ import SwiftUI
             case "form": FormPage()
             case "menus": Menus()
             case "bars": Bars()
+            case "share": SharePage()
             case "navigation-view": OlderNavigation(count: 1)
             case "navigation-view-two": OlderNavigation(count: 2)
             case "navigation-view-three": OlderNavigation(count: 3)
@@ -432,6 +433,30 @@ struct Bars: View {
                     }
                     ToolbarItem(placement: .bottomBar) { Button("Export") {} }
                 }
+        }
+    }
+}
+
+/// The share sheet from a link in the bar, from one in a menu and from one in the page.
+struct SharePage: View {
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Spacer()
+                ShareLink("Share text", item: "Hello")
+                Spacer()
+            }
+            .navigationTitle("Share")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("One") {}
+                        ShareLink("Share from menu", item: "Hello")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: URL(string: "https://swift.org")!) }
+            }
         }
     }
 }

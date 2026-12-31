@@ -44,6 +44,19 @@ import Foundation
         for i in 0..<3 { h.tap(h.element(label: "Sheet Grabber")); h.advance(to: 4 + Double(i) * 2); tops.append(top()) }
         #expect(tops[1] < tops[0] - 100 && tops[2] < tops[1] - 100 && abs(tops[3] - tops[0]) < 1, "\(tops)")
     }
+    @Test func smallBarButtonsTakeTouchesInTheWholeBar() {
+        struct Page: View {
+            @State var count = 0
+            var body: some View {
+                NavigationStack {
+                    Text("Count \(count)").toolbar { ToolbarItem { Button { count += 1 } label: { Color.red.frame(width: 24, height: 5) }.accessibilityLabel("small") } }
+                }
+            }
+        }
+        let h = phone(Page()), frame = h.element(label: "small")!.frame, middle = frame[1] + frame[3] / 2
+        for (i, place) in [(0.0, 0.0), (0, 20), (-7, -20), (0, 24), (-20, 0)].enumerated() { h.tap(at: CGPoint(x: frame[0] + place.0 + 1, y: middle + place.1)); h.advance(to: Double(i) + 1) }
+        #expect(frame[3] < 10 && h.labels.contains("Count 3"), "\(h.labels)")
+    }
     @Test func usablePagesBehindASheetAreNotMarked() {
         let h = phone(Text("page").sheet(isPresented: .constant(true)) { Text("in").presentationDetents([.medium]).presentationBackgroundInteraction(.enabled) })
         h.advance(to: 2)

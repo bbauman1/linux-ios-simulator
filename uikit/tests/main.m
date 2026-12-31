@@ -10027,6 +10027,12 @@ static void TestSharingOnAPad(void) {
   CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && f.size.height < 300);
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.1);
+  // Without a place for its arrow the app stops, as on an iPad.
+  UIAlertController *choices = [UIAlertController alertControllerWithTitle:@"Pick" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+  [choices addAction:[UIAlertAction actionWithTitle:@"One" style:UIAlertActionStyleDefault handler:nil]];
+  NSString *raised = nil;
+  @try { [page presentViewController:choices animated:NO completion:nil]; SIMHostAdvance(0.1); } @catch (NSException *e) { raised = e.name; }
+  CHECK([raised isEqual:NSGenericException]);
 }
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];

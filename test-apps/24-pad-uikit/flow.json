@@ -56,6 +56,8 @@
     {"args": ["-page", "menus"], "steps": [{"tap": "left-5"}, {"wait": 1.2}, {"shot": "menus-left-5"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "left-6"}, {"wait": 1.2}, {"shot": "menus-left-6"}, {"tapLabel": "Sort by"}, {"wait": 1.2}, {"shot": "menus-left-6-sub"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]},
-    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapAt": [32, 104], "tapAt27": [288, 118] }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] }
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapAt": [32, 104], "tapAt27": [288, 118] }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapAt": [797, 54] }, { "wait": 2 }, { "shot": "share-bar" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapLabel": "Share text" }, { "wait": 2 }, { "shot": "share-text" }] }
   ]
 }

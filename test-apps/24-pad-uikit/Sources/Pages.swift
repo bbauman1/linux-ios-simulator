@@ -21,6 +21,7 @@ import UIKit
     case "keys": return UINavigationController(rootViewController: KeysPage())
     case "menus": return UINavigationController(rootViewController: MenusPage())
     case "bars": return UINavigationController(rootViewController: BarsPage())
+    case "share": return UINavigationController(rootViewController: SharePage())
     default: return SplitPage(style: .doubleColumn)
     }
 }
@@ -472,6 +473,41 @@ final class BarsPage: MeasuredPage {
         navigationItem.searchController = UISearchController()
         toolbarItems = [UIBarButtonItem(title: "Export"), .flexibleSpace(), UIBarButtonItem(systemItem: .trash)]
         navigationController?.isToolbarHidden = false
+    }
+}
+
+/// The share sheet from a button in the bar and from one in the page. The last two buttons forget to say where they are, which stops an app on an iPad.
+final class SharePage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Share"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .action, primaryAction: UIAction { [weak self] action in
+            self?.share("https://swift.org") { $0.barButtonItem = action.sender as? UIBarButtonItem }
+        })
+        let rows: [(String, (UIButton) -> Void)] = [
+            ("Share text", { [weak self] button in self?.share("Hello") { $0.sourceView = button; $0.sourceRect = button.bounds } }),
+            ("Choices without a place", { [weak self] _ in
+                let choices = UIAlertController(title: "Pick", message: nil, preferredStyle: .actionSheet)
+                choices.addAction(UIAlertAction(title: "One", style: .default))
+                self?.present(choices, animated: true)
+            }),
+            ("Popover without a place", { [weak self] _ in
+                let page = UIViewController()
+                page.modalPresentationStyle = .popover
+                self?.present(page, animated: true)
+            }),
+        ]
+        for (index, row) in rows.enumerated() {
+            let button = UIButton(type: .system, primaryAction: UIAction(title: row.0) { row.1($0.sender as! UIButton) })
+            button.frame = CGRect(x: 40, y: 400 + 80 * index, width: 240, height: 44)
+            view.addSubview(button)
+        }
+    }
+
+    private func share(_ text: String, place: (UIPopoverPresentationController) -> Void) {
+        let sheet = UIActivityViewController(activityItems: [URL(string: text).flatMap { $0.scheme == nil ? nil : $0 } ?? text], applicationActivities: nil)
+        sheet.popoverPresentationController.map(place)
+        present(sheet, animated: true)
     }
 }
 

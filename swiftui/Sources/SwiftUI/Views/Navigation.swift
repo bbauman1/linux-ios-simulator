@@ -824,6 +824,22 @@ private struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
 /// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
+/// Buttons without glass take touches in the bar's whole height and a little beside them, however small their symbol is.
+private final class BarTouchItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let nodes = super.render(in: rect, p, context)
+        // Where the app puts several buttons into one item, each keeps its own size.
+        let found = nodes.flatMap(\.outerInteractions)
+        guard found.count == 1, let interaction = found.first else { return nodes }
+        var room = RenderNode(id: id, frame: rect)
+        room.interaction = interaction
+        room.contentShape = Path(room.bounds.insetBy(dx: -8, dy: min(0, (rect.height - 44) / 2)))
+        return [room] + nodes  // below them, for what misses them
+    }
+}
+private extension RenderNode {
+    var outerInteractions: [Interaction] { interaction.map { [$0] } ?? children.flatMap(\.outerInteractions) }
+}
 private struct BarButtons<Content: View>: View {
     let isTrailing: Bool
     let content: Content
@@ -832,7 +848,7 @@ private struct BarButtons<Content: View>: View {
             HStack(spacing: 8) {
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                     let isSymbol = child.traits.textLeading == nil && child.traits.isButton, room: CGFloat = isSymbol ? 10.8 : 8
-                    child.padding(EdgeInsets(top: 0, leading: index == 0 && !(isTrailing && child.traits.isButton) ? 0 : room, bottom: 0, trailing: child.traits.isButton && !(isTrailing && index == children.count - 1) ? room : 0))
+                    child.modifyItems { BarTouchItem($0, id: $1, env: $2) }.padding(EdgeInsets(top: 0, leading: index == 0 && !(isTrailing && child.traits.isButton) ? 0 : room, bottom: 0, trailing: child.traits.isButton && !(isTrailing && index == children.count - 1) ? room : 0))
                 }
             }
         }
