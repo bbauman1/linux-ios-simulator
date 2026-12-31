@@ -133,6 +133,8 @@ public final class CGImageSource: @unchecked Sendable {
     }
     private let lock = NSLock()
     private var files: [File] = [], isIcon = false, isFinal = false, known: Facts?
+    /// Set for a Radiance picture, whose numbers go beyond white.
+    fileprivate private(set) var radiance: Radiance?
     fileprivate private(set) var size = 0
     fileprivate private(set) var data = Data()
     /// What the file says about the picture, read when somebody asks.
@@ -146,7 +148,8 @@ public final class CGImageSource: @unchecked Sendable {
     fileprivate convenience init(data: Data) { self.init(); update(data, final: true) }
     fileprivate func update(_ data: Data, final: Bool) {
         lock.lock(); defer { lock.unlock() }
-        size = data.count; self.data = data; known = nil; isFinal = final; isIcon = data.starts(with: [0, 0, 1, 0])
+        size = data.count; self.data = data; known = nil; isFinal = final; isIcon = data.starts(with: [0, 0, 1, 0]); radiance = Radiance(data)
+        if radiance != nil { files = []; return }
         guard isIcon else { files = File(data).map { [$0] } ?? []; return }
         let b = [UInt8](data)
         func number(_ at: Int, _ count: Int) -> Int { (0..<count).reduce(0) { $0 | Int(b[at + $1]) << (8 * $1) } }
@@ -159,8 +162,8 @@ public final class CGImageSource: @unchecked Sendable {
             return File(part.starts(with: [0x89, 0x50]) ? Data(part) : pngOfBitmap(part, isIcon: true) ?? Data())
         }
     }
-    fileprivate var type: String? { lock.withLock { isIcon ? "com.microsoft.ico" : files.first.flatMap { $0.isBitmap ? "com.microsoft.bmp" : Self.types[$0.format.rawValue] } } }
-    fileprivate var count: Int { lock.withLock { isIcon ? files.count : files.first?.count ?? 0 } }
+    fileprivate var type: String? { lock.withLock { radiance != nil ? "public.radiance" : isIcon ? "com.microsoft.ico" : files.first.flatMap { $0.isBitmap ? "com.microsoft.bmp" : Self.types[$0.format.rawValue] } } }
+    fileprivate var count: Int { lock.withLock { radiance != nil ? 1 : isIcon ? files.count : files.first?.count ?? 0 } }
     fileprivate var first: File? { lock.withLock { files.first } }
     fileprivate func frame(_ index: Int) -> (file: File, index: Int)? {
         lock.withLock {
@@ -170,6 +173,7 @@ public final class CGImageSource: @unchecked Sendable {
     }
     fileprivate var status: CGImageSourceStatus {
         lock.withLock {
+            if let radiance { return radiance.isComplete ? .statusComplete : isFinal ? .statusUnexpectedEOF : .statusIncomplete }
             guard let file = files.first else { return !isFinal ? .statusReadingHeader : isIcon ? .statusInvalidData : .statusUnknownType }
             return sr_image_file_is_complete(file.ref) ? .statusComplete : isFinal ? .statusUnexpectedEOF : .statusIncomplete
         }
@@ -197,15 +201,20 @@ public func CGImageSourceGetStatusAtIndex(_ source: CGImageSource, _ index: Int)
     return index < count || all != .statusComplete ? all : .statusInvalidData
 }
 public func CGImageSourceRemoveCacheAtIndex(_ source: CGImageSource, _ index: Int) {}
-public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico", "public.heic", "public.avif"] as NSArray }
+public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico", "public.heic", "public.avif", "public.radiance"] as NSArray }
 public func CGImageSourceCreateImageAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
-    guard let (file, frame) = source.frame(index) else { return nil }
     let factor = number((options as? [String: Any])?[kCGImageSourceSubsampleFactor as String]) ?? 1
+    if let radiance = source.radiance {
+        guard index == 0, let image = radiance.image() else { return nil }
+        return factor > 1 ? image.reduced(maxPixelSize: (Double(max(image.width, image.height)) / factor).rounded(.up)) : image
+    }
+    guard let (file, frame) = source.frame(index) else { return nil }
     let longer = Double(max(sr_image_file_width(file.ref), sr_image_file_height(file.ref)))
     return file.image(frame, factor > 1 ? Int((longer / factor).rounded(.up)) : 0)
 }
 /// What is true of the whole file.
 public func CGImageSourceCopyProperties(_ source: CGImageSource, _ options: CFDictionary?) -> CFDictionary? {
+    if source.radiance != nil { return [kCGImagePropertyFileSize as String: source.size] as NSDictionary }
     guard let file = source.first else { return nil }
     var out: [String: Any] = [kCGImagePropertyFileSize as String: source.size]
     let loops = sr_image_file_loop_count(file.ref)
@@ -218,6 +227,9 @@ public func CGImageSourceCopyMetadataAtIndex(_ source: CGImageSource, _ index: I
     return out.tags.isEmpty ? nil : out
 }
 public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CFDictionary? {
+    if let radiance = source.radiance {
+        return index == 0 ? ["PixelWidth": radiance.width, "PixelHeight": radiance.height, "Depth": 16, "ColorModel": "RGB", "HasAlpha": false, "IsFloat": true] as NSDictionary : nil
+    }
     guard let (file, frame) = source.frame(index) else { return nil }
     var out: [String: Any] = ["PixelWidth": Int(sr_image_file_width(file.ref)), "PixelHeight": Int(sr_image_file_height(file.ref)), "Depth": 8, "ColorModel": file.isGray ? "Gray" : "RGB", "HasAlpha": sr_image_file_has_alpha(file.ref)]
     var groups = source.facts.properties
@@ -248,8 +260,13 @@ public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index:
 public func CGImageSourceCreateThumbnailAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
     let options = options as? [String: Any] ?? [:]
     func isOn(_ key: CFString) -> Bool { options[key as String] as? Bool == true }
-    guard let (file, frame) = source.frame(index), isOn(kCGImageSourceCreateThumbnailFromImageAlways) || isOn(kCGImageSourceCreateThumbnailFromImageIfAbsent) else { return nil }
+    guard isOn(kCGImageSourceCreateThumbnailFromImageAlways) || isOn(kCGImageSourceCreateThumbnailFromImageIfAbsent) else { return nil }
     let limit = number(options[kCGImageSourceThumbnailMaxPixelSize as String]) ?? 0
+    if let radiance = source.radiance {
+        guard index == 0, let image = radiance.image() else { return nil }
+        return limit >= 1 && limit < Double(max(image.width, image.height)) ? image.reduced(maxPixelSize: limit) : image
+    }
+    guard let (file, frame) = source.frame(index) else { return nil }
     return file.image(frame, limit >= 1 ? Int(limit) : 0, upright: isOn(kCGImageSourceCreateThumbnailWithTransform))
 }
 
