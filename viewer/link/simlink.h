@@ -36,6 +36,7 @@ typedef enum {
     SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
     SIMLINK_NOTIFICATIONS, /* text: what to do with one, as JSON: leave it to simlink_serve */
     SIMLINK_SOUND,         /* text: "call_start", "call_end", "headphones_in" or "headphones_out": leave it to simlink_serve */
+    SIMLINK_ACCESSIBILITY, /* text: the name of a text size, a space, and the accessibility settings that are on, with commas. Both can be empty */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 

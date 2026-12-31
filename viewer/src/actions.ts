@@ -640,6 +640,26 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  set_accessibility: action({
+    description: "Change Settings > Accessibility and the text size while the app runs. The app is told, as on a phone, but the look of iOS's own controls only follows the text size",
+    input: {
+      text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      reduce_motion: z.boolean().optional(),
+      reduce_transparency: z.boolean().optional(),
+      increase_contrast: z.boolean().optional(),
+      differentiate_without_color: z.boolean().optional(),
+      button_shapes: z.boolean().optional(),
+      voice_over: z.boolean().optional().describe("Only says that VoiceOver runs. Nothing is read aloud"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { text_size, settle_timeout, ...rest }) => {
+      const change = Object.fromEntries(Object.entries(rest).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
+      if (!text_size && !Object.keys(change).length) throw new InputError("Say what to change, such as text_size=A3 or reduce_motion=true");
+      await sim.setAccessibility(text_size && `UICTContentSizeCategory${TEXT_SIZES[text_size]}`, change);
+      return afterwards(sim, settle_timeout);
+    },
+  }),
+
   rotate: action({
     description: "Turn the device on its side or upright. Fails if the app does not turn that way",
     input: { orientation: z.enum(["landscape", "portrait"]), settle_timeout: settleTimeout },

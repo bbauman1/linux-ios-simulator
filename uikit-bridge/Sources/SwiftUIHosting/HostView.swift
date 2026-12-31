@@ -79,6 +79,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
         }
+        for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
+                     UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                     UIAccessibility.voiceOverStatusDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
+        }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
@@ -187,13 +192,22 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
                 values.isWideWindow = width >= 660
                 values.hasWindowButtons = (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 0) >= 26 && width < UIScreen.main.bounds.width - 0.5
             }
+            let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+            let own = traitCollection.preferredContentSizeCategory
+            let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
+            if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
-        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
-        let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
-        if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+        var settings: _AccessibilitySettings = []
+        if UIAccessibility.isReduceMotionEnabled { settings.insert(.reduceMotion) }
+        if UIAccessibility.isReduceTransparencyEnabled { settings.insert(.reduceTransparency) }
+        if UIAccessibility.shouldDifferentiateWithoutColor { settings.insert(.differentiateWithoutColor) }
+        if UIAccessibility.buttonShapesEnabled { settings.insert(.buttonShapes) }
+        if UIAccessibility.isVoiceOverRunning { settings.insert(.voiceOver) }
+        if UIAccessibility.isDarkerSystemColorsEnabled { settings.insert(.increaseContrast) }
+        if values._accessibilitySettings != settings { values._accessibilitySettings = settings }
         // What the app set with UINavigationBar.appearance()
         let bar = UINavigationBar.appearance()
         func style(_ a: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style {
