@@ -233,3 +233,16 @@ import Testing
         #expect(Library().views.count == 2 && Library().modifiers(base: Text("a")).count == 1)
     }
 }
+struct SegmentWidthTests {
+    /// As wide as the widest title and room on both sides, for each segment.
+    @Test(arguments: [18, 27]) @MainActor func segmentsHaveAWidthOfTheirOwn(ios: Int) {
+        struct Page: View {
+            @State private var choice = 0
+            var body: some View { Picker("Size", selection: $choice) { Text("One").tag(0); Text("Three").tag(1) }.pickerStyle(.segmented).fixedSize() }
+        }
+        let h = phone(Page(), ios: ios), one = h.element(label: "One")!.frame, three = h.element(label: "Three")!.frame
+        #expect(abs(one[2] - three[2]) < 0.5 && one[2] > 45 && one[2] < 75, "\(one) \(three)")
+        h.tap(h.element(label: "Three"))
+        #expect(h.element(label: "Three")?.value == "1")
+    }
+}

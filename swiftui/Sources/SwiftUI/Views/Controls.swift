@@ -757,6 +757,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+            .transformEnvironment(\.lineLimit) { if style == .segmented || style == .palette { $0 = 1 } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
@@ -764,9 +765,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
-                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
+                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold)).lineLimit(1)) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
-                SegmentRow() {
+                SegmentRow {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
@@ -851,15 +852,16 @@ extension Picker where Label == Text {
 }
 /// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
 struct SegmentRow: Layout {
+    var gap: CGFloat = 1
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
-        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + max(count - 1, 0)
+        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + gap * max(count - 1, 0)
         return CGSize(width: proposal.width ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - count + 1) / count, 0)
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - gap * (count - 1)) / count, 0)
         for (i, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + 1), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + gap), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
 }
