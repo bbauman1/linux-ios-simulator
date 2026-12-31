@@ -274,7 +274,7 @@ function describeShortcuts({ shortcuts, intents }: ShortcutList): string {
   ].join("\n")).join("\n");
 }
 
-const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right"];
+const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right", "keyboard"];
 const direction = z.enum(["up", "down", "left", "right"]);
 const place = z.string().min(1);
 const PLACE = 'x,y in points, or an element\'s identifier or label';
@@ -469,7 +469,7 @@ export const actions: Record<string, Action> = {
   }),
 
   press_key: action({
-    description: "Press a key of a hardware keyboard, also with modifiers for the app's shortcuts",
+    description: "Press a key of a hardware keyboard, also with modifiers for the app's shortcuts. keyboard shows or hides the one on the screen",
     input: {
       key: z.string().refine((key) => KEYS.includes(key) || [...key].length === 1, `Use one character, or ${KEYS.join(", ")}`)
         .describe(`One character, or ${KEYS.join(", ")}`),
@@ -711,19 +711,31 @@ export const actions: Record<string, Action> = {
     input: {
       lines: z.number().int().min(1).max(5000).default(100),
       after: z.number().int().min(0).default(0).describe("Only lines numbered after this"),
+      text: z.string().optional().describe("Only lines with this in them, ignoring case"),
+      hide: z.string().optional().describe("Leave out lines with this in them, ignoring case"),
     },
     readOnly: true,
     run: async (sim, input) => {
-      const lines = sim.logs.filter((l) => l.n > input.after).slice(-input.lines);
-      return { data: lines, text: lines.map((l) => `${l.n} ${l.stream}: ${l.text}`).join("\n") || "No output" };
+      const has = (line: string, part: string | undefined) => part !== undefined && line.toLowerCase().includes(part.toLowerCase());
+      const lines = sim.logs.filter((l) => l.n > input.after && (input.text === undefined || has(l.text, input.text)) && !has(l.text, input.hide)).slice(-input.lines);
+      const shown: string[] = [];
+      for (let i = 0; i < lines.length; i++) {
+        const { n, stream, text } = lines[i]!, first = i;
+        while (lines[i + 1]?.text === text && lines[i + 1]?.stream === stream) i++;
+        shown.push(`${n} ${stream}: ${text}${i > first ? ` (${i - first + 1} times)` : ""}`);
+      }
+      return { data: lines, text: shown.join("\n") || "No output" };
     },
   }),
 
   restart: action({
-    description: "Stop the app and start it again, also after a crash",
-    input: { settle_timeout: settleTimeout },
+    description: "Stop the app and start it again, also after a crash. The device is upright again",
+    input: {
+      fresh: z.boolean().default(false).describe("Start as if just installed: deletes everything the app saved, and the answers to its permission questions"),
+      settle_timeout: settleTimeout,
+    },
     run: async (sim, input) => {
-      await sim.restart();
+      await sim.restart(input.fresh);
       return afterwards(sim, input.settle_timeout);
     },
   }),

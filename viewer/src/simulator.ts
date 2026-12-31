@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { explain } from "./crash.ts";
 import { type Device, isPad, turned, windowed } from "./devices.ts";
@@ -122,9 +122,15 @@ export class Simulator extends EventEmitter<Events> {
     });
   }
 
-  async restart(): Promise<void> {
+  async restart(fresh = false): Promise<void> {
     if (!this.#command.length) throw new Error("This app was not started by simview, so it cannot restart it");
+    const folder = fresh ? this.dataFolder() : "";
     await this.#stopApp();
+    // Only a folder that simbuild made for this app: <build folder>/Data/<bundle id>.
+    if (fresh) {
+      if (basename(dirname(folder)) !== "Data") throw new Error(`${folder} doesn't look like an app's own folder, so nothing was deleted`);
+      rmSync(folder, { recursive: true, force: true });
+    }
     await this.start();
     await this.waitUntilRunning();
   }
@@ -138,13 +144,18 @@ export class Simulator extends EventEmitter<Events> {
     await this.waitUntilRunning();
   }
 
-  /** Where the running app keeps its files. simbuild gives each app a home folder of its own. */
+  /** Where the app keeps its files, also after a crash. simbuild gives each app a home folder of its own. */
   dataFolder(): string {
-    const pid = this.state.status === "running" ? this.#child?.pid : undefined;
-    if (!pid) throw new Error(this.#notRunning());
-    const home = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").find((line) => line.startsWith("CFFIXED_USER_HOME="));
-    if (!home) throw new Error("This app has no folder of its own");
-    return home.slice(home.indexOf("=") + 1);
+    if (this.#child?.pid && this.state.status === "running") this.#noteDataFolder(this.#child.pid);
+    if (!this.#dataFolder) throw new Error("This app has no folder of its own");
+    return this.#dataFolder;
+  }
+  #dataFolder = "";
+  #noteDataFolder(pid: number): void {
+    try {
+      const home = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").find((line) => line.startsWith("CFFIXED_USER_HOME="));
+      this.#dataFolder = home ? home.slice(home.indexOf("=") + 1) : "";
+    } catch { /* it has just ended, and the folder is the one from before */ }
   }
 
   /** Seconds of processor time that the app has used, on all cores. */
@@ -401,6 +412,7 @@ export class Simulator extends EventEmitter<Events> {
   /** The app runs once it has drawn something. */
   #shown(): void {
     if (this.state.status !== "starting") return;
+    if (this.#child?.pid) this.#noteDataFolder(this.#child.pid);
     this.#update({ status: "running" });
     const wanted = this.#wantedTurn;
     this.#wantedTurn = undefined;

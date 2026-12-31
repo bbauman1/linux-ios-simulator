@@ -346,3 +346,18 @@ test("what lies behind something open is listed last and can't be tapped", () =>
   assert.equal(outline(root).replace(/ \[.*?\]/g, ""), 'application "app"\n  button "Save"\n  button "Cancel"\nBehind that, out of reach until it is closed:\n  button "Page"\n    button "Save"');
   assert.equal(coveredElements(root).size, 2);
 });
+
+test("logs can be filtered, and repeated lines are counted", async () => {
+  await go("type_text", { value: "Cocoa", identifier: "new-item-field", submit: true });
+  assert.match(await go("logs", { text: "COCOA" }), /^\d+ stdout: added item: Cocoa$/);
+  assert.doesNotMatch(await go("logs", { hide: "added item" }), /added item/);
+  const line = { stream: "stdout" as const, text: "again" };
+  const n = sim.logs.at(-1)!.n;
+  sim.logs.push({ n: n + 1, ...line }, { n: n + 2, ...line }, { n: n + 3, ...line });
+  assert.equal(await go("logs", { text: "again" }), `${n + 1} stdout: again (3 times)`);
+});
+
+test("an app without a folder of its own keeps running when asked to start fresh", async () => {
+  await assert.rejects(go("restart", { fresh: true }), /no folder of its own/);
+  assert.match(await go("tree"), /item-list/);
+});
