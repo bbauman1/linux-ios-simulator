@@ -22,14 +22,16 @@ import Testing
             let closed = address.hasSuffix("fonts.git")
             return ProcessResult(status: closed ? 128 : 0, data: Data(), output: "", errors: closed ? "fatal: could not read Username for 'https://example.com'" : "")
         }
-        #expect(packages.add(addresses, ask: ask))
+        let added = packages.add(addresses, ask: ask)
+        #expect(added)
         #expect(asked == ["https://example.com/company/fonts.git", "https://example.com/company/open.git"])
         #expect(packages.ways[addresses[0]] == .missing)
         #expect(packages.ways[addresses[1]] == .address("https://example.com/company/open.git"))
         try packages.save()
         #expect(UnreachablePackages(file: file).ways == packages.ways)
         // Nothing new the second time, so that SwiftPM isn't asked forever.
-        #expect(!packages.add(addresses, ask: ask))
+        let again = packages.add(addresses, ask: ask)
+        #expect(!again)
     }
 
     @Test func aNetworkFailureStaysAnError() {

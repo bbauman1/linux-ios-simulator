@@ -306,7 +306,7 @@ import FoundationNetworking
     var asked = false
     d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
-      if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request)) }
+      if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request, from: self)) }
       then(policy == .allow)
     }
   }
@@ -450,7 +450,7 @@ import FoundationNetworking
       d.webView(self, decidePolicyFor: response) { [self] policy in
         if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
-        if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request)) }
+        if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request, from: self)) }
         fail(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: u]))
       }
       return

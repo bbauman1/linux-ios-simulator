@@ -304,7 +304,8 @@ FIXES = {
     'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
-    'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
+    'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)'),
+                 (r'initWithUUIDBytes: \(gsuuid_t\)', 'initWithUUIDBytes: (const uint8_t *_Nullable)')],
     'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
         (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
         (r'(isDateIn(?:Today|Yesterday|Tomorrow|Weekend)): (\(NSDate \*\) ?date);', r'\1: \2 __attribute__((swift_name("\1(_:)")));'),
@@ -395,7 +396,7 @@ FIXES = {
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
                        (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
     'NSError.h': [(r'^@class NSArray, NSDictionary, NSString;', '#import <Foundation/NSDictionary.h>\n@class NSArray, NSString;'), (r'NSDictionary\s*\*(?=\s*(\)aDictionary|userInfo;))', 'NSDictionary<NSString *, id> *')],
-    'NSData.h': [(r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
+    'NSData.h': [(r'(?<=WithBytes: )\(const void ?\*\)', '(nullable const void *)'), (r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
         (r'(- \(void\) appendBytes: )\(const void\*\)(aBuffer\s+length: \(NSUInteger\)bufferSize);', r'\1(nullable const void *)\2 __attribute__((swift_name("append(_:length:)")));'), (r'(withBytes: )\(const void\*\)(?=bytes\s+length)', r'\1(nullable const void *)')],
 }
 

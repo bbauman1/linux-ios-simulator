@@ -133,7 +133,9 @@ extension WKNavigationDelegate {
 /*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject {
   public private(set) var originalRequest: URLRequest?
   open weak var delegate: (any WKDownloadDelegate)?
-  init(_ r: URLRequest?) { originalRequest = r }
+  /// The page that the download came from
+  open private(set) weak var webView: WKWebView?
+  init(_ r: URLRequest?, from page: WKWebView) { originalRequest = r; webView = page }
   @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
 }
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.

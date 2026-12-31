@@ -139,13 +139,13 @@ public final class ASCredentialIdentityStore: NSObject, @unchecked Sendable {
   public static let shared = ASCredentialIdentityStore()
   public func state() async -> ASCredentialIdentityStoreState { .init() }
   @preconcurrency public func getState(_ completion: @escaping @Sendable (ASCredentialIdentityStoreState) -> Void) { completion(.init()) }
-  @discardableResult public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
-  @discardableResult public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
-  @discardableResult public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws -> Bool { false }
+  public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
+  public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
+  public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
   // The same for apps that know only passwords
-  @discardableResult public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
-  @discardableResult public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
-  @discardableResult public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws -> Bool { false }
-  @discardableResult public func removeAllCredentialIdentities() async throws -> Bool { false }
+  public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws {}
+  public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws {}
+  public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws {}
+  public func removeAllCredentialIdentities() async throws {}
   @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
 }

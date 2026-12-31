@@ -71,6 +71,7 @@ extension URLResourceValues {
 }
 /// The compiler doesn't show Swift the one in AppleNames.h.
 public let NSLocalizedFailureErrorKey = "NSLocalizedFailure"
+public let NSHelpAnchorErrorKey = "NSHelpAnchor"
 extension Scanner {
   @available(*, deprecated) @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
     guard let value = scanUInt64(representation: .hexadecimal) else { return false }
