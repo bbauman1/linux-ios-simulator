@@ -1887,6 +1887,26 @@ static void shaders() {
     CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
     sr_release(s);
 
+    // Between the pixels of a layer, and beyond its edges
+    auto patches = [](SrContext *c) { for (int i = 0; i < 40; i++) { sr_context_set_fill_color(c, sr_rgba(i % 3 / 2.0, i % 5 / 4.0, i % 7 / 6.0, i % 4 ? 1 : .5)); sr_context_fill_rect(c, {{i * 7 % 35 + .3, i * 5 % 16 + .4}, {4, 3}}); } };
+    const Pixels plain = draw(3, patches);
+    for (const std::array<float, 4> &m : {std::array<float, 4>{1, 0, 0, 0}, {.8f, .5f, -3, 2}, {-1.3f, .2f, 41, 3}, {.31f, -.4f, 9, 14}, {1, 0, .25f, -.4f}, {1, 0, 300, 0}, {0, 0, 7.1f, 6.3f}}) {
+        s = make("turned", {{SR_SHADER_FLOATS, m.data(), 4}});
+        p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {400, 400}); patches(c); sr_context_end_layer(c); });
+        int wrong = 0;
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 120; x++) {
+            const float u = (x + .5f) / 3, v = (y + .5f) / 3, px = (u * m[0] - v * m[1] + m[2]) * 3 - .5f, py = (u * m[1] + v * m[0] + m[3]) * 3 - .5f, fx = px - std::floor(px), fy = py - std::floor(py);
+            for (int k = 0; k < 4; k++) {
+                auto one = [&](int a, int b) { a += (int)std::floor(px), b += (int)std::floor(py); return a < 0 || b < 0 || a >= 120 || b >= 60 ? 0.f : (float)plain.at(a, b)[k]; };
+                const float want = (one(0, 0) * (1 - fx) + one(1, 0) * fx) * (1 - fy) + (one(0, 1) * (1 - fx) + one(1, 1) * fx) * fy;
+                wrong += std::fabs(want - p.at(x, y)[k]) > 1.2f;
+            }
+        }
+        CHECK(wrong == 0);
+        if (wrong) std::printf("  %d of 28800 values of a layer turned by %g, %g\n", wrong, m[0], m[1]);
+        sr_release(s);
+    }
+
     // What the clip hides can still be moved into it.
     s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
     p = draw(1, [&](SrContext *c) {
