@@ -41,7 +41,7 @@ private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -
 /// It also says which keyboard it wants. (The names are not UITextInputTraits', whose optional members only rewritten classes can add.)
 public protocol _SIMTypedText: UIView {
     var _textBeforeCaret: String { get }
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool) { get }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
     let text: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMTypedText).map { v in _ns(MainActor.assumeIsolated { v._textBeforeCaret }) } }
@@ -50,11 +50,12 @@ public protocol _SIMTypedText: UIView {
     add("keyboardType") { o, _ in wanted(o)?.type.rawValue ?? 0 }
     add("returnKeyType") { o, _ in wanted(o)?.returnKey.rawValue ?? 0 }
     add("autocapitalizationType") { o, _ in wanted(o)?.capitalization.rawValue ?? UITextAutocapitalizationType.sentences.rawValue }
+    add("keyboardAppearance") { o, _ in (wanted(o)?.isDark == true ? UIKeyboardAppearance.dark : .default).rawValue }
     add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
 }
-private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool)? {
+private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool)? {
     guard let v = _live(o) as? any _SIMTypedText else { return nil }
     return MainActor.assumeIsolated { v._keyboardWanted }
 }

@@ -1187,6 +1187,24 @@ struct PresentationSource<Content: View, Presented: View>: View {
         }
     }
 }
+/// Two buttons of an alert beside each other, or one above the other, the second one first, if a title needs more than its half.
+private struct AlertPair: Layout {
+    private func isStacked(_ width: CGFloat, _ views: Subviews) -> Bool { views.contains { $0.sizeThatFits(.unspecified).width > (width - 8) / 2 } }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, isStacked = isStacked(width, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: isStacked ? width : (width - 8) / 2, height: nil)).height }
+        return CGSize(width: width, height: isStacked ? heights.reduce(0, +) + 8 * CGFloat(max(heights.count - 1, 0)) : heights.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let isStacked = isStacked(bounds.width, subviews)
+        var at = bounds.origin
+        for view in isStacked ? Array(subviews.reversed()) : Array(subviews) {
+            let size = ProposedViewSize(width: isStacked ? bounds.width : (bounds.width - 8) / 2, height: isStacked ? nil : bounds.height)
+            view.place(at: at, proposal: size)
+            if isStacked { at.y += view.sizeThatFits(size).height + 8 } else { at.x += size.width! + 8 }
+        }
+    }
+}
 struct AlertBody<Message: View, Actions: View>: View {
     let title: Text?, message: Message, actions: Actions, isDialog: Bool
     var anchor: FloatingAnchor?
@@ -1251,7 +1269,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                         VStack(spacing: 8) { ForEach(others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                             .background { ForEach(cancel) { $0.modifyItems { [anchor] in CancelItem($0, id: $1, env: $2, anchor: anchor) } } }
                     } else if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
-                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                        AlertPair { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     } else {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }

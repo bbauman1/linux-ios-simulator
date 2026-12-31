@@ -21,6 +21,8 @@ struct Content: View {
         VStack {
             Editor(view: text).frame(height: 100).focused($focus, equals: 1)
             Field(page: page).frame(height: 40).focused($focus, equals: 2)
+            TextField("Dark", text: .constant("")).focused($focus, equals: 3).environment(\.colorScheme, .dark)
+            TextField("Light", text: .constant("")).focused($focus, equals: 4)
         }
         .onAppear { focus = 1; set = { focus = $0 }; now = { focus }; Task { await run() } }
     }
@@ -37,6 +39,9 @@ struct Content: View {
     _ = text.becomeFirstResponder(); await turn(); check("and of the next one", now() == 1 && text.isFirstResponder)
     _ = text.resignFirstResponder(); await turn(); check("and of the end", now() == nil && !text.isFirstResponder)
     set(1); await turn(); check("again", text.isFirstResponder && now() == 1)
+    func keyboard(_ v: UIView) -> Bool? { v.isFirstResponder ? (v as? any _SIMTypedText)?._keyboardWanted.isDark : v.subviews.lazy.compactMap(keyboard).first }
+    set(3); await turn(); check("a dark keyboard for a dark field", keyboard(text.window!) == true)
+    set(4); await turn(); check("and a light one again", keyboard(text.window!) == false)
     print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
 }
 @main struct Test: App { var body: some Scene { WindowGroup { Content() } } }
