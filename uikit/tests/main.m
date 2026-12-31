@@ -5612,6 +5612,8 @@ static void TestKeyboardOfKeyWindow(void) {
   [under becomeFirstResponder]; SIMHostAdvance(1);
   w.hidden = NO; [w makeKeyWindow]; SIMHostAdvance(1);
   CHECK(!shown); CHECK(w.isKeyWindow);
+  w.windowScene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+  CHECK(w.windowScene);
   w.windowScene = nil; SIMHostAdvance(1);
   CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
   [under resignFirstResponder]; SIMHostAdvance(1);
