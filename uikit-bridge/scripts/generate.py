@@ -103,6 +103,8 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
+# Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
+REQUIRED = {("UIImage", "init(data:)")}
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
@@ -847,6 +849,7 @@ class Generator:
                 continue
             over = "override " if any(signature(p) == signature(d) for p in parent) else ""
             fail = "return nil" if d.failable else 'fatalError("%s returned nil")' % d.selector
+            over = "required " if (name, d.name) in REQUIRED else over
             self.line(f"  public {over}convenience init{'?' if d.failable else ''}({', '.join(p.declare() for p in d.params)}) {{ guard _prepare(type(of: self), alloc: {'false' if d.cls else 'true'}, {s}, {{ c, f in {call} }}) else {{ {fail} }}; self.init({a}) }}")
         # Objects that Objective-C makes of an app's class
         if designated and not getattr(self, "generics", {}).get(name) or name in CODER or name == "UIResponder" or not chain and "NSCopying" in self.conforms[name] and not getattr(self, "generics", {}).get(name):

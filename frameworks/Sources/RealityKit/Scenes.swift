@@ -81,6 +81,8 @@ public final class Scene: EventSource, @unchecked Sendable {
   let stage = SCNScene(); private let contacts = Contacts()
   public let name = ""
   var motions: [AnimationPlaybackController] = [], changed: () -> Void = {}
+  /// Where the person who looks and listens is
+  var ear: () -> float4x4? = { nil }
   private var roots: [any HasAnchoring] = [], running: [(any System.Type, any System)] = [], listeners: [ObjectIdentifier: [(id: Int, on: AnyObject?, kind: (any Component.Type)?, tell: (Any) -> Void)]] = [:], next = 0
   init() { contacts.scene = self; stage.physicsWorld.contactDelegate = contacts; stage.lightingEnvironment.contents = UIColor(white: 0.5, alpha: 1) }
   func wake() { changed() }

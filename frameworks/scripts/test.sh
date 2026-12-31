@@ -13,6 +13,7 @@ one() {
   local shared=("$here"/Tests/Support/*.swift)
   local more=(-swift-version 6); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os" "$lib/shadow/FoundationShadow.swift")  # as simbuild does for apps
   [ "$1" != OwnNamesTests ] || { more=(-swift-version 5 "$here/modules/shadow/FoundationShadow.swift"); shared=(); }
+  [ "$1" != QueueOverrideTests ] || { more=(-swift-version 5 -D OVERRIDES_ADD_OPERATION "$here/modules/shadow/FoundationShadow.swift"); shared=(); }
   [ "$1" != MainActorModelTests ] || more+=(-default-isolation MainActor)
   if [ "$1" = MusicTests ] || [ "$1" = ChartsTests ] || [ "$1" = WidgetsTests ]; then [ "${SWIFTUI:-}" ] || { echo "SWIFTUI is not set: leaving out $1"; return 0; }; more=(-swift-version 5 -Xfrontend -enable-cross-import-overlays -I "$SWIFTUI" -L "$SWIFTUI" -Xlinker -rpath -Xlinker "$SWIFTUI"); fi
   [ "$1" != FilterTests ] || more+=("$here/Tests/Shared/FilterExamples.swift")
@@ -20,5 +21,8 @@ one() {
     (cd "$here/Tests" && HOME="$work/$1/home" CFFIXED_USER_HOME="$work/$1/home" timeout 60 "$work/$1/test") || { echo "FAILED $1"; return 1; }
 }
 export -f one
+failed=0
+[ $# -gt 0 ] || python3 "$here/scripts/check-twice-declared.py" "$lib" || { echo "FAILED check-twice-declared"; failed=1; }
 names=("$@"); [ $# -gt 0 ] || names=($(cd "$here/Tests" && ls *.swift | sed 's/\.swift$//'))
-printf '%s\n' "${names[@]}" | xargs -P "$(nproc)" -I{} bash -c 'one {} 2>&1'
+printf '%s\n' "${names[@]}" | xargs -P "$(nproc)" -I{} bash -c 'one {} 2>&1' || failed=1
+exit $failed

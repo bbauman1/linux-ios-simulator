@@ -24,6 +24,10 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     let found = try await Product.products(for: ["coin", "pro", "club", "none"]); same(found.map(\.id), ["coin", "pro", "club"], "products")
     let coin = found[0], pro = found[1], club = found[2]
     same(coin.displayPrice, "$0.99", "price"); same(coin.displayName, "Coin", "name"); same(pro.type, .nonConsumable, "type"); same(club.subscription?.subscriptionPeriod, .monthly, "period")
+    typealias Period = Product.SubscriptionPeriod
+    let written = [Period.weekly, .monthly, .yearly, .everyThreeDays, .everyTwoWeeks, .everySixMonths].map { $0.formatted(club.subscriptionPeriodFormatStyle) }
+    same(written, ["1 week", "1 month", "1 year", "3 days", "2 weeks", "6 months"], "periods as text")
+    same(Period.everyThreeDays.formatted(.units(allowed: [.hours], width: .wide)), "72 hours", "as a duration")
     same(club.subscription?.introductoryOffer?.paymentMode, .freeTrial, "offer"); let isNew = await club.subscription!.isEligibleForIntroOffer; check(isNew, "new customer")
     same(club.subscription?.pricingTerms.first?.billingDisplayPrice, "$9.99", "pricing terms"); same(club.subscription?.pricingTerms.first?.subscriptionOffers.count, 2, "offers")
     let updates = Task { () -> UInt64? in for await update in Transaction.updates { return update.unsafePayloadValue.id }; return nil }

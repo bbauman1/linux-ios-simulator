@@ -642,6 +642,10 @@ public final class Planner {
         target.package.map { toolchain.linuxPackages.contains($0.identity.lowercased()) } ?? false
     }
 
+    private func linuxModulePaths(_ target: BuildTarget) -> [String] {
+        target.package.flatMap { toolchain.linuxPackageModulePaths[$0.identity.lowercased()] } ?? []
+    }
+
     private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
@@ -695,6 +699,8 @@ public final class Planner {
         let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
+        // A method in an extension of the module can't be overridden, so then FoundationShadow.swift leaves it out.
+        if simulated, sources.contains(where: { notes.isTrue("overrides addOperation", about: $0, ToolSteps.overridesAddOperation) }) { arguments += ["-D", "OVERRIDES_ADD_OPERATION"] }
         arguments += SwiftFeatures.flags(settings)
         // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
         if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
@@ -711,6 +717,7 @@ public final class Planner {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             // With interop, Linux's code gets its Dispatch and Foundation from there too.
             if simulated || toolchain.objcInterop { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
+            if !simulated, !toolchain.objcInterop { arguments += linuxModulePaths(target).flatMap { ["-I", $0] } }
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
@@ -843,7 +850,7 @@ public final class Planner {
         // Newer C libraries say which arguments can't be null, and older versions of packages such as swift-log pass an optional there.
         if !host, isLinuxPackage(target), !usesFoundation(sources) { arguments += ["-Xcc", "-D__attribute_nonnull__(x)="] }
 
-        let everyInput = prepared + bridgingInputs + inputs + (simulated ? simulatorModules : [])
+        let everyInput = prepared + bridgingInputs + inputs + (simulated ? simulatorModules : host ? [] : Self.swiftModules(in: linuxModulePaths(target)))
         // The compiler with interop has the older driver, which puts the module together from one part for each batch of files. In a large
         // app that fails when a type in one part uses `some View` of another. Written on its own, the module is also there sooner.
         let separately = toolchain.objcInterop && !host && !wholeModule && needsModule
