@@ -56,7 +56,7 @@ public struct PlotDimensionScaleRange: Sendable {
   public static func plotDimension(startPadding: CGFloat = 0, endPadding: CGFloat = 0) -> Self { .init(start: startPadding, end: endPadding) }
 }
 
-struct ScaleOptions { var domain: _ScaleDomain?, range = PlotDimensionScaleRange(), type: ScaleType? }
+struct ScaleOptions { var domain: _ScaleDomain?, range = PlotDimensionScaleRange(), type: ScaleType?, room: ClosedRange<Double>? }
 
 /// Turns the values of one axis into places.
 struct Scale {

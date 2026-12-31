@@ -59,6 +59,9 @@ public struct Font: Hashable, Sendable {
     public func bold() -> Font { weight(.bold) }
     public func italic() -> Font { with { $0.isItalic = true } }
     public func monospaced() -> Font { with { $0.design = .monospaced } }
+    public func bold(_ isActive: Bool) -> Font { with { $0.weight = isActive ? .bold : nil } }
+    public func italic(_ isActive: Bool) -> Font { with { $0.isItalic = isActive } }
+    public func monospaced(_ isActive: Bool) -> Font { with { $0.design = isActive ? .monospaced : .default } }
     public func smallCaps() -> Font { with { $0.capitals = .all } }
     public func lowercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .uppercase ? .all : .lowercase } }
     public func uppercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .lowercase ? .all : .uppercase } }

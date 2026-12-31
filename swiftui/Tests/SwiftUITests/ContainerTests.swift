@@ -123,6 +123,22 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         h.advance(to: 103); h.advance(to: 105)
         #expect(!h.labels.contains("Finish") && (h.element(label: "Below")?.frame[1] ?? 0) > 700)
     }
+    @Test func labelsAboveTheKeyboardAreIcons() {
+        struct Page: View {
+            @State var text = ""
+            var body: some View {
+                NavigationStack {
+                    TextField("Note", text: $text).accessibilityIdentifier("note")
+                        .toolbar { ToolbarItemGroup(placement: .keyboard) { Button("A long name for bold", systemImage: "bold") {} } }
+                }
+            }
+        }
+        let h = phone(Page())
+        h.tap(h.element(identifier: "note"))
+        h.advance(to: 100); h.advance(to: 102)
+        let button = h.element(label: "A long name for bold")
+        #expect(button != nil && (button?.frame[2] ?? 999) < 60)
+    }
     @Test func buttonsInTheBottomBar() {
         struct Page: View {
             @State var isHidden = false

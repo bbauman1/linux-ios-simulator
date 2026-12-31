@@ -9,9 +9,10 @@ struct ChartOptions {
   enum AxisChoice { case automatic, hidden, sets([_AxisMarkSet]) }
   struct Legend { var visibility = Visibility.automatic, position = AnnotationPosition.automatic, alignment: Alignment?, spacing: CGFloat?, content: AnyView? }
   struct Selection { let set: @MainActor (CGPoint?, ChartProxy) -> Void }
-  var x = ScaleOptions(), y = ScaleOptions(), xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
+  var x = ScaleOptions(), y = ScaleOptions(), z = ScaleOptions(), zSets: [_AxisMarkSet]?, hidesZ = false, zTitle: Title?, pose: Binding<Chart3DPose>?, firstPose: Chart3DPose?, projection = Chart3DCameraProjection.automatic, xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
   /// `chartXAxis(.hidden)` hides the axis also when marks for it are given, inside or outside.
   var xAxis: AxisChoice { hidesX ? .hidden : xSets.map { .sets($0) } ?? .automatic }
+  var zAxis: AxisChoice { hidesZ ? .hidden : zSets.map { .sets($0) } ?? .automatic }
   var yAxis: AxisChoice { hidesY ? .hidden : ySets.map { .sets($0) } ?? .automatic }
   var xTitle: Title?, yTitle: Title?, legend = Legend()
   var style = Style(), symbols = Symbols(), strokes: [_ChartValue: StrokeStyle] = [:], sizeRange: ClosedRange<CGFloat> = 20...400

@@ -139,7 +139,13 @@ private struct ChartBodyView: View {
         .layoutValue(key: SlotKey.self, value: .label(value: part.center, isVertical: isVertical, isLeading: part.isLeading, anchor: part.element.anchor, spacing: part.element.spacing, startsAtLine: !part.isCentered, isInside: isVertical && model.y.inset > 0 && part.element.anchor == nil, fit: fit(part, isOwn: make != nil, isVertical: isVertical)))
     }
   }
-  @ViewBuilder private var legendView: some View {
+  private var legendView: some View { ChartLegendView(model: model) }
+}
+/// What the colors and symbols of a chart mean.
+struct ChartLegendView: View {
+  let model: ChartModel
+  private var options: ChartOptions { model.options }
+  var body: some View {
     if let content = options.legend.content { content } else {
       let isGradient = model.styleNames.count > 1 && options.style.names.isEmpty && model.styleNames.allSatisfy { $0.number != nil }
       if isGradient {
