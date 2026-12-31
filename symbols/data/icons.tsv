@@ -832,6 +832,7 @@ envelope.badge.person.crop.fill	match	envelope, badge, user	this project; Phosph
 envelope.badge.plus	match	envelope, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.badge.plus.fill	match	envelope, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.badge.shield.half.filled	match	envelope, shield	this project; Phosphor Icons 2.1.1 (MIT)
+envelope.badge.shield.half.filled.fill	match	envelope, shield	this project; Phosphor Icons 2.1.1 (MIT)
 envelope.fill	match	envelope	this project
 envelope.open	match	envelope-simple-open	Phosphor Icons 2.1.1 (MIT)
 envelope.open.fill	match	envelope-simple-open	Phosphor Icons 2.1.1 (MIT)

@@ -1382,8 +1382,10 @@ def line_below(w, solid):
 
 
 def metering_frame(w, solid):
-    side = [stroke(arc(Path(), 128, 128, 52, 52, a, b), w) for a, b in ((130, 230), (-50, 50))]
-    return union(rectangle(w, False), *side)
+    frame = rectangle(w, False)
+    for x, y, bw, bh in ((114, 0, 28, 256), (0, 116, 256, 24)):
+        frame = subtract(frame, round_rect(x, y, bw, bh, 1))
+    return layered(stroke(polyline((104, 128), (152, 128)), w), frame)
 
 
 def burst(w, solid):
