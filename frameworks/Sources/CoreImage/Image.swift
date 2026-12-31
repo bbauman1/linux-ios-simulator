@@ -70,6 +70,8 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   init(_ extent: CGRect, _ render: @escaping (Area) -> Pixels) { self.extent = extent; self.render = render }
   public func copy(with zone: NSZone? = nil) -> Any { self }
 
+  /// A picture without a size
+  public override convenience init() { self.init(.null) { Pixels($0) } }
   public convenience init(cgImage: CGImage, options: [CIImageOption: Any]? = nil) {
     let w = cgImage.width, h = cgImage.height, cache = Cache { () -> [UInt8] in
       var bytes = [UInt8](repeating: 0, count: w * h * 4)
@@ -261,6 +263,7 @@ final class Cache<Value>: @unchecked Sendable {
 
 public final class CIColor: NSObject, @unchecked Sendable {
   public let red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat
+  public override convenience init() { self.init(red: 0, green: 0, blue: 0, alpha: 1) }
   public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat = 1) { self.red = red; self.green = green; self.blue = blue; self.alpha = alpha }
   public convenience init(cgColor: CGColor) {
     let c = cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0, 1]

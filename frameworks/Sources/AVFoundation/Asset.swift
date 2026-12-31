@@ -25,7 +25,7 @@ public struct AVLayerVideoGravity: RawRepresentable, Hashable, Sendable {
   public static let resizeAspect = Self(rawValue: "AVLayerVideoGravityResizeAspect"), resizeAspectFill = Self(rawValue: "AVLayerVideoGravityResizeAspectFill"), resize = Self(rawValue: "AVLayerVideoGravityResize")
 }
 public let AVFoundationErrorDomain = "AVFoundationErrorDomain"
-public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable {
+public struct AVError: Error, CustomNSError, LocalizedError, Hashable, @unchecked Sendable {
   public enum Code: Int, Sendable {
     case unknown = -11800, maximumDurationReached = -11810, maximumFileSizeReached = -11811, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
@@ -41,7 +41,19 @@ public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
     case encodeFailed = -11883
   }
   public let code: Code
-  public init(_ code: Code) { self.code = code }
+  private let info: [String: Any]
+  public init(_ code: Code) { self.init(code, userInfo: [:]) }
+  public init(_ code: Code, userInfo: [String: Any]) { self.code = code; info = userInfo }
+  /// What Swift makes of an error from Objective-C
+  public init(_nsError error: NSError) { self.init(Code(rawValue: error.code) ?? .unknown, userInfo: error.userInfo) }
+  public var errorUserInfo: [String: Any] { info }
+  public static func == (a: Self, b: Self) -> Bool { a.code == b.code }
+  public func hash(into h: inout Hasher) { h.combine(code) }
+  public var device: AVCaptureDevice? { info[AVErrorDeviceKey] as? AVCaptureDevice }
+  public var mediaType: AVMediaType? { info[AVErrorMediaTypeKey] as? AVMediaType ?? (info[AVErrorMediaTypeKey] as? String).map(AVMediaType.init(rawValue:)) }
+  public var time: CMTime? { info[AVErrorTimeKey] as? CMTime }
+  public var fileSize: Int64? { info[AVErrorFileSizeKey] as? Int64 }
+  public var processID: Int? { info[AVErrorPIDKey] as? Int }
   public static var errorDomain: String { AVFoundationErrorDomain }
   public var errorCode: Int { code.rawValue }
   public var errorDescription: String? {

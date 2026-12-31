@@ -122,9 +122,14 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
 }
 
 // MARK: iOS 26
-public protocol SpeechModule: AnyObject, Sendable { func _hear(_ sound: AsyncStream<Void>) async }
+public protocol SpeechModule: AnyObject, Sendable {
+  associatedtype Result: SpeechModuleResult, Sendable
+  associatedtype Results: AsyncSequence, Sendable
+  var results: Results { get }
+  func _hear(_ sound: AsyncStream<Void>) async
+}
 public struct AnalyzerInput: @unchecked Sendable { public let buffer: AVAudioPCMBuffer, bufferStartTime: CMTime?; public init(buffer: AVAudioPCMBuffer, bufferStartTime: CMTime? = nil) { self.buffer = buffer; self.bufferStartTime = bufferStartTime } }
-public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
+public final class SpeechTranscriber: LocaleDependentSpeechModule, @unchecked Sendable {
   public enum TranscriptionOption: Hashable, Sendable { case etiquetteReplacements }
   public enum ReportingOption: Hashable, Sendable { case volatileResults, alternativeTranscriptions, fastResults, frequentFinalization }
   public enum ResultAttributeOption: Hashable, Sendable { case audioTimeRange, transcriptionConfidence }
@@ -135,14 +140,15 @@ public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
     public static let transcription = Self([]), progressiveTranscription = Self([.volatileResults]), transcriptionWithAlternatives = Self([.alternativeTranscriptions]),
       timeIndexedTranscriptionWithAlternatives = Self([.alternativeTranscriptions], [.audioTimeRange]), timeIndexedProgressiveTranscription = Self([.volatileResults, .fastResults], [.audioTimeRange])
   }
-  public struct Result: Sendable { public let text: AttributedString, isFinal: Bool; public var alternatives: [AttributedString] { [text] } }
+  public struct Result: SpeechModuleResult, Sendable { public let text: AttributedString, isFinal: Bool; public var range: CMTimeRange { CMTimeRange(start: .zero, duration: .zero) }; public var alternatives: [AttributedString] { [text] } }
   public static var isAvailable: Bool { said != nil }
   public static var supportedLocales: [Locale] { get async { said == nil ? [] : Array(SFSpeechRecognizer.supportedLocales()) } }
   public static var installedLocales: [Locale] { get async { await supportedLocales } }
   public static func supportedLocale(equivalentTo locale: Locale) async -> Locale? { let all = await supportedLocales; return all.first { $0.identifier(.bcp47) == locale.identifier(.bcp47) } ?? all.first { $0.language.languageCode == locale.language.languageCode } }
   public let results: AsyncThrowingStream<Result, any Error>
   private let out: AsyncThrowingStream<Result, any Error>.Continuation, partial: Bool
-  public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); partial = reportingOptions.contains(.volatileResults) }
+  public let selectedLocales: [Locale]
+  public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); selectedLocales = [locale]; partial = reportingOptions.contains(.volatileResults) }
   public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, transcriptionOptions: preset.transcriptionOptions, reportingOptions: preset.reportingOptions, attributeOptions: preset.attributeOptions) }
   public func _hear(_ sound: AsyncStream<Void>) async {
     guard let said else { return out.finish(throwing: missing("Speech recognition is not available. Set SIM_SPEECH to what it should hear")) }

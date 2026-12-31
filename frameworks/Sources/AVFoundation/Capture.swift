@@ -172,6 +172,8 @@ open class AVCaptureConnection: NSObject, @unchecked Sendable {
   /// Clockwise, from the sensor that lies on its side
   private(set) var angle: Int
   init(_ o: AVCaptureOutput?, _ l: AVCaptureVideoPreviewLayer?, _ a: Int, _ t: AVMediaType = .video) { output = o; videoPreviewLayer = l; angle = a; type = t }
+  public convenience init(inputPorts ports: [AVCaptureInput.Port], output: AVCaptureOutput) { self.init(output, nil, 0, ports.first?.mediaType ?? .video); inputPorts = ports }
+  public convenience init(inputPort port: AVCaptureInput.Port, videoPreviewLayer layer: AVCaptureVideoPreviewLayer) { self.init(nil, layer, 0, port.mediaType); inputPorts = [port] }
   private var isVideo: Bool { type == .video }
   /// The front camera's sensor lies on its other side.
   private var isFront: Bool { (output?.session ?? videoPreviewLayer?.session)?.camera?.position == .front }
@@ -191,7 +193,7 @@ open class AVCaptureConnection: NSObject, @unchecked Sendable {
 }
 open class AVCaptureSession: _AVObject, @unchecked Sendable {
   public struct Preset: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-    public static let photo = Self(rawValue: "AVCaptureSessionPresetPhoto"), high = Self(rawValue: "AVCaptureSessionPresetHigh"), medium = Self(rawValue: "AVCaptureSessionPresetMedium"), low = Self(rawValue: "AVCaptureSessionPresetLow"), vga640x480 = Self(rawValue: "AVCaptureSessionPreset640x480"), hd1280x720 = Self(rawValue: "AVCaptureSessionPreset1280x720"), hd1920x1080 = Self(rawValue: "AVCaptureSessionPreset1920x1080"), hd4K3840x2160 = Self(rawValue: "AVCaptureSessionPreset3840x2160"), inputPriority = Self(rawValue: "AVCaptureSessionPresetInputPriority") }
+    public static let photo = Self(rawValue: "AVCaptureSessionPresetPhoto"), cif352x288 = Self(rawValue: "AVCaptureSessionPreset352x288"), high = Self(rawValue: "AVCaptureSessionPresetHigh"), medium = Self(rawValue: "AVCaptureSessionPresetMedium"), low = Self(rawValue: "AVCaptureSessionPresetLow"), vga640x480 = Self(rawValue: "AVCaptureSessionPreset640x480"), hd1280x720 = Self(rawValue: "AVCaptureSessionPreset1280x720"), hd1920x1080 = Self(rawValue: "AVCaptureSessionPreset1920x1080"), hd4K3840x2160 = Self(rawValue: "AVCaptureSessionPreset3840x2160"), inputPriority = Self(rawValue: "AVCaptureSessionPresetInputPriority") }
   public static let runtimeErrorNotification = Notification.Name("AVCaptureSessionRuntimeErrorNotification"), didStartRunningNotification = Notification.Name("AVCaptureSessionDidStartRunningNotification"), didStopRunningNotification = Notification.Name("AVCaptureSessionDidStopRunningNotification"), wasInterruptedNotification = Notification.Name("AVCaptureSessionWasInterruptedNotification"), interruptionEndedNotification = Notification.Name("AVCaptureSessionInterruptionEndedNotification")
   let more = SessionSettings()
   open var hardwareCost: Float { 0 }

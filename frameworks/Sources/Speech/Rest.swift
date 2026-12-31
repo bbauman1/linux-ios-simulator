@@ -19,86 +19,8 @@ extension AssetInventory {
   public static func reserve(locale: Locale) async throws -> Bool { throw _unavailable() }
   public static func release(reservedLocale: Locale) async -> Bool { _idle(); return false }
 }
-open class DictationTranscriber: NSObject, @unchecked Sendable {
-  public static var installedLocales: [Locale] { [] }
-  public static var supportedLocales: [Locale] { [] }
-  public var results: some Sendable & AsyncSequence<DictationTranscriber.Result, any Error> { AsyncThrowingStream<DictationTranscriber.Result, any Error> { $0.finish() } }
-  public convenience init(locale: Locale, preset: DictationTranscriber.Preset) { self.init() }
-  public convenience init(locale: Locale, contentHints: Set<DictationTranscriber.ContentHint>, transcriptionOptions: Set<DictationTranscriber.TranscriptionOption>, reportingOptions: Set<DictationTranscriber.ReportingOption>, attributeOptions: Set<DictationTranscriber.ResultAttributeOption>) { self.init() }
-  public static func supportedLocale(equivalentTo: Locale) async -> Locale? { _idle(); return nil }
-}
-extension DictationTranscriber { public struct Preset: @unchecked Sendable {
-  private var _which = ""
-  public static var phrase: DictationTranscriber.Preset { var it = Preset(); it._which = "phrase"; return it }
-  public static var shortDictation: DictationTranscriber.Preset { var it = Preset(); it._which = "shortDictation"; return it }
-  public static var progressiveShortDictation: DictationTranscriber.Preset { var it = Preset(); it._which = "progressiveShortDictation"; return it }
-  public static var longDictation: DictationTranscriber.Preset { var it = Preset(); it._which = "longDictation"; return it }
-  public static var progressiveLongDictation: DictationTranscriber.Preset { var it = Preset(); it._which = "progressiveLongDictation"; return it }
-  public static var timeIndexedLongDictation: DictationTranscriber.Preset { var it = Preset(); it._which = "timeIndexedLongDictation"; return it }
-  public var attributeOptions: Set<DictationTranscriber.ResultAttributeOption> = []
-  public var contentHints: Set<DictationTranscriber.ContentHint> = []
-  public var reportingOptions: Set<DictationTranscriber.ReportingOption> = []
-  public var transcriptionOptions: Set<DictationTranscriber.TranscriptionOption> = []
-  public init(contentHints: Set<DictationTranscriber.ContentHint>, transcriptionOptions: Set<DictationTranscriber.TranscriptionOption>, reportingOptions: Set<DictationTranscriber.ReportingOption>, attributeOptions: Set<DictationTranscriber.ResultAttributeOption>) { self.contentHints = contentHints; self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
-  init() {}
-} }
-extension DictationTranscriber { public struct ContentHint: Hashable, @unchecked Sendable {
-  private var _which = ""
-  public static var shortForm: DictationTranscriber.ContentHint { var it = ContentHint(); it._which = "shortForm"; return it }
-  public static var farField: DictationTranscriber.ContentHint { var it = ContentHint(); it._which = "farField"; return it }
-  public static var atypicalSpeech: DictationTranscriber.ContentHint { var it = ContentHint(); it._which = "atypicalSpeech"; return it }
-  init() {}
-  public static func customizedLanguage(modelConfiguration: SFSpeechLanguageModel.Configuration) -> DictationTranscriber.ContentHint { _idle(); return DictationTranscriber.ContentHint() }
-} }
-extension DictationTranscriber { public enum ReportingOption: Sendable {
-  case alternativeTranscriptions
-  case frequentFinalization
-  case volatileResults
-} }
-extension DictationTranscriber { public enum ResultAttributeOption: Sendable {
-  case audioTimeRange
-  case transcriptionConfidence
-} }
-extension DictationTranscriber { public enum TranscriptionOption: Sendable {
-  case emoji
-  case etiquetteReplacements
-  case punctuation
-} }
-extension DictationTranscriber { public struct Result: @unchecked Sendable {
-  public var alternatives: [AttributedString] = []
-  public var text: AttributedString = AttributedString()
-  init() {}
-} }
-open class SpeechDetector: NSObject, @unchecked Sendable {
-  public var results: some Sendable & AsyncSequence<SpeechDetector.Result, any Error> { AsyncThrowingStream<SpeechDetector.Result, any Error> { $0.finish() } }
-  public convenience init(detectionOptions: SpeechDetector.DetectionOptions, reportResults: Bool) { self.init() }
-}
-extension SpeechDetector { public struct DetectionOptions: @unchecked Sendable {
-  public var sensitivityLevel: SpeechDetector.SensitivityLevel = .high
-  public init(sensitivityLevel: SpeechDetector.SensitivityLevel) { self.sensitivityLevel = sensitivityLevel }
-  init() {}
-} }
-extension SpeechDetector { public enum SensitivityLevel: Sendable {
-  case high
-  case low
-  case medium
-} }
-extension SpeechDetector { public struct Result: @unchecked Sendable {
-  public var speechDetected: Bool = false
-  init() {}
-} }
 extension SpeechModule {
   public var availableCompatibleAudioFormats: [AVAudioFormat] { [] }
-}
-public protocol LocaleDependentSpeechModule: SpeechModule {
-  var selectedLocales: [Locale] { get }
-  static var supportedLocales: [Locale] { get }
-  static func supportedLocale(equivalentTo: Locale) async -> Locale?
-}
-extension LocaleDependentSpeechModule {
-  public var selectedLocales: [Locale] { [] }
-  public static var supportedLocales: [Locale] { [] }
-  public static func supportedLocale(equivalentTo: Locale) async -> Locale? { nil }
 }
 public protocol SpeechModuleResult {
   var range: CMTimeRange { get }
