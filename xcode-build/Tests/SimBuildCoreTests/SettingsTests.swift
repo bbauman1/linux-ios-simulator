@@ -106,6 +106,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\nimport MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)

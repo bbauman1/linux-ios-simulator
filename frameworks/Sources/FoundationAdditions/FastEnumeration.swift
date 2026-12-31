@@ -7,6 +7,10 @@ extension NSSet: NSFastEnumeration { public var _items: [Any] { map { $0 } } }
 extension Array: NSFastEnumeration { public var _items: [Any] { self } }
 extension Set: NSFastEnumeration { public var _items: [Any] { Array(self) } }
 #if !SIM_OBJC_RUNTIME
+extension Unmanaged {
+  /// Lets go of the object once the main thread has nothing else to do. Threads have no pools of their own here.
+  public func autorelease() -> Unmanaged<Instance> { nonisolated(unsafe) let kept = self; DispatchQueue.main.async { kept.release() }; return self }
+}
 /// Through a protocol, because an initializer of the class would be required in subclasses, which can't be added here.
 public protocol _SetFromLiteral: ExpressibleByArrayLiteral where ArrayLiteralElement == Any { static func _set(of all: [Any]) -> Self }
 extension _SetFromLiteral { public init(arrayLiteral elements: Any...) { self = Self._set(of: elements) } }
