@@ -130,15 +130,6 @@
    "hurry": false
   },
   {
-   "pr": 1000107,
-   "branch": "frameworks/system-modules",
-   "sha": "395e408e7df8967b049733b695e58fd2fa2c2203",
-   "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, sound packets, and true constants",
-   "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that still need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.\n- Vision and `CIDetector` find faces with their eyes, nose and mouth, with libfacedetection (BSD, half a megabyte of source in `frameworks/Sources/CoreImage/faces/`).\n- HomeExtensions, every Core Data error code, more `AVError` codes, keys of metadata items, channel layouts of sound descriptions, `Scanner`'s older character methods. MediaPlayer brings AVFoundation along, as on iOS.\n- `frameworks/COVERAGE.md` counts 262 frameworks now.\n- The compiler for Objective-C gets the C modules that notifications with places need.\n\n**Sound that arrives in pieces**\n- `AudioFileStream` takes MP3, AAC (ADTS), WAVE, AIFF and CAF apart as they arrive. `AudioConverter` and audio queues play MP3, AAC, AC-3 and Apple Lossless when ffmpeg's libraries are installed.\n- `AVSampleBufferAudioRenderer` and `AVSampleBufferRenderSynchronizer` play, with one clock for sound and pictures.\n\n**Contacts**: groups can be made, renamed, filled, nested and deleted.\n\n**Also in this change**\n- **`tapsim logs` names the setting** when a simulated service gives nothing for want of one: `SIM_APPLE_ID` for Sign in with Apple, and the same for passwords and passkeys, Game Center, Bluetooth, iCloud, weather, the language model, speech, NFC, location, the camera, VPN, sound classification and missing StoreKit products.\n- **Sound**: packets of AAC, ALAC, Opus and FLAC, `AVAudioConverter` with compressed buffers, and the sound thread's quick players.\n- **Core Media**: real buffer queues, attachments and format extensions.\n- **Speech**: `DictationTranscriber`, `SpeechDetector` and the results of modules.\n- **HealthKit**: attachments and queries with several descriptors.\n- **SwiftData**: undo and redo. A context with an `undoManager` registers every change, insertion and deletion.",
-   "since": 1798679040.1745563,
-   "hurry": false
-  },
-  {
    "pr": 1000108,
    "branch": "mixed-apps/library-fixes",
    "sha": "062910c4d5e58697a5a9d6bedb6de372814447fc",
@@ -171,13 +162,14 @@
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
+  "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
+  "1000107": "setup or the test apps fail on your branch together with main at 199302b. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 167 s\nBuilt swiftui in 59 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\ntypedef NSString *NSAttributedStringDocumentAttributeKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentAttributeKey);\n                                                                                  ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:7:87: warning: imported declaration 'NSAttributedStringDocumentReadingOptionKey' could not be m\ntypedef NSString *NSAttributedStringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\n/home/claude/linux-ios-simulator/.sim/merge439 classes, 168 protocols, 5237 selectors, 49 skipped\n/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:7:87: note: please report this issue to the owners of 'UIKit'\ntypedef NSString *NSAttributedStringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/simrewrite/main.swift:649:9: warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown value\n 647 |             let place = range(value); edits.append((place.lowerBound..<place.lowerBound, \"Optional(\")); edits.append((place.upperBound..<place.upperBound, \")\"))\n 648 |         }\n 649 |         switch b.accessorBlock?.accessors {\n     |         |- warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 langua\n     |         `- note: add missing case: '.some(_)'\n 650 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 651 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/home/claude/linux-ios-simulator/.sim/merge/frameworks/Sources/FinanceKitUI/FinanceKitUI.swift:4:8: error: no such module 'FinanceKit'\n 2 | // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.\n 3 | @_exported import Foundation\n 4 | import FinanceKit\n   |        `- error: no such module 'FinanceKit'\n 5 | @_exported import SwiftUI\n 6 | \nbuild-services: FinanceKitUI failed\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/frameworks/Sources/FinanceKitUI/FinanceKitUI.swift:4:8: error: no such module 'FinanceKit'"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679489.7432432,
-  "beat": 1798679489.7432435
+  "since": 1798679493.910699,
+  "beat": 1798679493.910699
  },
  "limit": 8,
  "runs": [
@@ -290,18 +282,6 @@
    ],
    "since": 1798679116.5389102,
    "beat": 1798679445.683202
-  },
-  {
-   "by": "f3b8ea06",
-   "kind": "check",
-   "prs": [
-    1000107
-   ],
-   "shas": [
-    "395e408e7df8967b049733b695e58fd2fa2c2203"
-   ],
-   "since": 1798679124.0470297,
-   "beat": 1798679449.7808774
   },
   {
    "by": "9313ebe2",
