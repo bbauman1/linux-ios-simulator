@@ -320,7 +320,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
-        { "sound", SIMLINK_SOUND, "event" },
+        { "sound", SIMLINK_SOUND, "event" },    { "nowPlaying", SIMLINK_NOW_PLAYING, "request" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -913,6 +913,16 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         *to = (answer_to){ l, e->request_id };
         if (e->type == SIMLINK_SHORTCUTS) list(to, shortcut_done);
         else run(e->text, to, shortcut_done);
+        return 1;
+    }
+    if (e->type == SIMLINK_NOW_PLAYING) {
+        char *(*ask)(const char *);
+        *(void **)&ask = dlsym(RTLD_DEFAULT, "tapsim_now_playing");
+        char *result = ask ? ask(e->text) : NULL;
+        answer_to *to = result ? malloc(sizeof *to) : NULL;
+        if (!to) simlink_reply_error(l, e->request_id, "the app does not use MediaPlayer, so the lock screen knows nothing about it");
+        else { *to = (answer_to){ l, e->request_id }; shortcut_done(to, result); }
+        free(result);
         return 1;
     }
     if (e->type == SIMLINK_LOCATION) {

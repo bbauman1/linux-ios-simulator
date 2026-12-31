@@ -455,6 +455,14 @@ void tapsim_shortcuts_run(const char *request, void *context, void (*done)(void 
     else done(context, "{\"error\":\"AddItem needs a value for \\\"title\\\" (String)\"}");
 }
 
+char *tapsim_now_playing(const char *request) {
+    static int playing = 1;
+    if (strstr(request, "\"next\"")) return strdup("{\"error\":\"the app doesn't listen to next. It listens to toggle\"}");
+    if (strstr(request, "\"toggle\"")) playing = !playing;
+    return strdup(playing ? "{\"title\":\"Song\",\"artist\":\"Singer\",\"elapsed\":65,\"duration\":190,\"playing\":true,\"artwork\":false,\"commands\":[\"toggle\"]}"
+                          : "{\"title\":\"Song\",\"artist\":\"Singer\",\"elapsed\":65,\"duration\":190,\"playing\":false,\"artwork\":false,\"commands\":[\"toggle\"]}");
+}
+
 int main(void) {
     static const char *names[] = {
         "Apples", "Bananas", "Bread", "Butter", "Carrots", "Cheddar", "Coffee", "Eggs",
@@ -527,7 +535,7 @@ int main(void) {
                 snprintf(last_url, sizeof last_url, "%s", e.text);
                 simlink_reply_ok(sim, e.request_id);
                 break;
-            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: simlink_serve(sim, &e); break;
+            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOW_PLAYING: simlink_serve(sim, &e); break;
             default: simlink_reply_error(sim, e.request_id, "not supported by this app");
             }
         }

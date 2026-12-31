@@ -35,6 +35,7 @@ typedef enum {
     SIMLINK_SHORTCUTS,     /* which shortcuts the app has: leave it to simlink_serve */
     SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
     SIMLINK_SOUND,         /* text: "call_start", "call_end", "headphones_in" or "headphones_out": leave it to simlink_serve */
+    SIMLINK_NOW_PLAYING,   /* text: a press on the lock screen or nothing, as JSON: leave it to simlink_serve */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 

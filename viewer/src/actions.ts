@@ -279,6 +279,18 @@ function describeShortcuts({ shortcuts, intents }: ShortcutList): string {
   ].join("\n")).join("\n");
 }
 
+type NowPlaying = { title?: string; artist?: string; album?: string; duration?: number; elapsed?: number; live?: boolean; playing: boolean; artwork: boolean; commands: string[]; error?: string };
+
+function describeNowPlaying({ title, artist, album, duration, elapsed, live, playing, artwork, commands }: NowPlaying): string {
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const what = [title, artist, album].filter(Boolean).join(", ");
+  const time = live ? "live" : elapsed !== undefined ? clock(elapsed) + (duration ? ` of ${clock(duration)}` : "") : duration ? clock(duration) : "";
+  return [
+    what ? [`${playing ? "Playing" : "Paused"}: ${what}`, time, artwork ? "with a picture" : ""].filter(Boolean).join(", ") : "The app has told the lock screen nothing about its sound",
+    commands.length ? `Buttons: ${commands.join(", ")}` : "It listens to no buttons",
+  ].join("\n");
+}
+
 const KEYS = ["return", "delete", "tab", "escape", "space", "up", "down", "left", "right", "keyboard"];
 const direction = z.enum(["up", "down", "left", "right"]);
 const place = z.string().min(1);
@@ -714,6 +726,25 @@ export const actions: Record<string, Action> = {
     run: async (sim, input) => {
       await sim.request("sound", { event: input.event });
       return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  now_playing: action({
+    description: "What the app's sound looks like on the lock screen, and its buttons there: play, pause, next, a place in the song",
+    input: {
+      command: z.enum(["play", "pause", "toggle", "stop", "next", "previous", "skip_forward", "skip_backward", "position", "rate", "repeat", "shuffle", "rating", "like", "dislike", "bookmark"]).optional()
+        .describe("A button to press. toggle is the one on headphones"),
+      value: z.number().optional().describe("Seconds for position and the skips, a speed for rate, 0 (off), 1 or 2 for repeat and shuffle"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, { command, value, settle_timeout }) => {
+      if (command === "position" && value === undefined) throw new Error("position needs value, in seconds");
+      const { error, ...first } = (await sim.request("nowPlaying", { request: { ...(command && { command }), ...(value !== undefined && { value }) } })).result as NowPlaying;
+      if (error) throw new Error(error);
+      if (!command) return { data: first, text: describeNowPlaying(first) };
+      await afterwards(sim, settle_timeout);
+      const data = (await sim.request("nowPlaying", { request: {} })).result as NowPlaying;
+      return { data, text: describeNowPlaying(data) };
     },
   }),
 

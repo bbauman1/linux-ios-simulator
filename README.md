@@ -94,6 +94,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim tap label=Allow` | Answers iOS's question when the app asks to send notifications |
 | `tapsim sounds`, or `tapsim sounds out=take.wav` | Lists what the app played lately, or saves it too |
 | `tapsim audio_event event=call_start` | A phone call stops the app's sound until `call_end`. `headphones_in` and `headphones_out` do what they say |
+| `tapsim now_playing` | What the app shows on the lock screen about its sound. `command=pause`, `next` or `position value=30` press its buttons there |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
