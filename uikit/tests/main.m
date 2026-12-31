@@ -300,12 +300,25 @@ static void TestCellSetUp(void) {
   cell.preservesSuperviewLayoutMargins = NO; cell.backgroundView = [UIView new]; cell.selectedBackgroundView = [UIView new];
   CHECK(cell.asked == 0 && cell.layer.needsLayout);
   cell.frame = CGRectMake(0, 0, 120, 60);
+  cell.contentView.translatesAutoresizingMaskIntoConstraints = NO;
+  cell.contentView.translatesAutoresizingMaskIntoConstraints = YES;
+  CHECK(cell.asked == 0);
   CHECK(!cell.contentView.autoresizingMask && CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 120, 60)));
 }
 @interface SafePage : UIViewController { @public int told; CGFloat top; } @end
 @implementation SafePage
 - (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; told++; top = self.view.safeAreaInsets.top; }
 @end
+static void TestKeptMargins(void) {
+  UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 400)], *list = [[UIScrollView alloc] initWithFrame:page.bounds];
+  page.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 20);
+  [page addSubview:list];
+  CHECK(list.layoutMargins.left == 8);
+  list.preservesSuperviewLayoutMargins = YES;
+  CHECK(list.layoutMargins.left == 16 && list.layoutMargins.right == 20 && list.layoutMargins.top == 8);
+  list.frame = CGRectMake(10, 0, 290, 400);
+  CHECK(list.layoutMargins.left == 8 && list.directionalLayoutMargins.trailing == 20);
+}
 static void TestSafeAreaTold(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
   UIViewController *root = [UIViewController new];
@@ -10457,7 +10470,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestSafeAreaTold();
+    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestKeptMargins(); TestSafeAreaTold();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();

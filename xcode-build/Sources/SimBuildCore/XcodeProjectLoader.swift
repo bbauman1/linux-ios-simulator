@@ -13,7 +13,6 @@ final class XcodeProjectFile {
     /// Absolute path of every file and group in the navigator, by object id.
     private(set) var paths: [String: String] = [:]
     private(set) var synchronizedGroups: [String] = []
-    private(set) lazy var headers = paths.values.filter { fileRole($0) == .header && Files.exists($0) }.sorted()
 
     init(path: String) throws {
         self.path = path

@@ -291,6 +291,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, readonly) CGRect simAccessibilityRect;
 @property(nonatomic) UIEdgeInsets simBarInsets;
 - (void)simSafeAreaChanged;
+- (UIEdgeInsets)simOwnMargins;  // without those of the superview
 @end
 
 @interface UIView (SIMLayoutEngine)

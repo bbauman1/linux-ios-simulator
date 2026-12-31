@@ -180,10 +180,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
 // A page's margins, unless the app set others, are wider in a wide window, and in a card of 580 points but not in one of 400. Measured on an 11-inch iPad with iOS 18.0.
-- (UIEdgeInsets)layoutMargins {
+- (UIEdgeInsets)simOwnMargins {
   if (self.simViewController && SIMOnPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
   return _layoutMargins;
 }
+// A view that keeps its superview's margins tells of those too, as far as they reach into it.
+- (UIEdgeInsets)layoutMargins { return _preservesSuperviewLayoutMargins && _superview ? self.simEffectiveMargins : self.simOwnMargins; }
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
@@ -217,7 +219,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (void)invalidateIntrinsicContentSize {
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self.superview setNeedsLayout];
+  [self.superview.layer setNeedsLayout];
 }
 
 #pragma mark Hierarchy

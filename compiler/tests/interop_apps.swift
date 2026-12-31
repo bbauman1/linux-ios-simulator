@@ -126,6 +126,24 @@ do {
 do { _ = try await session.data(from: URL(string: "http://127.0.0.1:1/")!); check(false, "refused connection") } catch let e as URLError { equal(e.code, .cannotConnectToHost, "a refused connection is a URLError") } catch { check(false, "refused: \(error)") }
 let done: String = await withCheckedContinuation { c in session.dataTask(with: base) { d, _, e in c.resume(returning: d.map { String(decoding: $0, as: UTF8.self) } ?? "\(e!)") }.resume() }
 equal(done, "GET body", "completion handler")
+// What comes before the server's own answer is not the response.
+final class Responses: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+  var codes: [Int] = [], end: CheckedContinuation<Void, Never>?
+  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    codes.append((response as? HTTPURLResponse)?.statusCode ?? -1); completionHandler(.allow)
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) { end?.resume(); end = nil }
+}
+func codes(_ url: String) async -> [Int] {
+  let told = Responses(), session = URLSession(configuration: config, delegate: told, delegateQueue: nil)
+  await withCheckedContinuation { told.end = $0; session.dataTask(with: URL(string: url)!).resume() }
+  return told.codes
+}
+equal(await codes("http://127.0.0.1:\(serve("103 Early Hints\r\nX-Early: 1\r\n\r\nHTTP/1.1 200 OK", " late"))/"), [200], "an interim answer")
+let saved = ProcessInfo.processInfo.environment["https_proxy"]
+setenv("https_proxy", "http://127.0.0.1:\(serve("200 Connection established", ""))", 1)
+equal(await codes("https://example.org/"), [], "a proxy's answer")
+if let saved { setenv("https_proxy", saved, 1) } else { unsetenv("https_proxy") }
 
 // Key-value observing with key paths
 final class Model: NSObject { @objc dynamic var name = "a"; @objc dynamic var nick: String? = nil }

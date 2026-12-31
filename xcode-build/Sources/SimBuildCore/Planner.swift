@@ -36,6 +36,8 @@ public final class Planner {
         var linkFlags: [String] = []
         /// Files that `linkFlags` name and the build makes.
         var linkInputs: [String] = []
+        /// Objects with the short names of Swift classes, for Objective-C code in all that links to this.
+        var classNames: [String] = []
         /// Libraries that the linker only looks into for what nothing else has.
         var lastLibraries: [String] = []
         /// Set when the code lives in its own shared library.
@@ -389,7 +391,7 @@ public final class Planner {
         if !swift.isEmpty {
             let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
-            output.objects += result.objects
+            output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
             // Other targets find a framework's Swift classes through its module, whose map names this header.
@@ -446,7 +448,7 @@ public final class Planner {
                 // A sticker pack, or an app that only wraps something else.
                 if target.kind == .application { diagnostics.warn("\(target.id) has no code") }
             } else {
-                try planLink(target, key, layout, objects: output.objects, usesCxx: output.usesCxx)
+                try planLink(target, key, layout, objects: output.objects + output.classNames, usesCxx: output.usesCxx)
                 completion.append(layout.binary)
                 if target.kind == .macro { output.macro = (layout.binary, target.moduleName) }
                 if target.kind.isDynamicCode {
@@ -534,14 +536,6 @@ public final class Planner {
             let path = layout.intermediates.appending(path: target.name + ".hmap")
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
             result.internal.append("-I" + path)
-            // Then those of the whole project, only for #include "Page.h".
-            var others: [String: String] = [:]
-            for path in target.projectHeaders where entries[path.lastPathComponent] == nil && others[path.lastPathComponent] == nil { others[path.lastPathComponent] = path }
-            if !others.isEmpty {
-                let path = layout.intermediates.appending(path: target.name + "-project.hmap")
-                try Files.writeIfChanged(HeaderMap.data(others), to: path)
-                result.internal.append("-iquote" + path)
-            }
         }
         if let map = target.podModuleMap {
             var text = readText(map.source) ?? ""
@@ -643,7 +637,7 @@ public final class Planner {
 
     private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
-                           hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?) {
+                           hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
         let settings = target.settings
         let folder = layout.intermediates.appending(path: "Swift")
         let module = layout.modules.appending(path: target.moduleName + ".swiftmodule")
@@ -862,9 +856,9 @@ public final class Planner {
         if let header {
             let names = folder.appending(path: "class-names.o")
             add("Name \(target.moduleName)'s classes for Objective-C", tool("name-classes", [header, toolchain.clang, names]), inputs: [header], outputs: [names])
-            return (objects + [names], needsModule ? module : nil, header)
+            return (objects, needsModule ? module : nil, header, [names])
         }
-        return (objects, needsModule ? module : nil, header)
+        return (objects, needsModule ? module : nil, header, [])
     }
 
     /// Whether a target imports Foundation, itself or through one of Apple's frameworks. The modules that stand in for parts
@@ -953,7 +947,7 @@ public final class Planner {
         if !host, !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
         let level = settings.string("GCC_OPTIMIZATION_LEVEL")
         arguments.append("-O" + (level.isEmpty ? "s" : level))
-        let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
+        let standard = settings.string(isCxx ? "CLANG_C        let objectList = try responseFile(allObjects,_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
         if isObjC {
             if !host { arguments += Self.platformMacros }
@@ -975,7 +969,7 @@ public final class Planner {
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
         if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
-            arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
+            arguments += [type == "mm" ? "-DSIM_APPLE_C        let objectList = try responseFile(allObjects,=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
@@ -1100,6 +1094,8 @@ public final class Planner {
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
         if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
+        // The compiler gives a class its short name only within the library that has the class. Library and app may have one each of the same name.
+        for dependency in links.statics + allLibraries.flatMap({ [$0] + linkClosure(of: $0).statics }) where !key.host { allObjects += (outputs[dependency]?.classNames ?? []).filter { !allObjects.contains($0) } }
         var inputs = allObjects + made
         var searched: Set<String> = []
         for dependency in allLibraries {

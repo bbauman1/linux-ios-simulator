@@ -296,7 +296,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)setSimTextMargin:(CGFloat)m {
   if (m == _simTextMargin) return;
   _simTextMargin = m;
-  UIEdgeInsets i = _contentView.layoutMargins;
+  UIEdgeInsets i = _contentView.simOwnMargins;
   i.left = i.right = m;
   _contentView.layoutMargins = i;
   [self.layer setNeedsLayout];
