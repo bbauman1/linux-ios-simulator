@@ -40,7 +40,8 @@ SIM_FOCUS(@[])
     _layer = [[[self class] layerClass] new];
     _layer.delegate = self;
     _layer.simFollowsViews = YES;
-    _layer.contentsScale = UIScreen.mainScreen.scale;
+    // Measured: views on a CAMetalLayer have a scale of 1, unless they have a drawRect:.
+    _layer.contentsScale = [_layer respondsToSelector:@selector(simShowsDrawables)] && ![self simHasDrawRect] ? 1 : UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
     _traits = [UITraitCollection simStyle:SIMSystemStyle() elevated:NO];
     _userInteractionEnabled = YES;
@@ -63,7 +64,7 @@ SIM_FOCUS(@[])
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)dealloc {
   _layer.delegate = nil;
   [_layer removeFromSuperlayer];
@@ -94,7 +95,8 @@ SIM_FOCUS(@[])
   if (counts) [self simMarkLayoutDirty];
   if (moves && _simReads) [self simInsetsMayMove];
 }
-- (CGAffineTransform)transform { return _layer.affineTransform; }
+// One in space can't be told in these terms, and iOS then says that there is none.
+- (CGAffineTransform)transform { return CATransform3DIsAffine(_layer.transform) ? _layer.affineTransform : CGAffineTransformIdentity; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
 - (CGFloat)contentScaleFactor { return _layer.contentsScale; }
@@ -551,7 +553,8 @@ void SIMUpdateStaleProperties(void) {
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
-- (BOOL)simDraws { return [self respondsToSelector:@selector(displayLayer:)] || [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simHasDrawRect { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simDraws { return [self simHasDrawRect] || ([self respondsToSelector:@selector(displayLayer:)] && ![_layer respondsToSelector:@selector(simShowsDrawables)]); }
 - (BOOL)simRedrawsOnResize { return NO; }
 - (void)drawRect:(CGRect)r {}
 - (void)setNeedsDisplay { if ([self simDraws]) [_layer setNeedsDisplay]; }

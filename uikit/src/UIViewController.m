@@ -110,7 +110,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)showViewController:(UIViewController *)vc sender:(id)sender {
   UIViewController *p = [_parentViewController targetViewControllerForAction:_cmd sender:sender];
   if (p) { [p showViewController:vc sender:sender]; return; }

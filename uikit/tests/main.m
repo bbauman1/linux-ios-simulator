@@ -450,6 +450,33 @@ static void TestControlsAndGestures(void) {
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)s { _decelerated++; }
 @end
 
+// Measured on iOS 18.0 and 27.2: room for the bars only where there is something to scroll up and down, or in a navigation
+// controller; and a view that is turned in space has no plain transform, but the outline that is seen.
+static void TestSidewaysPages(void) {
+  UIView *root = FreshRoot();
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:root.bounds];
+  ScrollLog *log = [ScrollLog new];
+  s.delegate = log;
+  [root addSubview:s];
+  CGSize size = root.bounds.size;
+  s.contentSize = CGSizeMake(size.width * 3, size.height);
+  CHECK(s.contentOffset.y == 0 && s.adjustedContentInset.top == 0 && s.adjustedContentInset.bottom == 0, "%g", s.contentOffset.y);
+  s.contentSize = CGSizeMake(size.width, 3000);
+  CHECK(s.contentOffset.y == -root.safeAreaInsets.top && s.adjustedContentInset.top == root.safeAreaInsets.top, "%g", s.contentOffset.y);
+  s.contentSize = CGSizeMake(size.width, 100);
+  CHECK(s.adjustedContentInset.top == 0);
+  s.alwaysBounceVertical = YES;
+  CHECK(s.adjustedContentInset.top == root.safeAreaInsets.top);
+  UIView *card = [[UIView alloc] initWithFrame:CGRectMake(402, 0, 402, 874)];
+  CATransform3D t = CATransform3DIdentity;
+  t.m34 = 1 / 500.0;
+  card.layer.transform = CATransform3DRotate(t, -M_PI / 3, 0, 1, 0);
+  CHECK(CGAffineTransformIsIdentity(card.transform));
+  CGRect f = card.frame;
+  CHECK(round(f.origin.x) == 449 && round(f.origin.y) == -233 && round(f.size.width) == 229 && round(f.size.height) == 1341, "%g %g %g %g", f.origin.x, f.origin.y, f.size.width, f.size.height);
+  card.layer.transform = CATransform3DMakeRotation(M_PI / 2, 0, 0, 1);
+  CHECK(fabs(card.transform.b - 1) < 1e-9);
+}
 static void TestScroll(NSString *dir) {
   UIView *root = FreshRoot();
   UIScrollView *s = [[UIScrollView alloc] initWithFrame:root.bounds];
@@ -11472,6 +11499,7 @@ int main(int argc, char **argv) {
     TestOrder();
     TestLabel();
     TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestKeptMargins(); TestToolbarInsteadOfTabs(); TestSafeAreaTold();
+    TestSidewaysPages();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();

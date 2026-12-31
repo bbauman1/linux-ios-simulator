@@ -161,20 +161,34 @@ public final class CGImage: Hashable, @unchecked Sendable {
     public let shouldInterpolate: Bool
     public let renderingIntent: CGColorRenderingIntent = .defaultIntent
     public let isMask: Bool
+    /// The pixels of a picture with more than 8 bits for each component. `ref` is then a copy for the screen.
+    let deep: DeepPixels?
 
-    init(taking ref: OpaquePointer, format: PixelFormat, space: CGColorSpace?, bytesPerRow: Int? = nil, shouldInterpolate: Bool = true, isMask: Bool = false) {
-        self.isMask = isMask
+    init(taking ref: OpaquePointer, format: PixelFormat, space: CGColorSpace?, bytesPerRow: Int? = nil, shouldInterpolate: Bool = true, isMask: Bool = false, deep: DeepPixels? = nil) {
+        self.isMask = isMask; self.deep = deep
         self.ref = ref; self.format = format; self.colorSpace = space; self.shouldInterpolate = shouldInterpolate
         width = Int(sr_image_pixel_width(ref)); height = Int(sr_image_pixel_height(ref))
-        self.bytesPerRow = bytesPerRow ?? width * format.bytes
+        self.bytesPerRow = deep?.bytesPerRow ?? bytesPerRow ?? width * format.bytes
     }
     deinit { release(ref) }
 
-    /// 8 bits per component, in gray or RGB. Other formats return nil.
+    convenience init?(_ deep: DeepPixels, space: CGColorSpace, shouldInterpolate: Bool = true) {
+        guard let ref = makeImageRef(deep.shown(space), deep.width, deep.height) else { return nil }
+        let info = CGBitmapInfo(rawValue: (deep.layout.isOpaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)
+        self.init(taking: ref, format: PixelFormat(space: nil, info: info, bitsPerPixel: nil)!, space: space, shouldInterpolate: shouldInterpolate, deep: deep)
+    }
+
+    /// 8 bits per component, or 16 or 32 as described in DeepPixels.swift, in gray or RGB. Other formats return nil.
     public convenience init?(
         width: Int, height: Int, bitsPerComponent: Int, bitsPerPixel: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: CGBitmapInfo,
         provider: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent
     ) {
+        if bitsPerComponent > 8 {
+            guard width > 0, height > 0, decode == nil, let data = provider.data, let layout = DeepLayout(space: space, info: bitmapInfo, bits: bitsPerComponent, bitsPerPixel: bitsPerPixel),
+                  bytesPerRow >= width * layout.size, data.length >= bytesPerRow * (height - 1) + width * layout.size else { return nil }
+            self.init(DeepPixels(layout: layout, width: width, height: height, bytesPerRow: bytesPerRow, data: data as Data), space: space, shouldInterpolate: shouldInterpolate)
+            return
+        }
         guard width > 0, height > 0, bitsPerComponent == 8, decode == nil, let data = provider.data,
               let format = PixelFormat(space: space, info: bitmapInfo, bitsPerPixel: bitsPerPixel),
               bytesPerRow >= width * format.bytes, data.length >= bytesPerRow * (height - 1) + width * format.bytes,
@@ -202,17 +216,17 @@ public final class CGImage: Hashable, @unchecked Sendable {
         self.init(taking: ref, format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
     }
 
-    public var bitsPerComponent: Int { 8 }
-    /// Always packed: images have 8 bits for each component, without a range beyond white.
+    public var bitsPerComponent: Int { deep.map { $0.layout.numberSize * 8 } ?? 8 }
     public var pixelFormatInfo: CGImagePixelFormatInfo { .packed }
     public var contentHeadroom: Float { 1 }
     public var decode: UnsafePointer<CGFloat>? { nil }
-    public var bitsPerPixel: Int { format.bytes * 8 }
-    public var alphaInfo: CGImageAlphaInfo { format.alpha }
-    public var bitmapInfo: CGBitmapInfo { format.info }
-    public var byteOrderInfo: CGImageByteOrderInfo { CGImageByteOrderInfo(rawValue: format.info.rawValue & 0x7000) ?? .orderDefault }
+    public var bitsPerPixel: Int { (deep?.layout.size ?? format.bytes) * 8 }
+    public var alphaInfo: CGImageAlphaInfo { deep?.layout.alpha ?? format.alpha }
+    public var bitmapInfo: CGBitmapInfo { deep?.layout.info ?? format.info }
+    public var byteOrderInfo: CGImageByteOrderInfo { CGImageByteOrderInfo(rawValue: bitmapInfo.rawValue & 0x7000) ?? .orderDefault }
     public var utType: CFString? { nil }
     public var dataProvider: CGDataProvider? {
+        if let deep { return CGDataProvider(data: deep.data as NSData) }
         var data = Data(count: bytesPerRow * height)
         data.withUnsafeMutableBytes { format.fromRGBA(readRGBA(ref), to: $0.baseAddress!, width: width, height: height, bytesPerRow: bytesPerRow) }
         return CGDataProvider(data: data as NSData)
@@ -220,6 +234,7 @@ public final class CGImage: Hashable, @unchecked Sendable {
 
     public func copy() -> CGImage? { self }
     public func copy(colorSpace: CGColorSpace) -> CGImage? {
+        if let deep { return colorSpace.model == self.colorSpace?.model ? CGImage(deep, space: colorSpace, shouldInterpolate: shouldInterpolate) : nil }
         guard colorSpace.model == self.colorSpace?.model, let ref = makeImageRef(readRGBA(ref), width, height) else { return nil }
         return CGImage(taking: ref, format: format, space: colorSpace, bytesPerRow: bytesPerRow)
     }
@@ -227,7 +242,7 @@ public final class CGImage: Hashable, @unchecked Sendable {
     public func cropping(to rect: CGRect) -> CGImage? {
         let part = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         guard !part.isNull, part.width >= 1, part.height >= 1, let ref = sr_image_create_subimage(ref, sr(part)) else { return nil }
-        return CGImage(taking: ref, format: format, space: colorSpace)
+        return CGImage(taking: ref, format: format, space: colorSpace, deep: deep?.part(Int(part.minX), Int(part.minY), Int(part.width), Int(part.height)))
     }
     // MARK: Masks
 
