@@ -33,6 +33,11 @@ typedef struct simsound_player simsound_player;
 /// `location` is a path or an http(s) address. Nothing is read before `prepare` or `play`.
 simsound_player *simsound_player_open(const char *location);
 void simsound_player_close(simsound_player *player);
+/// Changes the player's sound before its volume is applied: left and right in turn. `seconds` is the place in the file.
+enum { SIMSOUND_BEGINS = 1, SIMSOUND_ENDS = 2 };
+typedef void (*simsound_filter)(void *context, float *samples, uint32_t frames, double seconds, int state);
+/// Before the player first plays. The filter runs on the mixer's thread, and no more once the player is closed.
+void simsound_player_set_filter(simsound_player *player, simsound_filter filter, void *context);
 /// `ended` runs each time the sound has played to its end or can't be read, on the mixer's thread. It must not wait for anything.
 /// Once this or `simsound_player_close` returns, the old `ended` isn't running and won't be called, unless it is `ended` that called them.
 void simsound_player_on_end(simsound_player *player, void (*ended)(void *context), void *context);
@@ -76,6 +81,9 @@ void simsound_stretch_close(simsound_stretch *stretch);
 void simsound_stretch_reset(simsound_stretch *stretch);
 uint32_t simsound_stretch_needs(const simsound_stretch *stretch, double speed, uint32_t frames);
 void simsound_stretch_run(simsound_stretch *stretch, double speed, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
+
+/// While `on`, nothing is heard, though every voice goes on. For a phone call.
+void simsound_hush(int on);
 
 /// A new file with these bytes that lies in memory and has no name. It's gone once it's closed. -1 if that fails.
 int simsound_memory_file(const void *bytes, size_t count);

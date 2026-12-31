@@ -99,3 +99,54 @@
 #ifndef DEPRECATED_MSG_ATTRIBUTE
 #define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
 #endif
+#ifndef NS_SWIFT_DISABLE_ASYNC
+#define NS_SWIFT_DISABLE_ASYNC __attribute__((swift_async(none)))
+#endif
+#ifndef NS_SWIFT_ASYNC
+#define NS_SWIFT_ASYNC(completion) __attribute__((swift_async(not_swift_private, completion)))
+#endif
+#ifndef NS_REFINED_FOR_SWIFT_ASYNC
+#define NS_REFINED_FOR_SWIFT_ASYNC(completion) __attribute__((swift_async(swift_private, completion)))
+#endif
+#ifndef NS_SWIFT_ASYNC_NAME
+#define NS_SWIFT_ASYNC_NAME(...) __attribute__((swift_async_name(#__VA_ARGS__)))
+#endif
+#ifndef NS_SWIFT_ASYNC_NOTHROW
+#define NS_SWIFT_ASYNC_NOTHROW __attribute__((swift_async_error(none)))
+#endif
+#ifndef NS_SWIFT_ASYNC_THROWS_ON_FALSE
+#define NS_SWIFT_ASYNC_THROWS_ON_FALSE(argument) __attribute__((swift_async_error(zero_argument, argument)))
+#endif
+#ifndef NS_SWIFT_UNAVAILABLE_FROM_ASYNC
+#define NS_SWIFT_UNAVAILABLE_FROM_ASYNC(msg)
+#endif
+#ifndef NS_SWIFT_NONSENDABLE
+#define NS_SWIFT_NONSENDABLE
+#endif
+#ifndef NS_SWIFT_BRIDGED_TYPEDEF
+#define NS_SWIFT_BRIDGED_TYPEDEF __attribute__((swift_bridged_typedef))
+#endif
+#ifndef NS_HEADER_AUDIT_BEGIN
+#define SIM_AUDIT_nullability NS_ASSUME_NONNULL_BEGIN
+#define SIM_AUDIT_END_nullability NS_ASSUME_NONNULL_END
+#define SIM_AUDIT_sendability
+#define SIM_AUDIT_END_sendability
+#define SIM_AUDIT_PICK(a, b, pick, ...) pick
+#define SIM_AUDIT_1(a) SIM_AUDIT_##a
+#define SIM_AUDIT_2(a, b) SIM_AUDIT_##a SIM_AUDIT_##b
+#define SIM_AUDIT_END_1(a) SIM_AUDIT_END_##a
+#define SIM_AUDIT_END_2(a, b) SIM_AUDIT_END_##b SIM_AUDIT_END_##a
+#define NS_HEADER_AUDIT_BEGIN(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_2, SIM_AUDIT_1, )(__VA_ARGS__)
+#define NS_HEADER_AUDIT_END(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_END_2, SIM_AUDIT_END_1, )(__VA_ARGS__)
+#endif
+// Direct methods are only a faster way to call: this runtime sends all of them as messages.
+#ifndef NS_DIRECT
+#define NS_DIRECT
+#define NS_DIRECT_MEMBERS
+#endif
+#ifndef NS_PROTOCOL_REQUIRES_EXPLICIT_IMPLEMENTATION
+#define NS_PROTOCOL_REQUIRES_EXPLICIT_IMPLEMENTATION __attribute__((objc_protocol_requires_explicit_implementation))
+#endif
+#ifndef NS_WARN_UNUSED_RESULT
+#define NS_WARN_UNUSED_RESULT __attribute__((warn_unused_result))
+#endif

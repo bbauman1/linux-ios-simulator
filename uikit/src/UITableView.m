@@ -81,7 +81,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [self pick:t]; return YES; }
 - (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { self.backgroundColor = _rest ?: UIColor.clearColor; }
 - (void)cancelTrackingWithEvent:(UIEvent *)e { self.backgroundColor = _rest ?: UIColor.clearColor; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return @"Section index"; }
 @end
 

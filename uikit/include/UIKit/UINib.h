@@ -29,4 +29,16 @@ UIKIT_EXTERN UINibOptionsKey const UINibExternalObjects;
 @interface UIViewController (UINibLoadingAdditions)
 - (void)awakeFromNib;
 @end
+@interface NSLayoutConstraint (UINibLoadingAdditions)
+- (void)awakeFromNib;
+@end
+@interface UIGestureRecognizer (UINibLoadingAdditions)
+- (void)awakeFromNib;
+@end
+@interface UIBarItem (UINibLoadingAdditions)
+- (void)awakeFromNib;
+@end
+@interface UINavigationItem (UINibLoadingAdditions)
+- (void)awakeFromNib;
+@end
 NS_ASSUME_NONNULL_END
