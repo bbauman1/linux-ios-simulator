@@ -39,7 +39,7 @@ private struct ChartBodyView: View {
     guard model.hasPlane, scale.isVertical ? model.hasY : model.hasX else { return [] }
     var result: [AxisPart] = []
     for (number, set) in sets.enumerated() {
-      let (values, unit) = scale.ticks(set.values, shown: scale.isVertical ? nil : visiblePart), isNames = { if case .names = scale.domain { true } else { false } }()
+      let (values, unit) = scale.ticks(set.values, shown: scale.isVertical ? visibleYPart : visiblePart), isNames = { if case .names = scale.domain { true } else { false } }()
       let withYear = Self.years(scale) > 1, isLeading = scale.isVertical ? set.position == .leading : set.position == .top
       for (index, value) in values.enumerated() {
         guard let part = scale.part(value), part > -1e-6, part < 1 + 1e-6 else { continue }
@@ -85,45 +85,58 @@ private struct ChartBodyView: View {
   private func sideTitle(_ title: ChartOptions.Title) -> some View { TurnedLayout { axisTitle(title).lineLimit(1).rotationEffect(.degrees(-90)) } }
 
   @ViewBuilder private var plot: some View {
+    let x = parts(options.xAxis, model.x), y = parts(options.yAxis, model.y)
     if let part = visiblePart {
-      ScrollingPlot(part: part, model: model) { frame(parts(options.xAxis, model.x), []) } axis: {
-        frame(parts(options.xAxis, model.x), parts(options.yAxis, model.y), isAxisOnly: true)
-      }
-    } else { frame(parts(options.xAxis, model.x), parts(options.yAxis, model.y)) }
+      ScrollingPlot(part: part, model: model, isVertical: false) { frame(x, [], lines: (x, y)) } axis: { frame(x, y, axisOnly: .vertical) }
+    } else if let part = visibleYPart {
+      ScrollingPlot(part: part, model: model, isVertical: true) { frame([], y, lines: (x, y)) } axis: { frame(x, y, axisOnly: .horizontal) }
+    } else { frame(x, y) }
   }
   @Environment(\.systemVersion) private var systemVersion
-  private var visiblePart: Double? {
-    guard options.scrolls.contains(.horizontal) else { return nil }
-    switch model.x.domain {
-    case .continuous(let a, let b, _): let span = abs(b - a); return options.visibleX.flatMap { $0 < span && span > 0 ? $0 / span : nil }
+  private var visiblePart: Double? { options.scrolls.contains(.horizontal) ? visible(model.x, options.visibleX) : nil }
+  /// A chart scrolls along one axis at a time here.
+  private var visibleYPart: Double? { options.scrolls.contains(.vertical) && visiblePart == nil ? visible(model.y, options.visibleY) : nil }
+  private func visible(_ scale: Scale, _ length: Double?) -> Double? {
+    switch scale.domain {
+    case .continuous(let a, let b, _): let span = abs(b - a); return length.flatMap { $0 < span && span > 0 ? $0 / span : nil }
     case .names(let names):
-      let count = options.visibleX ?? 5, all = Double(names.count)
+      let count = length ?? 5, all = Double(names.count)
       // iOS 27 shows a little more: it counts from the first name to the last, as it does for numbers.
       return all > count ? count / (systemVersion >= 27 ? all - 1 : all) : nil
     }
   }
-  private func frame(_ xParts: [AxisPart], _ yParts: [AxisPart], isAxisOnly: Bool = false) -> some View {
-    ChartFrame(x: model.x, y: model.y, isAxisOnly: isAxisOnly) {
+  /// `lines` has the parts whose lines the plot shows, when the labels of an axis are elsewhere.
+  private func frame(_ xParts: [AxisPart], _ yParts: [AxisPart], lines: (x: [AxisPart], y: [AxisPart])? = nil, axisOnly: Axis? = nil) -> some View {
+    ChartFrame(x: model.x, y: model.y, axisOnly: axisOnly) {
       Group {
-        if isAxisOnly { Color.clear } else {
-          let content = ChartPlotContent(content: AnyView(PlotView(model: model, xParts: xParts, yParts: isScrolling ? parts(options.yAxis, model.y) : yParts)))
+        if axisOnly != nil { Color.clear } else {
+          let content = ChartPlotContent(content: AnyView(PlotView(model: model, xParts: lines?.x ?? xParts, yParts: lines?.y ?? yParts)))
           if let style = options.plotStyle { style(content) } else { content }
         }
       }
-      .anchorPreference(key: PlotFrameKey.self, value: .bounds) { isAxisOnly ? nil : $0 }
+      .anchorPreference(key: PlotFrameKey.self, value: .bounds) { axisOnly != nil ? nil : $0 }
       .layoutValue(key: SlotKey.self, value: .plot)
-      ForEach(xParts.filter(\.isLabel)) { label($0, isVertical: false).opacity(isAxisOnly ? 0 : 1) }
-      ForEach(yParts.filter(\.isLabel)) { label($0, isVertical: true) }
-      if !isAxisOnly {
+      labels(xParts.filter(\.isLabel), isVertical: false, options.xAxisStyle).opacity(axisOnly == .vertical ? 0 : 1)
+      labels(yParts.filter(\.isLabel), isVertical: true, options.yAxisStyle).opacity(axisOnly == .horizontal ? 0 : 1)
+      if axisOnly == nil {
         if let title = options.xTitle { axisTitle(title).layoutValue(key: SlotKey.self, value: .title(isTop: title.position == .top, inPlot: true, part: Self.part(title.alignment), spacing: title.spacing)) }
         if let title = options.yTitle, title.position != .leading, title.position != .trailing { axisTitle(title).layoutValue(key: SlotKey.self, value: .title(isTop: title.position != .bottom, inPlot: false, part: Self.part(title.alignment), spacing: title.spacing)) }
       }
     }
-    .overlayPreferenceValue(PlotFrameKey.self) { anchor in if !isAxisOnly { Layers(model: model, layers: options.overlays, anchor: anchor, takesTouches: true) } }
-    .backgroundPreferenceValue(PlotFrameKey.self) { anchor in if !isAxisOnly { Layers(model: model, layers: options.backgrounds, anchor: anchor, takesTouches: false) } }
+    .overlayPreferenceValue(PlotFrameKey.self) { anchor in if axisOnly == nil { Layers(model: model, layers: options.overlays, anchor: anchor, takesTouches: true) } }
+    .backgroundPreferenceValue(PlotFrameKey.self) { anchor in if axisOnly == nil { Layers(model: model, layers: options.backgrounds, anchor: anchor, takesTouches: false) } }
+  }
+  /// Each label finds its own place, unless the app changes the axis as a whole.
+  @ViewBuilder private func labels(_ parts: [AxisPart], isVertical: Bool, _ style: ((ChartAxisContent) -> AnyView)?) -> some View {
+    if let style, !parts.isEmpty {
+      let axis = ChartFrame(x: model.x, y: model.y, axisOnly: isVertical ? .vertical : .horizontal) {
+        Color.clear.layoutValue(key: SlotKey.self, value: .plot)
+        ForEach(parts) { label($0, isVertical: isVertical) }
+      }
+      style(ChartAxisContent(content: AnyView(axis))).layoutValue(key: SlotKey.self, value: .axis(isVertical: isVertical, isLeading: parts.allSatisfy(\.isLeading)))
+    } else { ForEach(parts) { label($0, isVertical: isVertical) } }
   }
   private static func part(_ alignment: Alignment?) -> CGFloat { alignment?.horizontal == .trailing ? 1 : alignment != nil && alignment?.horizontal != .leading ? 0.5 : 0 }
-  private var isScrolling: Bool { visiblePart != nil }
   /// What a label does that is wider than the room for its name. Measured with test app 15. Labels with a view of the app's keep their size.
   private func fit(_ part: AxisPart, isOwn: Bool, isVertical: Bool) -> LabelFit {
     guard !isVertical, part.element.anchor == nil else { return .drop }
@@ -201,12 +214,22 @@ private struct Layers: View {
   private func touches(_ proxy: ChartProxy) -> some View {
     var view = AnyView(Color.clear.contentShape(Rectangle()))
     let selections = model.options.selections
-    if !selections.isEmpty {
-      view = AnyView(view.gesture(DragGesture(minimumDistance: 0).onChanged { drag in selections.forEach { $0.set(drag.location, proxy) } }.onEnded { _ in selections.forEach { $0.set(nil, proxy) } }))
+    let single = selections.filter { !$0.isRange }, ranges = selections.filter(\.isRange)
+    // The app's own gesture comes in place of the usual ones.
+    if model.options.gestures.isEmpty {
+      if !single.isEmpty {
+        view = AnyView(view.gesture(DragGesture(minimumDistance: 0).onChanged { drag in single.forEach { $0.set((drag.location, drag.location), proxy) } }.onEnded { _ in single.forEach { $0.set(nil, proxy) } }))
+      }
+      if !ranges.isEmpty { view = AnyView(view.simultaneousGesture(SpatialEventGesture().onChanged { touches in choose(ranges, touches, proxy) }.onEnded { _ in ranges.forEach { $0.set(nil, proxy) } })) }
     }
     for gesture in model.options.gestures { view = AnyView(view.gesture(gesture(proxy))) }
     return view
   }
+}
+
+@MainActor private func choose(_ ranges: [ChartOptions.Selection], _ touches: SpatialEventCollection, _ proxy: ChartProxy) {
+  let places = touches.filter { $0.phase == .active }.map(\.location)
+  if places.count >= 2 { ranges.forEach { $0.set((places[0], places[1]), proxy) } }
 }
 
 // MARK: - Layouts
@@ -214,18 +237,26 @@ private struct Layers: View {
 private enum LabelFit: Equatable { case drop, keep, shorten, shortenAtNeighbors(andEdges: Bool) }
 private enum Slot: Sendable {
   case plot, label(value: _ChartValue, isVertical: Bool, isLeading: Bool, anchor: UnitPoint?, spacing: CGFloat?, startsAtLine: Bool, isInside: Bool, fit: LabelFit)
+  /// All labels of an axis as one view.
+  case axis(isVertical: Bool, isLeading: Bool)
   case title(isTop: Bool, inPlot: Bool, part: CGFloat, spacing: CGFloat?)
 }
 private struct SlotKey: LayoutValueKey { static let defaultValue = Slot.plot }
 /// Gives the labels the room they need along the edges, and the plot the rest.
 private struct ChartFrame: Layout {
-  let x: Scale, y: Scale, isAxisOnly: Bool
+  let x: Scale, y: Scale
+  /// Room for the labels of one axis only, without a plot.
+  let axisOnly: Axis?
   private func edges(_ subviews: Subviews) -> EdgeInsets {
     var edges = EdgeInsets(), titles = EdgeInsets()
     for view in subviews {
       if case .title(let isTop, _, _, let spacing) = view[SlotKey.self] {
         let room = view.sizeThatFits(.unspecified).height.rounded(.up) + (spacing ?? 8)
         if isTop { titles.top += room } else { titles.bottom += room }
+      }
+      if case .axis(let isVertical, let isLeading) = view[SlotKey.self] {
+        let size = view.sizeThatFits(.unspecified)
+        if isVertical { if isLeading { edges.leading = size.width } else { edges.trailing = size.width } } else if isLeading { edges.top = size.height } else { edges.bottom = size.height }
       }
       guard case .label(_, let isVertical, let isLeading, _, let spacing, _, let isInside, _) = view[SlotKey.self], !isInside else { continue }
       let size = view.sizeThatFits(.unspecified)
@@ -239,7 +270,11 @@ private struct ChartFrame: Layout {
     let edges = edges(subviews), isFree = proposal.width == nil && proposal.height == nil
     // As wide as high by itself, which `aspectRatio(contentMode:)` keeps.
     let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 300, height: isFree ? 300 : 200))
-    if isAxisOnly { return CGSize(width: edges.leading + edges.trailing, height: size.height) }
+    switch axisOnly {
+    case .vertical?: return CGSize(width: edges.leading + edges.trailing, height: size.height)
+    case .horizontal?: return CGSize(width: size.width, height: edges.top + edges.bottom)
+    case nil: break
+    }
     // A style for the plot may set its size.
     let plot = subviews.first?.sizeThatFits(.init(width: max(size.width - edges.leading - edges.trailing, 0), height: max(size.height - edges.top - edges.bottom, 0))) ?? .zero
     return CGSize(width: plot.width + edges.leading + edges.trailing, height: plot.height + edges.top + edges.bottom)
@@ -250,6 +285,9 @@ private struct ChartFrame: Layout {
     var ends: [Bool: CGFloat] = [:]
     for view in subviews {
       switch view[SlotKey.self] {
+      case .axis(let isVertical, let isLeading):
+        let size = isVertical ? CGSize(width: isLeading ? edges.leading : edges.trailing, height: plot.height) : CGSize(width: plot.width, height: isLeading ? edges.top : edges.bottom)
+        view.place(at: isVertical ? CGPoint(x: isLeading ? plot.minX - size.width : plot.maxX, y: plot.minY) : CGPoint(x: plot.minX, y: isLeading ? plot.minY - size.height : plot.maxY), anchor: .topLeading, proposal: .init(size))
       case .plot: view.place(at: plot.origin, anchor: .topLeading, proposal: .init(plot.size))
       case .title(let isTop, let inPlot, let part, _):
         let size = view.sizeThatFits(.unspecified), space = inPlot ? plot : bounds
@@ -316,28 +354,36 @@ private struct FlowLayout: Layout {
     for (view, place) in zip(subviews, places(bounds.width, subviews).0) { view.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), anchor: .topLeading, proposal: .unspecified) }
   }
 }
-/// A plot wider than the screen, whose vertical axis stays in place.
+/// A plot longer than the screen, whose other axis stays in place.
 private struct ScrollingPlot<Plot: View, AxisLabels: View>: View {
-  let part: Double, model: ChartModel
+  let part: Double, model: ChartModel, isVertical: Bool
   @ViewBuilder let plot: () -> Plot
   @ViewBuilder let axis: () -> AxisLabels
   @State private var position = ScrollPosition()
   @State private var hasStarted = false
+  private var start: Binding<_ChartValue?>? { isVertical ? model.options.scrollY : model.options.scrollX }
+  private var scale: Scale { isVertical ? model.y : model.x }
+  /// From the upper edge to where the position is counted from: numbers grow upwards, from the lower edge.
+  private func shift(_ size: CGSize) -> CGFloat { isVertical && !model.y.isNames ? size.height : 0 }
   var body: some View {
-    HStack(spacing: 0) {
+    let layout = isVertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+    layout {
       GeometryReader { space in
-        let width = space.size.width / part, start = model.options.scrollX
-        ScrollView(.horizontal) { plot().frame(width: width, height: space.size.height) }
+        let size = space.size, length = (isVertical ? size.height : size.width) / part, start = start, isVertical = isVertical
+        ScrollView(isVertical ? .vertical : .horizontal) { plot().frame(width: isVertical ? size.width : length, height: isVertical ? length : size.height) }
           .scrollIndicators(.hidden)
           .scrollPosition($position)
-          .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, new in if hasStarted, let start { start.wrappedValue = model.x.value(at: new, in: width) } }
+          .scrollTargetBehavior(ScrollEnd(behavior: model.options.scrollTarget, model: model))
+          .onScrollGeometryChange(for: CGFloat.self) { isVertical ? $0.contentOffset.y : $0.contentOffset.x } action: { _, new in if hasStarted, let start { start.wrappedValue = scale.value(at: new + shift(size), in: length) } }
           .onAppear {
-            guard !hasStarted, space.size.width > 0 else { return }
-            if let value = start?.wrappedValue, let x = model.x.position(value, in: width) { position.scrollTo(x: x) }
+            guard !hasStarted, size.width > 0 else { return }
+            if let value = start?.wrappedValue, let place = scale.position(value, in: length) {
+              if isVertical { position.scrollTo(y: max(place - shift(size), 0)) } else { position.scrollTo(x: place) }
+            }
             hasStarted = true
           }
       }
-      axis().fixedSize(horizontal: true, vertical: false)
+      axis().fixedSize(horizontal: !isVertical, vertical: isVertical)
     }
   }
 }

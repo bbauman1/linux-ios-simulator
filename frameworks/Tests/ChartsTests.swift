@@ -121,6 +121,53 @@ private struct Sliding: View {
     // Names in the colors of a gradient
     let colors = draw(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).foregroundStyle(by: .value("Kind", $0.kind)) }.chartForegroundStyleScale(range: Gradient(colors: [.yellow, .red]))).proxy!
     same([colors.foregroundStyle(for: "x"), colors.foregroundStyle(for: "y")].map { String(describing: $0!) } , [0.0, 1].map { String(describing: AnyShapeStyle(Color.yellow.mix(with: .red, by: $0))) }, "names in a gradient")
+
+    // Scales with their own domain and type
+    func resolved(_ proxy: ChartProxy, _ value: Double) -> String { String(describing: proxy.foregroundStyle(for: value)!) }
+    func mix(_ part: Double) -> String { String(describing: AnyShapeStyle(Color.yellow.mix(with: .red, by: part))) }
+    let heat = Chart(1..<11, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0)).foregroundStyle(by: .value("Heat", Double($0))) }
+    same(resolved(draw(heat.chartForegroundStyleScale(domain: 0...20, range: Gradient(colors: [.yellow, .red]))).proxy!, 5), mix(0.25), "a color scale with its own domain")
+    same(resolved(draw(heat.chartForegroundStyleScale(domain: 1...100, range: [Color.yellow, .red], type: .log)).proxy!, 10), mix(0.5), "and its own type")
+    let sized = Chart([0.0, 5, 10], id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0)).symbolSize(by: .value("Size", $0)) }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+    func widths(_ chart: some View) -> [Int] { draw(chart).nodes.filter(isRound).map { Int($0.frame.width.rounded()) }.sorted() }
+    same(widths(sized.chartSymbolSizeScale(domain: 0...10, range: [0, .pi * 400])), [0, 28, 40], "sizes in a range")
+    same(widths(sized.chartSymbolSizeScale(mapping: { (value: Double) in value > 4 ? .pi * 100 : .pi * 25 })), [10, 20, 20], "sizes from a closure")
+    let shapes = draw(Chart(items) { PointMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).symbol(by: .value("Kind", $0.kind)) }.chartSymbolScale(domain: ["y", "x"], range: [BasicChartSymbolShape.square, .circle])).proxy!
+    same(shapes.symbol(for: "x").map { $0.path(in: CGRect(x: 0, y: 0, width: 1, height: 1)) == BasicChartSymbolShape.circle.path(in: CGRect(x: 0, y: 0, width: 1, height: 1)) }, true, "symbols in the order of the domain")
+
+    // An axis changed as a whole keeps the plot's size.
+    let plain = draw(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }).proxy!.plotSize
+    let styled = draw(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }.chartXAxisStyle { $0.opacity(0.5) }.chartYAxisStyle { $0.background(.yellow) })
+    same(styled.proxy!.plotSize, plain, "styled axes take the same room")
+    same(styled.nodes.contains { $0.opacity == 0.5 }, true, "and the style reaches them")
+
+    // Up and down
+    final class Place { var y = 0.0, x = 0.0 }
+    let place = Place()
+    func rows(_ behavior: ValueAlignedChartScrollTargetBehavior) -> ViewHost {
+      ViewHost(size: CGSize(width: 300, height: 200), rootView: Chart(0..<100, id: \.self) { PointMark(x: .value("x", $0 % 10), y: .value("y", $0)) }
+        .chartYScale(domain: 0...100).chartXAxis(.hidden).chartYAxis(.hidden).chartScrollableAxes(.vertical).chartYVisibleDomain(length: 20)
+        .chartScrollPosition(y: Binding(get: { place.y }, set: { place.y = $0 })).chartScrollTargetBehavior(behavior))
+    }
+    place.y = 40
+    let scrolled = rows(.valueAligned(unit: 5))
+    _ = scrolled.render(); scrolled.advance(to: 1); _ = scrolled.render()
+    same(place.y.rounded(), 40, "starts with the value at the lower edge")
+    // 1000 points for 100: a drag of 33 points down shows higher values, and ends at a multiple of five.
+    scrolled.touchBegan(at: CGPoint(x: 150, y: 80), time: 2)
+    for step in 1...10 { scrolled.touchMoved(at: CGPoint(x: 150, y: 80 + Double(step) * 4.3), time: 2 + Double(step) / 10) }
+    scrolled.touchMoved(at: CGPoint(x: 150, y: 123), time: 3.4)
+    scrolled.touchEnded(at: CGPoint(x: 150, y: 123), time: 3.5)
+    for step in 1...60 { scrolled.advance(to: 3.5 + Double(step) / 20); _ = scrolled.render() }
+    same((place.y * 100).rounded() / 100, 45, "and stops at a multiple of the unit")
+
+    // Ranges, through the proxy as an app's own gesture does it
+    final class Chosen { var range: ClosedRange<Int>?, value: Int? }
+    let chosen = Chosen()
+    let choice = draw(Chart(0..<11, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0)) }.chartXAxis(.hidden).chartYAxis(.hidden)
+      .chartXSelection(range: Binding(get: { chosen.range }, set: { chosen.range = $0 })).chartXSelection(value: Binding(get: { chosen.value }, set: { chosen.value = $0 }))).proxy!
+    choice.selectXRange(from: 240, to: 60); choice.selectXValue(at: 150)
+    same(chosen.range, 2...8, "a range of values"); same(chosen.value, 5, "and a single one")
     finish("Charts")
   }
 }
