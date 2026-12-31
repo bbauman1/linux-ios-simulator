@@ -321,7 +321,7 @@ FIXES = {
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'^- \((BOOL|void)\) (begin|end)ContentAccess;', r'- (\1) \2ContentAccess __attribute__((swift_name("\2ContentAccess()")));'), (r'^- \(BOOL\) isContentDiscarded;', '- (BOOL) isContentDiscarded __attribute__((swift_name("isContentDiscarded()")));'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^- \(id\) init;', r'NS_ASSUME_NONNULL_END\n#ifdef __swift__\n- (nonnull id) init;\n#else\n- (id) init;\n#endif\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -373,6 +373,18 @@ FIXES = {
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [
+                       # Sessions here have no background, wait for nothing and make no streams, so these are never called.
+                       (r"^@protocol NSURLSessionDelegate <NSObject>\n@optional", r'''typedef NS_ENUM(NSInteger, NSURLSessionDelayedRequestDisposition) {
+  NSURLSessionDelayedRequestContinueLoading = 0, NSURLSessionDelayedRequestUseNewRequest = 1, NSURLSessionDelayedRequestCancel = 2
+};
+\g<0>
+- (void) URLSessionDidFinishEventsForBackgroundURLSession: (NSURLSession *)session;'''),
+                       (r"^@protocol NSURLSessionTaskDelegate <NSURLSessionDelegate>\n@optional", r'''\g<0>
+- (void) URLSession: (NSURLSession *)session taskIsWaitingForConnectivity: (NSURLSessionTask *)task;
+- (void) URLSession: (NSURLSession *)session task: (NSURLSessionTask *)task willBeginDelayedRequest: (NSURLRequest *)request completionHandler: (void (^)(NSURLSessionDelayedRequestDisposition disposition, NSURLRequest *_Nullable newRequest))completionHandler;'''),
+                       (r"^@protocol NSURLSessionDataDelegate <NSURLSessionTaskDelegate>\n@optional", r'''@class NSURLSessionStreamTask;
+\g<0>
+- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask didBecomeStreamTask: (NSURLSessionStreamTask *)streamTask;'''),
                        (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
                        (r'^@property NSInteger networkServiceType;', '@property NSInteger networkServiceType __attribute__((swift_private));'),
                        (r'^@property \([^)]*\) NSArray\s*\*\s*protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),

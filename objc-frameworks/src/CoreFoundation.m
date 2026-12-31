@@ -62,12 +62,28 @@ unsigned long CFStringConvertEncodingToNSStringEncoding(CFStringEncoding e) {
     case kCFStringEncodingUTF16: return NSUTF16StringEncoding;
     case kCFStringEncodingUTF16BE: return NSUTF16BigEndianStringEncoding;
     case kCFStringEncodingUTF16LE: return NSUTF16LittleEndianStringEncoding;
+    case kCFStringEncodingISOLatin2: return NSISOLatin2StringEncoding;
+    case kCFStringEncodingWindowsLatin2: return NSWindowsCP1250StringEncoding;
+    case kCFStringEncodingWindowsCyrillic: return NSWindowsCP1251StringEncoding;
+    case kCFStringEncodingWindowsGreek: return NSWindowsCP1253StringEncoding;
+    case kCFStringEncodingWindowsLatin5: return NSWindowsCP1254StringEncoding;
+    case kCFStringEncodingISO_2022_JP: return NSISO2022JPStringEncoding;
+    case kCFStringEncodingEUC_JP: return NSJapaneseEUCStringEncoding;
+    case kCFStringEncodingShiftJIS: case kCFStringEncodingDOSJapanese: return NSShiftJISStringEncoding;
+    case kCFStringEncodingEUC_KR: return NSKoreanEUCStringEncoding;
+    case kCFStringEncodingKOI8_R: return NSKOI8RStringEncoding;
+    case kCFStringEncodingBig5: return NSBIG5StringEncoding;
+    case kCFStringEncodingEUC_CN: case kCFStringEncodingGB_2312_80: case kCFStringEncodingGBK_95: case kCFStringEncodingGB_18030_2000:
+      return NSGB2312StringEncoding;  // the part of the newer ones that GNUstep knows
     default: return NSUTF8StringEncoding;
   }
 }
 CFStringEncoding CFStringConvertNSStringEncodingToEncoding(unsigned long n) {
   static const CFStringEncoding all[] = {kCFStringEncodingUTF8, kCFStringEncodingMacRoman, kCFStringEncodingWindowsLatin1, kCFStringEncodingISOLatin1,
-    kCFStringEncodingASCII, kCFStringEncodingUTF16, kCFStringEncodingUTF16BE, kCFStringEncodingUTF16LE};
+    kCFStringEncodingASCII, kCFStringEncodingUTF16, kCFStringEncodingUTF16BE, kCFStringEncodingUTF16LE,
+    kCFStringEncodingISOLatin2, kCFStringEncodingWindowsLatin2, kCFStringEncodingWindowsCyrillic, kCFStringEncodingWindowsGreek,
+    kCFStringEncodingWindowsLatin5, kCFStringEncodingISO_2022_JP, kCFStringEncodingEUC_JP, kCFStringEncodingShiftJIS, kCFStringEncodingEUC_KR,
+    kCFStringEncodingKOI8_R, kCFStringEncodingBig5, kCFStringEncodingEUC_CN};
   for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (CFStringConvertEncodingToNSStringEncoding(all[i]) == n) return all[i];
   return kCFStringEncodingInvalidId;
 }

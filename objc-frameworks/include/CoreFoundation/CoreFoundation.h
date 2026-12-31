@@ -135,7 +135,13 @@ CF_EXPORT CFAbsoluteTime CFAbsoluteTimeGetCurrent(void);
 typedef uint32_t CFStringEncoding;
 enum { kCFStringEncodingMacRoman = 0, kCFStringEncodingWindowsLatin1 = 0x0500, kCFStringEncodingISOLatin1 = 0x0201,
        kCFStringEncodingASCII = 0x0600, kCFStringEncodingUTF8 = 0x08000100, kCFStringEncodingUTF16 = 0x0100,
-       kCFStringEncodingUTF16BE = 0x10000100, kCFStringEncodingUTF16LE = 0x14000100, kCFStringEncodingInvalidId = 0xffffffffU };
+       kCFStringEncodingUTF16BE = 0x10000100, kCFStringEncodingUTF16LE = 0x14000100,
+       kCFStringEncodingISOLatin2 = 0x0202, kCFStringEncodingDOSLatinUS = 0x0400, kCFStringEncodingDOSJapanese = 0x0420,
+       kCFStringEncodingWindowsLatin2 = 0x0501, kCFStringEncodingWindowsCyrillic = 0x0502, kCFStringEncodingWindowsGreek = 0x0503,
+       kCFStringEncodingWindowsLatin5 = 0x0504, kCFStringEncodingGB_2312_80 = 0x0630, kCFStringEncodingGBK_95 = 0x0631,
+       kCFStringEncodingGB_18030_2000 = 0x0632, kCFStringEncodingISO_2022_JP = 0x0820, kCFStringEncodingEUC_JP = 0x0920,
+       kCFStringEncodingEUC_CN = 0x0930, kCFStringEncodingEUC_KR = 0x0940, kCFStringEncodingShiftJIS = 0x0A01,
+       kCFStringEncodingKOI8_R = 0x0A02, kCFStringEncodingBig5 = 0x0A03, kCFStringEncodingInvalidId = 0xffffffffU };
 typedef CF_OPTIONS(CFOptionFlags, CFStringCompareFlags) { kCFCompareCaseInsensitive = 1, kCFCompareBackwards = 4, kCFCompareNumerically = 64 };
 #if __has_feature(objc_arc)
 #define CFSTR(s) ((__bridge CFStringRef)@"" s)
