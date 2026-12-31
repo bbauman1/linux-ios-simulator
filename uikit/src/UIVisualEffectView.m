@@ -236,11 +236,10 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 @end
 
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
-- (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
-- (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
+- (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp:nil]; return self; }
+- (instancetype)initWithEffect:(UIVisualEffect *)e { if ((self = [super initWithFrame:CGRectZero])) [self simSetUp:e]; return self; }
 - (instancetype)initWithCoder:(NSCoder *)coder {
-  if ((self = [self initSim:nil frame:SIMNibFrame(coder)])) {
-    SIMNibDecode(coder, self);
+  if ((self = [super initWithCoder:coder])) {  // by way of initWithFrame:
     NSNumber *blur = SIMNibCreationValue(coder, @"blurEffectStyle"), *vibrancy = SIMNibCreationValue(coder, @"vibrancyEffectStyle");
     if (blur) {
       UIBlurEffect *b = [UIBlurEffect effectWithStyle:blur.integerValue];
@@ -249,20 +248,17 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
   }
   return self;
 }
-- (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    // The effect sits on a view of its own, so that the content is always above it.
-    _back = [[UIVisualEffectBackdropView alloc] initWithFrame:self.bounds];
-    _back.userInteractionEnabled = NO;
-    _contentView = [[UIView alloc] initWithFrame:self.bounds];
-    _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self addSubview:_back];
-    [self addSubview:_contentView];
-    _effect = [e copy];
-    if (e) [self simOffer];
-    [self simEffect];
-  }
-  return self;
+- (void)simSetUp:(UIVisualEffect *)e {
+  // The effect sits on a view of its own, so that the content is always above it.
+  _back = [[UIVisualEffectBackdropView alloc] initWithFrame:self.bounds];
+  _back.userInteractionEnabled = NO;
+  _contentView = [[UIView alloc] initWithFrame:self.bounds];
+  _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self addSubview:_back];
+  [self addSubview:_contentView];
+  _effect = [e copy];
+  if (e) [self simOffer];
+  [self simEffect];
 }
 - (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simOffer]; [self simEffect]; [self setNeedsLayout]; [_contentView simPaintOnGlass]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simEffect]; }

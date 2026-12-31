@@ -16,11 +16,6 @@ extension AppIntent {
   public func requestChoice(between: [IntentChoiceOption], dialog: IntentDialog?) async throws -> IntentChoiceOption { throw _unavailable() }
   @discardableResult public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, content: @escaping () -> Content) async throws -> IntentChoiceOption { throw _unavailable() }
   public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, view: Content) async throws -> IntentChoiceOption { throw _unavailable() }
-  public func requestConfirmation(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog) async throws { throw _unavailable() }
-  public func requestConfirmation<Content>(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog?, showDialogAsPrompt: Bool, content: @escaping () -> Content) async throws { throw _unavailable() }
-  public func requestConfirmation<Snippet>(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog?, showDialogAsPrompt: Bool, snippetIntent: Snippet) async throws { throw _unavailable() }
-  public func requestConfirmation<Result>(result: Result, confirmationActionName: ConfirmationActionName, showPrompt: Bool) async throws { throw _unavailable() }
-  public func requestConfirmation<Result>(output: Result, confirmationActionName: ConfirmationActionName, showPrompt: Bool) async throws { throw _unavailable() }
 }
 public struct IntentExecutionTargets: @unchecked Sendable {
   private var _which = ""
@@ -40,7 +35,7 @@ extension IntentModes { public struct Current: @unchecked Sendable {
 public protocol DeprecatedAppIntent: AppIntent {
   associatedtype ReplacementIntent
 }
-public protocol SearchCriteria {
+public protocol SearchCriteria: Hashable, Sendable {
   associatedtype SearchScopes
 }
 public struct EntityCollectionSearchCriteria: @unchecked Sendable {
@@ -62,7 +57,7 @@ public protocol CustomURLRepresentationParameterConvertible {
 extension CustomURLRepresentationParameterConvertible {
   public var urlRepresentationParameter: String? { nil }
 }
-public protocol PlayVideoIntent: AppIntent {
+public protocol PlayVideoIntent: SystemIntent {
   var term: String { get }
   static var supportedCategories: [VideoCategory] { get }
 }
@@ -77,7 +72,7 @@ public enum VideoCategory: Sendable {
 }
 public protocol PushToTalkTransmissionIntent: SystemIntent {
 }
-public enum IntentWidgetFamily: Sendable {
+public enum IntentWidgetFamily: Hashable, Sendable {
   case accessoryCircular
   case accessoryCorner
   case accessoryInline
@@ -103,7 +98,7 @@ public protocol CustomIntentMigratedAppIntent: AppIntent {
 extension CustomIntentMigratedAppIntent {
   public static var intentClassName: String { "" }
 }
-public protocol UndoableIntent: AppIntent {
+public protocol UndoableIntent: SystemIntent {
   var undoManager: UndoManager? { get }
 }
 extension UndoableIntent {
@@ -118,7 +113,7 @@ public struct IntentCancellationReason: @unchecked Sendable {
   public static var userCancelled: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "userCancelled"; return it }
   init() {}
 }
-public protocol LongRunningIntent: AppIntent {
+public protocol LongRunningIntent: ProgressReportingIntent {
   @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T
   @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T
 }
@@ -130,26 +125,6 @@ public struct LongRunningTaskOptions: @unchecked Sendable {
   private var _which = ""
   public static var requiresGPU: LongRunningTaskOptions { var it = LongRunningTaskOptions(); it._which = "requiresGPU"; return it }
   init() {}
-}
-/// Predictions tell the system what to suggest. Nothing asks for them here.
-public protocol PredictableIntent: AppIntent {
-  associatedtype PredictionConfiguration: IntentPredictionConfiguration
-  @IntentPredictionsBuilder<Self> static var predictionConfiguration: PredictionConfiguration { get }
-}
-public protocol IntentPredictionConfiguration<Intent> {
-  associatedtype Intent: AppIntent
-}
-public struct IntentPrediction<Intent: AppIntent>: IntentPredictionConfiguration, @unchecked Sendable {
-  public init(displayRepresentation: @escaping () -> DisplayRepresentation) {}
-  public init<Value>(parameters: KeyPath<Intent, IntentParameter<Value>>, displayRepresentation: @escaping (Value) -> DisplayRepresentation) {}
-  public init<A, B, each Value>(parameters: (KeyPath<Intent, IntentParameter<A>>, KeyPath<Intent, IntentParameter<B>>, repeat KeyPath<Intent, IntentParameter<each Value>>),
-                                displayRepresentation: @escaping (A, B, repeat each Value) -> DisplayRepresentation) {}
-}
-public struct TupleIntentPrediction<Intent: AppIntent>: IntentPredictionConfiguration, @unchecked Sendable {}
-@resultBuilder public enum IntentPredictionsBuilder<Intent: AppIntent> {
-  public static func buildExpression(_ prediction: IntentPrediction<Intent>) -> IntentPrediction<Intent> { prediction }
-  public static func buildBlock(_ prediction: IntentPrediction<Intent>) -> IntentPrediction<Intent> { prediction }
-  public static func buildBlock(_ predictions: IntentPrediction<Intent>...) -> TupleIntentPrediction<Intent> { TupleIntentPrediction() }
 }
 extension IntentParameter {
   public convenience init<OptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, optionsProvider: OptionsProvider) { self.init() }
@@ -501,11 +476,11 @@ public struct BoolFromStringResolver: @unchecked Sendable {
 public struct URLFromStringResolver: @unchecked Sendable {
   init() {}
 }
-public protocol Resolver {
+public protocol Resolver: Hashable, Sendable {
   associatedtype Input
   associatedtype Output
 }
-public protocol ResolverSpecification {
+public protocol ResolverSpecification: Hashable, Sendable, Sequence {
   associatedtype Output
 }
 public struct EmptyResolverSpecification: @unchecked Sendable {
@@ -515,14 +490,14 @@ public struct StringSearchCriteriaFromStringResolverSpecificification: @unchecke
   init() {}
 }
 public enum ResolverSpecificationBuilder: Sendable {
-  public static func buildExpression<ResolverType>(_ a: ResolverType) -> ResolverType { _missing("buildExpression") }
+  public static func buildExpression<ResolverType>(_ a: ResolverType) -> ResolverType { a }
 }
 extension ResolverSpecificationBuilder { public struct Specification: @unchecked Sendable {
   init() {}
 } }
-public protocol RangeCheckingResolver {
+public protocol RangeCheckingResolver: Resolver {
 }
-public protocol RangeComparableProperty {
+public protocol RangeComparableProperty: Comparable {
 }
 public struct IntentChoiceOption: @unchecked Sendable {
   private var _which = ""
@@ -542,7 +517,7 @@ extension IntentChoiceOption { public struct Style: @unchecked Sendable {
 public struct ConfirmationConditions: @unchecked Sendable {
   private var _which = ""
   public static var lowConfidenceSource: ConfirmationConditions { var it = ConfirmationConditions(); it._which = "lowConfidenceSource"; return it }
-  init() {}
+  public init() {}
 }
 public protocol ResultsCollection {
   associatedtype Result
@@ -585,32 +560,30 @@ public struct IntentDeprecation: @unchecked Sendable {
   public init(message: LocalizedStringResource) { self.message = message }
   init() {}
 }
-public protocol IntentValueConvertible {
+public protocol IntentValueConvertible: IntentValueExpressing {
   func makeContainer(context: IntentValueContainer.ConversionContext) -> IntentValueContainer
 }
 extension IntentValueConvertible {
   public func makeContainer(context: IntentValueContainer.ConversionContext) -> IntentValueContainer { IntentValueContainer() }
 }
-public protocol IntentValueConvertibleWrapper {
+public protocol IntentValueConvertibleWrapper: IntentValueConvertible {
   associatedtype BaseValue
   var baseValue: Self.BaseValue { get }
 }
-public protocol IntentValueExpressing {
+public protocol IntentValueExpressing: Sendable {
   func makeExpression() -> IntentValueExpression
 }
 extension IntentValueExpressing {
   public func makeExpression() -> IntentValueExpression { IntentValueExpression() }
 }
-public protocol IntentValueQuery {
+public protocol IntentValueQuery: PersistentlyIdentifiable, Sendable {
   associatedtype Input
   associatedtype Result
-  associatedtype ResultValue
+  associatedtype ResultValue = Self.Result
   func values(for a: Self.Input) async throws -> Self.Result
   static var allowedExecutionTargets: IntentExecutionTargets { get }
 }
-extension IntentValueQuery {
-  public func values(for a: Self.Input) async throws -> Self.Result { throw _unavailable() }
-}
+extension IntentValueQuery { public static var allowedExecutionTargets: IntentExecutionTargets { .default } }
 public struct IntentValueContainer: Equatable, @unchecked Sendable {
   init() {}
   public func makeExpression() -> IntentValueExpression { _idle(); return IntentValueExpression() }
@@ -635,23 +608,23 @@ public struct EntityOwnership: @unchecked Sendable {
   public static var unknown: EntityOwnership { var it = EntityOwnership(); it._which = "unknown"; return it }
   init() {}
 }
-public protocol FileEntity {
+public protocol FileEntity: AppEntity {
   static var supportedContentTypes: [UTType] { get }
 }
 extension FileEntity {
   public static var supportedContentTypes: [UTType] { [] }
 }
-public protocol SyncableEntity {
+public protocol SyncableEntity: AppEntity {
 }
-public protocol UniqueAppEntity {
+public protocol UniqueAppEntity: AppEntity {
 }
-public protocol OwnershipProvidingEntity {
+public protocol OwnershipProvidingEntity: AppEntity {
   var ownership: EntityOwnership { get }
 }
-public protocol AppUnionValue {
+public protocol AppUnionValue: TypeDisplayRepresentable {
   associatedtype Cases
 }
-public protocol AppUnionValueCasesProviding {
+public protocol AppUnionValueCasesProviding: AppEnum {
   associatedtype UnionValue
 }
 public protocol AppEntityCollectionValue {
@@ -688,7 +661,7 @@ public protocol AppEntityAnnotatable {
 extension AppEntityAnnotatable {
   public var appEntityIdentifier: EntityIdentifier? { nil }
 }
-public protocol IndexedEntityQuery {
+public protocol IndexedEntityQuery: EntityQuery {
 }
 extension EnumerableEntityQuery {
   public static var findIntentDescription: IntentDescription? { nil }
@@ -699,7 +672,7 @@ public enum StringComparisonOperator: Sendable {
   case hasPrefix
   case hasSuffix
 }
-public protocol UniqueAppEntityQuery {
+public protocol UniqueAppEntityQuery: EnumerableEntityQuery {
   associatedtype Unique
   func uniqueEntity() async throws -> Self.Unique
 }
@@ -723,23 +696,23 @@ public struct EntityPropertyModifiers: @unchecked Sendable {
 extension DisplayRepresentation {
   public init(title: LocalizedStringResource, subtitle: LocalizedStringResource? = nil, synonyms: [LocalizedStringResource], image: @escaping () async throws -> DisplayRepresentation.Image?) { self.title = title; self.subtitle = subtitle; self.synonyms = synonyms }
 }
-public protocol StaticDisplayRepresentable {
+public protocol StaticDisplayRepresentable: CaseDisplayRepresentable, TypeDisplayRepresentable {
 }
-public protocol CaseDisplayRepresentable {
+public protocol CaseDisplayRepresentable: CustomLocalizedStringResourceConvertible, CaseIterable, Hashable {
   var localizedStringResource: LocalizedStringResource { get }
 }
 public struct IntentValueRepresentation: @unchecked Sendable {
   init() {}
 }
-public protocol URLRepresentableEntity {
+public protocol URLRepresentableEntity: AppEntity, CustomURLRepresentationParameterConvertible {
   var urlRepresentation: URL? { get }
 }
 extension URLRepresentableEntity {
   public var urlRepresentation: URL? { nil }
 }
-public protocol AppValue {
+public protocol AppValue: PersistentlyIdentifiable, TypeDisplayRepresentable, Sendable {
 }
-public protocol AnyIntentValue {
+public protocol AnyIntentValue: Sendable {
   associatedtype Value
   var title: LocalizedStringResource { get }
   var isOptional: Bool { get }
@@ -754,7 +727,7 @@ public struct EnumURLRepresentation: @unchecked Sendable {
 extension EnumURLRepresentation { public struct EnumSingleURLRepresentation: @unchecked Sendable {
   init() {}
 } }
-public protocol URLRepresentableEnum {
+public protocol URLRepresentableEnum: AppEnum, CustomURLRepresentationParameterConvertible {
   var urlRepresentation: URL? { get }
 }
 extension URLRepresentableEnum {
@@ -845,27 +818,30 @@ extension IntentPaymentMethod { public enum PaymentType: Sendable {
 public struct IntentResponseStream: @unchecked Sendable {
   init() {}
 }
+/// Marked with @main in an extension of its own.
 public protocol AppIntentsExtension {
+  init()
 }
-public protocol AssistantEnum {
+extension AppIntentsExtension { public static func main() throws { _ = Self(); dispatchMain() } }
+public protocol AssistantEnum: AppEnum {
 }
-public protocol AssistantEntity {
+public protocol AssistantEntity: AppEntity {
 }
-public protocol AssistantIntent {
+public protocol AssistantIntent: AppIntent {
 }
-public protocol AssistantSchemaEnum {
+public protocol AssistantSchemaEnum: AssistantEnum {
   static var isAssistantOnly: Bool { get }
 }
 extension AssistantSchemaEnum {
   public static var isAssistantOnly: Bool { false }
 }
-public protocol AssistantSchemaEntity {
+public protocol AssistantSchemaEntity: AssistantEntity {
   static var isAssistantOnly: Bool { get }
 }
 extension AssistantSchemaEntity {
   public static var isAssistantOnly: Bool { false }
 }
-public protocol AssistantSchemaIntent {
+public protocol AssistantSchemaIntent: AssistantIntent {
   static var isAssistantOnly: Bool { get }
 }
 extension AssistantSchemaIntent {
@@ -892,7 +868,7 @@ public protocol SnippetIntent: AppIntent {
 extension SnippetIntent {
   public static func reload() {  }
 }
-public protocol SnippetRepresentableEntity {
+public protocol SnippetRepresentableEntity: AppEntity {
   static var snippet: Self.Body { get }
   associatedtype Body
 }
@@ -942,7 +918,7 @@ public protocol TargetContentProvidingIntent: AppIntent {
 extension TargetContentProvidingIntent {
   public var contentIdentifier: String { "" }
 }
-public protocol UISceneAppIntent: AppIntent {
+public protocol UISceneAppIntent: TargetContentProvidingIntent {
   var contentIdentifier: String { get }
 }
 extension UISceneAppIntent {
@@ -1017,9 +993,9 @@ public struct IntentVisibility: @unchecked Sendable {
   public static var `internal`: IntentVisibility { var it = IntentVisibility(); it._which = "internal"; return it }
   init() {}
 }
-public protocol ToolIntent {
+public protocol ToolIntent: AppIntent {
 }
-public protocol GenerableEntity {
+public protocol GenerableEntity: TransientAppEntity {
 }
 public struct AppEntityTraits: @unchecked Sendable {
   private var _which = ""
@@ -1126,7 +1102,7 @@ public struct ConfirmationActionName: @unchecked Sendable {
 }
 public protocol StartDiveIntent: SystemIntent {
 }
-public protocol StartWorkoutIntent: SystemIntent {
+public protocol StartWorkoutIntent: InstanceDisplayRepresentable, SystemIntent {
   associatedtype WorkoutStyle
   var workoutStyle: Self.WorkoutStyle { get }
   static var suggestedWorkouts: [Self] { get }
@@ -1140,13 +1116,16 @@ public protocol PauseWorkoutIntent: SystemIntent {
 }
 public protocol ResumeWorkoutIntent: SystemIntent {
 }
-public protocol SetFocusFilterIntent: AppIntent {
-  static var current: Self { get }
+public protocol SetFocusFilterIntent: AppIntent, InstanceDisplayRepresentable {
+  static var current: Self { get async throws }
   static func suggestedFocusFilters(for a: FocusFilterSuggestionContext) async -> [Self]
   var appContext: FocusFilterAppContext { get }
   static func invalidateFocusFilterAppContext()
 }
 extension SetFocusFilterIntent {
+  /// No Focus asks for a filter here.
+  public static var current: Self { get async throws { throw SetFocusFilterIntentError.notFound } }
+  public var appContext: FocusFilterAppContext { FocusFilterAppContext(notificationFilterPredicate: nil) }
   public static func suggestedFocusFilters(for a: FocusFilterSuggestionContext) async -> [Self] { [] }
   public static func invalidateFocusFilterAppContext() {  }
 }
@@ -1170,21 +1149,4 @@ public protocol CustomAppIntentErrorConvertible {
 public protocol AudioStartingIntent: SystemIntent {
 }
 public protocol LiveActivityStartingIntent: SystemIntent {
-}
-extension NSUserActivity {
-  /// Which of the app's entities is on screen. Nothing asks for it here.
-  public var appEntityIdentifier: EntityIdentifier? {
-    get {
-      #if SIM_OBJC_RUNTIME
-      nil
-      #else
-      _entity as? EntityIdentifier
-      #endif
-    }
-    set {
-      #if !SIM_OBJC_RUNTIME
-      _entity = newValue
-      #endif
-    }
-  }
 }

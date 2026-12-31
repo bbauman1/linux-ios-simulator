@@ -124,7 +124,7 @@ def rename(m):
 for path in (inc / "UIKit").glob("*.h"):
     text = path.read_text()
     text = re.sub(r"^@(interface|protocol) (\w+)(?! *\()(?! *;)", rename, text, flags=re.M)
-    text = re.sub(r"(id<UIContentConfiguration> contentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
+    text = re.sub(r"(id<UIContentConfiguration> (?:c|headerC|footerC)ontentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
     for cls, start in DESIGNATED.items():
         first = start.split(":")[0]
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)

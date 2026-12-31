@@ -252,11 +252,12 @@ final class XcodeProjectLoader {
             }
         }
 
-        // A product that is linked only for other platforms, such as macOS, isn't built for iOS either.
-        let linked = object.strings("buildPhases").compactMap { file.object($0) }.flatMap { $0.strings("files") }.compactMap { file.object($0) }
-        let wanted = Set(linked.filter(\.appliesToIOS).compactMap { $0.string("productRef") })
-        let elsewhere = Set(linked.compactMap { $0.string("productRef") }).subtracting(wanted)
-        for product in object.strings("packageProductDependencies") where !elsewhere.contains(product) { addPackageProduct(product, to: target, in: file) }
+        // The target's list doesn't say that a product is only linked on the Mac, its entry in a build phase does.
+        let uses = object.strings("buildPhases").flatMap { file.object($0)?.strings("files") ?? [] }.compactMap { file.object($0) }
+        for product in object.strings("packageProductDependencies") {
+            let own = uses.filter { $0.string("productRef") == product }
+            if own.isEmpty || own.contains(where: \.appliesToIOS) { addPackageProduct(product, to: target, in: file) }
+        }
         for dependency in object.strings("dependencies") { addDependency(dependency, to: target, in: file) }
 
         var reachedSources = false
@@ -314,7 +315,8 @@ final class XcodeProjectLoader {
         switch phase.isa {
         case "PBXSourcesBuildPhase":
             for buildFile in buildFiles {
-                let flags = splitWords(buildFile["settings"]?.dictionary?.string("COMPILER_FLAGS") ?? "")
+                let set = buildFile["settings"]?.dictionary
+                let flags = splitWords(set?.string("COMPILER_FLAGS") ?? "") + (set?.strings("ATTRIBUTES") ?? []).filter { $0 == "no_codegen" }
                 for path in expandReference(buildFile.string("fileRef"), in: file) {
                     addMember(path.path, region: path.region, flags: flags, to: target)
                 }
@@ -431,7 +433,7 @@ final class XcodeProjectLoader {
             if target.sources.contains(where: { $0.path == path }) {
                 graph.diagnostics.warn("\(target.id) lists this file twice", path: path)
             } else {
-                target.sources.append(SourceFile(path: path, flags: flags))
+                target.sources.append(SourceFile(path: path, flags: fileRole(path) == .model ? flags : flags.filter { $0 != "no_codegen" }))
             }
         case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
         case .resource: target.resources.append(ResourceFile(path: path, region: region))

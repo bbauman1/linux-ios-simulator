@@ -17,6 +17,25 @@ struct SharedItem: Identifiable {
         }
     }
 }
+struct SharedItems: Identifiable {
+    let id = UUID()
+    let items: [SharedItem]
+}
+/// Opens the share sheet over everything in the window, without the styles of the app.
+struct ShareHost: View {
+    let shared: StateLocation<SharedItems?>
+    var body: some View {
+        // Read here, so that the view follows it.
+        let current = shared.get()
+        let close: @MainActor () -> Void = { [shared] in shared.set(nil, transaction: .current) }
+        ZStack {
+            if let current {
+                PresentationView(item: Presentation(id: 1, kind: .sheet, anchor: nil, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
+            }
+        }
+        .animation(.present, value: current?.id)
+    }
+}
 private struct ShareSheet: View {
     let items: [SharedItem]
     @Environment(\.dismiss) private var dismiss
@@ -82,7 +101,6 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     let label: Label
     /// Each item with its title and picture.
     let items: () -> [(item: Any, title: String?, text: Text?, image: Any?)]
-    @State private var isShown = false
     @Environment(\.self) private var environment
     private init(_ label: Label, _ items: @escaping () -> [(item: Any, title: String?, text: Text?, image: Any?)]) { (self.label, self.items) = (label, items) }
     fileprivate init(_ label: Label, item: Any, _ preview: SharePreview<PreviewImage, PreviewIcon>? = nil) {
@@ -92,11 +110,11 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
         self.init(label) { items.map { item in let preview = preview?(item); return (item, preview.flatMap { $0.title.isEmpty ? nil : $0.title }, preview?.text, preview?.image) } }
     }
     public var body: some View {
-        Button { isShown = true } label: { label }.sheet(isPresented: $isShown) {
-            ShareSheet(items: items().enumerated().map { index, entry in
+        Button {
+            environment.editing?.shared.set(SharedItems(items: items().enumerated().map { index, entry in
                 SharedItem(entry.item, id: index, title: entry.title ?? entry.text?.resolve(in: environment).string, image: picture(entry.image))
-            })
-        }
+            }), transaction: .current)
+        } label: { label }
     }
 }
 extension ShareLink where PreviewImage == Never, PreviewIcon == Never {

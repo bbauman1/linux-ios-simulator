@@ -72,9 +72,8 @@ S=$to/sim-swift
 
 if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   say "Installing Ubuntu packages"
-  sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-  { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends clang lld libicu74 libxml2 \
-      libxslt1.1 libgnutls30t64 libcurl4t64 libavahi-client3 libffi8 libzstd1 libuuid1 libgmp10 libsqlite3-dev; } > "$logs/objc-packages.log" 2>&1 ||
+  "$root/scripts/install-packages.sh" clang lld libicu74 libxml2 \
+      libxslt1.1 libgnutls30t64 libcurl4t64 libavahi-client3 libffi8 libzstd1 libuuid1 libgmp10 libsqlite3-dev > "$logs/objc-packages.log" 2>&1 ||
     { tail -20 "$logs/objc-packages.log" >&2; exit 1; }
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
@@ -97,8 +96,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
     export ICU_INCLUDE=$sim/swift/usr/lib/swift
     headers=(libegl-dev libgles-dev libicu-dev libssl-dev)
     dpkg -s "${headers[@]}" > /dev/null 2>&1 || {
-      sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-      { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${headers[@]}"; } > "$logs/objc-packages.log" 2>&1 ||
+      "$root/scripts/install-packages.sh" "${headers[@]}" > "$logs/objc-packages.log" 2>&1 ||
         { tail -20 "$logs/objc-packages.log" >&2; exit 1; }; }
     build() {
       case $1 in

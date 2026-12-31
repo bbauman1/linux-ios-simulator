@@ -16,8 +16,9 @@ open class HKSource: NSObject, @unchecked Sendable {
 }
 open class HKSourceRevision: NSObject, @unchecked Sendable {
   public let source: HKSource, version: String?, productType: String?
-  open var operatingSystemVersion: OperatingSystemVersion { ProcessInfo.processInfo.operatingSystemVersion }
-  public init(source: HKSource, version: String?) { self.source = source; self.version = version; productType = "iPhone17,3" }
+  public let operatingSystemVersion: OperatingSystemVersion
+  public convenience init(source: HKSource, version: String?) { self.init(source: source, version: version, productType: "iPhone17,3", operatingSystemVersion: ProcessInfo.processInfo.operatingSystemVersion) }
+  public init(source: HKSource, version: String?, productType: String?, operatingSystemVersion: OperatingSystemVersion) { self.source = source; self.version = version; self.productType = productType; self.operatingSystemVersion = operatingSystemVersion }
 }
 open class HKDevice: NSObject, @unchecked Sendable {
   public let name: String?, manufacturer: String?, model: String?, hardwareVersion: String?, firmwareVersion: String?, softwareVersion: String?, localIdentifier: String?, udiDeviceIdentifier: String?
@@ -70,7 +71,8 @@ open class HKCorrelation: HKSample, @unchecked Sendable {
   public let objects: Set<HKSample>
   open var correlationType: HKCorrelationType { sampleType as! HKCorrelationType }
   public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>) { self.init(type: type, start: start, end: end, objects: objects, metadata: nil) }
-  public init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, metadata: [String: Any]?) { self.objects = objects; super.init(type, start, end, nil, metadata) }
+  public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, metadata: [String: Any]?) { self.init(type: type, start: start, end: end, objects: objects, device: nil, metadata: metadata) }
+  public init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, device: HKDevice?, metadata: [String: Any]?) { self.objects = objects; super.init(type, start, end, device, metadata) }
   open func objects(for type: HKObjectType) -> Set<HKSample> { objects.filter { $0.sampleType == type } }
 }
 public enum HKWorkoutEventType: Int, Sendable { case pause = 1, resume, lap, marker, motionPaused, motionResumed, segment, pauseOrResumeRequest }
@@ -81,6 +83,7 @@ open class HKWorkoutEvent: NSObject, @unchecked Sendable {
 open class HKWorkout: HKSample, @unchecked Sendable {
   public let workoutActivityType: HKWorkoutActivityType, duration: TimeInterval, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?
   open internal(set) var workoutEvents: [HKWorkoutEvent]?
+  var parts: [HKWorkoutActivity] = [], flights: HKQuantity?, strokes: HKQuantity?
   init(_ activity: HKWorkoutActivityType, _ start: Date, _ end: Date, duration: TimeInterval?, energy: HKQuantity?, distance: HKQuantity?, events: [HKWorkoutEvent]?, device: HKDevice?, metadata: [String: Any]?) {
     workoutActivityType = activity
     var paused: TimeInterval = 0, since: Date?
@@ -101,6 +104,15 @@ open class HKWorkout: HKSample, @unchecked Sendable {
   }
   public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, duration: TimeInterval, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?, device: HKDevice?, metadata: [String: Any]?) {
     self.init(activityType, start, end, duration: duration, energy: totalEnergyBurned, distance: totalDistance, events: nil, device: device, metadata: metadata)
+  }
+  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]?, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?, device: HKDevice?, metadata: [String: Any]?) {
+    self.init(activityType, start, end, duration: nil, energy: totalEnergyBurned, distance: totalDistance, events: workoutEvents, device: device, metadata: metadata)
+  }
+  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]?, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?, totalFlightsClimbed: HKQuantity?, device: HKDevice?, metadata: [String: Any]?) {
+    self.init(activityType, start, end, duration: nil, energy: totalEnergyBurned, distance: totalDistance, events: workoutEvents, device: device, metadata: metadata); flights = totalFlightsClimbed
+  }
+  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]?, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?, totalSwimmingStrokeCount: HKQuantity?, device: HKDevice?, metadata: [String: Any]?) {
+    self.init(activityType, start, end, duration: nil, energy: totalEnergyBurned, distance: totalDistance, events: workoutEvents, device: device, metadata: metadata); strokes = totalSwimmingStrokeCount
   }
   /// The sum that the workout itself knows: its energy or its distance.
   open func statistics(for type: HKQuantityType) -> HKStatistics? {

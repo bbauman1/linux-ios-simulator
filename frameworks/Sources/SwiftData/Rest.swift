@@ -52,7 +52,7 @@ extension Schema { open class CompositeAttribute: NSObject, @unchecked Sendable 
   open var properties: [Schema.Attribute] = []
   public convenience init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) { self.init() }
 } }
-public protocol SchemaProperty {
+public protocol SchemaProperty: Decodable, Encodable, Hashable {
   var isAttribute: Bool { get }
   var isOptional: Bool { get }
   var isRelationship: Bool { get }
@@ -114,7 +114,7 @@ extension DataStore {
   public func cachedSnapshots(for a: [PersistentIdentifier], editingState: EditingState) throws -> [PersistentIdentifier : Self.Snapshot] { throw _unavailable() }
   public func invalidateState(for a: EditingState) {  }
 }
-public protocol DataStoreConfiguration {
+public protocol DataStoreConfiguration: Hashable {
   associatedtype Store
   var name: String { get }
   var schema: Schema? { get }
@@ -132,7 +132,7 @@ public struct DataStoreFetchRequest: @unchecked Sendable {
 public struct DataStoreFetchResult: @unchecked Sendable {
   init() {}
 }
-public protocol DataStoreSnapshot {
+public protocol DataStoreSnapshot: Decodable, Encodable, Sendable {
   var persistentIdentifier: PersistentIdentifier { get }
   func copy(persistentIdentifier: PersistentIdentifier, remappedIdentifiers: [PersistentIdentifier : PersistentIdentifier]?) -> Self
 }
@@ -149,7 +149,7 @@ public struct EditingState: @unchecked Sendable {
   public var author: String? = nil
   init() {}
 }
-public protocol DataStoreBatching {
+public protocol DataStoreBatching: DataStore {
 }
 public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   private var _editingState: EditingState?; public var editingState: EditingState { get { _editingState ?? EditingState() } set { _editingState = newValue } }
@@ -185,7 +185,7 @@ public protocol HistoryInsert {
   var changedPersistentIdentifier: PersistentIdentifier { get }
   var transactionIdentifier: Self.TransactionIdentifier { get }
 }
-public protocol HistoryToken {
+public protocol HistoryToken: Comparable, Decodable, Encodable, Hashable, Identifiable, Sendable {
   associatedtype TokenType
   var storeIdentifier: String { get }
   var tokenValue: Self.TokenType? { get }
@@ -194,7 +194,7 @@ extension HistoryToken {
   public var storeIdentifier: String { "" }
   public var tokenValue: Self.TokenType? { nil }
 }
-public protocol HistoryTransaction {
+public protocol HistoryTransaction: Hashable, Identifiable, Sendable {
   associatedtype TokenType
   associatedtype TransactionIdentifier
   var author: String? { get }
