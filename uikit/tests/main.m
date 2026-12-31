@@ -6197,7 +6197,7 @@ static void TestGlass(NSString *root) {
   NEAR(b.frame.origin.x, 40, 1e-6); NEAR(b.frame.origin.y, 110, 1e-6);
   UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
   v.frame = CGRectMake(0, 0, 80, 60);
-  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:12]];
+  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[[UICornerRadius alloc] initWithFixedRadius:12]];
   [v layoutIfNeeded];
   CHECK(v.layer.cornerRadius == 12);
   v.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
@@ -10210,6 +10210,7 @@ static void TestEmptySplitColumn(void) {
   UIViewController *page = [UIViewController new];
   nav.viewControllers = @[page]; SIMHostAdvance(0.1);
   CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
+  CHECK(split.primaryColumnWidth == 0 && split.minimumInspectorColumnWidth == UISplitViewControllerAutomaticDimension);
   w.hidden = YES;
 }
 @interface ConstraintsController : UIViewController @end
@@ -10616,6 +10617,9 @@ static void TestPadWindows(void) {
   UINavigationController *own = detail.navigationController;
   CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
   s.preferredDisplayMode = UISplitViewControllerDisplayModeOneBesideSecondary;  // the button hasn't been used yet
+  s.minimumPrimaryColumnWidth = s.maximumPrimaryColumnWidth = 300;
+  CHECK(s.primaryColumnWidth == 300 && s.supplementaryColumnWidth == 0);
+  s.minimumPrimaryColumnWidth = s.maximumPrimaryColumnWidth = UISplitViewControllerAutomaticDimension;
   CHECK(s.displayMode == UISplitViewControllerDisplayModeOneBesideSecondary && [list.view convertRect:list.view.bounds toView:nil].origin.x == 0);
   s.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
   CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);

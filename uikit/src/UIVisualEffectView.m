@@ -79,7 +79,8 @@ SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
 @end
 
 @implementation UICornerRadius { @package CGFloat _least; BOOL _concentric; }
-+ (instancetype)fixedRadius:(CGFloat)r { UICornerRadius *c = [self new]; c->_least = r; return c; }
+- (instancetype)initWithFixedRadius:(CGFloat)r { if ((self = [super init])) _least = r; return self; }
++ (instancetype)fixedRadius:(CGFloat)r { return [[self alloc] initWithFixedRadius:r]; }
 + (instancetype)containerConcentricRadius { return [self containerConcentricRadiusWithMinimum:0]; }
 + (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)m { UICornerRadius *c = [self fixedRadius:m]; c->_concentric = YES; return c; }
 - (BOOL)isEqual:(UICornerRadius *)o { return [o isKindOfClass:[UICornerRadius class]] && o->_least == _least && o->_concentric == _concentric; }

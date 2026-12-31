@@ -98,9 +98,10 @@ CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
 NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate", "UIPageControlProgress": "delegate", "NSTextContentManager": "delegate"}
-# #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
+# #colorLiteral, #imageLiteral, and numbers for the radius of a corner. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
-            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
+            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }",
+            "UICornerRadius": "init(floatLiteral value: Double) { self.init(fixedRadius: value) }\n  public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.

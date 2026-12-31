@@ -183,6 +183,13 @@ extension ProgressUserInfoKey {
 }
 
 extension Scanner {
+  /// GNUstep's NSScanner has the name of Objective-C.
+  @available(*, deprecated)
+  @discardableResult
+  public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let value = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = value; return true
+  }
   @available(*, deprecated, renamed: "scanUpToString(_:)")
   @discardableResult
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
