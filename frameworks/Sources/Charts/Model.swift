@@ -168,7 +168,11 @@ struct ChartModel {
   }
   /// The place of a bar or rectangle, and of the others the box around them.
   func rect(_ placed: Placed, in size: CGSize) -> CGRect? {
-    func box(_ x: (CGFloat, CGFloat), _ y: (CGFloat, CGFloat)) -> CGRect { CGRect(x: min(x.0, x.1), y: min(y.0, y.1), width: abs(x.1 - x.0), height: abs(y.1 - y.0)) }
+    let moved = placed.mark.endOffsets
+    func box(_ x: (CGFloat, CGFloat), _ y: (CGFloat, CGFloat)) -> CGRect {
+      let x = (x.0 + moved.xStart, x.1 + moved.xEnd), y = (y.0 + moved.yStart, y.1 + moved.yEnd)
+      return CGRect(x: min(x.0, x.1), y: min(y.0, y.1), width: abs(x.1 - x.0), height: abs(y.1 - y.0))
+    }
     func along(_ ends: (_ChartValue, _ChartValue)?, _ scale: Scale, _ length: CGFloat) -> (CGFloat, CGFloat)? {
       guard let ends else { return (0, length) }
       guard let a = scale.position(ends.0, in: length), let b = scale.position(ends.1, in: length) else { return nil }

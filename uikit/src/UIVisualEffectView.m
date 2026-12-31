@@ -89,6 +89,9 @@ SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
 + (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:r topRightRadius:r bottomLeftRadius:r bottomRightRadius:r]; }
++ (instancetype)uniformCornersWithRadius:(UICornerRadius *)r { return [self configurationWithUniformRadius:r]; }
++ (instancetype)uniformEdgesWithTopRadius:(UICornerRadius *)t bottomRadius:(UICornerRadius *)b { return [self configurationWithTopLeftRadius:t topRightRadius:t bottomLeftRadius:b bottomRightRadius:b]; }
++ (instancetype)uniformEdgesWithLeftRadius:(UICornerRadius *)l rightRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:l topRightRadius:r bottomLeftRadius:l bottomRightRadius:r]; }
 + (instancetype)configurationWithTopLeftRadius:(UICornerRadius *)a topRightRadius:(UICornerRadius *)b bottomLeftRadius:(UICornerRadius *)c bottomRightRadius:(UICornerRadius *)d {
   UICornerConfiguration *k = [self new];
   k->_four[0] = a; k->_four[1] = b; k->_four[2] = c; k->_four[3] = d;

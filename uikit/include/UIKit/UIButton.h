@@ -57,7 +57,6 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic) UIButtonConfigurationIndicator indicator;
 @end
 
-typedef NS_ENUM(NSUInteger, UIBehavioralStyle) { UIBehavioralStyleAutomatic = 0, UIBehavioralStylePad, UIBehavioralStyleMac };
 
 @interface UIButton : UIControl
 + (instancetype)buttonWithType:(UIButtonType)type;
