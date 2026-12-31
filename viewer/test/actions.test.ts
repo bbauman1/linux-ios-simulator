@@ -356,15 +356,15 @@ test("restart refuses settings that aren't any", async () => {
 });
 
 test("set_accessibility changes what is named and keeps the rest, also after a restart", async () => {
-  const told = async () => (await go("logs", {})).text!.match(/accessibility: .*/g)?.at(-1);
+  const told = () => sim.logs.map((line) => line.text).filter((text) => text.startsWith("accessibility: ")).at(-1);
   await assert.rejects(go("set_accessibility", {}), /Say what to change/);
   await go("set_accessibility", { reduce_motion: true, increase_contrast: true });
-  assert.equal(await told(), "accessibility:  reduce_motion,increase_contrast");
+  assert.equal(told(), "accessibility:  reduce_motion,increase_contrast");
   await go("set_accessibility", { text_size: "A1", increase_contrast: false });
-  assert.equal(await told(), "accessibility: UICTContentSizeCategoryAccessibilityM reduce_motion");
+  assert.equal(told(), "accessibility: UICTContentSizeCategoryAccessibilityM reduce_motion");
   await go("restart", {});
   await go("set_accessibility", { voice_over: true });
-  assert.equal(await told(), "accessibility:  reduce_motion,voice_over");
+  assert.equal(told(), "accessibility:  reduce_motion,voice_over");
   await go("set_accessibility", { reduce_motion: false, voice_over: false });
 });
 
