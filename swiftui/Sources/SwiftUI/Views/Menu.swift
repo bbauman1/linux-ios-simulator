@@ -147,7 +147,8 @@ final class FloatingItem: UnaryItem {
         node.contentShape = Path(node.bounds)
         let start = UnitPoint(x: size.width > 0 ? min(max((from.midX - x) / size.width, 0), 1) : 0.5, y: isBelow ? 0 : 1)
         let parts = [TransitionPart.opacity, .scale(x: 0.2, y: 0.2, anchor: start)]
-        node.transition = NodeTransition(insertion: parts, removal: parts)
+        // As recorded on iOS 18.0: while a menu grows, its last rows are still missing.
+        node.transition = NodeTransition(insertion: isMenu && isBelow ? parts + [.cut(0.65, cornerRadius: FloatingMetrics.cornerRadius)] : parts, removal: parts)
         if usesGlass, isMenu {
             // It comes out of a small round drop in what it covers, or in the held view.
             let drop = min(from.width, from.height, 44), middle = isPreview ? (isBelow ? from.maxY - drop / 2 : from.minY + drop / 2) : from.midY

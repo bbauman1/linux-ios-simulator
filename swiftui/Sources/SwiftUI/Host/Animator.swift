@@ -380,6 +380,17 @@ import Foundation
         for child in node.children { if let piece = glassPiece(in: child, where: isPiece) { return piece } }
         return nil
     }
+    /// Shows only the top of a panel. Its first child is the shadow, which shrinks along.
+    private static func show(_ shown: CGFloat, of node: inout RenderNode, cornerRadius: CGFloat) {
+        if node.children.count == 1 { show(shown, of: &node.children[0], cornerRadius: cornerRadius); return }
+        let size = node.frame.size
+        for i in node.children.indices {
+            if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
+                let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
+                node.children[i].clip = RoundedRectangle(cornerRadius: min(cornerRadius, shown / 2)).path(in: area)
+            }
+        }
+    }
     /// Fades what lies on a piece of glass. The glass itself is the first child.
     static func fadeContent(_ node: inout RenderNode, _ away: Double) {
         if let first = node.children.first, case .glass = first.content {
@@ -480,13 +491,9 @@ import Foundation
             case .move(let edge): shift(edge, size)
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
             case .unroll(let height, let radius):
-                let shown = min(max(size.height + (height - size.height) * away, 1), size.height)
-                for i in node.children.indices {
-                    if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
-                        let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
-                        node.children[i].clip = RoundedRectangle(cornerRadius: min(radius, shown / 2)).path(in: area)
-                    }
-                }
+                Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
+            case .cut(let part, let radius):
+                if away > 0 { Self.show(max(size.height * (1 - part * away * away), 1), of: &node, cornerRadius: radius) }
             case .glass(let offset, let scale):
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))

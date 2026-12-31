@@ -12,6 +12,8 @@ import Foundation
     case window(Edge, CGFloat)
     /// Shows only this much of the top, in rounded corners. The first child is the shadow, which shrinks along.
     case unroll(height: CGFloat, cornerRadius: CGFloat)
+    /// Leaves out this part of the bottom at first, and less and less of it. The shadow shrinks along, as with `unroll`.
+    case cut(CGFloat, cornerRadius: CGFloat)
     /// Glass that comes out of another piece this far away. Its content fades, and the glass does not.
     case glass(offset: CGSize, scale: CGFloat)
     /// Glass that turns into another view's, and that view's middle, seen from its own. What lies on it goes there in the first
@@ -116,6 +118,6 @@ extension Animation {
     static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
-    /// Fitted to a recording of a pull-down menu on iOS 18.0. Apple's also shows its lower rows a little later than it grows.
+    /// Fitted to a recording of a pull-down menu on iOS 18.0.
     static let menuOpen = Animation.spring(response: 2 * .pi / 20, dampingFraction: 0.8), menuClose = Animation.spring(response: 2 * .pi / 19, dampingFraction: 1)
 }
