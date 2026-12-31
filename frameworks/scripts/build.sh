@@ -15,6 +15,7 @@ else
   rm -r "$out/libxml"; echo "libxml2-dev is not installed: leaving out libxml2" >&2
 fi
 pdfium=$(scripts/pdfium.sh); cp "$pdfium/lib/libpdfium.so" "$out/"
+(sqlite=$(scripts/sqlite.sh); cp -P "$sqlite"/libsqlite3.so* "$out/") &
 objects=$(mktemp -d); trap 'rm -r "$objects"' EXIT
 
 c_module() {  # name, extra flags
