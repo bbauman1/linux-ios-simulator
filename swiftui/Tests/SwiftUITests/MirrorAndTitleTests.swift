@@ -53,11 +53,18 @@ import Testing
         #expect(frames.allSatisfy { $0[3] == frames[0][3] } && frames[1][2] < frames[0][2])
         #expect(Text("two").textScale(.secondary)._resolveText(in: EnvironmentValues()) == "two")
     }
+    @Test func sheetsWithNothingInThemClose() {
+        final class Log { var isShown = true, count = 0 }
+        let log = Log()
+        let host = phone(Text("page")._closesAtOnce(Binding(get: { log.isShown }, set: { log.isShown = $0 }), "a sheet in a test") { log.count += 1 })
+        host.update()
+        #expect(!log.isShown && log.count == 1)
+    }
     @Test func turningGoesTheOtherWayFromRightToLeft() {
         func angles(_ direction: LayoutDirection) -> [Double] {
             var all: [Double] = []
             func walk(_ node: RenderNode) { for case .rotation(let radians, _) in node.transforms { all.append(radians) }; node.children.forEach(walk) }
-            phone(Color.red.frame(width: 10, height: 10).rotationEffect(.radians(1)).environment(\.layoutDirection, direction)).render().forEach(walk)
+            walk(phone(Color.red.frame(width: 10, height: 10).rotationEffect(.radians(1)).environment(\.layoutDirection, direction)).render())
             return all
         }
         #expect(angles(.leftToRight) == [1] && angles(.rightToLeft) == [-1])

@@ -489,6 +489,7 @@ extension TextEngine {
         let em: CGFloat
         switch c {
         case " ": em = 0.27
+        case "\u{200B}": em = 0
         case "i", "l", "j", "I", ".", ",", "'", ":", ";", "!", "|": em = 0.27
         case "f", "t", "r", "(", ")", "-", "/": em = 0.36
         case "m", "w", "M", "W", "@", "%": em = 0.85

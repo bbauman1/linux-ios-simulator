@@ -11,3 +11,11 @@ enum NotYet {
         if isNew { FileHandle.standardError.write(Data("[SwiftUI] Not supported yet: \(text)\n".utf8)) }
     }
 }
+/// The same for the frameworks that add names to SwiftUI.
+public func _noteNotYet(_ text: String) { NotYet.note(text) }
+extension View {
+    /// For a sheet of Apple's that there is nothing for here: it closes as soon as it is asked for, and the log says so once.
+    nonisolated public func _closesAtOnce(_ isPresented: Binding<Bool>, _ name: String, _ done: @escaping @MainActor () -> Void = {}) -> some View {
+        onChange(of: isPresented.wrappedValue, initial: true) { _, shown in if shown { NotYet.note(name); isPresented.wrappedValue = false; MainActor.assumeIsolated(done) } }
+    }
+}
