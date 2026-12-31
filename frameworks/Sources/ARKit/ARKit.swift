@@ -847,6 +847,7 @@ open class ARFrame: NSObject, @unchecked Sendable {
   open func raycastQuery(from: CGPoint, allowing: ARRaycastQuery.Target, alignment: ARRaycastQuery.TargetAlignment) -> ARRaycastQuery { ARRaycastQuery() }
   open func hitTest(_ a: CGPoint, types: ARHitTestResult.ResultType) -> [ARHitTestResult] { [] }
   open func displayTransform(viewRotationAngle: CGFloat, viewportSize: CGSize) -> CGAffineTransform { .identity }
+  open func displayTransform(for orientation: UIInterfaceOrientation, viewportSize: CGSize) -> CGAffineTransform { .identity }
 }
 extension ARFrame { public enum WorldMappingStatus: Int, Sendable {
   case extending
@@ -1404,6 +1405,9 @@ open class ARCamera: NSObject, @unchecked Sendable {
   open func projectionMatrix(viewRotationAngle: CGFloat, viewportSize: CGSize, zNear: CGFloat, zFar: CGFloat) -> simd_float4x4 { matrix_identity_float4x4 }
   open func unprojectPoint(_ a: CGPoint, ontoPlane: simd_float4x4, viewRotationAngle: CGFloat, viewportSize: CGSize) -> simd_float3? { nil }
   open func viewMatrix(viewRotationAngle: CGFloat) -> simd_float4x4 { matrix_identity_float4x4 }
+  open func viewMatrix(for orientation: UIInterfaceOrientation) -> simd_float4x4 { matrix_identity_float4x4 }
+  open func projectPoint(_ a: simd_float3, orientation: UIInterfaceOrientation, viewportSize: CGSize) -> CGPoint { .zero }
+  open func projectionMatrix(for orientation: UIInterfaceOrientation, viewportSize: CGSize, zNear: CGFloat, zFar: CGFloat) -> simd_float4x4 { matrix_identity_float4x4 }
 }
 extension ARCamera { public enum TrackingState: Sendable {
   case notAvailable

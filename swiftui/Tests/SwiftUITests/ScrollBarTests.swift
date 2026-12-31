@@ -42,6 +42,12 @@ import Testing
         host.advance(to: 6.1)
         #expect(bars(host.render()).isEmpty && !host.isAdvancing)
     }
+    @Test func marginsMoveTheBars() {
+        func frame(_ placement: ContentMarginPlacement) -> CGRect? {
+            bars(host(200, 206, ScrollView { Box("tall", 200, 824) }.contentMargins(.vertical, 20, for: placement).scrollIndicatorsFlash(onAppear: true)).render()).first?.frame
+        }
+        #expect(frame(.scrollContent)?.minY == 3 && frame(.scrollIndicators)?.minY == 23 && frame(.automatic)?.minY == 23)
+    }
     @Test func hiddenBarsStayAway() {
         let host = long(shows: false)
         drag(host)

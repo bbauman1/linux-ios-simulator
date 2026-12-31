@@ -114,7 +114,7 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
-SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF; pixels as stored
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
@@ -136,16 +136,19 @@ SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter w
 // Turns pixels that are stored in one of Exif's orientations (1 to 8) upright.
 SR_API SrImage *sr_image_copy_upright(const SrImage *, int32_t orientation);
 
-// An image file that may have several frames: PNG and HEIC (first frame only), JPEG, WebP, AVIF or GIF. Reads as much as there is of a file
+// An image file that may have several frames, or pages: PNG, HEIC and AVIF (first picture only), JPEG, WebP, GIF, TIFF, BMP or ICO. Reads as much as there is of a file
 // that is still loading; NULL until the size is known. Frames are complete pictures, with earlier frames already drawn under them.
 typedef struct SrImageFile SrImageFile;
-typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF } SrImageFormat;
+typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF,
+               SR_IMAGE_TIFF, SR_IMAGE_BMP, SR_IMAGE_ICO } SrImageFormat;
 SR_API SrImageFile *sr_image_file_open(const void *data, size_t length);  // copies the data; free with sr_release
 SR_API SrImageFormat sr_image_file_format(const SrImageFile *);
 SR_API bool sr_image_file_is_complete(const SrImageFile *);
 SR_API int32_t sr_image_file_frame_count(const SrImageFile *);
 SR_API int32_t sr_image_file_width(const SrImageFile *);   // pixels, as stored
 SR_API int32_t sr_image_file_height(const SrImageFile *);
+SR_API int32_t sr_image_file_frame_width(const SrImageFile *, int32_t frame);  // the pages of a TIFF and the pictures of an icon differ in size
+SR_API int32_t sr_image_file_frame_height(const SrImageFile *, int32_t frame);
 SR_API int32_t sr_image_file_orientation(const SrImageFile *);  // Exif, 1 to 8
 SR_API bool sr_image_file_has_alpha(const SrImageFile *);
 SR_API double sr_image_file_frame_duration(const SrImageFile *, int32_t frame);  // seconds, as written in the file
@@ -155,6 +158,13 @@ SR_API SrImage *sr_image_file_copy_frame(SrImageFile *, int32_t frame, int32_t m
 // Writes an animation at the size of the first image. `seconds` holds each frame's duration. `loops` as above. At most 255
 // colours a frame, without dithering.
 SR_API bool sr_gif_encode(const SrImage *const *images, const double *seconds, int32_t count, int32_t loops, SrDataWriter write, void *user);
+// The same as an animated PNG, with all colours.
+SR_API bool sr_apng_encode(const SrImage *const *images, const double *seconds, int32_t count, int32_t loops, SrDataWriter write, void *user);
+// One page for each image. `orientation` as in Exif: how the pixels lie.
+SR_API bool sr_tiff_encode(const SrImage *const *images, int32_t count, int32_t orientation, SrDataWriter write, void *user);
+// HEIC, or AVIF. False if libheif or its encoder isn't installed. quality is 0 to 1.
+// An AVIF is turned upright, a HEIC keeps the orientation beside the pixels.
+SR_API bool sr_heif_encode(const SrImage *, bool avif, double quality, int32_t orientation, SrDataWriter write, void *user);
 
 // ---------------------------------------------------------------- drawing
 typedef enum {  // same numbering as CGBlendMode
