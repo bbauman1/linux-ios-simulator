@@ -146,7 +146,9 @@
    "title": "Colors, names and builds of apps made around Liquid Glass",
    "body": "Fixes found by opening apps built around Liquid Glass, unedited, with `--ios 27`.\n\n**Building**\n- Projects in Swift 5 mode: using something of a `@MainActor` class in the blocks of timers, notifications and URL sessions is a warning again, as in Xcode, and no longer an error.\n- UIKit names right after a colon (`width:UIScreen`) are found by the source rewriter.\n- Local packages whose folder name differs only in upper and lower case are found.\n- `import MediaPlayer` brings AVFoundation with it.\n\n**SwiftUI**\n- `Font.resolve(in:)`, `EnvironmentValues.fontResolutionContext`, and `ctFont` of a resolved font.\n- A UIKit view that an app hid with `alpha = 0` stays hidden inside SwiftUI.\n\n**UIKit**\n- `draw(in:)` draws a template image in the current fill color.\n- `convert(_:from:)` and `convert(_:to:)` of presentation layers give the place on the screen at that moment, also inside views that move.\n- `String(describing: type(of: view))` gives the names that apps look for among a control's inner views, such as `UISegment`.\n- `encode(with:)` can be overridden in views and view controllers.\n\nRenderer: new `sr_context_fill_color`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798682454.9389677,
-   "hurry": false
+   "hurry": false,
+   "ok": "5c6b2eeac2a91dd7bb0a07213cc5113d802fe4fe",
+   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3"
   },
   {
    "pr": 1000136,
@@ -179,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798683227.1934595,
-  "beat": 1798683227.1934595
+  "since": 1798683229.7327795,
+  "beat": 1798683229.7327795
  },
  "limit": 8,
  "runs": [
@@ -207,18 +209,6 @@
    ],
    "since": 1798682401.3626857,
    "beat": 1798683163.7118583
-  },
-  {
-   "by": "3b5578c3",
-   "kind": "check",
-   "prs": [
-    1000135
-   ],
-   "shas": [
-    "5c6b2eeac2a91dd7bb0a07213cc5113d802fe4fe"
-   ],
-   "since": 1798682464.4012408,
-   "beat": 1798683217.3020976
   },
   {
    "by": "f9d456ae",
