@@ -54,6 +54,10 @@ extension Font {
     }
 }
 
+extension Font {
+    public init(_ font: CTFont) { self.init(font._uiFont) }
+}
+
 extension Font.Resolved {
     public var ctFont: CTFont {
         let weights: [(Double, UIFont.Weight)] = [(100, .ultraLight), (200, .thin), (300, .light), (400, .regular), (500, .medium), (600, .semibold), (700, .bold), (800, .heavy), (900, .black)]

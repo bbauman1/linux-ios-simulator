@@ -347,7 +347,8 @@ final class PackageLoader {
             guard var name = product["name"] as? String else { continue }
             if let app = PlaygroundApp(productName: name) {
                 name = app.name
-                if let target = (product["targets"] as? [String])?.first { apps[targetID(identity, target)] = app }
+                // As in Xcode, demo apps of the packages it depends on are not among its own. Tests are left out for the same ones.
+                if includeTests, let target = (product["targets"] as? [String])?.first { apps[targetID(identity, target)] = app }
             }
             let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
