@@ -117,6 +117,19 @@ extension CGContext {
         let delays = (0..<3).map { ((CGImageSourceCopyPropertiesAtIndex(gif, $0, nil)! as NSDictionary)[kCGImagePropertyGIFDictionary] as! [String: Any])[kCGImagePropertyGIFDelayTime as String] as! Double }
         same(delays, [0.1, 0.2, 0.4], "delays; none at all counts as 0.1")
         let second = context(1, 1); second.draw(CGImageSourceCreateImageAtIndex(gif, 1, nil)!, in: CGRect(x: 0, y: 0, width: 1, height: 1)); same(second.pixel(0, 0), [0, 0, 255, 255], "second frame")
+        // The same frames as an animated PNG and as the pages of a TIFF
+        for type in ["public.png", "public.tiff"] {
+            let out = NSMutableData(), other = CGImageDestinationCreateWithData(out, type as CFString, 3, nil)!
+            CGImageDestinationSetProperties(other, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGLoopCount: 2]] as CFDictionary)
+            for i in 0..<3 { CGImageDestinationAddImage(other, CGImageSourceCreateImageAtIndex(gif, i, nil)!, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 0.5]] as CFDictionary) }
+            check(CGImageDestinationFinalize(other), "write \(type)")
+            let back = CGImageSourceCreateWithData(out, nil)!
+            same(CGImageSourceGetType(back) as String?, type, "type"); same(CGImageSourceGetCount(back), 3, "count in \(type)")
+            let two = context(1, 1); two.draw(CGImageSourceCreateImageAtIndex(back, 1, nil)!, in: CGRect(x: 0, y: 0, width: 1, height: 1)); same(two.pixel(0, 0), [0, 0, 255, 255], "second in \(type)")
+            let png = (CGImageSourceCopyPropertiesAtIndex(back, 1, nil)! as NSDictionary)[kCGImagePropertyPNGDictionary] as? [String: Any]
+            same(png?[kCGImagePropertyAPNGDelayTime as String] as? Double, type == "public.png" ? 0.5 : nil, "delay in \(type)")
+            same(((CGImageSourceCopyProperties(back, nil)! as NSDictionary)[kCGImagePropertyPNGDictionary] as? [String: Any])?["LoopCount"] as? Int, type == "public.png" ? 2 : nil, "loops in \(type)")
+        }
         let loading = CGImageSourceCreateIncremental(nil)
         same(CGImageSourceGetStatus(loading), .statusReadingHeader, "nothing yet")
         CGImageSourceUpdateData(loading, film.subdata(with: NSRange(location: 0, length: film.length - 20)) as CFData, false); same(CGImageSourceGetStatus(loading), .statusIncomplete, "half")

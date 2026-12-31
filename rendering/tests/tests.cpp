@@ -158,6 +158,27 @@ static SrTextLayout *text(const char *s, SrParagraphStyle st, double size = 17, 
     sr_release(t); sr_release(f);
     return l;
 }
+// Raised and lowered text needs room on its side and keeps what it has on the other.
+static void raised_text() {
+    double heights[4], baselines[4];
+    int k = 0;
+    for (double offset : {0., 6., -6., 100.}) {  // at last 6 beside -6
+        SrFont *f = sr_font_create("system", 17, 400, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f; a.baseline_offset = offset == 100 ? 6 : offset;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "Up", 2, &a);
+        if (offset == 100) a.baseline_offset = -6, sr_text_append(t, "down", 4, &a);
+        const SrParagraphStyle st = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &st);
+        SrTextLine line;
+        CHECK(sr_text_layout_line(l, 0, &line));
+        heights[k] = line.ascent + line.descent, baselines[k++] = line.ascent;
+        sr_release(l); sr_release(t); sr_release(f);
+    }
+    NEAR(heights[1], heights[0] + 6, 1e-6); NEAR(heights[2], heights[0] + 6, 1e-6); NEAR(heights[3], heights[0] + 12, 1e-6);
+    NEAR(baselines[1], baselines[0] + 6, 1e-6); NEAR(baselines[2], baselines[0], 1e-6);
+}
 static void paragraph_formats() {
     // A bullet list: a tab to 20 points, and later lines indented to the same place.
     const char *body = "\xE2\x80\xA2\tThe quick brown fox jumps over the lazy dog\nCentred\n\nEnd\n";
@@ -1788,6 +1809,85 @@ static void image_files() {
     CHECK(p.w == 1 && p.h == 2 && is(p.at(0, 0), 255, 0, 0) && is(p.at(0, 1), 0, 255, 0));
     CHECK(!sr_image_copy_upright(lying, 9));
     sr_release(lying); sr_release(up);
+}
+
+static void more_image_files() {
+    const auto keep = [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); };
+    // Two pictures with many colours, one see-through in places
+    const int w = 37, h = 21;
+    std::vector<SrImage *> in;
+    std::vector<uint8_t> px[2];
+    for (int k = 0; k < 2; k++) {
+        px[k].resize(w * h * 4, 255);
+        for (int i = 0; i < w * h; i++) {
+            px[k][i * 4] = uint8_t(i * 3), px[k][i * 4 + 1] = uint8_t(i / 7 + k * 90), px[k][i * 4 + 2] = uint8_t(k * 200);
+            if (!k && i % 5 == 0) memset(&px[k][i * 4], 0, 4);
+        }
+        in.push_back(sr_image_create_rgba(px[k].data(), w, h, w * 4, true, 1));
+    }
+    std::string file;
+    const double seconds[] = {0.1, 0.25};
+    CHECK(sr_apng_encode(in.data(), seconds, 2, 3, keep, &file));
+    SrImageFile *f = sr_image_file_open(file.data(), file.size());
+    CHECK(sr_image_file_format(f) == SR_IMAGE_PNG && sr_image_file_frame_count(f) == 2 && sr_image_file_loop_count(f) == 3 && sr_image_file_is_complete(f) && sr_image_file_has_alpha(f));
+    NEAR(sr_image_file_frame_duration(f, 1), 0.25, 1e-9);
+    for (int k : {1, 0, 1}) { SrImage *i = sr_image_file_copy_frame(f, k, 0); CHECK(read(i).v == px[k]); sr_release(i); }
+    sr_release(f);
+    f = sr_image_file_open(file.data(), file.size() - 40);
+    CHECK(f && !sr_image_file_is_complete(f) && sr_image_file_frame_count(f) >= 1);
+    sr_release(f);
+    SrImage *still = sr_image_create_encoded(file.data(), file.size(), 2);  // others see the first picture
+    CHECK(read(still).v == px[0] && sr_image_scale(still) == 2);
+    sr_release(still);
+
+    CHECK(sr_tiff_encode(in.data(), 2, 6, keep, &file) && sr_image_encoded_orientation(file.data(), file.size()) == 6);
+    f = sr_image_file_open(file.data(), file.size());
+    CHECK(sr_image_file_format(f) == SR_IMAGE_TIFF && sr_image_file_frame_count(f) == 2 && sr_image_file_loop_count(f) == -1);
+    for (int k : {0, 1}) { SrImage *i = sr_image_file_copy_frame(f, k, 0); CHECK(read(i).v == px[k]); sr_release(i); }
+    sr_release(f);
+
+    // Small TIFFs by hand: 4 x 2 pixels in grey, packed as `kind` says, the most significant byte first.
+    const auto tiff = [](int kind, std::string data) {
+        std::string s("MM\0*\0\0\0\x08", 8);
+        const auto put = [&](uint32_t v, int n) { while (n--) s += (char)(v >> n * 8); };
+        const std::vector<std::array<uint32_t, 2>> tags = {{256, 4}, {257, 2}, {258, 8}, {259, (uint32_t)kind}, {262, 1}, {273, 8 + 2 + 9 * 12 + 4}, {277, 1}, {278, 2}, {279, (uint32_t)data.size()}};
+        put((uint32_t)tags.size(), 2);
+        for (auto &t : tags) put(t[0], 2), put(4, 2), put(1, 4), put(t[1], 4);
+        put(0, 4);
+        return s + data;
+    };
+    // LZW in codes of nine bits: start, 10, 20, the pair of them (258), 30, the pair again, end
+    std::string lzw; uint32_t hold = 0; int bits = 0;
+    for (uint32_t c : {256, 10, 20, 258, 30, 258, 10, 257, 0}) for (hold = hold << 9 | c, bits += 9; bits >= 8; bits -= 8) lzw += (char)(hold >> (bits - 8));
+    for (const std::string &s : {tiff(1, "\n\x14\n\x14\x1e\n\x14\n"), tiff(32773, "\x07\n\x14\n\x14\x1e\n\x14\n"), tiff(5, lzw)}) {
+        SrImage *i = sr_image_create_encoded(s.data(), s.size(), 1);
+        CHECK(i && sr_image_pixel_width(i) == 4);
+        if (!i) continue;
+        const Pixels p = read(i);
+        CHECK(is(p.at(0, 0), 10, 10, 10, 255, 0) && is(p.at(3, 0), 20, 20, 20, 255, 0) && is(p.at(0, 1), 30, 30, 30, 255, 0) && is(p.at(2, 1), 20, 20, 20, 255, 0) && is(p.at(3, 1), 10, 10, 10, 255, 0));
+        sr_release(i);
+    }
+    // A bitmap with runs: two rows, the lower one first
+    const uint8_t bmp[] = {'B','M', 78,0,0,0, 0,0,0,0, 62,0,0,0, 40,0,0,0, 4,0,0,0, 2,0,0,0, 1,0, 8,0, 1,0,0,0, 16,0,0,0, 0,0,0,0, 0,0,0,0, 2,0,0,0, 0,0,0,0,
+                           0,0,255,0, 0,255,0,0, 4,0, 0,0, 1,1, 0,3, 0,1,0,0, 0,0, 0,1, 0,0};
+    SrImage *i = sr_image_create_encoded(bmp, sizeof bmp, 1);
+    const Pixels p = read(i);
+    CHECK(is(p.at(0, 1), 255, 0, 0) && is(p.at(3, 1), 255, 0, 0) && is(p.at(0, 0), 0, 255, 0) && is(p.at(1, 0), 255, 0, 0) && is(p.at(2, 0), 0, 255, 0));
+    sr_release(i);
+
+    // Needs an encoder that not every machine has
+    file.clear();
+    for (int i = 0; i < w * h; i++) px[1][i * 4] = i % w < w / 2 ? 250 : 20, px[1][i * 4 + 1] = 90;
+    sr_release(in[1]), in[1] = sr_image_create_rgba(px[1].data(), w, h, w * 4, true, 1);
+    if (sr_heif_encode(in[1], false, 0.9, 6, keep, &file)) {
+        f = sr_image_file_open(file.data(), file.size());
+        CHECK(sr_image_file_format(f) == SR_IMAGE_HEIC && sr_image_file_orientation(f) == 6 && sr_image_file_width(f) == w && sr_image_file_height(f) == h && !sr_image_file_has_alpha(f));
+        SrImage *back = sr_image_file_copy_frame(f, 0, 0);
+        const Pixels q = read(back);
+        CHECK(is(q.at(5, 10), 250, 90, 200, 255, 8) && is(q.at(30, 10), 20, 90, 200, 255, 8));
+        sr_release(back); sr_release(f);
+    } else std::printf("no HEIC encoder here\n");
+    for (SrImage *k : in) sr_release(k);
 }
 
 static void rounded_rect_order() {
@@ -4712,11 +4812,13 @@ int main() {
     glyph_runs();
     menu_shadow();
     image_files();
+    more_image_files();
     heic_files();
     rounded_rect_order();
     two_lines_of_a_run();
     line_patterns();
     wheels();
+    raised_text();
     paragraph_formats();
     apple_details();
     materials();
