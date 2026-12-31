@@ -49,7 +49,9 @@
    "title": "Lists, paged groups, small menus and close buttons as measured",
    "body": "Sizes and looks that were guesses now follow Apple's iOS 18.0 simulator, measured with `test-apps/27-parts-uikit`. All 38 pages of that app, light and dark, differ from Apple's in less than 1% of their pixels.\n\n- Lists made by a section provider get their own background: gray behind grouped ones, far above the first and below the last section.\n- Headers and footers of lists: heights, margins, fonts, capital letters in grouped ones, 22 points above each header of a plain list, and lines above the first and below the last row.\n- A separator with an inset on one side only keeps the automatic insets, as on iOS.\n- `groupPagingCentered` rests in the middle from the start, and paging follows the finger's speed.\n- Menus: rows of small, medium and palette elements, a fifth small element as a row of its own, and a menu under the middle of its button when it can't line up with the title.\n- Close buttons fill their shorter side, and the close item in a bar is a round gray button.\n- New: `UIListContentConfiguration.TextProperties.transform`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798688998.3427234,
-   "hurry": false
+   "hurry": false,
+   "ok": "ba4484539ffabab67da2053dc8f747a4ed5e0c03",
+   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
    "pr": 1000172,
@@ -149,23 +151,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798690917.8779755,
-  "beat": 1798690917.8779757
+  "since": 1798690921.5853758,
+  "beat": 1798690921.585376
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0c6846a8",
-   "kind": "check",
-   "prs": [
-    1000168
-   ],
-   "shas": [
-    "ba4484539ffabab67da2053dc8f747a4ed5e0c03"
-   ],
-   "since": 1798689009.0992134,
-   "beat": 1798690904.6080754
-  },
   {
    "by": "7f9ded1d",
    "kind": "check",
