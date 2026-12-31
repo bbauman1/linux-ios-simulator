@@ -353,6 +353,7 @@ test("an unknown input names the ones there are", async () => {
 test("restart refuses settings that aren't any", async () => {
   await assert.rejects(go("restart", { settings: "SIM_BIOMETRY=none foo" }), /"foo" is none/);
   await assert.rejects(go("restart", { settings: "PATH=/tmp" }), /"PATH=\/tmp" is none/);
+  await assert.rejects(go("restart", { date: "tomorrow" }), /Write it as 2027-01-01/);
 });
 
 test("set_accessibility changes what is named and keeps the rest, also after a restart", async () => {

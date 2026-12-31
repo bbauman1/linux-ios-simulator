@@ -836,6 +836,8 @@ export const actions: Record<string, Action> = {
       language: z.string().regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/).optional().describe("Such as fr, ar or pt-BR"),
       region: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("Whose dates, numbers and money, such as DE. Usually the language's own"),
       text_size: z.enum(Object.keys(TEXT_SIZES) as [string, ...string[]]).optional().describe("L is usual. A1 to A5 are the accessibility sizes"),
+      date: z.string().regex(/^([-+]\d{1,5}[mhdw]|\d{4}-\d\d-\d\d([ T]\d\d:\d\d(:\d\d)?)?|now)$/, 'Write it as 2027-01-01, "2027-01-01 09:00", +3d (or w, h, m), or now').optional()
+        .describe('The device\'s date when the app starts: "2027-01-01 09:00", or from now, such as +3d or -2h. "now" takes it back. The clock in the status bar stays at 9:41, and files keep the computer\'s date'),
       settings: z.string().optional().describe('Settings of "help settings", such as "SIM_BIOMETRY=none SIM_LOCATION=deny". NAME= takes one back'),
       fresh: z.boolean().default(false).describe("Start as if just installed: deletes everything the app saved, and the answers to its permission questions"),
       settle_timeout: settleTimeout,
@@ -847,7 +849,8 @@ export const actions: Record<string, Action> = {
         if (!name) throw new InputError(`Write settings as SIM_NAME=value, with spaces between them. ${JSON.stringify(word)} is none`);
         environment[name] = value!.replaceAll(/^(["'])(.*)\1$/gs, "$2");
       }
-      const { language, region, text_size } = input;
+      const { language, region, text_size, date } = input;
+      if (date) environment.SIM_DATE = date === "now" ? "" : date;
       if (language) environment.SIM_LANGUAGES = language.replaceAll("_", "-");
       if (language || region) {
         const own = new Intl.Locale(language?.replaceAll("_", "-") ?? "en").maximize();
