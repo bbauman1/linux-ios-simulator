@@ -2943,6 +2943,8 @@ static void TestMemberNames(void) {
   CHECK([shady.titleLabel.shadowColor isEqual:UIColor.redColor], "title shadow");
 
   UIPasteboard *pb = [UIPasteboard pasteboardWithUniqueName];
+  pb.items = @[ @{UIPasteboardTypeAutomatic : @"typed"}, @{UIPasteboardTypeAutomatic : [NSURL URLWithString:@"https://example.com/"]} ];
+  CHECK([pb.string isEqual:@"typed"] && pb.URLs.count == 1 && ![pb containsPasteboardTypes:@[ UIPasteboardTypeAutomatic ]], "values that say their types themselves");
   pb.images = @[ red, red ];
   [pb addItems:@[ @{@"public.url" : [NSURL URLWithString:@"https://example.com/a"]} ]];
   CHECK(pb.images.count == 2 && pb.numberOfItems == 3 && pb.URLs.count == 1, "pasteboard items: %d %d %d", (int)pb.images.count, (int)pb.numberOfItems, (int)pb.URLs.count);

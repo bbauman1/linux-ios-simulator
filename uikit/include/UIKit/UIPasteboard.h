@@ -40,6 +40,8 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 - (nullable NSArray *)valuesForPasteboardType:(NSString *)pasteboardType inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(values(forPasteboardType:inItemSet:));
 - (nullable NSArray<NSData *> *)dataForPasteboardType:(NSString *)pasteboardType inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(data(forPasteboardType:inItemSet:));
 @end
+/// In place of a type's name: the text, link, picture or color says itself which types it has.
+UIKIT_EXTERN NSString *const UIPasteboardTypeAutomatic NS_SWIFT_NAME(UIPasteboard.typeAutomatic);
 UIKIT_EXTERN NSNotificationName const UIPasteboardChangedNotification, UIPasteboardRemovedNotification;
 
 typedef NSString *UIApplicationOpenExternalURLOptionsKey NS_TYPED_ENUM;

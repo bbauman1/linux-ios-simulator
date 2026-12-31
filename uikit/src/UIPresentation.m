@@ -36,6 +36,9 @@ static SIMTransitionCoordinator *gCoordinator;
   if (animation && !_ran) [_alongside addObject:[animation copy]];
   return !animation || !_ran;
 }
+- (BOOL)animateAlongsideTransitionInView:(UIView *)view animation:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion {
+  return [self animateAlongsideTransition:animation completion:completion];
+}
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
 - (void)simInteractionStarted { _initiallyInteractive = _interactive = YES; }
 - (void)simInteractionEnded:(BOOL)cancelled { _interactive = NO; _cancelled = cancelled; for (void (^b)(id) in [_changes copy]) b(self); }

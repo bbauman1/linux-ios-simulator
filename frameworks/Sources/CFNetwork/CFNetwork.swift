@@ -1,6 +1,7 @@
 @_exported import Foundation
 @_exported import FoundationNetworking
 
+#if !SIM_OBJC_RUNTIME  // With our compiler Foundation has it, as on Apple's systems: compiler/overlay/Foundation/CFProxies.swift.
 /// The proxy that the environment names, as Apple's function gives the one in Settings.
 public func CFNetworkCopySystemProxySettings() -> Unmanaged<NSDictionary>? {
   let environment = ProcessInfo.processInfo.environment
@@ -11,4 +12,5 @@ public func CFNetworkCopySystemProxySettings() -> Unmanaged<NSDictionary>? {
   }
   return .passRetained(settings._bridgeToObjectiveC())
 }
+#endif
 public let kCFNetworkProxiesHTTPEnable = "HTTPEnable" as NSString, kCFNetworkProxiesHTTPProxy = "HTTPProxy" as NSString, kCFNetworkProxiesHTTPPort = "HTTPPort" as NSString

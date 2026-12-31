@@ -40,6 +40,12 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   public enum RecordPermission: UInt, Sendable { case undetermined = 0x756e_6474, denied = 0x6465_6e79, granted = 0x6772_6e74 }
   public enum PortOverride: UInt, Sendable { case none, speaker = 0x7370_6b72 }
   public enum InterruptionType: UInt, Sendable { case ended, began }
+  public enum InterruptionReason: UInt, Sendable { case `default`, appWasSuspended, builtInMicMuted, routeDisconnected = 4 }
+  public enum RenderingMode: Int, Sendable { case notApplicable, monoStereo, surround, spatialAudio, dolbyAudio, dolbyAtmos }
+  public static let renderingModeChangeNotification = Notification.Name("AVAudioSessionRenderingModeChangeNotification"), outputMuteStateChangeNotification = Notification.Name("AVAudioSessionOutputMuteStateChangeNotification")
+  open var renderingMode: RenderingMode { .notApplicable }
+  /// The host's volume isn't the app's business, so nothing mutes it here.
+  open var isOutputMuted: Bool { false }
   public struct InterruptionOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let shouldResume = Self(rawValue: 1) }
   public enum RouteChangeReason: UInt, Sendable { case unknown, newDeviceAvailable, oldDeviceUnavailable, categoryChange, `override`, wakeFromSleep = 6, noSuitableRouteForCategory, routeConfigurationChange }
   public enum RouteSharingPolicy: UInt, Sendable { case `default`, longFormAudio, independent, longFormVideo }
@@ -94,6 +100,10 @@ open class AVAudioApplication: NSObject, @unchecked Sendable {
   private static let one = AVAudioApplication()
   open class var shared: AVAudioApplication { one }
   open var recordPermission: recordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
+  /// Kept, but the input goes on: apps mute by what their handler does.
+  open private(set) var isInputMuted = false
+  open func setInputMuted(_ on: Bool) throws { isInputMuted = on; NotificationCenter.default.post(name: Self.inputMuteStateChangeNotification, object: self, userInfo: [Self.muteStateKey: on]) }
+  public static let inputMuteStateChangeNotification = Notification.Name("AVAudioApplicationInputMuteStateChangeNotification"), muteStateKey = "AVAudioApplicationMuteStateKey"
   open class func requestRecordPermission() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
   open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
 }

@@ -66,6 +66,8 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @end
 @protocol UIViewControllerTransitionCoordinator <UIViewControllerTransitionCoordinatorContext>
 - (BOOL)animateAlongsideTransition:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion;
+/// For a view outside the container of the transition.
+- (BOOL)animateAlongsideTransitionInView:(nullable UIView *)view animation:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion NS_SWIFT_NAME(animateAlongsideTransition(in:animation:completion:));
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 @end
 @protocol UIViewControllerTransitioningDelegate <NSObject>

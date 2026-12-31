@@ -84,7 +84,7 @@ NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', 
   r'initWithPath:', r'contentsAtPath:', r'contentsOfDirectory', r'attributesOfItem', r'propertyListWithData:',
   r'dataWithPropertyList:', r'JSONObjectWith', r'dataWithJSONObject:', r'performSelector:', r'initWithCString:',
   r'initWithBytes:.*encoding:', r'decodeObjectForKey:', r'decodeObjectOfClass', r'stringForObjectValue:',
-  r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:', r'firstMatchInString:', r'operand;', r'URLForAuxiliaryExecutable:', r'initWithContentsOf', r'initWithCoder:', r'inputStream', r'initWithPattern:']
+  r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:', r'firstMatchInString:', r'operand;', r'URLForAuxiliaryExecutable:', r'initWithContentsOf', r'initWithCoder:', r'inputStream', r'initWithPattern:', r'stringByAppendingPathExtension:']
 # Arguments documented as accepting nil, by keyword.
 NULL_ARGS = r'(object|userInfo|forKey_|options_|ofType|inDirectory|locale|defaultValue|value|table|with|withObject|argument|target|context|queue|usingBlock_|attributes|relativeToURL|delegate|delegateQueue|contents)'
 
@@ -273,7 +273,7 @@ FIXES = {
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
-    'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
+    'NSURL.h': [(r'^\+ \((?:id|instancetype)\)(?= fileURLWithPath)', '+ (NSURL *)'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;'),
                 (r'readonly, nonatomic, nonnull\) NSString\s*\* ?(absoluteString|path|pathExtension|lastPathComponent|relativePath|resourceSpecifier|scheme|host|fragment|query|user|password|parameterString);', r'readonly, nonatomic, nullable) NSString *\1;')],
@@ -359,6 +359,7 @@ FIXES = {
     'NSTextCheckingResult.h': [(r'^typedef uint64_t NSTextCheckingType;\nenum\n\{', 'typedef NSString *NSTextCheckingKey;\ntypedef NS_OPTIONS(uint64_t, NSTextCheckingType) {'),
                                (r'nonnull\) NSDictionary\* addressComponents', 'nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'), (r'nonnull\)(?= NSString\* phoneNumber)', 'nullable)'),
                                (r'^@property\(readonly\) NSDictionary \*addressComponents', '@property(readonly, nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'),
+                               (r'^@property\(readonly\) NSDictionary \*components', '@property(readonly, nullable) NSDictionary<NSTextCheckingKey, NSString *> *components'), (r'nullable\) NSDictionary\* components', 'nullable) NSDictionary<NSTextCheckingKey, NSString *> *components'),
                                (r'^@property\(readonly\)(?= NS\w+ \*)', '@property(readonly, nullable)')],
     'NSHTTPCookieStorage.h': [(r'^(\s+forURL: \()(?=NSURL)', r'\1nullable '), (r'mainDocumentURL: \(NSURL', 'mainDocumentURL: (nullable NSURL'), (r'nonnull\) (?=NSArray<NSHTTPCookie \*> \*cookies;)', 'nullable) '), (r'^- \(NSArray<NSHTTPCookie \*> \*\) cookiesForURL', '- (nullable NSArray<NSHTTPCookie *> *) cookiesForURL')],
     'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;'), (r'nonatomic\) (?=GSOperationCompletionBlock completionBlock)', 'nonatomic, copy, nullable) ')],

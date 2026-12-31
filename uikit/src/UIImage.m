@@ -819,6 +819,8 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageForObjectiveC)
 - (CIImage *)CIImage { return nil; }
+@end
+@implementation UIImage (UIImageCoding)
 + (BOOL)supportsSecureCoding { return YES; }
 - (instancetype)initWithCoder:(NSCoder *)c {
   NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];

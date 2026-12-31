@@ -4,6 +4,17 @@ import Glibc
 import SimDarwin
 
 public typealias off_t = Int64
+/// The C library's numbers are a `long`, which Swift keeps apart from Int64. These read and write the same 8 bytes.
+extension flock {
+  public var l_start: Int64 {
+    get { withUnsafeBytes(of: self) { $0.load(fromByteOffset: 8, as: Int64.self) } }
+    set { withUnsafeMutableBytes(of: &self) { $0.storeBytes(of: newValue, toByteOffset: 8, as: Int64.self) } }
+  }
+  public var l_len: Int64 {
+    get { withUnsafeBytes(of: self) { $0.load(fromByteOffset: 16, as: Int64.self) } }
+    set { withUnsafeMutableBytes(of: &self) { $0.storeBytes(of: newValue, toByteOffset: 16, as: Int64.self) } }
+  }
+}
 public typealias mode_t = UInt16
 public let S_IFMT: mode_t = 0o170000, S_IFIFO: mode_t = 0o10000, S_IFCHR: mode_t = 0o20000, S_IFDIR: mode_t = 0o40000, S_IFBLK: mode_t = 0o60000, S_IFREG: mode_t = 0o100000
 public let S_IFLNK: mode_t = 0o120000, S_IFSOCK: mode_t = 0o140000, S_ISUID: mode_t = 0o4000, S_ISGID: mode_t = 0o2000, S_ISVTX: mode_t = 0o1000, S_IRWXU: mode_t = 0o700

@@ -169,7 +169,7 @@ open class AVMutableCompositionTrack: AVCompositionTrack, @unchecked Sendable {
   open override var languageCode: String? { get { language } set { language = newValue } }
   open override var preferredTransform: CGAffineTransform { get { turn } set { turn = newValue } }
   open var preferredVolume: Float { get { loudness } set { loudness = newValue } }
-  open var naturalTimeScale: CMTimeScale { get { scale } set { scale = newValue } }
+  open override var naturalTimeScale: CMTimeScale { get { scale } set { scale = newValue } }
   public var segments: [AVCompositionTrackSegment]! { get { parts } set { parts = newValue ?? [] } }
   /// A time that isn't valid means the end of the track.
   open func insertTimeRange(_ r: CMTimeRange, of t: AVAssetTrack, at: CMTime) throws {

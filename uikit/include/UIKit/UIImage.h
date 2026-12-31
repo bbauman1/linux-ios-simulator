@@ -181,13 +181,15 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
 @end
+@interface UIImage (UIImageCoding) <NSSecureCoding>
+@end
 #ifndef __swift__  // Swift has these in its own way or doesn't need them.
 @class CIImage;
 typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *context);
 @interface UIGraphicsImageRendererFormat (UIImageOlderNames)
 @property(nonatomic) BOOL prefersExtendedRange;
 @end
-@interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
+@interface UIImage (UIImageForObjectiveC)
 /// Always nil: every image has its pixels.
 @property(nullable, nonatomic, readonly) CIImage *CIImage;
 @end

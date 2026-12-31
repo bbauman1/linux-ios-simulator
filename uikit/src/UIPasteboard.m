@@ -6,6 +6,18 @@ static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public
 
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
+NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
+static NSDictionary *Typed(NSDictionary *d) {
+  id v = d[UIPasteboardTypeAutomatic];
+  if (!v) return d;
+  NSMutableDictionary *m = [d mutableCopy];
+  [m removeObjectForKey:UIPasteboardTypeAutomatic];
+  if ([v isKindOfClass:[NSString class]]) m[kText] = v;
+  else if ([v isKindOfClass:[NSURL class]]) { m[kURL] = v; m[kText] = [v absoluteString]; }
+  else if ([v isKindOfClass:[UIImage class]]) m[kImage] = v;
+  else if ([v isKindOfClass:[UIColor class]]) m[kColor] = v;
+  return m;
+}
 static NSData *Bytes(id v) {
   if ([v isKindOfClass:[NSString class]]) return [v dataUsingEncoding:NSUTF8StringEncoding];
   if ([v isKindOfClass:[NSURL class]]) return [[v absoluteString] dataUsingEncoding:NSUTF8StringEncoding];
@@ -32,7 +44,9 @@ static NSMutableDictionary<NSString *, UIPasteboard *> *Boards(void) {
 }
 + (UIPasteboard *)pasteboardWithUniqueName { return [self pasteboardWithName:NSUUID.UUID.UUIDString create:YES]; }
 - (void)setItems:(NSArray *)i {
-  _items = [i copy] ?: @[];
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSDictionary *d in i) [a addObject:Typed(d)];
+  _items = [a copy];
   _changeCount++;
   [NSNotificationCenter.defaultCenter postNotificationName:UIPasteboardChangedNotification object:self];
 }
