@@ -141,8 +141,14 @@ private:
         const SkSize s(map.paramToLayer(skif::ParameterSpace<SkSize>(by)));
         return Box(SkIRect(b).makeOutset((int)std::ceil(std::fabs(s.width())) , (int)std::ceil(std::fabs(s.height()))));
     }
+    // Apps read anywhere in the view, also when they say that they don't read far: Apple passes the whole view too.
+    Box input(const skif::Mapping &map, const Box &wanted) const {
+        Box all = wanted;
+        if (effect_ == SR_SHADER_DISTORTION || effect_ == SR_SHADER_LAYER) all.join(Box(SkRect(map.paramToLayer(skif::ParameterSpace<SkRect>(bounds_))).roundOut()));
+        return outset(map, all, {reach_.width() + 1, reach_.height() + 1});
+    }
     Box onGetInputLayerBounds(const skif::Mapping &map, const Box &wanted, std::optional<Box> content) const override {
-        return this->getChildInputLayerBounds(0, map, outset(map, wanted, {reach_.width() + 1, reach_.height() + 1}), content);
+        return this->getChildInputLayerBounds(0, map, input(map, wanted), content);
     }
     std::optional<Box> onGetOutputLayerBounds(const skif::Mapping &map, std::optional<Box>) const override {
         return outset(map, Box(SkRect(map.paramToLayer(skif::ParameterSpace<SkRect>(bounds_))).roundOut()), reach_);
@@ -156,7 +162,7 @@ private:
         SkIPoint at = {0, 0};
         SkIRect r(ctx.desiredOutput());
         if (effect_ >= 0) {
-            const Box need = outset(map, ctx.desiredOutput(), {reach_.width() + 1, reach_.height() + 1});
+            const Box need = input(map, ctx.desiredOutput());
             const skif::Context wider = ctx.withNewDesiredOutput(need);  // what is asked for also crops the picture
             auto [image, origin] = this->getChildOutput(0, wider).imageAndOffset(wider);
             if (image) {
