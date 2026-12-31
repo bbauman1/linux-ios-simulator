@@ -133,8 +133,8 @@ final class Browser: @unchecked Sendable {
   }
   private static let frameStart = Array(#"{"method":"Page.screencastFrame","params":{"data":""#.utf8)
   /// With SIM_WEB_LOG=1, what the two say goes to the error output.
-  private static let logs = ProcessInfo.processInfo.environment["SIM_WEB_LOG"] == "1"
-  private static func log(_ way: String, _ bytes: some Collection<UInt8>) { if logs { FileHandle.standardError.write(Data("\(way) \(String(decoding: bytes.prefix(400), as: UTF8.self))\n".utf8)) } }
+  static let logs = ProcessInfo.processInfo.environment["SIM_WEB_LOG"] == "1"
+  static func log(_ way: String, _ bytes: some Collection<UInt8>) { if logs { FileHandle.standardError.write(Data("\(way) \(String(decoding: bytes.prefix(400), as: UTF8.self))\n".utf8)) } }
   private func handle(_ message: [UInt8]) {
     Self.log("<", message)
     if message.starts(with: Self.frameStart), let end = message[Self.frameStart.count...].firstIndex(of: 34) {

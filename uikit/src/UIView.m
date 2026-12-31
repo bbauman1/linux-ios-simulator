@@ -28,6 +28,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   UIColor *_tint;
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
+  UIEdgeInsets _simSafeTold;  // the safe area that the view was last told of
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
@@ -74,7 +75,7 @@ SIM_FOCUS(@[])
 
 #pragma mark Geometry
 - (CGRect)frame { return _layer.frame; }
-- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
+- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); [self simCheckSafeArea]; }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
 // Also places pictures set on the layer itself, such as the one of a snapshot.
@@ -113,7 +114,7 @@ SIM_FOCUS(@[])
   if (same) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
-  [self setNeedsLayout];
+  [_layer setNeedsLayout];
 }
 // Shares the change among the flexible parts, in proportion to their size.
 static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOOL flexBefore, BOOL flexLen, BOOL flexAfter) {
@@ -171,19 +172,24 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   _simBarInsets = i;
   [self simSafeAreaChanged];
 }
+// A page that came to the screen or moved is laid out, where it hears of its new safe area.
+- (void)simCheckSafeArea { if (_window && self.simViewController && !UIEdgeInsetsEqualToEdgeInsets(self.safeAreaInsets, _simSafeTold)) [_layer setNeedsLayout]; }
 - (void)simSafeAreaChanged {
+  _simSafeTold = self.safeAreaInsets;
   [self safeAreaInsetsDidChange];
   [self.simViewController viewSafeAreaInsetsDidChange];
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self setNeedsLayout];
+  [_layer setNeedsLayout];
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
 // A page's margins, unless the app set others, are wider in a wide window, and in a card of 580 points but not in one of 400. Measured on an 11-inch iPad with iOS 18.0.
-- (UIEdgeInsets)layoutMargins {
+- (UIEdgeInsets)simOwnMargins {
   if (self.simViewController && SIMOnPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
   return _layoutMargins;
 }
+// A view that keeps its superview's margins tells of those too, as far as they reach into it.
+- (UIEdgeInsets)layoutMargins { return _preservesSuperviewLayoutMargins && _superview ? self.simEffectiveMargins : self.simOwnMargins; }
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
@@ -218,7 +224,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (void)invalidateIntrinsicContentSize {
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self.superview setNeedsLayout];
+  [self.superview.layer setNeedsLayout];
 }
 
 #pragma mark Hierarchy
@@ -265,7 +271,8 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simSubviewsChanged];
 }
 // A layout that takes its subviews out and puts new ones in each time doesn't ask for another one with that.
-- (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [self setNeedsLayout]; }
+// Not through the view's own setNeedsLayout: a cell gets its content view before a subclass has set itself up.
+- (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [_layer setNeedsLayout]; }
 - (void)setAutoresizingMask:(UIViewAutoresizing)m { if (m == _autoresizingMask) return; _autoresizingMask = m; [self simLayoutMaskChanged]; }
 // The layer may hold sublayers that aren't views, so go by neighbours.
 - (void)simPlaceLayer:(UIView *)v at:(NSUInteger)i {
@@ -354,6 +361,7 @@ static __weak UIView *gWantsFocus;
   if (w) { SIMApplyAppearance(self, self.nextResponder); [self simPaintBackground]; [self simPaintColors]; }
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
+  [self simCheckSafeArea];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
   UIViewController *vc = self.simViewController;
   if (!vc) return;
@@ -455,7 +463,7 @@ void SIMUpdateStaleProperties(void) {
   if (a == _semanticContentAttribute) return;
   _semanticContentAttribute = a;
   if (self.simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self setNeedsLayout]; [self setNeedsDisplay];
+  [_layer setNeedsLayout]; [self setNeedsDisplay];
 }
 - (BOOL)simRTL {
   switch (_semanticContentAttribute) {
@@ -513,6 +521,14 @@ void SIMUpdateStaleProperties(void) {
   void (^again)(void) = ^{ [weak setNeedsLayout]; };
   [self.traitCollection performAsCurrentTraitCollection:^{
     [self simUpdateProperties];
+    if (vc) {  // A page that came to the screen, or moved, hears of its safe area before it is laid out.
+      UIEdgeInsets now = self.safeAreaInsets;
+      if (!UIEdgeInsetsEqualToEdgeInsets(now, self->_simSafeTold)) {
+        self->_simSafeTold = now;
+        [self safeAreaInsetsDidChange];
+        [vc viewSafeAreaInsetsDidChange];
+      }
+    }
     [vc simWillLayout];
     if (vc) SIMTrackModel(vc, @selector(viewWillLayoutSubviews), ^{ [vc viewWillLayoutSubviews]; }, again);
     [self simLookAtPlace];
@@ -574,7 +590,7 @@ void SIMUpdateStaleProperties(void) {
 - (void)setBackgroundColor:(UIColor *)c {
   BOOL tiles = c.simPattern || _backgroundColor.simPattern;
   _backgroundColor = c;
-  if (tiles) { [self simTile]; [self setNeedsLayout]; }
+  if (tiles) { [self simTile]; [_layer setNeedsLayout]; }
   [self simPaint];
 }
 - (void)simPaint {
