@@ -104,9 +104,10 @@ public final class CMSampleBuffer: Hashable, @unchecked Sendable {
   public private(set) var dataBuffer: CMBlockBuffer?
   public let imageBuffer: CVImageBuffer?, formatDescription: CMFormatDescription?, numSamples: Int
   let timings: [CMSampleTimingInfo], sizes: [Int]
-  public internal(set) var dataReadiness = true, isValid = true
-  var ready: ((CMSampleBuffer) -> OSStatus)?, failure: OSStatus = 0, output: CMTime?, perSample: CFMutableArray?, onInvalidate: ((CMSampleBuffer) -> Void)?
+  public internal(set) var isValid = true
+  var isReady = true, make: ((CMSampleBuffer) -> OSStatus)?, failure: OSStatus = 0, output: CMTime?, perSample: CFMutableArray?, onInvalidate: ((CMSampleBuffer) -> Void)?
   let notes = NoteHolder()
+  var described: [AudioStreamPacketDescription] = []
   init(data: CMBlockBuffer?, image: CVImageBuffer?, format: CMFormatDescription?, count: Int, timings: [CMSampleTimingInfo], sizes: [Int]) { (dataBuffer, imageBuffer, formatDescription, numSamples, self.timings, self.sizes) = (data, image, format, count, timings, sizes) }
   public convenience init(dataBuffer: CMBlockBuffer?, formatDescription: CMFormatDescription?, numSamples: CMItemCount, sampleTimings: [CMSampleTimingInfo], sampleSizes: [Int]) throws {
     guard [0, 1, numSamples].contains(sampleTimings.count), [0, 1, numSamples].contains(sampleSizes.count) else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(kCMSampleBufferError_InvalidEntryCount)) }
@@ -141,6 +142,17 @@ public final class CMSampleBuffer: Hashable, @unchecked Sendable {
   public func setDataBuffer(_ b: CMBlockBuffer) throws { let r = CMSampleBufferSetDataBuffer(self, newValue: b); if r != 0 { throw NSError(domain: NSOSStatusErrorDomain, code: Int(r)) } }
   public func makeDataReady() throws { let r = CMSampleBufferMakeDataReady(self); if r != 0 { throw NSError(domain: NSOSStatusErrorDomain, code: Int(r)) } }
   public func invalidate() throws { _ = CMSampleBufferInvalidate(self) }
+  /// Where each packet of compressed sound lies
+  func packets() throws -> UnsafeBufferPointer<AudioStreamPacketDescription> {
+    guard let d = formatDescription?.audioStreamBasicDescription, d.mFormatID != kAudioFormatLinearPCM else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(kCMSampleBufferError_InvalidMediaFormat)) }
+    if table == nil {
+      var at: Int64 = 0; if described.isEmpty { described = (0..<numSamples).map { i in let size = sampleSize(at: i); defer { at += Int64(size) }; return .init(mStartOffset: at, mVariableFramesInPacket: 0, mDataByteSize: UInt32(size)) } }
+      let new = UnsafeMutableBufferPointer<AudioStreamPacketDescription>.allocate(capacity: described.count); _ = new.initialize(from: described); table = new
+    }
+    return UnsafeBufferPointer(table!)
+  }
+  private var table: UnsafeMutableBufferPointer<AudioStreamPacketDescription>?
+  deinit { table?.deallocate() }
   func fill(_ b: CMBlockBuffer) { dataBuffer = b }
   /// The samples one by one, for sound and compressed video.
   public func singleSampleBuffers() -> [CMSampleBuffer] { (0..<numSamples).compactMap { i in var out: CMSampleBuffer?; return CMSampleBufferCopySampleBufferForRange(allocator: nil, sampleBuffer: self, sampleRange: CFRange(location: i, length: 1), sampleBufferOut: &out) == 0 ? out : nil } }
@@ -158,14 +170,14 @@ public final class CMSampleBuffer: Hashable, @unchecked Sendable {
 private func list<T>(_ n: Int, _ p: UnsafePointer<T>?) -> [T] { p.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? [] }
 @discardableResult public func CMSampleBufferCreate(allocator: CFAllocator?, dataBuffer: CMBlockBuffer?, dataReady: Bool, makeDataReadyCallback: CMSampleBufferMakeDataReadyCallback?, refcon: UnsafeMutableRawPointer?, formatDescription: CMFormatDescription?, sampleCount: CMItemCount, sampleTimingEntryCount: CMItemCount, sampleTimingArray: UnsafePointer<CMSampleTimingInfo>?, sampleSizeEntryCount: CMItemCount, sampleSizeArray: UnsafePointer<Int>?, sampleBufferOut out: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
   guard let b = try? CMSampleBuffer(dataBuffer: dataBuffer, formatDescription: formatDescription, numSamples: sampleCount, sampleTimings: list(sampleTimingEntryCount, sampleTimingArray), sampleSizes: list(sampleSizeEntryCount, sampleSizeArray)) else { return kCMSampleBufferError_InvalidEntryCount }
-  b.dataReadiness = dataReady; if let c = makeDataReadyCallback { b.ready = { c($0, refcon) } }; out.pointee = b; return 0
+  b.isReady = dataReady; if let c = makeDataReadyCallback { b.make = { c($0, refcon) } }; out.pointee = b; return 0
 }
 @discardableResult public func CMSampleBufferCreateReady(allocator: CFAllocator?, dataBuffer: CMBlockBuffer?, formatDescription: CMFormatDescription?, sampleCount: CMItemCount, sampleTimingEntryCount: CMItemCount, sampleTimingArray: UnsafePointer<CMSampleTimingInfo>?, sampleSizeEntryCount: CMItemCount, sampleSizeArray: UnsafePointer<Int>?, sampleBufferOut: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
   CMSampleBufferCreate(allocator: allocator, dataBuffer: dataBuffer, dataReady: true, makeDataReadyCallback: nil, refcon: nil, formatDescription: formatDescription, sampleCount: sampleCount, sampleTimingEntryCount: sampleTimingEntryCount, sampleTimingArray: sampleTimingArray, sampleSizeEntryCount: sampleSizeEntryCount, sampleSizeArray: sampleSizeArray, sampleBufferOut: sampleBufferOut)
 }
 @discardableResult public func CMSampleBufferCreateForImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, dataReady: Bool, makeDataReadyCallback: CMSampleBufferMakeDataReadyCallback?, refcon: UnsafeMutableRawPointer?, formatDescription: CMVideoFormatDescription, sampleTiming: UnsafePointer<CMSampleTimingInfo>, sampleBufferOut out: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
   guard let b = try? CMSampleBuffer(imageBuffer: imageBuffer, formatDescription: formatDescription, sampleTiming: sampleTiming.pointee) else { return kCMSampleBufferError_InvalidMediaFormat }
-  b.dataReadiness = dataReady; if let c = makeDataReadyCallback { b.ready = { c($0, refcon) } }; out.pointee = b; return 0
+  b.isReady = dataReady; if let c = makeDataReadyCallback { b.make = { c($0, refcon) } }; out.pointee = b; return 0
 }
 @discardableResult public func CMSampleBufferCreateReadyWithImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, formatDescription: CMVideoFormatDescription, sampleTiming: UnsafePointer<CMSampleTimingInfo>, sampleBufferOut: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus { CMSampleBufferCreateForImageBuffer(allocator: allocator, imageBuffer: imageBuffer, dataReady: true, makeDataReadyCallback: nil, refcon: nil, formatDescription: formatDescription, sampleTiming: sampleTiming, sampleBufferOut: sampleBufferOut) }
 public func CMSampleBufferCreateCopy(allocator: CFAllocator?, sampleBuffer: CMSampleBuffer, sampleBufferOut out: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus { out.pointee = try? CMSampleBuffer(copying: sampleBuffer); return 0 }
@@ -200,13 +212,13 @@ public func CMSampleBufferGetSampleSizeArray(_ b: CMSampleBuffer, entryCount: CM
 public func CMSampleBufferIsValid(_ b: CMSampleBuffer) -> Bool { b.isValid }
 @discardableResult public func CMSampleBufferInvalidate(_ b: CMSampleBuffer) -> OSStatus { if b.isValid { b.isValid = false; b.onInvalidate?(b) }; return 0 }
 public func CMSampleBufferSetInvalidateHandler(_ b: CMSampleBuffer, invalidateHandler: @escaping (CMSampleBuffer) -> Void) -> OSStatus { b.onInvalidate = invalidateHandler; return 0 }
-public func CMSampleBufferDataIsReady(_ b: CMSampleBuffer) -> Bool { b.dataReadiness }
-@discardableResult public func CMSampleBufferSetDataReady(_ b: CMSampleBuffer) -> OSStatus { b.dataReadiness = true; return 0 }
+public func CMSampleBufferDataIsReady(_ b: CMSampleBuffer) -> Bool { b.isReady }
+@discardableResult public func CMSampleBufferSetDataReady(_ b: CMSampleBuffer) -> OSStatus { b.isReady = true; return 0 }
 public func CMSampleBufferSetDataFailed(_ b: CMSampleBuffer, status: OSStatus) -> OSStatus { b.failure = status; return 0 }
 public func CMSampleBufferHasDataFailed(_ b: CMSampleBuffer, statusOut: UnsafeMutablePointer<OSStatus>?) -> Bool { statusOut?.pointee = b.failure; return b.failure != 0 }
 @discardableResult public func CMSampleBufferMakeDataReady(_ b: CMSampleBuffer) -> OSStatus {
-  if b.dataReadiness { return 0 }; if b.failure != 0 { return kCMSampleBufferError_DataFailed }; guard let make = b.ready else { return kCMSampleBufferError_BufferNotReady }
-  let r = make(b); if r == 0 { b.dataReadiness = true }; return r
+  if b.isReady { return 0 }; if b.failure != 0 { return kCMSampleBufferError_DataFailed }; guard let make = b.make else { return kCMSampleBufferError_BufferNotReady }
+  let r = make(b); if r == 0 { b.isReady = true }; return r
 }
 /// An ordinary array would hand out copies of its dictionaries, so nothing could be set in them.
 private final class PerSample: NSMutableArray, @unchecked Sendable {
@@ -242,11 +254,25 @@ private func planes(_ d: AudioStreamBasicDescription) -> Int { d.mFormatFlags & 
 }
 @discardableResult public func CMSampleBufferSetDataBufferFromAudioBufferList(_ b: CMSampleBuffer, blockBufferAllocator: CFAllocator?, blockBufferMemoryAllocator: CFAllocator?, flags: UInt32, bufferList: UnsafePointer<AudioBufferList>) -> OSStatus {
   var all = Data(); for x in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: bufferList)) { if let p = x.mData { all.append(p.assumingMemoryBound(to: UInt8.self), count: Int(x.mDataByteSize)) } }
-  let r = CMSampleBufferSetDataBuffer(b, newValue: CMBlockBuffer(copying: all)); if r == 0 { b.dataReadiness = true }; return r
+  let r = CMSampleBufferSetDataBuffer(b, newValue: CMBlockBuffer(copying: all)); if r == 0 { b.isReady = true }; return r
 }
-@discardableResult public func CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: CFAllocator?, dataBuffer: CMBlockBuffer, formatDescription: CMFormatDescription, sampleCount: CMItemCount, presentationTimeStamp: CMTime, packetDescriptions: UnsafeRawPointer?, sampleBufferOut out: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
+public func CMSampleBufferGetAudioStreamPacketDescriptionsPtr(_ b: CMSampleBuffer, packetDescriptionsPointerOut: UnsafeMutablePointer<UnsafePointer<AudioStreamPacketDescription>?>?, sizeOut: UnsafeMutablePointer<Int>?) -> OSStatus {
+  guard let table = try? b.packets() else { return kCMSampleBufferError_InvalidMediaFormat }
+  packetDescriptionsPointerOut?.pointee = table.baseAddress; sizeOut?.pointee = table.count * MemoryLayout<AudioStreamPacketDescription>.stride; return 0
+}
+public func CMSampleBufferGetAudioStreamPacketDescriptions(_ b: CMSampleBuffer, allocatedSize: Int, packetDescriptionsOut out: UnsafeMutablePointer<AudioStreamPacketDescription>?, packetDescriptionsSizeNeededOut needed: UnsafeMutablePointer<Int>?) -> OSStatus {
+  guard let table = try? b.packets() else { return kCMSampleBufferError_InvalidMediaFormat }
+  let size = table.count * MemoryLayout<AudioStreamPacketDescription>.stride; needed?.pointee = size; guard let out else { return 0 }; guard allocatedSize >= size else { return kCMSampleBufferError_ArrayTooSmall }
+  if let start = table.baseAddress { out.update(from: start, count: table.count) }; return 0
+}
+@discardableResult public func CMAudioSampleBufferCreateWithPacketDescriptions(allocator: CFAllocator?, dataBuffer: CMBlockBuffer?, dataReady: Bool, makeDataReadyCallback: CMSampleBufferMakeDataReadyCallback?, refcon: UnsafeMutableRawPointer?, formatDescription: CMFormatDescription, sampleCount: CMItemCount, presentationTimeStamp: CMTime, packetDescriptions: UnsafePointer<AudioStreamPacketDescription>?, sampleBufferOut out: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
   guard let d = formatDescription.audioStreamBasicDescription, d.mSampleRate > 0 else { return kCMSampleBufferError_InvalidMediaFormat }
-  out.pointee = CMSampleBuffer(data: dataBuffer, image: nil, format: formatDescription, count: sampleCount, timings: [.init(duration: CMTime(value: Int64(max(1, d.mFramesPerPacket)), timescale: Int32(d.mSampleRate)), presentationTimeStamp: presentationTimeStamp, decodeTimeStamp: .invalid)], sizes: d.mBytesPerPacket > 0 ? [Int(d.mBytesPerPacket)] : []); return 0
+  let table = packetDescriptions.map { Array(UnsafeBufferPointer(start: $0, count: sampleCount)) } ?? []
+  let made = CMSampleBuffer(data: dataBuffer, image: nil, format: formatDescription, count: sampleCount, timings: [.init(duration: CMTime(value: Int64(max(1, d.mFramesPerPacket)), timescale: Int32(d.mSampleRate)), presentationTimeStamp: presentationTimeStamp, decodeTimeStamp: .invalid)], sizes: d.mBytesPerPacket > 0 ? [Int(d.mBytesPerPacket)] : table.map { Int($0.mDataByteSize) })
+  made.described = table; made.isReady = dataReady; if let c = makeDataReadyCallback { made.make = { c($0, refcon) } }; out.pointee = made; return 0
+}
+@discardableResult public func CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: CFAllocator?, dataBuffer: CMBlockBuffer, formatDescription: CMFormatDescription, sampleCount: CMItemCount, presentationTimeStamp: CMTime, packetDescriptions: UnsafePointer<AudioStreamPacketDescription>?, sampleBufferOut: UnsafeMutablePointer<CMSampleBuffer?>) -> OSStatus {
+  CMAudioSampleBufferCreateWithPacketDescriptions(allocator: allocator, dataBuffer: dataBuffer, dataReady: true, makeDataReadyCallback: nil, refcon: nil, formatDescription: formatDescription, sampleCount: sampleCount, presentationTimeStamp: presentationTimeStamp, packetDescriptions: packetDescriptions, sampleBufferOut: sampleBufferOut)
 }
 
 // MARK: Notes on any of them

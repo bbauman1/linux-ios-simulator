@@ -56,7 +56,7 @@ private let releaseHolder: CFContextRelease = { Unmanaged<Holder>.fromOpaque($0!
 private func holding<T>(_ holder: Holder, _ make: (UnsafeRawPointer) -> T) -> T {
   withExtendedLifetime(holder) { withUnsafePointer(to: CFRunLoopTimerContext(version: 0, info: Unmanaged.passUnretained(holder).toOpaque(), retain: retainHolder, release: releaseHolder, copyDescription: nil)) { make(UnsafeRawPointer($0)) } }
 }
-private typealias Made = UnsafeMutableRawPointer
+typealias Made = UnsafeMutableRawPointer
 private func shown<C>(_ into: UnsafeMutablePointer<C>?, _ read: (UnsafeMutableRawPointer) -> Void) -> Holder {
   var mine = CFRunLoopTimerContext(); read(&mine); return Holder.of(mine.info)
 }
@@ -131,21 +131,29 @@ public func CFSocketGetContext(_ socket: CFSocket!, _ context: UnsafeMutablePoin
 
 // MARK: Streams
 
-@_silgen_name("CFReadStreamSetClient") private func readClient(_ s: Raw, _ events: UInt, _ call: (@convention(c) (Made?, UInt, Made?) -> Void)?, _ c: Raw?) -> UInt8
-@_silgen_name("CFWriteStreamSetClient") private func writeClient(_ s: Raw, _ events: UInt, _ call: (@convention(c) (Made?, UInt, Made?) -> Void)?, _ c: Raw?) -> UInt8
-@_silgen_name("CFReadStreamSetDispatchQueue") private func readQueue(_ s: Raw, _ q: DispatchQueue?)
-@_silgen_name("CFWriteStreamSetDispatchQueue") private func writeQueue(_ s: Raw, _ q: DispatchQueue?)
+@_silgen_name("CFReadStreamSetClient") func readClient(_ s: Raw, _ events: UInt, _ call: (@convention(c) (Made?, UInt, Made?) -> Void)?, _ c: Raw?) -> UInt8
+@_silgen_name("CFWriteStreamSetClient") func writeClient(_ s: Raw, _ events: UInt, _ call: (@convention(c) (Made?, UInt, Made?) -> Void)?, _ c: Raw?) -> UInt8
+@_silgen_name("CFReadStreamSetDispatchQueue") private func readQueue(_ s: Raw, _ q: Raw?)
+@_silgen_name("CFWriteStreamSetDispatchQueue") private func writeQueue(_ s: Raw, _ q: Raw?)
 
+/// A queue in Swift holds the one that C knows, as its only field.
+private func inside(_ queue: DispatchQueue?) -> Raw? {
+#if SIM_OBJC_RUNTIME
+  queue.map { UnsafeRawPointer(Unmanaged.passUnretained($0).toOpaque()) }
+#else
+  queue.map { Unmanaged.passUnretained($0).toOpaque().load(fromByteOffset: 16, as: Raw.self) }
+#endif
+}
 @discardableResult public func CFReadStreamSetClient(_ stream: CFReadStream!, _ events: CFOptionFlags, _ callout: CFReadStreamClientCallBack!, _ context: UnsafeMutablePointer<CFStreamClientContext>!) -> Bool {
   guard let callout else { return readClient(stream.raw, 0, nil, nil) != 0 }
-  return holding(Holder(callout, stream: context?.pointee)) { readClient(stream.raw, events, { stream, event, info in let held = Holder.of(info); (held.call as! CFReadStreamClientCallBack)(stream.map { CFReadStream($0, owned: false) }, CFStreamEventType(rawValue: event), held.info) }, $0) != 0 }
+  return holding(Holder(callout, stream: context?.pointee)) { readClient(stream.raw, events, { stream, event, info in let held = Holder.of(info); (held.call as! CFReadStreamClientCallBack)(stream.map { _ReadStream($0, owned: false) }, CFStreamEventType(rawValue: event), held.info) }, $0) != 0 }
 }
 @discardableResult public func CFWriteStreamSetClient(_ stream: CFWriteStream!, _ events: CFOptionFlags, _ callout: CFWriteStreamClientCallBack!, _ context: UnsafeMutablePointer<CFStreamClientContext>!) -> Bool {
   guard let callout else { return writeClient(stream.raw, 0, nil, nil) != 0 }
-  return holding(Holder(callout, stream: context?.pointee)) { writeClient(stream.raw, events, { stream, event, info in let held = Holder.of(info); (held.call as! CFWriteStreamClientCallBack)(stream.map { CFWriteStream($0, owned: false) }, CFStreamEventType(rawValue: event), held.info) }, $0) != 0 }
+  return holding(Holder(callout, stream: context?.pointee)) { writeClient(stream.raw, events, { stream, event, info in let held = Holder.of(info); (held.call as! CFWriteStreamClientCallBack)(stream.map { _WriteStream($0, owned: false) }, CFStreamEventType(rawValue: event), held.info) }, $0) != 0 }
 }
-public func CFReadStreamSetDispatchQueue(_ stream: CFReadStream!, _ queue: DispatchQueue!) { readQueue(stream.raw, queue) }
-public func CFWriteStreamSetDispatchQueue(_ stream: CFWriteStream!, _ queue: DispatchQueue!) { writeQueue(stream.raw, queue) }
+public func CFReadStreamSetDispatchQueue(_ stream: CFReadStream!, _ queue: DispatchQueue!) { readQueue(stream.raw, inside(queue)) }
+public func CFWriteStreamSetDispatchQueue(_ stream: CFWriteStream!, _ queue: DispatchQueue!) { writeQueue(stream.raw, inside(queue)) }
 // MARK: Notifications
 
 public typealias CFNotificationCallback = @Sendable (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void

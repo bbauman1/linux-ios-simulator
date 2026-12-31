@@ -135,6 +135,7 @@ extension NWProtocolTCP { open class Metadata: NWProtocolMetadata, @unchecked Se
   open func setMaximumPacingRateBytesPerSecond(_ a: UInt64?) { _idle() }
 } }
 open class NWProtocolQUIC: NWProtocol, @unchecked Sendable {
+  public static let definition = NWProtocolDefinition("quic")
 }
 extension NWProtocolQUIC { open class Options: NWProtocolOptions, @unchecked Sendable {
   public let securityProtocolOptions = SecProtocolOptions()
@@ -358,69 +359,69 @@ public struct nw_ws_version_t: RawRepresentable, Hashable, @unchecked Sendable {
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
-public protocol OS_nw_advertise_descriptor {
+public protocol OS_nw_advertise_descriptor: NSObjectProtocol {
 }
-public protocol OS_nw_browse_descriptor {
+public protocol OS_nw_browse_descriptor: NSObjectProtocol {
 }
-public protocol OS_nw_browse_result {
+public protocol OS_nw_browse_result: NSObjectProtocol {
 }
-public protocol OS_nw_browser {
+public protocol OS_nw_browser: NSObjectProtocol {
 }
-public protocol OS_nw_connection {
+public protocol OS_nw_connection: NSObjectProtocol {
 }
-public protocol OS_nw_connection_group {
+public protocol OS_nw_connection_group: NSObjectProtocol {
 }
-public protocol OS_nw_content_context {
+public protocol OS_nw_content_context: NSObjectProtocol {
 }
-public protocol OS_nw_data_transfer_report {
+public protocol OS_nw_data_transfer_report: NSObjectProtocol {
 }
-public protocol OS_nw_endpoint {
+public protocol OS_nw_endpoint: NSObjectProtocol, Sendable {
 }
-public protocol OS_nw_error {
+public protocol OS_nw_error: NSObjectProtocol {
 }
-public protocol OS_nw_establishment_report {
+public protocol OS_nw_establishment_report: NSObjectProtocol {
 }
-public protocol OS_nw_ethernet_channel {
+public protocol OS_nw_ethernet_channel: NSObjectProtocol {
 }
-public protocol OS_nw_framer {
+public protocol OS_nw_framer: NSObjectProtocol {
 }
-public protocol OS_nw_group_descriptor {
+public protocol OS_nw_group_descriptor: NSObjectProtocol {
 }
-public protocol OS_nw_interface {
+public protocol OS_nw_interface: NSObjectProtocol {
 }
-public protocol OS_nw_listener {
+public protocol OS_nw_listener: NSObjectProtocol {
 }
-public protocol OS_nw_object {
+public protocol OS_nw_object: NSObjectProtocol {
 }
-public protocol OS_nw_parameters {
+public protocol OS_nw_parameters: NSObjectProtocol {
 }
-public protocol OS_nw_path {
+public protocol OS_nw_path: NSObjectProtocol {
 }
-public protocol OS_nw_path_monitor {
+public protocol OS_nw_path_monitor: NSObjectProtocol {
 }
-public protocol OS_nw_privacy_context {
+public protocol OS_nw_privacy_context: NSObjectProtocol {
 }
-public protocol OS_nw_protocol_definition {
+public protocol OS_nw_protocol_definition: NSObjectProtocol {
 }
-public protocol OS_nw_protocol_metadata {
+public protocol OS_nw_protocol_metadata: NSObjectProtocol {
 }
-public protocol OS_nw_protocol_options {
+public protocol OS_nw_protocol_options: NSObjectProtocol {
 }
-public protocol OS_nw_protocol_stack {
+public protocol OS_nw_protocol_stack: NSObjectProtocol {
 }
-public protocol OS_nw_proxy_config {
+public protocol OS_nw_proxy_config: NSObjectProtocol {
 }
-public protocol OS_nw_relay_hop {
+public protocol OS_nw_relay_hop: NSObjectProtocol {
 }
-public protocol OS_nw_resolution_report {
+public protocol OS_nw_resolution_report: NSObjectProtocol {
 }
-public protocol OS_nw_resolver_config {
+public protocol OS_nw_resolver_config: NSObjectProtocol {
 }
-public protocol OS_nw_txt_record {
+public protocol OS_nw_txt_record: NSObjectProtocol {
 }
-public protocol OS_nw_ws_request {
+public protocol OS_nw_ws_request: NSObjectProtocol {
 }
-public protocol OS_nw_ws_response {
+public protocol OS_nw_ws_response: NSObjectProtocol {
 }
 public struct nw_interface_radio_type_t: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
@@ -616,9 +617,9 @@ public struct nw_link_quality_t: RawRepresentable, Hashable, @unchecked Sendable
   public init(rawValue: UInt8) { self.rawValue = rawValue }
   public init(_ rawValue: UInt8) { self.rawValue = rawValue }
 }
-open class NWMultiplexGroup: NSObject, @unchecked Sendable {
-  open var members: [NWEndpoint] = []
-  public convenience init(to: NWEndpoint) { self.init() }
+open class NWMultiplexGroup: NWGroupDescriptor, @unchecked Sendable {
+  public let members: [NWEndpoint]
+  public init(to: NWEndpoint) { members = [to] }
 }
 open class NetworkBrowser: NSObject, @unchecked Sendable {
 }
@@ -664,7 +665,7 @@ extension NetworkChannel { public enum State: Sendable {
   case setup
   case waiting(NWError)
 } }
-open class NetworkConnection: NSObject, @unchecked Sendable {
+open class NetworkConnection: NetworkChannel, @unchecked Sendable {
   private var _applicationError: NWProtocolQUIC.ApplicationError?; open var applicationError: NWProtocolQUIC.ApplicationError { get { _applicationError ?? _missing() } set { _applicationError = newValue } }
   open var currentPath: NWPath? = nil
   open var keepalive: NWProtocolQUIC.Metadata.KeepAliveBehavior = .on
@@ -695,7 +696,7 @@ extension NetworkListener { public enum State: Sendable {
   case setup
   case waiting(NWError)
 } }
-public protocol BrowserProvider {
+public protocol BrowserProvider: Sendable {
   associatedtype Endpoint
   static func bonjour(_ a: String, domain: String?, includeTxtRecord: Bool) -> Bonjour
 }
@@ -706,7 +707,7 @@ public protocol Connectable {
 }
 public protocol ConnectionStorage {
 }
-public protocol DatagramProtocol {
+public protocol DatagramProtocol: MessageProtocol {
 }
 public protocol FramerProtocol {
   static var definition: NWProtocolFramer.Definition { get }
@@ -718,11 +719,11 @@ public protocol ListenerProvider {
 extension ListenerProvider {
   public static func bonjour(name: String?, type: String, domain: String?, txtRecord: NWTXTRecord?) -> BonjourListenerProvider { BonjourListenerProvider() }
 }
-public protocol MessageProtocol {
+public protocol MessageProtocol: OneToOneProtocol {
   associatedtype ContentType
   associatedtype LegacyMessage
 }
-public protocol MultiplexProtocol {
+public protocol MultiplexProtocol: NetworkProtocolOptions {
 }
 public protocol NWParametersProvider {
   var parameters: NWParameters { get }
@@ -745,7 +746,7 @@ public protocol NWParametersProvider {
   func serviceClass(_ a: NWParameters.ServiceClass) -> Self
   func ultraConstrainedPathsAllowed(_ a: Bool) -> Self
 }
-public protocol NetworkCoder {
+public protocol NetworkCoder: Sendable {
   associatedtype Decoder
   associatedtype Encoder
   func makeDecoder() -> Self.Decoder
@@ -772,9 +773,9 @@ public protocol NetworkProtocolOptions {
   associatedtype Metadata
   associatedtype ProtocolStorage
 }
-public protocol OneToOneProtocol {
+public protocol OneToOneProtocol: NetworkProtocolOptions {
 }
-public protocol StreamProtocol {
+public protocol StreamProtocol: OneToOneProtocol {
 }
 // let nw_connection_group_state_invalid: nw_connection_group_state_t
 // let nw_connection_group_state_waiting: nw_connection_group_state_t

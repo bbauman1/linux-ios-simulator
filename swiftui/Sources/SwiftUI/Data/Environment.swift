@@ -112,6 +112,9 @@ public struct OpenURLAction {
         public static let discarded = Result(handled: true, wasDropped: true)
         public static let systemAction = Result(handled: false)
         public static func systemAction(_ url: URL) -> Result { Result(handled: false, other: url) }
+        /// There is no browser to show inside the app, so the link leads out of it either way.
+        public static func systemAction(prefersInApp: Bool) -> Result { systemAction }
+        public static func systemAction(_ url: URL, prefersInApp: Bool) -> Result { systemAction(url) }
         var wasDropped = false
         init(handled: Bool, other: URL? = nil, wasDropped: Bool = false) { (self.handled, self.other, self.wasDropped) = (handled, other, wasDropped) }
     }

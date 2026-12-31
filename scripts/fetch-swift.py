@@ -7,7 +7,7 @@ It comes from the official `swift` image on Docker Hub, which holds swift.org's 
 cloud machines can often reach Docker Hub but not download.swift.org. Docker itself is not needed.
 The image is pinned by its hash, and every download is checked against it.
 """
-import hashlib, json, pathlib, platform, shutil, subprocess, sys, tempfile, urllib.request
+import hashlib, json, pathlib, platform, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 
 IMAGE = {  # swift:6.3.3-noble
     "x86_64": "sha256:bceddd2bdca3bbe8380556b0243c8eaa472d8a77861de97bd3d24263f881513b",
@@ -18,6 +18,8 @@ REGISTRY = "https://registry-1.docker.io/v2/library/swift"
 target = pathlib.Path(sys.argv[1])
 if (target / "usr/bin/swiftc").exists():
     sys.exit()
+
+socket.setdefaulttimeout(60)  # for each read, so a download that stands still ends
 
 with urllib.request.urlopen("https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/swift:pull") as r:
     token = json.load(r)["token"]
@@ -32,6 +34,15 @@ class KeepTokenHome(urllib.request.HTTPRedirectHandler):
 opener = urllib.request.build_opener(KeepTokenHome)
 
 def get(kind, digest, file):
+    for left in (2, 1, 0):
+        try:
+            return get_once(kind, digest, file)
+        except OSError as error:
+            if not left: raise
+            print(f"Trying again, because the download stopped: {error}", flush=True)
+            file.seek(0); file.truncate(); time.sleep(5)
+
+def get_once(kind, digest, file):
     request = urllib.request.Request(f"{REGISTRY}/{kind}/{digest}", headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.oci.image.manifest.v1+json"})
     check = hashlib.sha256()

@@ -305,7 +305,7 @@ public class CNContact: NSObject, NSCopying, NSMutableCopying, NSSecureCoding, @
         }
     }
     public class func predicateForContactsInContainer(withIdentifier identifier: String) -> NSPredicate { matching { _ in identifier == CNContainer.local.identifier } }
-    public class func predicateForContactsInGroup(withIdentifier identifier: String) -> NSPredicate { matching { _ in false } }
+    public class func predicateForContactsInGroup(withIdentifier identifier: String) -> NSPredicate { matching { person in Groups.read().first { $0.id == identifier }?.members.contains(person.identifier) == true } }
     private class func matching(_ test: @escaping (CNContact) -> Bool) -> NSPredicate {
         NSPredicate { object, _ in (object as? CNContact).map(test) ?? false }
     }

@@ -31,7 +31,7 @@ public struct ArtworkImage: View {
 public enum MusicSubscriptionOffer {
   public struct Action: RawRepresentable, Hashable, Sendable {
     public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
-    public static let subscribe = Self("subscribe")
+    public static let subscribe = Self("sdkSubscribe")
   }
   public struct MessageIdentifier: RawRepresentable, Hashable, Sendable {
     public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }

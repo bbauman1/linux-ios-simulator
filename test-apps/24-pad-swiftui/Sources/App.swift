@@ -11,6 +11,9 @@ import SwiftUI
             case "split-prominent": TwoColumns(style: .prominentDetail)
             case "tabs": Tabs(isAdaptable: false)
             case "tabs-sidebar": Tabs(isAdaptable: true)
+            case "tabs-sections": TabSections()
+            case "tabs-only-sidebar": OnlySidebarTabs()
+            case "tabs-many": ManyTabs()
             case "sheets": Sheets()
             case "inspector": InspectorPage()
             case "lists": Lists(isPlain: false)
@@ -159,6 +162,77 @@ struct Tabs: View {
                 Tab("Road Trip", systemImage: "car", value: "trip") { TabPage(title: "Road Trip") }
                 Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
             }
+        }
+    }
+}
+
+/// Everything that apps can say about tabs in a sidebar.
+struct TabSections: View {
+    @State private var tab = "home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: "home") { TabPage(title: "Home") }
+            Tab("Inbox", systemImage: "tray", value: "inbox") { TabPage(title: "Inbox") }
+                .tabPlacement(.pinned)
+            Tab("Archive", systemImage: "archivebox", value: "archive") { TabPage(title: "Archive") }
+                .tabPlacement(.sidebarOnly)
+            Tab("Drafts", systemImage: "doc", value: "drafts") { TabPage(title: "Drafts") }
+                .defaultVisibility(.hidden, for: .tabBar)
+            Tab("Flagged", systemImage: "flag", value: "flagged") { TabPage(title: "Flagged") }
+                .defaultVisibility(.hidden, for: .sidebar)
+            Tab(value: "search", role: .search) { TabPage(title: "Search") }
+            TabSection("") {
+                Tab("Plain One", systemImage: "circle", value: "one") { TabPage(title: "Plain One") }
+                Tab("Plain Two", systemImage: "square", value: "two") { TabPage(title: "Plain Two") }
+            }
+            TabSection("Playlists") {
+                Tab("Road Trip", systemImage: "car", value: "trip") { TabPage(title: "Road Trip") }
+                Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
+            }
+            .sectionActions { Button("New Playlist", systemImage: "plus") {} }
+            // Before iOS 27 a section can't start closed.
+            if #available(iOS 27.0, *) { closed.defaultSectionExpansion(.collapsed) } else { closed }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .tabViewSidebarHeader { Text("Header of the sidebar") }
+        .tabViewSidebarFooter { Text("Footer of the sidebar") }
+        .tabViewSidebarBottomBar { Label("Bottom bar", systemImage: "person.crop.circle") }
+    }
+    private var closed: some TabContent<String> {
+        TabSection("Closed") {
+            Tab("Hidden Row", systemImage: "eye.slash", value: "closed") { TabPage(title: "Hidden Row") }
+        }
+    }
+}
+/// As apps do that want nothing in the bar at the top.
+struct OnlySidebarTabs: View {
+    @State private var tab = "home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            TabSection("") {
+                Tab("Home", systemImage: "house", value: "home") { TabPage(title: "Home") }
+                Tab("Settings", systemImage: "gear", value: "settings") { TabPage(title: "Settings") }
+            }
+            .tabPlacement(.sidebarOnly)
+        }
+        .tabViewStyle(.sidebarAdaptable)
+    }
+}
+
+/// More than fit at the top.
+struct ManyTabs: View {
+    private let names = ["Home", "Library", "Radio", "Podcasts", "Audiobooks", "Downloads", "Favorites", "Settings", "Account"]
+    @State private var tab = "Home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            ForEach(names, id: \.self) { name in
+                // One without a navigation stack, for the list of tabs that an iPhone has.
+                Tab(name, systemImage: "star", value: name) { if name == "Downloads" { Text("No downloads").navigationTitle("Downloads") } else { TabPage(title: name) } }
+            }
+            Tab(value: "Search", role: .search) { TabPage(title: "Search") }
         }
     }
 }

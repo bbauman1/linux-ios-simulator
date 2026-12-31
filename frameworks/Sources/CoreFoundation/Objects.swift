@@ -1,7 +1,7 @@
 import Foundation
 
-@_silgen_name("CFRetain") private func retain(_ object: UnsafeRawPointer) -> UnsafeMutableRawPointer
-@_silgen_name("CFRelease") private func release(_ object: UnsafeRawPointer)
+@_silgen_name("CFRetain") func retain(_ object: UnsafeRawPointer) -> UnsafeMutableRawPointer
+@_silgen_name("CFRelease") func release(_ object: UnsafeRawPointer)
 @_silgen_name("CFEqual") private func equal(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> UInt8
 private let hashOf = unsafeBitCast(dlsym(nil, "CFHash"), to: (@convention(c) (UnsafeRawPointer) -> UInt).self)
 @_silgen_name("CFGetTypeID") private func typeID(_ a: UnsafeRawPointer) -> UInt
@@ -93,8 +93,6 @@ public final class CFSocket: _CFObject, @unchecked Sendable {}
 public final class CFRunLoopSource: _CFObject, @unchecked Sendable {}
 public final class CFRunLoopTimer: _CFObject, @unchecked Sendable {}
 public final class CFRunLoopObserver: _CFObject, @unchecked Sendable {}
-public final class CFReadStream: _CFObject, @unchecked Sendable {}
-public final class CFWriteStream: _CFObject, @unchecked Sendable {}
 public final class CFNumberFormatter: _CFObject, @unchecked Sendable {}
 public final class CFDateFormatter: _CFObject, @unchecked Sendable {}
 public final class CFUUID: _CFObject, @unchecked Sendable {}
