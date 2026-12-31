@@ -113,7 +113,7 @@
   {
    "pr": 1000130,
    "branch": "viewer/new-app",
-   "sha": "8cc2b1120b68624e3c89e5aa5d3dfc82ef4a7814",
+   "sha": "2e407d0631f4c1017d7dfca5c07bbb069ee9f17a",
    "title": "tapsim new, restart in another language or text size, tilt and shake",
    "body": "More of what agents asked for while they built five apps with tapsim.\n\n- `tapsim new <name>` makes a folder with an Xcode project, an app and a unit test, for SwiftUI or with `--uikit`. The project takes in new files by itself, so nobody has to write project.pbxproj by hand.\n- `restart` takes a `language`, a `region`, a `text_size` and any of the settings in `tapsim help settings`. They stay for later restarts.\n- `tilt` moves the phone for apps that use its motion sensors, and `shake` shakes it. UIKit's part of shaking comes from another branch.\n- The tree shows what a picker's wheel says, not only its row number.\n- `merge.py` makes its test checkout anew if git forgot it, for example after `.sim` was copied.",
    "since": 1798681743.8457265,
@@ -166,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798682381.2702491,
-  "beat": 1798682381.2702491
+  "since": 1798682384.0788665,
+  "beat": 1798682384.0788667
  },
  "limit": 8,
  "runs": [
