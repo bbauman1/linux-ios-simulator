@@ -38,6 +38,7 @@ int runObjCSide(void) {
   [c increment];
   check(c.value == 4 && l->last == 4, "ObjC creates and calls a Swift class");
   check([[Counter makeDefault] value] == 100, "ObjC calls a Swift class method");
+  check([[Unnamed word] isEqual:@"unnamed"] && [[Unnamed new] isKindOfClass:[Unnamed class]], "ObjC uses a Swift class without a name for it");
   c.onChange = ^(NSInteger v) { l->last = v * 10; };
   [c increment];
   check(l->last == 50, "Swift calls a block stored by ObjC");

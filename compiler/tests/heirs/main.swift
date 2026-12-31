@@ -10,5 +10,4 @@ do {
   check(NSStringFromClass(type) == "Kid" && (kid as Elder) is Kid, "its class")
 }
 check(Kid.origin() == "from Kid", "a class method of the superclass knows the subclass: \(Kid.origin())")
-check(Kid.cousins() == "cousinFamily.Cousin" && Nephew.word() == "cousin", "a Swift class without a name for Objective-C: \(Kid.cousins())")
 check(NSClassFromString("Kid") as? Elder.Type != nil, "found by name")
