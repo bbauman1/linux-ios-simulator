@@ -550,7 +550,9 @@ public enum ToolSteps {
         for (index, name) in names.enumerated() {
             guard let name, frameworks.contains(name), let range = lines[index].range(of: "import \(name)") else { continue }
             guard lines[index][range.upperBound...].first.map({ $0.isWhitespace || $0 == ";" }) ?? true else { continue }
-            lines[index].insert(contentsOf: "; import UIKit", at: range.upperBound)
+            // In a module whose imports are internal by default, what shows SwiftUI to others has to show UIKit too.
+            let shown = lines[index][..<range.lowerBound].split(separator: " ").last.map { ["public", "package"].contains($0) ? "\($0) " : "" } ?? ""
+            lines[index].insert(contentsOf: "; \(shown)import UIKit", at: range.upperBound)
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil

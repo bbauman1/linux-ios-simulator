@@ -91,3 +91,5 @@ extension Foundation.FileManager {
     try simulatorReplaceItem(self, originalItemURL, newItemURL, backupItemName, options); return originalItemURL
   }
 }
+@discardableResult @usableFromInline nonisolated func setsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeRawPointer!, _ size: socklen_t) -> Int32 { simulatorSetSocketOption(socket, level, name, value, size) }
+@discardableResult @usableFromInline nonisolated func getsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeMutableRawPointer!, _ size: UnsafeMutablePointer<socklen_t>!) -> Int32 { simulatorGetSocketOption(socket, level, name, value, size) }

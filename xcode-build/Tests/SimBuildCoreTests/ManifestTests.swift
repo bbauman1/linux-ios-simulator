@@ -127,6 +127,7 @@ import Testing
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI", checksMembers: true) == "import SwiftUI; import UIKit")
+        #expect(ToolSteps.importUIKit("public import SwiftUI", checksMembers: true) == "public import SwiftUI; public import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(.v26), .macOS(.v26)])")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m: CFHTTPMessage; s.property(forKey: kCFName as Stream.PropertyKey)") == "import Foundation; import CFNetwork\nlet m: CFHTTPMessage; s.property(forKey: Stream.PropertyKey(kCFName))")
