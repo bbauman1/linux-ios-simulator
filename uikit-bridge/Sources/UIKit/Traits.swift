@@ -118,6 +118,14 @@ private let _systemTraits: [UITrait] = [
     UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self, UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self,
     UITraitDisplayScale.self, UITraitUserInterfaceIdiom.self, UITraitDisplayGamut.self, UITraitLegibilityWeight.self, UITraitAccessibilityContrast.self, UITraitForceTouchCapability.self,
     UITraitActiveAppearance.self, UITraitSceneCaptureState.self, UITraitVerticalBarEdge.self]
+/// The traits that `mutations` gives a value.
+public func _simTraits(setBy mutations: (inout any UIMutableTraits) -> Void) -> [UITrait] {
+    let o = UITraitOverrides()
+    var m: any UIMutableTraits = o
+    mutations(&m)
+    _TraitValues.lock.lock(); let own = Array(_TraitValues.own.values); _TraitValues.lock.unlock()
+    return (_systemTraits + own).filter(o.contains)
+}
 extension UITraitCollection {
     public convenience init<T: UITraitDefinition>(_ trait: T.Type, value: T.Value) { self.init(mutations: { $0[trait] = value }) }
     public func replacing<T: UITraitDefinition>(_ trait: T.Type, value: T.Value) -> UITraitCollection { modifyingTraits { $0[trait] = value } }

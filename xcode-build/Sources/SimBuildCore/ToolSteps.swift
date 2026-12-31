@@ -216,7 +216,7 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(|\b(uiColor|uiImage):|\.uiImage\b/#)
@@ -452,6 +452,9 @@ public enum ToolSteps {
             guard let version = match.2.firstMatch(of: #/\b(?:iOS|anyAppleOS)\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
             guard (major, minor) > (18, 0) else { return String(match.0) }
+            // In a text it is only text
+            let line = text[..<match.range.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
+            guard line.replacing(#"\""#, with: "").count(where: { $0 == "\"" }).isMultiple(of: 2) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"
             // The arguments of a check can be on several lines, which have to stay as many.
             return match.1 == nil ? "\(match.0), \(check)" : "!\(check)" + String(repeating: "\n", count: match.0.count { $0 == "\n" })
@@ -461,11 +464,14 @@ public enum ToolSteps {
     /// Follows `SIM_IOS`, as the hosts of SwiftUI and UIKit do: 18 stands for 18.0, and 27 for 27.2.
     static let versionDeclaration = """
 
+        import func Glibc.dlsym
         import func Glibc.getenv
         @usableFromInline nonisolated internal enum _SimIOS {
             private static let version: (Int, Int) = {
                 let parts = getenv("SIM_IOS").map { String(cString: $0).split(separator: ".").compactMap { Int($0) } } ?? []
-                guard let major = parts.first else { return (18, 0) }
+                // Without the setting, UIKit goes by the size of the screen
+                let asked = dlsym(nil, "SIMSystemVersion").map { Int(unsafeBitCast($0, to: (@convention(c) () -> Int32).self)()) }
+                guard let major = parts.first ?? asked else { return (18, 0) }
                 return (major, parts.count > 1 ? parts[1] : major == 27 ? 2 : 0)
             }()
             @usableFromInline static func runs(_ major: Int, _ minor: Int) -> Bool { version >= (major, minor) }

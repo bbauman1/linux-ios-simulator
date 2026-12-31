@@ -1,5 +1,4 @@
 import Foundation
-import FoundationAdditions
 
 // The system's own questions, such as "Would Like to Send You Notifications". The screen draws them; see tapsim_on_question.
 private final class Questions: @unchecked Sendable {

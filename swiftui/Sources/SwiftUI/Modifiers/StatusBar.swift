@@ -81,20 +81,23 @@ final class ShownScreensNode<Content: View>: Node {
         super.update(view, env)
         child = reconcile(child, apart { (view as! ShownScreens<Content>).content as any View }, env)
     }
-    /// The topmost node that makes the view that shows and no other.
-    private var shownNode: Node? {
-        guard var index = (view as! ShownScreens<Content>).shown(), var node = child else { return nil }
+    /// Asks the content with only the view that shows in it. What is set on several views together, as on a `Group` of tabs, counts too.
+    private func asking<R>(_ ask: (Node) -> R) -> R? {
+        guard var index = (view as! ShownScreens<Content>).shown(), let child else { return nil }
+        let before = Node.onlyChild
+        defer { Node.onlyChild = before }
+        var node = child
         while node.items.count > 1 {
             guard let next = node.children.first(where: { if index < $0.items.count { return true }; index -= $0.items.count; return false }) else { return nil }
+            Node.onlyChild[ObjectIdentifier(node)] = next
             node = next
         }
-        return index == 0 ? node : nil
+        return index == 0 ? ask(child) : nil
     }
     override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
-        key is any ShownScreenKey.Type ? shownNode?.preference(key) : super.preference(key)
+        key is any ShownScreenKey.Type ? asking { $0.preference(key) } ?? nil : super.preference(key)
     }
     override func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
-        guard key is any ShownScreenKey.Type else { return super.preferenceRevisions(key) }
-        return shownNode?.preferenceRevisions(key) ?? []
+        key is any ShownScreenKey.Type ? asking { $0.preferenceRevisions(key) } ?? [] : super.preferenceRevisions(key)
     }
 }

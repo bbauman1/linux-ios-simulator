@@ -4,7 +4,7 @@ extension Toolchain {
     /// The toolchain for a build with Objective-C in it, or nil when this one will do. Makes that toolchain first if it isn't there.
     public func forObjectiveC(graph: BuildGraph, roots: [String], extensions: Bool = false) throws -> Toolchain? {
         guard !objcInterop, !objcToolchain.isEmpty, let found = Self.objectiveC(in: graph, roots: roots, extensions: extensions) else { return nil }
-        let reason = "\(found.target) contains Objective-C (\(found.file.lastPathComponent))"
+        let reason = "\(found.target) \(found.file.hasSuffix(".swift") ? "needs" : "contains") Objective-C (\(found.file.lastPathComponent))"
         FileHandle.standardError.write(Data("note: \(reason), so the compiler that knows Objective-C is used. --keep-toolchain turns that off\n".utf8))
         if fetchObjcToolchain.isEmpty {
             guard Files.exists(objcToolchain) else { throw SimBuildError("\(reason), but there is no \(objcToolchain)") }
@@ -29,10 +29,18 @@ extension Toolchain {
         var waiting = Array(roots.reversed()), seen = Set(roots)
         while let id = waiting.popLast() {
             guard let target = graph.targets[id], target.kind != .macro, extensions || roots.contains(id) || target.kind != .appExtension else { continue }
-            if let file = target.sources.first(where: { isObjectiveC($0.path) }) { return (target.name, file.path) }
+            if let file = target.sources.first(where: { isObjectiveC($0.path) || needsObjectiveC($0.path) }) { return (target.name, file.path) }
             for dependency in target.dependencies where seen.insert(dependency.id).inserted { waiting.append(dependency.id) }
         }
         return nil
+    }
+
+    /// Swift that only works with Objective-C's messages behind it: a collection that tells its observers of each change, as in Eureka.
+    private static func needsObjectiveC(_ path: String) -> Bool {
+        guard path.hasSuffix(".swift"), let data = FileManager.default.contents(atPath: path) else { return false }
+        return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { word in
+            data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil }
+        }
     }
 
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.
