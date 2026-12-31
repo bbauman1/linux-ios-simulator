@@ -68,6 +68,7 @@ import Testing
                       ("struct Row {\n  private let id: Int\n  private var open: Bool { true }\n}", false),
                       ("import SwiftUI\nextension View { func a() -> some View { if #available(iOS 26, *) { return b() }; return self } }", true),
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
+                      ("struct R { init(f: @escaping F = R.go) {}\n  @concurrent static func go() async {} }", true), ("struct R { init(f: @escaping F = { }) {}\n  @concurrent static func go() async {} }", false),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
     func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
 }

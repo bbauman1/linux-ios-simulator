@@ -45,7 +45,7 @@ let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
-let uikitNames: Set<String> = ["colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
+let uikitNames: Set<String> = ["uiColor", "uiImage", "colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
   "keyboardType", "textContentType"]  // modifiers with types of UIKit
 
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
@@ -563,11 +563,13 @@ final class Rewriter: SyntaxVisitor {
     }
     // Swift lets `some View` be another type for each version of iOS, but only where it knows the platform's versions, which isn't on Linux.
     private func eraseByVersion(_ type: TypeSyntax?, _ body: CodeBlockItemListSyntax?) {
-        guard let type = type?.trimmedDescription, type == "some View" || type == "some SwiftUI.View", let body else { return }
+        guard let type = type?.trimmedDescription, let body else { return }
+        let wrapper: String
+        if type == "some View" || type == "some SwiftUI.View" { wrapper = "AnyView(" } else if type == "some ToolbarContent" { wrapper = "SwiftUI._ToolbarList(" } else if type.hasPrefix("some AsyncSequence<") { wrapper = "FoundationAdditions._SimSequence(" } else { return }
         let r = Returns(viewMode: .sourceAccurate)
         r.walk(body)
         guard r.dependOnVersion else { return }
-        for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, "AnyView(")); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
+        for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, wrapper)); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
     }
     /// A cache with `func object<T: AnyObject>(…) -> T` that its neighbors ask for an MTLTexture. A protocol of
     /// Objective-C counts as a class there and one of Swift doesn't, so the function is written once more for the protocol.
@@ -633,6 +635,14 @@ final class Rewriter: SyntaxVisitor {
         copyForMetal(n)
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
+    }
+    /// Swift 6.3 crashes over a default argument that names a `@concurrent` function, as in `calculate: @escaping Calculate = Router.calculate`. Not with parentheses around it.
+    override func visit(_ n: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+        if let value = n.defaultValue?.value.as(MemberAccessExprSyntax.self), let base = value.base?.as(DeclReferenceExprSyntax.self), base.baseName.text.first?.isUppercase == true || base.baseName.text == "Self",
+           n.type.as(AttributedTypeSyntax.self)?.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "escaping" }) == true {
+            let at = range(value); edits.append((at.lowerBound..<at.lowerBound, "(")); edits.append((at.upperBound..<at.upperBound, ")"))
+        }
+        return .visitChildren
     }
     /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
     private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
@@ -1015,6 +1025,11 @@ final class Rewriter: SyntaxVisitor {
         // Any class of Objective-C can make its objects, in Swift only `required` allows it.
         if moduleName != "MapKit", let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "init", let base = m.base?.trimmedDescription, base != "super", base != "self", base.first?.isUppercase == false,
            n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] { edits.append((range(m).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(base), ")) }
+        if moduleName != "MapKit", let type = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] {
+            var p = n.parent
+            while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
+            if p?.as(FunctionDeclSyntax.self)?.genericParameterClause?.parameters.contains(where: { $0.name.text == type }) == true { edits.append((range(n.calledExpression).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(type).self, ")) }
+        }
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.

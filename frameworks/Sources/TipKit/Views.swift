@@ -190,6 +190,7 @@ private struct TipPopover: ViewModifier {
   open var viewStyle: any TipViewStyle { get { host.style ?? MiniTipViewStyle() } set { host.style = newValue; changed() } }
   open var imageSize: CGSize? { get { host.look.imageSize } set { host.look.imageSize = newValue; changed() } }
   open var cornerRadius: CGFloat { get { host.look.corner } set { host.look.corner = newValue; changed() } }
+  open var imageStyle: (any ShapeStyle)? { get { host.look.imageStyle } set { host.look.imageStyle = newValue.map { AnyShapeStyle($0) }; changed() } }
   open override var backgroundColor: UIColor? { get { nil } set { host.look.background = newValue.map { AnyShapeStyle(Color(uiColor: $0)) }; changed() } }
   private func changed() { host.refresh(); invalidateIntrinsicContentSize() }
   open override func didMoveToWindow() { super.didMoveToWindow(); host.moved(on: window != nil) }

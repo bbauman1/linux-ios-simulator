@@ -227,7 +227,13 @@ public struct ToolbarSpacer: ToolbarContent {
     public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { (self.placement, self.sizing) = (placement, sizing) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true, isFlexible: sizing == .flexible)]) }
 }
-public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
+public struct _ToolbarList: ToolbarContent {
+    public typealias Body = Never
+    public let _entries: _ToolbarEntries
+    init(_entries: _ToolbarEntries) { self._entries = _entries }
+    /// Any content. The source rewriter writes this where a function returns another type for each version of iOS.
+    public init(_ content: some ToolbarContent) { _entries = content._entries }
+}
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
     public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.

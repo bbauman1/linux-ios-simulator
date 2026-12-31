@@ -31,9 +31,28 @@ extension Measurement where UnitType: Dimension {
       guard let numberFormatStyle else { return text }; return text.replacingOccurrences(of: locale.number(value, digits), with: numberFormatStyle.format(value))
     }
   }
+  /// The text with its number and its unit marked.
+  public struct AttributedStyle: Foundation.FormatStyle, Sendable {
+    let base: Measurement<UnitType>.FormatStyle
+    public func locale(_ locale: Locale) -> Self { .init(base: base.locale(locale)) }
+    public func format(_ measurement: Measurement<UnitType>) -> AttributedString {
+      let text = base.format(measurement); var result = AttributedString(text)
+      // From the first digit to the last, with a sign in front. The rest is the unit, without the spaces between them.
+      guard let first = text.firstIndex(where: \.isNumber), let last = text.lastIndex(where: \.isNumber) else { return result }
+      let start = text[..<first].last.map { "-+\u{2212}".contains($0) } == true ? text.index(before: first) : first, end = text.index(after: last)
+      func mark(_ part: Substring, _ kind: AttributeScopes.FoundationAttributes.MeasurementAttribute.Component) {
+        guard let from = part.firstIndex(where: { !$0.isWhitespace }), let to = part.lastIndex(where: { !$0.isWhitespace }) else { return }
+        let a = result.characters.index(result.startIndex, offsetBy: text.distance(from: text.startIndex, to: from)), b = result.characters.index(a, offsetBy: text.distance(from: from, to: to) + 1)
+        result[a..<b].measurement = kind
+      }
+      mark(text[..<start], .unit); mark(text[start..<end], .value); mark(text[end...], .unit)
+      return result
+    }
+  }
   public func formatted() -> String { FormatStyle(width: .abbreviated).format(self) }
   public func formatted<S: Foundation.FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Self { style.format(self) }
 }
+extension Measurement.FormatStyle where UnitType: Dimension { public var attributed: Measurement<UnitType>.AttributedStyle { .init(base: self) } }
 extension Measurement.FormatStyle where UnitType == UnitTemperature {
   public init(width: UnitWidth = .abbreviated, locale: Locale = .autoupdatingCurrent, usage: MeasurementFormatUnitUsage<UnitTemperature> = .general, hidesScaleName: Bool, numberFormatStyle: FloatingPointFormatStyle<Double>? = nil) { self.init(width: width, locale: locale, usage: usage, numberFormatStyle: numberFormatStyle); self.hidesScaleName = hidesScaleName }
 }

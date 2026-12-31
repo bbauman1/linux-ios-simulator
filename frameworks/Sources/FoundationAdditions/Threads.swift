@@ -35,6 +35,7 @@ private func currentQueueLabel() -> String {
 
 // Foundation brings these along from Darwin. The module Darwin, where a target imports it, wins.
 @_disfavoredOverload public func mach_absolute_time() -> UInt64 { var now = timespec(); clock_gettime(CLOCK_MONOTONIC, &now); return UInt64(now.tv_sec) * 1_000_000_000 + UInt64(now.tv_nsec) }
+@_disfavoredOverload public func clock_gettime_nsec_np(_ clock: clockid_t) -> UInt64 { var now = timespec(); clock_gettime(clock, &now); return UInt64(now.tv_sec) * 1_000_000_000 + UInt64(now.tv_nsec) }
 @_disfavoredOverload public func mach_approximate_time() -> UInt64 { mach_absolute_time() }
 /// Goes on while the computer sleeps
 @_disfavoredOverload public func mach_continuous_time() -> UInt64 { var now = timespec(); clock_gettime(CLOCK_BOOTTIME, &now); return UInt64(now.tv_sec) * 1_000_000_000 + UInt64(now.tv_nsec) }

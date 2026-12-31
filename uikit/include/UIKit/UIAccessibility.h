@@ -115,6 +115,9 @@ UIKIT_EXTERN NSString *const UIAccessibilityCustomActionCategoryEdit;
 - (void)accessibilityIncrement;
 - (void)accessibilityDecrement;
 - (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)direction;
+/// Asked of elements with UIAccessibilityTraitSupportsZoom. The point is in the screen's coordinates.
+- (BOOL)accessibilityZoomInAtPoint:(CGPoint)point NS_SWIFT_NAME(accessibilityZoomIn(at:));
+- (BOOL)accessibilityZoomOutAtPoint:(CGPoint)point NS_SWIFT_NAME(accessibilityZoomOut(at:));
 - (BOOL)accessibilityPerformEscape;
 - (BOOL)accessibilityPerformMagicTap;
 - (void)accessibilityElementDidBecomeFocused;

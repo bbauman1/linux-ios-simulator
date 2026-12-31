@@ -36,10 +36,12 @@ open class CKFetchRecordZonesOperation: NSObject, @unchecked Sendable {
 extension CKFetchRecordsOperation {
   public static func fetchCurrentUserRecordOperation() -> Self { _missing("fetchCurrentUserRecordOperation") }
 }
-open class CKLocationSortDescriptor: NSObject, @unchecked Sendable {
-  private var _relativeLocation: CLLocation?; open var relativeLocation: CLLocation { get { if let it = _relativeLocation { return it }; let it: CLLocation = CLLocation(latitude: 0, longitude: 0); _relativeLocation = it; return it } set { _relativeLocation = newValue } }
-  public convenience init(key: String, relativeLocation: CLLocation) { self.init(); self.relativeLocation = relativeLocation }
-  public convenience init(key: String? = nil, ascending: Bool, comparator: Comparator) { self.init() }
+/// The nearest first.
+open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
+  public let relativeLocation: CLLocation
+  public init(key: String, relativeLocation: CLLocation) { self.relativeLocation = relativeLocation; super.init(key: key, ascending: true) }
+  public required init?(coder: NSCoder) { relativeLocation = coder.decodeObject(of: CLLocation.self, forKey: "relativeLocation") ?? CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
+  open override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode(relativeLocation, forKey: "relativeLocation") }
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil

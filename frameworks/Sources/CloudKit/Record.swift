@@ -94,6 +94,7 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
     public class ID: NSObject, NSCopying, NSSecureCoding, _PredicateComparable, @unchecked Sendable {
         public let recordName: String, zoneID: CKRecordZone.ID
         public init(recordName: String = UUID().uuidString, zoneID: CKRecordZone.ID = .default) { self.recordName = recordName; self.zoneID = zoneID }
+        public convenience init(recordName: String) { self.init(recordName: recordName, zoneID: .default) }
         public func copy(with zone: NSZone? = nil) -> Any { self }
         public static var supportsSecureCoding: Bool { true }
         public func encode(with coder: NSCoder) { coder.encode(recordName as NSString, forKey: "recordName"); coder.encode(zoneID, forKey: "zoneID") }
