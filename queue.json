@@ -161,7 +161,7 @@
   {
    "pr": 1000124,
    "branch": "frameworks/web-elements",
-   "sha": "e94ad539bbd4c3fea0dab634d35047b8101cbdf6",
+   "sha": "1356c3573059a0ca7c87d8a1d89da5df474ae11f",
    "title": "Web pages in the accessibility tree, and iOS's fonts in pages",
    "body": "**Web pages in the accessibility tree.** `tapsim tree` lists a page's links, buttons, fields, switches, headings, named pictures and texts, and `tapsim tap label=\u2026` finds them. They have the same roles as native elements, an element's id is its identifier, and frames are screen points. Shadow DOM and frames of the same site are included, hidden parts and covered buttons are left out. A page is asked only when somebody reads the tree, for at most half a second.\n\nNative elements with the `notEnabled` trait now also say that they are disabled.\n\n**Fonts in web pages.** Pages use the same open stand-ins as native text: `ui-serif`, `ui-monospace`, `ui-rounded`, SF Mono, Menlo, New York and others came out in a Times-like font before.\n\nTests: `WebPageTests`.",
    "since": 1798680534.2373278,
@@ -205,8 +205,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798681118.2953227,
-  "beat": 1798681118.295323
+  "since": 1798681131.8853526,
+  "beat": 1798681131.8853528
  },
  "limit": 8,
  "runs": [
