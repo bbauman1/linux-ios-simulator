@@ -356,7 +356,19 @@ final class Rewriter: SyntaxVisitor {
             edits.append((end..<end, " { get { UIKit._simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit._simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
         } else if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
+        // Apple's newest SwiftUI has a macro of this name, which a view's own type of the same name doesn't hide
+        if name == "State", hasOwnState(n) { edits.append((range(n.attributeName), "SwiftUI.State")) }
         return .visitChildren
+    }
+    private func hasOwnState(_ n: AttributeSyntax) -> Bool {
+        var around = n.parent
+        while let p = around {
+            if let members = p.as(MemberBlockItemListSyntax.self), members.contains(where: { m in
+                (m.decl.as(EnumDeclSyntax.self)?.name ?? m.decl.as(StructDeclSyntax.self)?.name ?? m.decl.as(ClassDeclSyntax.self)?.name ?? m.decl.as(TypeAliasDeclSyntax.self)?.name)?.text == "State"
+            }) { return true }
+            around = p.parent
+        }
+        return false
     }
     /// Swift 6.4 leaves private variables that have a value out of the initializer that a structure gets by itself. Before, one of them made
     /// that initializer private. So such a variable loses the word, or becomes fileprivate when its type is private to the file.
@@ -1010,6 +1022,8 @@ final class Rewriter: SyntaxVisitor {
         }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
+        // Foundation for Linux gives an optional here
+        if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Foundation for Linux answers with NSURL

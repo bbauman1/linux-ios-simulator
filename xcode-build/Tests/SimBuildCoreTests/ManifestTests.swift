@@ -124,6 +124,10 @@ import Testing
         #expect(ToolSteps.importUIKit("import Foundation\n@preconcurrency import StoreKit // shop") == "import Foundation\n@preconcurrency import StoreKit; import UIKit // shop")
         #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
+        #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
+        #expect(ToolSteps.importUIKit("import SwiftUI", checksMembers: true) == "import SwiftUI; import UIKit")
+        let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(.v26), .macOS(.v26)])")
     }
 
     @Test func findsFoldersInTheWrongCase() throws {

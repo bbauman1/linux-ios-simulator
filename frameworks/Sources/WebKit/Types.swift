@@ -233,6 +233,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var applicationNameForUserAgent: String? = "Mobile/15E148", suppressesIncrementalRendering = false, allowsAirPlayForMediaPlayback = true, allowsInlineMediaPlayback = false, allowsPictureInPictureMediaPlayback = true
   open var mediaTypesRequiringUserActionForPlayback: WKAudiovisualMediaTypes = .all, dataDetectorTypes: WKDataDetectorTypes = [], selectionGranularity = WKSelectionGranularity.dynamic
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
+  /// There is nothing here that suggests or rewrites text.
+  open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
   var schemes: [String: any WKURLSchemeHandler] = [:]
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any {
@@ -240,6 +242,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       let c = WKWebViewConfiguration()
       c.userContentController = userContentController; c.websiteDataStore = websiteDataStore; c.preferences = preferences; c.defaultWebpagePreferences = defaultWebpagePreferences; c.schemes = schemes
       c.applicationNameForUserAgent = applicationNameForUserAgent; c.allowsInlineMediaPlayback = allowsInlineMediaPlayback; c.mediaTypesRequiringUserActionForPlayback = mediaTypesRequiringUserActionForPlayback; c.dataDetectorTypes = dataDetectorTypes
+      c.allowsInlinePredictions = allowsInlinePredictions; c.writingToolsBehavior = writingToolsBehavior
       c.processPool = processPool; c.suppressesIncrementalRendering = suppressesIncrementalRendering; c.selectionGranularity = selectionGranularity
       c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
       c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS

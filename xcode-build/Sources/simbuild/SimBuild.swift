@@ -10,6 +10,18 @@ struct SimBuild: ParsableCommand {
         subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
 
     static func main() {
+        // The package manager can't read the quoted form that git uses for file names in other alphabets.
+        // It removes GIT_CONFIG_COUNT and the like, so this is a file that takes in the user's own.
+        if getenv("GIT_CONFIG_GLOBAL") == nil, let home = getenv("HOME").map({ String(cString: $0) }) {
+            let xdg = getenv("XDG_CONFIG_HOME").map { String(cString: $0) } ?? home + "/.config"
+            let folder = home + "/.cache/tapsim", file = folder + "/gitconfig"
+            let text = "[include]\n\tpath = \"\(xdg)/git/config\"\n\tpath = \"\(home)/.gitconfig\"\n[core]\n\tquotePath = false\n"
+            if (try? String(contentsOfFile: file, encoding: .utf8)) != text {
+                try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                try? text.write(toFile: file, atomically: true, encoding: .utf8)
+            }
+            if (try? String(contentsOfFile: file, encoding: .utf8)) == text { setenv("GIT_CONFIG_GLOBAL", file, 1) }
+        }
         // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
         if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
             do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
@@ -535,10 +547,11 @@ struct Tool: ParsableCommand {
         @Flag var separateNetworking = false
         @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
+        @Flag var checksMembers = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, hideDarwin: hideDarwin,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }
