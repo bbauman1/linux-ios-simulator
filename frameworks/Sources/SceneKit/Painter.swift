@@ -1,3 +1,4 @@
+@_implementationOnly import CBullet
 import Metal
 func corners(_ b: (min: SIMD3<Float>, max: SIMD3<Float>)) -> [SIMD3<Float>] {
   var out: [SIMD3<Float>] = []
@@ -174,6 +175,8 @@ final class Painter {
     if plain != nil { let c = scene.background.seen; ground = SIMD4(c.xyz * c.w, c.w) }
     first.loadAction = .clear; first.clearColor = MTLClearColor(red: Double(ground.x), green: Double(ground.y), blue: Double(ground.z), alpha: Double(ground.w))
     pass.depthAttachment.texture = canvas.texture("depth", .depth32Float, width, height, samples: samples); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .dontCare; pass.depthAttachment.clearDepth = 1
+    var sky = plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull)
+    if sky, let target = first.texture, fillSky(target) { sky = false; first.loadAction = .load }
     var depths: (any MTLTexture)?   // for what is out of focus
     if effects?.focused == true { depths = samples > 1 ? canvas.texture("depths", .depth32Float, width, height) : pass.depthAttachment.texture; if samples > 1 { pass.depthAttachment.resolveTexture = depths; pass.depthAttachment.storeAction = .multisampleResolve } else { pass.depthAttachment.storeAction = .store } }
     guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
@@ -198,7 +201,7 @@ final class Painter {
     Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
     var faces = 0, nodes = Set<ObjectIdentifier>()
     // The background comes after what covers it, unless that leaves no trace in the depths.
-    var sky = plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull); let late = items.allSatisfy { $0.finish.clear || $0.finish.writes && $0.order == 0 }
+    let late = items.allSatisfy { $0.finish.clear || $0.finish.writes && $0.order == 0 }
     func drawSky() { self.sky(e, format); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
     if sky, !late { drawSky() }
     for item in items {
@@ -245,6 +248,17 @@ final class Painter {
     return Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: item.finish.clear ? item.finish.blend : nil, mask: opaque ? item.finish.mask & 14 : item.finish.mask, samples: samples, color: format, modifiers: item.finish.modifiers)
   }
 
+  /// A cube around everything, straight into the memory that the rest is drawn over. It needs no shader, and no question for each pixel.
+  private func fillSky(_ target: any MTLTexture) -> Bool {
+    let p = scene.background; guard let around = Around(p, ball: false), around.kind == 1, let sides = around.texture.sides, let to = _simMemory(target) else { return false }
+    var all = ScnSky(); let back = (Painter.halves * self.project).inverse
+    withUnsafeMutableBytes(of: &all.back) { out in withUnsafeBytes(of: back) { out.copyMemory(from: $0) } }
+    all.intensity = p.seenIntensity; all.sides = UnsafePointer(sides.pixels); all.side = Int32(sides.side); all.width = Int32(target.width); all.height = Int32(target.height); all.samples = Int32(target.sampleCount)
+    all.out = to.bytes.assumingMemoryBound(to: UInt8.self); all.stride = Int64(to.stride); all.slice = Int64(to.slice); all.half = target.pixelFormat == .rgba16Float
+    nonisolated(unsafe) let sky = all, texture = around.texture
+    _simRun(buffer) { Effects.rows(target.height) { a, b in withUnsafePointer(to: sky) { scn_sky_rows($0, a, b) } }; _ = texture }
+    return true
+  }
   /// The scene's background: a picture stretched over the view, or what is around the camera
   private func sky(_ e: any MTLRenderCommandEncoder, _ format: MTLPixelFormat) {
     let p = scene.background; guard let texture = p.texture else { return }

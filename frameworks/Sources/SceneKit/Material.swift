@@ -1,3 +1,4 @@
+@_implementationOnly import CBullet
 import Metal
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
@@ -26,7 +27,7 @@ final class Texture: @unchecked Sendable {
     hasLevels = true; return all
   }()
   private var hasLevels = false
-  deinit { if hasLevels { for l in levels { l.pixels.deallocate() }; levels.deallocate() } }
+  deinit { hasSides?.deallocate(); if hasLevels { for l in levels { l.pixels.deallocate() }; levels.deallocate() } }
 
   init(_ picture: any MTLTexture) { self.picture = picture; opaque = false }
   init?(_ image: CGImage, plain: Bool) {
@@ -55,6 +56,14 @@ final class Texture: @unchecked Sendable {
   /// The whole picture's average.
   private(set) lazy var average: SIMD4<Float> = { var c = SIMD4<Float>.zero; _simRow(picture, level: picture.mipmapLevelCount - 1, x: 0, y: 0, &c, 1, write: false); return c }()
   /// The light it gives as surroundings, worked out once.
+  /// The cube's sides in linear light with their edges twice, for a background. Nothing where they would take much memory.
+  private(set) lazy var sides: (pixels: UnsafeMutablePointer<UInt16>, side: Int)? = {
+    guard scn_pictures_fit(), let cube, cube.width <= 1536, cube.pixelFormat == .rgba8Unorm_srgb || cube.pixelFormat == .rgba8Unorm, let from = _simMemory(cube) else { return nil }
+    let side = cube.width, pixels = UnsafeMutablePointer<UInt16>.allocate(capacity: 6 * (side + 2) * (side + 2) * 4)
+    scn_sky_sides(from.bytes.assumingMemoryBound(to: UInt8.self), Int64(from.stride), Int64(from.slice), Int32(side), cube.pixelFormat == .rgba8Unorm_srgb, pixels); hasSides = pixels
+    return (pixels, side)
+  }()
+  private var hasSides: UnsafeMutablePointer<UInt16>?
   var soft: [SIMD4<Float>]?, rough: (any MTLTexture)?
 
   /// A cube's sides out of a strip or a cross.

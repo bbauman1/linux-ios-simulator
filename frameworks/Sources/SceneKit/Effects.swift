@@ -1,4 +1,6 @@
+@_implementationOnly import CBullet
 import CoreGraphics
+import Dispatch
 import Foundation
 import Metal
 import QuartzCore
@@ -39,8 +41,9 @@ struct Effects {
   func adapt(_ canvas: Canvas) {
     guard adapts, let t = canvas.texture("seen", .rgba16Float, 16, 16) else { return }
     var row = [SIMD4<Float>](repeating: .zero, count: 16), sum: Float = 0
-    for y in 0..<16 { _simRow(t, level: 0, x: 0, y: y, &row, 16, write: false); for c in row { sum += log(max(1e-4, min(1, simd_dot(c.xyz, SIMD3(0.2126, 0.7152, 0.0722))))) } }
-    let now = CACurrentMediaTime(), step = Float(canvas.adapted == 0 ? 1.0 / 60 : max(1.0 / 60, min(0.1, now - canvas.adapted))), light = exp(sum / 256); canvas.adapted = now
+    for y in 0..<16 { _simRow(t, level: 0, x: 0, y: y, &row, 16, write: false); for c in row { sum += max(0, min(1, simd_dot(c.xyz, SIMD3(0.2126, 0.7152, 0.0722)))) } }
+    let now = CACurrentMediaTime(), step = Float(canvas.adapted == 0 ? 1.0 / 60 : min(1.0 / 60, now - canvas.adapted)), light = sum / 256   // never more than a sixtieth of a second for each picture, as measured
+    ; canvas.adapted = now
     canvas.light += (light - canvas.light) * (1 - exp(-step * (light > canvas.light ? speeds.1 : speeds.0))); if abs(light - canvas.light) > canvas.light * 0.02 { Changes.note() }
   }
 
@@ -61,12 +64,13 @@ struct Effects {
       pass("scn_near", sharp, [picture, soft, depths], all); picture = sharp
     }
     if adapts, let small = canvas.texture("seen", .rgba16Float, 16, 16) { pass("scn_small", small, [picture]) { _ in } }
+    if finish(buffer, canvas, picture, end) { return }
     var glow: (any MTLTexture)?
     if let bloom, let bright = canvas.texture("bright", .rgba16Float, half.0, half.1), let side = canvas.texture("side", .rgba16Float, half.0, half.1), let sum = canvas.texture("glow", .rgba16Float, half.0, half.1) {
       var from = SIMD4<Float>(bloom.from, 0, 0, 0); pass("scn_bright", bright, [picture]) { $0.setFragmentBytes(&from, length: 16, index: 0) }
       // Each round adds a wider light.
       for i in 0..<bloom.times {
-        let sigma = max(bloom.radius * (i == 0 ? 1 : i == 1 ? 1.25 : pow(2, Float(i - 1))) / 2, 0.3), share = i < 2 ? 1 : pow(1 + bloom.spread, Float(i - 1))
+        let sigma = Effects.sigma(i, bloom.radius), share = Effects.share(i, bloom.spread)
         for (across, way) in [(true, SIMD2<Float>(1 / Float(half.0), 0)), (false, SIMD2(0, 1 / Float(half.1)))] {
           var taps = Effects.taps(sigma, way); if !across { taps = taps.map { SIMD4($0.x, $0.y, $0.z * share, 0) } }; var count = SIMD4<Int32>(Int32(taps.count), 0, 0, 0)
           pass("scn_blur", across ? side : sum, [across ? bright : side], adds: !across && i > 0) { e in e.setFragmentBytes(&taps, length: taps.count * 16, index: 0); e.setFragmentBytes(&count, length: 16, index: 1) }
@@ -75,6 +79,33 @@ struct Effects {
       values.tone.w = bloom.strength; glow = sum
     }
     pass("scn_finish", end, [picture, glow ?? picture, table ?? picture], all)
+  }
+  private static func sigma(_ i: Int, _ radius: Float) -> Float { max(radius * (i == 0 ? 1 : i == 1 ? 1.25 : pow(2, Float(i - 1))) / 2, 0.3) }
+  private static func share(_ i: Int, _ spread: Float) -> Float { i < 2 ? 1 : pow(1 + spread, Float(i - 1)) }
+  /// The usual effects without shaders, many times as fast: bloom, the curve of brightness, saturation and contrast
+  private func finish(_ buffer: any MTLCommandBuffer, _ canvas: Canvas, _ picture: any MTLTexture, _ end: any MTLTexture) -> Bool {
+    guard scn_pictures_fit(), values.fringe.x <= 0, values.fringe.w <= 0, values.grade.z <= 0 || values.grade.w == 0, picture.pixelFormat == .rgba16Float, end.pixelFormat == .rgba8Unorm_srgb, picture.width == end.width, picture.height == end.height,
+          let from = _simMemory(picture), let to = _simMemory(end) else { return false }
+    let w = picture.width, h = picture.height, hw = max(1, w / 2), hh = max(1, h / 2), rounds = bloom?.times ?? 0, row = (hw + 3) & ~3, n = 63
+    var shares: [Float] = [], reach: [Int32] = [], parts: [Float] = []
+    for i in 0..<rounds {
+      let sigma = Effects.sigma(i, bloom!.radius), far = max(2, min(32, Int((sigma * 3).rounded(.up)) + 1)), one = (0...n).map { $0 > far ? 0 : exp(-Float($0 * $0) / (2 * sigma * sigma)) }, all = one[0] + 2 * one[1...].reduce(0, +)
+      shares += one.map { $0 / all }; reach.append(Int32(far)); parts.append(Effects.share(i, bloom!.spread))
+    }
+    nonisolated(unsafe) let sides = rounds > 0 ? canvas.floats(rounds * hh * row * 4) : nil, values = values, bloom = bloom
+    _simRun(buffer) { [shares, reach, parts] in
+      shares.withUnsafeBufferPointer { shares in reach.withUnsafeBufferPointer { reach in parts.withUnsafeBufferPointer { parts in
+        nonisolated(unsafe) let all = ScnFinish(picture: UnsafePointer(from.bytes.assumingMemoryBound(to: UInt8.self)), out: to.bytes.assumingMemoryBound(to: UInt8.self), stride: Int64(from.stride), outStride: Int64(to.stride), width: Int32(w), height: Int32(h), halfWidth: Int32(hw), halfHeight: Int32(hh), rounds: Int32(rounds), rowFloats: Int32(row * 4),
+                            shares: shares.baseAddress, parts: parts.baseAddress, reach: reach.baseAddress, sides: sides, threshold: bloom?.from ?? 0, strength: bloom?.strength ?? 0, exposure: values.tone.x, white: values.tone.y, saturation: values.grade.x, contrast: values.grade.y, curve: values.tone.z > 0)
+        if rounds > 0 { Effects.rows(hh) { a, b in withUnsafePointer(to: all) { scn_bloom_rows($0, a, b) } } }
+        Effects.rows(h) { a, b in withUnsafePointer(to: all) { scn_finish_rows($0, a, b) } }
+      } } }
+    }
+    return true
+  }
+  /// Rows of a picture, some at a time on every core
+  static func rows(_ n: Int, _ work: @escaping @Sendable (Int32, Int32) -> Void) {
+    DispatchQueue.concurrentPerform(iterations: (n + 63) / 64) { work(Int32($0 * 64), Int32(min(n, $0 * 64 + 64))) }
   }
   /// A soft blur's places and shares, two pixels at a time
   private static func taps(_ sigma: Float, _ way: SIMD2<Float>) -> [SIMD4<Float>] {
