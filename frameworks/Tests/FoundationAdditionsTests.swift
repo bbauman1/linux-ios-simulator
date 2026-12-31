@@ -313,6 +313,14 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
+for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
+  var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)
+  check((try? reader.getObjectValue(&object, for: text, range: &range)) != nil && (object as? NSNumber)?.doubleValue == value && range.length == length, "a number is read from \(text)")
+}
+var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
+check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
+same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 finish("FoundationAdditions")
   }
 }
