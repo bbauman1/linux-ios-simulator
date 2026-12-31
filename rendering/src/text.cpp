@@ -391,7 +391,7 @@ Piece SrTextLayout::kept(int64_t from, int64_t to, SrTextAlign align, bool rtl, 
     std::string key;
     std::vector<Ref<SrFont>> fonts;
     auto add = [&](const auto &v) { key.append((const char *)&v, sizeof v); };
-    add(align), add(rtl), add(room), add(from == to ? 0 : 1);
+    add(align), add(rtl), add(room), add(from == to ? 0 : 1), add(font_changes());
     size_t i = std::upper_bound(starts.begin(), starts.end(), from) - starts.begin();
     for (i = i ? i - 1 : 0; i < runs.size() && (starts[i] < to || (from == to && fonts.empty())); i++) {
         const Run &r = runs[i];
@@ -579,7 +579,10 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
     // A long text by its paragraphs, so that a change in one leaves the others as they are
-    if ((int64_t)text.size() > kLong && max_lines == 0 && std::isfinite(max_width) && text.find(u'\n') != text.npos) return arrange_paragraphs(0, max_width + 0.01, false);
+    if ((int64_t)text.size() > kLong && std::isfinite(max_width) && text.find(u'\n') != text.npos) {
+        arrange_paragraphs(0, max_width + 0.01, false);
+        if (max_lines <= 0 || (int)lines.size() <= max_lines) return;
+    }
     if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos ||
         (style.align == SR_ALIGN_JUSTIFIED && style.direction == SR_DIRECTION_NATURAL && is_rtl(text, 0, (int64_t)text.size(), style.direction))) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
@@ -804,8 +807,7 @@ static std::vector<int32_t> grapheme_breaks(const std::u16string &s) {
     return v;
 }
 
-SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *style) {
-    Lock lock(text_mutex());
+static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
     auto *l = new SrTextLayout;
     l->style = style ? *style : sr_paragraph_style_default();
     auto &s = l->style;
@@ -893,6 +895,36 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
     l->min_width = min_width;
     l->ideal_width = ideal_width;
     return l;
+}
+
+// Labels are measured, placed and drawn one after the other, each time from a text made anew. So short plain texts that were
+// laid out not long ago are given out again.
+static bool layout_key(const SrText &t, const SrParagraphStyle &s, std::string &key) {
+    if (!t.formats.empty() || !t.hyphens.empty() || t.runs.empty() || t.runs.size() > 8 || t.length() > 500) return false;
+    auto add = [&](const auto &...v) { (key.append((const char *)&v, sizeof v), ...); };
+    add(s.max_width, s.max_height, s.max_lines, s.align, s.line_break, s.direction, s.line_spacing, s.line_height_multiple, s.min_line_height, s.max_line_height, s.paragraph_spacing, font_changes());
+    for (auto &r : t.runs) {
+        if (r.attachment) return false;
+        const auto &a = r.a;
+        add(r.font.get(), r.text.size(), a.color, a.background, a.kern, a.baseline_offset, a.underline, a.strikethrough, a.underline_color, a.strikethrough_color, a.shadow_offset, a.shadow_blur, a.shadow_color, a.stroke_width, a.stroke_color);
+        key.append((const char *)r.text.data(), r.text.size() * 2);
+    }
+    return true;
+}
+SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *style) {
+    using Known = std::unordered_map<std::string, Ref<SrTextLayout>>;
+    Known old;  // freed after the lock
+    Lock lock(text_mutex());
+    static Known &recent = *new Known, &older = *new Known;
+    std::string key;
+    if (!t || !layout_key(*t, style ? *style : sr_paragraph_style_default(), key)) return laid_out(t, style);
+    if (auto f = recent.find(key); f != recent.end()) return (SrTextLayout *)sr_retain(f->second.get());
+    Ref<SrTextLayout> l;
+    if (auto f = older.find(key); f != older.end()) l = f->second;
+    else l = Ref<SrTextLayout>::adopt(laid_out(t, style));
+    if (recent.size() >= 300) old = std::move(older), older = std::move(recent), recent.clear();
+    recent[key] = l;
+    return (SrTextLayout *)sr_retain(l.get());
 }
 
 // ---------------------------------------------------------------- queries

@@ -677,6 +677,13 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
     const int edge = seen.width() > 100 ? 4 : 0;
     const int left = std::clamp(bounds.left() + edge, seen.left(), seen.right()), right = std::clamp(bounds.right() - edge, left, seen.right());
     const int columns[] = {seen.left(), left, right, seen.right()};
+    // The pieces are new images each time, so a recording also says which image they come from.
+    auto note = [&](const char *what) {
+        if (sure) return;
+        const uint32_t id = image->uniqueID();
+        canvas->drawAnnotation(SkRect::Make(seen), what, SkData::MakeWithCopy(&id, sizeof id).get());
+    };
+    note(kPiecesBegin);
     for (int top = seen.top(); top < seen.bottom(); top += 32) for (int k = 0; k < 3; k++) {
         const SkIRect r = SkIRect::MakeLTRB(columns[k], top, columns[k + 1], std::min(seen.bottom(), top + 32));
         if (r.isEmpty() || !all.extractSubset(&part, r)) continue;
@@ -684,6 +691,7 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
         auto piece = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, const_cast<SkImage *>(SkRef(image)));
         canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
     }
+    note(kPiecesEnd);
 }
 // Whether a pixel that the picture covers in part can be drawn as a fainter pixel, which is how a copy holds it.
 static bool blends_edges(const SkPaint &paint) {
@@ -1714,6 +1722,23 @@ void sr_context_begin_edge_layer(SrContext *c, SrRect area, bool towards_bottom,
     if (page == c->pages.rend()) return;
     if (c->groups.size() > before) c->groups.back().page = *page;
     c->pages.erase(std::next(page).base());
+}
+void sr_context_begin_side_blur_layer(SrContext *c, SrRect area, bool towards_right, double fade, double radius) {
+    NEED_CANVAS();
+    SkPaint p = c->image_paint();
+    if (radius > 0) {
+        static const auto ramp = [](bool right) {
+            SkBitmap b;
+            b.allocPixels(SkImageInfo::MakeN32Premul(256, 1));
+            for (int x = 0; x < 256; x++) *b.getAddr32(x, 0) = SkPreMultiplyColor(SkColorSetA(SK_ColorBLACK, (U8CPU)(right ? x : 255 - x)));
+            b.setImmutable();
+            return b.asImage();
+        };
+        static const sk_sp<SkImage> right = ramp(true), left = ramp(false);
+        const float w = (float)std::max(fade, 0.01), from = (float)(towards_right ? area.origin.x : area.origin.x + area.size.width);
+        p.setImageFilter(variable_blur((float)radius, towards_right ? right : left, SkRect::MakeXYWH(towards_right ? from : from - w, (float)area.origin.y, w, (float)std::max(area.size.height, 1.0)), false));
+    }
+    c->begin_group(p);
 }
 void sr_context_keep_page(SrContext *c, SrRect area, bool towards_bottom) {
     NEED_CANVAS();

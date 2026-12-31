@@ -41,6 +41,27 @@ import _WebKit_SwiftUI
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: WebView(page).webViewContentBackground(.hidden).frame(width: 200, height: 100))
     window.rootViewController = host; window.isHidden = false; window.layoutIfNeeded()
     let web = shown(window); same(web?.bounds.size, CGSize(width: 200, height: 100), "size"); same(web?.backgroundColor, .clear, "background")
+    // Pages that were loaded ahead of time: any of them draws once it is shown, and knows where the bars are.
+    let ahead = (0..<3).map { _ in WKWebView(frame: UIScreen.main.bounds) }
+    for (n, view) in ahead.enumerated() {
+      view.scrollView.contentInsetAdjustmentBehavior = .never
+      view.loadHTMLString("<meta name=viewport content='width=device-width, viewport-fit=cover'><body style='background:rgb(\(n * 100), 0, 200)'><div id=a style='height:env(safe-area-inset-top)'>", baseURL: nil)
+    }
+    func wait(_ what: String, _ done: () async throws -> Bool) async throws {
+      for _ in 0..<100 { if try await done() { return }; try await Task.sleep(for: .milliseconds(50)) }
+      check(false, what)
+    }
+    for view in ahead { try await wait("loaded ahead") { !view.isLoading } }
+    func picture(_ view: WKWebView) -> Any? { view.scrollView.subviews.lazy.compactMap { $0.layer.sublayers?.first?.contents }.first }
+    let screen = UIWindow(frame: UIScreen.main.bounds), page0 = UIViewController(); screen.rootViewController = page0; screen.isHidden = false
+    for view in ahead {
+      check(picture(view) == nil, "no pictures while hidden")
+      page0.view.addSubview(view); screen.layoutIfNeeded()
+      try await wait("picture") { picture(view) != nil }
+      let top = Int(view.safeAreaInsets.top.rounded())
+      try await wait("safe area \(top)") { try await view.evaluateJavaScript("document.getElementById('a').offsetHeight") as? Int == top }
+      view.removeFromSuperview()
+    }
     finish("WebPageTests")
   }
 }

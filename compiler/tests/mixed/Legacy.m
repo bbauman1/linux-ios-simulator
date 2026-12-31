@@ -24,13 +24,21 @@
 
 static int bad = 0;
 static void check(BOOL ok, const char *what) { if (!ok) bad++; printf("%s %s\n", ok ? "ok  " : "FAIL", what); }
+// +load runs before main, when the Swift classes of the program are there already.
+static NSInteger early;
+@interface LegacyStore (Early) @end
+@implementation LegacyStore (Early)
++ (void)load { early = [[Counter alloc] initWithStart:5].value; }
+@end
 int runObjCSide(void) {
+  check(early == 5, "+load uses a Swift class");
   Counter *c = [[Counter alloc] initWithStart:3];
   Listener *l = [Listener new];
   c.delegate = l;
   [c increment];
   check(c.value == 4 && l->last == 4, "ObjC creates and calls a Swift class");
   check([[Counter makeDefault] value] == 100, "ObjC calls a Swift class method");
+  check([[Unnamed word] isEqual:@"unnamed"] && [[Unnamed new] isKindOfClass:[Unnamed class]], "ObjC uses a Swift class without a name for it");
   c.onChange = ^(NSInteger v) { l->last = v * 10; };
   [c increment];
   check(l->last == 50, "Swift calls a block stored by ObjC");
