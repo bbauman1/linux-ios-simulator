@@ -123,6 +123,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         let crypto = "#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"
         #expect(ToolSteps.adaptForInterop(crypto, hasDarwin: false) == crypto.replacingOccurrences(of: "canImport(Darwin)", with: "true             "))
         #expect(ToolSteps.adaptForInterop(crypto) == nil)
+        #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
+        #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
         #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
         #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
         #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)

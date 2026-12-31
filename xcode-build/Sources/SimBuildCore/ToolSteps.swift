@@ -460,7 +460,10 @@ public enum ToolSteps {
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
         let crypto = !hasDarwin && linux.contains("CCryptoBoringSSL") ? linux.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : linux
-        let combine = publishCombine(crypto) ?? crypto
+        // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
+        let files = crypto.contains("mode_t") || crypto.contains("off_t"), found = files && crypto.contains(#/(?m)^\s*(?:\w+ )?import Foundation\b/#)
+        let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
+        let combine = publishCombine(types) ?? types
         let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         return result == text ? nil : result
     }
