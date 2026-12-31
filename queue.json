@@ -64,9 +64,9 @@
   {
    "pr": 1000078,
    "branch": "swiftui/merge",
-   "sha": "090dd5e6202e4b9d17699239a5348385abdd4356",
-   "title": "Charts: many plain dots are drawn as one shape",
-   "body": "Charts with many dots take less than half the layout time.\n\n- 100 or more plain dots of one opaque color are drawn as one shape instead of a view for each. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots with a symbol, opacity, shadow, label or the like of their own stay as they were.\n- They still move one by one: a dot that leaves a sliding chart doesn't send the others to their neighbors' places.\n- Checked: ChartsTests (37 checks), the six chart pages against Apple's pictures (unchanged), and a chart drawn both ways (only edge smoothing where dots overlap differs).",
+   "sha": "5c71d6ba7de1484778d98b02560dadccb7173909",
+   "title": "Hidden status bars in mixed apps, grids like Apple's, faster charts",
+   "body": "SwiftUI pages in apps that also use UIKit can hide the status bar, grids share out their room as Apple's do, and charts with many dots are faster.\n\n- `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` had no effect where SwiftUI runs inside a `UIHostingController`. The controller now tells UIKit. New test: uikit-bridge/Tests/status-bar.swift.\n- `Grid`: a flexible cell over several columns makes its columns flexible, columns are as wide as their cells became, and what a wide cell lacks goes to its columns evenly. `ViewThatFits(in: .vertical)` measures at the width it has. All frames of the pages `layout-stacks`, `layout-guides`, `layout-grids` and `layout-fits` now match iOS 18.0 and 27.2 to within a point.\n- Charts: 100 or more plain dots of one opaque color are drawn as one shape. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots still move one by one, also when some leave a sliding chart.",
    "since": 1798675055.8827164,
    "ok": "090dd5e6202e4b9d17699239a5348385abdd4356",
    "on": "b0bf7eee3224c293cee3ec99fc9f4baf621c64d4"
@@ -167,8 +167,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677102.853748,
-  "beat": 1798677102.853748
+  "since": 1798677104.9841192,
+  "beat": 1798677104.9841197
  },
  "limit": 8,
  "runs": [
