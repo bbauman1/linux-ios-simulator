@@ -10,30 +10,6 @@
    "hurry": true
   },
   {
-   "pr": 1000188,
-   "branch": "viewer/try-update",
-   "sha": "593884f30e98534ea4441369fc3f37a9f939df35",
-   "title": "Compare only what apps saved when trying an update",
-   "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
-   "since": 1798691462.4016495,
-   "hurry": false,
-   "ok": "593884f30e98534ea4441369fc3f37a9f939df35",
-   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a",
-   "pull": 642
-  },
-  {
-   "pr": 1000183,
-   "branch": "uikit-bridge/receive-touch",
-   "sha": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
-   "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
-   "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798690943.4551992,
-   "hurry": false,
-   "ok": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
-   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294",
-   "pull": 641
-  },
-  {
    "pr": 1000139,
    "branch": "mapkit/ghost-walks",
    "sha": "d4c944b40326bd36518d34478fdb0b991765dd28",
@@ -89,18 +65,6 @@
    "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
   },
   {
-   "pr": 1000180,
-   "branch": "viewer/release-time",
-   "sha": "90f359142f89f24b8d967b1e1a9e96a877d35c1b",
-   "title": "Give a release's build more time",
-   "body": "Compiling everything for release 7e8e4af took 34 minutes on GitHub, after 20 minutes two hours before it, and is stopped after 40. A stopped build is tried again from where it was, but that costs time and could fail twice. The limit is now 60 minutes, and 70 for the package for Objective-C apps.",
-   "since": 1798690559.6234083,
-   "hurry": false,
-   "ok": "90f359142f89f24b8d967b1e1a9e96a877d35c1b",
-   "on": "5afa62a912fad1878d1bb39814bb25cb57f14ee0",
-   "pull": 643
-  },
-  {
    "pr": 1000181,
    "branch": "swiftui/ios-names",
    "sha": "188719aea9df0c5f84ea69265e942f9b236ae1fb",
@@ -121,42 +85,6 @@
    "hurry": false,
    "ok": "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
    "on": "ac44ddcde54c0138f93b32997e4fab6a713de294"
-  },
-  {
-   "pr": 1000185,
-   "branch": "swiftui/merge",
-   "sha": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
-   "title": "Share sheet: files, Save to Files and gray close buttons",
-   "body": "The share sheet, from reports by apps built with tapsim.\n\n- Shared items that can be files are written into the app's folder for temporary files, and the log says where. The sheet says what they are, such as \"PDF Document \u00b7 695 KB\".\n- \"Save to Files\" opens the Files panel in the same sheet and copies the files to the chosen folder.\n- The close buttons of the share sheet and the color picker are gray and don't take on the app's tint.\n- The preview of a held list row no longer hands its own menu to the page, which made the page update without end (since #626).\n\nTests: ShareSheetTests saves a file through the sheet. Also tried in a running app, together with sharing from inside a menu.",
-   "since": 1798691265.6821246,
-   "hurry": false,
-   "ok": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
-   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294",
-   "pull": 644
-  },
-  {
-   "pr": 1000186,
-   "branch": "metal/layer-size",
-   "sha": "e04f8dfaa670da084c4e22a71f9b748fc6f8b57c",
-   "title": "Metal layers with Apple's sizes, pictures with 16 and 32 bits per color, HDR files",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Satin, an open source 3D engine on Metal. It now builds unmodified, and 42 of its pages draw. Before, they were black.\n\nMetal layers and views, as measured on Apple's simulator with iOS 18.0 and 27.2:\n- The size of a layer's drawables is 0 until it is set or the first one is asked for. Later it doesn't follow the layer.\n- A view on a Metal layer has scale 1, unless it has a `draw(_ rect:)`. `draw(_ rect:)` isn't called on it, and `display(_ layer:)` only where both exist.\n\nShaders:\n- `saturate`, `min`, `max` and `clamp` leave out what isn't a number, as graphics chips do. 0 / 0 used to turn whole pages black. It costs about 1% more time.\n- `bool2`, `bool3` and `bool4` in buffers take one byte for each value.\n\nCore Graphics and Image I/O:\n- `CGImage` and `CGContext` take 16 bits per component, and 16 or 32 bits as floating point numbers. Pictures drawn into such a context keep all their bits and their light beyond white. Paths and text are still drawn with 8 bits and laid over.\n- Radiance files (.hdr) open as pictures with 16-bit floating point numbers in linear light.\n- Core Text: a text always fits in the size that was suggested for it.\n\nNot measured on Apple's side yet: the properties of a Radiance picture, and the byte order when a bitmap format names none (the higher byte comes first here).\n\nTests: new ones for Metal layers (8), what isn't a number (3), bools in buffers (3) and deep pictures (26). The Metal, Core Graphics and Core Text tests pass too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798691422.3262842,
-   "hurry": false,
-   "ok": "e04f8dfaa670da084c4e22a71f9b748fc6f8b57c",
-   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a",
-   "pull": 645
-  },
-  {
-   "pr": 1000187,
-   "branch": "rendering/engine",
-   "sha": "5323fa32a09fab8f326def38b163d33d1b0989b7",
-   "title": "Less work while scrolling: kept blurs, and cards that reuse their picture",
-   "body": "Scrolling pages need less work per picture.\n\n- **Blurred columns and bars keep their pixels.** A material, blur or glass whose own look and all that lies behind it stay the same is no longer worked out again, and what it covers isn't drawn. On an iPad with a sidebar and a list, scrolling the list took 23.6 ms of work over all cores for each picture, now 18.4.\n- **Cards that scroll keep their picture.** The rectangle behind a gradient and the bounds of a shadow's layer changed by parts of a pixel while a card moved, so its picture never counted as the same.\n- **Cards that shrink or grow a little reuse one picture**, as a graphics chip does, and are drawn exactly once they rest. This is common with `scrollTransition`. A list of three such cards took 29 ms of work a picture, now 18.\n- **Shadows of SwiftUI views follow the view.** With `scaleEffect` and `rotationEffect` they kept their size and direction, as Core Graphics shadows do. New call: `sr_context_set_view_shadow`. This follows from how layer transforms work and wasn't compared with Apple's simulator.\n\nTests: `cards_that_shrink` compares each picture with one drawn from scratch: 0.21 of 255 off on average while the card shrinks, at most 1 at rest. `only_what_changed` covers the kept blurs with random pages.",
-   "since": 1798691425.9750104,
-   "hurry": false,
-   "ok": "5323fa32a09fab8f326def38b163d33d1b0989b7",
-   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a",
-   "pull": 646
   },
   {
    "pr": 1000189,
@@ -337,13 +265,6 @@
  ],
  "failed": [],
  "landed": [
-  1000021,
-  1000017,
-  504,
-  1000021,
-  1000026,
-  1000029,
-  1000021,
   1000026,
   1000029,
   1000028,
@@ -536,7 +457,14 @@
   1000176,
   1000177,
   1000179,
-  1000184
+  1000184,
+  1000184,
+  1000183,
+  1000188,
+  1000180,
+  1000185,
+  1000186,
+  1000187
  ],
  "last": 1000193,
  "pulls": {
