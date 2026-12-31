@@ -62,6 +62,13 @@ import SwiftUI
             case "layout-scrolls": LayoutScrollsPage()
             case "layout-texts": LayoutTextsPage()
             case "layout-forms": LayoutFormsPage()
+            case "bar-edit": BarEditPage()
+            case "bar-toggles": BarTogglesPage()
+            case "split-set": SplitSetPage()
+            case "split-column": SplitColumnPage()
+            case "group-boxes": GroupBoxesPage()
+            case "big-text": BigTextPage()
+            case "named": NamedPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1475,6 +1482,136 @@ private struct LayoutFormsPage: View {
                 HStack { Text("Left"); Spacer(); Text("Right").foregroundStyle(.secondary) }
                 ProgressView(value: 0.3)
             }
+        }
+    }
+}
+
+// MARK: - From apps that others made
+
+/// A page with a way back, a title and two buttons, one of which gets longer.
+private struct BarEditPage: View {
+    @State private var path = [1]
+    @State private var rows = ["One", "Two", "Three"]
+    var body: some View {
+        NavigationStack(path: $path) {
+            Text("Root").navigationTitle("Notebooks")
+                .navigationDestination(for: Int.self) { _ in
+                    List { ForEach(rows, id: \.self) { Text($0) }.onDelete { rows.remove(atOffsets: $0) } }
+                        .navigationTitle("Observations of the day").navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                            ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") {} }
+                        }
+                }
+        }
+    }
+}
+/// Switches in bars.
+private struct BarTogglesPage: View {
+    @State private var isOn = true
+    @State private var isOff = false
+    var body: some View {
+        NavigationStack {
+            Text("Switches in bars")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Toggle("Words", isOn: $isOn) }
+                    ToolbarItem(placement: .topBarTrailing) { Toggle(isOn: $isOn) { Label("Star", systemImage: "star") } }
+                    ToolbarItem(placement: .topBarTrailing) { Toggle(isOn: $isOff) { Label("Bell", systemImage: "bell") } }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Toggle(isOn: $isOn) { Label("Bold", systemImage: "bold") }
+                        Spacer()
+                        Toggle(isOn: $isOff) { Label("Italic", systemImage: "italic") }
+                        Spacer()
+                        Toggle("Words below", isOn: $isOn)
+                    }
+                }
+        }
+    }
+}
+/// Does a row that is chosen into a set open the next column on a phone?
+private struct SplitSetPage: View {
+    @State private var many: Set<Int> = []
+    var body: some View {
+        NavigationSplitView {
+            List(0..<5, id: \.self, selection: $many) { Text("Row \($0)") }
+        } detail: {
+            Text("Chosen \(many.sorted().map(String.init).joined(separator: ","))")
+        }
+    }
+}
+/// A column that is asked for while a choice opens another one.
+private struct SplitColumnPage: View {
+    @State private var column = NavigationSplitViewColumn.sidebar
+    @State private var one: Int?
+    var body: some View {
+        NavigationSplitView(preferredCompactColumn: $column) {
+            List(0..<3, id: \.self, selection: $one) { Text("Row \($0)") }
+                .onChange(of: one) { _, new in if new == 2 { column = .detail } }
+        } content: {
+            Text("Content \(one ?? -1)")
+        } detail: {
+            Text("Detail \(one ?? -1)")
+        }
+    }
+}
+private struct GroupBoxesPage: View {
+    var body: some View {
+        VStack(spacing: 20) {
+            GroupBox("Plain") { Text("Default") }
+            GroupBox("Styled") { Text("Red box") }.backgroundStyle(.red)
+            GroupBox { Text("Without a title") }
+            GroupBox("Outer") { GroupBox("Inner") { Text("In two boxes") } }
+            VStack { GroupBox("Grouped") { Text("On a gray page") } }
+                .padding().background(Color(white: 0.95))
+            List(0..<0, id: \.self) { Text("Row \($0)") }.frame(height: 60).border(.red)
+        }
+        .padding()
+    }
+}
+/// Started with a very large text size.
+private struct BigTextPage: View {
+    @State private var isOn = true
+    var body: some View {
+        NavigationStack {
+            Form {
+                LabeledContent("Scare level", value: "High")
+                LabeledContent("Scare level", value: "A value that is rather long")
+                LabeledContent { Text("Own value") } label: { Text("Title"); Text("Subtitle") }
+                Toggle("Notifications", isOn: $isOn)
+            }
+            .navigationTitle("The Lantern Walk").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Close") {} }
+                ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") {} }
+                ToolbarItem(placement: .bottomBar) { Button("Start walking") {} }
+            }
+        }
+    }
+}
+/// What a screen reader gets for pictures, colors and shapes.
+private struct NamedPage: View {
+    private var picture: Image {
+        let drawn = ImageRenderer(content: Color.teal.frame(width: 40, height: 40))
+        #if canImport(UIKit)
+        return Image(uiImage: drawn.uiImage!)
+        #else
+        return Image(decorative: drawn.cgImage!, scale: 1)
+        #endif
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            picture
+            picture.accessibilityLabel("Named picture")
+            picture.accessibilityIdentifier("picture-id")
+            Image(decorative: "none").accessibilityLabel("Named decoration")
+            Color.orange.frame(width: 40, height: 20)
+            Color.orange.frame(width: 40, height: 20).accessibilityLabel("Named color")
+            Circle().fill(.green).frame(width: 40, height: 20).accessibilityLabel("Named circle")
+            Rectangle().fill(.green).frame(width: 40, height: 20).accessibilityIdentifier("shape-id")
+            Button {} label: { picture }
+            Button {} label: { Color.purple.frame(width: 40, height: 20) }
+            Button {} label: { Color.purple.frame(width: 40, height: 20) }.accessibilityLabel("Named button")
+            HStack { ForEach(["flame.fill", "bell.fill", "star", "wand.and.stars", "figure.walk"], id: \.self) { Image(systemName: $0) } }
         }
     }
 }

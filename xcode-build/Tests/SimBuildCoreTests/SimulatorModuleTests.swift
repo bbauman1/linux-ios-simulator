@@ -35,6 +35,22 @@ import Testing
         #expect(try app() == "16")
     }
 
+    /// The program that runs a test target needs XCTestAdditions, also if all its tests are for Swift Testing, as in Xcode's template.
+    @Test func runnersFindTheirAdditions() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("runner-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("", to: folder + "/sdk/XCTestAdditions.swiftmodule")
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Foundation"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Kit\", targets: [.target(name: \"Kit\"), .testTarget(name: \"KitTests\", dependencies: [\"Kit\"])])\n",
+                                 to: folder + "/Kit/Package.swift")
+        try Files.writeIfChanged("public let answer = 42\n", to: folder + "/Kit/Sources/Kit/Kit.swift")
+        try Files.writeIfChanged("import Testing\nimport Kit\n@Test func answers() { #expect(answer == 42) }\n", to: folder + "/Kit/Tests/KitTests/KitTests.swift")
+        _ = try runProcess([Bundle.main.bundlePath + "/simbuild", "test", folder + "/Kit", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        let arguments = Files.allFiles(folder + "/out").filter { $0.hasSuffix(".rsp") && $0.contains("KitTests.build") }.compactMap(readText).joined()
+        #expect(arguments.contains("XCTestAdditions"))
+        #expect(!Files.allFiles(folder + "/out").filter { $0.hasSuffix(".rsp") && $0.contains("/Kit.build") }.compactMap(readText).joined().contains("XCTestAdditions"))
+    }
+
     /// UIKit brings Metal along on Apple, so an app that uses it doesn't have to import it.
     @Test func bringsMetalAlong() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("metal-\(UUID().uuidString)").path
