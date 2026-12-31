@@ -406,7 +406,7 @@ public enum ToolSteps {
             return text.replacing("import StoreKit", with: "import StoreKit; import UIKit", maxReplacements: 1)
         }
         // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("extension LocalizedStringResource") || text.contains("func memset_s(") else { return nil }
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("extension timespec") || text.contains("CCryptoBoringSSL") || text.contains("extension LocalizedStringResource") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
