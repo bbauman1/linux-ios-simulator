@@ -10,6 +10,18 @@ NSFileProtectionType const NSFileProtectionNone = @"NSFileProtectionNone", NSFil
     NSFileProtectionCompleteUnlessOpen = @"NSFileProtectionCompleteUnlessOpen",
     NSFileProtectionCompleteUntilFirstUserAuthentication = @"NSFileProtectionCompleteUntilFirstUserAuthentication";
 
+// Apps, frameworks and resource bundles for iOS are flat: the resources lie beside Info.plist. GNUstep always names a folder Resources in them.
+@implementation NSBundle (AppleFiles)
+- (NSString *)resourcePath {
+  NSString *path = self.bundlePath; NSFileManager *files = NSFileManager.defaultManager; BOOL folder = NO;
+  if ([files fileExistsAtPath:[path stringByAppendingPathComponent:@"Info.plist"]]) return path;
+  for (NSString *place in @[@"Versions/Current/Resources", @"Contents/Resources", @"Resources"]) {
+    NSString *deeper = [path stringByAppendingPathComponent:place];
+    if ([files fileExistsAtPath:deeper isDirectory:&folder] && folder) return deeper;
+  }
+  return path;
+}
+@end
 @implementation NSData (AppleFiles)
 - (void)enumerateByteRangesUsingBlock:(void (NS_NOESCAPE ^)(const void *, NSRange, BOOL *))block {
   BOOL stop = NO;
