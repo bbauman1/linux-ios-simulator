@@ -9,3 +9,4 @@ swiftc -swift-version 5 -parse-as-library "${search[@]}" -I "$SIMRENDER_DIR/incl
 "$work/check" "$2"
 swiftc -swift-version 5 -parse-as-library "${search[@]}" -plugin-path "$lib/plugins" "$(dirname "$0")/macro-check.swift" -o "$work/macros"
 "$work/macros"
+swiftc -typecheck -swift-version 6 -default-isolation MainActor -warnings-as-errors -parse-as-library "${search[@]}" -plugin-path "$lib/plugins" "$(dirname "$0")/isolation-check.swift"
