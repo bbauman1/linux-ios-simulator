@@ -36,7 +36,7 @@ open class LAContext: NSObject, @unchecked Sendable {
     if let problem { error?.pointee = problem as NSError }
     return problem == nil
   }
-  open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     precondition(!localizedReason.isEmpty, "a reason is required")
     var error = problem(policy)
     if error == nil { error = switch setting("SIM_AUTHENTICATION") { case "fail": LAError(.authenticationFailed); case "cancel": LAError(.userCancel); case "fallback": LAError(.userFallback); default: nil } }

@@ -1,4 +1,5 @@
 import Foundation
+import Glibc
 
 // The C functions of CGGeometry.h, which Swift code can still call.
 // CoreGraphics has them too, and wins where both are imported.
@@ -20,3 +21,14 @@ import Foundation
 
 // More limits are in Limits.swift.
 public let INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG_MAX = UInt.max, LLONG_MIN = Int64.min, ULLONG_MAX = UInt64.max
+
+// Flags of a network interface, whose type is Int32 on Apple's systems and Int in Glibc. Glibc's stay the first choice, so `Int32(IFF_UP)` works too.
+@_disfavoredOverload public var IFF_UP: Int32 { 0x1 }
+@_disfavoredOverload public var IFF_BROADCAST: Int32 { 0x2 }
+@_disfavoredOverload public var IFF_LOOPBACK: Int32 { 0x8 }
+@_disfavoredOverload public var IFF_POINTOPOINT: Int32 { 0x10 }
+@_disfavoredOverload public var IFF_RUNNING: Int32 { 0x40 }
+@_disfavoredOverload public var IFF_MULTICAST: Int32 { 0x1000 }
+
+// Apple's take a handle that may be nil, as dlopen gives one.
+@_disfavoredOverload @discardableResult public func dlclose(_ handle: UnsafeMutableRawPointer?) -> Int32 { if let handle { Glibc.dlclose(handle) } else { -1 } }

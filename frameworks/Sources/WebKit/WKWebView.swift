@@ -101,7 +101,8 @@ import FoundationNetworking
   public static var _canShowPages: Bool { Browser.shared.isRunning }
   private static var unavailable: NSError { NSError(domain: NSURLErrorDomain, code: NSURLErrorResourceUnavailable, userInfo: [NSLocalizedDescriptionKey: "There is no Chromium to show web pages with."]) }
   private func connect() {
-    configuration.websiteDataStore.send("Target.createTarget", ["url": "about:blank"]) { [weak self] r, _ in
+    // A window each: of the tabs in one window, only the one in front draws.
+    configuration.websiteDataStore.send("Target.createTarget", ["url": "about:blank", "newWindow": true]) { [weak self] r, _ in
       guard let id = r["targetId"] as? String else {
         guard let self else { return }
         say("Chromium didn't start.\n\nSet SIM_WEB_LOG=1 to see what it says.")
@@ -129,7 +130,7 @@ import FoundationNetworking
         send("Page.getFrameTree") { [weak self] r, _ in
           guard let self else { return }
           mainFrame = ((r["frameTree"] as? [String: Any])?["frame"] as? [String: Any])?["id"] as? String ?? ""
-          send("Page.startScreencast", ["format": "jpeg", "quality": 92, "everyNthFrame": 1])
+          stream()
           let all = waiting; waiting = []
           for w in all { w() }
         }
@@ -154,12 +155,30 @@ import FoundationNetworking
     var r = bounds.inset(by: UIEdgeInsets(top: i.top, left: i.left, bottom: max(i.bottom, keyboard), right: i.right))
     if r.width < 1 || r.height < 1 { r = CGRect(x: 0, y: 0, width: 320, height: 480) }
     picture.frame = CGRect(origin: CGPoint(x: scroller.contentOffset.x + i.left, y: scroller.contentOffset.y + i.top), size: r.size)
+    sendInsets()
     guard page != nil, r.size != viewport.size else { viewport.origin = r.origin; return }
     viewport = r
     let desktop = configuration.defaultWebpagePreferences?.preferredContentMode == .desktop
     send("Emulation.setDeviceMetricsOverride", ["width": Int(r.width.rounded()), "height": Int(r.height.rounded()), "deviceScaleFactor": UIScreen.main.scale, "mobile": !desktop,
                                                 "screenWidth": Int(UIScreen.main.bounds.width), "screenHeight": Int(UIScreen.main.bounds.height)])
   }
+  /// The browser sends pictures only while the view is in a window. Apps load pages ahead of time, and every picture costs time.
+  private var isStreaming = false
+  private func stream() {
+    guard !mainFrame.isEmpty, isStreaming != (window != nil) else { return }
+    isStreaming.toggle()
+    if isStreaming { send("Page.startScreencast", ["format": "jpeg", "quality": 92, "everyNthFrame": 1]) } else { send("Page.stopScreencast") }
+  }
+  /// What a page reads with env(safe-area-inset-top): the part of the safe area that the page isn't already kept out of.
+  private var pageInsets = UIEdgeInsets.zero
+  private func sendInsets() {
+    let s = safeAreaInsets, i = scroller.adjustedContentInset
+    let new = UIEdgeInsets(top: max(0, s.top - i.top), left: max(0, s.left - i.left), bottom: keyboard > 0 ? 0 : max(0, s.bottom - i.bottom), right: max(0, s.right - i.right))
+    guard page != nil, new != pageInsets else { return }
+    pageInsets = new
+    send("Emulation.setSafeAreaInsetsOverride", ["insets": ["top": Int(new.top.rounded()), "left": Int(new.left.rounded()), "bottom": Int(new.bottom.rounded()), "right": Int(new.right.rounded())]])
+  }
+  open override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); resize() }
   private func sendUserAgent() {
     let system = UIDevice.current.systemVersion
     let own = "Mozilla/5.0 (iPhone; CPU iPhone OS \(system.replacingOccurrences(of: ".", with: "_")) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) \(configuration.applicationNameForUserAgent ?? "")"
@@ -662,6 +681,7 @@ import FoundationNetworking
   }
   open override func didMoveToWindow() {
     super.didMoveToWindow()
+    stream()
     guard window != nil, tokens.isEmpty else { return }
     for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification] {
       tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
