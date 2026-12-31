@@ -458,7 +458,13 @@ UIColor *SIMListLine(void) {
   }
   [self simPosition];
 }
+// As on iOS, the app's code for a cell runs outside of any animation, also in a list that grows inside one.
 - (UITableViewCell *)simMakeCell:(NSIndexPath *)p {
+  __block UITableViewCell *c;
+  [UIView performWithoutAnimation:^{ c = [self simPrepareCell:p]; }];
+  return c;
+}
+- (UITableViewCell *)simPrepareCell:(NSIndexPath *)p {
   UITableViewCell *c = [self.simSource tableView:self cellForRowAtIndexPath:p];
   if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, self.simSource];
   c.simTable = self;

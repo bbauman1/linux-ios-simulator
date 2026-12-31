@@ -10011,6 +10011,47 @@ static void TestButtonBaselines(void) {
   CHECK(a.frame.size.height == 44 && b.frame.size.height == 44 && a.frame.origin.y == 20);
   CHECK(a.viewForLastBaselineLayout == a.titleLabel && fabs(CGRectGetMidY(beside.frame) - CGRectGetMidY(a.frame)) <= 0.5);
 }
+// A panel that opens: its table gets more rows while a property animator lays everything out.
+@interface GrowingRows : NSObject <UITableViewDataSource>
+@end
+@implementation GrowingRows
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 100; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"Cell" forIndexPath:p];
+  CGRect f = c.contentView.frame;
+  c.contentView.frame = CGRectOffset(f, 0, 30); c.contentView.frame = f;
+  CHECK(UIView.inheritedAnimationDuration == 0);
+  c.frame = CGRectMake(0, 0, 320, 44);
+  c.textLabel.text = [NSString stringWithFormat:@"Cell %d", (int)p.row];
+  return c;
+}
+@end
+static void TestRowsInAnOpeningPanel(void) {
+  UIView *root = FreshRoot();
+  UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(0, 600, 320, 10)];
+  UITableView *t = [[UITableView alloc] initWithFrame:panel.bounds style:UITableViewStylePlain];
+  t.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  GrowingRows *rows = [GrowingRows new];
+  [t registerClass:[UITableViewCell class] forCellReuseIdentifier:@"Cell"];
+  t.dataSource = rows;
+  [panel addSubview:t];
+  [root addSubview:panel];
+  SIMHostAdvance(0.1);
+  UIViewPropertyAnimator *a = [[UIViewPropertyAnimator alloc] initWithDuration:0.4 timingParameters:[UISpringTimingParameters new]];
+  [a addAnimations:^{ panel.frame = CGRectMake(0, 300, 320, 250); [root layoutIfNeeded]; }];
+  [a startAnimation];
+  for (int k = 0; k < 2; k++) {
+    SIMHostAdvance(k ? 3 : 0.1);
+    for (int i = 1; i < 4; i++) {
+      UITableViewCell *c = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]], *before = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i - 1 inSection:0]];
+      CHECK(c && before);
+      NEAR(ShownAt(c.layer, @"position.y") - ShownAt(before.layer, @"position.y"), before.bounds.size.height, 0.5);
+    }
+  }
+  [UIView animateWithDuration:0.2 animations:^{ panel.frame = CGRectMake(0, 0, 320, 600); [root layoutIfNeeded]; }];
+  SIMHostAdvance(1);
+  CHECK([t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:9 inSection:0]] != nil);
+}
 static void TestSharingOnAPad(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -10408,7 +10449,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestSharingOnAPad(); TestPadWindows();
+      TestSharingOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel();
       TestTabSidebar();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
