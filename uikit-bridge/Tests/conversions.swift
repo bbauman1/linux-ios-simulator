@@ -121,6 +121,9 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("AnyObject compares", word.isEqual(to: "tree") && !word.isEqual(to: "bush") && list.filter { !$0.isEqual(to: ["a": 1]) }.isEmpty)
         let titles = list.compactMap { item in item["a"] as? Int }, numbers = [["a": 2]].compactMap { item in item["a"] as Int? }
         check("AnyObject as a dictionary", titles == [1] && numbers == [2])
+        // As SwiftGen writes it
+        func first<T: UIViewController>(_ board: UIStoryboard, _ creator: @escaping (NSCoder) -> T?) -> T? { board.instantiateInitialViewController(creator: creator) }
+        _ = first as (UIStoryboard, @escaping (NSCoder) -> UITableViewController?) -> UITableViewController?
         check("a class answers for its objects", UITableViewCell.classForCoder() == UITableViewCell.self)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)

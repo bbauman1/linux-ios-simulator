@@ -4,6 +4,8 @@
 @_exported import UIKit
 @_exported import CoreGraphics
 import Spatial
+import Combine
+@_exported import CoreTransferable
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("GroupActivities: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
@@ -75,8 +77,11 @@ extension GroupActivityMetadata { public enum Experience: Sendable {
   case listenTogether
   case watchTogether
 } }
-public struct GroupActivityTransferRepresentation: @unchecked Sendable {
-  init() {}
+/// Offers nothing, because there is nobody to start an activity with.
+public struct GroupActivityTransferRepresentation<Item: Transferable>: TransferRepresentation {
+  public init<Activity: GroupActivity>(_ exporting: @escaping @Sendable (Item) async throws -> Activity) {}
+  public var body: Never { fatalError("has no body") }
+  public var _forms: [_TransferForm<Item>] { [] }
 }
 open class GroupActivitySharingController: NSObject, @unchecked Sendable {
   open var result: GroupActivitySharingResult = .cancelled
@@ -94,10 +99,10 @@ public enum GroupActivitySharingResult: Sendable {
 }
 open class GroupSession<ActivityType: GroupActivity>: NSObject, @unchecked Sendable {
   private var _activity: ActivityType?; open var activity: ActivityType { get { _activity ?? _missing() } set { _activity = newValue } }
-  private var _state: GroupSession<ActivityType>.State?; open var state: GroupSession<ActivityType>.State { get { _state ?? _missing() } set { _state = newValue } }
+  @Published public var state = State.waiting
   open var id: UUID = UUID()
   private var _localParticipant: Participant?; open var localParticipant: Participant { get { if let it = _localParticipant { return it }; let it: Participant = Participant(); _localParticipant = it; return it } set { _localParticipant = newValue } }
-  open var activeParticipants: Set<Participant> = []
+  @Published public var activeParticipants: Set<Participant> = []
   open var sceneSessionIdentifier: String? = nil
   open var isLocallyInitiated: Bool = false
   open var systemCoordinator: SystemCoordinator? = nil
@@ -108,12 +113,18 @@ open class GroupSession<ActivityType: GroupActivity>: NSObject, @unchecked Senda
   open func showNotice(_ a: GroupSessionEvent) {  }
   open func postEvent(_ a: GroupSession<ActivityType>.Event) {  }
 }
-extension GroupSession { public struct Sessions: @unchecked Sendable {
-  init() {}
+extension GroupActivity {
+  /// Nobody can invite this device, so none ever comes.
+  public static func sessions() -> GroupSession<Self>.Sessions { .init() }
+}
+extension GroupSession { public struct Sessions: AsyncSequence, Sendable {
+  public struct Iterator: AsyncIteratorProtocol, Sendable {
+    public mutating func next() async -> GroupSession<ActivityType>? { await _never() }
+  }
+  public func makeAsyncIterator() -> Iterator { Iterator() }
 } }
-extension GroupSession.Sessions { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
+/// Waits until the task is cancelled, like a sequence with nothing to report.
+func _never<T>() async -> T? { while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }; return nil }
 extension GroupSession { public enum State: Sendable {
   case waiting
   case joined
@@ -280,22 +291,26 @@ open class GroupSessionMessenger: NSObject, @unchecked Sendable {
   open var deliveryMode: GroupSessionMessenger.DeliveryMode = .reliable
   public convenience init<Activity>(session: GroupSession<Activity>) { self.init() }
   public convenience init<Activity>(session: GroupSession<Activity>, deliveryMode: GroupSessionMessenger.DeliveryMode) { self.init(); self.deliveryMode = deliveryMode }
-  open func send(_ a: Data, to: Participants) async throws { throw _unavailable() }
-  open func send<Message>(_ a: Message, to: Participants) async throws { throw _unavailable() }
-  open func send(_ a: Data, to: Participants, completion: @escaping ((any Error)?) -> Void) { completion(_unavailable()) }
-  open func send<Message>(_ a: Message, to: Participants, completion: @escaping ((any Error)?) -> Void) { completion(_unavailable()) }
+  open func send(_ a: Data, to: Participants = .all) async throws { throw _unavailable() }
+  open func send<Message>(_ a: Message, to: Participants = .all) async throws { throw _unavailable() }
+  open func send(_ a: Data, to: Participants = .all, completion: @escaping ((any Error)?) -> Void) { completion(_unavailable()) }
+  open func send<Message>(_ a: Message, to: Participants = .all, completion: @escaping ((any Error)?) -> Void) { completion(_unavailable()) }
 }
 public enum Participants: Sendable {
   case all
   case only(Set<Participant>)
   public static func only(_ a: Participant) -> Participants { .all }
 }
-extension GroupSessionMessenger { public struct Messages: @unchecked Sendable {
-  init() {}
-} }
-extension GroupSessionMessenger.Messages { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
+extension GroupSessionMessenger {
+  public struct Messages<Message>: AsyncSequence, @unchecked Sendable {
+    public typealias Element = (Message, MessageContext)
+    public struct Iterator: AsyncIteratorProtocol { public mutating func next() async -> Element? { await _never() } }
+    public func makeAsyncIterator() -> Iterator { Iterator() }
+  }
+  /// Nobody else is there to send any.
+  public func messages<Message: Decodable>(of type: Message.Type) -> Messages<Message> { .init() }
+  public func messages(of type: Data.Type) -> Messages<Data> { .init() }
+}
 extension GroupSessionMessenger { public struct MessageContext: @unchecked Sendable {
   private var _source: Participant?; public var source: Participant { get { _source ?? Participant() } set { _source = newValue } }
   init() {}

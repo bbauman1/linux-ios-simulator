@@ -37,7 +37,7 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   public static var foreground: IntentModes.Current { var it = Current(); it._which = "foreground"; return it }
   init() {}
 } }
-public protocol DeprecatedAppIntent {
+public protocol DeprecatedAppIntent: AppIntent {
   associatedtype ReplacementIntent
 }
 public protocol SearchCriteria {
@@ -46,7 +46,7 @@ public protocol SearchCriteria {
 public struct EntityCollectionSearchCriteria: @unchecked Sendable {
   init() {}
 }
-public protocol URLRepresentableIntent {
+public protocol URLRepresentableIntent: AppIntent {
   var urlRepresentation: URL? { get }
 }
 extension URLRepresentableIntent {
@@ -62,7 +62,7 @@ public protocol CustomURLRepresentationParameterConvertible {
 extension CustomURLRepresentationParameterConvertible {
   public var urlRepresentationParameter: String? { nil }
 }
-public protocol PlayVideoIntent {
+public protocol PlayVideoIntent: AppIntent {
   var term: String { get }
   static var supportedCategories: [VideoCategory] { get }
 }
@@ -75,7 +75,7 @@ public enum VideoCategory: Sendable {
   case movies
   case tv
 }
-public protocol PushToTalkTransmissionIntent {
+public protocol PushToTalkTransmissionIntent: SystemIntent {
 }
 public enum IntentWidgetFamily: Sendable {
   case accessoryCircular
@@ -97,19 +97,19 @@ public struct RunSystemShortcutIntent: @unchecked Sendable {
 public struct SystemShortcut: @unchecked Sendable {
   init() {}
 }
-public protocol CustomIntentMigratedAppIntent {
+public protocol CustomIntentMigratedAppIntent: AppIntent {
   static var intentClassName: String { get }
 }
 extension CustomIntentMigratedAppIntent {
   public static var intentClassName: String { "" }
 }
-public protocol UndoableIntent {
+public protocol UndoableIntent: AppIntent {
   var undoManager: UndoManager? { get }
 }
 extension UndoableIntent {
   public var undoManager: UndoManager? { nil }
 }
-public protocol CancellableIntent {
+public protocol CancellableIntent: AppIntent {
   @discardableResult func withIntentCancellationHandler<T>(operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void, isolation: isolated (any Actor)?) async rethrows -> T
 }
 public struct IntentCancellationReason: @unchecked Sendable {
@@ -118,7 +118,7 @@ public struct IntentCancellationReason: @unchecked Sendable {
   public static var userCancelled: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "userCancelled"; return it }
   init() {}
 }
-public protocol LongRunningIntent {
+public protocol LongRunningIntent: AppIntent {
   @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T
   @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T
 }
@@ -886,7 +886,7 @@ extension AssistantSchema { public struct EnumSchema: @unchecked Sendable {
 extension AssistantSchema { public struct IntentSchema: @unchecked Sendable {
   init() {}
 } }
-public protocol SnippetIntent {
+public protocol SnippetIntent: AppIntent {
   static func reload()
 }
 extension SnippetIntent {
@@ -936,13 +936,13 @@ extension AppEntityUIElementsContext { public enum ElementsRequest: Sendable {
   case selected
   case visible(rect: CGRect)
 } }
-public protocol TargetContentProvidingIntent {
+public protocol TargetContentProvidingIntent: AppIntent {
   var contentIdentifier: String { get }
 }
 extension TargetContentProvidingIntent {
   public var contentIdentifier: String { "" }
 }
-public protocol UISceneAppIntent {
+public protocol UISceneAppIntent: AppIntent {
   var contentIdentifier: String { get }
 }
 extension UISceneAppIntent {
@@ -1124,9 +1124,9 @@ public struct ConfirmationActionName: @unchecked Sendable {
   init() {}
   public static func custom(acceptLabel: LocalizedStringResource, acceptAlternatives: [LocalizedStringResource], denyLabel: LocalizedStringResource, denyAlternatives: [LocalizedStringResource], destructive: Bool) -> ConfirmationActionName { _idle(); return ConfirmationActionName() }
 }
-public protocol StartDiveIntent {
+public protocol StartDiveIntent: SystemIntent {
 }
-public protocol StartWorkoutIntent {
+public protocol StartWorkoutIntent: SystemIntent {
   associatedtype WorkoutStyle
   var workoutStyle: Self.WorkoutStyle { get }
   static var suggestedWorkouts: [Self] { get }
@@ -1136,11 +1136,11 @@ extension StartWorkoutIntent {
   public static var suggestedWorkouts: [Self] { [] }
   public static func invalidateSuggestedWorkouts() {  }
 }
-public protocol PauseWorkoutIntent {
+public protocol PauseWorkoutIntent: SystemIntent {
 }
-public protocol ResumeWorkoutIntent {
+public protocol ResumeWorkoutIntent: SystemIntent {
 }
-public protocol SetFocusFilterIntent {
+public protocol SetFocusFilterIntent: AppIntent {
   static var current: Self { get }
   static func suggestedFocusFilters(for a: FocusFilterSuggestionContext) async -> [Self]
   var appContext: FocusFilterAppContext { get }
@@ -1167,9 +1167,9 @@ public enum SetFocusFilterIntentError: Swift.Error, Sendable {
 public protocol CustomAppIntentErrorConvertible {
   var appIntentError: AppIntentError { get }
 }
-public protocol AudioStartingIntent {
+public protocol AudioStartingIntent: SystemIntent {
 }
-public protocol LiveActivityStartingIntent {
+public protocol LiveActivityStartingIntent: SystemIntent {
 }
 extension NSUserActivity {
   /// Which of the app's entities is on screen. Nothing asks for it here.
