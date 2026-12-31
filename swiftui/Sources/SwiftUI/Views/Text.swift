@@ -159,6 +159,8 @@ public struct Text: Equatable, Sendable {
                 wasSmall = isSmall
             }
             result[result.count - 1].string += isSmall ? character.uppercased() : String(character)
+            // It is read as it was written.
+            if isSmall { result[result.count - 1].spoken = (result[result.count - 1].spoken ?? "") + String(character) }
         }
         return result.isEmpty ? [run] : result
     }
@@ -290,8 +292,8 @@ final class TextItem: LayoutItem {
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
         var result = engine.measure(text, in: proposal)
-        // A text without a character takes no room, on iOS too.
-        if text.runs.isEmpty { result = TextMetrics(size: .zero, firstBaseline: 0, lastBaseline: 0) }
+        // A text without a character has no width, but on iOS it is 14 points high, whatever its font.
+        if text.runs.isEmpty { result = TextMetrics(size: CGSize(width: 0, height: 14), firstBaseline: 11, lastBaseline: 11) }
         if text.minimumLines > 1 {
             var room = text
             room.lineLimit = nil

@@ -264,6 +264,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) BOOL busy, leaving;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic) CGFloat covered;  // by a sheet over it
+@property(nonatomic) UIView *cover;
 @property(nonatomic) BOOL wide;        // a card in the middle of a wide window
 @property(nonatomic) SIMGlassView *plate;     // the glass of a sheet on iOS 26 and later, and
 @property(nonatomic) UIView *upper, *lower;    // what cuts its contents to the upper and the lower corners
@@ -314,7 +316,27 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (UIView *)front { return _style == UIModalPresentationCustom ? _controller.presentedView ?: _shown.view : _card; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
-- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() ? 0 : 10); }
+// iOS 27: a sheet over another one of full height starts 10 points below its top.
+- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() && !self.under ? 0 : 10); }
+- (SIMPresentation *)under {
+  if (!Glass() || _wide || !self.sheet) return nil;
+  SIMPresentation *p = _below.simPresenter.simPresentation;
+  return p.sheet && p.plate && !p.wide && p.height >= p.full - 0.5 ? p : nil;
+}
+// The lower one keeps its top, but gets 15 points narrower at each side and darker. `part` goes from 0 to 1.
+- (void)setCovered:(CGFloat)part {
+  if (part == _covered) return;
+  _covered = part;
+  if (!_cover) {
+    _cover = [UIView new];
+    _cover.userInteractionEnabled = NO;
+    _cover.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.3 : 0.12]; }];
+    _cover.alpha = 0;
+  }
+  if (_cover.superview != _upper) { [UIView performWithoutAnimation:^{ self->_cover.frame = self->_upper.bounds; [self->_upper addSubview:self->_cover]; }]; }
+  _cover.alpha = part;
+  self.height = _height;
+}
 - (CGFloat)full { return _wide ? self.cardSize.height : _stage.bounds.size.height - self.top; }
 // Measured on an 11-inch iPad with iOS 18.0: a page has the shape of A4 paper, and a form, which is also what a sheet without a wish
 // gets, has one size. Heights of a sheet's own make it a page. An app can ask for another size.
@@ -384,7 +406,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   // Dimmed above the largest height that keeps the screen behind usable.
   CGFloat clear = [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:stops], next = low, from = 0;
   if (clear >= 0) { next = clear; for (NSArray *s in stops) if ([s[0] doubleValue] > clear) { next = [s[0] doubleValue]; break; } from = clear; }
-  _dim.alpha = next > from ? MAX(0, MIN(1, (h - from) / (next - from))) : 0;
+  _dim.alpha = self.under ? 0 : next > from ? MAX(0, MIN(1, (h - from) / (next - from))) : 0;
   // Only a full height sheet makes the screen behind shrink.
   CGFloat before = 0;
   BOOL reaches = NO;
@@ -400,6 +422,11 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _card.bounds = CGRectMake(0, 0, W, tall);
   _card.transform = CGAffineTransformMakeScale(k, k);
   _card.center = CGPointMake(W / 2, H - 8 * (1 - p) - k * (h + _lift) + k * tall / 2);
+  if (_covered > 0) {
+    CGFloat less = 1 - 30 * _covered / W;
+    _card.transform = CGAffineTransformMakeScale(k * less, k * less);
+    _card.center = CGPointMake(W / 2, _card.center.y - k * tall * (1 - less) / 2);
+  }
   CGFloat bottom = p >= 1 ? 0 : (SIMIsPad() ? 28 : 54) / k * MIN(1, (1 - p) * 4);
   _plate.radius = r; _plate.bottomRadius = bottom;
   _upper.layer.cornerRadius = r; _lower.layer.cornerRadius = bottom;
@@ -414,7 +441,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   for (UIViewController *c in vc.childViewControllers) [self sheer:s in:c];
 }
 // At full height nothing of the glass shows, so it need not be drawn.
-- (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && CGAffineTransformIsIdentity(_card.transform); }
+- (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && (_covered > 0 || CGAffineTransformIsIdentity(_card.transform)); }
 - (void)updateGrabber {
   BOOL on = self.sheet.prefersGrabberVisible;
   if (on && !_grabber) {
@@ -484,7 +511,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   } else if (_style == UIModalPresentationPageSheet) {
     if (open) self.height = self.rest;
     else if (_wide) { CGRect f = _card.frame; f.origin.y = b.size.height; _card.frame = f; _height = 0; }
-    else if (_plate) { _card.center = CGPointMake(b.size.width / 2, b.size.height + 30 + _card.bounds.size.height / 2); _height = 0; }
+    else if (_plate) { _card.center = CGPointMake(b.size.width / 2, b.size.height + 30 + _card.bounds.size.height / 2); _height = 0; [self shrink:0]; }
     else { _card.frame = CGRectOffset(CGRectMake(0, 0, _card.bounds.size.width, _card.bounds.size.height), 0, b.size.height); _height = 0; [self shrink:0]; }
   } else {
     UIView *f = self.front;
@@ -499,6 +526,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)shrink:(CGFloat)f {
   UIView *v = self.behind;
   CGFloat w = _stage.bounds.size.width, h = _stage.bounds.size.height, k = 1 - f * 32 / w;
+  self.under.covered = f;
   if ([self stacked] || Glass() || _wide) return;
   v.transform = f <= 0 ? CGAffineTransformIdentity : CGAffineTransformConcat(CGAffineTransformMakeScale(k, k), CGAffineTransformMakeTranslation(0, f * _stage.window.safeAreaInsets.top - h * (1 - k) / 2));
   v.layer.cornerRadius = f > 0 ? 10 : 0;

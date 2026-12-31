@@ -807,7 +807,7 @@ public final class Planner {
             }
         }
         // Without interop, Swift can still use the target's own C functions.
-        let onlyC = hasClang && !target.sources.contains { ["m", "mm"].contains($0.path.pathExtension) }
+        let onlyC = hasClang && !target.sources.contains { Toolchain.isObjectiveC($0.path) }
         if target.kind.isFramework, hasClang || target.headers.contains(where: { $0.visibility == .public }),
            settings.bool("DEFINES_MODULE"), toolchain.objcInterop || (onlyC && hasModule) {
             arguments.append("-import-underlying-module")
