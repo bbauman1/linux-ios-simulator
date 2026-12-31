@@ -23,6 +23,11 @@ import UserNotifications
     moveDevice(0, 0.001, 3, 90); await rest(); same(walker.places.last?.speed, 3, "speed"); same(walker.places.last?.course, 90, "course"); same(walker.headings.count, 2, "a turned device stays so")
     setDeviceHeading(.nan); await rest(); same(walker.headings.last?.trueHeading, 90, "looks where it goes"); setDeviceLocation(0, 0); await rest(); same(walker.places.last?.course, -1, "set down"); same(manager.heading?.trueHeading, 90, "still looks there")
 
+    // Only large moves
+    let rough = CLLocationManager(), rider = Walker(); rough.delegate = rider; check(CLLocationManager.significantLocationChangeMonitoringAvailable(), "large moves")
+    rough.startMonitoringSignificantLocationChanges(); await rest(); same(rider.places.count, 1, "where it is"); for step in 1...9 { setDeviceLocation(Double(step) / 1000, 0) }; await rest(); same(rider.places.count, 2, "once in a kilometer")
+    rough.startUpdatingLocation(); await rest(); setDeviceLocation(0.0091, 0); await rest(); same(rider.places.count, 4, "all moves too"); rough.stopMonitoringSignificantLocationChanges(); setDeviceLocation(0, 0); await rest(); same(rider.places.count, 5, "still all moves"); rough.stopUpdatingLocation()
+
     // What is no route
     check(follow([1, 1], speed: 1) != nil, "one point"); check(follow([1, 1, 100, 1], speed: 1) != nil, "no place"); check(follow([1, 1, 2, 1]) != nil, "no speed"); check(follow([1, 1, 2, 1], times: [5, 5]) != nil, "no time passes")
 
