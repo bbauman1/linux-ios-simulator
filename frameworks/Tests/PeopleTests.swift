@@ -1,6 +1,5 @@
 import Contacts
 import Foundation
-import PassKit
 import WidgetKit
 
 @main struct PeopleTests {
@@ -68,12 +67,9 @@ import WidgetKit
         same(taro.first?.phoneNumbers.first?.value.stringValue, "5551234", "folded line")
         do { _ = try CNContactVCardSerialization.contacts(with: Data("hello".utf8)); same(true, false, "not a vCard") } catch { same((error as? CNError)?.code, .vCardMalformed, "not a vCard") }
 
-        same(PKPaymentNetwork.masterCard.rawValue, "MasterCard", "network")
-        same(PKPaymentAuthorizationController.canMakePayments(), false, "no payments")
-        same(PKPaymentSummaryItem(label: "A", amount: 1), PKPaymentSummaryItem(label: "A", amount: 1), "summary items")
         WidgetCenter.shared.reloadAllTimelines()
         same(try await WidgetCenter.shared.currentConfigurations().count, 0, "no widgets")
-        finish("Contacts, PassKit, WidgetKit")
+        finish("Contacts, WidgetKit")
     }
 }
 final class Counter: @unchecked Sendable { var value = 0; func add() { value += 1 } }

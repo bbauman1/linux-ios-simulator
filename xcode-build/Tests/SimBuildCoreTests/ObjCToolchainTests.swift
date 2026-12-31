@@ -42,6 +42,10 @@ import Testing
         target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
         target.dependencies = []
         #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        // Swift that needs Objective-C's messages
+        try "let rows = form.mutableArrayValue(forKey: \"rows\")".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
+        try "let rows = 1".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
         // Functions that only send messages, as in SQLite.swift
         try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)
         target.sources.append(SourceFile(path: folder + "/c.m"))

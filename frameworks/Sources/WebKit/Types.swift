@@ -180,7 +180,7 @@ extension WKUIDelegate {
 
 // MARK: Settings
 
-/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying {
+/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying, NSSecureCoding {
   open var minimumFontSize: CGFloat = 0, javaScriptCanOpenWindowsAutomatically = false, isFraudulentWebsiteWarningEnabled = true, isTextInteractionEnabled = true, isElementFullscreenEnabled = false
   open var shouldPrintBackgrounds = false, isSiteSpecificQuirksModeEnabled = true, javaScriptEnabled = true
   public enum InactiveSchedulingPolicy: Int, Sendable { case suspend = 0, throttle, none }
@@ -188,6 +188,22 @@ extension WKUIDelegate {
   open var inactiveSchedulingPolicy = InactiveSchedulingPolicy.suspend
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
+  public nonisolated static var supportsSecureCoding: Bool { true }
+  public nonisolated func encode(with coder: NSCoder) {
+    MainActor.assumeIsolated {
+      coder.encode(Double(minimumFontSize), forKey: "minimumFontSize"); coder.encode(javaScriptCanOpenWindowsAutomatically, forKey: "windows"); coder.encode(isFraudulentWebsiteWarningEnabled, forKey: "warnings")
+      coder.encode(isTextInteractionEnabled, forKey: "text"); coder.encode(isElementFullscreenEnabled, forKey: "fullscreen"); coder.encode(shouldPrintBackgrounds, forKey: "backgrounds")
+      coder.encode(isSiteSpecificQuirksModeEnabled, forKey: "quirks"); coder.encode(javaScriptEnabled, forKey: "scripts"); coder.encode(inactiveSchedulingPolicy.rawValue, forKey: "scheduling")
+    }
+  }
+  public required nonisolated init?(coder: NSCoder) {
+    super.init()
+    MainActor.assumeIsolated {
+      minimumFontSize = coder.decodeDouble(forKey: "minimumFontSize"); javaScriptCanOpenWindowsAutomatically = coder.decodeBool(forKey: "windows"); isFraudulentWebsiteWarningEnabled = coder.decodeBool(forKey: "warnings")
+      isTextInteractionEnabled = coder.decodeBool(forKey: "text"); isElementFullscreenEnabled = coder.decodeBool(forKey: "fullscreen"); shouldPrintBackgrounds = coder.decodeBool(forKey: "backgrounds")
+      isSiteSpecificQuirksModeEnabled = coder.decodeBool(forKey: "quirks"); javaScriptEnabled = coder.decodeBool(forKey: "scripts"); inactiveSchedulingPolicy = .init(rawValue: coder.decodeInteger(forKey: "scheduling")) ?? .suspend
+    }
+  }
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }
@@ -217,6 +233,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var applicationNameForUserAgent: String? = "Mobile/15E148", suppressesIncrementalRendering = false, allowsAirPlayForMediaPlayback = true, allowsInlineMediaPlayback = false, allowsPictureInPictureMediaPlayback = true
   open var mediaTypesRequiringUserActionForPlayback: WKAudiovisualMediaTypes = .all, dataDetectorTypes: WKDataDetectorTypes = [], selectionGranularity = WKSelectionGranularity.dynamic
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
+  /// There is nothing here that suggests or rewrites text.
+  open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
   var schemes: [String: any WKURLSchemeHandler] = [:]
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any {
@@ -224,6 +242,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       let c = WKWebViewConfiguration()
       c.userContentController = userContentController; c.websiteDataStore = websiteDataStore; c.preferences = preferences; c.defaultWebpagePreferences = defaultWebpagePreferences; c.schemes = schemes
       c.applicationNameForUserAgent = applicationNameForUserAgent; c.allowsInlineMediaPlayback = allowsInlineMediaPlayback; c.mediaTypesRequiringUserActionForPlayback = mediaTypesRequiringUserActionForPlayback; c.dataDetectorTypes = dataDetectorTypes
+      c.allowsInlinePredictions = allowsInlinePredictions; c.writingToolsBehavior = writingToolsBehavior
       c.processPool = processPool; c.suppressesIncrementalRendering = suppressesIncrementalRendering; c.selectionGranularity = selectionGranularity
       c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
       c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS

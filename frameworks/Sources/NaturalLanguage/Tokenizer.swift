@@ -85,7 +85,7 @@ open class NLTagger: NSObject {
     public let tagSchemes: [NLTagScheme]
     open var string: String?
     public init(tagSchemes: [NLTagScheme]) { self.tagSchemes = tagSchemes }
-    open class func availableTagSchemes(for unit: NLTokenUnit, language: NLLanguage) -> [NLTagScheme] { unit == .word ? [.tokenType, .language, .script] : [.language, .script] }
+    open class func availableTagSchemes(for unit: NLTokenUnit, language: NLLanguage) -> [NLTagScheme] { unit == .word ? [.tokenType, .language, .script] : unit == .sentence || unit == .paragraph ? [.language, .script, .sentimentScore] : [.language, .script] }
     open var dominantLanguage: NLLanguage? { string.flatMap(NLLanguageRecognizer.dominantLanguage) }
     open func setLanguage(_ language: NLLanguage, range: Range<String.Index>) {}
 
@@ -108,8 +108,26 @@ open class NLTagger: NSObject {
     }
     open func tokenRange(at index: String.Index, unit: NLTokenUnit) -> Range<String.Index> { tag(at: index, unit: unit, scheme: .tokenType).1 }
 
+    var gazetteers: [NLTagScheme: [NLGazetteer]] = [:]
+    open func setGazetteers(_ gazetteers: [NLGazetteer], for tagScheme: NLTagScheme) { self.gazetteers[tagScheme] = gazetteers }
+    open func gazetteers(for tagScheme: NLTagScheme) -> [NLGazetteer] { gazetteers[tagScheme] ?? [] }
+    open func setOrthography(_ orthography: NSOrthography, range: Range<String.Index>) {}
+    /// All units that the range touches
+    open func tokenRange(for range: Range<String.Index>, unit: NLTokenUnit) -> Range<String.Index> {
+        guard let string else { return range }
+        let found = parts(string, range, unit).map(\.0)
+        return (found.first?.lowerBound ?? range.lowerBound)..<(found.last?.upperBound ?? range.upperBound)
+    }
+    /// The tag of `tag(at:unit:scheme:)`, which is sure of itself.
+    open func tagHypotheses(at index: String.Index, unit: NLTokenUnit, scheme: NLTagScheme, maximumCount: Int) -> ([String: Double], Range<String.Index>) {
+        let (tag, range) = tag(at: index, unit: unit, scheme: scheme)
+        return (maximumCount > 0 ? tag.map { [$0.rawValue: 1] } ?? [:] : [:], range)
+    }
+
     private func tag(_ text: String, _ part: Range<String.Index>, _ type: NLTag, _ scheme: NLTagScheme) -> NLTag? {
-        switch scheme {
+        if let own = gazetteers[scheme], let label = own.lazy.compactMap({ $0.label(for: String(text[part])) }).first { return NLTag(label) }
+        return switch scheme {
+        case .sentimentScore: NLTag(Mood.score(text[part]))
         case .tokenType: type
         case .language: NLLanguageRecognizer.dominantLanguage(for: String(text[part])).map { NLTag($0.rawValue) }
         case .script: text[part].unicodeScalars.lazy.compactMap(Script.init).first.map { NLTag($0.rawValue) }

@@ -72,6 +72,10 @@ public enum ToolSteps {
         try Files.writeIfChanged(MachineLearningModel(path).swiftSource(name: path.lastPathComponent.deletingPathExtension, isPackage: isPackage), to: output)
     }
 
+    public static func intentClasses(_ path: String, output: String) throws {
+        try Files.writeIfChanged(IntentDefinition(path).swiftSource(name: path.lastPathComponent), to: output)
+    }
+
     public static func strings(_ path: String, output: String, stamp: String, plurals: Bool = true) throws {
         let files = try StringCatalog.compile(path, plurals: plurals)
         // Languages that have been taken out of the catalog since the last build.
@@ -212,7 +216,7 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
@@ -222,6 +226,8 @@ public enum ToolSteps {
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
+            // A plain constant of a type on the main actor, which code outside of it reads
+            || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
@@ -235,10 +241,11 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, hideDarwin: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, hideDarwin: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
+        let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
         // Each file by itself, so they are spread over the cores.
         let made = Mutex<[Result<(String, String), Error>]>([])
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
@@ -251,7 +258,8 @@ public enum ToolSteps {
             }
             // The compiler answers most questions like one for iOS.
             if keepConditions { return adaptForInterop(text).map(keep) ?? () }
-            let shown = showDarwin(text) ?? (hideDarwin ? Self.hideDarwin(text) : nil)
+            let streams = showNetworking(text)
+            let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
             let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
@@ -259,11 +267,17 @@ public enum ToolSteps {
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
-            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
+            let bundles = nameBundle(versions ?? text, hasOwn: hasOwnBundle) ?? versions
+            guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
             let (path, copy) = try result.get()
+            copies[path] = copy
+        }
+        if hasUIKit, let (path, text) = bringUIKit(paths.lazy.compactMap { path in readText(copies[path] ?? path).map { (path, $0) } }) {
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-uikit-\(path.lastPathComponent)")
+            try Files.writeIfChanged(text, to: copy)
             copies[path] = copy
         }
         // One file of the module declares what the version checks of all of them ask.
@@ -372,14 +386,29 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "task_vm_info_data_t"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
+        // Apple's AVFoundation brings the log.
+        if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
+            return text.replacing("import AVFoundation", with: "import AVFoundation; import os", maxReplacements: 1)
+        }
+        // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// Apple's Foundation also brings CFNetwork, and Swift there turns Core Foundation's names of stream properties into Foundation's.
+    static func showNetworking(_ text: String) -> String? {
+        var result = text
+        if text.contains("CFHTTP"), text.contains(#/\bCFHTTP(?:Message|Authentication)/#), !text.contains("import CFNetwork") {
+            result.replace(#/(?m)^import Foundation\b/#, with: "import Foundation; import CFNetwork", maxReplacements: 1)
+        }
+        if text.contains(" as Stream.PropertyKey") { result.replace(#/\b(k\w+) as Stream\.PropertyKey\b/#) { "Stream.PropertyKey(\($0.1))" } }
+        return result == text ? nil : result
     }
 
     /// One file of a module that needs Darwin makes it visible to the others, whose questions have to get the usual answer.
@@ -404,6 +433,13 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
+    static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
+        guard text.contains("#bundle") else { return nil }
+        let result = text.replacing(#/#bundle\b/#) { _ in hasOwn ? "Foundation.Bundle.module" : "Foundation.Bundle._simOwn(#dsohandle)" }
+        return result == text ? nil : result
+    }
+
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
     /// iOS the app runs as, so that an app with the look of iOS 18 takes the way that it takes there.
     static func rewriteVersionChecks(_ text: String) -> String? {
@@ -412,6 +448,9 @@ public enum ToolSteps {
             guard let version = match.2.firstMatch(of: #/\b(?:iOS|anyAppleOS)\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
             guard (major, minor) > (18, 0) else { return String(match.0) }
+            // In a text it is only text
+            let line = text[..<match.range.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
+            guard line.replacing(#"\""#, with: "").count(where: { $0 == "\"" }).isMultiple(of: 2) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"
             // The arguments of a check can be on several lines, which have to stay as many.
             return match.1 == nil ? "\(match.0), \(check)" : "!\(check)" + String(repeating: "\n", count: match.0.count { $0 == "\n" })
@@ -421,11 +460,14 @@ public enum ToolSteps {
     /// Follows `SIM_IOS`, as the hosts of SwiftUI and UIKit do: 18 stands for 18.0, and 27 for 27.2.
     static let versionDeclaration = """
 
+        import func Glibc.dlsym
         import func Glibc.getenv
         @usableFromInline nonisolated internal enum _SimIOS {
             private static let version: (Int, Int) = {
                 let parts = getenv("SIM_IOS").map { String(cString: $0).split(separator: ".").compactMap { Int($0) } } ?? []
-                guard let major = parts.first else { return (18, 0) }
+                // Without the setting, UIKit goes by the size of the screen
+                let asked = dlsym(nil, "SIMSystemVersion").map { Int(unsafeBitCast($0, to: (@convention(c) () -> Int32).self)()) }
+                guard let major = parts.first ?? asked else { return (18, 0) }
                 return (major, parts.count > 1 ? parts[1] : major == 27 ? 2 : 0)
             }()
             @usableFromInline static func runs(_ major: Int, _ minor: Int) -> Bool { version >= (major, minor) }
@@ -435,8 +477,10 @@ public enum ToolSteps {
 
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
     /// the same line.
-    static func importUIKit(_ text: String) -> String? {
-        let frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+    /// Files that only import SwiftUI see UIKit's names anyway, but not its members in apps with Swift's MemberImportVisibility (`checksMembers`).
+    static func importUIKit(_ text: String, checksMembers: Bool = false) -> String? {
+        var frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+        if checksMembers { frameworks.insert("SwiftUI") }
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }
@@ -449,6 +493,22 @@ public enum ToolSteps {
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Apple's SwiftUI makes colors and images from those of UIKit in every module. Ours does so in a module with a file that imports
+    /// both. If a module seems to need that and has no such file, this gives the first file with SwiftUI and what to put there.
+    static func bringUIKit(_ files: some Sequence<(String, String)>) -> (String, String)? {
+        var first: (String, String)?, needed = false
+        for (path, text) in files where text.contains("import SwiftUI") {
+            if text.contains(#/\bimport UIKit\b/#) { return nil }
+            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*import SwiftUI(?=\s|;|$)/#) {
+                var changed = text
+                changed.insert(contentsOf: "; import UIKit", at: range.upperBound)
+                first = (path, changed)
+            }
+            needed = needed || text.contains(#/\b(?:uiImage|uiColor):|\bColor\([a-z]\w*[.)]|\bColor\.init\b/#)
+        }
+        return needed ? first : nil
     }
 
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.

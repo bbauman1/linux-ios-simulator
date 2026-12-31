@@ -27,6 +27,11 @@ public protocol _SimGrid: _SimMatrix {
 public protocol _Sim2Columns: _SimGrid { var columns: (_Column, _Column) { get } }
 public protocol _Sim3Columns: _SimGrid { var columns: (_Column, _Column, _Column) { get } }
 public protocol _Sim4Columns: _SimGrid { var columns: (_Column, _Column, _Column, _Column) { get } }
+@_disfavoredOverload public func matrix_multiply<A: _SimGrid>(_ a: A, _ b: A._Row) -> A._Column { a * b }
+@_disfavoredOverload public func matrix_multiply<A: _SimGrid>(_ a: A._Column, _ b: A) -> A._Row { a * b }
+@_disfavoredOverload public func matrix_multiply<A: _SimGrid, B: _Sim2Columns>(_ a: A, _ b: B) -> A._By2 where B._Column == A._Row { a * b }
+@_disfavoredOverload public func matrix_multiply<A: _SimGrid, B: _Sim3Columns>(_ a: A, _ b: B) -> A._By3 where B._Column == A._Row { a * b }
+@_disfavoredOverload public func matrix_multiply<A: _SimGrid, B: _Sim4Columns>(_ a: A, _ b: B) -> A._By4 where B._Column == A._Row { a * b }
 extension _SimGrid {
   @_disfavoredOverload public static func * (a: Self, b: _Row) -> _Column { _applied(a, b) }
   @_disfavoredOverload public static func * (a: _Column, b: Self) -> _Row { _applied(a, b) }

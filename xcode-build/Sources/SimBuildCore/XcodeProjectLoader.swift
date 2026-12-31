@@ -315,7 +315,8 @@ final class XcodeProjectLoader {
         switch phase.isa {
         case "PBXSourcesBuildPhase":
             for buildFile in buildFiles {
-                let flags = splitWords(buildFile["settings"]?.dictionary?.string("COMPILER_FLAGS") ?? "")
+                let set = buildFile["settings"]?.dictionary
+                let flags = splitWords(set?.string("COMPILER_FLAGS") ?? "") + (set?.strings("ATTRIBUTES") ?? []).filter { $0 == "no_codegen" }
                 for path in expandReference(buildFile.string("fileRef"), in: file) {
                     addMember(path.path, region: path.region, flags: flags, to: target)
                 }
@@ -432,7 +433,7 @@ final class XcodeProjectLoader {
             if target.sources.contains(where: { $0.path == path }) {
                 graph.diagnostics.warn("\(target.id) lists this file twice", path: path)
             } else {
-                target.sources.append(SourceFile(path: path, flags: flags))
+                target.sources.append(SourceFile(path: path, flags: fileRole(path) == .model ? flags : flags.filter { $0 != "no_codegen" }))
             }
         case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
         case .resource: target.resources.append(ResourceFile(path: path, region: region))
@@ -471,7 +472,8 @@ final class XcodeProjectLoader {
             if !isMember && listed.isEmpty { continue }
             guard let root = file.path(of: groupID) else { continue }
             guard Files.isDirectory(root) else {
-                graph.diagnostics.warn("folder is missing: \(root)", path: file.path)
+                // Git keeps no empty folders, so a test target without tests has none.
+                if !target.kind.isTest { graph.diagnostics.warn("folder is missing: \(root)", path: file.path) }
                 continue
             }
             let folders = Set(group.strings("explicitFolders"))

@@ -1,6 +1,7 @@
 @_spi(Simulator) import AudioToolbox
 import Foundation
 import FoundationAdditions
+@_exported import AVFoundation
 @_exported import UIKit
 
 var isAllowed: Bool { SimulatorMusic.isAllowed }
