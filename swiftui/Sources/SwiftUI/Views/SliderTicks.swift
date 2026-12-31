@@ -47,7 +47,7 @@ extension Slider {
                                                            _ low: () -> L, _ high: () -> H, _ editing: @escaping (Bool) -> Void) where V.Stride: BinaryFloatingPoint {
         let limited = Binding<V>(get: { value.wrappedValue }, set: { new in value.wrappedValue = enabled.map { min(max(new, $0.lowerBound), $0.upperBound) } ?? new })
         func fraction(_ v: V) -> Double { min(max(Double(v - bounds.lowerBound) / max(Double(bounds.upperBound - bounds.lowerBound), .leastNonzeroMagnitude), 0), 1) }
-        if L.self == EmptyView.self, H.self == EmptyView.self { self.init(value: limited, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: editing) }
+        if L.self == EmptyView.self, H.self == EmptyView.self { self.init(value: limited, in: bounds, step: step, label: label, onEditingChanged: editing) }
         else { self.init(value: limited, in: bounds, step: step, label: label, minimumValueLabel: { AnyView(low()) }, maximumValueLabel: { AnyView(high()) }, onEditingChanged: editing) }
         self.ticks = ticks.map { fraction($0.value) }
         self.neutral = neutral.map(fraction) ?? 0
