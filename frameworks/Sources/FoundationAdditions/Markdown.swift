@@ -79,6 +79,19 @@ extension AttributedString {
   public init(markdown: Data, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
     try self.init(markdown: String(decoding: markdown, as: UTF8.self), options: options, baseURL: baseURL)
   }
+  /// The attributes that an app adds with ^[text](name: value) are not read.
+  public init<S: AttributeScope>(markdown: String, including scope: KeyPath<AttributeScopes, S.Type>, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: String, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: Data, including scope: KeyPath<AttributeScopes, S.Type>, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
+  public init<S: AttributeScope>(markdown: Data, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: markdown, options: options, baseURL: baseURL)
+  }
 }
 
 /// The inline half of CommonMark, plus ~~strikethrough~~.
