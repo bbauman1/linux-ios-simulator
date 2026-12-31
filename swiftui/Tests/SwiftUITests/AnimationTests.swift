@@ -717,4 +717,40 @@ import Testing
         #expect(abs(titles[0].y - (large.y * way + end.y * (1 - way))) < 1, "\(titles) \(large) \(end)")
         #expect(abs(title.x - ada.x - 402 * 0.65 * way) < 1)
     }
+    /// On iOS 27 the glass buttons stay in place and change over in the second half of the way, and the page has round corners.
+    @Test func glassButtonsStayWhilePagesMove() {
+        struct Page: View { let model: Model
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }.navigationTitle("Contacts").toolbar { Button("Hide") {} }
+                        .navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here").toolbar { Button("Edit") {} } }
+                }
+            }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: 27))
+        func find(_ string: String, _ time: Double) -> (x: CGFloat, strength: Double, blur: CGFloat, isClipped: Bool)? {
+            var found: (x: CGFloat, strength: Double, blur: CGFloat, isClipped: Bool)?
+            func walk(_ node: RenderNode, _ x: CGFloat, _ opacity: Double, _ blur: CGFloat, _ isClipped: Bool) {
+                let x = x + node.frame.minX, opacity = opacity * node.opacity, blur = blur + node.blurRadius, isClipped = isClipped || node.clip.map { $0.boundingRect.height == 874 && !$0.contains(CGPoint(x: $0.boundingRect.minX + 2, y: $0.boundingRect.minY + 2)) } ?? false
+                if case .text(let text) = node.content, text.string == string { found = (x + node.frame.width / 2, opacity, blur, isClipped) }
+                node.children.forEach { walk($0, x, opacity, blur, isClipped) }
+            }
+            walk(player.animator.frame(at: time), 0, 1, 0, false)
+            return found
+        }
+        let hide = find("Hide", 0)!
+        func check(_ start: Double, going: String, coming: String) {
+            let early = find(going, start + 0.03)!, late = find(coming, start + 0.13)!
+            #expect(abs(early.x - hide.x) < 4 && early.strength == 1 && early.blur == 0 && find(coming, start + 0.03) == nil, "\(early)")
+            #expect(abs(late.x - hide.x) < 4 && late.strength > 0.1 && late.strength < 1 && late.blur > 0, "\(late)")
+        }
+        model.isOn = true
+        player.commit(at: 1)
+        check(1, going: "Hide", coming: "Edit")
+        #expect(find("Here", 1.1)?.isClipped == true)
+        #expect(find("Here", 4)?.isClipped == false && find("Edit", 4)?.strength == 1)
+        model.isOn = false
+        player.commit(at: 5)
+        check(5, going: "Edit", coming: "Hide")
+    }
 }

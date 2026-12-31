@@ -703,13 +703,13 @@ struct NavigationBar: View {
                 if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
                 if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
-                    Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
+                    Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass().barElement(.chevron)
                 }
-                glassGroups(.leading)
+                glassGroups(.leading).barElement(.item)
             }
             HStack(spacing: 12) {
-                glassGroups(.trailing)
-                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
+                glassGroups(.trailing).barElement(.item)
+                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass().barElement(.item) }
                 if hasInlineSearch, let content = bar.search {
                     SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
                 }
@@ -820,7 +820,7 @@ struct NavigationBar: View {
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
-        .barElement(usesGlass ? nil : .bar)
+        .barElement(usesGlass ? .glassBar : .bar)
     }
 }
 

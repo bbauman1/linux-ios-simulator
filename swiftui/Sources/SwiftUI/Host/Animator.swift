@@ -227,7 +227,7 @@ import Foundation
         guard let tree else { return RenderNode(id: 0, frame: .zero) }
         prune(time)
         var result = isAnimating ? present(tree, time) : tree
-        if pages > (isAnimating ? 0 : 1) { BarMotion.apply(to: &result) }
+        if pages > (isAnimating ? 0 : 1) { BarMotion.apply(to: &result, in: tree.frame.size) { records[$0].map { $0.presence.target == 0 && !$0.presence.motions.isEmpty } ?? false } }
         return result
     }
     /// Whether the drawing will still change by itself, as of the last call with a time.
@@ -381,7 +381,7 @@ import Foundation
         return nil
     }
     /// Fades what lies on a piece of glass. The glass itself is the first child.
-    private static func fadeContent(_ node: inout RenderNode, _ away: Double) {
+    static func fadeContent(_ node: inout RenderNode, _ away: Double) {
         if let first = node.children.first, case .glass = first.content {
             for i in node.children.indices.dropFirst() {
                 node.children[i].opacity *= min(max(1 - away, 0), 1)
