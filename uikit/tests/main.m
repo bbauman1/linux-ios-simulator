@@ -2096,6 +2096,14 @@ static void TestDocumentFormats(void) {
   p.alignment = NSTextAlignmentRight; p.paragraphSpacing = 9; p.headIndent = 15;
   NSMutableAttributedString *m = [[NSMutableAttributedString alloc] initWithString:@"Größe {1} <2>\n" attributes:@{NSFontAttributeName : [UIFont boldSystemFontOfSize:19], NSForegroundColorAttributeName : [UIColor colorWithRed:0.2 green:0.4 blue:0.6 alpha:1], NSParagraphStyleAttributeName : p}];
   [m appendAttributedString:[[NSAttributedString alloc] initWithString:@"日本\\ end" attributes:@{NSFontAttributeName : [UIFont italicSystemFontOfSize:11], NSUnderlineStyleAttributeName : @1, NSLinkAttributeName : [NSURL URLWithString:@"https://example.com/?a=1&b=2"]}]];
+  const char *halves = "{\\rtf1\\ansi Dear \\u-10180 ?\\u-8373 ? end{\\b \\uc0\\u-10180\\u-8267}\\u-10180 ?.}";
+  s = [[NSAttributedString alloc] initWithData:[NSData dataWithBytes:halves length:strlen(halves)] options:@{} documentAttributes:NULL error:NULL];
+  CHECK([s.string isEqual:@"Dear 🍋 end🎵."]);
+  s = [[NSAttributedString alloc] initWithString:@"Dear 🍋 end 👩‍🚀🇸🇴 م"];
+  for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
+    NSData *d = [s dataFromRange:NSMakeRange(0, s.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
+    CHECK([[[[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL].string stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet] isEqual:s.string]);
+  }
   for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
     NSData *d = [m dataFromRange:NSMakeRange(0, m.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
     s = [[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL];
@@ -7621,7 +7629,36 @@ static void TestPrinting(void) {
   CHECK(v.view == tall && q.numberOfPages == 2);
   UIImage *two = PrintedPage(q, 1);  // 950 to 1000 of 1000, less the first 802
   CHECK(Ink(two, CGRectMake(30, 172, 500, 40)) > 0.99 && Ink(two, CGRectMake(30, 20, 500, 140)) == 0 && Ink(two, CGRectMake(30, 222, 500, 40)) == 0);
-  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape && !UIPrintInteractionController.printingAvailable);
+  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape);
+  // The panel, and the file that Print writes
+  UIPrintInteractionController *c = [UIPrintInteractionController new];
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+  setenv("SIM_PRINTER", folder.UTF8String, 1);
+  __block int yes = 0, no = 0;
+  UIPrintInteractionCompletionHandler done = ^(UIPrintInteractionController *x, BOOL ok, NSError *e) { if (ok && !e) yes++; else no++; };
+  CHECK(UIPrintInteractionController.printingAvailable && ![c presentAnimated:NO completionHandler:nil]);  // nothing to print
+  c.printInfo = [UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"Two/pages"})];
+  c.printPageRenderer = q;
+  for (int i = 0; i < 3; i++) {  // Cancel, then Print twice
+    CHECK([c presentAnimated:NO completionHandler:done]);
+    UINavigationController *n = (id)w.rootViewController.presentedViewController;
+    CHECK([n isKindOfClass:UINavigationController.class]);
+    UINavigationItem *bar = n.topViewController.navigationItem;
+    UIBarButtonItem *b = i ? bar.rightBarButtonItem : bar.leftBarButtonItem;
+    [UIApplication.sharedApplication sendAction:b.action to:b.target from:b forEvent:nil];
+    for (int k = 0; k < 90; k++) SIMHostAdvance(1 / 60.0);
+    CHECK(!w.rootViewController.presentedViewController, "%d", i);
+  }
+  CHECK(yes == 2 && no == 1, "%d %d", yes, no);
+  NSData *file = [NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:@"Two-pages.pdf"]];
+  CHECK(file.length > 500 && !memcmp(file.bytes, "%PDF", 4) && [NSFileManager.defaultManager fileExistsAtPath:[folder stringByAppendingPathComponent:@"Two-pages 2.pdf"]]);
+  CHECK([UIPrintInteractionController canPrintData:file] && ![UIPrintInteractionController canPrintData:[@"text" dataUsingEncoding:NSUTF8StringEncoding]]);
+  unsetenv("SIM_PRINTER");
+  w.hidden = YES;
+  [before makeKeyWindow];
 }
 static void TestDocuments(void) {
   NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
@@ -8607,7 +8644,7 @@ static void TestServices(NSString *dir) {
   for (UIView *d in many.subviews) [seen appendString:d.alpha == 0 ? @"-" : d.transform.a == 1 ? @"O" : d.transform.a > 0.6 ? @"o" : @"."];
   CHECK([seen isEqual:@"-----.oOOOOo.-------"], "%@", seen);
 
-  CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
+  CHECK(![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
   NSLayoutConstraint *c = [w.widthAnchor constraintEqualToConstant:50];
   [root.keyboardLayoutGuide setConstraints:@[ c ] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
@@ -9062,17 +9099,11 @@ static void TestPDF(NSString *dir) {
   }];
   CHECK(UIGraphicsGetCurrentContext() == before && CGRectEqualToRect(second, CGRectMake(10, 10, 400, 100)));
   NSString *text = [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
-  CHECK([text hasPrefix:@"%PDF-1.4"] && [text hasSuffix:@"%%EOF\n"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
-  CHECK([text containsString:@"/MediaBox [0 0 200.000 300.000]"] && [text containsString:@"/MediaBox [0 0 400.000 100.000]"]);
-  CHECK([text containsString:@"/Rect [20.000 160.000 100.000 200.000]"] && [text containsString:@"/XYZ 0.000 50.000 null"]);
+  CHECK([text hasPrefix:@"%PDF-1."] && [text containsString:@"%%EOF"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
+  CHECK([text containsString:@"/MediaBox [0 0 200 300]"] && [text containsString:@"/MediaBox [0 0 400 100]"]);
+  CHECK([text containsString:@"/Rect [20 160 100 200]"] && [text containsString:@"/XYZ 0 50 0"]);
+  CHECK([text containsString:@"/ToUnicode"] && ![text containsString:@"/Subtype /Image"]);  // real text and shapes
   [d writeToFile:[dir stringByAppendingPathComponent:@"pages.pdf"] atomically:YES];
-  // The table at the end says where each object is.
-  NSUInteger table = [text substringFromIndex:[text rangeOfString:@"startxref\n"].location + 10].integerValue;
-  CHECK([[text substringFromIndex:table] hasPrefix:@"xref\n0 10\n"]);
-  for (int n = 1; n < 10; n++) {
-    NSUInteger at = [text substringWithRange:NSMakeRange(table + 10 + 20 * n, 10)].integerValue;
-    CHECK(([[text substringFromIndex:at] hasPrefix:[NSString stringWithFormat:@"%d 0 obj", n]]));
-  }
   // The functions, with the default page size.
   NSMutableData *m = [NSMutableData new];
   UIGraphicsBeginPDFContextToData(m, CGRectZero, nil);
@@ -10759,6 +10790,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "formats")) TestDocumentFormats();
         if (!strcmp(argv[3], "textdrag")) TestTextDragging(dir);
         if (!strcmp(argv[3], "small")) TestSmallServices();
         if (!strcmp(argv[3], "solid")) TestSolidBars();

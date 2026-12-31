@@ -260,7 +260,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
   open override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .systemGroupedBackground; table.dataSource = self; table.delegate = self; view.addSubview(table) }
   open override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); table.frame = view.bounds }
   open func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { all.count }
-  open func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? { all.isEmpty ? nil : "On My iPhone" }
+  open func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? { all.isEmpty ? nil : UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone" }
   open func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
     let cell = UITableViewCell(style: .default, reuseIdentifier: nil), one = all[indexPath.row]; cell.textLabel?.text = one.title; cell.imageView?.image = dot(one); cell.accessoryType = chosen.contains(one.calendarIdentifier) ? .checkmark : .none; return cell
   }

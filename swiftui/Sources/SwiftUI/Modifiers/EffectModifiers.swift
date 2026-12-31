@@ -29,7 +29,7 @@ extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.si
 extension View {
     func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
 
-    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity; $0.spreadsEffects = true } }
+    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity.isNaN ? 0 : opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
     nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
     nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }

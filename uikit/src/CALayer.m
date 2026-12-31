@@ -740,6 +740,7 @@ NSUInteger SIMLayoutStamp;
 - (void)renderInContext:(CGContextRef)c {
   [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
+  if (sr_context_is_page(SIMContext(c))) { SIMDrawLayer(self, SIMContext(c)); return; }  // a PDF keeps the text
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;
   sr_context_draw_image(SIMContext(c), i, SIMRect(self.bounds));

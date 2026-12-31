@@ -51,13 +51,13 @@ let sample: Data = {
         let out = NSMutableData()
         do {
             var box = CGRect(x: 0, y: 0, width: 200, height: 100)
-            let pdf = CGContext(consumer: CGDataConsumer(data: out)!, mediaBox: &box, nil)!
+            let pdf = CGContext(consumer: CGDataConsumer(data: out)!, mediaBox: &box, [kCGPDFContextTitle: "Zwei Seiten", kCGPDFContextKeywords: ["a", "b"]] as NSDictionary)!
             pdf.setFillColor(red: 0, green: 0, blue: 1, alpha: 1); pdf.fill(box)  // before the first page: lost
             pdf.beginPDFPage(nil); pdf.setFillColor(red: 1, green: 0, blue: 0, alpha: 1); pdf.fill(CGRect(x: 0, y: 0, width: 50, height: 20)); pdf.scaleBy(x: 2, y: 2)
-            pdf.setURL(URL(string: "https://example.com/a")! as NSURL, for: CGRect(x: 10, y: 5, width: 20, height: 10)); pdf.endPDFPage()
+            pdf.setURL(URL(string: "https://example.com/a")! as NSURL, for: CGRect(x: 10, y: 5, width: 20, height: 10)); pdf.setDestination("end" as NSString, for: CGRect(x: 60, y: 5, width: 20, height: 10)); pdf.endPDFPage()
             var tall = CGRect(x: 10, y: 20, width: 60, height: 90); let size = Data(bytes: &tall, count: MemoryLayout<CGRect>.size)
-            pdf.beginPDFPage([kCGPDFContextMediaBox: size as NSData] as NSDictionary); pdf.fill(CGRect(x: 10, y: 20, width: 60, height: 45)); pdf.endPDFPage()
-            same(out.length, 0, "written at the end"); pdf.closePDF(); check(out.length > 100, "written")
+            pdf.beginPDFPage([kCGPDFContextMediaBox: size as NSData] as NSDictionary); pdf.fill(CGRect(x: 10, y: 20, width: 60, height: 45)); pdf.addDestination("end" as NSString, at: CGPoint(x: 10, y: 65)); pdf.endPDFPage()
+            same(out.length, 0, "written at the end"); pdf.closePDF(); check(out.length > 100, "written"); check((out as Data).range(of: Data("/Subtype /Image".utf8)) == nil, "shapes, not a picture")
         }
         let read = CGPDFDocument(CGDataProvider(data: out)!)!; same(read.numberOfPages, 2, "pages written"); same(read.page(at: 1)!.getBoxRect(.mediaBox).size, CGSize(width: 200, height: 100), "size"); same(read.page(at: 2)!.getBoxRect(.mediaBox).size, CGSize(width: 60, height: 90), "a size of its own")
         func shown(_ page: Int, _ w: Int, _ h: Int, _ x: Int, _ y: Int) -> [UInt8] {
