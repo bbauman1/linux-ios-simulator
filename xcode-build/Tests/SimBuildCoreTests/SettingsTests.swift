@@ -108,6 +108,35 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(value == ["objectVersion": .string("77"), "one": .string("1"), "files": .array([.string("A.swift")])])
     }
 
+    @Test func namesTheWorkspaceWithMissingPackages() throws {
+        let folder = NSTemporaryDirectory() + "workspace-" + UUID().uuidString
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func write(_ text: String, _ name: String) throws {
+            try FileManager.default.createDirectory(atPath: (folder + "/" + name).deletingLastPathComponent, withIntermediateDirectories: true)
+            try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8)
+        }
+        try write("""
+            { objectVersion = 77; rootObject = P; objects = {
+              P = {isa = PBXProject; mainGroup = G; buildConfigurationList = L; targets = (T); };
+              G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+              L = {isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
+              C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; PRODUCT_NAME = App; }; };
+              T = {isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L;
+                   buildPhases = (); dependencies = (); packageProductDependencies = (K); };
+              K = {isa = XCSwiftPackageProductDependency; productName = Kit; };
+            }; }
+            """, "Phone/App.xcodeproj/project.pbxproj")
+        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Kit\", products: [.library(name: \"Kit\", targets: [\"Kit\"])], targets: [.target(name: \"Kit\")])", "Kit/Package.swift")
+        try write("public let kit = 1", "Kit/Sources/Kit/Kit.swift")
+        try write("<Workspace><FileRef location=\"group:Kit\"/><FileRef location=\"group:Phone/App.xcodeproj\"/></Workspace>", "All.xcworkspace/contents.xcworkspacedata")
+        func messages(_ path: String) throws -> [String] {
+            try Workspace.load(folder + "/" + path, options: LoadOptions(locations: BuildLocations(root: folder + "/out"))).diagnostics.all.map(\.message)
+        }
+        let alone = try messages("Phone/App.xcodeproj")
+        #expect(alone.contains { $0.contains("needs package product 'Kit'") } && alone.contains { $0.hasSuffix("Build that instead: \(folder)/All.xcworkspace") })
+        #expect(try messages("All.xcworkspace").contains { $0.contains("Kit") } == false)
+    }
+
     @Test func malformedPropertyListSaysWhere() {
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }

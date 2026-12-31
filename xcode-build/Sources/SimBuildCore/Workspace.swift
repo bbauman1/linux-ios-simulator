@@ -47,6 +47,7 @@ public enum Workspace {
         let packages = PackageLoader(graph: graph, options: options)
         var local: [String] = []
         var resolved: [String] = []
+        var isMissingPackages = false
 
         switch path.pathExtension {
         case "xcodeproj": try projects.load(path)
@@ -73,12 +74,16 @@ public enum Workspace {
                 for reference in target.packageProducts {
                     guard let ids = packages.targets(for: reference) else {
                         graph.diagnostics.error("\(target.id) needs package product '\(reference.product)', which was not found")
+                        isMissingPackages = true
                         continue
                     }
                     for id in ids where graph.targets[id] != nil { target.addDependency(id, link: true) }
                 }
                 for plugin in target.pluginProducts { packages.connectPlugin(target, named: plugin.product, package: plugin.package) }
             }
+        }
+        if isMissingPackages, path.pathExtension == "xcodeproj", let workspace = workspace(around: path) {
+            graph.diagnostics.warn("a workspace contains this project and perhaps the missing packages. Build that instead: \(workspace)")
         }
         CompiledLibraries.adopt(graph)
         CocoaPods.adapt(graph)
@@ -88,6 +93,17 @@ public enum Workspace {
                 + target.buildRulePatterns.joined(separator: ", "))
         }
         return graph
+    }
+
+    /// A workspace beside a project or up to two folders above it that lists the project.
+    private static func workspace(around project: String) -> String? {
+        var folder = project.deletingLastPathComponent
+        for _ in 0..<3 {
+            let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".xcworkspace") }.sorted()
+            for name in names where (try? contents(of: folder.appending(path: name)))?.contains(standardize(project)) == true { return folder.appending(path: name) }
+            folder = folder.deletingLastPathComponent
+        }
+        return nil
     }
 
     private static func contents(of workspace: String) throws -> [String] {
