@@ -323,7 +323,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     CGFloat picture = _image ? _image.intrinsicContentSize.width : 0;
     CGSize room = CGSizeMake(MAX(1, cw - 2 * _simTextMargin - _indentationLevel * _indentationWidth - (picture > 0 ? picture + 16 : 0)), 0);
     CGFloat t = [_text sizeThatFits:room].height, d = [_detail sizeThatFits:room].height;
-    if (SIMAccessibilitySizes()) h = t + d + 2 * [self simLargeMargin];
+    if (SIMAccessibilitySizes()) return MAX(least, round(t + d + 2 * [self simLargeMargin]));  // whole points on every screen, with the separator inside
     else h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
   } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
   // Cells laid out the old way have room for the separator inside their 44 points.
@@ -363,7 +363,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     CGFloat room = MAX(0, cw - left - m);
     if (SIMAccessibilitySizes()) {  // one under the other, over as many lines as they need
       t = [_text sizeThatFits:CGSizeMake(room, 0)]; d = _detail ? [_detail sizeThatFits:CGSizeMake(room, 0)] : CGSizeZero;
-      CGFloat y = PX((h - t.height - d.height) / 2);
+      CGFloat y = ceil((h - t.height - d.height) / 2);
       _text.frame = CGRectMake(left, y, MIN(room, t.width), t.height);
       _detail.frame = CGRectMake(left, y + t.height, MIN(room, d.width), d.height);
     } else if (_style == UITableViewCellStyleSubtitle) {

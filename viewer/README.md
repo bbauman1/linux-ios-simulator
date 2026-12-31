@@ -28,6 +28,7 @@ Then, in another terminal:
 bin/simview tree
 bin/simview tap label=Settings
 bin/simview screenshot out=screen.png
+bin/simview tap label=Go frames=8 interval=60 out=frames.png   # eight pictures of what the tap starts, on one sheet
 bin/simview start_recording
 bin/simview stop_recording out=demo.mp4
 bin/simview --help                # every action and option
@@ -74,7 +75,7 @@ and one for each answer, see [`src/uitest.ts`](src/uitest.ts). `simview` ends wi
 ## HTTP
 
 `POST /api/<action>` with a JSON body and `Authorization: Bearer <token>`. The token is in
-the viewer link. Results are `{ "text", "data", "settled" }`, and `screenshot` returns a PNG.
+the viewer link. Results are `{ "text", "data", "settled" }`, and `screenshot` returns a PNG. With `frames`, the result also has the sheet as `image`, in base64.
 Status 400 means the request is wrong, 409 that the app could not do it.
 
 The server listens on 127.0.0.1 only, unless `--host` says otherwise. Anyone with the token

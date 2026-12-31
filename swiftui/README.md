@@ -178,7 +178,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
-- A context menu can show a preview of its own. An index at the side of a list isn't drawn (`sectionIndexLabel` does nothing).
+- A context menu can show a preview of its own. `sectionIndexLabel` puts letters at the side of a list that jump to its sections by tap or drag; their size is that of UIKit on iOS 18, not measured in SwiftUI yet. A lazy container outside of a list has none.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here
