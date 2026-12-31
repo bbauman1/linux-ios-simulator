@@ -266,6 +266,9 @@ bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return false;
 }
+const CFStringRef kSecPolicyAppleX509Basic = CFSTR("kSecPolicyAppleX509Basic"), kSecPolicyAppleSSL = CFSTR("kSecPolicyAppleSSL");
+SecPolicyRef SecPolicyCreateBasicX509(void) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleX509Basic" mutableCopy]; }
+SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleSSL" mutableCopy]; }
 OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 

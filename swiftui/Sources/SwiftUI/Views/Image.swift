@@ -17,6 +17,8 @@ public struct Image: Equatable, Sendable {
     var symbolMode: SymbolRenderingMode?
     var variableValue: Double?
     nonisolated public init(systemName: String) { source = .system(systemName) }
+    /// One of the names that Apple keeps for its own apps. Some apps use them all the same.
+    nonisolated public init(_internalSystemName: String) { source = .system(_internalSystemName) }
     /// Turns on only a part of the symbol, such as the bars of `wifi`.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName); self.variableValue = variableValue }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }

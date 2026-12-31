@@ -67,6 +67,8 @@ public final class Planner {
     private var claimedOutputs: Set<String> = []
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
+    /// The modules that the headers in a folder of a package `@import`
+    private var headerModuleImports: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -276,7 +278,7 @@ public final class Planner {
             }
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
-        let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
+        var clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
         let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage", "intentdefinition"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
@@ -297,6 +299,14 @@ public final class Planner {
             diagnostics.warn("\(target.id) names resources, but there are none")
             swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
+        }
+
+        // Objective-C code of a package asks for its resources with SWIFTPM_MODULE_BUNDLE.
+        var bundleHeader: [String] = []
+        if let resourceBundle, target.package != nil, clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+            let texts = Templates.objcBundleAccessor(resourceBundle)
+            bundleHeader = ["-include", try write(texts.header, layout.derived.appending(path: "resource_bundle_accessor.h"))]
+            clang.append(SourceFile(path: try write(texts.source, layout.derived.appending(path: "resource_bundle_accessor.m"))))
         }
 
         if !target.embedded.isEmpty, !swift.isEmpty {
@@ -418,8 +428,10 @@ public final class Planner {
                 swiftHeader = copy; output.interface.append(copy)
             }
         }
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            let isObjC = ["m", "mm"].contains(source.path.pathExtension)
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: sourceFlags + (isObjC ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -944,6 +956,32 @@ public final class Planner {
         // Older spellings that it also defines. `__nonnull` means something else in glibc.
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
+    /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
+    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
+    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String]) -> [String] {
+        let option = "-fmodule-map-file="
+        guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
+        var used: Set<String> = []
+        for path in sources { used.formUnion(moduleImports(path)) }
+        for flag in flags where flag.hasPrefix("-I") {
+            let folder = String(flag.dropFirst(2))
+            guard folder.contains("/checkouts/") else { continue }
+            if headerModuleImports[folder] == nil {
+                headerModuleImports[folder] = Files.allFiles(folder).filter { $0.pathExtension == "h" }.reduce(into: []) { $0.formUnion(moduleImports($1)) }
+            }
+            used.formUnion(headerModuleImports[folder] ?? [])
+        }
+        return flags.filter { flag in
+            guard flag.hasPrefix(option), let text = readText(String(flag.dropFirst(option.count))) else { return true }
+            let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }
+            return names.isEmpty || names.contains(where: used.contains)
+        }
+    }
+    private func moduleImports(_ path: String) -> [String] {
+        guard let text = readText(path), text.contains("@import") else { return [] }
+        return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
+    }
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) -> String {
         let settings = target.settings
@@ -957,7 +995,7 @@ public final class Planner {
         if !host, !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
         let level = settings.string("GCC_OPTIMIZATION_LEVEL")
         arguments.append("-O" + (level.isEmpty ? "s" : level))
-        let standard = settings.string(isCxx ? "CLANG_C        let objectList = try responseFile(allObjects,_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
+        let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
         if isObjC {
             if !host { arguments += Self.platformMacros }
@@ -979,7 +1017,7 @@ public final class Planner {
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
         if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
-            arguments += [type == "mm" ? "-DSIM_APPLE_C        let objectList = try responseFile(allObjects,=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
+            arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.

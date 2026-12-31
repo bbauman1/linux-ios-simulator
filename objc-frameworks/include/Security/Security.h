@@ -3,6 +3,7 @@
 #include <Security/SecBase.h>
 #include <Security/SecRandom.h>
 #include <Security/SecureTransport.h>
+#include <Security/SecPolicy.h>
 CF_EXPORT const CFStringRef kSecClass, kSecClassKey, kSecClassGenericPassword, kSecClassInternetPassword, kSecClassCertificate, kSecClassIdentity;
 CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSecAttrSynchronizable, kSecAttrService, kSecAttrServer, kSecAttrAccessGroup, kSecAttrLabel, kSecAttrApplicationTag, kSecAttrAccessible,
     kSecAttrKeyType, kSecAttrKeyTypeRSA, kSecAttrKeyClass, kSecAttrKeyClassPublic, kSecAttrKeyClassPrivate, kSecAttrKeySizeInBits, kSecAttrGeneric, kSecAttrDescription, kSecAttrComment, kSecAttrCreator, kSecAttrType, kSecAttrIsInvisible,

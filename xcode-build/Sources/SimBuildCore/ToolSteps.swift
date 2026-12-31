@@ -448,7 +448,9 @@ public enum ToolSteps {
     /// dependencies, needs Darwin, while code expects only one of them.
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
-        let combine = publishCombine(linux) ?? linux
+        // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
+        let crypto = !hasDarwin && linux.contains("CCryptoBoringSSL") ? linux.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : linux
+        let combine = publishCombine(crypto) ?? crypto
         let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         return result == text ? nil : result
     }

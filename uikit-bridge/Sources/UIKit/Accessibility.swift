@@ -57,7 +57,7 @@ public enum UIAccessibility {
 public protocol _SIMAccessible: AnyObject {}
 extension NSObject: _SIMAccessible {}
 @MainActor private final class PlainAccessibility {
-    var isElement = false, label: String?, hint: String?, value: String?, identifier: String?, traits = UIAccessibilityTraits.none, frame = CGRect.zero, elements: [Any]?
+    var isElement = false, label: String?, hint: String?, value: String?, traits = UIAccessibilityTraits.none, frame = CGRect.zero, elements: [Any]?
     static let objects = NSMapTable<AnyObject, AnyObject>.weakToStrongObjects()
     static func of(_ object: AnyObject) -> PlainAccessibility {
         if let known = objects.object(forKey: object) as? PlainAccessibility { return known }
@@ -99,10 +99,6 @@ extension UIView {
     @preconcurrency @MainActor public var accessibilityValue: String? {
         get { read(\.accessibilityValue, \.accessibilityValue, \.value) }
         set { read({ $0.accessibilityValue = newValue }, { $0.accessibilityValue = newValue }, { $0.value = newValue }) }
-    }
-    @preconcurrency @MainActor public var accessibilityIdentifier: String? {
-        get { read(\.accessibilityIdentifier, \.accessibilityIdentifier, \.identifier) }
-        set { read({ $0.accessibilityIdentifier = newValue }, { $0.accessibilityIdentifier = newValue }, { $0.identifier = newValue }) }
     }
     @preconcurrency @MainActor public var accessibilityTraits: UIAccessibilityTraits {
         get { read(\.accessibilityTraits, \.accessibilityTraits, \.traits) }

@@ -28,6 +28,12 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    @Test func namesAPackagesBundleForObjectiveC() {
+        let texts = Templates.objcBundleAccessor("My-Kit_My-Kit")
+        #expect(texts.header.contains("#define SWIFTPM_MODULE_BUNDLE My_Kit_My_Kit_SWIFTPM_MODULE_BUNDLE()"))
+        #expect(texts.source.contains("@\"My-Kit_My-Kit.bundle\""))
+    }
+
     /// An App Clip is part of its app. Only when it is named does it start.
     @Test func startsTheAppAndNotItsClip() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)").path
