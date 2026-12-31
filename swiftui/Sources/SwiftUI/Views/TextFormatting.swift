@@ -2,7 +2,7 @@ import Foundation
 
 // Rules for the attributes that a text or a text editor may have.
 
-@MainActor @preconcurrency public protocol AttributedTextFormattingDefinition<Scope> {
+public protocol AttributedTextFormattingDefinition<Scope> {
     associatedtype Scope: AttributeScope
     associatedtype Body: AttributedTextFormattingDefinition
     typealias ValueConstraint = AttributedTextFormatting.ValueConstraint
@@ -39,11 +39,11 @@ public enum AttributedTextFormatting {
     }
     public struct ValueConstraint<Scope: AttributeScope, AttributeKey: AttributedStringKey>: AttributedTextValueConstraint where AttributeKey.Value: Sendable {
         let values: Set<AttributeKey.Value?>, fallback: AttributeKey.Value?
-        nonisolated public init(for key: KeyPath<Scope, AttributeKey>, values: Set<AttributeKey.Value?>, default fallback: AttributeKey.Value?) { (self.values, self.fallback) = (values, fallback) }
+        public init(for key: KeyPath<Scope, AttributeKey>, values: Set<AttributeKey.Value?>, default fallback: AttributeKey.Value?) { (self.values, self.fallback) = (values, fallback) }
         public func constrain(_ container: inout AttributeContainerProxy<Scope, AttributeKey>) { if !values.contains(container[AttributeKey.self]) { container[AttributeKey.self] = fallback } }
     }
     public struct EmptyDefinition<Scope: AttributeScope>: AttributedTextFormattingDefinition {
-        nonisolated public init() {}
+        public init() {}
         public var body: Never { return fatalError("An empty definition has no body") }
         public func _constrain(_ attributes: inout AttributeContainer) {}
     }
@@ -93,4 +93,17 @@ extension View {
     /// Texts and text editors inside show and take only attributes that the definition allows.
     public func attributedTextFormattingDefinition<D: AttributedTextFormattingDefinition>(_ definition: D) -> some View { modifier(TextRulesModifier(definition: definition)) }
     public func attributedTextFormattingDefinition<S: AttributeScope>(_ scope: KeyPath<AttributeScopes, S.Type>) -> some View { self }
+}
+
+public struct TextInputFormattingControlPlacement: Sendable {
+    public struct Set: OptionSet, Sendable {
+        public let rawValue: UInt
+        public init(rawValue: UInt) { self.rawValue = rawValue }
+        public static let contextMenu = Self(rawValue: 1), inputAssistant = Self(rawValue: 2), accessoryBar = Self(rawValue: 4), fontPanel = Self(rawValue: 8)
+        public static let all = Self(rawValue: 15), `default` = Self(rawValue: 3)
+    }
+}
+extension View {
+    /// Text editors here have no controls for formatting yet, so there is nothing to hide.
+    nonisolated public func textInputFormattingControlVisibility(_ visibility: Visibility, for placement: TextInputFormattingControlPlacement.Set) -> some View { self }
 }

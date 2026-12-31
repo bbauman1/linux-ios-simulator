@@ -36,7 +36,7 @@ private struct ChartBodyView: View {
     case .sets(let own): sets = own
     }
     // A single bar has values along one side only.
-    guard model.hasPlane, model.marks.contains(where: { (scale.isVertical ? $0.mark.y : $0.mark.x) != nil }) else { return [] }
+    guard model.hasPlane, scale.isVertical ? model.hasY : model.hasX else { return [] }
     var result: [AxisPart] = []
     for (number, set) in sets.enumerated() {
       let (values, unit) = scale.ticks(set.values), isNames = { if case .names = scale.domain { true } else { false } }()
@@ -236,7 +236,9 @@ private struct ChartFrame: Layout {
     return edges
   }
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let edges = edges(subviews), size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 300, height: 200))
+    let edges = edges(subviews), isFree = proposal.width == nil && proposal.height == nil
+    // As wide as high by itself, which `aspectRatio(contentMode:)` keeps.
+    let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 300, height: isFree ? 300 : 200))
     if isAxisOnly { return CGSize(width: edges.leading + edges.trailing, height: size.height) }
     // A style for the plot may set its size.
     let plot = subviews.first?.sizeThatFits(.init(width: max(size.width - edges.leading - edges.trailing, 0), height: max(size.height - edges.top - edges.bottom, 0))) ?? .zero
@@ -402,9 +404,9 @@ private struct PlotView: View {
       // The mask has the scales of the whole chart.
       var model = model
       model.marks = ChartModel(marks, model.options).marks
-      let items = PlotView(model: model, xParts: [], yParts: []).items(size)
+      let plot = PlotView(model: model, xParts: [], yParts: []), items = plot.items(size), notes = plot.notes(size)
       result = AnyView(result.mask(alignment: .topLeading) {
-        ZStack(alignment: .topLeading) { ForEach(items) { item in item.view.frame(width: item.rect.width, height: item.rect.height).offset(x: item.rect.minX - rect.minX, y: item.rect.minY - rect.minY) } }.frame(width: rect.width, height: rect.height, alignment: .topLeading)
+        ZStack(alignment: .topLeading) { ForEach(items) { item in item.view.frame(width: item.rect.width, height: item.rect.height).offset(x: item.rect.minX - rect.minX, y: item.rect.minY - rect.minY) }; ForEach(notes) { $0.view.offset(x: -rect.minX, y: -rect.minY) } }.frame(width: rect.width, height: rect.height, alignment: .topLeading)
       })
     }
     if let clip = mark.clip { result = AnyView(result.clipShape(PathShape(make: clip))) }
@@ -459,8 +461,8 @@ private struct PlotView: View {
   private func symbol(_ placed: ChartModel.Placed, _ size: CGSize, id: AnyHashable, isPoint: Bool) -> Item? {
     guard let rect = model.rect(placed, in: size) else { return nil }
     let mark = placed.mark, view: AnyView
-    switch model.symbol(of: mark) ?? .shape(AnyShape(Circle())) {
-    case .shape(let shape): view = AnyView(shape.fill(model.style(of: mark)))
+    switch model.symbol(of: mark) ?? .shape(AnyShape(Circle()), inside: AnyShape(Circle())) {
+    case .shape(let shape, _): view = AnyView(shape.fill(model.style(of: mark)))
     case .view(let own): view = AnyView(own.fixedSize())
     }
     return .init(id: id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, size, rect, isPoint ? described(mark, view) : AnyView(view.accessibilityHidden(true))))
@@ -473,15 +475,18 @@ private struct PlotView: View {
     let rect = CGRect(x: minX, y: minY, width: all.map(\.x).max()! - minX, height: all.map(\.y).max()! - minY)
     func local(_ points: [CGPoint]) -> [CGPoint] { points.map { CGPoint(x: $0.x - minX, y: $0.y - minY) } }
     let shape = SeriesShape(points: local(points), base: local(base), method: first.interpolation), style = model.style(of: first)
-    // The symbols that a scale picks are rings, which the line stops at.
-    let rings = key.isArea ? [] : found.compactMap { placed, point in placed.mark.symbol == nil && placed.mark.symbolBy != nil ? (point, placed.mark) : nil }
+    // The line stops at symbols. Those that a scale picks are rings, and the app's own follow on top.
+    let rings = key.isArea ? [] : found.compactMap { placed, point -> (CGPoint, _ChartMark, inside: AnyShape, isOwn: Bool)? in
+      guard case .shape(_, let inside)? = model.symbol(of: placed.mark), model.symbolArea(of: placed.mark) > 0 else { return nil }
+      return (point, placed.mark, inside, placed.mark.symbol != nil)
+    }
     let line = shape.stroke(style, style: model.stroke(of: first, width: 2))
     let view: AnyView = key.isArea ? AnyView(shape.fill(style)) : rings.isEmpty ? AnyView(line) : AnyView(ZStack(alignment: .topLeading) {
       line
       ForEach(Array(rings.enumerated()), id: \.offset) { _, ring in
-        let side = 2 * (model.symbolArea(of: ring.1) / .pi).squareRoot(), symbol = model.symbol(for: ring.1.symbolBy!.value)
+        let side = 2 * (model.symbolArea(of: ring.1) / .pi).squareRoot(), symbol = ring.inside
         symbol.fill(.black).frame(width: side, height: side).offset(x: ring.0.x - minX - side / 2, y: ring.0.y - minY - side / 2).blendMode(.destinationOut)
-        symbol.stroke(style, lineWidth: 2).frame(width: side - 2, height: side - 2).offset(x: ring.0.x - minX - side / 2 + 1, y: ring.0.y - minY - side / 2 + 1)
+        if !ring.isOwn { symbol.stroke(style, lineWidth: 2).frame(width: side - 2, height: side - 2).offset(x: ring.0.x - minX - side / 2 + 1, y: ring.0.y - minY - side / 2 + 1) }
       }
     }.compositingGroup())
     let name = first.label ?? (first.series ?? first.styleBy).map { AxisText.text($0.value, nil) } ?? first.y?.label ?? Text(verbatim: "")

@@ -20,6 +20,16 @@ template <class T, class P> TM_IN void spread(T &o, const P &p) {
 }
 template <int C, int R, class P> TM_IN void spread(Mat<C, R> &o, const P &p) { for (int c = 0; c < C; c++) spread(o.columns[c], p.columns[c]); }
 template <class T, class P, size_t N> TM_IN void spread(T (&o)[N], const P (&p)[N]) { for (size_t i = 0; i < N; i++) spread(o[i], p[i]); }
+// One pixel's value, as the ordinary version has it in memory
+template <class T, class P> TM_IN void one_of(const T &o, P &p, int j) {
+  if constexpr (of<T>::any) {
+    typedef typename of<T>::E E;
+    if constexpr (of<T>::N == 1) p = (typename Lane<E>::T)o.v[j];
+    else for (int i = 0; i < of<T>::N; i++) p[i] = (typename Lane<E>::T)at<E>(o, i).v[j];
+  } else p = o;
+}
+template <int C, int R, class P> TM_IN void one_of(const Mat<C, R> &o, P &p, int j) { for (int c = 0; c < C; c++) one_of(o.columns[c], p.columns[c], j); }
+template <class T, class P, size_t N> TM_IN void one_of(const T (&o)[N], P (&p)[N], int j) { for (size_t i = 0; i < N; i++) one_of(o[i], p[i], j); }
 
 // A vertex's result between the three corners of a triangle
 template <class T, class P> TM_IN void between(T &o, const P &a, const P &b, const P &c, const f8 *w) {
