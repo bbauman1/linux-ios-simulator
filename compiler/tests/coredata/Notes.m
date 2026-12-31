@@ -32,7 +32,7 @@
   [changes addObject:[NSString stringWithFormat:@"%d %@ %d %d", (int)type, [object title], from ? (int)[from indexAtPosition:1] : -1, to ? (int)[to indexAtPosition:1] : -1]];
 }
 @end
-#define CHECK(x) if (!(x)) return @"FAILED: " #x
+#define CHECK(...) if (!(__VA_ARGS__)) return @"FAILED: " #__VA_ARGS__
 NSString *TryNotes(NSManagedObjectContext *context) {
   Listener *listener = [Listener new]; NSError *error = nil;
   [[NSNotificationCenter defaultCenter] addObserver:listener selector:@selector(saved:) name:NSManagedObjectContextDidSaveNotification object:context];

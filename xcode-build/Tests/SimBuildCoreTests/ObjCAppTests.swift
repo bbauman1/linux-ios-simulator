@@ -146,9 +146,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             let path = try #require(compile.first { $0.hasPrefix(prefix) && $0.hasSuffix(suffix) }).dropFirst(prefix.count)
             return String(decoding: try Data(contentsOf: URL(fileURLWithPath: String(path))), as: UTF8.self)
         }
-        #expect(try names("-I", "/Kit.hmap").contains("Kit/Hidden.h"))
-        let project = try names("-iquote", "/Kit-project.hmap")
-        #expect(project.contains("Elsewhere.h") && !project.contains("Hidden.h") && !project.contains("Kit.h\0"))
+        let map = try names("-I", "/Kit.hmap")
+        #expect(map.contains("Kit/Hidden.h") && map.contains("Elsewhere.h"))
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
