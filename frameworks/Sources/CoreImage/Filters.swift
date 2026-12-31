@@ -84,12 +84,14 @@ func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
   Recipe(images: [kCIInputImageKey, kCIInputBackgroundImageKey, kCIInputMaskImageKey]) { f in
     guard let top = f.image() else { return nil }
     let below = f.image(kCIInputBackgroundImageKey) ?? .empty(), mask = f.image(kCIInputMaskImageKey) ?? .empty()
-    let a = top.render, b = below.render, m = mask.render
-    return CIImage(top.extent.union(below.extent)) { area in
-      var out = a(area); let under = b(area), masks = m(area)
-      for i in out.data.indices { out.data[i] = mix(under.data[i], out.data[i], min(max(share(masks.data[i]), 0), 1)) }
-      return out
-    }
+    let a = top.lines, b = below.lines, m = mask.lines
+    return CIImage(top.extent.union(below.extent), lines: { area in
+      let over = a(area), under = b(area), masks = m(area)
+      return { y, to in
+        over(y, to)
+        spare(area.width) { low in spare(area.width) { shares in under(y, low); masks(y, shares); for x in 0..<area.width { to[x] = mix(low[x], to[x], min(max(share(shares[x]), 0), 1)) } } }
+      }
+    })
   }
 }
 /// Black at the edges of a photo, tones and so on, as a matrix on the light and a curve on what the eye sees
@@ -97,18 +99,29 @@ func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
 struct Tone {
   let share: SIMD3<Float>, bend: Float, curve: [Float]
   init(_ share: SIMD3<Float>, _ bend: Float, _ curve: [Float]) { self.share = share; self.bend = bend; self.curve = curve }
-  func callAsFunction(_ v: SIMD4<Float>) -> Float {
-    let c = pointwiseMax(SIMD3(v.x, v.y, v.z), .zero), sum = max(share.x * pow(c.x, bend) + share.y * pow(c.y, bend) + share.z * pow(c.z, bend), 0)
-    let t = min(pow(sum, 1 / (2.2 * bend)), 1) * Float(curve.count - 1), i = min(Int(t), curve.count - 2)
-    return linear(min(max(curve[i] + (curve[i + 1] - curve[i]) * (t - Float(i)), 0), 1))
+}
+/// Three tones, for red, green and blue, worked out together. One tone is for all three colors.
+struct Tones {
+  private let shares: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>), bends: (Float, Float, Float), same: Bool, steps: Steps
+  init(_ tones: [Tone]) {
+    let t = tones.count == 1 ? [tones[0], tones[0], tones[0]] : tones
+    shares = (.init(t[0].share, 0), .init(t[1].share, 0), .init(t[2].share, 0)); bends = (t[0].bend, t[1].bend, t[2].bend)
+    same = bends.0 == bends.1 && bends.1 == bends.2
+    steps = Steps { sums in
+      let places = pointwiseMin(power(sums, .init(1 / (2.2 * t[0].bend), 1 / (2.2 * t[1].bend), 1 / (2.2 * t[2].bend), 1)), .one)
+      func at(_ c: Int) -> Float { let curve = t[c].curve, p = places[c] * Float(curve.count - 1), i = min(Int(p), curve.count - 2); return curve[i] + (curve[i + 1] - curve[i]) * (p - Float(i)) }
+      return linear(pointwiseMin(pointwiseMax(.init(at(0), at(1), at(2), 0), .zero), .one))
+    }
+  }
+  func callAsFunction(_ v: SIMD4<Float>) -> SIMD4<Float> {
+    var c = pointwiseMax(v, .zero); c.w = 0
+    func bent(_ by: Float) -> SIMD4<Float> { by == 1 ? c : power(c, .init(repeating: by)) }
+    let r = bent(bends.0), g = same ? r : bent(bends.1), b = same ? r : bent(bends.2)
+    return keepAlpha(steps(.init((r * shares.0).sum(), (g * shares.1).sum(), (b * shares.2).sum(), 0)), v.w)
   }
 }
-/// Fitted to pictures of colors that Apple's filters made. One tone is for all three colors.
-private func photo(_ tones: [Tone]) -> Recipe {
-  onColor(["inputExtrapolate": false]) { _ in { v in
-    let r = tones[0](v); return tones.count == 1 ? .init(r, r, r, v.w) : .init(r, tones[1](v), tones[2](v), v.w)
-  } }
-}
+/// Fitted to pictures of colors that Apple's filters made
+private func photo(_ tones: [Tone]) -> Recipe { let tones = Tones(tones); return onColor(["inputExtrapolate": false]) { _ in { tones($0) } } }
 func gradient(_ f: CIFilter, _ place: @escaping (Float, Float) -> Float) -> CIImage {
   let from = f.color("inputColor0").premultiplied, to = f.color("inputColor1").premultiplied
   return CIImage(.infinite) { Pixels($0) { x, y in mix(from, to, min(max(place(Float(x) + 0.5, Float(y) + 0.5), 0), 1)) } }
@@ -202,18 +215,18 @@ let recipes: [String: Recipe] = {
     let dark = f.color("inputColor0").light, bright = f.color("inputColor1").light
     return { v in var out = mix(dark, bright, min(max(brightness(v), 0), 1)); out.w *= v.w; return out }
   }
-  let sepia = [Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.018, 0.187, 0.337, 0.468, 0.587, 0.7, 0.804, 0.903, 1]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.044, 0.077, 0.212, 0.34, 0.47, 0.602, 0.734, 0.865, 0.995]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [0.003, -0.004, 0.034, 0.128, 0.246, 0.389, 0.558, 0.75, 0.963])]
+  let sepia = Tones([Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.018, 0.187, 0.337, 0.468, 0.587, 0.7, 0.804, 0.903, 1]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.044, 0.077, 0.212, 0.34, 0.47, 0.602, 0.734, 0.865, 0.995]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [0.003, -0.004, 0.034, 0.128, 0.246, 0.389, 0.558, 0.75, 0.963])])
   all["CISepiaTone"] = onColor([kCIInputIntensityKey: 1]) { f in
     let amount = f.number(kCIInputIntensityKey)
-    return { v in mix(v, .init(sepia[0](v), sepia[1](v), sepia[2](v), v.w), amount) }
+    return { v in mix(v, sepia(v), amount) }
   }
   all["CIColorPosterize"] = onColor(["inputLevels": 6]) { f in let n = max(f.number("inputLevels"), 2) - 1; return { v in rgb(v) { (min(max($0, 0), 1) * n).rounded() / n } } }
   all["CIColorThreshold"] = onColor(["inputThreshold": 0.5]) { f in let t = f.number("inputThreshold"); return { v in rgb(v) { $0 >= t ? 1 : 0 } } }
   all["CIMaskToAlpha"] = onColor { _ in { v in .init(1, 1, 1, min(max(v.y, 0), 1)) } }
   all["CIMaximumComponent"] = onColor { _ in { v in let m = max(v.x, v.y, v.z); return rgb(v) { _ in m } } }
   all["CIMinimumComponent"] = onColor { _ in { v in let m = min(v.x, v.y, v.z); return rgb(v) { _ in m } } }
-  all["CILinearToSRGBToneCurve"] = onColor { _ in { v in rgb(v) { encoded(max($0, 0)) } } }
-  all["CISRGBToneCurveToLinear"] = onColor { _ in { v in rgb(v) { linear(max($0, 0)) } } }
+  all["CILinearToSRGBToneCurve"] = onColor { _ in { v in keepAlpha(encoded(pointwiseMax(v, .zero)), v.w) } }
+  all["CISRGBToneCurveToLinear"] = onColor { _ in { v in keepAlpha(linear(pointwiseMax(v, .zero)), v.w) } }
   // Apple's recipes for these aren't public, so they only go the same way.
   // Grey as old television counts it, through a soft curve measured at 17 points
   let soft: [Float] = [0.094, 0.148, 0.213, 0.277, 0.346, 0.409, 0.479, 0.545, 0.61, 0.667, 0.72, 0.768, 0.808, 0.848, 0.878, 0.906, 0.922]
@@ -225,17 +238,17 @@ let recipes: [String: Recipe] = {
   all["CIPhotoEffectNoir"] = photo([.init([0.811,0.089,0.1], 0.15, [0.012,0.025,0.08,0.194,0.36,0.539,0.681,0.811,0.974])])
   all["CIPhotoEffectMono"] = photo([.init([0.222,0.706,0.072], 1.02, [-0.015,0.067,0.194,0.346,0.512,0.675,0.817,0.934,0.998])])
   all["CIPhotoEffectTonal"] = onColor(["inputExtrapolate": false]) { _ in { v in
-    let g = 0.299 * encoded(max(v.x, 0)) + 0.587 * encoded(max(v.y, 0)) + 0.114 * encoded(max(v.z, 0)), p = min(g, 1) * 16, i = min(Int(p), 15), l = linear(soft[i] + (soft[i + 1] - soft[i]) * (p - Float(i)))
+    let e = encoded(pointwiseMax(v, .zero)), g = 0.299 * e.x + 0.587 * e.y + 0.114 * e.z, p = min(g, 1) * 16, i = min(Int(p), 15), l = linear(soft[i] + (soft[i + 1] - soft[i]) * (p - Float(i)))
     return .init(l, l, l, v.w)
   } }
   all["CIVignette"] = Recipe([kCIInputRadiusKey: 1, kCIInputIntensityKey: 0]) { f in
     guard let image = f.image() else { return nil }
     if image.extent.isInfinite { return image }
-    let e = image.extent, x0 = Float(e.midX), y0 = Float(e.midY), half = Float(hypot(e.width, e.height) / 2), amount = f.number(kCIInputIntensityKey), radius = max(f.number(kCIInputRadiusKey), 0.01), render = image.render
-    return CIImage(e) { area in let all = render(area); return Pixels(area) { x, y in
-      let far = hypot(Float(x) + 0.5 - x0, Float(y) + 0.5 - y0) / half / radius, v = all.at(x, y)
-      return rgb(v) { $0 * max(1 - amount * min(far * far, 1) * 0.6, 0) }
-    } }
+    let e = image.extent, x0 = Float(e.midX), y0 = Float(e.midY), half = Float(hypot(e.width, e.height) / 2), amount = f.number(kCIInputIntensityKey), radius = max(f.number(kCIInputRadiusKey), 0.01)
+    return image.placed { x, y, v in
+      let u = (Float(x) + 0.5 - x0) / half / radius, w = (Float(y) + 0.5 - y0) / half / radius, k = max(1 - amount * min(u * u + w * w, 1) * 0.6, 0)
+      return v * SIMD4(k, k, k, 1)
+    }
   }
 
   // Two pictures
