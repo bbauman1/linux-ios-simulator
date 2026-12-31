@@ -5,6 +5,9 @@
 
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+@protocol SIMInk
+- (CGRect)simInk;
+@end
 BOOL SIMHasSource(UIPopoverPresentationController *p) { return p.sourceItem || p.barButtonItem || p.sourceView; }
 static BOOL Is(UIViewController *vc, Class c) { return [vc isKindOfClass:c]; }
 
@@ -568,6 +571,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   id item = c.sourceItem ?: c.barButtonItem;
   UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : item ? SIMViewOfTab(item) : c.sourceView;
   CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
+  if (!Glass() && SIMIsPad() && [item isKindOfClass:[UIBarButtonItem class]] && [source respondsToSelector:@selector(simInk)]) from = [source convertRect:[(id<SIMInk>)source simInk] toView:_stage];
   UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
   CGSize z = _shown.preferredContentSize;

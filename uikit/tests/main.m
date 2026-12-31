@@ -10927,6 +10927,12 @@ static void TestAssetsForAPad(void) {
   CHECK([pick(@[ phone, dark ]) isEqual:@"phone"]);
   CHECK([pick(@[ pad, wide, phone ]) isEqual:@"wide"]);
 }
+static UIView *Spoken(UIView *v, NSString *label) {
+  if (v.hidden || v.alpha == 0) return nil;
+  if (v.isAccessibilityElement && [v.accessibilityLabel isEqual:label]) return v;
+  for (UIView *s in v.subviews) { UIView *f = Spoken(s, label); if (f) return f; }
+  return nil;
+}
 static void TestSharingOnAPad(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -10940,7 +10946,17 @@ static void TestSharingOnAPad(void) {
   [page presentViewController:share animated:NO completion:nil];
   SIMHostAdvance(0.1);
   CGRect f = [share.view convertRect:share.view.bounds toView:nil];
+  if (SIMSystemVersion() < 26) CHECK(fabs(f.origin.y - 64) < 1.5 || fabs(f.origin.y - 77) < 1.5);  // it points at the symbol, not at the whole button
   CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && f.size.height < 300);
+  // Closed by a tap outside, so without a button for it. Places from Apple's pictures of page share, test app 24.
+  UIControl *copy = (UIControl *)Spoken(share.view, @"Copy");
+  CGRect at = [copy convertRect:copy.bounds toView:copy.superview];
+  CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 123.5 : at.origin.x == 16 && at.size.width == 343 && at.size.height == 50));
+  __block UIActivityType chosen = nil;
+  share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
+  [copy sendActionsForControlEvents:UIControlEventTouchUpInside];
+  SIMHostAdvance(1);
+  CHECK([chosen isEqual:UIActivityTypeCopyToPasteboard] && [UIPasteboard.generalPasteboard.string isEqual:@"Hello"] && !page.presentedViewController);
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.1);
   UIAlertController *choices = [UIAlertController alertControllerWithTitle:@"Pick" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
@@ -10951,12 +10967,6 @@ static void TestSharingOnAPad(void) {
   CHECK(page.presentedViewController == choices && choices.view.bounds.size.width < 400);
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.1);
-}
-static UIView *Spoken(UIView *v, NSString *label) {
-  if (v.hidden || v.alpha == 0) return nil;
-  if (v.isAccessibilityElement && [v.accessibilityLabel isEqual:label]) return v;
-  for (UIView *s in v.subviews) { UIView *f = Spoken(s, label); if (f) return f; }
-  return nil;
 }
 // An editor's page: title first, groups in the middle, search at the end of the bar and a toolbar. Numbers from Apple's pictures of page bars, test app 24.
 static void TestEditorBarsOnAPad(void) {

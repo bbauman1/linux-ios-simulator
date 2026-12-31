@@ -460,6 +460,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   _dot.layer.cornerRadius = tall / 2;
   _count.frame = CGRectMake((wide - t.width) / 2, (tall - t.height) / 2, t.width, t.height);
 }
+/// The symbol or title without the room around it, where popovers point on iOS 18.
+- (CGRect)simInk {
+  UIView *v = _image ?: _label;
+  if (!v) return self.bounds;
+  CGSize i = v.intrinsicContentSize;
+  return CGRectMake(CGRectGetMidX(v.frame) - i.width / 2, CGRectGetMidY(v.frame) - i.height / 2, i.width, i.height);
+}
 - (void)simPlaceContent {
   CGRect b = self.bounds;
   _glass.frame = b;

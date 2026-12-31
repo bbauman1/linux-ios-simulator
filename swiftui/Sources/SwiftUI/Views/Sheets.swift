@@ -80,7 +80,7 @@ extension View {
     nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
     nonisolated public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
     nonisolated public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
-    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { PresentationBackground(content: self, background: AnyView(Rectangle().fill(style))) }
+    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { PresentationBackground(content: self, background: AnyView(Rectangle().fill(style)), style: AnyShapeStyle(style)) }
     nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
         PresentationBackground(content: self, background: AnyView(ZStack(alignment: alignment) { content() }))
     }
@@ -100,7 +100,8 @@ extension View {
 /// The background that the content asks for now. The sheet compares its settings, and two views can't be compared: handing over
 /// the background itself would count as a new setting on each update of the content, which updates the sheet and its content again.
 @MainActor final class LatestBackground {
-    let view = StateLocation<AnyView?>(nil)
+    /// The style is what a popover and its arrow are filled with. A view has none and lies behind the content only.
+    let view = StateLocation<AnyView?>(nil), style = StateLocation<AnyShapeStyle?>(nil)
     nonisolated init() {}
 }
 struct LatestBackgroundView: View {
@@ -109,10 +110,11 @@ struct LatestBackgroundView: View {
 }
 private struct PresentationBackground<Content: View>: View {
     let content: Content, background: AnyView
+    var style: AnyShapeStyle?
     @State private var latest = LatestBackground()
     var body: some View {
         let latest = latest
-        let _ = latest.view.set(background, transaction: .current)
+        let _ = latest.view.set(background, transaction: .current), _ = latest.style.set(style, transaction: .current)
         content.transformPreference(PresentationSettingsKey.self) { $0.background = latest }
     }
 }
@@ -254,28 +256,31 @@ extension EnvironmentValues {
 struct PopoverView: View {
     let item: Presentation, setFull: @MainActor (Bool) -> Void
     @State private var staysBubble = false
+    @State private var background: LatestBackground?
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
+        let style = background?.style.get()
         ZStack {
             if isWide || staysBubble, let anchor = item.anchor {
                 Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
-                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.onAppear { setFull(false) }
+                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)
             }
         }
-        .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation) }
+        .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation); if background !== $0.background { background = $0.background } }
     }
 }
 /// Places the content above the anchor, or below it when there is no room, on a bubble that points at it. In a wide window it can also be at the sides.
 final class BubbleItem: UnaryItem {
-    let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool, isWide: Bool
+    let anchor: FloatingAnchor, fill: Paint, isFilled: Bool, usesGlass: Bool, isDark: Bool, isWide: Bool
     static let arrow = CGSize(width: 26, height: 13)
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isMenu: Bool = false) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isMenu: Bool = false, style: AnyShapeStyle? = nil) {
         (self.anchor, usesGlass, isDark, isWide) = (anchor, env.usesGlass, env.colorScheme == .dark, env.isWideWindow)
         var raised = env
         raised.isInSheet = true
-        fill = isMenu ? Material.regular.paint(in: env) : .color(Color.systemBackground.resolve(in: raised))
+        isFilled = style != nil
+        fill = style?.paint(in: raised) ?? (isMenu ? Material.regular.paint(in: env) : .color(Color.systemBackground.resolve(in: raised)))
         super.init(base, id: id, env: env)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
@@ -342,11 +347,11 @@ final class BubbleItem: UnaryItem {
         shape.addLine(to: at(tip + arrow.width / 2, inside))
         shape.closeSubpath()
         var back = RenderNode(id: -id, frame: node.bounds)
-        back.content = .shape(shape, fill, ShapeDrawing())
+        back.content = .shape(hasArrow ? shape : outline, fill, ShapeDrawing())
         var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
         content.clip = outline
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
-        if usesGlass {
+        if usesGlass, !isFilled {
             back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: hasArrow ? .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1) : nil)]))
             node.children = [back, content]
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }

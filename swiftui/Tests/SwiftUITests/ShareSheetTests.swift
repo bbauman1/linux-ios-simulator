@@ -27,10 +27,25 @@ import UniformTypeIdentifiers
             h.update(); h.tap(h.element(label: "Direct")); h.advance(to: 2)
             if inMenu { h.tap(h.element(label: "Send")); h.advance(to: 4) }
             let copy = h.element(label: "Copy")?.frame ?? [0, 0, 0, 0]
-            #expect(h.labels.contains("there") && copy[2] < 375 && copy[1] < 300, "\(copy)")
+            #expect(h.labels.contains("there") && copy[2] < 375 && copy[1] < 300 && h.element(label: "Close") == nil, "\(copy)")
             h.tap(h.element(label: "dismiss popup")); h.advance(to: 6)
             #expect(!h.labels.contains("there"))
         }
+    }
+    /// The arrow too, so the shape is higher than the content.
+    @Test(arguments: [18, 27]) func popoversHaveTheColorThatTheirContentAsksFor(version: Int) {
+        var environment = EnvironmentValues()
+        (environment.horizontalSizeClass, environment.verticalSizeClass, environment.systemVersion) = (.regular, .regular, version)
+        let h = ViewHost(size: CGSize(width: 834, height: 1210), environment: environment, rootView: Text("Page").popover(isPresented: .constant(true)) { Color.clear.frame(width: 200, height: 100).presentationBackground(Color(red: 1, green: 0, blue: 0)) })
+        h.update(); h.advance(to: 2)
+        var filled = CGRect.null, isGlass = false
+        func walk(_ node: RenderNode) {
+            if case .shape(let path, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.1 { filled = path.boundingRect }
+            if case .glass = node.content { isGlass = true }
+            node.children.forEach(walk)
+        }
+        walk(h.render())
+        #expect(filled.width + filled.height > 305 && !isGlass, "\(filled)")
     }
     @Test func linksInSheetsOpenTheShareSheet() {
         struct Page: View { @State var shows = true; var body: some View { Text("page").sheet(isPresented: $shows) { ShareLink("Send", item: "hello") } } }
