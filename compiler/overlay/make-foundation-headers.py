@@ -285,7 +285,7 @@ FIXES = {
     'NSArray.h': [(r'^- \((GS_GENERIC_TYPE\(ElementT\))\) (first|last)Object;', r'@property (readonly, nonatomic, nullable) \1 \2Object;')],
     'NSFormatter.h': [(r'(?<=stringForObjectValue: \()id(?=\))', 'nullable id')],
     'NSValueTransformer.h': [(r'(?<=ransformedValue: \()id(?=\))', 'nullable id')],
-    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'^\+ \(id\)(?= propertyForKey:)', '+ (nullable id)'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
+    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
     'NSStream.h': [(r'^typedef NS_ENUM\(NSUInteger, NSStreamEvent\)', 'typedef NS_OPTIONS(NSUInteger, NSStreamEvent)'), (r'^@class NSRunLoop;', '#import <Foundation/NSRunLoop.h>\n@protocol NSStreamDelegate;\ntypedef NSString *NSStreamPropertyKey;\ntypedef NSString *NSStreamSocketSecurityLevel;\ntypedef NSString *NSStreamSOCKSProxyConfiguration;\ntypedef NSString *NSStreamSOCKSProxyVersion;'),
                    (r'nonatomic, strong, nullable\) id delegate;', 'nonatomic, weak, nullable) id<NSStreamDelegate> delegate;'), (r'^GS_EXPORT NSString \* const (?=NSStream(DataWrittenToMemoryStream|FileCurrentOffset|SocketSecurityLevel|SOCKSProxyConfiguration)Key;)', 'GS_EXPORT NSStreamPropertyKey const '),
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSocketSecurityLevel(?!Key))', 'GS_EXPORT NSStreamSocketSecurityLevel const '),
