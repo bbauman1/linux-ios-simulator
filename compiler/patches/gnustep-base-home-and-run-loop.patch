@@ -6790,7 +6790,7 @@ index b0fb640..08313f3 100644
  
  - (NSDictionary *) allHeaderFields
 diff --git a/Source/NSURLSession.m b/Source/NSURLSession.m
-index d649f8e..bffa408 100644
+index d649f8e..4153ce6 100644
 --- a/Source/NSURLSession.m
 +++ b/Source/NSURLSession.m
 @@ -275,10 +275,12 @@ socket_callback(CURL * easy,           /* easy handle */
@@ -6816,7 +6816,112 @@ index d649f8e..bffa408 100644
          }
        else
          {
-@@ -696,6 +698,32 @@ socket_callback(CURL * easy,           /* easy handle */
+@@ -390,6 +392,12 @@ socket_callback(CURL * easy,           /* easy handle */
+     CURLMcode code;
+     CURLM * multiHandle = _multiHandle;
+ 
++    /* It may have been cancelled since.
++     */
++    if ([_tasks indexOfObjectIdenticalTo: task] == NSNotFound)
++      {
++        return;
++      }
+     code = curl_multi_add_handle(multiHandle, [task _easyHandle]);
+ 
+     NSDebugMLLog(
+@@ -404,7 +412,61 @@ socket_callback(CURL * easy,           /* easy handle */
+ 
+ - (void) _addHandle: (CURL *)easy
+ {
+-  curl_multi_add_handle(_multiHandle, easy);
++  NSURLSessionTask * task = nil;
++
++  /* Not if it was cancelled while the delegate was asked.
++   */
++  curl_easy_getinfo(easy, CURLINFO_PRIVATE, &task);
++  if (task != nil && [_tasks indexOfObjectIdenticalTo: task] != NSNotFound)
++    {
++      curl_multi_add_handle(_multiHandle, easy);
++    }
++}
++
++- (void) _tellThatInvalid
++{
++  if ([_delegate respondsToSelector:
++    @selector(URLSession:didBecomeInvalidWithError:)])
++    {
++      [_delegateQueue addOperationWithBlock:^{
++         /* We only support explicit Invalidation for now. Error is set
++          * to nil in this case. */
++         [_delegate URLSession: self didBecomeInvalidWithError: nil];
++       }];
++    }
++}
++
++- (void) _endTask: (NSURLSessionTask *)task withCode: (CURLcode)code
++{
++  /* This session might be released in _transferFinishedWithCode. Better
++   * retain it first. */
++  RETAIN(self);
++
++  RETAIN(task);
++  [_tasks removeObjectIdenticalTo: task];
++  [task _transferFinishedWithCode: code];
++  RELEASE(task);
++
++  /* Send URLSession: didBecomeInvalidWithError: to delegate if this
++   * session was invalidated */
++  if (_invalidated && [_tasks count] == 0)
++    {
++      [self _tellThatInvalid];
++    }
++
++  RELEASE(self);
++}
++
++- (void) _stopTask: (NSURLSessionTask *)task withCode: (CURLcode)code
++{
++  /* libcurl would notice only when it moves data for this transfer, which may
++   * be never, for example while it waits for a connection.
++   */
++  if ([_tasks indexOfObjectIdenticalTo: task] != NSNotFound)
++    {
++      curl_multi_remove_handle(_multiHandle, [task _easyHandle]);
++      [self _endTask: task withCode: code];
++    }
+ }
+ - (void) _removeHandle: (CURL *)easy
+ {
+@@ -668,34 +730,33 @@ socket_callback(CURL * easy,           /* easy handle */
+ 
+           curl_multi_remove_handle(_multiHandle, easyHandle);
+ 
+-          /* This session might be released in _transferFinishedWithCode. Better
+-           * retain it first. */
+-          RETAIN(self);
+-
+-          RETAIN(task);
+-          [_tasks removeObject: task];
+-          [task _transferFinishedWithCode: res];
+-          RELEASE(task);
+-
+-          /* Send URLSession: didBecomeInvalidWithError: to delegate if this
+-           * session was invalidated */
+-          if (_invalidated && [_tasks count] == 0 &&
+-              [_delegate respondsToSelector: @selector(URLSession:
+-                                                       didBecomeInvalidWithError
+-                                                       :)])
+-            {
+-              [_delegateQueue addOperationWithBlock:^{
+-                 /* We only support explicit Invalidation for now. Error is set
+-                  * to nil in this case. */
+-                 [_delegate URLSession: self didBecomeInvalidWithError: nil];
+-               }];
+-            }
+-
+-          RELEASE(self);
++          [self _endTask: task withCode: res];
+         }
      }
  } /* _checkForCompletion */
  
@@ -6835,13 +6940,9 @@ index d649f8e..bffa408 100644
 +    _workQueue,
 +    ^{
 +    [_tasks removeObjectIdenticalTo: task];
-+    if (_invalidated && [_tasks count] == 0 &&
-+        [_delegate respondsToSelector:
-+          @selector(URLSession:didBecomeInvalidWithError:)])
++    if (_invalidated && [_tasks count] == 0)
 +      {
-+        [_delegateQueue addOperationWithBlock:^{
-+           [_delegate URLSession: self didBecomeInvalidWithError: nil];
-+         }];
++        [self _tellThatInvalid];
 +      }
 +  });
 +}
@@ -6849,7 +6950,34 @@ index d649f8e..bffa408 100644
  /* Adds task to _tasks and updates the delegate */
  - (void) _didCreateTask: (NSURLSessionTask *)task
  {
-@@ -943,7 +971,7 @@ socket_callback(CURL * easy,           /* easy handle */
+@@ -726,7 +787,14 @@ socket_callback(CURL * easy,           /* easy handle */
+   dispatch_async(
+     _workQueue,
+     ^{
+-    _invalidated = YES;
++    if (!_invalidated)
++      {
++        _invalidated = YES;
++        if ([_tasks count] == 0)
++          {
++            [self _tellThatInvalid];
++          }
++      }
+   });
+ }
+ 
+@@ -740,6 +808,10 @@ socket_callback(CURL * easy,           /* easy handle */
+   dispatch_async(
+     _workQueue,
+     ^{
++    if (!_invalidated && [_tasks count] == 0)
++      {
++        [self _tellThatInvalid];
++      }
+     _invalidated = YES;
+ 
+     /* Cancel all tasks */
+@@ -943,7 +1015,7 @@ socket_callback(CURL * easy,           /* easy handle */
    dispatch_async(
      _workQueue,
      ^{
@@ -7085,11 +7213,32 @@ index 2f41722..1d51c7b 100644
      }
  
    return copy;
+diff --git a/Source/NSURLSessionPrivate.h b/Source/NSURLSessionPrivate.h
+index 690de46..a525a56 100644
+--- a/Source/NSURLSessionPrivate.h
++++ b/Source/NSURLSessionPrivate.h
+@@ -79,6 +79,8 @@ typedef NS_ENUM(NSInteger, GSURLSessionProperties)
+ /* Required for manual redirects.
+  */
+ -(void)_addHandle: (CURL *)easy;
++/* Ends a task that is still active.  On the work queue only. */
++-(void)_stopTask: (NSURLSessionTask *)task withCode: (CURLcode)code;
+ -(void)_removeHandle: (CURL *)easy;
+ 
+ -(void)_removeSocket: (struct SourceInfo *)sources;
 diff --git a/Source/NSURLSessionTask.m b/Source/NSURLSessionTask.m
-index 0f0ccef..0ad4f62 100644
+index 0f0ccef..fb0c4cb 100644
 --- a/Source/NSURLSessionTask.m
 +++ b/Source/NSURLSessionTask.m
-@@ -400,6 +400,12 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+@@ -27,6 +27,7 @@
+  */
+ 
+ #import "NSURLSessionPrivate.h"
++#import "GSPThread.h"
+ #include <curl/curl.h>
+ #include <dispatch/dispatch.h>
+ #import "NSURLSessionTaskPrivate.h"
+@@ -400,6 +401,12 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
        key = [key stringByTrimmingCharactersInSet: set];
        value = [value stringByTrimmingCharactersInSet: set];
  
@@ -7102,7 +7251,7 @@ index 0f0ccef..0ad4f62 100644
        [headerFields setObject: value forKey: key];
        /* Used for line unfolding */
        [taskData setObject: key forKey: @"lastHeaderKey"];
-@@ -426,15 +432,25 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+@@ -426,15 +433,25 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
        NSInteger 	numberOfRedirects = 0;
        NSInteger 	statusCode = 0;
  
@@ -7130,7 +7279,91 @@ index 0f0ccef..0ad4f62 100644
        curl_easy_getinfo(handle, CURLINFO_EFFECTIVE_URL, &effURL);
  
        if (nil == (version = [taskData objectForKey: @"version"]))
-@@ -1005,6 +1021,8 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+@@ -523,8 +540,9 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+                          ^{
+                            if (NULL == userRequest)
+                            {
+-                             curl_easy_pause(handle, CURLPAUSE_CONT);
+-                             [task _setShouldStopTransfer: YES];
++                             /* The redirection is the answer then.
++                              */
++                             [session _stopTask: task withCode: CURLE_OK];
+                              NSDebugLLog(
+                                GS_NSURLSESSION_DEBUG_KEY,
+                                @"task=%@ willPerformHTTPRedirection "
+@@ -613,28 +631,9 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+               [headerFields removeAllObjects];
+               return size * nitems;
+             }
+-          else
+-            {
+-              NSError	*error;
+-              NSString	*errorString;
+-
+-              errorString = [NSString
+-                             stringWithFormat:
+-                             @"task=%@ status=%ld has no Location header",
+-                             task, statusCode];
+-              error = [NSError errorWithDomain: NSURLErrorDomain
+-					  code: NSURLErrorBadServerResponse
+-				      userInfo:
+-		[NSDictionary dictionaryWithObjectsAndKeys:
+-		  errorString, NSLocalizedDescriptionKey,
+-		  nil]];
+-
+-              NSDebugLLog(GS_NSURLSESSION_DEBUG_KEY, @"%@", errorString);
+-
+-              [taskData setObject: error forKey: NSUnderlyingErrorKey];
+-
+-              return 0;
+-            }
++          /* Without a Location it is an answer like others, for example
++           * 304 Not Modified.
++           */
+         }
+ 
+       [headerFields removeAllObjects];
+@@ -663,7 +662,8 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+                 /* FIXME: Implement NSURLSessionResponseBecomeDownload */
+                 if (disposition == NSURLSessionResponseCancel)
+ 		  {
+-		    [task _setShouldStopTransfer: YES];
++		    [task cancel];
++		    return;
+ 		  }
+ 
+                 /* Unpause easy handle */
+@@ -766,6 +766,12 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+ 
+   task = (NSURLSessionTask *)userdata;
+   session = [task _session];
++  /* It comes again when the task goes on.
++   */
++  if ([task state] == NSURLSessionTaskStateSuspended)
++    {
++      return CURL_WRITEFUNC_PAUSE;
++    }
+   taskData = [task _taskData];
+   dataFragment = [[NSData alloc] initWithBytes: ptr length: (size * nmemb)];
+   properties = [task _properties];
+@@ -866,6 +872,8 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+   NSInteger 		_numberOfRedirects;
+   NSInteger 		_headerCallbackCount;
+   NSUInteger 		_suspendCount;
++  BOOL			_started;
++  gs_mutex_t		_stateLock;
+ 
+   char _curlErrorBuffer[CURL_ERROR_SIZE];
+   struct curl_slist	*_headerList;
+@@ -933,6 +941,7 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+        */
+       _session = session;
+       _suspendCount = 0;
++      GS_MUTEX_INIT(_stateLock);
+       _state = NSURLSessionTaskStateSuspended;
+       _curlErrorBuffer[0] = '\0';
+ 
+@@ -1005,6 +1014,8 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
         * we can notify it about the header response.
         */
        curl_easy_setopt(_easyHandle, CURLOPT_HEADERFUNCTION, header_callback);
@@ -7139,6 +7372,154 @@ index 0f0ccef..0ad4f62 100644
        curl_easy_setopt(_easyHandle, CURLOPT_HEADERDATA, self);
  
        curl_easy_setopt(_easyHandle, CURLOPT_ERRORBUFFER, _curlErrorBuffer);
+@@ -1327,6 +1338,10 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+ {
+   NSError	*error = errorForCURLcode(_easyHandle, code, _curlErrorBuffer);
+ 
++  GS_MUTEX_LOCK(_stateLock);
++  _state = NSURLSessionTaskStateCompleted;
++  GS_MUTEX_UNLOCK(_stateLock);
++
+   if (_properties & GSURLSessionWritesDataToFile)
+     {
+       NSFileHandle	*handle;
+@@ -1427,52 +1442,103 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+ 
+ - (void) suspend
+ {
++  BOOL	pause;
++
++  GS_MUTEX_LOCK(_stateLock);
+   _suspendCount += 1;
+-  if (_suspendCount == 1)
++  pause = (_started && _state == NSURLSessionTaskStateRunning);
++  if (pause)
+     {
+-      /* If there is an active transfer associated with this task, it will be
+-       * aborted in the next libcurl progress_callback.
+-       *
+-       * TODO: Pause the easy handle put do not abort the full transfer!
+-       * .     What if the handle is currently paused?
+-       */
+-      _shouldStopTransfer = YES;
++      _state = NSURLSessionTaskStateSuspended;
++    }
++  GS_MUTEX_UNLOCK(_stateLock);
++  if (pause)
++    {
++      dispatch_async(
++        [_session _workQueue],
++        ^{
++        if (_state == NSURLSessionTaskStateSuspended)
++          {
++            curl_easy_pause(_easyHandle, CURLPAUSE_ALL);
++          }
++      });
+     }
+ }
+ - (void) resume
+ {
+-  /* Only resume a transfer if the task is not suspended and in suspended state
+-   */
+-  if (_suspendCount == 0 && [self state] == NSURLSessionTaskStateSuspended)
++  BOOL	start = NO;
++  BOOL	goOn = NO;
++
++  GS_MUTEX_LOCK(_stateLock);
++  if (_suspendCount > 0)
++    {
++      _suspendCount -= 1;
++      goOn = (_suspendCount == 0 && _started
++        && _state == NSURLSessionTaskStateSuspended);
++    }
++  else
+     {
++      start = (!_started && _state == NSURLSessionTaskStateSuspended);
++    }
++  if (start || goOn)
++    {
++      _state = NSURLSessionTaskStateRunning;
++    }
++  if (start)
++    {
++      _started = YES;
+       /*
+        * Properly retain the session to keep a reference
+        * to the task. This ensures correct API behaviour.
+        */
+       RETAIN(_session);
+-
+-      _state = NSURLSessionTaskStateRunning;
++    }
++  GS_MUTEX_UNLOCK(_stateLock);
++  if (start)
++    {
+       [_session _resumeTask: self];
+-      return;
+     }
+-  _suspendCount -= 1;
++  else if (goOn)
++    {
++      dispatch_async(
++        [_session _workQueue],
++        ^{
++        if (_state == NSURLSessionTaskStateRunning)
++          {
++            curl_easy_pause(_easyHandle, CURLPAUSE_CONT);
++          }
++      });
++    }
+ }
+ - (void) cancel
+ {
+-  /* Transfer is aborted in the next libcurl progress_callback
+-   *
+-   * If a NSURLSessionTask delegate is set and this is not a convenience task,
+-   * URLSession:task:didCompleteWithError: is called after receiving
+-   * CURLMSG_DONE in -[NSURLSessionTask _checkForCompletion].
++  /* If a NSURLSessionTask delegate is set and this is not a convenience task,
++   * URLSession:task:didCompleteWithError: is called.
+    */
+   dispatch_async(
+     [_session _workQueue],
+     ^{
+-    /* Unpause the easy handle if previously paused */
+-    curl_easy_pause(_easyHandle, CURLPAUSE_CONT);
+-
+-    _shouldStopTransfer = YES;
+-    _state = NSURLSessionTaskStateCanceling;
++    BOOL	active;
++
++    GS_MUTEX_LOCK(_stateLock);
++    active = (_state == NSURLSessionTaskStateRunning
++      || _state == NSURLSessionTaskStateSuspended);
++    if (active)
++      {
++        _state = NSURLSessionTaskStateCanceling;
++        if (!_started)
++          {
++            /* As when it is started, because the end releases it.
++             */
++            _started = YES;
++            RETAIN(_session);
++          }
++      }
++    GS_MUTEX_UNLOCK(_stateLock);
++    if (active)
++      {
++        [_session _stopTask: self withCode: CURLE_ABORTED_BY_CALLBACK];
++      }
+   });
+ }
+ 
+@@ -1624,6 +1690,7 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+   RELEASE(_taskDescription);
+   RELEASE(_taskData);
+ 
++  GS_MUTEX_DESTROY(_stateLock);
+   [super dealloc];
+ }
+ 
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m

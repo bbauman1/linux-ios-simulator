@@ -23,6 +23,12 @@ if [ -n "${UIKIT_LIB:-}" ]; then
     quiet "$SWIFTC" "${F[@]}" -O $t.swift -L "$UIKIT_LIB" -lUIKit -Xlinker -rpath-link -Xlinker "$libs:$ov/lib:$G/lib" -o "$O/uikit"; LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/uikit"
   done
 fi
+echo "== many network requests"
+quiet "$SWIFTC" "${F[@]}" -O requests/main.swift -o "$O/requests"
+python3 -I requests/server.py > "$O/port" & server=$!
+for _ in $(seq 50); do [ -s "$O/port" ] && break; sleep 0.1; done
+"$O/requests" "$(cat "$O/port")" || { kill $server; exit 1; }
+kill $server
 echo "== mixed Swift and Objective-C"
 C=("$SWIFTC" "${F[@]}" -module-name Mixed -parse-as-library -import-objc-header mixed/Legacy.h)
 quiet "${C[@]}" -emit-module -emit-module-path "$O/Mixed.swiftmodule" -emit-objc-header -emit-objc-header-path "$O/Mixed-Swift.h" mixed/Main.swift
