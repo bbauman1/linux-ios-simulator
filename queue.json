@@ -113,7 +113,9 @@
    "sha": "f4172520dbe70eccbf322792fe09240dec403cac",
    "title": "Draw only the rows of a picture that changed",
    "body": "Until now every new picture was drawn in full, also when only a small part of the page moved. Now the engine works out, for each strip of 96 rows, a number for everything a frame draws there. A strip with the same number as before keeps its pixels, or gets them from the picture before, since the viewer's link takes turns with three buffers.\n\n- `sr_pixels_stay` in `simrender.h`: the host promises that memory keeps what was drawn into it. `simlink_frame_life` tells when the link's memory is new. Both hosts, for SwiftUI and UIKit, use it for each frame.\n- Glass, materials and other things that read the page count as changed when anything they can see changed. What can't be known, such as a shader effect, is drawn each time.\n- Pictures that are drawn only near their places while they move are drawn again once they rest, as before. Rows beside them stay.\n- Working out what changed takes 0.1 to 0.2 ms.\n\nDrawing per picture on four cores, iPhone 17, debug apps:\n\n| | before | now |\n| --- | --- | --- |\n| a music app's page where a waveform moves | 5.6 ms | 0.6 ms |\n| processor time of that whole app | 147% of a core | 50% |\n| scrolling the SwiftUI store | 7 to 8 ms | 4 to 5 ms |\n| scrolling the UIKit store | 4 to 7 ms | 4 to 5 ms |\n\n**Tests:** a new one draws 720 frames of random pages with glass, materials, shadows, blurs, soft edges, clips, layers and turned gradients into three buffers in turn, and compares each with a picture drawn in full. It was also run over 12,000 frames.",
-   "since": 1798685021.0971386
+   "since": 1798685021.0971386,
+   "ok": "f4172520dbe70eccbf322792fe09240dec403cac",
+   "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
    "pr": 1000151,
@@ -145,23 +147,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685955.5246005,
-  "beat": 1798685955.5246007
+  "since": 1798685960.8792236,
+  "beat": 1798685960.8792236
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "fe90f09b",
-   "kind": "check",
-   "prs": [
-    1000149
-   ],
-   "shas": [
-    "f4172520dbe70eccbf322792fe09240dec403cac"
-   ],
-   "since": 1798685036.8719082,
-   "beat": 1798685917.069178
-  },
   {
    "by": "10ed18bd",
    "kind": "train",
