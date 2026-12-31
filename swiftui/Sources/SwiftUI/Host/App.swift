@@ -69,6 +69,8 @@ extension EnvironmentScene: DocumentScene {
 }
 extension Scene {
     public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(keyPath, value)) } }
+    /// Changes what is in the scene's windows. For other modules of ours, such as SwiftData's.
+    public func _windowModifier(_ modifier: some ViewModifier) -> some Scene { EnvironmentScene(base: self) { AnyView($0.modifier(modifier)) } }
     public func environment<T: AnyObject & Observable>(_ object: T?) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(object)) } }
     public func environmentObject<T: ObservableObject>(_ object: T) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environmentObject(object)) } }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.onChange(of: value, initial: initial, action)) } }
