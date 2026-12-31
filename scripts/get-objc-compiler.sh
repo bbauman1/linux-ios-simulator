@@ -138,12 +138,14 @@ extra = os.path.isdir(headers) and os.path.isdir(more)
 stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
+# As Apple's clang, which knows them before any header is read. Swift reads C headers of packages that only ask for them.
+platform = [f'-DTARGET_OS_{n}={v}' for v, names in ((1, 'IPHONE IOS SIMULATOR'), (0, 'OSX TV WATCH VISION MACCATALYST')) for n in names.split()]
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
-                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
+                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],

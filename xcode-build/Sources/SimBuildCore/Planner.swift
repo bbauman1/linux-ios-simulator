@@ -274,7 +274,7 @@ public final class Planner {
             }
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
-        let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
+        var clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }, bundleHeader: [String] = []
         let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
@@ -297,6 +297,13 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
+        // SwiftPM gives Objective-C code the same under this name.
+        if let resourceBundle, clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+            let name = "SIM_" + String(resourceBundle.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }) + "_BUNDLE"
+            let header = try write(Templates.objcBundleHeader(name), layout.derived.appending(path: "resource_bundle_accessor.h"))
+            clang.append(SourceFile(path: try write(Templates.objcBundleSource(name, bundle: resourceBundle), layout.derived.appending(path: "resource_bundle_accessor.m"))))
+            bundleHeader = ["-include", header]
+        }
         if !target.embedded.isEmpty, !swift.isEmpty {
             swift.append(try write(Templates.embedded(target.embedded), layout.derived.appending(path: "embedded_resources.swift")))
         }
@@ -399,7 +406,7 @@ public final class Planner {
             }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags + (source.path.pathExtension.hasPrefix("m") ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -1333,7 +1340,7 @@ public final class Planner {
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script)
+            let macTools = MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
@@ -1388,6 +1395,19 @@ enum MacTools {
     private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
                                 "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
                                 "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
+
+    /// Looks into the project's own shell scripts that the script starts, too. Names that are also everyday words don't count there.
+    static func used(in script: String, settings: SettingsScope) -> [String] {
+        var found = used(in: script)
+        let root = settings.string("SRCROOT")
+        for word in script.replacingOccurrences(of: "\"", with: "").split(whereSeparator: { $0.isWhitespace || $0 == ";" }) {
+            let path = settings.expand(String(word)), file = standardize(path.hasPrefix("/") ? path : root.appending(path: path))
+            guard file.hasPrefix(root + "/"), !Files.isDirectory(file), let text = try? String(contentsOfFile: file, encoding: .utf8),
+                  file.pathExtension == "sh" || (text.hasPrefix("#!") && text.prefix { $0 != "\n" }.contains("sh")) else { continue }
+            found += used(in: text).filter { !["open", "defaults", "security", "brew", "ditto"].contains($0) && !found.contains($0) }
+        }
+        return found
+    }
 
     static func used(in script: String) -> [String] {
         // Comments and messages often mention a tool without running it.

@@ -259,7 +259,8 @@ SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRe
 FIXES = {
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
-    'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
+    'NSXMLParser.h': [(r'nonnull\) NSError\s*\* ?parserError;', 'nullable) NSError *parserError;'),
+                      (r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
     'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
@@ -274,7 +275,8 @@ FIXES = {
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
     'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
-                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
+                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;'),
+                (r'readonly, nonatomic, nonnull\) NSString\s*\* ?(absoluteString|path|pathExtension|lastPathComponent|relativePath|resourceSpecifier|scheme|host|fragment|query|user|password|parameterString);', r'readonly, nonatomic, nullable) NSString *\1;')],
     'NSHashTable.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;'),
                       (r'^- \((GS_GENERIC_TYPE\(ElementT\))\) anyObject;', r'@property (readonly, nonatomic, nullable) \1 anyObject;'),
                       (r'^- \((GS_GENERIC_CLASS\(NSSet, ElementT\)\*)\) setRepresentation;', r'@property (readonly, nonatomic, copy) \1 setRepresentation;')],
@@ -295,7 +297,7 @@ FIXES = {
     'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
-    'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
+    'NSUUID.h': [(r'initWithUUIDBytes: \(gsuuid_t\)bytes', 'initWithUUIDBytes: (nullable const uint8_t *)bytes'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
         (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
         (r'(isDateIn(?:Today|Yesterday|Tomorrow|Weekend)): (\(NSDate \*\) ?date);', r'\1: \2 __attribute__((swift_name("\1(_:)")));'),
@@ -381,7 +383,7 @@ FIXES = {
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
                        (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
     'NSError.h': [(r'^@class NSArray, NSDictionary, NSString;', '#import <Foundation/NSDictionary.h>\n@class NSArray, NSString;'), (r'NSDictionary\s*\*(?=\s*(\)aDictionary|userInfo;))', 'NSDictionary<NSString *, id> *')],
-    'NSData.h': [(r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
+    'NSData.h': [(r'(?<=(?:dataWith|initWith)Bytes: \()const void\*(?=\))', 'nullable const void *'), (r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
         (r'(- \(void\) appendBytes: )\(const void\*\)(aBuffer\s+length: \(NSUInteger\)bufferSize);', r'\1(nullable const void *)\2 __attribute__((swift_name("append(_:length:)")));'), (r'(withBytes: )\(const void\*\)(?=bytes\s+length)', r'\1(nullable const void *)')],
 }
 
@@ -404,6 +406,14 @@ def nonnull(m):
     if re.search(r'^#\s*(import|include)', m[0], re.M): return m[0]
     return ('_Pragma("clang assume_nonnull begin")\n' + m[0] + '\n_Pragma("clang assume_nonnull end")')
 
+# The headers of packages can be modules, too. Such a header sees what it includes, but not SIMFoundation.h from the command line.
+MODULES = '''#if !defined(__swift__) && __has_feature(modules) && __has_include(<CoreFoundation/CoreFoundation.h>)
+#include <CoreFoundation/CoreFoundation.h>
+typedef NSUInteger NSDataReadingOptions;
+@class CIImage, CIFilter, CIColor, CIContext;
+#endif
+'''
+
 def main(src, dst):
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(src, dst, symlinks=False)
@@ -421,7 +431,7 @@ def main(src, dst):
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
     # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.
-    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n#import <Foundation/AppleFiles.h>\n#import <Foundation/UserActivity.h>\n')
+    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n#import <Foundation/AppleFiles.h>\n#import <Foundation/UserActivity.h>\n' + MODULES)
     here = os.path.dirname(os.path.abspath(__file__))
     for own in ('Foundation/AppleNames.h', 'Foundation/AppleFiles.h', 'Foundation/UserActivity.h', '../../uikit/include/CoreGraphics/SIMAppleMacros.h'):
         shutil.copy(os.path.join(here, own), os.path.join(dst, 'Foundation'))

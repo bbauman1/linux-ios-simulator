@@ -15,7 +15,9 @@ typedef NSString *UIFontDescriptorSystemDesign NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefault, UIFontDescriptorSystemDesignSerif,
     UIFontDescriptorSystemDesignRounded, UIFontDescriptorSystemDesignMonospaced;
 typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
-  UIFontDescriptorTraitItalic = 1 << 0, UIFontDescriptorTraitBold = 1 << 1, UIFontDescriptorTraitMonoSpace = 1 << 10,
+  UIFontDescriptorTraitItalic = 1 << 0, UIFontDescriptorTraitBold = 1 << 1, UIFontDescriptorTraitExpanded = 1 << 5, UIFontDescriptorTraitCondensed = 1 << 6,
+  UIFontDescriptorTraitMonoSpace = 1 << 10, UIFontDescriptorTraitVertical = 1 << 11, UIFontDescriptorTraitUIOptimized = 1 << 12, UIFontDescriptorTraitTightLeading = 1 << 15,
+  UIFontDescriptorTraitLooseLeading = 1 << 16, UIFontDescriptorClassMask = 0xF0000000u,
 };
 typedef NSString *UIFontDescriptorAttributeName NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorAttributeName const UIFontDescriptorFamilyAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFaceAttribute,

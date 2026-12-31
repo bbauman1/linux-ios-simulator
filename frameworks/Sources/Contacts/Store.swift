@@ -46,9 +46,9 @@ public class CNGroup: NSObject, @unchecked Sendable {
     public fileprivate(set) var name = ""
 }
 
-public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
+/*@objc(CNContactsUserDefaults)*/ /*@objcMembers*/ public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     private static let instance = CNContactsUserDefaults()
-    public class func shared() -> CNContactsUserDefaults { instance }
+    /*@objc(sharedDefaults)*/ public class func shared() -> CNContactsUserDefaults { instance }
     public var sortOrder: CNContactSortOrder { .familyName }
     public var countryCode: String { (Locale.current.region?.identifier).flatMap { $0.count == 2 ? $0.lowercased() : nil } ?? "us" }
 }

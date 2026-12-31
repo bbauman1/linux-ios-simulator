@@ -167,4 +167,17 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(MacTools.used(in: "# xcrun is not needed\necho \"open the app\"\npython3 make.py").isEmpty)
         #expect(MacTools.used(in: "/usr/libexec/PlistBuddy -c Print x") == ["PlistBuddy"])
     }
+
+    @Test func macOnlyScriptsInFiles() throws {
+        let folder = NSTemporaryDirectory() + "scripts-" + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "#!/bin/sh\n/usr/libexec/PlistBuddy -c Print x\nopen y\n".write(toFile: folder + "/stamp.sh", atomically: true, encoding: .utf8)
+        try "print('plutil')".write(toFile: folder + "/make.py", atomically: true, encoding: .utf8)
+        let settings = SettingsScope(context: SettingsContext(), layers: [])
+        settings.set("SRCROOT", folder); settings.set("PROJECT_DIR", folder)
+        #expect(MacTools.used(in: "\"${PROJECT_DIR}\"/stamp.sh\n", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
+    }
 }

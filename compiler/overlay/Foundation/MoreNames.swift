@@ -24,6 +24,11 @@ extension NSCalendar {
   public class var autoupdatingCurrent: Calendar { .autoupdatingCurrent }
 }
 
+extension Scanner {
+  @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool { var n: UInt64 = 0; let ok = scanHexLongLong(&n); if ok { result?.pointee = n }; return ok }
+  @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { var n: UInt32 = 0; let ok = scanHexInt(&n); if ok { result?.pointee = n }; return ok }
+}
+
 extension NSProcessInfo {
   public struct ActivityOptions: OptionSet, Sendable {
     public let rawValue: UInt64
@@ -70,6 +75,16 @@ extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
+  public convenience init(value: Bool) { self.init(string: value ? "1" : "0") }
+  public convenience init(value: Int8) { self.init(string: "\(value)") }
+  public convenience init(value: UInt8) { self.init(string: "\(value)") }
+  public convenience init(value: Int16) { self.init(string: "\(value)") }
+  public convenience init(value: UInt16) { self.init(string: "\(value)") }
+  public convenience init(value: Int32) { self.init(string: "\(value)") }
+  public convenience init(value: UInt32) { self.init(string: "\(value)") }
+  public convenience init(value: Int64) { self.init(string: "\(value)") }
+  public convenience init(value: UInt64) { self.init(string: "\(value)") }
+  public convenience init(value: UInt) { self.init(string: "\(value)") }
 }
 
 // MARK: Numbers out of NSNumber

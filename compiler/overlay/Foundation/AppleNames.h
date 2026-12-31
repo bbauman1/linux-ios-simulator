@@ -18,6 +18,15 @@
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
 
+// Which iOS versions have a name. Everything here is new enough.
+#ifndef NS_EXTENSION_UNAVAILABLE_IOS
+#define NS_AVAILABLE_IOS(...)
+#define NS_CLASS_AVAILABLE_IOS(...)
+#define NS_ENUM_AVAILABLE_IOS(...)
+#define NS_DEPRECATED_IOS(...)
+#define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#endif
+
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT
 #endif
