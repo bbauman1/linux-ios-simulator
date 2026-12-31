@@ -535,6 +535,7 @@ int main(void) {
                 if (idle_count < 64) idle_requests[idle_count++] = e.request_id;
                 break;
             case SIMLINK_APPEARANCE: dark = e.dark; simlink_reply_ok(sim, e.request_id); break;
+            case SIMLINK_ACCESSIBILITY: printf("accessibility: %s\n", e.text); fflush(stdout); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_LOCATION:
                 snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
                 simlink_reply_ok(sim, e.request_id);

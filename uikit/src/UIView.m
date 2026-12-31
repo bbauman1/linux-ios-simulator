@@ -40,7 +40,8 @@ SIM_FOCUS(@[])
     _layer = [[[self class] layerClass] new];
     _layer.delegate = self;
     _layer.simFollowsViews = YES;
-    _layer.contentsScale = UIScreen.mainScreen.scale;
+    // Measured: views on a CAMetalLayer have a scale of 1, unless they have a drawRect:.
+    _layer.contentsScale = [_layer respondsToSelector:@selector(simShowsDrawables)] && ![self simHasDrawRect] ? 1 : UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
     _traits = [UITraitCollection simStyle:SIMSystemStyle() elevated:NO];
     _userInteractionEnabled = YES;
@@ -539,7 +540,8 @@ void SIMUpdateStaleProperties(void) {
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
-- (BOOL)simDraws { return [self respondsToSelector:@selector(displayLayer:)] || [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simHasDrawRect { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
+- (BOOL)simDraws { return [self simHasDrawRect] || ([self respondsToSelector:@selector(displayLayer:)] && ![_layer respondsToSelector:@selector(simShowsDrawables)]); }
 - (BOOL)simRedrawsOnResize { return NO; }
 - (void)drawRect:(CGRect)r {}
 - (void)setNeedsDisplay { if ([self simDraws]) [_layer setNeedsDisplay]; }
