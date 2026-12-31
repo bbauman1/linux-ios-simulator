@@ -109,7 +109,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (UIView *)rowView:(NSInteger)r { return _shown[@(r)]; }
 - (NSString *)simAccessibilityRole { return @"slider"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return [NSString stringWithFormat:@"%ld", (long)_chosen]; }
 - (NSString *)simSaid:(BOOL)hint {
   UIPickerView *p = (id)self.superview;

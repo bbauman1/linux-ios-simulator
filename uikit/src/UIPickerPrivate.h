@@ -48,6 +48,7 @@ extern CGRect SIMMonthFrame(CGRect bounds);  // in the middle of a wide view
 @property(nonatomic) NSDate *month, *first, *last;  // first and last: the limits, or nil
 @property(nonatomic) CGFloat sideInset, bottomInset;
 @property(nonatomic) BOOL decorated;
+@property(nonatomic, copy) UIFontDescriptorSystemDesign design;  // nil for the usual one
 @property(nonatomic, copy) BOOL (^isSelected)(NSDate *day);
 @property(nonatomic, copy) BOOL (^canSelect)(NSDate *day);
 @property(nonatomic, copy) void (^tapped)(NSDate *day);

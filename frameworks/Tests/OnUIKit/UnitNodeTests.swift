@@ -96,5 +96,29 @@ private final class Half: AUAudioUnit, @unchecked Sendable {
     let size = (try? Data(contentsOf: url).count) ?? 0; check(size > 2000 && size < 40000, "small: \(size)"); let back = try AVAudioFile(forReading: url), all = AVAudioPCMBuffer(pcmFormat: back.processingFormat, frameCapacity: 50000)!; try back.read(into: all); near(Double(all.frameLength), 44100, 2200, "a second"); let heard = Ear.Heard(left: Array(UnsafeBufferPointer(start: all.floatChannelData![0], count: Int(all.frameLength))), right: []); check(heard.left.contains { abs($0) > 0.4 }, "with sound")
     let session = AVAudioSession.sharedInstance(); check(session.availableInputs?.first?.dataSources == nil && session.inputDataSource == nil, "no parts"); try session.setInputDataSource(nil)
   }
-  static func main() async throws { try await hosted(); ours(); try await apps(); try places(); try formats(); finish("Units as nodes") }
+  /// Each kind of file holds what its name says, for ffprobe too, and all kinds give back what was written.
+  static func files() throws {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("kinds-\(getpid())"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
+    func pcm(_ bits: Int, _ float: Bool = false, _ big: Bool = false) -> [String: Any] { [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: bits, AVLinearPCMIsFloatKey: float, AVLinearPCMIsBigEndianKey: big] }
+    let aac: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVEncoderBitRateKey: 128_000], lossless: [String: Any] = [AVFormatIDKey: kAudioFormatAppleLossless]
+    for (name, codec, kind, close, settings) in [("8.wav", "pcm_u8", "wav", 0.02, pcm(8)), ("16.wav", "pcm_s16le", "wav", 1e-4, pcm(16)), ("24.wav", "pcm_s24le", "wav", 1e-6, pcm(24)), ("32.wav", "pcm_s32le", "wav", 1e-6, pcm(32)), ("f32.wav", "pcm_f32le", "wav", 1e-7, pcm(32, true)), ("f64.wav", "pcm_f64le", "wav", 1e-7, pcm(64, true)),
+                                                 ("8.aif", "pcm_s8", "aiff", 0.02, pcm(8)), ("16.aiff", "pcm_s16be", "aiff", 1e-4, pcm(16)), ("24.aif", "pcm_s24be", "aiff", 1e-6, pcm(24)), ("f32.aifc", "pcm_f32be", "aiff", 1e-7, pcm(32, true)), ("f64.aif", "pcm_f64be", "aiff", 1e-7, pcm(64, true)),
+                                                 ("16.caf", "pcm_s16le", "caf", 1e-4, pcm(16)), ("b16.caf", "pcm_s16be", "caf", 1e-4, pcm(16, false, true)), ("24.caf", "pcm_s24le", "caf", 1e-6, pcm(24)), ("f32.caf", "pcm_f32le", "caf", 1e-7, pcm(32, true)), ("bf64.caf", "pcm_f64be", "caf", 1e-7, pcm(64, true, true)),
+                                                 ("aac.m4a", "aac", "mov,mp4,m4a,3gp,3g2,mj2", 0.1, aac), ("aac.caf", "aac", "caf", 0.1, aac), ("aac.aac", "aac", "aac", 0.1, aac), ("alac.m4a", "alac", "mov,mp4,m4a,3gp,3g2,mj2", 1e-4, lossless), ("alac.caf", "alac", "caf", 1e-4, lossless)] {
+      let url = folder.appendingPathComponent(name), plain = codec.hasPrefix("pcm"); var all = settings; all[AVSampleRateKey] = 44100; all[AVNumberOfChannelsKey] = 2
+      let file = try AVAudioFile(forWriting: url, settings: all), part = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4411)!; part.frameLength = 4411
+      func value(_ channel: Int, _ frame: Int) -> Float { 0.5 * Float(sin(2 * .pi * (channel == 0 ? 440 : 660) * Double(frame) / 44100)) }
+      for i in 0..<5 { for c in 0..<2 { for f in 0..<4411 { part.floatChannelData![c][f] = value(c, i * 4411 + f) } }; try file.write(from: part) }
+      same(file.length, 22055, name + " length"); let again = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 100)!; file.framePosition = 200
+      if plain { try file.read(into: again); near(Double(again.floatChannelData![1][50]), Double(value(1, 250)), close, name + " read while it's written") } else { check((try? file.read(into: again)) == nil, name + " can't be read yet") }
+      let told = file.fileFormat.streamDescription.pointee; file.close(); check((try? file.write(from: part)) == nil, name + " is closed")
+      let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env"); p.arguments = ["ffprobe", "-v", "error", "-show_entries", "format=format_name:stream=codec_name", "-of", "default=nk=1:nw=1", url.path]; p.standardOutput = out; p.standardError = out; try p.run()
+      same(String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").joined(separator: " "), codec + " " + kind, name + " for ffprobe"); p.waitUntilExit()
+      let back = try AVAudioFile(forReading: url), whole = AVAudioPCMBuffer(pcmFormat: back.processingFormat, frameCapacity: 30000)!; try back.read(into: whole); near(Double(whole.frameLength), 22055, plain || codec == "alac" ? 0 : 2200, name + " frames")
+      if plain || codec == "alac" { let off = (0..<2).map { c in (0..<22055).map { abs(whole.floatChannelData![c][$0] - value(c, $0)) }.max()! }.max()!; check(Double(off) <= close, name + " off by \(off)") }
+      let kept = back.fileFormat.streamDescription.pointee; same(kept.mFormatID, told.mFormatID, name + " format"); if plain { same(kept.mBitsPerChannel, told.mBitsPerChannel, name + " bits"); same(kept.mFormatFlags & 7, told.mFormatFlags & 7, name + " flags") }
+    }
+    check((try? AVAudioFile(forWriting: folder.appendingPathComponent("no.m4a"), settings: pcm(16).merging([AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1]) { a, _ in a })) == nil, "no plain samples in M4A")
+  }
+  static func main() async throws { try await hosted(); ours(); try await apps(); try places(); try formats(); try files(); finish("Units as nodes") }
 }
