@@ -12,18 +12,6 @@
    "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0"
   },
   {
-   "pr": 1000163,
-   "branch": "viewer/notifications",
-   "sha": "ef51f412ea31c19909961ff3aa5eab28a47de3cc",
-   "title": "tapsim notifications: list an app's reminders, show one early, tap it",
-   "body": "`tapsim notifications` lists an app's own notifications: which wait, for when, and which were shown. `deliver=<id>` shows a waiting one now, so nobody has to wait for tomorrow's reminder. `open=<id>` taps one that was shown, and `button=<title>` with it chooses one of its actions, with `text=` for one that asks for text.\n\nUserNotifications answers through the new function `tapsim_notifications`, which simlink looks up as it does for pushes. Tests: ServicesTests (44 of 44), the viewer's actions tests with the fake app.",
-   "since": 1798688218.471017,
-   "hurry": false,
-   "ok": "ef51f412ea31c19909961ff3aa5eab28a47de3cc",
-   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0",
-   "pull": 627
-  },
-  {
    "pr": 1000139,
    "branch": "mapkit/ghost-walks",
    "sha": "d4c944b40326bd36518d34478fdb0b991765dd28",
@@ -367,7 +355,6 @@
  ],
  "failed": [],
  "landed": [
-  1000005,
   1000007,
   1000010,
   1000007,
@@ -566,7 +553,8 @@
   1000156,
   1000157,
   1000157,
-  1000159
+  1000159,
+  1000163
  ],
  "last": 1000177,
  "pulls": {
