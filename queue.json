@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000194,
-   "branch": "viewer/release-order",
-   "sha": "103b03d4fcab91c4c296a1113f0802418cfd5244",
-   "title": "Open the release's test apps before trying an update",
-   "body": "The release tried an update before opening the open source apps without a network. An update drops the source of the packages that were downloaded for an app, so seven of the twelve apps could no longer be opened. This was hidden so far, because the update check stopped before it.\n\nThe apps are now opened first, and the update is tried last.",
-   "since": 1798693161.8481438,
-   "hurry": true,
-   "ok": "103b03d4fcab91c4c296a1113f0802418cfd5244",
-   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412",
-   "pull": 649
-  },
-  {
    "pr": 1000142,
    "branch": "ipad/more-tab",
    "sha": "c9b2b4f3cb2329bedd29dcf0f923b202019bf697",
@@ -268,7 +256,6 @@
  ],
  "failed": [],
  "landed": [
-  1000030,
   1000026,
   1000029,
   1000028,
@@ -467,7 +454,8 @@
   1000187,
   1000172,
   1000172,
-  1000189
+  1000189,
+  1000194
  ],
  "last": 1000197,
  "pulls": {
