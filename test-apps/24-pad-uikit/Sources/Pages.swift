@@ -276,7 +276,7 @@ final class SectionTabs: UITabBarController, UITabBarController.Sidebar.Delegate
             }
         }
         groups[0].sidebarActions = [UIAction(title: "New Playlist", image: UIImage(systemName: "plus")) { _ in groups[0].children.append(tab("Added", "star")) }]
-        groups[1].isCollapsedByDefault = true
+        if #available(iOS 26.1, *) { groups[1].isCollapsedByDefault = true }
         groups[2].sidebarAppearance = .inline
         mode = .tabSidebar
         sidebar.delegate = self
