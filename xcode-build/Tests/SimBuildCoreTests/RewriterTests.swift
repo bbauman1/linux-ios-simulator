@@ -70,6 +70,10 @@ import Testing
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
     func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
+
+    @Test(arguments: [("open override func addOperation(_ block: @escaping @Sendable () -> Void) {}", true), ("override func addOperation(_ work: () -> Void) {}", true),
+                      ("override func addOperation(_ op: Operation) {}", false), ("queue.addOperation { run() }", false)])
+    func queueOverride(text: String, expected: Bool) { #expect(ToolSteps.overridesAddOperation(text) == expected) }
 }
 
 @Suite struct LinuxPackageTests {

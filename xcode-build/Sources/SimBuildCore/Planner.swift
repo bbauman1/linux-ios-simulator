@@ -670,6 +670,8 @@ public final class Planner {
         let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
+        // A method in an extension of the module can't be overridden, so then FoundationShadow.swift leaves it out.
+        if simulated, sources.contains(where: { notes.isTrue("overrides addOperation", about: $0, ToolSteps.overridesAddOperation) }) { arguments += ["-D", "OVERRIDES_ADD_OPERATION"] }
         arguments += SwiftFeatures.flags(settings)
         // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
         if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
