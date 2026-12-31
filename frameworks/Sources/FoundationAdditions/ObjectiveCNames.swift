@@ -19,15 +19,14 @@ extension Progress {
   public convenience init(_simulator: Void = ()) { self.init(parent: nil, userInfo: nil) }
 }
 
+extension URLError.Code {
+  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
+  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+}
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
-}
-
-extension URLError.Code {
-  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
-  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
 }
 
 extension Scanner {

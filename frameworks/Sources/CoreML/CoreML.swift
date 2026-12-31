@@ -201,6 +201,7 @@ open class MLModelDescription: NSObject, @unchecked Sendable {
     private func named(_ all: [MLFeatureDescription]?) -> [String: MLFeatureDescription] { Dictionary((all ?? []).map { ($0.name, $0) }) { $1 } }
     open var inputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.inputs) }
     open var outputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.outputs) }
+    open var stateDescriptionsByName: [String: MLFeatureDescription] { named(runner?.states) }
     open var predictedFeatureName: String? { runner.flatMap { $0.predicted.isEmpty ? nil : $0.predicted } }
     open var predictedProbabilitiesName: String? { runner.flatMap { $0.probabilities.isEmpty ? nil : $0.probabilities } }
     open var classLabels: [Any]? { runner?.labels }

@@ -167,6 +167,7 @@ CG_EXTERN CGGradientRef _Nullable CGGradientRetain(CGGradientRef _Nullable g);
 CG_EXTERN void CGGradientRelease(CGGradientRef _Nullable g);
 CG_EXTERN void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
 CG_EXTERN void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint c0, CGFloat r0, CGPoint c1, CGFloat r1, CGGradientDrawingOptions options);
+CG_EXTERN void CGContextDrawConicGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint center, CGFloat angle);
 
 #pragma mark Patterns and layers
 

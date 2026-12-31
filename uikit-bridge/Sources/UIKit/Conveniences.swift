@@ -95,6 +95,10 @@ extension UIInterfaceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
 }
+/// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
+public func _optional<T>(_ value: T) -> T? { value }
+public func _optional<T>(_ value: T?) -> T? { value }
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
 extension UIDeviceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
