@@ -60,14 +60,14 @@ Apple's [Food Truck](https://github.com/apple/sample-food-truck) and [Backyard B
 [Unwrap](https://github.com/twostraws/Unwrap), [Foqos](https://github.com/foqos-community/foqos), [Open GPX Tracker](https://github.com/merlos/iOS-Open-GPX-Tracker), [Swift Charts Examples](https://github.com/jordibruin/Swift-Charts-Examples),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048). All the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift) open too, games included.
-So do the demo apps of twelve libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
+So do the demo apps of thirteen libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
 We checked most of them only on their first screen, many of them offline, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only.
 
 **These work only in part:**
 
-- **Objective-C.** A small app with some Objective-C, or one that uses RxSwift, builds and opens. Many others don't build yet, or crash. Firebase doesn't build. The first such app downloads another 160 MB
+- **Objective-C.** Small apps with some Objective-C, and apps that use RxSwift, build and open. Many others don't build yet. `tapsim tree` says less about such apps: a button or field may show as `genericElement`, so tap it by its text or position. The first one downloads another 160 MB
 - **Libraries that come only as prebuilt binaries.** Some can be converted, and the rest have to be left out
 - **Widgets and other extensions.** They are skipped when the app is built. `tapsim run --target <name>` opens widgets or a share extension by itself
 
@@ -81,7 +81,7 @@ If something is missing, the build lists it, and you can leave that code out for
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
 the area you look at. Place search, addresses and directions are worked out on your machine from the same map. [How to change that](frameworks/README.md#maps).
 
-The install gives you the latest release. Releases come out a few times a day, so the newest features here can take some hours to reach you.
+The install gives you the latest release, and this page describes that one.
 
 ## Use
 
@@ -98,7 +98,8 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim drag from=200,700 to=200,300` | Drags. `draw` and `touches` are for drawing and for several fingers |
 | `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video with the app's sound. Touches show as dots |
-| `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
+| `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device. `altitude`, `speed`, `course` and `heading` are optional |
+| `tapsim follow_route gpx=walk.gpx` | Moves it along a GPX file, or along `points` |
 | `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
 | `tapsim background`, then `tapsim foreground` | Leaves the app and comes back to it |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
@@ -205,7 +206,7 @@ Everything below was drawn by tapsim on Linux.
 
 ```sh
 git clone https://github.com/bbauman1/tapsim && cd tapsim
-./tapsim setup      # 7 to 15 minutes the first time, and about 4 GB
+./tapsim setup      # about 30 minutes the first time on 4 cores, and about 4 GB
 ```
 
 Run `./tapsim setup` again after pulling, and it rebuilds only what changed. Our own test apps are in [`test-apps/`](test-apps):
