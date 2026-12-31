@@ -1534,6 +1534,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var isSideways: Bool?
     private var isWide: Bool { isWideWindow && sizeClass == .regular }
     private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar || placement.start == .automatic && isSideways == true)) }
+    public init(selection: Binding<SelectionValue>?, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else if isWide, placement.isAdaptable {
@@ -1703,7 +1704,7 @@ extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self
 /// Pushes a screen while the binding is true, and clears it when the user goes back.
 private struct PushedScreen<Destination: View>: ViewModifier {
     @Binding var isPresented: Bool
-    let destination: () -> Destination
+    @ViewBuilder let destination: () -> Destination
     @State private var opened: Int?
     @State private var latest = LatestScreen()
     @Environment(\.navigator) private var navigator
@@ -1717,9 +1718,12 @@ private struct PushedScreen<Destination: View>: ViewModifier {
     }
 }
 extension View {
-    nonisolated public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: @escaping () -> V) -> some View { modifier(PushedScreen(isPresented: isPresented, destination: destination)) }
+    nonisolated public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: () -> V) -> some View {
+        let screen = destination()
+        return modifier(PushedScreen(isPresented: isPresented, destination: { screen }))
+    }
     nonisolated public func navigationDestination<D: Hashable, C: View>(item: Binding<D?>, @ViewBuilder destination: @escaping (D) -> C) -> some View {
-        navigationDestination(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { destination(value) } }
+        modifier(PushedScreen(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { destination(value) } })
     }
     nonisolated public func fullScreenCover<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
         modifier(ItemPresentation(item: item) { view, value in

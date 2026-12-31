@@ -41,6 +41,7 @@ public struct Text: Equatable, Sendable {
     nonisolated public init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) {
         storage = .timer(TimerInterval(range: timerInterval, pause: pauseTime, countsDown: countsDown, showsHours: showsHours))
     }
+    nonisolated public init(_ interval: DateInterval) { self.init(interval.start...interval.end) }
     nonisolated public init(_ dates: ClosedRange<Date>) { storage = .verbatim(dates.lowerBound.formatted(date: .omitted, time: .shortened) + " – " + dates.upperBound.formatted(date: .omitted, time: .shortened)) }
     // Attributed strings can be literals too, but a literal is a key to look up.
     @_disfavoredOverload nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }

@@ -569,6 +569,11 @@ public enum ToolSteps {
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") else { return nil }
+        // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
+        if text.contains("import SwiftUICore") {
+            let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }
+            if whole != text { return rewriteSubmoduleImports(whole) ?? whole }
+        }
         let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
         let modules: Set = ["Accelerate", "Accounts", "AddressBook", "ARKit", "AudioToolbox", "AuthenticationServices",
                             "AVFAudio", "AVFoundation", "AVKit", "BackgroundTasks", "CallKit", "CarPlay", "CloudKit",
