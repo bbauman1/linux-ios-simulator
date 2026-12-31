@@ -779,6 +779,7 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
   v.menu = menu;
   v.chosen = chosen;
   if (closing) v.closing = ^(UIAction *a) { closing(); };
-  [v openFrom:from title:title gap:1.0 / 3 reversible:reversible];
+  // A third of a point. The rest makes halves go down, as measured below a button that is 34.33 high.
+  [v openFrom:from title:title gap:0.36 reversible:reversible];
   return v;
 }
