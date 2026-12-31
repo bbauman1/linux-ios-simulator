@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     console.log(file);
     if (json) console.log(json.text);
   } else console.log(json.text ?? JSON.stringify(json.data, null, 2));
-  if (!settled) console.error("Note: the app was still animating when this was read.");
+  if (!settled) console.error("Note: the app was still moving when this was read. settle_timeout=<ms> sets how long to wait for it.");
 }
 
 /** Resolves when the app is on screen. */

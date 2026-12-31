@@ -1,7 +1,7 @@
 // Runs one app process and gives it input. Everything else is built on this.
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -88,6 +88,7 @@ export class Simulator extends EventEmitter<Events> {
 
   /** Resolves when the app has drawn its first frame. */
   async start(): Promise<void> {
+    this.#restless = 0;
     if (!this.#server) {
       this.#server = createServer((socket) => this.#accept(socket));
       await new Promise<void>((resolve, reject) => {
@@ -136,6 +137,27 @@ export class Simulator extends EventEmitter<Events> {
     await this.start();
     await this.waitUntilRunning();
   }
+
+  /** Where the running app keeps its files. simbuild gives each app a home folder of its own. */
+  dataFolder(): string {
+    const pid = this.state.status === "running" ? this.#child?.pid : undefined;
+    if (!pid) throw new Error(this.#notRunning());
+    const home = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").find((line) => line.startsWith("CFFIXED_USER_HOME="));
+    if (!home) throw new Error("This app has no folder of its own");
+    return home.slice(home.indexOf("=") + 1);
+  }
+
+  /** Seconds of processor time that the app has used, on all cores. */
+  processorTime(): number {
+    const pid = this.state.status === "running" ? this.#child?.pid : undefined;
+    if (!pid) throw new Error(this.#notRunning());
+    // The name in the second field can hold spaces and brackets.
+    const fields = readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\) /s, "").split(" ");
+    return (Number(fields[11]) + Number(fields[12])) / 100;
+  }
+
+  /** Before looking for an element, so that it isn't read on its way. On a screen that never rests, that can't be avoided. */
+  async rest(): Promise<void> { await this.settle(this.#restless ? 100 : undefined); }
 
   async terminate(): Promise<void> { await this.#stopApp(); }
 
@@ -213,13 +235,24 @@ export class Simulator extends EventEmitter<Events> {
   /** Everything a UI test can ask for, as the app wrote it. See PROTOCOL.md. */
   async fullTree(): Promise<unknown> { return (await this.request("tree")).tree; }
 
+  /** How many times in a row the app has to come to rest until we wait for it as long as usual again. */
+  #restless = 0;
   /** False when the app was still busy at the timeout, for example showing a spinner. */
-  async settle(timeout = 5000): Promise<boolean> {
+  async settle(timeout?: number): Promise<boolean> {
+    const limit = timeout ?? (this.#restless ? 700 : 5000), start = performance.now();
+    // Games and clocks never rest, or only by chance. Waiting as long again around each action would only cost time.
+    const note = () => { if (performance.now() - start > 2000) this.#restless = 3; };
     try {
-      await this.request("idle", {}, timeout);
+      await this.request("idle", {}, limit);
+      if (this.#restless) this.#restless--;
+      note();
       return true;
     } catch (error) {
-      if (error instanceof TimeoutError) return false;
+      if (error instanceof TimeoutError) {
+        if (this.#restless && limit > 100) this.#restless = 3;
+        note();
+        return false;
+      }
       throw error;
     }
   }

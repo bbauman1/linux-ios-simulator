@@ -469,7 +469,13 @@ import Foundation
         let isPlain = press.modifiers.isSubset(of: .shift)
         // Plain keys belong to the text field, except those that it has no use for.
         if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) { return true }
-        guard isPlain, editing.input != nil else { return false }
+        guard editing.input != nil else { return false }
+        if press.modifiers == .command, let command: TextEditing.Command = ["a": .selectAll, "x": .cut, "c": .copy, "v": .paste][press.key.character] {
+            // Only the menu's commands that make sense now, such as no copying of a password.
+            if editing.commands.contains(command) { editing.perform(command); update() }
+            return true
+        }
+        guard isPlain else { return false }
         switch press.key {
         case .leftArrow: return moveCaret(by: -1)
         case .rightArrow: return moveCaret(by: 1)
