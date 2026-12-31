@@ -351,7 +351,7 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
-    'NSProgress.h': [(r'^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
+    'NSProgress.h': [(r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
     'NSURLResponse.h': [(r'^- \(id\)(?= initWithURL: \(NSURL\*\)URL\s*statusCode)', '- (nullable instancetype)'), (r'(?<=HTTPVersion: \()(?=NSString)', 'nullable '),
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
                         (r'(?<=textEncodingName: \()(?=NSString)', 'nullable ')],
@@ -467,7 +467,7 @@ def main(src, dst):
             if k: t = re.sub(r'^(?=[^\n]*NSNotificationName const)', '@class NSString;\ntypedef NSString *NSNotificationName;\n', t, count=1, flags=re.M)
         for a, b in FIXES.get(name, []):
             t, k = re.subn(a, b, t, flags=re.M)
-            if not k: sys.exit(f'{name}: nothing matches {a}')
+            if not k and '(?#newer)' not in a: sys.exit(f'{name}: nothing matches {a}')   # The published compiler has older headers.
         for block in SENDABLE.get(name, []): t = sendable(t, block)
         if name == 'NSValue.h': t = numbers(t)
         # A pointer into the object: with this, Swift keeps the object while the pointer is used.
