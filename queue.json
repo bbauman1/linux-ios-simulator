@@ -16,7 +16,9 @@
    "title": "Installing Ubuntu packages doesn't wait forever",
    "body": "Setup could wait forever for Ubuntu packages: the release of 2026-12-31 00:34Z stood at \"Installing Ubuntu packages\" for 81 minutes, and people who install on a bare machine could meet the same.\n\n- `scripts/install-packages.sh` installs packages for setup, the Objective-C compiler and the release. A mirror that doesn't answer for 30 seconds is tried again, three times. Fetching the lists may take 5 minutes and downloading 15, then it starts over once. The limits are inside `sudo`, because a limit outside it can't end what root started, and that would leave the second try waiting for apt's lock.\n- `install.sh` has the same limits, and its downloads end when nothing arrives for a minute.\n\nTried in bare Ubuntu 24.04 containers: with the normal mirrors, with a mirror that accepts connections and never answers, and with a time limit that runs out.",
    "since": 1798682894.744646,
-   "hurry": false
+   "hurry": false,
+   "ok": "25a536b109159d1843ff883b7c5125c05883d0e5",
+   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3"
   },
   {
    "pr": 1000134,
@@ -202,8 +204,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798683782.012053,
-  "beat": 1798683782.012053
+  "since": 1798683784.1866393,
+  "beat": 1798683784.1866395
  },
  "limit": 8,
  "runs": [
@@ -218,18 +220,6 @@
    ],
    "since": 1798682583.4946635,
    "beat": 1798683684.1793146
-  },
-  {
-   "by": "6a61cab0",
-   "kind": "check",
-   "prs": [
-    1000137
-   ],
-   "shas": [
-    "25a536b109159d1843ff883b7c5125c05883d0e5"
-   ],
-   "since": 1798682903.7622826,
-   "beat": 1798683777.4428687
   },
   {
    "by": "5b849c44",
