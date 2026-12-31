@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000104,
+   "branch": "xcode-build/libraries",
+   "sha": "dcaf2a9eb6a812f3c15157e6b5ee1ef9e94141a0",
+   "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
+   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798678940.937474
+  },
+  {
    "pr": 1000103,
    "branch": "xcode-build/field-lab",
    "sha": "230bf14a2e7d9cb54a582a0cc2fd2d4420605b14",
@@ -131,8 +139,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678934.574205,
-  "beat": 1798678934.5742052
+  "since": 1798678944.4486208,
+  "beat": 1798678944.448621
  },
  "limit": 8,
  "runs": [
@@ -480,7 +488,7 @@
   1000078,
   1000092
  ],
- "last": 1000103,
+ "last": 1000104,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -541,9 +549,7 @@
   "1000078": 573,
   "1000092": 574
  },
- "clashed": [
-  "xcode-build/libraries"
- ],
+ "clashed": [],
  "behind": [
   [
    1000082,
