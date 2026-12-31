@@ -252,7 +252,10 @@ private:
         // Large effects often are soft patterns. Then some of the rows are enough, if what they work on is the same in all rows.
         const bool smooth = !f->moves && w >= 256 && r.height() >= 256 && (effect_ < 0 || (effect_ == SR_SHADER_COLOR && same_rows(in, at, r)));
         in_bands(r.height(), w, [&](int from, int to) {
-            std::vector<float> colors(w * 4), results((size_t)w * 4 * (to - from));
+            // Kept by each thread: clearing new memory for every band took as long as a simple shader.
+            static thread_local std::vector<float> colors, results;
+            if (colors.size() < (size_t)w * 4) colors.resize((size_t)w * 4);
+            if (results.size() < (size_t)w * 4 * (to - from)) results.resize((size_t)w * 4 * (to - from));
             TMEffectSpan s = {};
             // Without a color or layer, the function starts with its own values.
             s.values = shader_->values.data() + (effect_ == SR_SHADER_COLOR || effect_ == SR_SHADER_LAYER ? 0 : 1);
@@ -277,7 +280,7 @@ private:
                         const int a = std::clamp(-first, 0, w), b = std::clamp(in.width() - first, a, w);
                         std::fill_n(colors.begin(), a * 4, 0.f);
                         if (a < b) numbers(&colors[a * 4], in.getAddr32(a + first, row), layer.format == 80 ? 16 : 0, b - a);
-                        std::fill(colors.begin() + b * 4, colors.end(), 0.f);
+                        std::fill(colors.begin() + b * 4, colors.begin() + w * 4, 0.f);
                     } else {
                         for (int x = 0; x < w; x++) pixel(x + first, row, &colors[x * 4]);
                     }

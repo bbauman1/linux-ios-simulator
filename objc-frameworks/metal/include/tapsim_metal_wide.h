@@ -508,7 +508,10 @@ template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) sta
       typedef char C16 __attribute__((ext_vector_type(16)));
       typedef unsigned char B16 __attribute__((ext_vector_type(16)));
       const L4 ax = __builtin_convertvector(x[0].lo, L4) * Bytes, bx = __builtin_convertvector(x[0].hi, L4) * Bytes;
-      const auto part = [&](const L4 &left, int4 up, int4 down, float4 fx, float4 fy, int first) {
+      // Lines of the picture that come later, if the places go on like this. The processor only foresees straight rows.
+      const long ahead = ((long)(y[0][7] - y[0][0]) * (long)stride + (long)(x[0][7] - x[0][0]) * Bytes) * 4;
+      for (int i = 0; i < L; i++) __builtin_prefetch(base + (size_t)y[0][i] * stride + (size_t)x[0][i] * Bytes + ahead);
+      const auto part = [&](const L4 &left, int4 up, int4 down, float4 fx, float4 fy) {
         const L4 from = left + __builtin_convertvector(up, L4) * (long)stride, to = left + __builtin_convertvector(down, L4) * (long)stride;
         const auto two = [&](long i, long j) {
           L2 v;
@@ -525,7 +528,7 @@ template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) sta
         const short a = (short)(fx[0] * 32767.f + 0.5f), b = (short)(fx[1] * 32767.f + 0.5f), c = (short)(fx[2] * 32767.f + 0.5f), d = (short)(fx[3] * 32767.f + 0.5f);
         return mix((S16)l, (S16)r, S16{a, a, a, a, b, b, b, b, c, c, c, c, d, d, d, d});
       };
-      const S16 lo = part(ax, y[0].lo, y[1].lo, f[0].lo, f[1].lo, 0), hi = part(bx, y[0].hi, y[1].hi, f[0].hi, f[1].hi, 4);
+      const S16 lo = part(ax, y[0].lo, y[1].lo, f[0].lo, f[1].lo), hi = part(bx, y[0].hi, y[1].hi, f[0].hi, f[1].hi);
 #define TM_PLANE(k) (__builtin_convertvector(__builtin_shufflevector(lo, hi, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28), f8) * (1 / (64 * 255.f)))
       constexpr int red = Format == 80 ? 2 : 0;
       out->v[0] = TM_PLANE(red), out->v[1] = TM_PLANE(1), out->v[2] = TM_PLANE(2 - red), out->v[3] = TM_PLANE(3);
