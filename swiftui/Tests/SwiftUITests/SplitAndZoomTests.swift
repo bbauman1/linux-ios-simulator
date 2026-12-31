@@ -53,6 +53,23 @@ import Testing
         host.tap(host.control(label: "Show Sidebar"))
         #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
     }
+    private struct Links: View {
+        @State var folder: String? = "Work"
+        var body: some View {
+            List(selection: $folder) {
+                NavigationLink(value: "Work") { Marked(name: "Work") }
+                NavigationLink(value: "Home") { Marked(name: "Home") }
+            }.environment(\.columnKind, .sidebar).environment(\.pickInList) { folder = $0.base as? String; return true }
+        }
+    }
+    /// Links written one by one have no tag. The list knows them by their values.
+    @Test func linksInASidebarAreItsRows() throws {
+        func boxes(_ node: RenderNode) -> [Bool] { [node.accessibility?.container].compactMap { $0?.type == "cell" ? $0?.selected : nil } + node.children.flatMap(boxes) }
+        let host = phone(Links())
+        #expect(host.labels.contains("Work chosen") && boxes(host.render()) == [true, false])
+        host.tap(host.control(label: "Home"))
+        #expect(host.labels.contains("Home chosen") && boxes(host.render()) == [false, true])
+    }
     /// The older form has columns too where the window is wide, unless the app asks for a stack.
     @Test func olderNavigationHasColumnsInAWideWindow() {
         func pad(_ view: some View) -> ViewHost { host(834, 1210, view.environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)) }
