@@ -1,7 +1,7 @@
 import CoreGraphics
 import CoreLocation
 import FoundationAdditions
-import UIKit
+@_exported import UIKit
 
 public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
 public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }

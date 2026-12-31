@@ -119,3 +119,28 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
+
+// GNUstep writes large and small numbers as 9.2E18, and takes whole numbers out of a double, which has too few digits.
+static NSString *WrittenOut(NSString *text) {
+  NSRange e = [text rangeOfString:@"E"];
+  if (e.location == NSNotFound) return text;
+  NSInteger power = [[text substringFromIndex:e.location + 1] integerValue];
+  NSString *number = [text substringToIndex:e.location], *sign = @"", *point = @".";
+  if ([number hasPrefix:@"-"]) { sign = @"-"; number = [number substringFromIndex:1]; }
+  NSRange mark = [number rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]];
+  NSInteger whole = number.length;
+  if (mark.location != NSNotFound) { whole = mark.location; point = [number substringWithRange:mark]; number = [number stringByReplacingCharactersInRange:mark withString:@""]; }
+  whole += power;
+  if (whole <= 0) return [NSString stringWithFormat:@"%@0%@%@%@", sign, point, [@"" stringByPaddingToLength:-whole withString:@"0" startingAtIndex:0], number];
+  if (whole >= (NSInteger)number.length) return [sign stringByAppendingString:[number stringByPaddingToLength:whole withString:@"0" startingAtIndex:0]];
+  return [NSString stringWithFormat:@"%@%@%@%@", sign, [number substringToIndex:whole], point, [number substringFromIndex:whole]];
+}
+@implementation NSDecimalNumber (AppleNames)
+- (NSString *)descriptionWithLocale:(id)locale { NSDecimal d = [self decimalValue]; return WrittenOut(NSDecimalString(&d, locale)); }
+- (NSString *)description { return [self descriptionWithLocale:nil]; }
+- (NSString *)stringValue { return [self descriptionWithLocale:nil]; }
+- (long long)longLongValue { return strtoll([self stringValue].UTF8String, NULL, 10); }
+- (unsigned long long)unsignedLongLongValue { return strtoull([self stringValue].UTF8String, NULL, 10); }
+- (NSInteger)integerValue { return [self longLongValue]; }
+- (NSUInteger)unsignedIntegerValue { return [self unsignedLongLongValue]; }
+@end

@@ -175,4 +175,16 @@ for named in [false, true] {
   late.ready(); usleep(100_000); check(order == ["late"], "starts then, named \(named): \(order)")
   late.finish(); usleep(100_000); check(order == ["late", "after"] && seen, "the next one follows, named \(named): \(order) \(seen)"); watch.invalidate()
 }
+// Names that OneBusAway and its packages use
+final class Described: NSObject {
+  override var debugDescription: String { "for debugging" }
+  override func forwardingTarget(for aSelector: Selector!) -> Any? { nil }
+}
+check(String(reflecting: Described()) == "for debugging" && String(reflecting: NSString("a")) == "a", "debugDescription: \(String(reflecting: Described())) \(String(reflecting: NSString("a")))")
+let span = DateIntervalFormatter(); span.dateStyle = .none; span.timeStyle = .short; check(span.timeStyle == .short && span.dateStyle != .medium, "styles")
+var small: UInt32 = 0, large: UInt64 = 0
+check(Scanner(string: "ff8800").scanHexInt32(&small) && small == 0xff8800 && Scanner(string: "0x1ffffffff").scanHexInt64(&large) && large == 0x1ffffffff, "hexadecimal: \(small) \(large)")
+check(NSDecimalNumber(value: Int64.max).stringValue == "9223372036854775807" && NSDecimalNumber(value: UInt64.max).stringValue == "18446744073709551615" && NSDecimalNumber(value: true) == 1, "whole numbers")
+check(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue } == ["9223372036854775807", "-12.5", "1000", "0.00000000001", "-1234567890123.25"], "decimals as text: \(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue })")
+check(NSDecimalNumber(value: Int64.max).int64Value == .max && NSDecimalNumber(value: Int64.min).int64Value == .min && NSDecimalNumber(string: "-12.9").intValue == -12, "whole numbers out of decimals")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
