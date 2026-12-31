@@ -89,7 +89,7 @@ final class PackageLoader {
         if needsResolution {
             let originals = Dictionary(standIns.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
             let resolved = try resolve(local: directories.map { standIns[$0.path] ?? $0.path }, remote: remote, resolvedFiles: resolvedFiles)
-                .map { (identity: $0.identity, path: originals[$0.path] ?? $0.path) }
+                .map { (identity: $0.identity, path: try originals[$0.path] ?? sources(of: $0.identity, at: $0.path) ?? $0.path) }
             let known = Set(directories.map(\.path))
             manifests += try readManifests(resolved.filter { !known.contains($0.path) })
         }
@@ -110,6 +110,27 @@ final class PackageLoader {
     }
 
     // MARK: Reading
+
+    /// Packages that only bring a finished library for Apple's machines, and where its sources are, with the same version numbers.
+    private static let sourceOf = ["lottie-spm": "https://github.com/airbnb/lottie-ios"]
+
+    /// The folder with the sources of a package that only has a finished library. Nil for all others, and when they can't be fetched:
+    /// then the library gets a stand-in.
+    private func sources(of identity: String, at path: String) throws -> String? {
+        guard let address = Self.sourceOf[identity] else { return nil }
+        let version = try runProcess(["git", "-C", path, "describe", "--tags", "--exact-match"]).output.trimmed
+        guard !version.isEmpty else { return nil }
+        let folder = options.locations.packages.appending(path: "from-source/\(identity)-\(version)"), unfinished = folder + ".new"
+        if Files.exists(folder.appending(path: "Package.swift")) { return folder }
+        try? FileManager.default.removeItem(atPath: unfinished)
+        try FileManager.default.createDirectory(atPath: folder.deletingLastPathComponent, withIntermediateDirectories: true)
+        let result = try runProcess(["git", "clone", "-q", "--depth", "1", "--branch", version, address, unfinished])
+        guard result.status == 0, rename(unfinished, folder) == 0 else {
+            graph.diagnostics.warn("the sources of \(identity) \(version) could not be fetched from \(address): \(result.errors.trimmed)")
+            return nil
+        }
+        return folder
+    }
 
     /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
     /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
