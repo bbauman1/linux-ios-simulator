@@ -880,6 +880,8 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.navigator) private var navigator
     @Environment(\.isInList) private var isInList
     @Environment(\.pickInList) private var pickInList
+    @Environment(\.sidebarChosen) private var sidebarChosen
+    @Environment(\.isOnChosenRow) private var isOnChosenRow
     @Environment(\.rowBadge) private var rowBadge
     @Environment(\.columnKind) private var column
     @Environment(\.usesGlass) private var usesGlass
@@ -909,11 +911,13 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } } label: { row.transformEnvironment(\.self) { if isShown, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } } label: { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(target == nil || navigator == nil && pickInList == nil)
             if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown } } else { button }
         }
     }
+    /// Whether it is, or is in, the chosen row of a sidebar. A button's style would take the colors of that away.
+    private var isChosen: Bool { if isOnChosenRow { true } else if case .value(let value)? = target { sidebarChosen?.contains(value) == true } else { false } }
     /// Whether its view is in the next column of an older split view.
     private var isShown: Bool { openedInColumn != nil && openedInColumn == (tapped ?? opened) }
     @ViewBuilder private var row: some View {
@@ -924,7 +928,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                     ForEach(children) { $0 }
                     Spacer()
                     if rowBadge == nil, let badge = children.lazy.compactMap(\.traits.list.badge).first { badge }
-                    if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                    if arrow != .hidden, column != .sidebar { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
                     // A badge of the link itself is after the arrow.
                     if let rowBadge { rowBadge.padding(.leading, 2 + 2 / 3) }
                 }

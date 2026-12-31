@@ -138,7 +138,7 @@ struct SplitColumns: View {
     private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: AnyShapeStyle? = nil, isFirstOfThree: Bool = false, isLone: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
             .environment(\.openedInColumn, !isOlder ? nil : kind == .sidebar && content != nil ? openedContent?.id : kind == .none && !isLone ? nil : openedDetail?.id)
-            .environment(\.isLoneColumn, isLone).transformEnvironment(\.navigationLinkIndicatorVisibility) { if isOlder, usesGlass, kind != .none || isLone { $0 = .hidden } }
+            .environment(\.isLoneColumn, isLone).transformEnvironment(\.navigationLinkIndicatorVisibility) { if usesGlass, kind != .none || isLone { $0 = .hidden } }
             .environment(\.splitToggle, toggle).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
@@ -200,7 +200,9 @@ struct ColumnShade: View {
 }
 /// Which rows of a sidebar are chosen. Their text has the tint, and is a little bolder.
 private struct SidebarChosenKey: EnvironmentKey { static var defaultValue: Set<AnyHashable>? { nil } }
+private struct OnChosenRowKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    var isOnChosenRow: Bool { get { self[OnChosenRowKey.self] } set { self[OnChosenRowKey.self] = newValue } }
     var sidebarChosen: Set<AnyHashable>? { get { self[SidebarChosenKey.self] } set { self[SidebarChosenKey.self] = newValue } }
     func choosing(_ tag: @autoclosure () -> AnyHashable) -> EnvironmentValues {
         guard let chosen = sidebarChosen, chosen.contains(tag()) else { return self }
@@ -211,6 +213,7 @@ extension EnvironmentValues {
         var env = self
         (env.sidebarChosen, env.foregroundStyle, env.fontWeight) = (nil, AnyShapeStyle(TintShapeStyle()), .medium)
         // On iOS 27.2 the box has the tint, and everything on it is white.
+        env.isOnChosenRow = true
         if usesGlass { (env.foregroundStyle, env.fontWeight, env.tint) = (AnyShapeStyle(Color.white), fontWeight, AnyShapeStyle(Color.white)) }
         return env
     }
