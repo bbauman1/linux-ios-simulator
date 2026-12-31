@@ -779,6 +779,15 @@ final class Rewriter: SyntaxVisitor {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
         return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
     }
+    /// An optional member of a protocol, such as a text input's keyboardAppearance, is an optional on Apple's platforms: `case .dark?:`
+    override func visit(_ n: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
+        if let member = n.subject.as(MemberAccessExprSyntax.self), member.base != nil, Self.textTraits.contains(member.declName.baseName.text),
+           n.cases.contains(where: { $0.as(SwitchCaseSyntax.self)?.label.as(SwitchCaseLabelSyntax.self)?.caseItems.contains { $0.pattern.trimmedDescription.hasSuffix("?") } == true }) {
+            let place = range(n.subject); edits.append((place.lowerBound..<place.lowerBound, "_optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+        }
+        return .visitChildren
+    }
+    private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
         if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {

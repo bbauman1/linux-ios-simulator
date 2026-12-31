@@ -30,6 +30,14 @@ struct Pan: UIGestureRecognizerRepresentable {
         if recognizer.state == .began { log.append("began") } else if recognizer.state == .ended { log.append("ended") }
     }
 }
+/// Counts the touches that UIKit gives it.
+final class Plain: UIView {
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { log.append("plain") }
+}
+struct Inner: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { let v = Plain(); v.backgroundColor = .orange; return v }
+    func updateUIView(_ v: UIView, context: Context) {}
+}
 struct Page: View {
     @State private var count = 0
     @State private var taps = 0
@@ -40,6 +48,9 @@ struct Page: View {
             Button("Press") { log.append("button") }.frame(width: 200, height: 100)
             VStack(spacing: 0) { Color.green; Button("In") { log.append("inside") }.frame(width: 200, height: 50) }
                 .frame(width: 200, height: 100).contentShape(Rectangle()).gesture(Tap(name: "around", count: $taps))
+            Inner().frame(width: 200, height: 40).gesture(Tap(name: "on UIKit", count: $taps))
+            VStack(spacing: 0) { Color.gray; Inner().frame(width: 200, height: 20) }.frame(width: 200, height: 40).gesture(Tap(name: "outside UIKit", count: $taps))
+            ZStack { Color.pink.gesture(Tap(name: "behind", count: $taps)); Inner() }.frame(width: 200, height: 40)
         }
         .coordinateSpace(.named("page"))
     }
@@ -60,7 +71,7 @@ struct Page: View {
         func check(_ name: String, _ ok: Bool) { if !ok { failed += 1; print("FAILED \(name): \(log), moved \(moved)") }; log = [] }
         func tap(_ x: Double, _ y: Double) { touch(0, 1, x, y); advance(0.05); touch(3, 1, x, y); advance(0.5) }
         advance(0.1)
-        let x = window!.bounds.midX - 100, y = window!.bounds.midY - 200
+        let x = window!.bounds.midX - 100, y = window!.bounds.midY - 260
         tap(x + 30, y + 40)
         check("a tap", log == ["red 30,40 page 30,40 count 1"])
         tap(x + 50, y + 60)
@@ -71,6 +82,12 @@ struct Page: View {
         check("a button in a view with a tap", log == ["inside"])
         tap(x + 100, y + 320)
         check("beside that button", log == ["around 100,20 page 100,320 count 1"])
+        tap(x + 100, y + 410)
+        check("a tap on a UIKit view", log == ["plain", "on UIKit 100,10 page 100,410 count 2"])
+        tap(x + 100, y + 470)
+        check("a tap on a UIKit view in a SwiftUI view", log == ["plain", "outside UIKit 100,30 page 100,470 count 3"])
+        tap(x + 100, y + 500)
+        check("a tap on a UIKit view above another view", log == ["plain"])
         tap(x + 100, y + 150)
         check("a tap where only a pan is", log == [])
         touch(0, 1, x + 20, y + 150); advance(0.02)

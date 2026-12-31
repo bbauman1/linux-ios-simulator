@@ -17,6 +17,21 @@ final class Guide: NSObject, UINavigationControllerDelegate, UITableViewDelegate
         check(delegate.responds(to: shown), true)
         check(delegate.responds(to: #selector(UINavigationControllerDelegate.navigationController(_:willShow:animated:))), false)
         check(delegate.isKind(of: Guide.self), true); check(delegate.isKind(of: UIView.self), false)
+        check(UITextField().conforms(to: UITextInput.self), true); check(UIView().conforms(to: UITextInput.self), false)
+        let field = UITextField()
+        field.keyboardAppearance = .dark
+        let input: any UITextInput = field
+        var isDark = false
+        switch input.keyboardAppearance {
+        case .dark?: isDark = true
+        default: break
+        }
+        check(isDark, true)
+        switch field.keyboardAppearance {
+        case .dark: isDark = false
+        default: break
+        }
+        check(isDark, false)
         print(failures == 0 ? "delegate-names: all checks passed" : "delegate-names: \(failures) checks failed"); exit(failures == 0 ? 0 : 1)
     }
 }

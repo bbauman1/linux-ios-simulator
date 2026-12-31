@@ -150,7 +150,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   if (t.phase == UITouchPhaseBegan) {
     t.view = [self hitTest:t.simLocation withEvent:e];
     NSMutableArray *gs = [NSMutableArray new];
-    for (UIView *v = t.view; v; v = v.superview) {
+    // A UIKit view inside SwiftUI isn't a subview of the views whose gesture recognizers are around it, and says where they start.
+    for (UIView *v = t.view; v; v = objc_getAssociatedObject(v, sel_registerName("simTouchesAbove")) ?: v.superview) {
       if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simTouchDown];
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
