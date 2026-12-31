@@ -366,7 +366,16 @@ void SIMStartFreshAnimations(void) {
 - (CGRect)frame {
   CGRect b = self.bounds; CGPoint p = self.position, a = self.anchorPoint;
   CGRect local = CGRectMake(-a.x * b.size.width, -a.y * b.size.height, b.size.width, b.size.height);
-  return CGRectOffset(CGRectApplyAffineTransform(local, self.affineTransform), p.x, p.y);
+  CATransform3D t = self.transform;
+  if (t.m14 == 0 && t.m24 == 0 && t.m44 == 1) return CGRectOffset(CGRectApplyAffineTransform(local, self.affineTransform), p.x, p.y);
+  // Seen in perspective: the outline of the four corners
+  CGFloat x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+  for (int i = 0; i < 4; i++) {
+    CGFloat x = i & 1 ? CGRectGetMaxX(local) : CGRectGetMinX(local), y = i & 2 ? CGRectGetMaxY(local) : CGRectGetMinY(local);
+    CGFloat w = MAX(t.m14 * x + t.m24 * y + t.m44, 1e-3), a = (t.m11 * x + t.m21 * y + t.m41) / w, b = (t.m12 * x + t.m22 * y + t.m42) / w;
+    x0 = MIN(x0, a); x1 = MAX(x1, a); y0 = MIN(y0, b); y1 = MAX(y1, b);
+  }
+  return CGRectMake(p.x + x0, p.y + y0, x1 - x0, y1 - y0);
 }
 - (void)setFrame:(CGRect)f {
   f = CGRectStandardize(f);
