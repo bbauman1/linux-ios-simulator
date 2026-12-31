@@ -83,7 +83,7 @@ private struct ShareSheet: View {
                     Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.accessibilityLabel("Close")
+                Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.buttonStyle(.plain).accessibilityLabel("Close")
             }
             Button {
                 TextEditing.clipboard.write(texts.joined(separator: "\n"))
