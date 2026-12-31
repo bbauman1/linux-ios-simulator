@@ -43,30 +43,6 @@
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
   },
   {
-   "pr": 1000160,
-   "branch": "swiftui/merge",
-   "sha": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
-   "title": "Heights of empty texts, dots in shortened texts, and commands that keep their state",
-   "body": "SwiftUI: the last findings of earlier reviews, and text heights measured on Apple's simulator.\n\n- An empty text has no width but is 14 points high, as on iOS 18 and 27.\n- Texts shortened at the start or in the middle show their dots when a text renderer draws them.\n- A sideways lazy row grows when taller cells further on come into view.\n- A background given to a subscription store itself is drawn.\n- An app's commands keep their state between keyboard shortcuts.\n- Small capitals are read aloud as they were written.",
-   "since": 1798687778.9866338,
-   "ok": "c848e336d554a3eb52c69bc4435e0cfe10b040c3",
-   "on": "6b97afda0a80943c2eb1a6ac6c468559b95d481c",
-   "hurry": false,
-   "pull": 628
-  },
-  {
-   "pr": 1000165,
-   "branch": "rendering/engine",
-   "sha": "9c3b37480fe22eed1660471d75894cc074318c4d",
-   "title": "Read and write more kinds of image files, and faster distortion effects",
-   "body": "**Image files**\n- Read: animated PNG, TIFF (all common kinds: grey, colours, tables, CMYK, 1 to 32 bits; plain, LZW, PackBits and Deflate; strips, tiles and pages), BMP with runs, and icons with all their sizes. They work in ImageIO for Swift and Objective-C, and in `UIImage`.\n- Write: animated PNG, TIFF, HEIC and AVIF, and `UIImage.heicData()`.\n- Pillow, ImageMagick and FFmpeg read 60 test files next to ours: at most one level apart. 6,000 damaged files don't crash it.\n- `setup.sh` and `install.sh` add libheif's two encoder plugins (about 60 KB each; the libraries behind them come with FFmpeg already). Without them only writing HEIC and AVIF fails, with a line that says what to install.\n\n**Text**\n- Raised and lowered text makes its line taller on its side and keeps the room on the other, as measured in SwiftUI on iOS 18.0 and 27.2.\n\n**Shaders**\n- Metal functions with an index inside an index (`a[b[0]]`) run on eight pixels at once.\n- Distortion effects: a full page takes about 6 ms on four cores, was 17.\n- Effects that twist a page (swirls) read the page ahead: about 19 ms for two pages at once, was 24.\n\n**Metal**\n- With four samples a pixel, edges on targets with 16 or 32 bits a channel could count a wrong sample since #613. `metal_shader_tests` found it.\n\nTests: renderer, ImageIO in both languages, an index inside an index in a Metal shader.",
-   "since": 1798688613.0174263,
-   "hurry": false,
-   "ok": "9c3b37480fe22eed1660471d75894cc074318c4d",
-   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0",
-   "pull": 629
-  },
-  {
    "pr": 1000166,
    "branch": "mixed-apps/wikipedia-opens",
    "sha": "2712111622925f36d72334c07854e1acf7b843cc",
@@ -380,9 +356,6 @@
  ],
  "failed": [],
  "landed": [
-  1000007,
-  1000010,
-  1000007,
   1000010,
   508,
   1000008,
@@ -579,7 +552,10 @@
   1000157,
   1000157,
   1000159,
-  1000163
+  1000163,
+  1000163,
+  1000160,
+  1000165
  ],
  "last": 1000178,
  "pulls": {
