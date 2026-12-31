@@ -120,6 +120,14 @@
    "title": "Free removed views, place status items, and fix faults that reviews found",
    "body": "SwiftUI and Swift Charts: smaller faults that reviews of earlier pull requests found, and places measured on Apple's simulator.\n\n- Views that were removed from the screen are freed. Before, they stayed in memory for as long as the app ran.\n- Status items are in the middle of the bottom bar, the first other item is at the start and the rest at the end, on iOS 18 and 27.\n- On iOS 27, a value that doesn't fit beside its label in a form goes below it.\n- Scrolling charts choose their date labels and number steps by the part that is visible.\n- Items in a toolbar keep their state when another item before them comes or goes.\n- Several scroll views flash their bars at once. Keys are offered to key handlers once, and a view that leaves gives up the keyboard focus.\n- A change that is taken back in the same moment without an animation stops the motion. The push transition leaves towards the opposite edge.\n- Menu styles with own state, slider ticks, color picker order, time texts, file export, document scenes, and names of exported files are corrected too.",
    "since": 1798685679.5799093
+  },
+  {
+   "pr": 1000152,
+   "branch": "xcode-build/libraries",
+   "sha": "6c23c0832affd568ee575eec197eec107e823c91",
+   "title": "Storyboard fixes, Swift 4 names, packages for iOS 27, and drag containers",
+   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `#bundle`, `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798685839.6571777
   }
  ],
  "refused": {
@@ -135,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798685829.2104888,
-  "beat": 1798685829.2104888
+  "since": 1798685842.344192,
+  "beat": 1798685842.344192
  },
  "limit": 8,
  "runs": [
@@ -475,7 +483,7 @@
   1000130,
   1000141
  ],
- "last": 1000151,
+ "last": 1000152,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
