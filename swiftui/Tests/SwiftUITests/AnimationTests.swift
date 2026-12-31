@@ -710,6 +710,29 @@ import Testing
         h.advance(to: 9)
         #expect(card().map { [0, 59].contains($0.minY) } == true)
     }
+    /// Measured on iOS: in half a second it grows by 7 percent, and by 13 once the menu is open.
+    @Test(arguments: [18, 27]) func heldViewsGrowBeforeTheirMenuOpens(ios: Int) throws {
+        let h = phone(Color.teal.frame(width: 200, height: 120).contextMenu { Button("Copy") {} }, ios: ios), middle = CGPoint(x: 201, y: 450)
+        func scales(_ node: RenderNode) -> [CGFloat] {
+            node.transforms.compactMap { if case .scale(let x, _, _) = $0, x != 1 { x } else { nil } } + node.children.flatMap(scales)
+        }
+        #expect(scales(h.update()).isEmpty)
+        h.touchBegan(at: middle, time: 0)
+        h.advance(to: 0.05)
+        #expect(scales(h.update()).isEmpty)
+        h.advance(to: 0.15)
+        #expect(scales(h.update()) == [1.07])
+        h.touchMoved(at: CGPoint(x: 201, y: 500), time: 0.2)
+        #expect(scales(h.update()).isEmpty)
+        h.touchEnded(at: CGPoint(x: 201, y: 500), time: 0.3)
+        h.touchBegan(at: middle, time: 1)
+        h.advance(to: 1.2)
+        #expect(scales(h.update()) == [1.07])
+        h.advance(to: 1.6)
+        #expect(h.element(label: "Copy") != nil)
+        #expect(scales(h.update()).contains { abs($0 - 1.13) < 0.001 })
+        #expect(!scales(h.update()).contains(1.07))
+    }
     @Test func lastRowsOfMenusComeLater() throws {
         struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
         let h = phone(Page()), player = Player(h)

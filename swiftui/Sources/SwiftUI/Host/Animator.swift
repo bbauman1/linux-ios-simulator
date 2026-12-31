@@ -494,8 +494,14 @@ import Foundation
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
             case .unroll(let height, let radius):
                 Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
-            case .cut(let part, let radius):
-                if away > 0 { Self.show(max(size.height * (1 - part * away), 1), of: &node, cornerRadius: radius) }
+            case .cut(let part, let radius, let isAbove):
+                guard away > 0 else { break }
+                let shown = max(size.height * (1 - part * away), 1)
+                Self.show(shown, of: &node, cornerRadius: radius)
+                if isAbove, size.height > 0 {
+                    node.frame.origin.y += size.height - shown
+                    if case .scale(let x, let y, let anchor)? = node.transforms.last { node.transforms[node.transforms.count - 1] = .scale(x: x, y: y, anchor: UnitPoint(x: anchor.x, y: shown / size.height)) }
+                }
             case .glass(let offset, let scale):
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
@@ -525,6 +531,7 @@ import Foundation
                 }
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
+            case .shadow: node.shadow?.color.opacity *= Float(min(max(1 - away, 0), 1))
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
