@@ -6,7 +6,9 @@
    "sha": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
    "title": "Restart a running app with new arguments, and tell old-style UIKit apps that they leave the screen",
    "body": "Two agents that used the last release reported these.\n\n- `tapsim run --background` refused to start an app that was already running if the arguments after `--` were different, and an agent that missed the message carried on with the old app. It now starts the app again with the new arguments. A different app in the same session is still refused.\n- UIKit apps without scenes never heard `applicationDidEnterBackground` and `applicationWillEnterForeground`, so what they save there was lost when the app was stopped. UIKit makes a scene for such apps, and only that scene was told.\n- Lost `UserDefaults` were already repaired on main: changes are written a tenth of a second later, and before an app stops. Two new test apps, `26-saving-swiftui` and `26-saving-uikit`, change a setting, save as they enter the background, restart and look whether everything is there. They run in the merge test.\n\nChecked with a SwiftUI app and UIKit apps with and without a scene delegate: restart at once, restart after 3 seconds, stop and run again, and `kill -9` half a second after a change.",
-   "since": 1798675953.6285346
+   "since": 1798675953.6285346,
+   "ok": "28e6cbe30b528cc5656d6624f013bf53032cfb38",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
    "pr": 1000087,
@@ -145,8 +147,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676415.894764,
-  "beat": 1798676415.894764
+  "since": 1798676418.358069,
+  "beat": 1798676418.358069
  },
  "limit": 8,
  "runs": [
@@ -173,18 +175,6 @@
    ],
    "since": 1798675885.8541543,
    "beat": 1798676325.0068648
-  },
-  {
-   "by": "d63b653d",
-   "kind": "check",
-   "prs": [
-    1000088
-   ],
-   "shas": [
-    "28e6cbe30b528cc5656d6624f013bf53032cfb38"
-   ],
-   "since": 1798675958.7162805,
-   "beat": 1798676385.2798657
   },
   {
    "by": "5c017132",
