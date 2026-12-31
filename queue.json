@@ -109,6 +109,14 @@
    "title": "Sound players are made at once and leave no files behind",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nA game that makes a pool of sound players at launch froze for about 2 seconds, and left a temporary file behind for each player made from data.\n\n**Speed:** each `AVAudioPlayer` started ffprobe and waited for it. The length, channels and rate of WAV, AIFF, CAF, MP3 and AAC in M4A now come straight from the file's header. Anything unusual (Apple Lossless, fragmented files, HE-AAC) still goes to ffprobe, once per file.\n\n| In an app, debug build, four cores | Before | Now |\n| --- | --- | --- |\n| 10 players from one WAV file | about 1000 ms (reported) | 1.1 to 1.5 ms |\n| 10 players from data | about 1100 ms (reported) | 0.4 to 0.6 ms |\n| 21 players from data | about 2 s (reported) | 0.2 to 0.3 ms |\n\n**Files:** `AVAudioPlayer(data:)` keeps the sound in a nameless file in memory, which players of the same sound share. It is gone when the app ends, also after a crash or a kill.\n\n**Checks:** SoundTests passes 91 of 91, with new ones for pools, data that isn't sound, files left behind, and lengths of 11 kinds of files. An app that was started, restarted and stopped three times left no files (62 per two launches before).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798678652.7086046
+  },
+  {
+   "pr": 1000101,
+   "branch": "viewer/clear-help",
+   "sha": "0069126b8ca1ee8378aea5b0491a3421c006ee38",
+   "title": "Clear help, a version command, and the app folder anywhere",
+   "body": "Three agents that built apps with tapsim tripped over the same things. Now:\n\n- `tapsim run --help`, `build --help` and `test --help` print the help. They started a build.\n- `tapsim --version` and `tapsim version` say which version it is.\n- The app folder can stand anywhere before `--`. `tapsim run --background myapp` ignored the folder and built the current one.\n- `tapsim help <something unknown>` says so, an unknown command mentions that the installed version may be older than the README, and the help names `tapsim` everywhere, not `simview`.\n- `tapsim help settings` lists the settings for camera, photos, location, permissions and more, such as `SIM_CAMERA=allow`. They were only in the frameworks' README.\n\nTried with stand-in build tools: each kind of command line gets its folder, options and app arguments to the right place.",
+   "since": 1798678744.5305488
   }
  ],
  "refused": {
@@ -122,8 +130,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678745.7889853,
-  "beat": 1798678745.7889853
+  "since": 1798678749.0946112,
+  "beat": 1798678749.0946112
  },
  "limit": 8,
  "runs": [
@@ -417,7 +425,7 @@
   1000078,
   1000092
  ],
- "last": 1000100,
+ "last": 1000101,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
