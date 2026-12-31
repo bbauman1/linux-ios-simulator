@@ -49,6 +49,8 @@ public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Se
     public static func _sim(retaining ref: UnsafeMutableRawPointer) -> CTFont { sr_retain(ref); return CTFont(taking: OpaquePointer(ref)) }
     public var _simRef: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
 
+    /// For uikit-bridge/: the same font.
+    public convenience init(_same font: CTFont) { sr_retain(font._simRef); self.init(taking: font.ref, matrix: font.matrix) }
     public convenience init(_ name: CFString, size: CGFloat) { let font = CTFontCreateWithName(name, size, nil); sr_retain(font._simRef); self.init(taking: font.ref) }
     public convenience init(_ descriptor: CTFontDescriptor, size: CGFloat) { let font = CTFontCreateWithFontDescriptor(descriptor, size, nil); sr_retain(font._simRef); self.init(taking: font.ref) }
     public convenience init(_ type: CTFontUIFontType, size: CGFloat, language: CFString? = nil) {
