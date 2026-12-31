@@ -540,7 +540,9 @@ final class PackageLoader {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
         // SwiftPM puts what it downloads beside the folder with the packages.
-        let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+        // It writes the package's name in small letters there, whatever its address says.
+        let artifacts = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts"), package = directory.lastPathComponent
+        let folder = [package, package.lowercased()].map { artifacts.appending(path: "\($0)/\(name)") }.first(where: Files.isDirectory) ?? artifacts
         return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
     }
 
