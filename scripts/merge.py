@@ -314,14 +314,20 @@ def choose(queue, own):
     if length: return "train", [waiting[pr] for pr in length]
     if unchecked: return "check", [waiting[unchecked[0]]]
 
+def hurry(queue, wanted):
+    """Moves a branch to the front. It doesn't wait for the trains that began before it, either."""
+    for entry in queue["waiting"]: entry["hurry"] = wanted in (entry["branch"], str(number(entry)))
+    queue["waiting"].sort(key=lambda e: not e["hurry"])
+
 def next_train(queue, waiting, runs, unchecked):
     trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
     bad = failures(queue)
     behind = held(queue)
     clashing = {pr for run in runs for pr in run.get("clashing", [])} | behind
     # The first in line may be at odds with a later one that is in the trains already. It gets its own, or it would lose every time.
+    # So does one that somebody moved to the front.
     first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
-    if first in clashing and not bad and not any(first in train for train in trains): return [first]
+    if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
     if len(trains) >= TRAINS: return None
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
@@ -632,7 +638,7 @@ def main():
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
     if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
-        if sys.argv[1] == "--first": return change(lambda queue: queue["waiting"].sort(key=lambda e: sys.argv[2].lstrip("#") not in (e["branch"], str(number(e))))) and None
+        if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()
