@@ -328,7 +328,7 @@ FIXES = {
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^- \((BOOL|void)\) (begin|end)ContentAccess;', r'- (\1) \2ContentAccess __attribute__((swift_name("\2ContentAccess()")));'), (r'^- \(BOOL\) isContentDiscarded;', '- (BOOL) isContentDiscarded __attribute__((swift_name("isContentDiscarded()")));'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^- \(id\) init;', r'NS_ASSUME_NONNULL_END\n#ifdef __swift__\n- (nonnull id) init;\n#else\n- (id) init;\n#endif\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -413,6 +413,9 @@ __attribute__((swift_attr("@Sendable"))) \g<0>
 SENDABLE = {'NSTimer.h': ['GSTimerBlock'], 'NSNotification.h': ['GSNotificationBlock'], 'NSOperation.h': ['GSOperationCompletionBlock', 'GSBlockOperationBlock'],
             'NSProcessInfo.h': ['GSPerformExpiringActivityBlock'], 'NSThread.h': ['GSThreadBlock'],
             'NSURLSession.h': ['GSNSURLSessionDataCompletionHandler', 'GSNSURLSessionDownloadCompletionHandler']}
+
+# Code may redeclare init as one that can fail, and implements NSDiscardableContent under Apple's names.
+FIXES['NSObject.h'] += [(r'^- \((BOOL|void)\) (begin|end)ContentAccess;', r'- (\1) \2ContentAccess __attribute__((swift_name("\2ContentAccess()")));'), (r'^- \(BOOL\) isContentDiscarded;', '- (BOOL) isContentDiscarded __attribute__((swift_name("isContentDiscarded()")));'), (r'^- \(id\) init;', r'NS_ASSUME_NONNULL_END\n#ifdef __swift__\n- (nonnull id) init;\n#else\n- (id) init;\n#endif\nNS_ASSUME_NONNULL_BEGIN')]
 
 def sendable(text, name):
     mark = '(__attribute__((swift_attr("@Sendable"))) ^'
