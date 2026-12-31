@@ -52,3 +52,5 @@ func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " 
 }
 
 class Matrix: NSObject { var v = SIMD4<Float>(1, 2, 3, 4), n = 1, w = SIMD4<Double>(repeating: 2); override var hash: Int { 77 } }
+/// Without a name for Objective-C: the header gives it the mangled one, and clang still links to the short one.
+class Unnamed: NSObject { @objc class func word() -> String { "unnamed" } }

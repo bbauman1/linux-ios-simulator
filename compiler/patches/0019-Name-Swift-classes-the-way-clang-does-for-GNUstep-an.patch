@@ -1,19 +1,19 @@
-From 9896d42fecb82434d7edc9fb6f3adead93cfc7f7 Mon Sep 17 00:00:00 2001
+From 29286634f534a98a63a491c81509ef8fa7c24ad4 Mon Sep 17 00:00:00 2001
 From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
 Date: Thu, 31 Dec 2026 00:23:54 +0000
 Subject: [PATCH] Name Swift classes the way clang does for GNUstep, and call
  class methods through Objective-C subclasses
 
 ---
- lib/IRGen/GenMeta.cpp  | 42 ++++++++++++++++++++++++++++--------------
- lib/IRGen/IRGenSIL.cpp | 18 ++++++++++++++++--
- 2 files changed, 44 insertions(+), 16 deletions(-)
+ lib/IRGen/GenMeta.cpp  | 45 +++++++++++++++++++++++++++++-------------
+ lib/IRGen/IRGenSIL.cpp | 18 +++++++++++++++--
+ 2 files changed, 47 insertions(+), 16 deletions(-)
 
 diff --git a/lib/IRGen/GenMeta.cpp b/lib/IRGen/GenMeta.cpp
-index a34f5bef..d09ca0f6 100644
+index a34f5bef..091fac13 100644
 --- a/lib/IRGen/GenMeta.cpp
 +++ b/lib/IRGen/GenMeta.cpp
-@@ -5325,20 +5325,34 @@ static void emitObjCClassSymbol(IRGenModule &IGM, ClassDecl *classDecl,
+@@ -5325,20 +5325,37 @@ static void emitObjCClassSymbol(IRGenModule &IGM, ClassDecl *classDecl,
      return;
    llvm::SmallString<64> buffer;
    auto name = classDecl->getObjCRuntimeName(buffer);
@@ -31,34 +31,37 @@ index a34f5bef..d09ca0f6 100644
 -  ApplyIRLinkage({link.getLinkage(), link.getVisibility(), link.getDLLStorage()})
 -      .to(ref, link.isForDefinition());
 -  IGM.addUsedGlobal(ref);
-+  auto emitNames = [&](StringRef name, llvm::GlobalValue::LinkageTypes linkage) {
++  auto emitNames = [&](StringRef name, llvm::GlobalValue::LinkageTypes linkage,
++                       llvm::GlobalValue::VisibilityTypes visibility) {
 +    // A subclass written in Objective-C names the class itself.
 +    auto *super = llvm::GlobalAlias::create(
 +        metadataTy, ptrTy->getAddressSpace(), linkage,
 +        "._OBJC_CLASS_" + name, metadata, &IGM.Module);
-+    ApplyIRLinkage({linkage, link.getVisibility(), link.getDLLStorage()})
++    ApplyIRLinkage({linkage, visibility, link.getDLLStorage()})
 +        .to(super, link.isForDefinition());
 +    auto *ref = new llvm::GlobalVariable(
 +        IGM.Module, metadata->getType(), /*constant*/ false, linkage,
 +        metadata, "._OBJC_REF_CLASS_" + name);
 +    ref->setSection("__objc_class_refs");
 +    ref->setAlignment(llvm::MaybeAlign(IGM.getPointerAlignment().getValue()));
-+    ApplyIRLinkage({linkage, link.getVisibility(), link.getDLLStorage()})
++    ApplyIRLinkage({linkage, visibility, link.getDLLStorage()})
 +        .to(ref, link.isForDefinition());
 +    IGM.addUsedGlobal(ref);
 +  };
-+  emitNames(name, link.getLinkage());
++  emitNames(name, link.getLinkage(), link.getVisibility());
 +
 +  // Clang uses the interface's name for these symbols, even when the generated
 +  // header gives the class another name for the runtime. Two modules may have
-+  // classes with the same name, so these are weak.
++  // classes with the same name, so these are weak. They are also hidden: in a
++  // shared library they would take the place of another library's class.
 +  auto shortName = classDecl->getName().str();
 +  if (classDecl->isObjC() && classDecl->getDeclContext()->isModuleScopeContext() &&
 +      classDecl->getFormalAccess() >= AccessLevel::Internal &&
 +      !llvm::GlobalValue::isLocalLinkage(link.getLinkage()) &&
 +      shortName != name &&
 +      !IGM.Module.getNamedValue(("._OBJC_REF_CLASS_" + shortName).str()))
-+    emitNames(shortName, llvm::GlobalValue::WeakAnyLinkage);
++    emitNames(shortName, llvm::GlobalValue::WeakAnyLinkage,
++              llvm::GlobalValue::HiddenVisibility);
  }
  
  /// Check whether the metadata update strategy requires runtime support that is

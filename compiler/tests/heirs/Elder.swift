@@ -12,5 +12,5 @@ import Foundation
   @objc open dynamic class func origin() -> String { "from " + NSStringFromClass(self) }
   deinit { print("ok   gone \(years)") }
 }
-/// Without a name for Objective-C: the header gives it the mangled one, and clang still links to the short one.
-open class Cousin: NSObject { @objc open dynamic class func word() -> String { "cousin" } }
+/// Without a name for Objective-C
+public class Quiet: NSObject {}
