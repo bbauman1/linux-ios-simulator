@@ -1440,6 +1440,10 @@ static void TestLiquidLens(NSString *root) {
   CHECK(done == before + 1);
 }
 static void TestStore(NSString *root) {
+  CGFloat corner = [[UIScreen.mainScreen valueForKey:@"_displayCornerRadius"] doubleValue];
+  CGRect camera = [[[UIScreen.mainScreen valueForKey:@"_exclusionArea"] valueForKey:@"rect"] CGRectValue];
+  BOOL island = SIMScreenSafeArea().top >= 59;
+  CHECK((camera.size.width == 125) == island && (!island || (corner >= 55 && fabs(CGRectGetMidX(camera) - UIScreen.mainScreen.bounds.size.width / 2) < 0.01)));
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
   NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];

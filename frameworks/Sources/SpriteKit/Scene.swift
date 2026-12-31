@@ -28,7 +28,7 @@ extension SKSceneDelegate {
   open private(set) lazy var physicsWorld = SKPhysicsWorld(self)
   private var loaded = false
 
-  @MainActor public override init() { super.init(); start() }
+  @preconcurrency @MainActor public override init() { super.init(); start() }
   public init(size: CGSize) { super.init(); self.size = size; start() }
   /// Scene files call `sceneDidLoad` themselves, once their nodes are there.
   public required init?(coder: NSCoder) { super.init(coder: coder); isUserInteractionEnabled = true; shouldEnableEffects = false }

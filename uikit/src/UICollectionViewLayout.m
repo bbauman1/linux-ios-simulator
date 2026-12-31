@@ -184,7 +184,7 @@ CHANGED(CGSize, _itemSize, setItemSize) CHANGED(CGSize, _estimatedItemSize, setE
 CHANGED(CGSize, _headerReferenceSize, setHeaderReferenceSize) CHANGED(CGSize, _footerReferenceSize, setFooterReferenceSize)
 CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFlowLayoutSectionInsetReference, _sectionInsetReference, setSectionInsetReference) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
 + (Class)invalidationContextClass { return [UICollectionViewFlowLayoutInvalidationContext class]; }
-- (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0; }
+- (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0 || _itemSize.width == UICollectionViewFlowLayoutAutomaticSize.width; }
 - (void)prepareLayout {
   UICollectionView *v = self.collectionView;
   id<UICollectionViewDelegateFlowLayout> d = (id)v.delegate;
@@ -229,7 +229,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
         BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;
-        z = _asked[p] ? _asked[p].CGSizeValue : automatic ? _itemSize : _estimatedItemSize;
+        z = _asked[p] ? _asked[p].CGSizeValue : !automatic && _estimatedItemSize.width > 0 ? _estimatedItemSize : _itemSize.width == UICollectionViewFlowLayoutAutomaticSize.width ? CGSizeMake(50, 50) : _itemSize;
       }
       e.size = z;
       CGFloat w = side ? z.height : z.width;

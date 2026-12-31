@@ -59,6 +59,7 @@ extension CIImage {
         self.init(cgImage: picture, options: options)
     }
 }
+public typealias UIActionHandler = (UIAction) -> Void
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }

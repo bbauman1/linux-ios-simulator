@@ -522,7 +522,16 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   [w makeKeyAndVisible];
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
-  if (gLaunched) { gLaunched(); gLaunched = nil; }
+  if (gLaunched) {
+    // SwiftUI's window goes behind those that the app's own scene delegate has shown by now.
+    NSArray<_SIMShownWindow *> *own = [_visible copy];
+    gLaunched(); gLaunched = nil;
+    for (_SIMShownWindow *s in own) {
+      if (![_visible containsObject:s]) continue;
+      [_visible removeObject:s]; [_visible addObject:s];
+      [_simScreenLayer addSublayer:s->window.layer];
+    }
+  }
   [self simSetActive:YES];
   // As at Apple, the first layout comes before anything that a timer or a queue does.
   Layout();

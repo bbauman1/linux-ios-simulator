@@ -6,9 +6,14 @@ import UIKit
     var width = 0.0
     var connected = false
     var heard = 0
+    @ObservationIgnored var front: UIWindow?
     override init() { super.init(); width = 7 }
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         connected = true
+        // A window that the app shows here stays in front of SwiftUI's own
+        front = (scene as? UIWindowScene).map(UIWindow.init(windowScene:))
+        front?.rootViewController = UIViewController()
+        front?.isHidden = false
         (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in print(scene.title ?? "") }
         // A handler for anything that has traits, as a scene and the screen do
         (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (it: any UITraitEnvironment, _: UITraitCollection) in
@@ -31,7 +36,7 @@ struct Page: View {
         Text("a").onAppear {
             let window = UIApplication.shared.connectedScenes.first as? UIWindowScene, all: [any UITraitEnvironment] = [UIScreen.main, window!]
             window!.traitOverrides.userInterfaceStyle = .dark
-            let passed = scene.heard == 1 && all.count == 2 && scene.connected && scene.width == 7 && app.name == "app"
+            let passed = window!.windows.count == 2 && window!.windows.last === scene.front && scene.heard == 1 && all.count == 2 && scene.connected && scene.width == 7 && app.name == "app"
             print(passed ? "scenedelegate: passed" : "FAILED \(scene.heard) \(scene.connected) \(scene.width) \(app.name)")
             exit(passed ? 0 : 1)
         }

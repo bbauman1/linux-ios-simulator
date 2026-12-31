@@ -173,4 +173,16 @@ import Testing
         try Files.writeIfChanged("let a = 1\n", to: folder + "/Vendored/Sources/A.swift")
         #expect(Files.walk(folder) == ["Shop/Package.swift"])
     }
+
+    @Test func packagesOfTestsAreLeftOut() {
+        let graph = BuildGraph(diagnostics: Diagnostics()), app = BuildTarget(id: "P/App", name: "App", kind: .application, container: "", settings: SettingsScope(context: SettingsContext(), layers: [])), tests = BuildTarget(id: "P/Tests", name: "Tests", kind: .unitTestBundle, container: "", settings: SettingsScope(context: SettingsContext(), layers: []))
+        graph.add(app); graph.add(tests)
+        app.packageProducts = [PackageProductReference(product: "Cards", package: "cards")]
+        tests.packageProducts = [PackageProductReference(product: "Cards", package: "cards"), PackageProductReference(product: "Snapshots", package: "snapshots")]
+        let packages = ["cards", "snapshots", "unnamed"].map { RemotePackage(url: "https://example.com/\($0).git", requirement: [:]) }
+        #expect(Workspace.packagesOfApps(packages, graph).map(\.url) == [packages[0].url, packages[2].url])
+        // A product without its package could come from any of them.
+        app.packageProducts.append(PackageProductReference(product: "Other", package: nil))
+        #expect(Workspace.packagesOfApps(packages, graph).count == 3)
+    }
 }

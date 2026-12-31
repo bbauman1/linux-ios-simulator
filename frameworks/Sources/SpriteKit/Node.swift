@@ -29,7 +29,7 @@
   var moved = true
   var running: [(key: String?, runner: ActionRunner)] = []
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init() }
   /// Reads the properties that every kind of node has in a scene file.
   func read(_ file: SceneArchive.Object) {
@@ -281,7 +281,7 @@ extension UITouch {
   /// `asked`: an action has taken over from `autoplayLooped`. `held`: the scene stands still, and the sound with it.
   var asked = false, held = false
   private var timer: Timer?
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(fileNamed name: String) { self.init(); sound = GameSound.find(name).map(GameSound.init) }
   public convenience init(url: URL) { self.init(); sound = GameSound(url) }
@@ -307,7 +307,7 @@ extension UITouch {
 
 /// Another scene file inside this one.
 @preconcurrency @MainActor open class SKReferenceNode: SKNode {
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public init(fileNamed name: String?) { super.init(); load(name) }
   func load(_ name: String?) { if let scene = name.flatMap({ SceneArchive.load($0) }) { for child in scene.children { child.removeFromParent(); addChild(child) }; didLoad(self) } }

@@ -157,6 +157,7 @@ struct PlanningOptions: ParsableArguments {
     /// Writes plan.json and build.ninja, and returns the folder they are in.
     func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         var options = try project.loadOptions()
+        options.includesTests = tests
         var graph = try Workspace.load(project.path, options: options)
         if !keepToolchain, let other = try options.toolchain.forObjectiveC(graph: graph, roots: tests ? testTargets(graph) : roots(graph), extensions: extensions) {
             // The packages are read again, because some of them are different for the other compiler.

@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 
 // Menus on page titles, renaming, and previews registered the older way.
+final class Panel: UIPresentationController {
+    override func size(forChildContentContainer container: UIContentContainer, withParentContainerSize parentSize: CGSize) -> CGSize { CGSize(width: 7, height: 7) }
+}
 final class Page: UIViewController, UINavigationItemRenameDelegate, UIViewControllerPreviewingDelegate {
     var log: [String] = []
     func navigationItem(_ item: UINavigationItem, didEndRenamingWith title: String) { log.append(title) }
@@ -43,6 +46,11 @@ final class Peek: UIViewController {
             ("request", request.session == nil && request.role == .windowApplication),
             ("print", UIMarkupTextPrintFormatter(markupText: "<b>a</b>").markupText == "<b>a</b>"),
         ]
+        let handler: UIActionHandler = { _ in }, flow = UICollectionViewFlowLayout()
+        flow.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
+        let panel = Panel(presentedViewController: page, presenting: nil)
+        let more = [UIAction(title: "a", handler: handler).title == "a", flow.estimatedItemSize.width > 1000, panel.size(forChildContentContainer: page, withParentContainerSize: .zero).width == 7]
+        if more.contains(false) { print("titles: \(more)"); exit(1) }
         page.unregisterForPreviewing(withContext: context)
         for (name, ok) in checks where !ok { print("titles: \(name) failed") }
         guard checks.allSatisfy(\.1) else { exit(1) }
