@@ -125,7 +125,7 @@ extension View {
             }
             .transformPreference(KeyboardBarKey.self) { $0 += keyboard }
             .background {
-                ForEach(Array((hasCustom ? entries : []).enumerated()), id: \.offset) { _, entry in
+                ForEach(Array((hasCustom ? entries : []).enumerated()), id: \.element.place) { _, entry in
                     if entry.isCustom { entry.content } else { AnyView(Color.clear.allowsHitTesting(false).toolbarEntries([entry])) }
                 }
             }

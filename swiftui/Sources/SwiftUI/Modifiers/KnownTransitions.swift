@@ -40,7 +40,8 @@ public struct PushTransition: Transition, KnownTransition {
     nonisolated(unsafe) public var edge: Edge
     nonisolated public init(edge: Edge) { self.edge = edge }
     nonisolated var erased: AnyTransition { .push(from: edge) }
-    public func body(content: Content, phase: TransitionPhase) -> some View { MoveTransition(edge: edge).apply(content: content, phase: phase).opacity(phase.isIdentity ? 1 : 0) }
+    private var opposite: Edge { switch edge { case .top: .bottom; case .bottom: .top; case .leading: .trailing; case .trailing: .leading } }
+    public func body(content: Content, phase: TransitionPhase) -> some View { MoveTransition(edge: phase == .didDisappear ? opposite : edge).apply(content: content, phase: phase).opacity(phase.isIdentity ? 1 : 0) }
 }
 public struct SlideTransition: Transition, KnownTransition {
     nonisolated public init() {}

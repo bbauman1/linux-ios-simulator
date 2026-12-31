@@ -72,6 +72,8 @@ class Node {
         for child in children { child.unmount() }
         willUnmount()
         isMounted = false
+        // The items often hold their node, so neither would ever be freed.
+        itemCache = nil
     }
 
     /// Reuses `node` if it already shows this type of view, otherwise replaces it.

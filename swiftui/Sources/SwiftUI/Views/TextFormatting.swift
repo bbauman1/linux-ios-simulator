@@ -85,9 +85,19 @@ private struct TextRulesKey: EnvironmentKey { static var defaultValue: TextRules
 extension EnvironmentValues { var textRules: TextRules? { get { self[TextRulesKey.self] } set { self[TextRulesKey.self] = newValue } } }
 private struct TextRulesModifier<D: AttributedTextFormattingDefinition>: ViewModifier {
     let definition: D
-    @State private var rules: TextRules
-    init(definition: D) { self.definition = definition; _rules = State(initialValue: TextRules { definition._constrain(&$0) }) }
-    func body(content: Content) -> some View { content.environment(\.textRules, rules) }
+    /// The rules stay the same object as long as the definition does, so that texts aren't laid out again for nothing.
+    @MainActor final class Known {
+        private var last: (definition: D, rules: TextRules)?
+        nonisolated init() {}
+        func rules(for definition: D) -> TextRules {
+            if let last, valuesMatch(last.definition, definition) { return last.rules }
+            let new = TextRules { definition._constrain(&$0) }
+            last = (definition, new)
+            return new
+        }
+    }
+    @State private var known = Known()
+    func body(content: Content) -> some View { content.environment(\.textRules, known.rules(for: definition)) }
 }
 extension View {
     /// Texts and text editors inside show and take only attributes that the definition allows.

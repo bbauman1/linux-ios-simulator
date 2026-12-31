@@ -198,7 +198,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0 }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
@@ -240,13 +240,20 @@ public struct ToolbarSpacer: ToolbarContent {
 }
 public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
-    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
+    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList {
+        var list = content._entries.list
+        for i in list.indices where list[i].place.isEmpty { list[i].place = "\(i)" }
+        return .init(_entries: .init(list: list))
+    }
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
     public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
-    public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
-    public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }
-    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList { .init(_entries: .init(list: parts.flatMap(\._entries.list))) }
+    public static func buildEither(first: _ToolbarList) -> _ToolbarList { join([first]) }
+    public static func buildEither(second: _ToolbarList) -> _ToolbarList { join([.init(_entries: .init(list: [])), second]) }
+    /// Every entry knows its place in the source, so that it keeps its state when another one before it comes or goes.
+    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList {
+        .init(_entries: .init(list: parts.enumerated().flatMap { index, part in part._entries.list.map { var entry = $0; entry.place = "\(index).\(entry.place)"; return entry } }))
+    }
 }
 
 // MARK: - Stack
@@ -285,22 +292,29 @@ public struct NavigationStack<Data, Root: View>: View {
         guard let path else { return entries }
         return path.wrappedValue.enumerated().map { NavigationEntry(id: -$0 - 1, target: .value($1)) } + entries
     }
-    private func push(_ target: NavigationEntry.Target, onPop: (@MainActor () -> Void)?) -> Int {
-        if case .value(let value) = target, let path { path.wrappedValue.append(value); return 0 }
-        let id = nextID
-        entries.append(NavigationEntry(id: id, target: target, onPop: onPop))
-        nextID += 1
-        return id
+    /// What changes the pages. The store keeps these actions, so they must not hold the store, or neither would ever be freed.
+    @MainActor private struct Pages {
+        let entries: Binding<[NavigationEntry]>, nextID: Binding<Int>, path: Binding<[AnyHashable]>?
+        weak var store: NavigationStore?
+        func push(_ target: NavigationEntry.Target, onPop: (@MainActor () -> Void)?) -> Int {
+            if case .value(let value) = target, let path { path.wrappedValue.append(value); return 0 }
+            let id = nextID.wrappedValue
+            entries.wrappedValue.append(NavigationEntry(id: id, target: target, onPop: onPop))
+            nextID.wrappedValue += 1
+            return id
+        }
+        func remove(_ id: Int) {
+            guard let index = entries.wrappedValue.firstIndex(where: { $0.id == id }) else { return }
+            let closed = entries.wrappedValue[index...]
+            entries.wrappedValue.removeSubrange(index...)
+            for entry in closed { entry.onPop?() }
+        }
+        func pop() {
+            if let last = entries.wrappedValue.popLast() { if let done = last.onPop { store?.closed.append(done) } } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
+        }
     }
-    private func remove(_ id: Int) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        let closed = entries[index...]
-        entries.removeSubrange(index...)
-        for entry in closed { entry.onPop?() }
-    }
-    private func pop() {
-        if let last = entries.popLast() { if let done = last.onPop { store.closed.append(done) } } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
-    }
+    private var pages: Pages { Pages(entries: $entries, nextID: $nextID, path: path, store: store) }
+    private func pop() { pages.pop() }
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
         case .view(let view): return view
@@ -309,8 +323,9 @@ public struct NavigationStack<Data, Root: View>: View {
     }
     public var body: some View {
         let screens = screens, back = column?.holdsStack == true ? column?.back : nil
-        let _ = (store.navigator.push, store.navigator.remove) = (push, remove)
-        let dismissal = store.back.dismissal(pop)
+        let pages = pages
+        let _ = (store.navigator.push, store.navigator.remove) = ({ pages.push($0, onPop: $1) }, { pages.remove($0) })
+        let dismissal = store.back.dismissal { pages.pop() }
         ZStack {
             screen(root, id: 0, previous: nil, dismissal, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind, swipe: screens.count == 1 ? (swipe, .below) : nil)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in

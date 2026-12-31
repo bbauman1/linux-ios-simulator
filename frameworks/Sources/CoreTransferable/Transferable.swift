@@ -174,7 +174,9 @@ extension Transferable {
     return form
   }
   private static func _importForm(_ type: UTType?) throws -> _TransferForm<Self> {
-    guard let form = _transferForms.first(where: { form in form.import != nil && type.map { $0.conforms(to: form.type) } ?? true }) else { throw TransferError.noForm("\(Self.self)") }
+    let known = _transferForms.filter { $0.import != nil }
+    // A text file whose encoding isn't known is read as UTF-8.
+    guard let form = known.first(where: { form in type.map { $0.conforms(to: form.type) } ?? true }) ?? (type == .plainText ? known.first { $0.type == .utf8PlainText } : nil) else { throw TransferError.noForm("\(Self.self)") }
     return form
   }
   public func exported(as contentType: UTType? = nil) async throws -> Data { try await _exportForm(contentType).export!(self).data }
@@ -187,12 +189,17 @@ extension Transferable {
     if ending.isEmpty { ending = form.type.preferredFilenameExtension ?? "" } else { name = (name as NSString).deletingPathExtension }
     func place(_ number: Int) -> URL { directory.appendingPathComponent(name + (number > 1 ? " \(number)" : "") + (ending.isEmpty ? "" : "." + ending)) }
     var number = 1
-    while FileManager.default.fileExists(atPath: place(number).path) { number += 1 }
+    // Written beside its place first, because choosing a name and taking it then is one short step under a lock.
+    let draft = directory.appendingPathComponent("." + UUID().uuidString)
     switch content {
-    case .data(let data): try data.write(to: place(number))
-    case .file(let url, _): try FileManager.default.copyItem(at: url, to: place(number))
+    case .data(let data): try data.write(to: draft)
+    case .file(let url, _): try FileManager.default.copyItem(at: url, to: draft)
     }
-    return place(number)
+    return try _takingName {
+      while FileManager.default.fileExists(atPath: place(number).path) { number += 1 }
+      do { try FileManager.default.moveItem(at: draft, to: place(number)) } catch { try? FileManager.default.removeItem(at: draft); throw error }
+      return place(number)
+    }
   }
   /// The file is only there while `fileHandler` runs.
   public func withExportedFile<Result>(contentType: UTType? = nil, fileHandler: (URL) async throws -> Result) async throws -> Result {
@@ -206,6 +213,13 @@ extension Transferable {
     let type = contentType ?? UTType(filenameExtension: file.pathExtension)
     self = try await Self._importForm(type).import!(.file(file, isOriginal: true))
   }
+}
+
+private let _namingLock = NSLock()
+private func _takingName(_ take: () throws -> URL) rethrows -> URL {
+  _namingLock.lock()
+  defer { _namingLock.unlock() }
+  return try take()
 }
 
 // MARK: Types that can be transferred by themselves

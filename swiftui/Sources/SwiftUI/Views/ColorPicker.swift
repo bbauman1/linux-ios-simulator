@@ -123,6 +123,7 @@ private struct ColorPanel: View {
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .environment(\.layoutDirection, .leftToRight)  // the finger's place counts from the left
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 var new = Self.shades[min(max(Int(drag.location.y / size.height), 0), 9)][min(max(Int(drag.location.x / size.width), 0), 11)]

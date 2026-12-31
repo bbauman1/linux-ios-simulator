@@ -45,7 +45,7 @@ extension RenderNode {
 
     /// Tells whether a mask has to be drawn again
     fileprivate var look: String {
-        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
+        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(colors.map { "\($0)" } ?? "")\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
