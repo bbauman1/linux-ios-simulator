@@ -312,9 +312,9 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
     try Database.shared.save([workout] + samples); done = true
     return workout
   }
-  open func beginCollection(withStart start: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.beginCollection(at: start) } }
-  open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
-  open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
+  @preconcurrency open func beginCollection(withStart start: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.beginCollection(at: start) } }
+  @preconcurrency open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
+  @preconcurrency open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
   open func finishWorkout(completion: @escaping @Sendable (HKWorkout?, (any Error)?) -> Void) { Task { do { completion(try await self.finishWorkout(), nil) } catch { completion(nil, error) } } }
   private func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
 }

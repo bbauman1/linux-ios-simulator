@@ -67,10 +67,10 @@ open class EKEventStore: NSObject, @unchecked Sendable {
     // Who may already add events and is refused the rest keeps what it had.
     simulatorAsk(forAccessTo: thing, purposes: purposes, title: title, allow: allow) { finish($0 ? (writing ? .writeOnly : .fullAccess) : before == .writeOnly ? nil : .denied) }
   }
-  open func requestFullAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: false, completion) }
-  open func requestWriteOnlyAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: true, completion) }
-  open func requestFullAccessToReminders(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.reminder, writing: false, completion) }
-  open func requestAccess(to entityType: EKEntityType, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(entityType, writing: false, completion) }
+  @preconcurrency open func requestFullAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: false, completion) }
+  @preconcurrency open func requestWriteOnlyAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: true, completion) }
+  @preconcurrency open func requestFullAccessToReminders(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.reminder, writing: false, completion) }
+  @preconcurrency open func requestAccess(to entityType: EKEntityType, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(entityType, writing: false, completion) }
   @discardableResult open func requestFullAccessToEvents() async throws -> Bool { await withCheckedContinuation { done in ask(.event, writing: false) { yes, _ in done.resume(returning: yes) } } }
   @discardableResult open func requestWriteOnlyAccessToEvents() async throws -> Bool { await withCheckedContinuation { done in ask(.event, writing: true) { yes, _ in done.resume(returning: yes) } } }
   @discardableResult open func requestFullAccessToReminders() async throws -> Bool { await withCheckedContinuation { done in ask(.reminder, writing: false) { yes, _ in done.resume(returning: yes) } } }
