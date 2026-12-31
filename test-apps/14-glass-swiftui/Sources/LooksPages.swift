@@ -295,3 +295,41 @@ struct BarTintSearchPage: View {
         .tint(.orange)
     }
 }
+
+/// Bars whose items are stacks with room between their parts, as many older apps have them: `-stack two|three|text|wide|group`.
+struct BarStackPage: View {
+    private let kind = UserDefaults.standard.string(forKey: "stack") ?? "two"
+
+    var body: some View {
+        NavigationStack {
+            Stripes(count: 15)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .navigationTitle("Stack")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if kind == "group" {
+                        ToolbarItemGroup(placement: .bottomBar) {
+                            symbol("folder.badge.plus")
+                            Spacer()
+                            Text("Updated Just Now").font(.caption2)
+                            Spacer()
+                            symbol("square.and.pencil")
+                        }
+                    } else {
+                        ToolbarItem(placement: .bottomBar) { stack }
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder private var stack: some View {
+        switch kind {
+        case "three": HStack { symbol("line.3.horizontal"); Spacer(); Text("Updated Just Now").font(.caption2); Spacer(); symbol("square.and.pencil") }
+        case "text": HStack { Button("Today") {}; Button("Calendars") {}; Button("Inbox") {} }
+        case "wide": Text("Wide").frame(maxWidth: .infinity)
+        default: HStack { Image(systemName: "folder.badge.plus"); Spacer(); Image(systemName: "square.and.pencil") }
+        }
+    }
+
+    private func symbol(_ name: String) -> some View { Button {} label: { Image(systemName: name) } }
+}

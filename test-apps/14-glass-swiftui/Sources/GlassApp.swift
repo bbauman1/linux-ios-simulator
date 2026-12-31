@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct GlassApp: App {
-    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|accent|bar-tint|bar-tint-search|press|filled|glass-menus|solid|tinted|flow|extension|extension-side|hero|index|index-plain`.
+    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|accent|bar-tint|bar-tint-search|bar-stack|press|filled|glass-menus|solid|tinted|flow|extension|extension-side|hero|index|index-plain`.
     private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
 
     var body: some Scene {
@@ -21,6 +21,7 @@ struct GlassApp: App {
             case "accent": AccentPage()
             case "bar-tint": BarTintPage()
             case "bar-tint-search": BarTintSearchPage()
+            case "bar-stack": BarStackPage()
             case "press": PressPage()
             case "filled": FilledPage()
             case "solid": SolidPage()
