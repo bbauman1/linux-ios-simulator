@@ -41,16 +41,6 @@
    "since": 1798674331.7639601
   },
   {
-   "pr": 1000072,
-   "branch": "apps/paywalls",
-   "sha": "92c3e5df5c3a464e3d6a5d10cd12e513a3145c3c",
-   "title": "Fix preloaded web pages, the keyboard behind other windows, and use the scheme's settings",
-   "body": "Found by opening a paywall that several web views had loaded ahead of time.\n\n- **Web views in memory.** The thread that reads from Chromium never let go of the pictures that it unpacked, about 13 MB each. An app with four preloaded pages grew by 430 MB a second. It now stays flat.\n- **Black pages.** Of several web views only the one made last was drawn, because Chromium draws the front tab of a window only. Each view now has a window of its own.\n- **Hidden web views** send no pictures until they are in a window.\n- **Safe area in web pages.** `env(safe-area-inset-top)` and the others were always 0. They now say what the page isn't already kept out of.\n- **Keyboard and key window.** The keyboard belongs to the key window: it leaves when another window becomes key and comes back afterwards. Focus that code gives to a field in a window behind doesn't bring it up; tapping a field makes its window key.\n- **Schemes.** `run` uses the scheme's StoreKit file, environment variables and arguments, as Xcode does: the scheme that `--scheme` names, or the one named after the target.\n\nTests: `TestKeyboardOfKeyWindow`, more of `WebPageTests`, and `startsWithWhatTheSchemeSays`.",
-   "since": 1798674628.479473,
-   "ok": "92c3e5df5c3a464e3d6a5d10cd12e513a3145c3c",
-   "on": "54be368828574eff059bfc06046534ddaa36e6dd"
-  },
-  {
    "pr": 1000073,
    "branch": "rendering/engine",
    "sha": "80382b7cac6da5cffaa71719a42769f9cedcfb04",
@@ -106,7 +96,8 @@
   "1000001": "it conflicts with main in frameworks/Sources/Accessibility/Accessibility.swift, frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
-  "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000072": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
@@ -240,15 +231,16 @@
    "by": "89c03d01",
    "kind": "train",
    "prs": [
-    1000072,
     1000073
    ],
    "shas": [
-    "92c3e5df5c3a464e3d6a5d10cd12e513a3145c3c",
     "80382b7cac6da5cffaa71719a42769f9cedcfb04"
    ],
    "since": 1798675488.984615,
-   "beat": 1798675488.9846153
+   "beat": 1798675488.9846153,
+   "clashing": [
+    1000072
+   ]
   }
  ],
  "failed": [],
@@ -503,6 +495,7 @@
   "1000068": 558
  },
  "clashed": [
-  "apps/untried"
+  "apps/untried",
+  "apps/paywalls"
  ]
 }
