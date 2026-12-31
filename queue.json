@@ -16,7 +16,9 @@
    "title": "Redrawn views no longer leave observations of their models behind",
    "body": "A view that reads an `@Observable` model ends its earlier observation when it is worked out again or goes away.\n\n`withObservationTracking` lasts until something that was read changes. A view that was worked out for every frame of an animation left one observation behind each time. Memory grew, and the next change of the model called them all: 100,000 leftovers held 75 MB and took 277 ms.\n\nNow each such view also reads a small marker of its own. Changing the marker ends the observation for everything it covers. Views that read no model do nothing extra.\n\nTest: `redrawnViewObservesOnce`.",
    "since": 1798679664.7765284,
-   "hurry": false
+   "hurry": false,
+   "ok": "633a14bb2b4dc8d43479b08b1d15e4fde4cedc00",
+   "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
   },
   {
    "pr": 1000110,
@@ -162,8 +164,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680141.9579906,
-  "beat": 1798680141.957991
+  "since": 1798680148.403821,
+  "beat": 1798680148.403821
  },
  "limit": 8,
  "runs": [
@@ -220,18 +222,6 @@
    ],
    "since": 1798679632.0173752,
    "beat": 1798680063.0020018
-  },
-  {
-   "by": "fd4b30a1",
-   "kind": "check",
-   "prs": [
-    1000115
-   ],
-   "shas": [
-    "633a14bb2b4dc8d43479b08b1d15e4fde4cedc00"
-   ],
-   "since": 1798679685.6475651,
-   "beat": 1798680121.6017773
   },
   {
    "by": "4192b808",
