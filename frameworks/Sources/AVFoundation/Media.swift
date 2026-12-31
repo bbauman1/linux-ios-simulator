@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 import Glibc
 
@@ -33,7 +34,20 @@ enum Media {
     do { try p.run() } catch { return nil }
     return (p, out.fileHandleForReading)
   }
-  static func probe(_ url: URL) -> Probe? {
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var known: [String: (size: Int, changed: timespec, probe: Probe)] = [:]
+  /// A file that didn't change isn't looked at again: starting ffprobe takes a tenth of a second.
+  static func probe(_ url: URL) -> Probe? { remembered(url) { look(url) } }
+  /// The same for a file that should hold sound. The headers of the usual kinds are read right here, without the file's tags.
+  static func sound(_ url: URL) -> Probe? { remembered(url, "sound ") { SoundHeader.read(url) ?? look(url) } }
+  private static func remembered(_ url: URL, _ kind: String = "", _ look: () -> Probe?) -> Probe? {
+    var about = stat(); guard url.isFileURL, stat(url.path, &about) == 0 else { return look() }
+    let size = Int(about.st_size), changed = about.st_mtim, name = kind + url.path
+    if let old = lock.withLock({ known[name] }), old.size == size, old.changed.tv_sec == changed.tv_sec, old.changed.tv_nsec == changed.tv_nsec { return old.probe }
+    guard let new = look() else { return nil }
+    lock.withLock { if known.count > 500 { known = [:] }; known[name] = (size, changed, new) }; return new
+  }
+  private static func look(_ url: URL) -> Probe? {
     guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
     let data = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0, let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let streams = all["streams"] as? [[String: Any]] else { return nil }

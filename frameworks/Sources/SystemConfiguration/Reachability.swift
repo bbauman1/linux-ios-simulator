@@ -92,6 +92,7 @@ public func SCNetworkReachabilityCreateWithAddress(_ allocator: CFAllocator?, _ 
 
 public func SCNetworkReachabilityGetFlags(_ target: SCNetworkReachability, _ flags: UnsafeMutablePointer<SCNetworkReachabilityFlags>) -> Bool {
     flags.pointee = target.flags(for: NWPathMonitor().currentPath)
+    fail(0)
     return true
 }
 

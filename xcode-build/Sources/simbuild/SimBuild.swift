@@ -393,7 +393,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -485,6 +485,13 @@ struct Tool: ParsableCommand {
         @Flag var package = false
         @Argument var path: String
         func run() throws { try ToolSteps.modelClass(path, output: output, isPackage: package) }
+    }
+
+    struct IntentClasses: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "intent-classes")
+        @Option var output: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.intentClasses(path, output: output) }
     }
 
     struct CompileManifest: ParsableCommand {

@@ -51,7 +51,7 @@ extension Schema { open class CompositeAttribute: NSObject, @unchecked Sendable 
   open var properties: [Schema.Attribute] = []
   public convenience init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) { self.init() }
 } }
-public protocol SchemaProperty {
+public protocol SchemaProperty: Decodable, Encodable, Hashable {
   var isAttribute: Bool { get }
   var isOptional: Bool { get }
   var isRelationship: Bool { get }
@@ -109,7 +109,7 @@ extension DataStore {
   public func cachedSnapshots(for a: [PersistentIdentifier], editingState: EditingState) throws -> [PersistentIdentifier : Self.Snapshot] { throw _unavailable() }
   public func invalidateState(for a: EditingState) {  }
 }
-public protocol DataStoreConfiguration {
+public protocol DataStoreConfiguration: Hashable {
   associatedtype Store
   var name: String { get }
   var schema: Schema? { get }
@@ -127,7 +127,7 @@ public struct DataStoreFetchRequest: @unchecked Sendable {
 public struct DataStoreFetchResult: @unchecked Sendable {
   init() {}
 }
-public protocol DataStoreSnapshot {
+public protocol DataStoreSnapshot: Decodable, Encodable, Sendable {
   var persistentIdentifier: PersistentIdentifier { get }
   func copy(persistentIdentifier: PersistentIdentifier, remappedIdentifiers: [PersistentIdentifier : PersistentIdentifier]?) -> Self
 }
@@ -144,7 +144,7 @@ public struct EditingState: @unchecked Sendable {
   public var author: String? = nil
   init() {}
 }
-public protocol DataStoreBatching {
+public protocol DataStoreBatching: DataStore {
 }
 public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   private var _editingState: EditingState?; public var editingState: EditingState { get { _editingState ?? EditingState() } set { _editingState = newValue } }

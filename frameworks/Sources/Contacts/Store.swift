@@ -41,10 +41,6 @@ public final class CNContainer: NSObject, @unchecked Sendable {
     public let type = CNContainerType.local
     static let local = CNContainer()
 }
-public class CNGroup: NSObject, @unchecked Sendable {
-    public let identifier = UUID().uuidString
-    public fileprivate(set) var name = ""
-}
 
 public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     private static let instance = CNContactsUserDefaults()
@@ -53,7 +49,7 @@ public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     public var countryCode: String { (Locale.current.region?.identifier).flatMap { $0.count == 2 ? $0.lowercased() : nil } ?? "us" }
 }
 
-public class CNFetchRequest: NSObject {}
+open class CNFetchRequest: NSObject {}
 public final class CNContactFetchRequest: CNFetchRequest {
     public var predicate: NSPredicate?
     public var keysToFetch: [any CNKeyDescriptor]
@@ -64,7 +60,7 @@ public final class CNContactFetchRequest: CNFetchRequest {
 }
 
 public final class CNSaveRequest: NSObject {
-    enum Change { case add(CNContact), update(CNContact), delete(CNContact) }
+    enum Change { case add(CNContact), update(CNContact), delete(CNContact), group(Groups.Change) }
     var changes: [Change] = []
     public var transactionAuthor: String?
     public var shouldRefetchContacts = true
@@ -74,7 +70,7 @@ public final class CNSaveRequest: NSObject {
 }
 
 /// The address book: a vCard file in the app's home folder. It starts with the contacts of SIMULATOR_CONTACTS, a .vcf file, or empty.
-private enum Book {
+enum Book {
     static let lock = NSRecursiveLock()
     static var folder: URL { URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Contacts") }
     static var file: URL { folder.appendingPathComponent("contacts.vcf") }
@@ -168,7 +164,7 @@ open class CNContactStore: NSObject, @unchecked Sendable {
 
     open func execute(_ request: CNSaveRequest) throws {
         try Book.lock.withLock {
-            let seen = Set(try contacts().map(\.identifier)); var all = Book.read(), new: [String] = []
+            let seen = Set(try contacts().map(\.identifier)); var all = Book.read(), new: [String] = [], groups = Groups.read(), regrouped = false
             for change in request.changes {
                 switch change {
                 case .add(let contact):
@@ -180,14 +176,19 @@ open class CNContactStore: NSObject, @unchecked Sendable {
                 case .delete(let contact):
                     guard seen.contains(contact.identifier) || new.contains(contact.identifier), let index = all.firstIndex(where: { $0.identifier == contact.identifier }) else { throw CNError(.recordDoesNotExist) }
                     all.remove(at: index)
+                    for i in groups.indices where groups[i].members.contains(contact.identifier) { groups[i].members.removeAll { $0 == contact.identifier }; regrouped = true }
+                case .group(let change): try Groups.apply(change, to: &groups, people: all); regrouped = true
                 }
             }
-            try Book.write(all); if Book.status == .limited, !new.isEmpty { Book.show(Book.visible.union(new)) }
+            try Book.write(all); if regrouped { try Groups.write(groups) }; if Book.status == .limited, !new.isEmpty { Book.show(Book.visible.union(new)) }
         }
         NotificationCenter.default.post(name: .CNContactStoreDidChange, object: nil)
     }
 
-    open func containers(matching predicate: NSPredicate?) throws -> [CNContainer] { [.local] }
-    open func groups(matching predicate: NSPredicate?) throws -> [CNGroup] { [] }
+    open func containers(matching predicate: NSPredicate?) throws -> [CNContainer] { predicate?.evaluate(with: CNContainer.local) ?? true ? [.local] : [] }
+    open func groups(matching predicate: NSPredicate?) throws -> [CNGroup] {
+        guard CNContactStore.authorizationStatus(for: .contacts) != .denied else { throw CNError(.authorizationDenied) }
+        return Groups.read().map { CNGroup($0.id, $0.name) }.filter { predicate?.evaluate(with: $0) ?? true }
+    }
     open func defaultContainerIdentifier() -> String { CNContainer.local.identifier }
 }

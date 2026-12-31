@@ -1,6 +1,11 @@
 @_exported import struct CoreFoundation.AutoreleasingUnsafeMutablePointer
 import Foundation
 
+#if !SIM_OBJC_RUNTIME
+/// A plain pointer, because stock Swift passes `&error` only to one of those.
+public typealias NSErrorPointer = UnsafeMutablePointer<NSError?>?
+#endif
+
 // Names that Apple's Foundation takes from C and Objective-C.
 public typealias NSInteger = Int
 public typealias NSUInteger = UInt
@@ -36,6 +41,22 @@ extension Scanner {
   @discardableResult
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanUpToString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanCharacters(from: set) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanUpToCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanUpToCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToCharacters(from: set) else { return false }
     result?.pointee = NSString(string: text)
     return true
   }

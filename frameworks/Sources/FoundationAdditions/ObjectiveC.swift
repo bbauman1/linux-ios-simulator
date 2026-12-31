@@ -54,6 +54,10 @@ public func _simError<T: NSError>(domain: String, code: Int, userInfo: [String: 
 }
 /// Apple's takes optional pointers.
 @_disfavoredOverload @discardableResult
+public func memset(_ to: UnsafeMutableRawPointer!, _ byte: Int32, _ count: Int) -> UnsafeMutableRawPointer! {
+  if count > 0 { to.initializeMemory(as: UInt8.self, repeating: UInt8(truncatingIfNeeded: byte), count: count) }; return to
+}
+@_disfavoredOverload @discardableResult
 public func memcpy(_ to: UnsafeMutableRawPointer!, _ from: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! {
   UnsafeMutableRawBufferPointer(start: to, count: count).copyMemory(from: UnsafeRawBufferPointer(start: from, count: count)); return to
 }
