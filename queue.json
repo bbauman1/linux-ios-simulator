@@ -118,8 +118,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678280.8310156,
-  "beat": 1798678280.8310156
+  "since": 1798678285.6304865,
+  "beat": 1798678285.6304867
  },
  "limit": 8,
  "runs": [
@@ -165,22 +165,6 @@
    ]
   },
   {
-   "by": "96960732",
-   "kind": "train",
-   "prs": [
-    1000078,
-    1000092,
-    1000079
-   ],
-   "shas": [
-    "5c71d6ba7de1484778d98b02560dadccb7173909",
-    "20c183a39edb7cace68432970deb353075eb2055",
-    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd"
-   ],
-   "since": 1798677996.1653125,
-   "beat": 1798678209.4681308
-  },
-  {
    "by": "47545275",
    "kind": "train",
    "prs": [
@@ -211,7 +195,22 @@
    "beat": 1798678196.8966227
   }
  ],
- "failed": [],
+ "failed": [
+  {
+   "prs": [
+    1000078,
+    1000092,
+    1000079
+   ],
+   "shas": [
+    "5c71d6ba7de1484778d98b02560dadccb7173909",
+    "20c183a39edb7cace68432970deb353075eb2055",
+    "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd"
+   ],
+   "onto": "b79208d44e12c972132e9b7ae3a267a861232f12",
+   "error": "Built simbuild in 149 s\nBuilt frameworks in 172 s\nBuilt swiftui in 57 s\nCould not build uikit. The end of /tmp/mq/.sim/merge/.sim/logs/uikit.log:\n     |         `- note: add missing case: '.some(_)'\n 661 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 662 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\n/tmp/mq/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n 103 | @preconcurrency @MainActor open class UISceneSession: _SIMObject, @unchecked Sendable {\n 104 |   /// What the app kept to open the window as it was. It is there until the app ends.\n 105 |   open var stateRestorationActivity: NSUserActivity?\n     |            `- error: invalid redeclaration of 'stateRestorationActivity'\n 106 |   open var role: UISceneSession.Role { UISceneSession.Role(rawValue: _string(unsafeBitCast(_imp(self, 2516), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[2516]!)!)) }\n 107 |   open var configuration: UISceneConfiguration { _w(UISceneConfiguration.self, unsafeBitCast(_imp(self, 236), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[236]!))! }\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\n 9 | extension UISceneSession {\n10 |     /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.\n11 |     public var stateRestorationActivity: NSUserActivity? {\n   |                `- error: invalid redeclaration of 'stateRestorationActivity'\n12 |         get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }\n13 |         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }\nThe first errors in it:\n/tmp/mq/.sim/merge/.sim/build/uikit/generated/Generated4.swift:105:12: error: invalid redeclaration of 'stateRestorationActivity'\n/tmp/mq/.sim/merge/uikit-bridge/Sources/UIKit/UserActivity.swift:11:16: error: invalid redeclaration of 'stateRestorationActivity'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
+  }
+ ],
  "landed": [
   478,
   459,
