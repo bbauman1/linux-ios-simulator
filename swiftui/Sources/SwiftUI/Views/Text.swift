@@ -112,7 +112,7 @@ public struct Text: Equatable, Sendable {
         var run = ResolvedText.Run(string: "", font: font.resolve(in: env), paint: paint)
         for modifier in modifiers {
             switch modifier {
-            case .font(let value): if let value { font = value }
+            case .font(let value): if let value { font = value.over(env.font) }
             case .weight(let value): weight = value
             case .italic(let value): font.isItalic = value
             case .design(let value): design = value

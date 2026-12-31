@@ -188,9 +188,9 @@ struct RowBadgeLabel: View, @MainActor Equatable {
 // MARK: - Bar visibility
 
 public struct ToolbarPlacement: Hashable, Sendable {
-    enum Bar { case automatic, navigation, tab, bottom }
+    enum Bar { case automatic, navigation, tab, bottom, status }
     let bar: Bar
-    public static let automatic = Self(bar: .automatic), navigationBar = Self(bar: .navigation), tabBar = Self(bar: .tab), bottomBar = Self(bar: .bottom)
+    public static let automatic = Self(bar: .automatic), navigationBar = Self(bar: .navigation), tabBar = Self(bar: .tab), bottomBar = Self(bar: .bottom), statusBar = Self(bar: .status)
 }
 struct TabBarHiddenKey: PreferenceKey {
     static var defaultValue: Bool { false }
@@ -200,8 +200,9 @@ extension View {
     nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { showBars(visibility, bars) }
     nonisolated private func showBars(_ visibility: Visibility, _ bars: [ToolbarPlacement]) -> some View {
         let hides = visibility == .hidden
-        return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar != .tab && $0.bar != .bottom }) { $0.isHidden = true }; if hides, bars.contains(.bottomBar) { $0.hidesBottomBar = true } }
+        return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar == .navigation || $0.bar == .automatic }) { $0.isHidden = true }; if hides, bars.contains(.bottomBar) { $0.hidesBottomBar = true } }
             .transformPreference(TabBarHiddenKey.self) { if hides, bars.contains(.tabBar) { $0 = true } }
+            .transformPreference(StatusBarKey.self) { if hides, bars.contains(.statusBar) { $0.isHidden = true } }
     }
     nonisolated public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { showBars(visibility, bars.isEmpty ? [.automatic] : bars) }
 }
@@ -219,7 +220,21 @@ public struct ToolbarMinimizationBehavior: Hashable, Sendable {
     public static let automatic = Self(name: "automatic"), never = Self(name: "never"), onScrollDown = Self(name: "onScrollDown"), onScrollUp = Self(name: "onScrollUp")
 }
 extension View {
-    nonisolated public func toolbarMinimizationBehavior(_ behavior: ToolbarMinimizationBehavior, for bars: ToolbarPlacement...) -> some View { self }
+    nonisolated public func toolbarMinimizationBehavior(_ behavior: ToolbarMinimizationBehavior, for bars: ToolbarPlacement...) -> some View {
+        if behavior == .onScrollDown || behavior == .onScrollUp { NotYet.note("Navigation bars that shrink while scrolling keep their size.") }
+        return self
+    }
+    /// They only matter for a bar that shrinks.
+    nonisolated public func toolbarMinimizationRestoration(_ restoration: ToolbarMinimizationRestoration, for bars: ToolbarPlacement...) -> some View { self }
+    nonisolated public func toolbarMinimizationSafeAreaAdjustment(_ adjustment: ToolbarMinimizationSafeAreaAdjustment, for bars: ToolbarPlacement...) -> some View { self }
+}
+public struct ToolbarMinimizationRestoration: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), atScrollEdge = Self(name: "atScrollEdge")
+}
+public struct ToolbarMinimizationSafeAreaAdjustment: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled")
 }
 public enum TabViewBottomAccessoryPlacement: Hashable, Sendable { case inline, expanded }
 private struct MinimizeKey: EnvironmentKey { static var defaultValue: TabBarMinimizeBehavior { .automatic } }

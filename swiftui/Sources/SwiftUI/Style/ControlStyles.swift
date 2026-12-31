@@ -37,11 +37,39 @@ extension PickerStyle where Self == NavigationLinkPickerStyle { public static va
 public struct PalettePickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .palette } }
 extension PickerStyle where Self == PalettePickerStyle { public static var palette: Self { .init() } }
 
-@MainActor @preconcurrency public protocol DatePickerStyle { var _kind: _DatePickerStyleKind { get } }
-public struct DefaultDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .automatic } }
-public struct CompactDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .compact } }
-public struct GraphicalDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .graphical } }
-public struct WheelDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .wheel } }
+@MainActor @preconcurrency public protocol DatePickerStyle {
+    associatedtype Body: View
+    typealias Configuration = DatePickerStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct DatePickerStyleConfiguration {
+    public typealias Label = StyleContent
+    public let label: Label
+    @Binding public var selection: Date
+    /// The limits, if the app gave any.
+    public var minimumDate: Date?, maximumDate: Date?
+    public var displayedComponents: DatePickerComponents
+    /// The same date picker in one of the looks of the system.
+    @MainActor func picker(_ kind: _DatePickerStyleKind) -> some View {
+        DatePicker(selection: $selection, in: (minimumDate ?? .distantPast) ... max(maximumDate ?? .distantFuture, minimumDate ?? .distantPast), displayedComponents: displayedComponents) { label }
+            .environment(\.datePickerStyle, AnyDatePickerStyle(kind: kind))
+    }
+}
+struct AnyDatePickerStyle {
+    var kind = _DatePickerStyleKind.automatic
+    var make: (@MainActor (DatePickerStyleConfiguration) -> AnyView)?
+}
+private struct DatePickerStyleBody<S: DatePickerStyle>: View {
+    var box: StyleBox<S>
+    let configuration: DatePickerStyleConfiguration
+    // A date picker inside the style has the standard look.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.datePickerStyle, AnyDatePickerStyle()) }
+}
+private protocol BuiltInDatePickerStyle { var kind: _DatePickerStyleKind { get } }
+public struct DefaultDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .automatic }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct CompactDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .compact }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct GraphicalDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .graphical }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct WheelDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .wheel }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
 extension DatePickerStyle where Self == DefaultDatePickerStyle { public static var automatic: Self { .init() } }
 extension DatePickerStyle where Self == CompactDatePickerStyle { public static var compact: Self { .init() } }
 extension DatePickerStyle where Self == GraphicalDatePickerStyle { public static var graphical: Self { .init() } }
@@ -50,7 +78,9 @@ extension DatePickerStyle where Self == WheelDatePickerStyle { public static var
 extension View {
     nonisolated public func listStyle<S: ListStyle>(_ style: S) -> some View { environment(\.listStyle, style._kind).environment(\.foldsSections, S.self == SidebarListStyle.self) }
     nonisolated public func pickerStyle<S: PickerStyle>(_ style: S) -> some View { environment(\.pickerStyle, style._kind) }
-    nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
+    nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View {
+        changeEnvironment(\.datePickerStyle, by: style) { $0 = (style as? any BuiltInDatePickerStyle).map { AnyDatePickerStyle(kind: $0.kind) } ?? AnyDatePickerStyle { AnyView(DatePickerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
+    }
 }
 
 @MainActor @preconcurrency public protocol ScrollTargetBehavior {
@@ -313,6 +343,25 @@ public struct RoundedBorderTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle
     var kind: _TextFieldStyleKind { .roundedBorder }
     public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
 }
+/// A border in the shape that `textInputBorderShape` asks for.
+public struct BorderedTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
+    public init() {}
+    var kind: _TextFieldStyleKind { .bordered }
+    public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
+}
+public struct TextInputBorderShape: Hashable, Sendable {
+    let name: String
+    public static var automatic: Self { Self(name: "automatic") }
+    public static var capsule: Self { Self(name: "capsule") }
+    public static var roundedRectangle: Self { Self(name: "roundedRectangle") }
+}
+private struct TextInputBorderKey: EnvironmentKey { static var defaultValue: TextInputBorderShape { .automatic } }
+extension EnvironmentValues { var textInputBorderShape: TextInputBorderShape { get { self[TextInputBorderKey.self] } set { self[TextInputBorderKey.self] = newValue } } }
+extension View {
+    /// The shape of the border of text fields with the `bordered` style.
+    nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { environment(\.textInputBorderShape, shape) }
+}
+extension TextFieldStyle where Self == BorderedTextFieldStyle { public static var bordered: Self { .init() } }
 extension TextFieldStyle where Self == DefaultTextFieldStyle { public static var automatic: Self { .init() } }
 extension TextFieldStyle where Self == PlainTextFieldStyle { public static var plain: Self { .init() } }
 extension TextFieldStyle where Self == RoundedBorderTextFieldStyle { public static var roundedBorder: Self { .init() } }

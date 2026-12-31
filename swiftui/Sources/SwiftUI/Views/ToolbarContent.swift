@@ -76,6 +76,59 @@ extension CustomizableToolbarContent {
     nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some CustomizableToolbarContent { self }
     nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { self }
 }
+extension ToolbarContent {
+    /// Leaves the items out while `hidden` is true.
+    nonisolated public func hidden(_ hidden: Bool = true) -> some ToolbarContent { MainActor.assumeIsolated { _ToolbarList(_entries: hidden ? .init(list: []) : _entries) } }
+}
+extension CustomizableToolbarContent {
+    nonisolated public func hidden(_ hidden: Bool = true) -> some CustomizableToolbarContent { MainActor.assumeIsolated { _ToolbarList(_entries: hidden ? .init(list: []) : _entries) } }
+    /// What people may do with an item when they rearrange a bar. Nobody can do that here.
+    nonisolated public func customizationBehavior(_ behavior: ToolbarCustomizationBehavior) -> some CustomizableToolbarContent { self }
+    /// Items that start hidden don't show, because nobody can add them here. With `alwaysAvailable` they are behind the button with three dots.
+    public func defaultCustomization(_ defaultVisibility: Visibility = .automatic, options: ToolbarCustomizationOptions = []) -> some CustomizableToolbarContent {
+        guard defaultVisibility == .hidden else { return _ToolbarList(_entries: _entries) }
+        guard options.contains(.alwaysAvailable) else { return _ToolbarList(_entries: .init(list: [])) }
+        return changing { $0.placement = .secondaryAction }
+    }
+}
+public struct ToolbarCustomizationBehavior: Hashable, Sendable {
+    let name: String
+    public static var `default`: Self { Self(name: "default") }
+    public static var reorderable: Self { Self(name: "reorderable") }
+    public static var disabled: Self { Self(name: "disabled") }
+}
+public struct ToolbarCustomizationOptions: OptionSet, Sendable {
+    public var rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static var alwaysAvailable: Self { Self(rawValue: 1) }
+}
+/// Items with a name for all of them. In a menu, such as the one behind the three dots, they are in a menu of their own.
+public struct LabeledToolbarItemGroupContent<Content: View, Label: View>: View {
+    let content: Content, label: Label
+    @Environment(\.isInMenu) private var isInMenu
+    public var body: some View { if isInMenu { Menu { content } label: { label } } else { content } }
+}
+extension ToolbarItemGroup {
+    public init<C: View, L: View>(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> C, @ViewBuilder label: () -> L) where Content == LabeledToolbarItemGroupContent<C, L> {
+        self.init(placement: placement) { LabeledToolbarItemGroupContent(content: content(), label: label()) }
+    }
+}
+public struct ToolbarTitleAlignment: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), leading = Self(name: "leading"), center = Self(name: "center")
+}
+extension View {
+    /// Where the small title of a bar is.
+    nonisolated public func toolbarTitleAlignment(_ alignment: ToolbarTitleAlignment) -> some View { transformPreference(BarKey.self) { $0.titleAlignment = alignment } }
+}
+public struct ToolbarContainerBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), local = Self(name: "local")
+}
+extension View {
+    /// Every navigation stack here draws its own bars, as with `local`.
+    nonisolated public func toolbarContainerBehavior(_ behavior: ToolbarContainerBehavior) -> some View { self }
+}
 public struct ToolbarItemVisibilityPriority: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), low = Self(name: "low"), high = Self(name: "high")

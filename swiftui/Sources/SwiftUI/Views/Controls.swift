@@ -472,7 +472,7 @@ extension View {
         }))
     }
 }
-public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
+public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder, bordered }
 
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
@@ -488,6 +488,7 @@ struct TextFieldBody: View {
     var isMultiline = false
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
+    @Environment(\.textInputBorderShape) private var borderShape
     @Environment(\.isInAlert) private var isInAlert
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
@@ -512,11 +513,13 @@ struct TextFieldBody: View {
             padded.padding(EdgeInsets(top: 6 + 1 / 6, leading: 7, bottom: 6 + 1 / 6, trailing: 7)).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
-        } else if style.kind == .roundedBorder {
-            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7)).frame(minHeight: 34)
-                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
-                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
-                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
+        } else if style.kind == .roundedBorder || style.kind == .bordered {
+            // The capsule's wider margins are an estimate.
+            let isCapsule = style.kind == .bordered && borderShape == .capsule, side: CGFloat = isCapsule ? 12 : 7, radius: CGFloat = isCapsule ? 17 : 5
+            padded.padding(EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)).frame(minHeight: 34)
+                .background(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
+                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: radius))
+                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: side, bottom: 6 + 5 / 6, trailing: side))
         } else { padded }
     }
 }

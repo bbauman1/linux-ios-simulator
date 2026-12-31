@@ -2,8 +2,10 @@ import Foundation
 
 public struct SearchFieldPlacement: Sendable {
     public enum NavigationBarDrawerDisplayMode: Sendable { case automatic, always }
-    var isDrawer = false, isAlwaysShown = false
+    var isDrawer = false, isAlwaysShown = false, isPrincipal = false
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
+    /// In the middle of the bar, in place of the title.
+    public static var toolbarPrincipal: Self { Self(isPrincipal: true) }
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
 struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens? }

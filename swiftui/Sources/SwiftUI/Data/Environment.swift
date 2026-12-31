@@ -214,7 +214,7 @@ extension EnvironmentValues {
     public var displayScale: CGFloat { get { self[Keys.Scale.self] } set { self[Keys.Scale.self] = newValue } }
     public var pixelLength: CGFloat { 1 / displayScale }
     public var isEnabled: Bool { get { self[Keys.Enabled.self] } set { self[Keys.Enabled.self] = newValue } }
-    public var font: Font? { get { self[Keys.CurrentFont.self] } set { self[Keys.CurrentFont.self] = newValue } }
+    public var font: Font? { get { self[Keys.CurrentFont.self] } set { self[Keys.CurrentFont.self] = newValue?.over(font) } }
     public var lineLimit: Int? { get { self[Keys.LineLimit.self] } set { self[Keys.LineLimit.self] = newValue } }
     public var lineSpacing: CGFloat { get { self[Keys.LineSpacing.self] } set { self[Keys.LineSpacing.self] = newValue } }
     public var minimumScaleFactor: CGFloat { get { self[Keys.ScaleFactor.self] } set { self[Keys.ScaleFactor.self] = newValue } }

@@ -134,7 +134,7 @@ extension View {
     /// On glass, `priority` is the same as `automatic`.
     nonisolated public func menuOrder(_ order: MenuOrder) -> some View { environment(\.menuOrder, order) }
     /// Every width of the system font is drawn as the standard one.
-    nonisolated public func fontWidth(_ width: Font.Width?) -> some View { self }
+    nonisolated public func fontWidth(_ width: Font.Width?) -> some View { width.noteUnlessStandard(); return self }
 }
 extension Font {
     public struct Width: Hashable, Sendable {
@@ -142,6 +142,7 @@ extension Font {
         public init(_ value: CGFloat) { self.value = value }
         public static let compressed = Self(-0.3), condensed = Self(-0.2), standard = Self(0), expanded = Self(0.2)
     }
-    public func width(_ width: Width) -> Font { self }
+    public func width(_ width: Width) -> Font { Optional(width).noteUnlessStandard(); return self }
 }
-extension Text { nonisolated public func fontWidth(_ width: Font.Width?) -> Text { self } }
+extension Text { nonisolated public func fontWidth(_ width: Font.Width?) -> Text { width.noteUnlessStandard(); return self } }
+private extension Font.Width? { func noteUnlessStandard() { if let self, self != .standard { NotYet.note("Narrow and wide fonts are drawn at the standard width.") } } }

@@ -121,14 +121,25 @@ extension AttributedString {
     }
 }
 
-public protocol TextEditorStyle { var _isPlain: Bool { get } }
-public struct AutomaticTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { false } }
-public struct PlainTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { true } }
-public struct RoundedBorderTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { false } }
+@MainActor @preconcurrency public protocol TextEditorStyle {
+    associatedtype Body: View
+    typealias Configuration = TextEditorStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+/// The text editor that a style changes. As on iOS, only the styles of the system can show it.
+public struct TextEditorStyleConfiguration { let view: AnyView }
+private struct EditorStyleBody<S: TextEditorStyle>: View {
+    var box: StyleBox<S>
+    let view: AnyView
+    var body: some View { box.style.makeBody(configuration: .init(view: view)) }
+}
+public struct AutomaticTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
+public struct PlainTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
+public struct RoundedBorderTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
 extension TextEditorStyle where Self == AutomaticTextEditorStyle { public static var automatic: Self { Self() } }
 extension TextEditorStyle where Self == PlainTextEditorStyle { public static var plain: Self { Self() } }
 extension TextEditorStyle where Self == RoundedBorderTextEditorStyle { public static var roundedBorder: Self { Self() } }
 extension View {
     /// On iOS the styles look the same: text on the background of the screen.
-    nonisolated public func textEditorStyle(_ style: some TextEditorStyle) -> some View { self }
+    nonisolated public func textEditorStyle(_ style: some TextEditorStyle) -> some View { EditorStyleBody(box: StyleBox(style: style), view: AnyView(self)) }
 }

@@ -116,25 +116,39 @@ extension View {
 public struct ControlGroup<Content: View>: View {
     let content: Content
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
-    /// The label is only shown where there is no room for the buttons.
-    public init<C: View, L: View>(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L) where Content == LabeledControlGroupContent<C, L> { self.content = LabeledControlGroupContent(content: content()) }
-    public init<C: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
-    @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
+    /// The label is only shown where there is no room for the buttons, and on the button of a menu.
+    public init<C: View, L: View>(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L) where Content == LabeledControlGroupContent<C, L> { self.content = LabeledControlGroupContent(content: content(), label: label()) }
+    public init<C: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content(), label: Text(title)) }
+    @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content(), label: Text(title)) }
+    @Environment(\.controlGroupStyle) private var style
+    public var body: some View {
+        let configuration = ControlGroupStyleConfiguration(content: StyleContent(view: AnyView(content)), label: StyleContent(view: (content as? any HasGroupLabel)?.groupLabel ?? AnyView(EmptyView())))
+        if let make = style.make { make(configuration) } else { GroupLook(kind: style.kind, configuration: configuration) }
+    }
+}
+private struct GroupLook: View {
+    let kind: AnyControlGroupStyle.Kind, configuration: ControlGroupStyleConfiguration
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.usesGlass) private var usesGlass
-    public var body: some View {
-        if isInMenu { MenuColumns(content: content) } else {
-            // Measured with test app 16. On iOS 27.2 it is a capsule without lines. It is drawn a point taller than the room it takes.
-            ChildrenReader(content.buttonStyle(ControlGroupButtonStyle())) { children in
-                HStack(spacing: 0) {
-                    ForEach(children) { child in
-                        if !usesGlass, child.id != children.first?.id { Color.adaptive(0xD6D6D9, 0x3D3D42).frame(width: 1, height: 18).clipShape(Capsule()) }
-                        child
-                    }
+    var body: some View {
+        switch kind {
+        // The choices of these show when the control is pressed, and in a menu in a menu of their own.
+        case .menu: Menu { configuration.content } label: { configuration.label }
+        case .compactMenu: Menu { MenuColumns(content: configuration.content) } label: { configuration.label }
+        case .automatic: if isInMenu { MenuColumns(content: configuration.content) } else { row }
+        }
+    }
+    private var row: some View {
+        // Measured with test app 16. On iOS 27.2 it is a capsule without lines. It is drawn a point taller than the room it takes.
+        ChildrenReader(configuration.content.buttonStyle(ControlGroupButtonStyle())) { children in
+            HStack(spacing: 0) {
+                ForEach(children) { child in
+                    if !usesGlass, child.id != children.first?.id { Color.adaptive(0xD6D6D9, 0x3D3D42).frame(width: 1, height: 18).clipShape(Capsule()) }
+                    child
                 }
             }
-            .frame(height: 32).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 9)).padding(.bottom, -1)
         }
+        .frame(height: 32).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 9)).padding(.bottom, -1)
     }
 }
 /// Labels show only their icon, and the buttons share the width.
@@ -149,17 +163,55 @@ private struct ControlGroupButtonStyle: ButtonStyle {
 private struct ControlGroupLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.icon.font(.system(size: 17)) }
 }
-public struct LabeledControlGroupContent<Content: View, Label: View>: View { let content: Content; public var body: some View { content } }
-@MainActor @preconcurrency public protocol ControlGroupStyle {}
-public struct AutomaticControlGroupStyle: ControlGroupStyle { public init() {} }
-public struct NavigationControlGroupStyle: ControlGroupStyle { public init() {} }
-public struct MenuControlGroupStyle: ControlGroupStyle { public init() {} }
-public struct CompactMenuControlGroupStyle: ControlGroupStyle { public init() {} }
+@MainActor private protocol HasGroupLabel { var groupLabel: AnyView { get } }
+public struct LabeledControlGroupContent<Content: View, Label: View>: View, HasGroupLabel {
+    let content: Content, label: Label
+    public var body: some View { content }
+    fileprivate var groupLabel: AnyView { AnyView(label) }
+}
+public struct ControlGroupStyleConfiguration {
+    public typealias Content = StyleContent
+    public typealias Label = StyleContent
+    public let content: Content, label: Label
+}
+extension ControlGroup where Content == ControlGroupStyleConfiguration.Content {
+    /// The group that a style changes, as the style around it draws it.
+    nonisolated public init(_ configuration: ControlGroupStyleConfiguration) { content = configuration.content }
+}
+@MainActor @preconcurrency public protocol ControlGroupStyle {
+    associatedtype Body: View
+    typealias Configuration = ControlGroupStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+private protocol BuiltInControlGroupStyle { var kind: AnyControlGroupStyle.Kind { get } }
+struct AnyControlGroupStyle {
+    enum Kind { case automatic, menu, compactMenu }
+    var kind = Kind.automatic
+    var make: (@MainActor (ControlGroupStyleConfiguration) -> AnyView)?
+}
+private struct ControlGroupStyleBody<S: ControlGroupStyle>: View {
+    var box: StyleBox<S>
+    let configuration: ControlGroupStyleConfiguration
+    // A group inside the style has the standard look.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.controlGroupStyle, AnyControlGroupStyle()) }
+}
+private struct ControlGroupStyleKey: EnvironmentKey { static var defaultValue: AnyControlGroupStyle { AnyControlGroupStyle() } }
+extension EnvironmentValues { var controlGroupStyle: AnyControlGroupStyle { get { self[ControlGroupStyleKey.self] } set { self[ControlGroupStyleKey.self] = newValue } } }
+public struct AutomaticControlGroupStyle: ControlGroupStyle, BuiltInControlGroupStyle { public nonisolated init() {}; var kind: AnyControlGroupStyle.Kind { .automatic }; public func makeBody(configuration: Configuration) -> some View { GroupLook(kind: kind, configuration: configuration) } }
+public struct NavigationControlGroupStyle: ControlGroupStyle, BuiltInControlGroupStyle { public nonisolated init() {}; var kind: AnyControlGroupStyle.Kind { .automatic }; public func makeBody(configuration: Configuration) -> some View { GroupLook(kind: kind, configuration: configuration) } }
+public struct MenuControlGroupStyle: ControlGroupStyle, BuiltInControlGroupStyle { public nonisolated init() {}; var kind: AnyControlGroupStyle.Kind { .menu }; public func makeBody(configuration: Configuration) -> some View { GroupLook(kind: kind, configuration: configuration) } }
+public struct CompactMenuControlGroupStyle: ControlGroupStyle, BuiltInControlGroupStyle { public nonisolated init() {}; var kind: AnyControlGroupStyle.Kind { .compactMenu }; public func makeBody(configuration: Configuration) -> some View { GroupLook(kind: kind, configuration: configuration) } }
+public struct PaletteControlGroupStyle: ControlGroupStyle, BuiltInControlGroupStyle { public nonisolated init() {}; var kind: AnyControlGroupStyle.Kind { .automatic }; public func makeBody(configuration: Configuration) -> some View { GroupLook(kind: kind, configuration: configuration) } }
+extension ControlGroupStyle where Self == PaletteControlGroupStyle { public static var palette: Self { .init() } }
 extension ControlGroupStyle where Self == AutomaticControlGroupStyle { public static var automatic: Self { .init() } }
 extension ControlGroupStyle where Self == NavigationControlGroupStyle { public static var navigation: Self { .init() } }
 extension ControlGroupStyle where Self == MenuControlGroupStyle { public static var menu: Self { .init() } }
 extension ControlGroupStyle where Self == CompactMenuControlGroupStyle { public static var compactMenu: Self { .init() } }
-extension View { nonisolated public func controlGroupStyle<S: ControlGroupStyle>(_ style: S) -> some View { self } }
+extension View {
+    nonisolated public func controlGroupStyle<S: ControlGroupStyle>(_ style: S) -> some View {
+        changeEnvironment(\.controlGroupStyle, by: style) { $0 = (style as? any BuiltInControlGroupStyle).map { AnyControlGroupStyle(kind: $0.kind) } ?? AnyControlGroupStyle { AnyView(ControlGroupStyleBody(box: StyleBox(style: style), configuration: $0)) } }
+    }
+}
 
 public struct RenameAction { let action: () -> Void; public func callAsFunction() { action() } }
 private struct RenameKey: EnvironmentKey { static var defaultValue: RenameAction? { nil } }

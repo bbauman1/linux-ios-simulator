@@ -78,6 +78,7 @@ struct BarContent {
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
     /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
     var hidesTitle = false
+    var titleAlignment = ToolbarTitleAlignment.automatic
     var asShown: Self { var it = self; if hidesTitle { it.title = nil }; return it }
     /// The bar at the bottom, for `ToolbarItem(placement: .bottomBar)`.
     var hidesBottomBar = false, bottomBackground: AnyShapeStyle?, bottomVisibility = Visibility.automatic
@@ -99,7 +100,8 @@ struct BarContent {
     var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
     var scheme: ColorScheme?, bottomScheme: ColorScheme?
     /// On an iPad with iOS 18 the field is in the bar, beside the buttons.
-    func hasInlineSearch(isPad: Bool, _ sizeClass: UserInterfaceSizeClass?) -> Bool { isPad && sizeClass == .regular && search.map { !$0.placement.isDrawer } == true }
+    func hasInlineSearch(isPad: Bool, _ sizeClass: UserInterfaceSizeClass?) -> Bool { hasPrincipalSearch || isPad && sizeClass == .regular && search.map { !$0.placement.isDrawer } == true }
+    var hasPrincipalSearch: Bool { search?.placement.isPrincipal == true }
     /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
     var hasNothing: Bool {
         title == nil && subtitle == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
@@ -116,6 +118,7 @@ struct BarKey: PreferenceKey {
         value.title = value.title ?? next.title
         value.subtitle = value.subtitle ?? next.subtitle
         if value.mode == .automatic { value.mode = next.mode }
+        if value.titleAlignment == .automatic { value.titleAlignment = next.titleAlignment }
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
@@ -198,7 +201,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
+struct ToolbarEntry { var placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
@@ -248,6 +251,8 @@ public struct _ToolbarList: ToolbarContent { public typealias Body = Never; publ
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
     public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
+    public static func buildIf(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
+    public static func buildLimitedAvailability(_ part: _ToolbarList) -> _ToolbarList { part }
     public static func buildEither(first: _ToolbarList) -> _ToolbarList { join([first]) }
     public static func buildEither(second: _ToolbarList) -> _ToolbarList { join([.init(_entries: .init(list: [])), second]) }
     /// Every entry knows its place in the source, so that it keeps its state when another one before it comes or goes.
@@ -366,7 +371,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     if id == 0, column == nil, content.search == nil { content.search = outerSearch?.content }
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
-                    title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
+                    title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !$0.placement.isPrincipal && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
                     title.hasNoBar.set(previous == nil && leave == nil && !isWide && $0.hasNothing && content.search == nil, transaction: .current)
                     title.hasSubtitle.set(usesGlass && $0.hasLargeSubtitle, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
@@ -385,7 +390,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .environment(\.previousBar, previous.map(store.bar(for:)))
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.
-    private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer && !(isWide && sizeClass == .regular) }
+    private func floats(_ search: SearchContent) -> Bool { !search.placement.isPrincipal && (fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer && !(isWide && sizeClass == .regular)) }
     private var fillsTabBar: Bool { usesGlass && isInSearchTab && tabBarEdge?.activatesSearch == true }
 }
 /// Tells the tab bar whose search field it is.
@@ -709,12 +714,12 @@ struct NavigationBar: View {
             HStack(spacing: 12) {
                 glassGroups(.trailing)
                 ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
-                if hasInlineSearch, let content = bar.search {
+                if hasInlineSearch, !bar.hasPrincipalSearch, let content = bar.search {
                     SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
                 }
                 if let toggle, hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
             }
-            ZStack { if !hasLeadingTitle { titleView } }
+            if hasLeadingTitle { ZStack {} } else { placedTitle }
         }
         .tint(Color.primary)
         .environment(\.prominentTint, tintColor)
@@ -723,7 +728,10 @@ struct NavigationBar: View {
     private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
-        if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
+        if bar.hasPrincipalSearch, let content = bar.search {
+            // A little less than a phone's width without buttons beside it, and what there is with some.
+            SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(minWidth: 120, idealWidth: 280, maxWidth: .infinity).environment(\.isInBar, false).imageScale(.medium)
+        } else if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
         } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
@@ -741,6 +749,8 @@ struct NavigationBar: View {
             } else { text }
         }
     }
+    /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
+    private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: bar.titleAlignment == .leading && bar.mode != .large) }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -780,12 +790,12 @@ struct NavigationBar: View {
                 .modifier(BarButtonLook())
                 HStack(spacing: 16) {
                     BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) })
-                    if hasInlineSearch, let content = bar.search {
+                    if hasInlineSearch, !bar.hasPrincipalSearch, let content = bar.search {
                         SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 238).environment(\.isInBar, false).imageScale(.medium).padding(.trailing, 1)
                     }
                 }
                 .modifier(BarButtonLook())
-                ZStack { titleView }
+                placedTitle
             }
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
@@ -856,6 +866,8 @@ private struct BarButtons<Content: View>: View {
         }
     }
 }
+/// Whether the title of a bar goes beside the leading buttons.
+private struct TitleAtStart: LayoutValueKey { static let defaultValue = false }
 /// The same without glass. To keep the title in the middle, a long back button becomes "Back" and then only the arrow.
 /// A title that doesn't fit there even so moves aside.
 /// The distance between them is an estimate.
@@ -877,7 +889,9 @@ struct BarLayout: Layout {
         let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
         subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
-        if bounds.midX - title / 2 >= start, bounds.midX + title / 2 <= end {
+        if subviews[2][TitleAtStart.self] {
+            subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
+        } else if bounds.midX - title / 2 >= start, bounds.midX + title / 2 <= end {
             subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(width: 2 * min(bounds.midX - start, end - bounds.midX), height: bounds.height))
         } else {
             let room = max(end - start, 0), isLeft = bounds.midX - title / 2 < start
@@ -895,7 +909,7 @@ struct GlassBarLayout: Layout {
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: any)
         subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
         let start = widths[0] > 0 ? bounds.minX + widths[0] + 12 : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - 12 : bounds.maxX
-        if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
+        if !subviews[2][TitleAtStart.self], bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
             subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: any)
         } else {
             subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
@@ -1770,17 +1784,22 @@ extension View {
     }
     nonisolated public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { transformPreference(BarKey.self) { $0.hidesBack = hidesBackButton } }
 }
+extension CustomizableToolbarContent {
+    public func sharedBackgroundVisibility(_ visibility: Visibility) -> some CustomizableToolbarContent { changing { if visibility == .hidden { $0.sharesGlass = false } } }
+    public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some CustomizableToolbarContent { _ToolbarList(_entries: self.zoomSources(id, namespace)) }
+}
 extension ToolbarContent {
+    func changing(_ change: (inout ToolbarEntry) -> Void) -> _ToolbarList { _ToolbarList(_entries: .init(list: _entries.list.map { var entry = $0; change(&entry); return entry })) }
     /// Hidden, the items stand on their own in the iOS 27 look, without the bar's glass. Items of an app's own `ToolbarContent` type need the modifier inside.
     public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent {
-        _ToolbarList(_entries: .init(list: _entries.list.map { var entry = $0; if visibility == .hidden { entry.sharesGlass = false }; return entry }))
+        changing { if visibility == .hidden { $0.sharesGlass = false } }
     }
     /// A screen can grow out of these items. Items of an app's own `ToolbarContent` type need the modifier inside.
     public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some ToolbarContent {
-        _ToolbarList(_entries: .init(list: _entries.list.map { entry in
-            if entry.isSpacer || entry.isCustom { return entry }
-            return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)), sharesGlass: entry.sharesGlass)
-        }))
+        _ToolbarList(_entries: zoomSources(id, namespace))
+    }
+    fileprivate func zoomSources(_ id: some Hashable, _ namespace: Namespace.ID) -> _ToolbarEntries {
+        changing { if !$0.isSpacer, !$0.isCustom { $0.content = AnyView($0.content.matchedTransitionSource(id: id, in: namespace)) } }._entries
     }
 }
 
