@@ -103,17 +103,6 @@
    "on": "b670751a1244731ed103ad3a0e98389a2ef6d19c"
   },
   {
-   "pr": 1000210,
-   "branch": "mixed-apps/clean-install",
-   "sha": "215b3aeb3fa44e107e89d42753f5990903c8bece",
-   "title": "A clean install of the Objective-C compiler: SwiftUI passes Accessibility on, and localizedStringWithFormat is there once",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nTwo faults that only a clean install of the Objective-C compiler showed. A machine that had built its frameworks before didn't have them.\n\n- SwiftUI was compiled before Accessibility existed, so it couldn't pass it on, and `AccessibilityNotification` was missing in apps that import only SwiftUI. Accessibility is now built with the group that UIKit needs, before SwiftUI.\n- `NSString.localizedStringWithFormat` was there twice, once in `frameworks/` and once in `compiler/overlay/`, so a call to it was ambiguous. The one in `frameworks/` is now only for stock Swift.\n\nChecked by a clean install of the published compiler-2 with these changes: all 250 frameworks build, and NetNewsWire builds from its unmodified project and adds, lists and opens a feed. Wikipedia builds with it too, after SwiftUI was built again with Accessibility.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798697398.901684,
-   "ok": "215b3aeb3fa44e107e89d42753f5990903c8bece",
-   "on": "b670751a1244731ed103ad3a0e98389a2ef6d19c",
-   "pull": 660
-  },
-  {
    "pr": 1000211,
    "branch": "scenekit/overlay",
    "sha": "18aa4c4b0adb1a08ea31c79d4cf641919c418173",
@@ -227,7 +216,6 @@
  ],
  "failed": [],
  "landed": [
-  1000034,
   482,
   1000024,
   1000031,
@@ -426,7 +414,8 @@
   1000204,
   1000203,
   1000203,
-  1000208
+  1000208,
+  1000210
  ],
  "last": 1000212,
  "pulls": {
