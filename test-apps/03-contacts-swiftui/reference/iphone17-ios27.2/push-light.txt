@@ -1,0 +1,6 @@
+# touch down, touch up (seconds), then the step as asked. Points on 402 x 874. Zero is 0.210 s after "Recording started".
+1.000 1.083 1.00 tap 200 246 # the first contact
+3.107 3.190 3.10 tap 38 84 # the back button
+5.207 5.287 5.20 tap 200 246 # the first contact again
+7.309 8.311 7.30 drag 2 524 201 524 1.0 # from the left edge to the middle over 1 s, then let go | 56 moves
+10.405 10.405 10.40 end
