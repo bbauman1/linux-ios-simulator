@@ -19,9 +19,9 @@ struct SharedItem: Identifiable {
 }
 struct SharedItems: Identifiable {
     let id = UUID()
-    let items: [SharedItem]
+    let items: [SharedItem], anchor: FloatingAnchor
 }
-/// Opens the share sheet over everything in the window, without the styles of the app.
+/// Opens the share sheet over everything in the window, without the styles of the app. In a wide window it is a popover at the link, or at the button of the menu that the link is in.
 struct ShareHost: View {
     let shared: StateLocation<SharedItems?>
     var body: some View {
@@ -30,7 +30,7 @@ struct ShareHost: View {
         let close: @MainActor () -> Void = { [shared] in shared.set(nil, transaction: .current) }
         ZStack {
             if let current {
-                PresentationView(item: Presentation(id: 1, kind: .sheet, anchor: nil, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
+                PresentationView(item: Presentation(id: 1, kind: .popover, anchor: current.anchor, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
             }
         }
         .animation(.present, value: current?.id)
@@ -39,6 +39,7 @@ struct ShareHost: View {
 private struct ShareSheet: View {
     let items: [SharedItem]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let texts = items.compactMap(\.text)
         VStack(spacing: 20) {
@@ -62,9 +63,9 @@ private struct ShareSheet: View {
             }
             .buttonStyle(.plain).disabled(texts.isEmpty)
             .background(Color(white: 0.5, opacity: 0.12), in: RoundedRectangle(cornerRadius: 12))
-            Spacer()
+            if !isWide { Spacer() }
         }
-        .padding(16).padding(.top, 6)
+        .padding(16).padding(.top, 6).frame(width: isWide ? 375 : nil)
         .presentationDetents([.medium, .large])
         .onAppear { FileHandle.standardError.write(Data("[SwiftUI] The app shares \(items.map { $0.text ?? $0.title }.joined(separator: ", "))\n".utf8)) }
     }
@@ -97,6 +98,7 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     /// Each item with its title and picture.
     let items: () -> [(item: Any, title: String?, text: Text?, image: Any?)]
     @Environment(\.self) private var environment
+    @State private var anchor = FloatingAnchor()
     private init(_ label: Label, _ items: @escaping () -> [(item: Any, title: String?, text: Text?, image: Any?)]) { (self.label, self.items) = (label, items) }
     fileprivate init(_ label: Label, item: Any, _ preview: SharePreview<PreviewImage, PreviewIcon>? = nil) {
         self.init(label) { [(item, preview.flatMap { $0.title.isEmpty ? nil : $0.title }, preview?.text, preview?.image)] }
@@ -106,10 +108,13 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     }
     public var body: some View {
         Button {
+            // The menu is gone when its link has been chosen.
+            let button = environment.menuAnchor.map { menu in let button = FloatingAnchor(); button.frame = menu.frame; return button }
             environment.editing?.shared.set(SharedItems(items: items().enumerated().map { index, entry in
                 SharedItem(entry.item, id: index, title: entry.title ?? entry.text?.resolve(in: environment).string, image: picture(entry.image))
-            }), transaction: .current)
+            }, anchor: button ?? anchor), transaction: .current)
         } label: { label }
+        .modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }
     }
 }
 extension ShareLink where PreviewImage == Never, PreviewIcon == Never {

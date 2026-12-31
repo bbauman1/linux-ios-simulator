@@ -15,6 +15,19 @@ import Foundation
         h.tap(h.element(label: "Copy")); h.advance(to: 10)
         #expect(!h.labels.contains("there"))
     }
+    @Test func onAnIPadItIsAPopoverAtTheLink() {
+        for inMenu in [false, true] {
+            var environment = EnvironmentValues()
+            (environment.horizontalSizeClass, environment.verticalSizeClass) = (.regular, .regular)
+            let h = ViewHost(size: CGSize(width: 834, height: 1210), environment: environment, rootView: VStack { if inMenu { Menu("Direct") { ShareLink("Send", item: "there") } } else { ShareLink("Direct", item: "there") }; Spacer() })
+            h.update(); h.tap(h.element(label: "Direct")); h.advance(to: 2)
+            if inMenu { h.tap(h.element(label: "Send")); h.advance(to: 4) }
+            let copy = h.element(label: "Copy")?.frame ?? [0, 0, 0, 0]
+            #expect(h.labels.contains("there") && copy[2] < 375 && copy[1] < 300, "\(copy)")
+            h.tap(h.element(label: "dismiss popup")); h.advance(to: 6)
+            #expect(!h.labels.contains("there"))
+        }
+    }
     @Test func linksInSheetsOpenTheShareSheet() {
         struct Page: View { @State var shows = true; var body: some View { Text("page").sheet(isPresented: $shows) { ShareLink("Send", item: "hello") } } }
         let h = phone(Page()); h.advance(to: 2)
