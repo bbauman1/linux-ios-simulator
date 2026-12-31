@@ -1960,6 +1960,33 @@ static void soft_effects() {
     }
 }
 
+// A shader may read anywhere in the view, however little it says that it reads around itself. That holds for a page in strips too.
+static void far_effects() {
+    const float size[2] = {600, 700};
+    const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+    for (const bool layer : {true, false}) for (int around = 0; around < 4; around++) {
+        SrShader *s = sr_shader_create(EFFECTS, layer ? "opposite" : "opposite_place", &a, 1);
+        SrContext *c = sr_context_create_bitmap(600, 700, 1);
+        if (around == 1) sr_context_set_blend_mode(c, SR_BLEND_PLUS_LIGHTER);
+        if (around == 2) sr_context_clip_rect(c, {{0, 0}, {600, 100}});
+        if (around == 3) { sr_context_set_alpha(c, .5); sr_context_begin_layer(c); }
+        sr_context_begin_shader_layer(c, s, layer ? SR_SHADER_LAYER : SR_SHADER_DISTORTION, {{0, 0}, {600, 700}}, {0, 0});
+        for (int y = 0; y < 700; y += 10) { sr_context_set_fill_color(c, sr_rgba(y / 700., 1 - y / 700., 0, 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 10}}); }
+        sr_context_end_layer(c);
+        if (around == 3) sr_context_end_layer(c);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        int wrong = 0;
+        for (int y = 5; y < (around == 2 ? 100 : 700); y += 10) {
+            const double from = (690 - (y - 5)) / 700., part = around == 3 ? .5 : 1;
+            if (!is(p.at(300, y), (int)std::lround(from * part * 255), (int)std::lround((1 - from) * part * 255), 0, (int)std::lround(part * 255))) wrong++;
+        }
+        CHECK(!wrong);
+        if (wrong) std::printf("reading from the other end, layer %d, around %d: %d rows wrong\n", layer, around, wrong);
+        sr_release(i); sr_release(c); sr_release(s);
+    }
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -4423,6 +4450,7 @@ int main() {
     repeated_images();
     shaders();
     soft_effects();
+    far_effects();
     strips();
     wide_clips();
     erasing();
