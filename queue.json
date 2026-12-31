@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000080,
+   "branch": "uikit/core",
+   "sha": "a5ded457800b4dd73a176f438b9f6f02c6ee536e",
+   "title": "Delegate methods of subclasses, the first layout, bars from storyboards, and names that library examples use",
+   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, DropDown, NotificationBanner, Pageboy, Magnetic, animated-tab-bar, Shiny, Spring, SPIndicator and others now open.\n\n**Fixes**\n- Optional delegate methods that only a subclass adds are called, as in Swift for Apple's platforms, where they become `@objc` by themselves. Where a generic class is involved they still need `@objc` with a name, also as there. Checked with the syntax tree of the compiler with Objective-C. An app delegate that inherits its conformance from a library starts now.\n- The first layout comes at the end of launching, before timers and queues do anything. A list that adds rows from a timer crashed before.\n- A title view keeps its size when its bar has no width at first.\n- A navigation bar whose title colours come from a storyboard no longer crashes at the start.\n- Content that goes on far past the edge of a scroll view doesn't get all of that as a safe area. With margins that follow it, it grew without end.\n- `value(forKey: \"view\")` of a bar button gives its view.\n- A page from a storyboard has its container's size when a custom presentation controller asks for it.\n- `awakeFromNib` of constraints, gesture recognizers, bar items and plain objects in storyboards.\n- Subtitles in navigation bars look as measured on iOS 27.2.\n- With stock Swift: overrides in extensions with nameless parameters, and `weak override var`.\n\n**New names**\n- Decoration views from nibs, `supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`, `UIPickerView.showsSelectionIndicator`, `UIInterpolatingMotionEffect.EffectType`, `isKind(of:)` on objects known by a protocol, and `NSLocale.localizedString(forCountryCode:)` and the like.\n\nAll UIKit tests and all 69 tests of the Swift side pass, with new ones for most of these.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798675203.689515
+  },
+  {
    "pr": 1000077,
    "branch": "frameworks/system-modules",
    "sha": "e47c7f4caac39a59792cef78c2d86c8d9dfc71d9",
@@ -95,8 +103,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675206.0793483,
-  "beat": 1798675206.0793486
+  "since": 1798675210.741781,
+  "beat": 1798675210.7417812
  },
  "limit": 8,
  "runs": [
@@ -434,7 +442,7 @@
   1000063,
   1000067
  ],
- "last": 1000079,
+ "last": 1000080,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -482,7 +490,6 @@
   "1000067": 556
  },
  "clashed": [
-  "uikit/core",
   "apps/untried"
  ]
 }
