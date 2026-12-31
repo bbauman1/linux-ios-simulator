@@ -752,6 +752,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
+@property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
@@ -773,6 +774,8 @@ extern BOOL SIMOnPad(void);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// iOS 26 and later: whether the app's window is narrower than the iPad's screen. It then has three buttons at its leading end and no status bar.
+extern BOOL SIMHasWindowButtons(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
 extern void SIMAdaptPresentations(UIViewController *_Nullable below);
 extern void SIMUnshrink(UIViewController *_Nullable below);

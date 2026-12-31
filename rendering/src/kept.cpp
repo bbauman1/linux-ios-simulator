@@ -77,7 +77,7 @@ private:
     }
     void paint(const SkPaint *p) { if (p) paint(*p); else add('-'); }
     void image(const SkImage *i, const SkSamplingOptions &s) {
-        add(i->uniqueID(), s.maxAniso, s.useCubic, s.cubic.B, s.cubic.C, (int)s.filter, (int)s.mipmap);
+        add(whole_ ? whole_ : i->uniqueID(), s.maxAniso, s.useCubic, s.cubic.B, s.cubic.C, (int)s.filter, (int)s.mipmap);
     }
     void shape(const SkPath &p) {
         add((int)p.getFillType());
@@ -203,7 +203,11 @@ private:
     void onDrawMesh(const SkMesh &, sk_sp<SkBlender>, const SkPaint &) override { known = false; }
     void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { known = false; }
     void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { known = false; }
-    void onDrawAnnotation(const SkRect &, const char[], SkData *) override {}
+    void onDrawAnnotation(const SkRect &, const char what[], SkData *id) override {
+        if (!std::strcmp(what, kPiecesBegin) && id && id->size() == 4) std::memcpy(&whole_, id->data(), 4);
+        else if (!std::strcmp(what, kPiecesEnd)) whole_ = 0;
+    }
+    uint32_t whole_ = 0;  // the image whose pieces follow
     void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { known = false; }
     void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { known = false; }
     SkPoint from_;

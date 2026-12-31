@@ -2,34 +2,34 @@
   "devices": ["ipad27"],
   "scenarios": [
     {"args": ["-page", "split"], "steps": [
-      {"drag": [831, 1207, 663, 1207]},
+      {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
       {"shot": "window-split"},
-      {"drag": [663, 1207, 763, 1207]},
+      {"drag": [663, 1207, 763, 1207], "window": 701},
       {"wait": 2},
       {"shot": "window-split-701"},
-      {"drag": [763, 1207, 833, 1207]},
+      {"drag": [763, 1207, 833, 1207], "window": 834},
       {"wait": 2}
     ]},
     {"args": ["-page", "split-three"], "steps": [
-      {"drag": [831, 1207, 663, 1207]},
+      {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
       {"shot": "window-three"},
-      {"drag": [663, 1207, 833, 1207]},
+      {"drag": [663, 1207, 833, 1207], "window": 834},
       {"wait": 2}
     ]},
     {"args": ["-page", "tabs"], "steps": [
-      {"drag": [831, 1207, 663, 1207]},
+      {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
       {"shot": "window-tabs"},
-      {"drag": [663, 1207, 833, 1207]},
+      {"drag": [663, 1207, 833, 1207], "window": 834},
       {"wait": 2}
     ]},
     {"args": ["-page", "menus"], "steps": [
-      {"drag": [831, 1207, 663, 1207]},
+      {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
       {"shot": "window-menus"},
-      {"drag": [663, 1207, 833, 1207]},
+      {"drag": [663, 1207, 833, 1207], "window": 834},
       {"wait": 2}
     ]}
   ]

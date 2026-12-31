@@ -26,6 +26,34 @@ static NSString *AppName(void) {
 }
 @end
 
+BOOL SIMHasWindowButtons(void) { return SIMOnPad() && SIMSystemVersion() >= 26 && SIMWindowBounds().size.width < UIScreen.mainScreen.bounds.size.width - 0.5; }
+static CALayer *gButtons;
+static void PlaceWindowButtons(CALayer *screen) {
+  BOOL shows = SIMHasWindowButtons();
+  if (!gButtons) {
+    if (!shows) return;
+    gButtons = [CALayer layer];
+    gButtons.simFollowsViews = YES;
+    gButtons.zPosition = UIWindowLevelStatusBar;
+    SrRect place = sim_window_buttons_place();
+    gButtons.frame = CGRectMake(place.origin.x, place.origin.y, place.size.width, place.size.height);
+    gButtons.cornerRadius = place.size.height / 2;
+    for (int i = 0; i < 3; i++) {
+      SrColor c;
+      SrRect r = sim_window_button(i, &c);
+      CALayer *dot = [CALayer layer];
+      dot.simFollowsViews = YES;
+      dot.frame = CGRectMake(r.origin.x - place.origin.x, r.origin.y - place.origin.y, r.size.width, r.size.height);
+      dot.cornerRadius = r.size.height / 2;
+      dot.backgroundColor = [UIColor colorWithRed:c.r green:c.g blue:c.b alpha:1].CGColor;
+      [gButtons addSublayer:dot];
+    }
+    sr_layer_set_number(gButtons.srLayer, SR_GLASS, SR_GLASS_REGULAR);
+  }
+  if (gButtons.superlayer != screen) [screen addSublayer:gButtons];
+  gButtons.hidden = !shows;
+  sr_layer_set_number(gButtons.srLayer, SR_GLASS_DARK, UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+}
 static _UIStatusBarLayer *gBar;
 static _UIHomeIndicatorLayer *gHome;
 static BOOL gHomeAway;
@@ -157,6 +185,8 @@ void SIMUpdateStatusBar(CALayer *screen) {
   }
   // A phone on its side shows no status bar.
   BOOL side = !SIMOnPad() && SIMWindowBounds().size.width > SIMWindowBounds().size.height;
+  PlaceWindowButtons(screen);
+  side = side || SIMHasWindowButtons();
   SetAway(gHidden || side, side);
   gHome.hidden = gHomeAway;
   if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent ? SIM_BAR_LIGHT : SIM_BAR_DARK);

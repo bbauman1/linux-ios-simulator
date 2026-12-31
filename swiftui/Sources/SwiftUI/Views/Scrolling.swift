@@ -250,7 +250,7 @@ final class ScrollItem: UnaryItem {
             let soft = env.softEdgeEffects.union(isUnderTabs ? .top : []), safeTop = context.host.safeAreaInsets.top, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
             // On an iPad a page shows sharp beside the row of tabs, and fades only behind the status bar.
             // Under the title bar of a sheet the fade was measured to begin 39 points below the bar.
-            let above = soft.contains(.top) ? ends.top.flatMap { isUnderTabs ? EdgeFade.Reach(length: safeTop, scale: safeTop / (120 + safeTop)) : isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: context.fadeSafeTop, push: context.fadePush.top) } : nil
+            let above = soft.contains(.top) ? ends.top.flatMap { isUnderTabs ? EdgeFade.Reach(length: safeTop, isMix: true) : isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: context.fadeSafeTop, push: context.fadePush.top) } : nil
             let below = soft.contains(.bottom) ? ends.bottom.flatMap { EdgeFade.reach(under: area.height - $0, safeArea: 0, push: context.fadePush.bottom) } : nil
             node.children = EdgeFade.apply(node.children, in: area, top: above, bottom: below, id: id)
             // Without content underneath there is nothing to veil.
@@ -484,7 +484,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.sheetFloat) private var sheetFloat
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isRegular: Bool { isWide && sizeClass == .regular }
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
+    private var isRegular: Bool { hasWindowButtons || isWide && sizeClass == .regular }
     private var isOnPanel: Bool { isInInspector || isWide && sheetFloat == 1 }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
@@ -578,8 +579,9 @@ private struct PlainHeader: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isWideWindow) private var isWide
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
     var body: some View {
-        header.padding(usesGlass ? EdgeInsets(top: 10, leading: isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: isWide ? 16 : 20, bottom: 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
+        header.padding(usesGlass ? EdgeInsets(top: 10, leading: hasWindowButtons || isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: isWide ? 16 : 20, bottom: 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
             .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
             .transformPreference(BarKey.self) { $0.hasPinnedHeaders = true }
     }
@@ -679,7 +681,8 @@ private struct ListRow: View {
     @Environment(\.isOnPanel) private var isOnPanel
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isRegular: Bool { isWide && sizeClass == .regular }
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
+    private var isRegular: Bool { hasWindowButtons || isWide && sizeClass == .regular }
     @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { Capsule().fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
     var body: some View {
         let traits = row.traits
@@ -840,4 +843,9 @@ extension View {
     /// The color of the icons of labels in rows.
     nonisolated public func listItemTint(_ tint: ListItemTint?) -> some View { environment(\.listItemTint, tint?.style) }
     nonisolated public func listItemTint(_ tint: Color?) -> some View { environment(\.listItemTint, tint.map { AnyShapeStyle($0) }) }
+}
+private extension EdgeInsets {
+    mutating func set(_ edge: Edge, _ length: CGFloat) {
+        switch edge { case .top: top = length; case .bottom: bottom = length; case .leading: leading = length; case .trailing: trailing = length }
+    }
 }

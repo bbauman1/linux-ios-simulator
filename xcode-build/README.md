@@ -43,6 +43,9 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 ## Running tests
 
+`./tapsim build` and `run` also take a folder that only has a `project.yml`. They write the project with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), which is built once when it is first needed.
+
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
 
