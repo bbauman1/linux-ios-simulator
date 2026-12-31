@@ -118,6 +118,14 @@
    "title": "Faster large blurs that grow or shrink",
    "body": "Large blurs cost less while they grow or shrink.\n\n- A large picture with a small blur that changes from frame to frame is blurred a band of rows at a time, when its rows are drawn. The numbers for a whole screen didn't fit in any cache. A blur that stays the same is still worked out once and kept.\n- Blurs reuse the memory of their cells, average small cells many at once, and look at colors on all cores.\n\nMeasured on four cores, median and slowest tenth of the drawing times:\n\n| | before | now |\n| --- | --- | --- |\n| A page with a growing blur, iPad Pro 11 | 7 / 20 ms | 7 / 16.5 ms |\n| Covers that turn, fade and blur, iPhone 17 | 15.2 / 22 ms | 13.7 / 19 ms |\n\nTested with the renderer's checks, the unit tests of the other libraries, and test apps 01 and 03 next to Apple's pictures.",
    "since": 1798694663.8713553
+  },
+  {
+   "pr": 1000201,
+   "branch": "swiftui/merge",
+   "sha": "70df6cd5546a1acd12fe3fe4fb75bb63509865ee",
+   "title": "Movement and timing from recordings of iOS, undo in SwiftData, own width for segments",
+   "body": "Timing and movement in SwiftUI now follow recordings of Apple's simulator, frame by frame, and a few gaps are closed.\n\n- Pages, sheets, covers, the keyboard, alerts, choices and menus use springs fitted to recordings (iOS 18.0, and pushes also on 27.2). Before, these were estimates by eye.\n- On iOS 18 the parts of a navigation bar move on their own while a page comes or goes, also with the swipe from the edge: buttons fade in place, the title comes part of the way, and the large title turns into the back button's label.\n- Changes in a SwiftData container with `isUndoEnabled` reach the window's undo manager.\n- `LibraryItem`, `LibraryContentProvider` and `_EnvironmentKeyTransformModifier` exist.\n- Segmented pickers have a width of their own on iOS 27, so `fixedSize()` and `ViewThatFits` work with them.\n\nTested with 610 unit tests, the pictures of ten test apps (unchanged or closer to Apple's), and a small undo app.",
+   "since": 1798694811.4704363
   }
  ],
  "refused": {
@@ -135,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798694809.8682992,
-  "beat": 1798694809.8682992
+  "since": 1798694813.5382557,
+  "beat": 1798694813.538256
  },
  "limit": 8,
  "runs": [
@@ -479,7 +487,7 @@
   1000189,
   1000194
  ],
- "last": 1000200,
+ "last": 1000201,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
