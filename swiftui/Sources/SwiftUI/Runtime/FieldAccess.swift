@@ -33,13 +33,13 @@ enum FieldAccess {
 
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
-    /// The stored properties of a struct type. Empty for every other kind of type.
+    /// The stored properties of a struct type or the parts of a tuple. Empty for every other kind of type.
     static func fields(of type: Any.Type) -> [StoredField] {
         cache.lock.lock()
         defer { cache.lock.unlock() }
         if let known = cache.fields[ObjectIdentifier(type)] { return known }
         var result: [StoredField] = []
-        if isStruct(type) {
+        if isStruct(type) || runtimeMetadataKind(type) == 0x301 {
             for index in 0..<runtimeFieldCount(type) {
                 var metadata = FieldReflectionMetadata()
                 let fieldType = runtimeFieldType(type, index: index, fieldMetadata: &metadata)
@@ -84,4 +84,24 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
 
 extension Equatable {
     fileprivate func matches(_ other: Any) -> Bool { (other as? Self) == self }
+}
+
+/// Enums have no fields to compare one by one, and the unused bytes of a copy can differ.
+extension Optional: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool {
+        switch (self, other as? Self) {
+        case (.none, .some(.none)): true
+        case (.some(let a), .some(.some(let b))): valuesMatch(a, b)
+        default: false
+        }
+    }
+}
+extension _ConditionalContent: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool {
+        switch (storage, (other as? Self)?.storage) {
+        case (.first(let a), .first(let b)): valuesMatch(a, b)
+        case (.second(let a), .second(let b)): valuesMatch(a, b)
+        default: false
+        }
+    }
 }

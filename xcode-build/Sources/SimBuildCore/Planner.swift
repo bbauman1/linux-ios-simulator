@@ -648,7 +648,7 @@ public final class Planner {
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if !host, let name = mainFunction(of: target) { arguments += ["-entry-point-function-name", name].flatMap { ["-Xfrontend", $0] } }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
-        let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
+        let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
         arguments += SwiftFeatures.flags(settings)
@@ -1064,6 +1064,13 @@ public final class Planner {
         var output = Output()
         if toolchain.modulePathsWhenImported[target.name] != nil { return output }  // The toolchain has a stand-in.
         let path = target.prebuiltLibraries.first ?? target.name
+        if !host, let own = OwnLibrary(at: path) {
+            output.clangFlags = own.clangFlags
+            output.interface = own.moduleMap.map { [$0] } ?? []
+            output.linkFlags = own.archives
+            output.linkInputs = own.archives
+            return output
+        }
         do {
             guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }
             #if !arch(x86_64)

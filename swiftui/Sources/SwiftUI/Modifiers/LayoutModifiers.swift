@@ -5,7 +5,9 @@ import Foundation
 final class FrameItem: UnaryItem {
     let width: CGFloat?, height: CGFloat?, alignment: Alignment
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, width: CGFloat?, height: CGFloat?, alignment: Alignment) {
-        (self.width, self.height, self.alignment) = (width.map { max($0, 0) }, height.map { max($0, 0) }, alignment)
+        // `width: .infinity` is a common slip. It counts as no width at all.
+        func length(_ l: CGFloat?) -> CGFloat? { l.flatMap { $0.isFinite ? max($0, 0) : nil } }
+        (self.width, self.height, self.alignment) = (length(width), length(height), alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
         if height != nil { (traits.top, traits.bottom) = (nil, nil) }
