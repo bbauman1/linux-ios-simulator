@@ -159,14 +159,6 @@ extension DynamicTypeSize {
         self = s
     }
 }
-extension UILegibilityWeight {
-    public init(_ weight: LegibilityWeight?) { self = switch weight { case .bold: .bold; case .regular: .regular; case nil: .unspecified } }
-}
-extension LegibilityWeight {
-    public init?(_ weight: UILegibilityWeight) {
-        switch weight { case .bold: self = .bold; case .regular: self = .regular; default: return nil }
-    }
-}
 extension UIContentSizeCategory {
     public init(_ size: DynamicTypeSize?) { self = categories.first { $0.1 == size }?.0 ?? .unspecified }
 }
