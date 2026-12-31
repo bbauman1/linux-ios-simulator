@@ -137,7 +137,7 @@ struct TopTabs<Pages: View>: View {
     private var glassCloseButton: some View {
         Button { setSidebar?(false) } label: { TabsIcon().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).frame(width: 25, height: 19.5).frame(width: 44, height: 44).contentShape(Circle()) }
             .accessibilityLabel("Hide Sidebar").buttonStyle(.plain).foregroundStyle(Color.primary).glassEffect(.bar, in: Circle())
-            .padding(.trailing, 16).frame(maxWidth: .infinity, alignment: .trailing).frame(height: look.rowHeight, alignment: .top)
+            .padding(.trailing, covers ? 16 : 10).frame(maxWidth: .infinity, alignment: .trailing).frame(height: look.rowHeight, alignment: .top)
     }
     /// Fainter than elsewhere in the dark look of iOS 27.
     private var quiet: Color { usesGlass && scheme == .dark ? Color.white.opacity(0.35) : Color.secondary }
