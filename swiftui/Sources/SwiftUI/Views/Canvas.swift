@@ -72,6 +72,8 @@ public struct GraphicsContext {
         public static let shadowAbove = Self(rawValue: 1), shadowOnly = Self(rawValue: 2), invertsAlpha = Self(rawValue: 4), disablesGroup = Self(rawValue: 8)
     }
     public struct Filter: Sendable {
+        /// Set if the filter is only a blur.
+        var blur: CGFloat?
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
         public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
         /// The renderer works on plain colors. There, what depends on the opacity is a constant, exact for all that is opaque.
@@ -82,7 +84,7 @@ public struct GraphicsContext {
             return colors(plain)
         }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
-        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init { node, _ in node.blurRadius = radius } }
+        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.
         public static func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, blendMode: GraphicsContext.BlendMode = .normal, options: ShadowOptions = .init()) -> Filter {
             .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
@@ -161,7 +163,15 @@ public struct GraphicsContext {
     private func add(_ drawing: [RenderNode]) {
         var nodes = drawing
         // The filter that was added last gets the drawing first.
-        for filter in filters.reversed() { nodes = [wrap(nodes) { filter.apply(&$0, environment) }] }
+        // Blurs in a row are one wider blur. Apps that add another one for each shape would otherwise get thousands.
+        var blur: CGFloat = 0
+        func addBlur() { if blur > 0 { nodes = [wrap(nodes) { $0.blurRadius = blur.squareRoot() }] }; blur = 0 }
+        for filter in filters.reversed() {
+            if let radius = filter.blur { blur += radius * radius; continue }
+            addBlur()
+            nodes = [wrap(nodes) { filter.apply(&$0, environment) }]
+        }
+        addBlur()
         if opacity < 1 { nodes = [wrap(nodes) { $0.opacity = max(opacity, 0) }] }
         for case .mask(let mask) in clips { nodes = [wrap(nodes) { $0.mask = mask }] }
         if blendMode != .normal {

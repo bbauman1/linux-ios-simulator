@@ -99,8 +99,8 @@ static void Tile(CGContextRef c, SIMPatternPaint *paint, SrPath *area, bool even
   CGSize phase = O(c)->_paints->_phase;
   CGContextSaveGState(c);
   if (paint->_alpha < 1) sr_context_set_alpha(s, O(c)->_paints->_alpha * paint->_alpha);
+  sr_context_clip_path(s, area, evenOdd);   // before the layer, so that `copy` leaves everything outside alone
   sr_context_begin_layer(s);
-  sr_context_clip_path(s, area, evenOdd);
   // Patterns are fixed to the context's first coordinate system, not to the current one.
   CGContextConcatCTM(c, CGAffineTransformInvert(CGContextGetCTM(c)));
   CGContextTranslateCTM(c, phase.width, phase.height);

@@ -354,6 +354,11 @@ private struct FlowLayout: Layout {
     for (view, place) in zip(subviews, places(bounds.width, subviews).0) { view.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), anchor: .topLeading, proposal: .unspecified) }
   }
 }
+/// Leaves a chart without such a behavior alone, since one of the app's own changes how far a flick carries.
+private struct EndsAtTargets: ViewModifier {
+  let behavior: (any ChartScrollTargetBehavior)?, model: ChartModel
+  func body(content: Content) -> some View { if let behavior { content.scrollTargetBehavior(ScrollEnd(behavior: behavior, model: model)) } else { content } }
+}
 /// A plot longer than the screen, whose other axis stays in place.
 private struct ScrollingPlot<Plot: View, AxisLabels: View>: View {
   let part: Double, model: ChartModel, isVertical: Bool
@@ -373,7 +378,7 @@ private struct ScrollingPlot<Plot: View, AxisLabels: View>: View {
         ScrollView(isVertical ? .vertical : .horizontal) { plot().frame(width: isVertical ? size.width : length, height: isVertical ? length : size.height) }
           .scrollIndicators(.hidden)
           .scrollPosition($position)
-          .scrollTargetBehavior(ScrollEnd(behavior: model.options.scrollTarget, model: model))
+          .modifier(EndsAtTargets(behavior: model.options.scrollTarget, model: model))
           .onScrollGeometryChange(for: CGFloat.self) { isVertical ? $0.contentOffset.y : $0.contentOffset.x } action: { _, new in if hasStarted, let start { start.wrappedValue = scale.value(at: new + shift(size), in: length) } }
           .onAppear {
             guard !hasStarted, size.width > 0 else { return }

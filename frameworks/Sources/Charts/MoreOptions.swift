@@ -142,9 +142,9 @@ extension ChartProxy {
   public subscript<T>(dynamicMember path: KeyPath<ScrollTargetBehaviorContext, T>) -> T { base[keyPath: path] }
 }
 struct ScrollEnd: ScrollTargetBehavior {
-  let behavior: (any ChartScrollTargetBehavior)?, model: ChartModel
+  let behavior: any ChartScrollTargetBehavior, model: ChartModel
   func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-    behavior?.updateTarget(&target, context: .init(chartProxy: ChartProxy(model: model, frame: nil, plotSize: context.contentSize), base: context))
+    behavior.updateTarget(&target, context: .init(chartProxy: ChartProxy(model: model, frame: nil, plotSize: context.contentSize), base: context))
   }
 }
 /// The larger steps that a quick swipe stops at.
