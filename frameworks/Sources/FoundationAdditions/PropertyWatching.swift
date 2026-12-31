@@ -99,9 +99,7 @@ extension NSObjectProtocol where Self: NSObject {
   }
   @_disfavoredOverload public func willChangeValue<Value>(for keyPath: KeyPath<Self, Value>) { _simName(of: keyPath).map { tell(self, $0, .will) } }
   @_disfavoredOverload public func didChangeValue<Value>(for keyPath: KeyPath<Self, Value>) { _simName(of: keyPath).map { tell(self, $0, .did(old: nil)) } }
-}
-extension NSObject {
-  // Operation has its own.
+  // Operation and Core Data's objects have their own. In an extension of NSObject these would stand in their way.
   @_disfavoredOverload public func willChangeValue(forKey key: String) { tell(self, key, .will) }
   @_disfavoredOverload public func didChangeValue(forKey key: String) { tell(self, key, .did(old: nil)) }
 }
