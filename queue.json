@@ -107,6 +107,14 @@
    "since": 1798678066.7438653,
    "ok": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
    "on": "d8cc5a8fe75a9e659ef654add7faad5cdf812fc5"
+  },
+  {
+   "pr": 1000097,
+   "branch": "uikit/window-scene",
+   "sha": "134e0ac96958f96101bdde66e5e76c36045e4b2a",
+   "title": "Take a window off the screen when it loses its scene",
+   "body": "A window whose `windowScene` is set to nil now leaves the screen, as on iOS. Before, it stayed in front, unseen, and took every touch, for example after a paywall library closed its page.\n\nWhen the key window goes away, the window that was key before it is key again, or else the one in front, and the keyboard follows.\n\nTested in `uikit/tests/main.m`.",
+   "since": 1798678436.342803
   }
  ],
  "refused": {
@@ -120,8 +128,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678433.1244352,
-  "beat": 1798678433.1244352
+  "since": 1798678438.8623118,
+  "beat": 1798678438.8623126
  },
  "limit": 8,
  "runs": [
@@ -397,7 +405,7 @@
   1000089,
   1000090
  ],
- "last": 1000096,
+ "last": 1000097,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
