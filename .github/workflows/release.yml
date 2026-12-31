@@ -61,6 +61,7 @@ jobs:
           docker run -d --name clean -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst -e OUTSIDE_APPS=/tmp/apps ubuntu:24.04 sleep infinity
           clean() { docker exec clean bash -ec "export PATH=/node/bin:\$PATH; $1"; }
           clean 'bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh --build'
+          clean '/repo/scripts/try-update.sh'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
       # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.

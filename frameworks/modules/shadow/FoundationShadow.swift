@@ -68,10 +68,12 @@ extension Timer {
     self.init(fire: Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
   }
 }
+#if !SIM_OWN_OPERATION_QUEUE  // simbuild sets it for modules that give OperationQueue a public protocol
 extension OperationQueue {
   @preconcurrency @usableFromInline
   nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(BlockOperation(block: block)) }
 }
+#endif
 extension RunLoop {
   @preconcurrency @usableFromInline
   nonisolated func perform(_ block: @escaping @Sendable () -> Void) { simulatorPerform(self, block) }
