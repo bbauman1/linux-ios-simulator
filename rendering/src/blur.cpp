@@ -178,9 +178,10 @@ public:
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;
-        static thread_local std::vector<float> kept;  // new memory is slow
-        std::vector<float> rows = std::move(kept);
-        if (rows.size() < (size_t)ph * pw * n_) rows = std::vector<float>((size_t)ph * pw * n_);
+        static thread_local std::pair<std::unique_ptr<float[]>, size_t> kept;  // new memory is slow, and more so if it is cleared
+        auto [rows, room] = std::move(kept);
+        kept.second = 0;
+        if (room < (size_t)ph * pw * n_) room = (size_t)ph * pw * n_, rows.reset(new float[room]);
         // Large pictures by several cores, a few rows of cells at a time
         constexpr int kRows = 8;
         const bool large = (int64_t)source.width() * source.height() > 250000;
@@ -263,7 +264,7 @@ public:
             }
           }
         });
-        if (rows.size() < 8000000) kept = std::move(rows);
+        if (room < 8000000) kept = {std::move(rows), room};
     }
     bool empty() const { return !small_; }
     int cells_at(int y) const {
