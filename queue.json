@@ -103,7 +103,9 @@
    "sha": "be1c7949e3894384253c99664c18ccbc7a1970d9",
    "title": "PDFs with real text, printing, apps in other languages, folders of albums, and models between Model I/O and SceneKit",
    "body": "**PDFs**\n- What an app draws into a PDF stays text, shapes and links, instead of a picture of the page. Text can be selected and searched, and the file is smaller. The title, author and other details that an app gives are in it.\n- Printing opens a panel with a preview. Its Print button writes a PDF file into the folder in `SIM_PRINTER`, or into the app's temporary files, and `tapsim logs` says where.\n\n**Found by the messenger test app**\n- Emoji survive in RTF. Before, reading a text back lost them.\n- `-AppleLanguages '(ar)'` shows an app in Arabic: its texts, the bundle's language and all six plural forms.\n- Answers to permission questions are there after a restart, and so are notifications that wait for a time or date. Those that wait for a place are not yet.\n- `AVPlayerViewController` opens over the full screen.\n- The clear parts of an app icon are black in a banner, as on iOS.\n\n**More names that work**\n- Photos: folders of albums, which an app makes, fills, sorts and deletes.\n- RealityKit: `LowLevelMesh`, whose bytes an app writes itself, and texture samplers.\n- SceneKit: shapes, materials, lights and whole scenes to and from Model I/O, and scenes written as `.obj` and `.stl` files.\n- CloudKit: `CKFetchSubscriptionsOperation`. Core ML: `MLState` and predictions with it, as names only, because no model with a state loads yet.\n- `AVPlayerItem.timebase`, `CGAnimateImageDataWithBlock`, the time of each word from Speech, `outputBackings` in Core ML, `backtrace` and `clock_gettime_nsec_np`.\n- File pickers say \"On My iPad\" on an iPad, and the pictures in `UIImagePickerController` are in the accessibility tree.\n- Names and rules that open source libraries needed: Defaults, SpeziViews, CalendarKit, Euclid, and some of the game isowords.",
-   "since": 1798686082.5871282
+   "since": 1798686082.5871282,
+   "ok": "be1c7949e3894384253c99664c18ccbc7a1970d9",
+   "on": "991df756da409cab5d6325f22b9b184def145c98"
   },
   {
    "pr": 1000155,
@@ -135,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798686698.4129276,
-  "beat": 1798686698.4129276
+  "since": 1798686718.4647262,
+  "beat": 1798686718.4647262
  },
  "limit": 8,
  "runs": [
@@ -151,18 +153,6 @@
    ],
    "since": 1798686055.521132,
    "beat": 1798686694.340595
-  },
-  {
-   "by": "feb4e4cc",
-   "kind": "check",
-   "prs": [
-    1000154
-   ],
-   "shas": [
-    "be1c7949e3894384253c99664c18ccbc7a1970d9"
-   ],
-   "since": 1798686086.6351767,
-   "beat": 1798686614.2522717
   },
   {
    "by": "6f8bcb03",
