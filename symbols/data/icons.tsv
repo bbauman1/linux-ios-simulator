@@ -805,9 +805,7 @@ dog.fill	match	dog	Phosphor Icons 2.1.1 (MIT)
 dollarsign	match	currency-dollar-simple	Phosphor Icons 2.1.1 (MIT)
 dollarsign.arrow.circlepath	match	skip, currency-dollar-simple	this project; Phosphor Icons 2.1.1 (MIT)
 door.garage.closed	match	garage	Phosphor Icons 2.1.1 (MIT)
-door.garage.closed.fill	match	garage	Phosphor Icons 2.1.1 (MIT)
 door.garage.closed.trianglebadge.exclamationmark	match	garage, warning_badge	Phosphor Icons 2.1.1 (MIT); this project
-door.garage.closed.trianglebadge.exclamationmark.fill	match	garage, warning_badge	Phosphor Icons 2.1.1 (MIT); this project
 door.left.hand.closed	match	door	Phosphor Icons 2.1.1 (MIT)
 door.left.hand.open	match	door-open	Phosphor Icons 2.1.1 (MIT)
 dot.radiowaves.left.and.right	match	broadcast	Phosphor Icons 2.1.1 (MIT)
