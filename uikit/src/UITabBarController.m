@@ -770,6 +770,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _container = [[UIView alloc] initWithFrame:v.bounds];
   _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [v addSubview:_container];
+  // Pages that load now can already ask how high the bar is. The space below it comes with the window.
+  _tabBar.frame = CGRectMake(0, v.bounds.size.height - TabHeight(), v.bounds.size.width, TabHeight());
   [v addSubview:_tabBar];
   self.view = v;
   if (SIMIsPad() && self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular) [self simMakeWide];

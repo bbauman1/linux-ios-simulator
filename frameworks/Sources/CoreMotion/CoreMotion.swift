@@ -86,14 +86,14 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
   open class func availableAttitudeReferenceFrames() -> CMAttitudeReferenceFrame { Held.shared == nil ? [] : [.xArbitraryZVertical, .xArbitraryCorrectedZVertical] }
   public override init() { super.init() }
   open func startAccelerometerUpdates() { shake.start(nil, every: 1) {} }; open func stopAccelerometerUpdates() { shake.stop() }
-  open func startAccelerometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMAccelerometerHandler) { shake.start(queue, every: accelerometerUpdateInterval) { [weak self] in if let d = self?.accelerometerData { handler(d, nil) } } }
+  @preconcurrency open func startAccelerometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMAccelerometerHandler) { shake.start(queue, every: accelerometerUpdateInterval) { [weak self] in if let d = self?.accelerometerData { handler(d, nil) } } }
   open func startGyroUpdates() { spin.start(nil, every: 1) {} }; open func stopGyroUpdates() { spin.stop() }
-  open func startGyroUpdates(to queue: OperationQueue, withHandler handler: @escaping CMGyroHandler) { spin.start(queue, every: gyroUpdateInterval) { [weak self] in if let d = self?.gyroData { handler(d, nil) } } }
-  open func startMagnetometerUpdates() {}; open func startMagnetometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMMagnetometerHandler) {}; open func stopMagnetometerUpdates() {}
+  @preconcurrency open func startGyroUpdates(to queue: OperationQueue, withHandler handler: @escaping CMGyroHandler) { spin.start(queue, every: gyroUpdateInterval) { [weak self] in if let d = self?.gyroData { handler(d, nil) } } }
+  open func startMagnetometerUpdates() {}; @preconcurrency open func startMagnetometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMMagnetometerHandler) {}; open func stopMagnetometerUpdates() {}
   open func startDeviceMotionUpdates() { motion.start(nil, every: 1) {} }; open func stopDeviceMotionUpdates() { motion.stop() }
-  open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { motion.start(queue, every: deviceMotionUpdateInterval) { [weak self] in if let d = self?.deviceMotion { handler(d, nil) } } }
+  @preconcurrency open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { motion.start(queue, every: deviceMotionUpdateInterval) { [weak self] in if let d = self?.deviceMotion { handler(d, nil) } } }
   open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame) { startDeviceMotionUpdates() }
-  open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame, to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { startDeviceMotionUpdates(to: queue, withHandler: handler) }
+  @preconcurrency open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame, to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { startDeviceMotionUpdates(to: queue, withHandler: handler) }
 }
 
 open class CMPedometerData: NSObject, @unchecked Sendable {
@@ -104,8 +104,8 @@ open class CMPedometer: NSObject, @unchecked Sendable {
   open class func isStepCountingAvailable() -> Bool { false }; open class func isDistanceAvailable() -> Bool { false }; open class func isFloorCountingAvailable() -> Bool { false }
   open class func isPaceAvailable() -> Bool { false }; open class func isCadenceAvailable() -> Bool { false }; open class func isPedometerEventTrackingAvailable() -> Bool { false }
   open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
-  open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
+  @preconcurrency open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
+  @preconcurrency open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
   open func stopUpdates() {}
 }
 public enum CMMotionActivityConfidence: Int, Sendable { case low, medium, high }
@@ -115,8 +115,8 @@ open class CMMotionActivity: CMLogItem {
 }
 open class CMMotionActivityManager: NSObject {
   open class func isActivityAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) {}; open func stopActivityUpdates() {}
-  open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) { nonisolated(unsafe) let handler = handler; queue.addOperation { handler(nil, missing()) } }
+  @preconcurrency open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) {}; open func stopActivityUpdates() {}
+  @preconcurrency open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) { nonisolated(unsafe) let handler = handler; queue.addOperation { handler(nil, missing()) } }
 }
 open class CMAltitudeData: CMLogItem { open var relativeAltitude: NSNumber { 0 }; open var pressure: NSNumber { 0 } }
 /// Height above the sea
@@ -124,7 +124,7 @@ open class CMAbsoluteAltitudeData: CMLogItem { open var altitude: Double { 0 }; 
 open class CMAltimeter: NSObject {
   open func startAbsoluteAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAbsoluteAltitudeData?, (any Error)?) -> Void) {}; open func stopAbsoluteAltitudeUpdates() {}
   open class func isRelativeAltitudeAvailable() -> Bool { false }; open class func isAbsoluteAltitudeAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {}; open func stopRelativeAltitudeUpdates() {}
+  @preconcurrency open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {}; open func stopRelativeAltitudeUpdates() {}
 }
 
 public enum CMPedometerEventType: Int, Sendable { case pause, resume }

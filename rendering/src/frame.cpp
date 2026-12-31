@@ -437,9 +437,9 @@ struct Prepared final : SkDrawable {
     const char *getTypeName() const override { return "SrPrepared"; }
     SkRect onGetBounds() override { return SkRect::Make(area); }
     void onDraw(SkCanvas *c) override {
-        if (draw_prepared(c, filter.get(), area, paint)) return;
+        if (c->isClipEmpty() || draw_prepared(c, filter.get(), area, paint)) return;
         const SkRect place = c->getTotalMatrix().mapRect(SkRect::Make(area));
-        if (!with_middle(c, place.roundOut(), [&](bool middle) { if (!middle || !draw_prepared(c, filter.get(), area, paint)) slowly(c); })) slowly(c);
+        if (!with_middle(c, place.roundOut(), [&](bool) { if (!draw_prepared(c, filter.get(), area, paint)) slowly(c); })) slowly(c);
     }
     void slowly(SkCanvas *c) const {
         // The filter gives all that it has, whatever the rectangle.
@@ -1135,6 +1135,12 @@ private:
         draw_clipped(c, shaded.get(), where, &paint);
         g_reading = before;
     }
+    std::array<float, 11> soft_key(const SkMatrix &m) const {
+        std::array<float, 11> key = {m.getScaleX(), m.getScaleY()};
+        const auto numbers = soft_numbers(outer_.paint.getImageFilter());
+        std::copy(numbers.begin(), numbers.end(), key.begin() + 2);
+        return key;
+    }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
         sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
@@ -1183,6 +1189,9 @@ private:
                     }
                 }
             }
+            // Something small whose blur changes from frame to frame, such as a digit that rolls away, is worked out beside the others.
+            const bool small = !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height();
+            if (kept && soft && small && !alone_) if (const auto now = soft_key(flat); kept->made != now || kept->made_in == frames_begun()) kept->made = now, kept->made_in = kept->frame = frames_begun(), kept->last = from, kept->soft = nullptr, kept = nullptr;
             if (kept) {
                 const uint64_t now = frames_begun();
                 const bool again = kept->frame && kept->frame + 3 >= now;  // some screens draw a few pictures of their own per frame
@@ -1202,7 +1211,7 @@ private:
                 }
             }
             // Too small to hide much, so nothing needs to know its pixels before the strips.
-            if (soft && !alone_ && !image && !kept && !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height()) {
+            if (soft && !alone_ && !image && !kept && small) {
                 auto d = sk_make_sp<Soon>();
                 d->content = content, d->paint = outer_.paint, d->matrix = flat, d->area = area, d->clip = outer_.clip;
                 if (d->getBounds().isEmpty()) return;
@@ -1269,9 +1278,7 @@ private:
         SkIPoint corner = {0, 0};  // where `done` counts from
         if (soft && image && kept && kept->image == image) {
             // The whole of it, to be used again wherever the picture goes
-            std::array<float, 11> now = {flat.getScaleX(), flat.getScaleY()};
-            const auto numbers = soft_numbers(outer_.paint.getImageFilter());
-            std::copy(numbers.begin(), numbers.end(), now.begin() + 2);
+            const auto now = soft_key(flat);
             if (!kept->soft || kept->made != now) {
                 SkMatrix scale = flat;
                 scale.setTranslateX(0), scale.setTranslateY(0);
@@ -1550,7 +1557,11 @@ private:
     }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
         if (is_whole(d)) {
-            if (layers_) alone_ |= Search::in(((Whole *)d)->picture.get());
+            const SkPicture *p = ((Whole *)d)->picture.get();
+            const bool found = Search::in(p);
+            // It comes from a layer that now has a picture of its own, so what is soft in it can be worked out apart here.
+            if (found && !layers_) { SkCanvas::onDrawPicture(p, m, nullptr); return; }
+            alone_ |= layers_ && found;
             Base::onDrawDrawable(d, m);
         } else if (is_prepared(d)) {
             Base::onDrawDrawable(d, m);

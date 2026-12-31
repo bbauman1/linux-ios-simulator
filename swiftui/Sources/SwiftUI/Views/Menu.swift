@@ -531,6 +531,7 @@ private struct MenuColumnStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(MenuColumnLabelStyle(usesGlass: usesGlass)).font(usesGlass ? .system(size: 12, weight: .medium) : .system(size: 13)).lineLimit(1)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
+            .glassBlend(isEnabled: usesGlass && isEnabled && configuration.role == .destructive)
             .frame(maxWidth: .infinity).frame(height: usesGlass ? 77 : 64, alignment: usesGlass ? .top : .center).background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
@@ -578,6 +579,29 @@ private final class MenuHighlightItem: UnaryItem {
         return [light] + super.render(in: rect, p, context)
     }
 }
+/// A row is one title, a smaller text below it and one icon, also when the button's label only lists them.
+private struct MenuRowLabel<Label: View>: View {
+    let label: Label
+    private static func isText(_ part: ChildView) -> Bool {
+        var item = part.item
+        while let next = (item as? UnaryItem)?.base { item = next }
+        return item is TextItem
+    }
+    var body: some View {
+        ChildrenReader(label) { parts in
+            let texts = parts.filter(Self.isText), icon = parts.first { !Self.isText($0) }
+            if parts.count < 2 || texts.isEmpty { ForEach(parts) { $0 } } else if let icon {
+                SwiftUI.Label { title(texts) } icon: { icon }
+            } else { title(texts) }
+        }
+    }
+    private func title(_ texts: [ChildView]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            texts[0]
+            if texts.count > 1 { texts[1].font(.footnote).foregroundStyle(Color.secondary) }
+        }
+    }
+}
 private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
@@ -585,15 +609,16 @@ private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isWideWindow) private var isWide
     @ViewBuilder func makeBody(configuration: Configuration) -> some View { if usesGlass { glass(configuration) } else { opaque(configuration) } }
     private func glass(_ configuration: Configuration) -> some View {
-        configuration.label.font(isWide ? .subheadline : .body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(isWide ? .subheadline : .body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red.steady : Color.primary.opacity(0.96))
+            .glassBlend(isEnabled: isEnabled && configuration.role == .destructive)
             .padding(EdgeInsets(top: isWide ? 10 : 65 / 6, leading: 0, bottom: isWide ? 10 : 65 / 6, trailing: isWide ? 20 : 24))
             .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padGlassRow : FloatingMetrics.glassRow, alignment: .leading)
             // A capsule inside the panel. Not measured, because a tap doesn't show it.
             .modifyItems { [isPressed = configuration.isPressed] in MenuHighlightItem($0, id: $1, env: $2, indent: isPressed ? indent : nil) }
     }
     private func opaque(_ configuration: Configuration) -> some View {
-        configuration.label.font(.body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(.body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padRow : FloatingMetrics.rowHeight, alignment: .leading)

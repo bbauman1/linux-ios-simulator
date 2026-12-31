@@ -99,7 +99,8 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   }
 
   private func schedule() {
-    guard !isScheduled, !isProcessing else { return }
+    // A confined context belongs to whichever thread uses it, so no queue may touch it.
+    guard !isScheduled, !isProcessing, concurrencyType != .confinementConcurrencyType else { return }
     isScheduled = true
     // Changes inside perform are announced when its block ends. This is for those made outside.
     queue.async { [weak self] in self?.processPendingChanges() }

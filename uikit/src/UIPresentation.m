@@ -144,7 +144,14 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   }
   return self;
 }
-- (void)setContent:(UIView *)c { _content = c; if (!_custom) c.layer.mask = _clip; [self addSubview:c]; }
+// An alert's red labels blend with the glass, which a mask would hide from them.
+- (BOOL)clipsPlainly { return _glass && !_custom && [_content.simViewController isKindOfClass:UIAlertController.class]; }
+- (void)setContent:(UIView *)c {
+  _content = c;
+  if (self.clipsPlainly) { c.clipsToBounds = YES; c.layer.cornerCurve = kCACornerCurveContinuous; }
+  else if (!_custom) c.layer.mask = _clip;
+  [self addSubview:c];
+}
 // A bubble with a colour of its own hides its glass.
 - (void)setShownPart:(CGFloat)a { if (_glass && !_custom) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
 - (void)simMaterial { if (_glass) { _glass.hidden = _fill != nil; _shadow.hidden = _plate.hidden = !_fill; } for (UIView *v in @[ _plate, _tip45 ]) { v.backgroundColor = _fill; if (!_glass) SIMSetMaterial(v.layer, SR_MATERIAL_REGULAR, self.traitCollection, !_fill); } }
@@ -212,6 +219,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
     _tip45.center = CGPointMake(right ? 0 : kArrow, 14);
   }
   UIBezierPath *shape = [self outline:0], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(self.bounds, -400, -400)];
+  if (self.clipsPlainly) _content.layer.cornerRadius = MIN(Bubble(), MIN(b.size.width, b.size.height) / 2);
   _clip.path = (_glass ? [UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, b.size} cornerRadius:MIN(Bubble(), MIN(b.size.width, b.size.height) / 2)] : [self outline:0.5]).CGPath;
   _shadow.layer.shadowPath = shape.CGPath;
   [_wide around:shape in:self.bounds];
@@ -977,7 +985,10 @@ void SIMAdaptPresentations(UIViewController *below) {
     }
     [c dismissalTransitionDidEnd:YES];
     [p.stage removeFromSuperview];
-    if (p.popover) { vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero; }
+    if (p.popover) {
+      vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero;
+      if ([vc isKindOfClass:UIAlertController.class]) { vc.view.clipsToBounds = NO; vc.view.layer.cornerRadius = 0; }
+    }
     [vc.view removeFromSuperview];
     vc.view.transform = CGAffineTransformIdentity;
     vc.view.alpha = p.alert || p.popover || vc.modalTransitionStyle == UIModalTransitionStyleCoverVertical ? vc.view.alpha : 1;

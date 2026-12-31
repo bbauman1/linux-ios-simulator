@@ -69,6 +69,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
         _SIMFrames.add(self)
+        _ = takesLinks
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
         }
@@ -405,3 +406,19 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (view, child) in zip(parts, e.children) { view.show(child, origin: CGPoint(x: e.frame[0], y: e.frame[1])) }
     }
 }
+
+@_silgen_name("SIMAddLinkTaker") private func addLinkTaker(_ taker: @convention(c) (UnsafePointer<CChar>, Bool) -> Bool)
+/// Links from outside go to `onOpenURL`, and those that a view opens leave through UIKit, which knows the app's own.
+@MainActor private let takesLinks: Void = {
+    addLinkTaker { text, _ in
+        guard let url = URL(string: String(cString: text)) else { return false }
+        return MainActor.assumeIsolated { ViewHost.open(url) }
+    }
+    OpenURLAction.system = { url in
+        MainActor.assumeIsolated {
+            let opens = UIApplication.shared.canOpenURL(url)
+            if opens { UIApplication.shared.open(url) }
+            return opens
+        }
+    }
+}()

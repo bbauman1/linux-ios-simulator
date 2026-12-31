@@ -110,6 +110,18 @@ extension NSManagedObjectContext {
 }
 """
 
+# Mapping models call these by name, and pass on a relationship's objects, which are a set.
+MIGRATION = """
+extension NSMigrationManager {
+  @objc(destinationInstancesForEntityMappingNamed:sourceInstances:) func _destinations(_ name: String, _ of: Any?) -> [NSManagedObject] {
+    destinationInstances(forEntityMappingName: name, sourceInstances: of.map { NSEntityMigrationPolicy.objects($0) })
+  }
+  @objc(sourceInstancesForEntityMappingNamed:destinationInstances:) func _sources(_ name: String, _ of: Any?) -> [NSManagedObject] {
+    sourceInstances(forEntityMappingName: name, destinationInstances: of.map { NSEntityMigrationPolicy.objects($0) })
+  }
+}
+"""
+
 def cases(text):
     for enum, names in CASES.items():
         m = re.search(r"^public enum " + enum + r": UInt, Sendable \{ case (.*?) \}", text, re.M)
@@ -145,6 +157,8 @@ def source(text):
         name = m[1]
         kind = "" if name == "NSManagedObject" or name not in SELECTORS else "@objcMembers "
         return f"@objc({name}) {kind}open class {name}:"
+    # Every NSObject can be observed there. This one is the better match for stored objects, which tell more exactly.
+    text = text.replace("extension NSObjectProtocol where Self: NSManagedObject {", "extension _KeyValueCodingAndObserving where Self: NSManagedObject {")
     text = text.replace("  func find(", "  @nonobjc func find(").replace("  @_disfavoredOverload public class func fetchRequest()", "  @objc @_disfavoredOverload public class func fetchRequest()")
     out = []
     for part in re.split(r"(?=^open class )", text, flags=re.M):
@@ -183,4 +197,5 @@ else:
     text = pathlib.Path(sys.argv[1]).read_text()
     text = others(text) if sys.argv[1].endswith("/Rest.swift") else source(text)
     if sys.argv[1].endswith("Fetch.swift"): text += MORE
+    if sys.argv[1].endswith("Migration.swift"): text += MIGRATION
     pathlib.Path(sys.argv[2]).write_text(text)

@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
@@ -436,8 +437,23 @@ static UIView *Auto(UIView *parent, UIView *v) {
   [parent addSubview:v];
   return v;
 }
+@interface OwnEdges : UIView @end
+@implementation OwnEdges
+- (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsMake(5, 0, 10, 0); }
+@end
 static void TestAutoLayout(NSString *dir) {
   UIView *root = FreshRoot();
+  // Layout guides follow what a class says about its edges, also where the view is off the screen.
+  UIView *own = [[OwnEdges alloc] initWithFrame:CGRectMake(0, 1200, 200, 300)], *in = [[UIView alloc] initWithFrame:own.bounds];
+  [root addSubview:own]; [own addSubview:in];
+  UIView *whole = Auto(in, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [whole.topAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.topAnchor], [whole.bottomAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.bottomAnchor],
+    [whole.leadingAnchor constraintEqualToAnchor:in.leadingAnchor], [whole.trailingAnchor constraintEqualToAnchor:in.trailingAnchor],
+  ]];
+  SIMHostAdvance(0);
+  FRAME(whole, 0, 5, 200, 285);
+  [own removeFromSuperview];
   UIView *a = Auto(root, [UIView new]), *b = Auto(a, [UIView new]);
   NSLayoutConstraint *h = [a.heightAnchor constraintEqualToConstant:100];
   [NSLayoutConstraint activateConstraints:@[
@@ -450,6 +466,16 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(a, 16, 70, 370, 100);
   NEAR(b.frame.origin.x, 92.667, 0.001); NEAR(b.frame.origin.y, 31.667, 0.001);  // half points land on whole pixels
+  // Without a constraint for its place, a view lies in its superview's corner.
+  UIView *lost = Auto(a, [UIView new]), *halfLost = Auto(a, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [lost.widthAnchor constraintEqualToAnchor:a.widthAnchor], [lost.heightAnchor constraintEqualToAnchor:a.heightAnchor],
+    [halfLost.widthAnchor constraintEqualToConstant:20], [halfLost.heightAnchor constraintEqualToConstant:20], [halfLost.trailingAnchor constraintEqualToAnchor:a.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  FRAME(lost, 0, 0, 370, 100);
+  FRAME(halfLost, 350, 0, 20, 20);
+  [lost removeFromSuperview]; [halfLost removeFromSuperview];
   // Animating a constraint: the frame moves inside layoutIfNeeded.
   [UIView animateWithDuration:0.4 animations:^{ h.constant = 200; [root layoutIfNeeded]; }];
   NEAR(a.frame.size.height, 200, 0);
@@ -511,6 +537,82 @@ static NSUInteger LightPixels(CALayer *l, CGRect in) {
   CGContextRelease(c); CGColorSpaceRelease(space); free(px);
   return n;
 }
+// Views with a frame of their own are solved alone. That must give what solving the whole window gives, whatever changes in between.
+extern BOOL SIMSolveWhole;
+static unsigned gDice;
+static int Dice(int n) { gDice = gDice * 1103515245 + 12345; return (int)(gDice >> 16 & 0x7fff) % n; }
+static void AllFrames(UIView *v, NSMutableArray *into) {
+  for (UIView *c in v.subviews) { [into addObject:[NSValue valueWithCGRect:c.frame]]; AllFrames(c, into); }
+}
+static void TestSolvedAlone(void) {
+  int differ = 0;
+  for (int seed = 1; seed <= 60; seed++) {
+    gDice = seed;
+    UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+    w.hidden = NO;
+    UIView *page = [[UIView alloc] initWithFrame:w.bounds];
+    [w addSubview:page];
+    NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:page];
+    NSMutableArray<NSLayoutConstraint *> *cs = [NSMutableArray new];
+    void (^place)(UIView *, UIView *) = ^(UIView *v, UIView *in) {
+      UIView *to = in;
+      while (Dice(4) == 0 && to.superview && to != page) to = to.superview;  // reaches out of the views between
+      id item = Dice(3) == 0 ? (Dice(2) ? to.safeAreaLayoutGuide : to.layoutMarginsGuide) : to;
+      NSArray *made = @[ [v.leftAnchor constraintEqualToAnchor:[item leftAnchor] constant:Dice(30)], [v.topAnchor constraintEqualToAnchor:[item topAnchor] constant:Dice(300)],
+                         Dice(2) ? [v.widthAnchor constraintEqualToConstant:20 + Dice(100)] : [v.widthAnchor constraintEqualToAnchor:[item widthAnchor] multiplier:0.5],
+                         [v.heightAnchor constraintEqualToConstant:20 + Dice(200)] ];
+      [NSLayoutConstraint activateConstraints:made];
+      [cs addObjectsFromArray:made];
+    };
+    for (int step = 0; step < 40; step++) {
+      UIView *v = all[Dice((int)all.count)];
+      switch (step < 14 ? 0 : Dice(8)) {
+        case 0: case 1: {
+          UIView *n = [[UIView alloc] initWithFrame:CGRectMake(Dice(50), Dice(300) / 3.0, 30 + Dice(200), 30 + Dice(300))];
+          if (Dice(3) == 0) n.autoresizingMask = UIViewAutoresizingFlexibleWidth | (Dice(2) ? UIViewAutoresizingFlexibleHeight : 0);
+          [v addSubview:n];
+          if (Dice(2)) { n.translatesAutoresizingMaskIntoConstraints = NO; place(n, v); }
+          [all addObject:n];
+          break;
+        }
+        case 2: if (v.translatesAutoresizingMaskIntoConstraints) v.frame = CGRectOffset(CGRectInset(v.frame, 2 - Dice(5), 2 - Dice(5)), Dice(9) - 4, Dice(9) - 4); else v.alpha = 1; if (Dice(3) == 0 && v.translatesAutoresizingMaskIntoConstraints) v.center = CGPointMake(v.center.x + 3, v.center.y); break;
+        case 3: case 4: if (cs.count) { NSLayoutConstraint *c = cs[Dice((int)cs.count)]; if (c.active) c.constant += 1 + Dice(9); } break;
+        case 5: v.layoutMargins = UIEdgeInsetsMake(Dice(20), Dice(20), Dice(20), Dice(20)); break;
+        case 6: if (v != page && v.translatesAutoresizingMaskIntoConstraints) { UIView *up = v.superview; [v removeFromSuperview]; [w layoutIfNeeded]; [up addSubview:v]; for (NSLayoutConstraint *c in cs) if (!c.active) c.active = YES; } break;
+        case 7: if (v != page) v.autoresizingMask ^= UIViewAutoresizingFlexibleHeight; break;
+      }
+      [w layoutIfNeeded];
+      NSMutableArray *alone = [NSMutableArray new], *whole = [NSMutableArray new];
+      AllFrames(w, alone);
+      SIMSolveWhole = YES;
+      [w setNeedsUpdateConstraints];
+      [w layoutIfNeeded];
+      AllFrames(w, whole);
+      SIMSolveWhole = NO;
+      for (NSUInteger i = 0; i < whole.count; i++) {
+        CGRect a = [alone[i] CGRectValue], b = [whole[i] CGRectValue];
+        if (fabs(a.origin.x - b.origin.x) + fabs(a.origin.y - b.origin.y) + fabs(a.size.width - b.size.width) + fabs(a.size.height - b.size.height) < 0.01) continue;
+        if (differ++ < 4) fprintf(stderr, "seed %d step %d view %d: %s, whole %s\n", seed, step, (int)i, NSStringFromCGRect(a).UTF8String, NSStringFromCGRect(b).UTF8String);
+      }
+    }
+    w.hidden = YES;
+  }
+  CHECK(differ == 0, "%d frames differ from a solution of the whole window", differ);
+
+  // A badge is as large as what its blur holds, and a cell that nothing changes in rests after one layout.
+  UIView *host = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)], *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 30, 12)];
+  UIVisualEffectView *badge = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
+  [host addSubview:badge]; [badge.contentView addSubview:box];
+  badge.translatesAutoresizingMaskIntoConstraints = box.translatesAutoresizingMaskIntoConstraints = NO;
+  UIView *in = badge.contentView;
+  [NSLayoutConstraint activateConstraints:@[ [box.widthAnchor constraintEqualToConstant:30], [box.heightAnchor constraintEqualToConstant:12],
+    [box.leftAnchor constraintEqualToAnchor:in.leftAnchor constant:3], [box.rightAnchor constraintEqualToAnchor:in.rightAnchor constant:-3],
+    [box.topAnchor constraintEqualToAnchor:in.topAnchor constant:3], [box.bottomAnchor constraintEqualToAnchor:in.bottomAnchor constant:-3],
+    [badge.rightAnchor constraintEqualToAnchor:host.rightAnchor constant:-4], [badge.bottomAnchor constraintEqualToAnchor:host.bottomAnchor constant:-4] ]];
+  [host layoutIfNeeded];
+  CHECK(CGRectEqualToRect(badge.frame, CGRectMake(160, 178, 36, 18)), "%s", NSStringFromCGRect(badge.frame).UTF8String);
+}
+
 static void TestReplicator(void) {
   CAReplicatorLayer *many = [CAReplicatorLayer layer];
   many.frame = CGRectMake(0, 0, 100, 20);
@@ -1387,6 +1489,8 @@ static void TestButtons(void) {
   UITabBarController *tabs = [UITabBarController new];
   UIViewController *one = [UIViewController new], *two = [UIViewController new];
   one.title = @"One"; two.title = @"Two";
+  [tabs loadViewIfNeeded];
+  CHECK(tabs.tabBar.frame.size.height > 40 && tabs.tabBar.frame.size.height < 90 && CGRectGetMaxY(tabs.tabBar.frame) == tabs.view.bounds.size.height);
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:one];
   tabs.viewControllers = @[ nav, two ];
   gWindow.rootViewController = tabs;
@@ -2220,6 +2324,8 @@ static void TestHugeOrder(void) {
   CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
 }
 static void TestBarsAndCommands(void) {
+  UINavigationBar *empty = [UINavigationBar new];  // as a storyboard sets it, before the bar has items
+  empty.barStyle = UIBarStyleBlack; empty.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 54)];
   UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"T"];
@@ -2278,6 +2384,20 @@ static void TestSolidBars(void) {
   CHECK(fabs(next.view.frame.origin.y - top) < 0.01, "no edge under bars");
   [n setNavigationBarHidden:YES animated:NO]; [gWindow layoutIfNeeded];
   CHECK(next.view.frame.origin.y == 0, "without a bar: %g", next.view.frame.origin.y);
+  // Made solid before there is a window, with a stack in a scroll view: its margins don't count the bar again.
+  page = [UIViewController new]; n = [[UINavigationController alloc] initWithRootViewController:page]; n.navigationBar.translucent = NO;
+  UIScrollView *roll = [[UIScrollView alloc] initWithFrame:gWindow.bounds]; UIStackView *stack = [UIStackView new]; UILabel *text = [UILabel new];
+  text.numberOfLines = 0; text.text = [@"" stringByPaddingToLength:200 withString:@"long words " startingAtIndex:0];
+  [text setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+  stack.layoutMarginsRelativeArrangement = YES; stack.layoutMargins = UIEdgeInsetsMake(30, 30, 30, 30); [stack addArrangedSubview:text];
+  for (UIView *v in @[ roll, stack ]) {
+    UIView *in = v == roll ? page.view : roll; v.translatesAutoresizingMaskIntoConstraints = NO; [in addSubview:v];
+    [NSLayoutConstraint activateConstraints:@[ [v.topAnchor constraintEqualToAnchor:in.topAnchor], [v.bottomAnchor constraintEqualToAnchor:in.bottomAnchor], [v.leftAnchor constraintEqualToAnchor:in.leftAnchor], [v.rightAnchor constraintEqualToAnchor:in.rightAnchor], [v.widthAnchor constraintEqualToAnchor:page.view.widthAnchor] ]];
+  }
+  UIWindow *late = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; late.rootViewController = n; late.hidden = NO; [late layoutIfNeeded];
+  CHECK(fabs(page.view.frame.origin.y - top) < 0.01 && fabs(text.frame.origin.y - 30) < 0.01, "solid before the window: %g %g", page.view.frame.origin.y, text.frame.origin.y);
+  CHECK(fabs(text.frame.size.width - (gWindow.bounds.size.width - 60)) < 0.01 && text.frame.size.height > 50, "text wraps although it resists: %g %g", text.frame.size.width, text.frame.size.height);
+  late.hidden = YES;
   UITableViewController *list = [UITableViewController new];
   n = [[UINavigationController alloc] initWithRootViewController:list]; n.navigationBar.translucent = NO;
   UITabBarController *tabs = [UITabBarController new]; UIViewController *plain = [UIViewController new];
@@ -2669,6 +2789,39 @@ static void TestAccessoryPages(void) {
   [growing invalidateIntrinsicContentSize];
   SIMHostAdvance(1);
   CHECK(growing.bounds.size.height == 90);
+  // What the constraints inside need counts too, when the bar says less.
+  UIView *row = [UIView new];
+  row.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:row];
+  NSLayoutConstraint *high = [row.heightAnchor constraintEqualToConstant:100];
+  high.active = YES;
+  [row.topAnchor constraintEqualToAnchor:growing.topAnchor constant:10].active = YES;
+  [row.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  [row.trailingAnchor constraintEqualToAnchor:growing.trailingAnchor].active = YES;
+  [row.bottomAnchor constraintLessThanOrEqualToAnchor:growing.bottomAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 110);
+  high.constant = 120;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 130);
+  high.constant = 20;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 90);
+  // Also through a view that only stretches along, as an effect view's content does.
+  UIVisualEffectView *shell = [[UIVisualEffectView alloc] initWithEffect:nil];
+  shell.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:shell];
+  UIView *deep = [UIView new];
+  deep.translatesAutoresizingMaskIntoConstraints = NO;
+  [shell.contentView addSubview:deep];
+  [deep.heightAnchor constraintEqualToConstant:140].active = YES;
+  [deep.topAnchor constraintEqualToAnchor:shell.contentView.topAnchor].active = YES;
+  [deep.bottomAnchor constraintEqualToAnchor:shell.contentView.bottomAnchor].active = YES;
+  [shell.topAnchor constraintEqualToAnchor:growing.topAnchor].active = YES;
+  [shell.bottomAnchor constraintEqualToAnchor:growing.bottomAnchor].active = YES;
+  [shell.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 140 && shell.contentView.bounds.size.height == 140 && deep.bounds.size.height == 140, "%g %g %g", growing.bounds.size.height, shell.contentView.bounds.size.height, deep.bounds.size.height);
   [nav popViewControllerAnimated:NO];
   w.rootViewController = was;
   SIMHostAdvance(1);
@@ -2808,7 +2961,194 @@ static void TestMemberNames(void) {
   w.hidden = YES;
   [before makeKeyAndVisible];
 }
+// Links that are opened in the running app.
+@interface LinkDelegate : NSObject <UIWindowSceneDelegate>
+@property(nonatomic) NSURL *got;
+@end
+@implementation LinkDelegate
+- (void)scene:(UIScene *)s openURLContexts:(NSSet<UIOpenURLContext *> *)c { _got = c.anyObject.options.openInPlace ? nil : c.anyObject.URL; }
+@end
+static NSURL *gTakenLink;
+static BOOL gTakesLinks;
+static BOOL TakeLink(const char *u, BOOL web) { if (gTakesLinks) gTakenLink = [NSURL URLWithString:@(u)]; return gTakesLinks; }
+static void TestTimedPaths(void) {
+  CALayer *l = [CALayer layer];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  [v.layer addSublayer:l];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  [w addSubview:v];
+  w.hidden = NO;
+  CGMutablePathRef p = CGPathCreateMutable();
+  CGPathMoveToPoint(p, NULL, 0, 0); CGPathAddLineToPoint(p, NULL, 100, 0); CGPathAddLineToPoint(p, NULL, 100, 50); CGPathCloseSubpath(p);
+  CAKeyframeAnimation *k = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+  k.path = p;
+  CGPathRelease(p);
+  k.duration = 1; k.speed = 0; k.fillMode = kCAFillModeBoth;
+  k.keyTimes = @[ @0, @0.8, @1 ];
+  k.timingFunctions = @[ [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn], [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear] ];
+  k.timeOffset = 0.4;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint half = l.presentationLayer.position;
+  k.timeOffset = 0.9;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint late = l.presentationLayer.position;
+  CALayer *shown = l.presentationLayer;
+  CHECK([shown animationForKey:@"a"] && [shown.animationKeys isEqual:@[ @"a" ]] && shown.presentationLayer == shown && ![shown animationForKey:@"b"], "%s", shown.animationKeys.description.UTF8String);
+  CHECK(half.x > 28 && half.x < 34 && fabs(half.y) < 0.01 && fabs(late.x - 100) < 0.01 && fabs(late.y - 25) < 0.1, "%g %g / %g %g", half.x, half.y, late.x, late.y);
+  [l removeAllAnimations];
+  k.keyPath = @"transform.translation";
+  CAAnimationGroup *g = [CAAnimationGroup animation];
+  k.speed = 1; k.timeOffset = 0;
+  g.animations = @[ k ];
+  g.duration = 1; g.speed = 0; g.timeOffset = 0.9; g.fillMode = kCAFillModeBoth;
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CATransform3D m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "path %g %g", m.m41, m.m42);
+  k.path = NULL;
+  k.values = @[ [NSValue valueWithCGPoint:CGPointZero], [NSValue valueWithCGPoint:CGPointMake(100, 0)], [NSValue valueWithCGPoint:CGPointMake(100, 50)] ];
+  g.animations = @[ k ];
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "values %g %g", m.m41, m.m42);
+  w.hidden = YES;
+}
+static UILabel *LabelIn(UIView *v) { if ([v isKindOfClass:[UILabel class]]) return (UILabel *)v; for (UIView *s in v.subviews) { UILabel *l = LabelIn(s); if (l) return l; } return nil; }
+static void TestBackTitles(void) {
+  if (SIMSystemVersion() >= 27) return;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  NSString *names[4][3] = { { @"Shop", @"Cart", @"Shop" }, { @"Charts Demonstration", @"Line Chart 1", @"Back" }, { @"Shop", @"A title that takes all of the room there is in the bar", @"" }, { @"Everything here", @"A title with some more words in it", @"Back" } };
+  for (int i = 0; i < 4; i++) {
+    UIViewController *a = [UIViewController new], *b = [UIViewController new];
+    a.title = names[i][0]; b.title = names[i][1];
+    UINavigationController *n = [UINavigationController new];
+    n.viewControllers = @[ a, b ];
+    w.rootViewController = n; w.hidden = NO; [w layoutIfNeeded];
+    NSString *shown = nil;
+    NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:n.navigationBar];
+    for (NSUInteger k = 0; k < all.count; k++) { [all addObjectsFromArray:all[k].subviews]; if ([all[k].accessibilityLabel isEqual:names[i][0]]) shown = LabelIn(all[k]).text; }
+    CHECK([shown isEqual:names[i][2]], "before %s the back button reads %s", names[i][1].UTF8String, shown.UTF8String);
+  }
+  w.hidden = YES;
+}
+@interface RefillingView : UIView
+@property(nonatomic) int passes, asks;
+@end
+@implementation RefillingView
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  _passes++;
+  for (UIView *v in self.subviews) [v removeFromSuperview];
+  [self addSubview:[[UIView alloc] initWithFrame:self.bounds]];
+  if (_asks > 0) { _asks--; [self setNeedsLayout]; }
+}
+@end
+static void TestRefilling(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.hidden = NO;
+  RefillingView *v = [[RefillingView alloc] initWithFrame:w.bounds];
+  [w addSubview:v]; [w layoutIfNeeded]; [w layoutIfNeeded];
+  CHECK(v.passes == 1 && v.subviews.count == 1, "new subviews in a layout don't start the next one: %d", v.passes);
+  [v addSubview:[UIView new]]; [w layoutIfNeeded];
+  CHECK(v.passes == 2, "outside of it they do: %d", v.passes);
+  v.asks = 2; [v setNeedsLayout]; [w layoutIfNeeded];
+  CHECK(v.passes == 5, "and so does asking for it: %d", v.passes);
+  w.hidden = YES;
+}
+static NSData *Seen(void) { NSString *f = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"seen-%d.png", getpid()]]; SIMHostWritePNG(f); NSData *d = [NSData dataWithContentsOfFile:f]; [NSFileManager.defaultManager removeItemAtPath:f error:NULL]; return d; }
+static void TestMovingMasks(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  for (int how = 0; how < 4; how++) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 300, 100)];
+    v.backgroundColor = UIColor.redColor;
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.frame = v.bounds; g.startPoint = CGPointMake(0, 0.5); g.endPoint = CGPointMake(1, 0.5);
+    g.colors = @[ (__bridge id)UIColor.blackColor.CGColor, (__bridge id)UIColor.clearColor.CGColor ];
+    if (how & 1) v.layer.mask = g; else [v.layer addSublayer:g];
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"locations"];
+    a.fromValue = @[ @0, @0.1 ]; a.toValue = @[ @0.9, @1 ]; a.duration = 1.2; a.repeatCount = INFINITY;
+    if (how & 2) { w.hidden = NO; [w addSubview:v]; }
+    [g addAnimation:a forKey:@"s"];
+    if (!(how & 2)) { [w addSubview:v]; w.hidden = NO; }
+    SIMHostAdvance(0.05);
+    NSData *one = Seen();
+    SIMHostAdvance(0.9);
+    NSData *two = Seen();
+    CHECK(![one isEqual:two], "a gradient that moves, %s, %s", how & 1 ? "a mask" : "a sublayer", how & 2 ? "added on the screen" : "added before");
+    [v removeFromSuperview];
+  }
+  w.hidden = YES;
+}
+static void TestLongSubtitles(void) {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+  c.textLabel.text = @"Title";
+  c.detailTextLabel.text = @"A second text that is so long that it needs more than one line in a row that is as wide as a phone";
+  c.detailTextLabel.numberOfLines = 0;
+  CGFloat plain = [c simHeightForWidth:393];
+  c.imageView.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 30)] imageWithActions:^(UIGraphicsImageRendererContext *x) {}];
+  CGFloat high = [c simHeightForWidth:393];
+  c.frame = CGRectMake(0, 0, 393, high);
+  [c layoutIfNeeded];
+  CGRect f = c.detailTextLabel.frame;
+  CGFloat need = [c.detailTextLabel sizeThatFits:CGSizeMake(393 - 200 - 48, 0)].height;
+  CHECK(high > plain && need > 40 && fabs(f.size.height - need) < 0.5 && CGRectGetMaxX(f) <= 378 && CGRectGetMaxY(f) <= high, "%g %g %g %s", plain, high, need, NSStringFromCGRect(f).UTF8String);
+}
+static void TestLinks(void) {
+  TestLongSubtitles();
+    TestMovingMasks();
+    TestRefilling();
+    TestBackTitles();
+  TestTimedPaths();
+  UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
+  id was = s.delegate;
+  LinkDelegate *d = [LinkDelegate new];
+  s.delegate = d;
+  CHECK([SIMHostOpenLink(@"nonsense") containsString:@"scheme"]);
+  CHECK([SIMHostOpenLink(@"other://a") containsString:@"CFBundleURLTypes"]);
+  CHECK(!d.got);
+  CHECK(!SIMHostOpenLink(@"file:///tmp/a.txt") && [d.got.path isEqual:@"/tmp/a.txt"]);
+  CHECK([SIMHostOpenLink(@"https://example.com/a") containsString:@"web pages"]);
+  s.delegate = (id)[NSObject new];
+  CHECK([SIMHostOpenLink(@"file:///tmp/b.txt") containsString:@"no handler"]);
+  SIMAddLinkTaker(TakeLink);
+  gTakesLinks = YES;
+  CHECK(!SIMHostOpenLink(@"https://example.com/b") && [gTakenLink.path isEqual:@"/b"]);
+  gTakesLinks = NO;
+  s.delegate = was;
+}
+// A cell that is used again has the size of its new place when the app fills it.
+@interface PlacedCell : UICollectionViewCell
+@property(nonatomic) CGSize placed;
+@end
+@implementation PlacedCell
+- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a { _placed = a.size; }
+@end
+@interface PlacedSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@property(nonatomic) int cells, wrong;
+@end
+@implementation PlacedSource
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 40; }
+- (CGSize)collectionView:(UICollectionView *)c layout:(UICollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p { return CGSizeMake(100 + 5 * p.item, 40); }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  PlacedCell *x = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  CGSize want = CGSizeMake(100 + 5 * p.item, 40);
+  _cells++;
+  if (!CGSizeEqualToSize(x.bounds.size, want) || !CGSizeEqualToSize(x.placed, want)) _wrong++;
+  return x;
+}
+@end
 static void TestSizesForOwnLayouts(void) {
+  UICollectionView *rows = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  PlacedSource *sizes = [PlacedSource new];
+  rows.dataSource = sizes; rows.delegate = sizes;
+  [rows registerClass:[PlacedCell class] forCellWithReuseIdentifier:@"c"];
+  [FreshRoot() addSubview:rows];
+  [rows layoutIfNeeded];
+  for (int y = 0; y < 1200; y += 100) { rows.contentOffset = CGPointMake(0, y); [rows layoutIfNeeded]; }
+  CHECK(sizes.cells > 20 && sizes.wrong == 0, "sizes before cells are filled: %d of %d wrong", sizes.wrong, sizes.cells);
   UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 40) collectionViewLayout:[AskingLayout new]];
   AskingSource *s = [AskingSource new];
   c.dataSource = s;
@@ -3488,6 +3828,12 @@ static void TestControls(void) {
   UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(20, 300, 200, 33)];
   l.minimumValue = 10; l.maximumValue = 20; l.value = 50;
   NEAR(l.value, 20, 0);
+  // A spinner keeps to its size too, in the middle of a larger view.
+  UIActivityIndicatorView *turning = [[UIActivityIndicatorView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  [turning startAnimating]; [root addSubview:turning]; SIMHostAdvance(0);
+  NSUInteger inked = LightPixels(turning.layer, turning.bounds);
+  CHECK(inked > 0 && LightPixels(turning.layer, CGRectMake(90, 40, 20, 20)) == inked, "%zu", (size_t)inked);
+  [turning removeFromSuperview];
   // A switch keeps to its size, and Auto Layout sees it 2 points narrower.
   UISwitch *w = [[UISwitch alloc] initWithFrame:CGRectMake(5, 5, 300, 300)];
   w.translatesAutoresizingMaskIntoConstraints = NO;
@@ -3681,6 +4027,18 @@ static void TestTextView(NSString *root) {
   CHECK(fabs(one.height - 20.287) < 0.01, "%g", one.height);
   CGRect two = [@"Hello Hello Hello" boundingRectWithSize:CGSizeMake(100, CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil];
   CHECK(fabs(two.size.height - 2 * one.height) < 0.01 && two.size.width <= 100);
+  CGFloat space = [@" " sizeWithAttributes:d].width;
+  CHECK(space > 4 && space < 5 && fabs([@"Hello " sizeWithAttributes:d].width - one.width - space) < 0.1, "%g", space);
+  CHECK([@"Hello     " boundingRectWithSize:CGSizeMake(one.width + 5, 100) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil].size.width <= one.width + 5.01);
+  UILabel *spaced = [UILabel new]; spaced.font = d[NSFontAttributeName]; spaced.numberOfLines = 0;
+  UITextView *typed = [UITextView new]; typed.font = spaced.font; typed.textContainerInset = UIEdgeInsetsZero; typed.textContainer.lineFragmentPadding = 0;
+  // The text, then the widths of the string, the label and the text view on iOS 27.2, at most 100 wide
+  for (NSArray *m in @[ @[ @" ", @4.35, @4.667, @4.667 ], @[ @"a   ", @21.997, @22, @22 ], @[ @"a \nb", @13.298, @13.333, @13.333 ], @[ @"wrapping words here ", @84.56, @84.667, @89 ], @[ @"wrapping words    ", @75.147, @75.333, @75.333 ] ]) {
+    spaced.text = typed.text = m[0];
+    double got[] = {[m[0] boundingRectWithSize:CGSizeMake(100, 100) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil].size.width, [spaced sizeThatFits:CGSizeMake(100, 100)].width, [typed sizeThatFits:CGSizeMake(100, 100)].width};
+    if ([m[0] hasSuffix:@"s    "] && UIDevice.currentDevice.systemVersion.intValue < 27) continue;  // the space at which it wraps
+    for (int k = 0; k < 3; k++) CHECK(fabs(got[k] - [m[k + 1] doubleValue]) < 0.7, "%d %g %@", k, got[k], m);
+  }
   // Emoji in a text field: positions count UTF-16 units.
   UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(16, 700, 300, 30)];
   f.text = @"\U0001F389\U0001F389 ab";
@@ -4460,6 +4818,40 @@ static void DragRow(CGPoint a, CGPoint b) {
   for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10)); SIMHostAdvance(1 / 60.0); }
   SIMHostAdvance(0.4);
 }
+// Contents that change by themselves, as an IOSurface does
+@interface LivePicture : NSObject { @public uint64_t _changes; NSMutableArray *_asked; } @end
+@implementation LivePicture
+- (instancetype)init { if ((self = [super init])) _asked = [NSMutableArray new]; return self; }
+- (uint64_t)simChanges { return _changes; }
+- (CGImageRef)simCopyImageIn:(CGRect)unit { [_asked addObject:NSStringFromCGRect(unit)]; return NULL; }
+@end
+static void TestLiveContents(NSString *root) {
+  UIView *r = FreshRoot();
+  LivePicture *p = [LivePicture new];
+  CALayer *l = [CALayer layer];
+  l.frame = CGRectMake(0, 0, 50, 50);
+  l.contentsRect = CGRectMake(0, 0, 0.5, 1);
+  l.contents = (id)p;
+  [r.layer addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([p->_asked isEqual:@[ @"{{0, 0}, {0.5, 1}}" ]] && l.contents == (id)p, "%@", p->_asked);  // once, as nothing changed
+  p->_changes++; SIMHostAdvance(0.1);
+  l.contentsRect = CGRectMake(0.5, 0, 0.5, 1); SIMHostAdvance(0.1);
+  CHECK(p->_asked.count == 3 && [p->_asked[2] isEqual:@"{{0.5, 0}, {0.5, 1}}"], "%@", p->_asked);
+  l.contents = nil; p->_changes++; SIMHostAdvance(0.1);
+  CHECK(p->_asked.count == 3 && CGRectEqualToRect(l.contentsRect, CGRectMake(0.5, 0, 0.5, 1)));
+  [l removeFromSuperlayer];
+  // Glass that goes away while a finger is on it
+  @autoreleasepool {
+    UIGlassEffect *e = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]; e.interactive = YES;
+    UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:e];
+    v.frame = CGRectMake(100, 300, 60, 60);
+    [r addSubview:v]; SIMHostAdvance(0.1);
+    SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(130, 330)); SIMHostAdvance(0.1);
+    [v removeFromSuperview]; v = nil; SIMHostAdvance(0.5);
+  }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(130, 330)); SIMHostAdvance(0.5);
+}
 static void TestTableEditing(NSString *root) {
   UIView *r = FreshRoot();
   EditRows *v = [[EditRows alloc] initWithStyle:UITableViewStylePlain];
@@ -4471,7 +4863,7 @@ static void TestTableEditing(NSString *root) {
   CGFloat low = v.tableView.adjustedContentInset.bottom;
   CHECK(n.toolbarHidden && !SIMHostFindElement(@"Tool"));
   [n setToolbarHidden:NO animated:YES]; SIMHostAdvance(0.5);
-  CHECK(v.tableView.adjustedContentInset.bottom == low + 49 && SIMHostFindElement(@"Tool"));
+  CHECK(v.tableView.adjustedContentInset.bottom == low + 49 && SIMHostFindElement(@"Tool"), "%g after %g", v.tableView.adjustedContentInset.bottom, low);  // measured on iOS 18.0
   CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
   SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
   CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
@@ -9988,13 +10380,13 @@ int main(int argc, char **argv) {
       TestTransformKeyPaths();
       TestOrderActions();
       TestFreshAnimations();
-      TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
+      TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -10056,7 +10448,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
+    TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestSameText();
@@ -10084,7 +10476,7 @@ int main(int argc, char **argv) {
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
-    TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
+    TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

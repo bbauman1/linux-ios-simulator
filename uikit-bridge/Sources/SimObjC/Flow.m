@@ -36,7 +36,10 @@ static void Relaunch(int step, int failures) {
 }
 int SOPlayFlow(NSString *delegate) {
   BOOL dark = [Setting("SIM_SCHEME", @"light") isEqual:@"dark"];
-  SIMHostSetDevice([Setting("SIM_DEVICE", @"iphone17") isEqual:@"iphone16"] ? SIMDeviceIPhone16 : SIMDeviceIPhone17);
+  NSString *device = Setting("SIM_DEVICE", @"iphone17");
+  BOOL isOld = [Setting("SIM_IOS", @"27") intValue] < 26;
+  SIMHostSetDevice([device isEqual:@"ipadpro11"] ? (SIMDevice){834, 1210, 2, {isOld ? 24 : 32, 0, isOld ? 25 : 20, 0}}
+                   : [device isEqual:@"iphone16"] ? SIMDeviceIPhone16 : SIMDeviceIPhone17);
   SIMHostSetDarkMode(dark);
   NSString *out = Setting("SIM_OUT", @"."), *label = Setting("SIM_LABEL", nil);
   [NSFileManager.defaultManager createDirectoryAtPath:out withIntermediateDirectories:YES attributes:nil error:NULL];

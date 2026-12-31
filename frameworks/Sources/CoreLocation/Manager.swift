@@ -136,6 +136,7 @@ extension CLLocationManagerDelegate {
   open func requestAlwaysAuthorization() { Device.ask(.authorizedAlways) }
   open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String, completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }
   /*@nonobjc*/ open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) async throws {}
+  /*@nonobjc*/ @_disfavoredOverload open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) {}
 
   func tellStatus() {
     tell { $0.locationManagerDidChangeAuthorization($1); $0.locationManager($1, didChangeAuthorization: Device.status) }

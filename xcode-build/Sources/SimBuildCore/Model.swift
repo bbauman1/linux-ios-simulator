@@ -113,6 +113,8 @@ public final class BuildTarget {
 
     public var sources: [SourceFile] = []
     public var headers: [HeaderFile] = []
+    /// Headers that the project only shows. As in Xcode, every target finds them by name.
+    public var projectHeaders: [String] = []
     public var resources: [ResourceFile] = []
     public var copyPhases: [CopyPhase] = []
     public var scripts: [ScriptPhase] = []
@@ -169,6 +171,9 @@ public struct PackageTargetInfo: Sendable {
     public var directory: String
     public var publicHeaders: String?
     public var defaultLocalization: String?
+    /// SwiftPM tells the compiler which package a module belongs to only from tools version 5.9 on. Older packages may rely on that:
+    /// swift-syntax 600 says `@retroactive` between its own modules.
+    public var namesItself = true
 }
 
 public struct Scheme: Codable, Sendable {
@@ -195,6 +200,12 @@ public final class BuildGraph {
     }
 
     public var allTargets: [BuildTarget] { order.compactMap { targets[$0] } }
+
+    /// The apps of a project, without App Clips and others that are part of another app.
+    public var startingApps: [BuildTarget] {
+        let apps = allTargets.filter { $0.kind == .application }, inner = Set(apps.flatMap { $0.dependencies.map(\.id) })
+        return apps.filter { !inner.contains($0.id) }
+    }
 
     /// Targets needed to build `roots`, dependencies first.
     public func closure(of roots: [String]) throws -> [BuildTarget] {

@@ -9,10 +9,12 @@ public struct AxisMarkPreset: Hashable, Sendable { let name: String; public stat
 public struct AxisMarkValues {
   enum Kind { case automatic(Int?, minimum: Double?), step(Double), dates(Calendar.Component, Int, Calendar), list([_ChartValue]) }
   let kind: Kind
+  /// Whether the domain goes on to the next value of the axis at each end.
+  var roundsLow = true, roundsHigh = true
   public static var automatic: Self { .init(kind: .automatic(nil, minimum: nil)) }
-  public static func automatic(desiredCount: Int? = nil, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .automatic(desiredCount, minimum: nil)) }
-  public static func automatic<P: Plottable>(minimumStride: P, desiredCount: Int? = nil, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .automatic(desiredCount, minimum: minimumStride.chartValue.number)) }
-  public static func stride<P: Plottable>(by step: P, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .step(step.chartValue.number ?? 1)) }
+  public static func automatic(desiredCount: Int? = nil, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .automatic(desiredCount, minimum: nil), roundsLow: roundLowerBound ?? true, roundsHigh: roundUpperBound ?? true) }
+  public static func automatic<P: Plottable>(minimumStride: P, desiredCount: Int? = nil, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .automatic(desiredCount, minimum: minimumStride.chartValue.number), roundsLow: roundLowerBound ?? true, roundsHigh: roundUpperBound ?? true) }
+  public static func stride<P: Plottable>(by step: P, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> Self { .init(kind: .step(step.chartValue.number ?? 1), roundsLow: roundLowerBound ?? true, roundsHigh: roundUpperBound ?? true) }
   public static func stride(by component: Calendar.Component, count: Int = 1, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil, calendar: Calendar? = nil) -> Self { .init(kind: .dates(component, max(count, 1), calendar ?? .autoupdatingCurrent)) }
 }
 public struct AxisValue {

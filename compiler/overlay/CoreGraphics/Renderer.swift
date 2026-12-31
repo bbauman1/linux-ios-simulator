@@ -28,10 +28,25 @@ extension CGImage {
     defer { release(ref) }
     return _sim(retaining: UnsafeMutableRawPointer(ref), alpha: opaque ? .noneSkipLast : .premultipliedLast)
   }
+  /// Frames of a video: 8 bits, blue first, without alpha. Copies the pixels.
+  public static func _sim(bgrx: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> CGImage? {
+    guard width > 0, height > 0, bytesPerRow >= width * 4 else { return nil }
+    let pixels = [UInt32](unsafeUninitializedCapacity: width * height) { out, count in
+      for y in 0..<height {
+        let row = bgrx + y * bytesPerRow, to = out.baseAddress! + y * width
+        for x in 0..<width {
+          let p = UInt32(littleEndian: row.loadUnaligned(fromByteOffset: x * 4, as: UInt32.self))
+          to[x] = (0xff00_0000 | (p & 0xff00) | (p >> 16 & 0xff) | (p & 0xff) << 16).littleEndian
+        }
+      }
+      count = width * height
+    }
+    return pixels.withUnsafeBytes { _sim(rgba: $0.baseAddress!, width: width, height: height, bytesPerRow: width * 4, opaque: true) }
+  }
   /// The pixels in that form
   public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
 }
-extension CGColor { public var _simComponents: [Double] { (components ?? [0, 0, 0, 0]).map(Double.init) } }
+extension CGColor { public var _simComponents: [Double] { CGColorGetComponents(self).map { k in (0..<4).map { Double(k[$0]) } } ?? [0, 0, 0, 0] } }
 
 public typealias CGFontIndex = UInt16
 private struct TextState { var font: CGFont?, size: CGFloat = 0, spacing: CGFloat = 0 }

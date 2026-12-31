@@ -279,6 +279,4 @@ extension View {
     nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.header = content } }
     nonisolated public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.footer = content } }
     nonisolated public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.bottomBar = content } }
-    /// Mirrors content under a sidebar, which a phone has not.
-    nonisolated public func backgroundExtensionEffect() -> some View { self }
 }

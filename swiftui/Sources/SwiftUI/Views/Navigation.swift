@@ -71,6 +71,8 @@ public struct ToolbarTitleDisplayMode: Sendable {
 public struct NavigationBarItem { public typealias TitleDisplayMode = NavigationBarItemTitleDisplayMode }
 struct BarContent {
     var title: Text?
+    /// Under the title, from iOS 26 on.
+    var subtitle: Text?
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
@@ -97,9 +99,11 @@ struct BarContent {
     func hasInlineSearch(isPad: Bool, _ sizeClass: UserInterfaceSizeClass?) -> Bool { isPad && sizeClass == .regular && search.map { !$0.placement.isDrawer } == true }
     /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
     var hasNothing: Bool {
-        title == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+        title == nil && subtitle == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
             && items.allSatisfy { $0.placement.side == .bottom }
     }
+    func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }
+    var hasLargeSubtitle: Bool { subtitle != nil || hasItem(.largeSubtitle) }
     func showsLargeTitle(isRoot: Bool) -> Bool { title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
@@ -107,6 +111,7 @@ struct BarKey: PreferenceKey {
     static func reduce(value: inout BarContent, nextValue: () -> BarContent) {
         let next = nextValue()
         value.title = value.title ?? next.title
+        value.subtitle = value.subtitle ?? next.subtitle
         if value.mode == .automatic { value.mode = next.mode }
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
@@ -157,14 +162,15 @@ extension View {
 // MARK: - Toolbar
 
 public struct ToolbarItemPlacement: Equatable, Sendable {
-    enum Side { case leading, trailing, center, bottom, keyboard }
+    enum Side { case leading, trailing, center, bottom, keyboard, subtitle, largeTitle, largeSubtitle }
     let side: Side
     var isEmphasized = false
     /// Goes behind the button with three dots.
     var isSecondary = false
     /// Comes after the other buttons, wherever the app names it.
     var isLast = false
-    public static let largeTitle = Self(side: .center)
+    /// Instead of the texts of the title and the subtitle, from iOS 26 on.
+    public static let largeTitle = Self(side: .largeTitle), subtitle = Self(side: .subtitle), largeSubtitle = Self(side: .largeSubtitle)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
     public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
@@ -224,7 +230,8 @@ public struct ToolbarSpacer: ToolbarContent {
 public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
     public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
-    public static func buildBlock(_ parts: _ToolbarList...) -> _ToolbarList { join(parts) }
+    // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
+    public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
     public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
     public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }
@@ -343,6 +350,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
                     title.hasNoBar.set(previous == nil && leave == nil && !isWide && $0.hasNothing && content.search == nil, transaction: .current)
+                    title.hasSubtitle.set(usesGlass && $0.hasLargeSubtitle, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -397,7 +405,7 @@ struct SearchRow: View {
         let title = title, search = search, _ = title.search = search
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
-                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
+                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { search.wasUsed?.set(true, transaction: .current); title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
             if isSearching {
                 let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false }
                 if usesGlass {
@@ -409,6 +417,7 @@ struct SearchRow: View {
         // An app can start and end the search too.
         .onChange(of: search.isPresented?.wrappedValue, initial: true) { _, wanted in
             guard let wanted, wanted != title.isSearching.current else { return }
+            if wanted { search.wasUsed?.set(true, transaction: .current) }
             withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(wanted, transaction: .current) }
         }
     }
@@ -451,7 +460,9 @@ struct SearchRow: View {
 }
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
-    static let height: CGFloat = 52, searchHeight: CGFloat = 54
+    static let titleHeight: CGFloat = 52
+    /// On iOS 27.2 the field that folds away is a little lower until someone has searched, also from another tab.
+    var searchHeight: CGFloat { search?.wasUsed?.get() == true ? 54 : 52 }
     let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
@@ -460,6 +471,11 @@ struct SearchRow: View {
     /// On iOS 27.2, a list under a search field that always shows starts with its first header right below, until someone searches.
     var startsAtHeader: Bool { hasFixedSearch.get() && !isSearching.get() }
     let hasFixedSearch = StateLocation(false)
+    /// Whether there is a smaller text under the large title, which folds away with it.
+    let hasSubtitle = StateLocation(false)
+    /// The height of that text, or of the app's own view there. A line of the usual text before it is laid out.
+    let subtitleHeight = StateLocation(CGFloat(13 + 1 / 3.0))
+    var height: CGFloat { hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
     /// The suggestion that is in the search field. The list of them stays away until the text changes.
@@ -469,8 +485,8 @@ struct SearchRow: View {
     var collapsed: CGFloat { isSearching.current ? 0 : min(max(offset.current, 0), stops.last!) }
     /// The scroll positions where the field and the title are fully open or closed.
     var stops: [CGFloat] {
-        let fold = foldsSearch.current ? Self.searchHeight : 0
-        return [0] + (fold > 0 ? [fold] : []) + (isLarge.current ? [fold + Self.height] : [])
+        let fold = foldsSearch.current ? searchHeight : 0
+        return [0] + (fold > 0 ? [fold] : []) + (isLarge.current ? [fold + height] : [])
     }
 }
 private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
@@ -509,7 +525,7 @@ private struct NavigationBarHost: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
-        let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
+        let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if previous == nil, !isWide, content.hasNothing {
             // Nothing to show.
         } else if !content.isHidden, !(floats && isSearching) {
@@ -517,7 +533,7 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
-            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -632,7 +648,7 @@ struct NavigationBar: View {
     /// In a wide window the buttons that a view gets from the outside come before its own.
     private var entries: [ToolbarEntry] { isWide ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
     var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isWide, sizeClass) }
-    let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
+    let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, titleHeight: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
     private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
         let all = shownItems.filter { $0.placement.side == side }
         return all.filter { !$0.placement.isLast } + all.filter(\.placement.isLast)
@@ -669,8 +685,12 @@ struct NavigationBar: View {
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
-        } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 {
-            let text = title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+        } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
+            let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
+            let text = VStack(spacing: 0) {
+                title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+                if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
+            }
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
                     if usesGlass {
@@ -691,6 +711,12 @@ struct NavigationBar: View {
                 }
             }
         }
+    }
+    /// With a subtitle as measured on iOS 27.2, for text and for a view of the app's own.
+    private func largeTitleInsets(hasSubtitle: Bool, isOwn: Bool) -> EdgeInsets {
+        var insets = EdgeInsets(top: 3 + 2 / 3, leading: margin, bottom: 7 + 2 / 3, trailing: margin)
+        if hasSubtitle { (insets.top, insets.bottom) = isOwn ? (11 + 2 / 3, 8) : (6 + 2 / 3, 13) } else if typeSize.isAccessibilitySize { (insets.top, insets.bottom) = (0, 4 + 1 / 3) }
+        return insets
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -727,15 +753,26 @@ struct NavigationBar: View {
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
-            if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
-                title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: margin, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: margin)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
-                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? TitleCollapse.height : nil, alignment: .bottom).clipped()
+            if isLarge, collapsed < titleHeight - 1, let title = bar.title {
+                // Measured on iOS 27.2. The subtitle reaches into the title's line.
+                let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
+                VStack(alignment: .leading, spacing: -2 - 1 / 3) {
+                    if usesGlass, let own = items(.largeTitle).first { own.element.content } else {
+                        title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    }
+                    if hasSubtitle {
+                        Group { if let own { own.element.content.imageScale(.large).frame(maxWidth: .infinity) } else { bar.subtitle.font(.caption2.weight(.medium)).foregroundStyle(Color.secondary).lineLimit(1) } }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { search.subtitleHeight.set($0, transaction: .current) }
+                    }
+                }
+                    .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
+                    .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
-            if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
+            if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
@@ -1112,6 +1149,8 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.outerSearch = nil
                     ($0.splitToggle, $0.columnKind, $0.columnFloats, $0.topTabsHeight, $0.tabRow, $0.tabPlacement, $0.hasTabsInSidebar) = (nil, .none, false, 0, 0, .init(), false)
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
+                    // The color of a button's label is not for what is presented from inside it. An app's own color stays.
+                    if $0.foregroundStyle?.isButtons == true { $0.foregroundStyle = nil }
                     // What a bar sets for its buttons is not for the sheets that open from them.
                     if $0.isInBar { ($0.labelStyle, $0.imageScale, $0.fontWeight) = (AnyLabelStyle(), .medium, nil) }
                     $0.isInMenu = false
@@ -1181,7 +1220,7 @@ struct AlertBody<Message: View, Actions: View>: View {
             ChildrenReader(actions.environment(\.isInAlert, true).environment(\.prominentTint, tintColor).fontWeight(.medium).tint(Color.primary)) { children in
                 let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
-                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive && !(isDialog && scheme == .light)).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
                 if !fields.isEmpty { VStack(spacing: 8) { ForEach(fields) { $0 } }.fontWeight(.regular).padding(EdgeInsets(top: -5, leading: 15, bottom: -1, trailing: 15)) }
                 Group {
                     if isDialog {

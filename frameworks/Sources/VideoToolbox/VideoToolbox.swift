@@ -30,7 +30,7 @@ public func VTSessionCopyProperty(_ s: VTSession, key: CFString, allocator: CFAl
 }
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_ScalingMode: CFString = "ScalingMode", kVTScalingMode_Normal: CFString = "Normal", kVTScalingMode_CropSourceToCleanAperture: CFString = "CropSourceToCleanAperture", kVTScalingMode_Letterbox: CFString = "Letterbox", kVTScalingMode_Trim: CFString = "Trim", kVTPixelTransferPropertyKey_RealTime: CFString = "RealTime", kVTPixelTransferPropertyKey_DownsamplingMode: CFString = "DownsamplingMode"
 public final class VTPixelTransferSession: _Session, @unchecked Sendable {}
-public func VTPixelTransferSessionCreate(allocator: CFAllocator?, pixelTransferSessionOut out: UnsafeMutablePointer<VTPixelTransferSession?>) -> OSStatus { out.pointee = VTPixelTransferSession(); return 0 }
+@discardableResult public func VTPixelTransferSessionCreate(allocator: CFAllocator?, pixelTransferSessionOut out: UnsafeMutablePointer<VTPixelTransferSession?>) -> OSStatus { out.pointee = VTPixelTransferSession(); return 0 }
 public func VTPixelTransferSessionInvalidate(_ s: VTPixelTransferSession) { s.valid = false }
 @discardableResult public func VTPixelTransferSessionTransferImage(_ s: VTPixelTransferSession, from: CVPixelBuffer, to: CVPixelBuffer) -> OSStatus {
   guard s.valid else { return kVTInvalidSessionErr }; var picture: CGImage?; let r = VTCreateCGImageFromCVPixelBuffer(from, options: nil, imageOut: &picture); guard r == 0, let picture else { return r }
@@ -50,7 +50,7 @@ private func paint(_ picture: CGImage, _ place: CGRect, _ turn: Turn, _ to: CVPi
 private enum Turn: Int { case up, right, down, left }
 nonisolated(unsafe) public let kVTPixelRotationPropertyKey_Rotation: CFString = "Rotation", kVTRotation_0: CFString = "0", kVTRotation_CW90: CFString = "CW90", kVTRotation_180: CFString = "180", kVTRotation_CCW90: CFString = "CCW90"
 public final class VTPixelRotationSession: _Session, @unchecked Sendable {}
-public func VTPixelRotationSessionCreate(_ allocator: CFAllocator?, _ out: UnsafeMutablePointer<VTPixelRotationSession?>) -> OSStatus { out.pointee = VTPixelRotationSession(); return 0 }
+@discardableResult public func VTPixelRotationSessionCreate(_ allocator: CFAllocator?, _ out: UnsafeMutablePointer<VTPixelRotationSession?>) -> OSStatus { out.pointee = VTPixelRotationSession(); return 0 }
 public func VTPixelRotationSessionInvalidate(_ s: VTPixelRotationSession) { s.valid = false }
 @discardableResult public func VTPixelRotationSessionRotateImage(_ s: VTPixelRotationSession, _ from: CVPixelBuffer, _ to: CVPixelBuffer) -> OSStatus {
   guard s.valid else { return kVTInvalidSessionErr }; var picture: CGImage?; let r = VTCreateCGImageFromCVPixelBuffer(from, options: nil, imageOut: &picture); guard r == 0, let picture else { return r }
@@ -65,10 +65,10 @@ nonisolated(unsafe) public let kVTProfileLevel_H264_Baseline_AutoLevel: CFString
 public typealias VTCompressionOutputCallback = (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, OSStatus, VTEncodeInfoFlags, CMSampleBuffer?) -> Void
 public typealias VTCompressionOutputHandler = (OSStatus, VTEncodeInfoFlags, CMSampleBuffer?) -> Void
 public final class VTCompressionSession: _Session, @unchecked Sendable { let width: Int32, height: Int32, done: VTCompressionOutputCallback?, context: UnsafeMutableRawPointer?; init(_ w: Int32, _ h: Int32, _ d: VTCompressionOutputCallback?, _ c: UnsafeMutableRawPointer?) { (width, height, done, context) = (w, h, d, c) } }
-public func VTCompressionSessionCreate(allocator: CFAllocator?, width: Int32, height: Int32, codecType: CMVideoCodecType, encoderSpecification: CFDictionary?, imageBufferAttributes: CFDictionary?, compressedDataAllocator: CFAllocator?, outputCallback: VTCompressionOutputCallback?, refcon: UnsafeMutableRawPointer?, compressionSessionOut out: UnsafeMutablePointer<VTCompressionSession?>) -> OSStatus {
+@discardableResult public func VTCompressionSessionCreate(allocator: CFAllocator?, width: Int32, height: Int32, codecType: CMVideoCodecType, encoderSpecification: CFDictionary?, imageBufferAttributes: CFDictionary?, compressedDataAllocator: CFAllocator?, outputCallback: VTCompressionOutputCallback?, refcon: UnsafeMutableRawPointer?, compressionSessionOut out: UnsafeMutablePointer<VTCompressionSession?>) -> OSStatus {
   guard width > 0, height > 0 else { return kVTParameterErr }; guard codecType == kCMVideoCodecType_JPEG else { return kVTCouldNotFindVideoEncoderErr }; out.pointee = VTCompressionSession(width, height, outputCallback, refcon); return 0
 }
-public func VTCompressionSessionPrepareToEncodeFrames(_ s: VTCompressionSession) -> OSStatus { s.valid ? 0 : kVTInvalidSessionErr }
+@discardableResult public func VTCompressionSessionPrepareToEncodeFrames(_ s: VTCompressionSession) -> OSStatus { s.valid ? 0 : kVTInvalidSessionErr }
 @discardableResult public func VTCompressionSessionCompleteFrames(_ s: VTCompressionSession, untilPresentationTimeStamp: CMTime) -> OSStatus { s.valid ? 0 : kVTInvalidSessionErr }
 public func VTCompressionSessionInvalidate(_ s: VTCompressionSession) { s.valid = false }
 @discardableResult public func VTCompressionSessionEncodeFrame(_ s: VTCompressionSession, imageBuffer: CVImageBuffer, presentationTimeStamp: CMTime, duration: CMTime, frameProperties: CFDictionary?, sourceFrameRefcon: UnsafeMutableRawPointer?, infoFlagsOut: UnsafeMutablePointer<VTEncodeInfoFlags>?) -> OSStatus {
@@ -81,7 +81,7 @@ public func VTCompressionSessionInvalidate(_ s: VTCompressionSession) { s.valid 
   let block = CMBlockBuffer(copying: data as Data), format = CMFormatDescription(_mediaType: .video, subType: .jpeg, dimensions: .init(width: s.width, height: s.height))
   outputHandler(0, [], try? CMSampleBuffer(dataBuffer: block, formatDescription: format, numSamples: 1, sampleTimings: [.init(duration: duration, presentationTimeStamp: presentationTimeStamp, decodeTimeStamp: .invalid)], sampleSizes: [data.length])); return 0
 }
-public func VTCopyVideoEncoderList(_ options: CFDictionary?, _ out: UnsafeMutablePointer<CFArray?>) -> OSStatus { out.pointee = [["CodecName": "JPEG", "CodecType": NSNumber(value: kCMVideoCodecType_JPEG), "EncoderName": "JPEG", "DisplayName": "JPEG"]] as NSArray; return 0 }
+@discardableResult public func VTCopyVideoEncoderList(_ options: CFDictionary?, _ out: UnsafeMutablePointer<CFArray?>) -> OSStatus { out.pointee = [["CodecName": "JPEG", "CodecType": NSNumber(value: kCMVideoCodecType_JPEG), "EncoderName": "JPEG", "DisplayName": "JPEG"]] as NSArray; return 0 }
 
 // MARK: Decompressing
 
@@ -90,7 +90,7 @@ public typealias VTDecompressionOutputCallback = (UnsafeMutableRawPointer?, Unsa
 public struct VTDecompressionOutputCallbackRecord { public var decompressionOutputCallback: VTDecompressionOutputCallback?, decompressionOutputRefCon: UnsafeMutableRawPointer?; public init(decompressionOutputCallback: VTDecompressionOutputCallback? = nil, decompressionOutputRefCon: UnsafeMutableRawPointer? = nil) { (self.decompressionOutputCallback, self.decompressionOutputRefCon) = (decompressionOutputCallback, decompressionOutputRefCon) } }
 public final class VTDecompressionSession: _Session, @unchecked Sendable { let format: OSType, done: VTDecompressionOutputCallbackRecord?; init(_ f: OSType, _ d: VTDecompressionOutputCallbackRecord?) { format = f; done = d } }
 public func VTIsHardwareDecodeSupported(_ codec: CMVideoCodecType) -> Bool { false }
-public func VTDecompressionSessionCreate(allocator: CFAllocator?, formatDescription: CMVideoFormatDescription, decoderSpecification: CFDictionary?, imageBufferAttributes: CFDictionary?, outputCallback: UnsafePointer<VTDecompressionOutputCallbackRecord>?, decompressionSessionOut out: UnsafeMutablePointer<VTDecompressionSession?>) -> OSStatus {
+@discardableResult public func VTDecompressionSessionCreate(allocator: CFAllocator?, formatDescription: CMVideoFormatDescription, decoderSpecification: CFDictionary?, imageBufferAttributes: CFDictionary?, outputCallback: UnsafePointer<VTDecompressionOutputCallbackRecord>?, decompressionSessionOut out: UnsafeMutablePointer<VTDecompressionSession?>) -> OSStatus {
   guard formatDescription.mediaSubType == .jpeg else { return kVTCouldNotFindVideoDecoderErr }
   out.pointee = VTDecompressionSession((imageBufferAttributes?.object(forKey: kCVPixelBufferPixelFormatTypeKey) as? NSNumber)?.uint32Value ?? kCVPixelFormatType_32BGRA, outputCallback?.pointee); return 0
 }
