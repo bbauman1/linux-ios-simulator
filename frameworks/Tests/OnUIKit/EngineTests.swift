@@ -23,6 +23,21 @@ import SimSound
     try! engine.start(); player.scheduleBuffer(sound, options: .loops); player.play(); return render(engine, seconds)
   }
 
+  /// A buffer over the app's own memory, which gives that back at its end.
+  static func borrowed() {
+    var samples: [Int16] = [100, -100, 200, -200, 300, -300], returned = 0
+    let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24000, channels: 2, interleaved: true)!
+    samples.withUnsafeMutableBytes { memory in
+      var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(memory.count), mData: memory.baseAddress))
+      do {
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: &list) { _ in returned += 1 }!
+        check(buffer.frameLength == 3 && buffer.frameCapacity == 3, "frames"); check(buffer.int16ChannelData![1][2] == -200, "the right channel"); buffer.int16ChannelData![0][0] = 7
+      }
+      list.mBuffers.mData = nil; check(AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: &list) == nil, "nothing in it")
+    }
+    check(samples[0] == 7, "the app's memory"); check(returned == 1, "given back once")
+  }
+
   /// Rules that AudioKit's tests showed, whose checksums come from Apple's engine.
   static func rules() throws {
     let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!, engine = AVAudioEngine(), player = AVAudioPlayerNode(), room = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
@@ -107,7 +122,7 @@ import SimSound
 
   }
 
-  static func main() async throws {
+  static func main() async throws { borrowed();
     try byHand(); try rules()
     // Through the speaker, with a tap on the way
     let ear = ear, live = AVAudioEngine(), voice = AVAudioPlayerNode(), lock = NSLock(); nonisolated(unsafe) var tapped: [Float] = [], times: [Int64] = [], ends = 0

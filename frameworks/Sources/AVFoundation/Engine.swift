@@ -125,6 +125,8 @@ open class AVAudioTime: NSObject, @unchecked Sendable {
 open class AVAudioBuffer: NSObject, @unchecked Sendable {
   public let format: AVAudioFormat
   let list: UnsafeMutableAudioBufferListPointer
+  /// Called instead of freeing the memory, when that belongs to somebody else
+  private var release: ((UnsafePointer<AudioBufferList>) -> Void)?
   init(_ format: AVAudioFormat, _ capacity: Int) {
     self.format = format; let buffers = format.isInterleaved ? 1 : Int(format.channelCount), size = max(1, capacity) * format.width * (format.isInterleaved ? Int(format.channelCount) : 1)
     list = AudioBufferList.allocate(maximumBuffers: buffers)
@@ -135,8 +137,14 @@ open class AVAudioBuffer: NSObject, @unchecked Sendable {
     self.format = format; list = AudioBufferList.allocate(maximumBuffers: 1); let memory = UnsafeMutableRawPointer.allocate(byteCount: max(1, bytes), alignment: 16); memory.initializeMemory(as: UInt8.self, repeating: 0, count: max(1, bytes))
     list[0] = AudioBuffer(mNumberChannels: format.channelCount, mDataByteSize: 0, mData: memory)
   }
+  /// Memory of the app. The list itself is copied, because apps pass one from their stack.
+  init(_ format: AVAudioFormat, _ given: UnsafePointer<AudioBufferList>, _ deallocator: ((UnsafePointer<AudioBufferList>) -> Void)?) {
+    let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: given)); self.format = format; list = AudioBufferList.allocate(maximumBuffers: buffers.count)
+    for index in buffers.indices { list[index] = buffers[index] }
+    release = deallocator ?? { _ in }
+  }
   public override convenience init() { self.init(AVAudioNode.standard, 0) }
-  deinit { for buffer in list { buffer.mData?.deallocate() }; UnsafeMutableRawPointer(list.unsafeMutablePointer).deallocate() }
+  deinit { if let release { release(list.unsafePointer) } else { for buffer in list { buffer.mData?.deallocate() } }; UnsafeMutableRawPointer(list.unsafeMutablePointer).deallocate() }
   open var audioBufferList: UnsafePointer<AudioBufferList> { list.unsafePointer }
   open var mutableAudioBufferList: UnsafeMutablePointer<AudioBufferList> { list.unsafeMutablePointer }
 }
@@ -147,6 +155,14 @@ open class AVAudioPCMBuffer: AVAudioBuffer, @unchecked Sendable {
     guard format.commonFormat != .otherFormat else { return nil }
     self.frameCapacity = frameCapacity; let count = Int(format.channelCount); pointers = .allocate(capacity: count); super.init(format, Int(frameCapacity))
     for channel in 0..<count { pointers[channel] = format.isInterleaved ? list[0].mData! + channel * format.width : list[channel].mData! }
+  }
+  /// Uses the app's memory as it is. It holds as many frames as fit in it, and all of them count.
+  public init?(pcmFormat format: AVAudioFormat, bufferListNoCopy bufferList: UnsafePointer<AudioBufferList>, deallocator: ((UnsafePointer<AudioBufferList>) -> Void)? = nil) {
+    let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: bufferList)), count = Int(format.channelCount), frame = format.width * (format.isInterleaved ? count : 1)
+    guard format.commonFormat != .otherFormat, frame > 0, buffers.count == (format.isInterleaved ? 1 : count), buffers.allSatisfy({ $0.mData != nil }) else { return nil }
+    frameCapacity = AVAudioFrameCount(Int(buffers.map(\.mDataByteSize).min() ?? 0) / frame); pointers = .allocate(capacity: count); super.init(format, bufferList, deallocator)
+    for channel in 0..<count { pointers[channel] = format.isInterleaved ? list[0].mData! + channel * format.width : list[channel].mData! }
+    frameLength = frameCapacity
   }
   deinit { pointers.deallocate() }
   open var frameLength: AVAudioFrameCount = 0 {
