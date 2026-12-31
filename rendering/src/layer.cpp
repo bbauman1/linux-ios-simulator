@@ -1088,6 +1088,7 @@ static void draw_frame(SrSurface *s, const SrLayer *root, double time, bool same
         s->busy = true;
         draw_later(s->surface, frame->finish_recording(), true, same ? nullptr : s->settle, done, user);
     } else {
+        if (SkPixmap p; s->surface->peekPixels(&p)) sr_pixels_stay(p.addr(), 0);
         frame->flush();
         *s->settle = !same && g_moved_pictures != moved;
     }
