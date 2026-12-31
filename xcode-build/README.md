@@ -75,6 +75,10 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+An app made in Swift Playgrounds, a folder `Name.swiftpm` whose manifest has an `.iOSApplication`, is built like the app of a project:
+the manifest gives its Info.plist, icon, accent color, orientations and permissions, and its resources are in the app itself, so both
+`Bundle.main` and `Bundle.module` find them. An icon chosen from those that Playgrounds draws is left out.
+
 Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
 commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
 code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.

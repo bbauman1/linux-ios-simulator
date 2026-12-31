@@ -168,6 +168,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).map(\.path), [NSHomeDirectory() + "/Library"], "the library"); same(NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true), [NSHomeDirectory() + "/Library"], "its path")
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
+    check(NSURL.fileURL(withPath: "/tmp/a", isDirectory: true).hasDirectoryPath && NSURL.fileURL(withPath: "/tmp/a").path == "/tmp/a", "NSURL's file addresses")
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
     func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }
@@ -302,7 +303,7 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
     check(exception.name.rawValue == "NSRangeException" && exception.description == "too far" && exception.userInfo?["at"] as? Int == 3, "exceptions")
     check(CGRectGetMaxX(CGRectMake(1, 2, 3, 4)) == 4, "geometry functions")
-    check(NSString.classForCoder() == NSString.self, "a class by itself")
+    check(NSString.classForCoder() == NSString.self, "the class that a coder saves")
     let record = NetService.data(fromTXTRecord: ["path": Data("/a=b".utf8), "v": Data("1".utf8)])
     check(record.first == 9 && NetService.dictionary(fromTXTRecord: record) == ["path": Data("/a=b".utf8), "v": Data("1".utf8)], "text record of a service")
     let watcher = ServiceWatcher(), service = NetService(domain: "local.", type: "_a._tcp.", name: "a", port: 80), browser = NetServiceBrowser()

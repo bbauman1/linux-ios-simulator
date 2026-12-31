@@ -153,6 +153,15 @@ import Testing
         #expect(Files.onDisk(folder + "/Other/App.swift") == folder + "/Other/App.swift")
     }
 
+    @Test func findsDownloadedLibraries() throws {
+        let folder = NSTemporaryDirectory() + "binary-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let library = folder + "/.build/artifacts/audiokit/ogg/ogg.xcframework"
+        try FileManager.default.createDirectory(atPath: library, withIntermediateDirectories: true)
+        #expect(PackageLoader.downloaded("ogg", package: folder + "/.build/checkouts/AudioKit") == library)
+        #expect(PackageLoader.downloaded("opus", package: folder + "/.build/checkouts/AudioKit") == nil)
+    }
+
     @Test func readsManifestsForNewerTools() {
         let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))

@@ -29,8 +29,8 @@ public struct DisplayRepresentation: ExpressibleByStringInterpolation, Hashable,
   public static func == (a: Self, b: Self) -> Bool { String(localized: a.title) == String(localized: b.title) && a.image == b.image && a.subtitle.map { String(localized: $0) } == b.subtitle.map { String(localized: $0) } }
   public func hash(into hasher: inout Hasher) { hasher.combine(String(localized: title)) }
 }
-public protocol TypeDisplayRepresentable { static var typeDisplayRepresentation: TypeDisplayRepresentation { get } }
-public protocol InstanceDisplayRepresentable { var displayRepresentation: DisplayRepresentation { get } }
+public protocol TypeDisplayRepresentable: SendableMetatype { static var typeDisplayRepresentation: TypeDisplayRepresentation { get } }
+public protocol InstanceDisplayRepresentable: SendableMetatype { var displayRepresentation: DisplayRepresentation { get } }
 public protocol DisplayRepresentable: TypeDisplayRepresentable, InstanceDisplayRepresentable {}
 
 public protocol AppEnum: _IntentValue, RawRepresentable, CaseIterable, Hashable, Sendable, DisplayRepresentable where RawValue: LosslessStringConvertible { static var caseDisplayRepresentations: [Self: DisplayRepresentation] { get } }

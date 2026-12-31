@@ -98,6 +98,16 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(value?["path"]?.string == "../a-b/c.swift")
     }
 
+    @Test func projectsCanBeWrittenAsXML() throws {
+        let text = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0"><dict><key>objectVersion</key><string>77</string><key>one</key><integer>1</integer>
+        <key>files</key><array><string>A.swift</string></array></dict></plist>
+        """
+        let value = try OpenStepPlistParser.parse(Data(text.utf8)).dictionary
+        #expect(value == ["objectVersion": .string("77"), "one": .string("1"), "files": .array([.string("A.swift")])])
+    }
+
     @Test func malformedPropertyListSaysWhere() {
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }
