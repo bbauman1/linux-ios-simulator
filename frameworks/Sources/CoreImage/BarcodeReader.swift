@@ -98,13 +98,16 @@ private struct Lines {
     let n = Int(length) + 1, block = 24, blocks = (n + block - 1) / block
     var values = [Float](repeating: 0, count: n), low = [Float](repeating: 1, count: blocks), high = [Float](repeating: 0, count: blocks)
     for i in 0..<n { let v = at(p + d * Double(i)); values[i] = v; low[i / block] = min(low[i / block], v); high[i / block] = max(high[i / block], v) }
-    var ranges = [(Float, Float)?](repeating: nil, count: blocks)
-    for b in 0..<blocks {
+    let near = (0..<blocks).map { b in
       let near = max(0, b - 2)...min(blocks - 1, b + 2), l = low[near].min()!, h = high[near].max()!
-      if h - l >= 0.12 { ranges[b] = (l, h) }
+      return h - l >= 0.12 ? (l, h) as (Float, Float)? : nil
     }
-    if ranges.allSatisfy({ $0 == nil }) { return [] }
-    return parts.map { part in
+    // Light falls unevenly, so near ones count. But in a soft picture narrow bars are never as dark as wide ones, which may be further away.
+    // So the whole line comes next, without the few darkest and lightest: the border of a blurred picture is one of those.
+    let sorted = values.sorted(), l = sorted[n / 50], h = sorted[n - 1 - n / 50]
+    if h - l < 0.12, near.allSatisfy({ $0 == nil }) { return [] }
+    let all = [near] + (h - l >= 0.12 ? [[(Float, Float)?](repeating: (l, h), count: blocks)] : [])
+    return all.flatMap { ranges in parts.map { part in
       let limits = ranges.map { r in r.map { $0.0 + ($0.1 - $0.0) * part } ?? -1 }
       var all: [Double] = [], last = values[0] - limits[0]
       let first = last < 0
@@ -114,7 +117,7 @@ private struct Lines {
         last = v
       }
       return (first, all)
-    }
+    } }
   }
 }
 
