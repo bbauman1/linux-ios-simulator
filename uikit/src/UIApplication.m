@@ -129,6 +129,12 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   if (!h) [self simInstallRoot];
   [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
+// A window without a scene isn't on any screen. Some libraries take their windows away like this.
+- (void)setWindowScene:(UIWindowScene *)s {
+  UIWindowScene *old = _windowScene;
+  _windowScene = s;
+  if (old && !s && !self.hidden) self.hidden = YES;
+}
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (BOOL)canBecomeKeyWindow { return YES; }
