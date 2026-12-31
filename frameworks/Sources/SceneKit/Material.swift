@@ -150,7 +150,13 @@ open class SCNMaterial: NSObject, NSCopying {
   open var writesToDepthBuffer = true { didSet { Changes.note() } }
   open var readsFromDepthBuffer = true { didSet { Changes.note() } }
   open var colorBufferWriteMask = SCNColorMask.all { didSet { Changes.note() } }
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { if shaderModifiers?.isEmpty == false { Missing.tell("shader modifiers aren't drawn yet. The material looks as if it had none.") }; Changes.note() } }
+  open var program: Any?
+  /// What the shader modifiers' own arguments are.
+  var arguments: [String: Any] = [:]
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { set(value, key) }
+  /*override*/ open func value(forKey key: String) -> Any? { get(key) }
+  /*override*/ open func setValue(_ value: Any?, forKeyPath path: String) { set(value, path: path) }
   public override init() { super.init(); normal.plain = true; metalness.plain = true; roughness.plain = true; ambientOcclusion.plain = true }
   public required init?(coder: NSCoder) { nil }
   private var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
@@ -161,6 +167,7 @@ open class SCNMaterial: NSObject, NSCopying {
       b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.magnificationFilter, a.mipFilter)
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
+    (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
     (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
     return c
   }
@@ -222,9 +229,18 @@ open class SCNCamera: NSObject, NSCopying {
   open var focalLength: CGFloat { get { sensorHeight / 2 / tan(view * .pi / 360) } set { fieldOfView = 360 / .pi * atan(sensorHeight / 2 / newValue) } }
   open var sensorHeight: CGFloat = 24
   open var categoryBitMask = -1 { didSet { Changes.note() } }
-  open var wantsDepthOfField = false, focusDistance: CGFloat = 2.5, fStop: CGFloat = 5.6, apertureBladeCount = 6, motionBlurIntensity: CGFloat = 0, wantsHDR = false, exposureOffset: CGFloat = 0, averageGray: CGFloat = 0.18, whitePoint: CGFloat = 1
-  open var wantsExposureAdaptation = true, minimumExposure: CGFloat = -15, maximumExposure: CGFloat = 15, bloomIntensity: CGFloat = 0, bloomThreshold: CGFloat = 1, bloomBlurRadius: CGFloat = 4, vignettingPower: CGFloat = 0, vignettingIntensity: CGFloat = 0
-  open var colorFringeStrength: CGFloat = 0, colorFringeIntensity: CGFloat = 1, saturation: CGFloat = 1, contrast: CGFloat = 0, screenSpaceAmbientOcclusionIntensity: CGFloat = 0, screenSpaceAmbientOcclusionRadius: CGFloat = 5
+  open var wantsDepthOfField = false { didSet { if wantsDepthOfField { lacks("depth of field") } } }
+  open var focusDistance: CGFloat = 2.5, fStop: CGFloat = 5.6, apertureBladeCount = 6, wantsHDR = false, exposureOffset: CGFloat = 0, averageGray: CGFloat = 0.18, whitePoint: CGFloat = 1
+  open var wantsExposureAdaptation = true, minimumExposure: CGFloat = -15, maximumExposure: CGFloat = 15, bloomThreshold: CGFloat = 1, bloomBlurRadius: CGFloat = 4, vignettingPower: CGFloat = 0
+  open var colorFringeIntensity: CGFloat = 1, screenSpaceAmbientOcclusionRadius: CGFloat = 5
+  open var bloomIntensity: CGFloat = 0 { didSet { if bloomIntensity != 0 { lacks("bloom") } } }
+  open var vignettingIntensity: CGFloat = 0 { didSet { if vignettingIntensity != 0 { lacks("vignetting") } } }
+  open var saturation: CGFloat = 1 { didSet { if saturation != 1 { lacks("saturation") } } }
+  open var contrast: CGFloat = 0 { didSet { if contrast != 0 { lacks("contrast") } } }
+  open var colorFringeStrength: CGFloat = 0 { didSet { if colorFringeStrength != 0 { lacks("color fringes") } } }
+  open var screenSpaceAmbientOcclusionIntensity: CGFloat = 0 { didSet { if screenSpaceAmbientOcclusionIntensity != 0 { lacks("ambient occlusion on the screen") } } }
+  open var motionBlurIntensity: CGFloat = 0 { didSet { if motionBlurIntensity != 0 { lacks("motion blur") } } }
+  private func lacks(_ what: String) { Missing.tell("a camera's \(what) isn't drawn yet.") }
   public let colorGrading = SCNMaterialProperty()
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
