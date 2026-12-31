@@ -135,7 +135,9 @@
    "title": "Closed navigation stacks and ended timers leave memory",
    "body": "Two leaks that showed in an app that was used for minutes.\n\n**Closed navigation stacks.** A stack's state has the actions that push and pop. They hold the stack, which holds the state, so every sheet with a `NavigationStack` stayed in memory after it closed, with whatever the app gave it. State that keeps such actions now lets go of them when its view leaves for good (`HoldsItsView`). Test: `aClosedStackLeavesNothingBehind`, which found all four closed pages before.\n\n**Timers.** Foundation's `Timer` on Linux holds itself and gives Core Foundation no way to let go, so every timer stayed for good, with what its block holds. Repeating effects make many a second. `CLocalized/timers.c` puts a function in Foundation's jump table for `CFRunLoopTimerCreate` that adds the missing release. Test: `TimerTests`.",
    "since": 1798682035.969906,
-   "hurry": false
+   "hurry": false,
+   "ok": "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8",
+   "on": "705642f47a379c5a32efaee23586f84f1e2d3ec3"
   },
   {
    "pr": 1000132,
@@ -196,8 +198,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798683056.4267614,
-  "beat": 1798683056.4267614
+  "since": 1798683086.518707,
+  "beat": 1798683086.518707
  },
  "limit": 8,
  "runs": [
@@ -238,18 +240,6 @@
    ],
    "since": 1798682371.2483447,
    "beat": 1798683051.7181995
-  },
-  {
-   "by": "a4d5904e",
-   "kind": "check",
-   "prs": [
-    1000131
-   ],
-   "shas": [
-    "b85f7c8ce3ea4490fe4025a7f082358b19f8f7f8"
-   ],
-   "since": 1798682376.8122063,
-   "beat": 1798683038.3297005
   },
   {
    "by": "96c2d18a",
