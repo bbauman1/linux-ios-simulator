@@ -5,7 +5,7 @@ public struct PersistentIdentifier: Hashable, Comparable, Identifiable, Codable,
   let key: Int64
   public struct ID: Hashable, Codable, Sendable { let entity: String, key: Int64 }
   public var id: ID { ID(entity: entityName, key: key) }
-  public static func == (a: Self, b: Self) -> Bool { a.key == b.key && a.entityName == b.entityName }
+  public static func == (a: Self, b: Self) -> Bool { a.key == b.key }  // a reference names the class it was declared with, and a model may be of a subclass
   public func hash(into hasher: inout Hasher) { hasher.combine(key) }
   public static func < (a: Self, b: Self) -> Bool { a.key < b.key }
 
@@ -47,6 +47,9 @@ public final class ModelBacking: @unchecked Sendable {
   var values: [String: Entry] = [:]
   private(set) weak var owner: (any PersistentModel)?
   private var isSettled = false
+  /// A model of a subclass has backing for each class at first. The most derived one takes over, and the others pass everything on.
+  private var next: ModelBacking?
+  private var last: ModelBacking { var it = self; while let next = it.next { it = next }; return it }
   /// Since the last save, for the history
   var changedNames: Set<String> = []
   var context: ModelContext?, id: PersistentIdentifier, isDeleted = false
@@ -70,8 +73,14 @@ public final class ModelBacking: @unchecked Sendable {
   }
 
   // MARK: For the code that @Model writes
+  public func joined(_ base: ModelBacking) -> ModelBacking {
+    guard base !== self, base.next == nil else { return self }
+    values.merge(base.values) { mine, _ in mine }; changedNames.formUnion(base.changedNames); base.next = self; base.values = [:]; return self
+  }
+  private func real(_ model: any PersistentModel) -> ModelBacking { if next == nil, entity.type != type(of: model) { _ = model.persistentBackingData }; return last }
   public func initialize<V>(_ name: String, to value: V) { let property = entity.byName[name]!; values[name] = property.target == nil ? .value(value) : .links(property.split(value).map { .object($0) }) }
   public func value<V>(_ name: String, of model: any PersistentModel) -> V {
+    let real = real(model); if real !== self { return real.value(name, of: model) }
     settle(model)
     let property = entity.byName[name]!
     if property.target != nil {
@@ -86,6 +95,7 @@ public final class ModelBacking: @unchecked Sendable {
     fatalError("\(entity.name).\(name) has no value of type \(V.self) in the store. Give the property a default value, or migrate the store.")
   }
   public func setValue<V>(_ name: String, of model: any PersistentModel, to value: V) {
+    let real = real(model); if real !== self { real.setValue(name, of: model, to: value); return }
     settle(model)
     let property = entity.byName[name]!
     if property.target == nil { context?.willChange(model, .value(name, values[name])); values[name] = .value(value) } else { replace(property, with: property.split(value), model) }

@@ -34,11 +34,15 @@ extension NSTextStorage {
 /// The text of a storage, as Foundation's own class: changes to it change the storage. It reads the text again when the storage has another length.
 private final class StorageText: NSMutableString {
     private var storage: NSTextStorage!, text = NSString()
-    convenience init(_ storage: NSTextStorage) { self.init(capacity: 0); self.storage = storage; read() }
+    init(_ storage: NSTextStorage) { super.init(capacity: 0); self.storage = storage; read() }
+    required init?(coder: NSCoder) { super.init(capacity: 0) }
+    required init(unicodeScalarLiteral value: StaticString) { super.init(capacity: 0) }
+    required init(extendedGraphemeClusterLiteral value: StaticString) { super.init(capacity: 0) }
+    required init(stringLiteral value: StaticString) { super.init(capacity: 0) }
     private func read() { text = _attributed(storage._o).string as NSString }
     private func fresh() -> NSString { if storage != nil, text.length != storage.length { read() }; return text }
     override var length: Int { fresh().length }
     override func character(at index: Int) -> unichar { fresh().character(at: index) }
-    override func replaceCharacters(in r: NSRange, with s: String) { so_attributed_replace(storage._o, range(r), _ns(s)); read() }
+    override func replaceCharacters(in r: NSRange, with s: String) { so_attributed_replace(storage._o, SORange(a: r.location, b: r.length), _ns(s)); read() }
 }
 extension NSTextStorage { public var mutableString: NSMutableString { StorageText(self) } }

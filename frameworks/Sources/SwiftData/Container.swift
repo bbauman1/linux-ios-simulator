@@ -87,6 +87,8 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
     }
   }
 
+  /// A model and those that inherit from it, each of which has a table with all its properties
+  func family(_ type: any PersistentModel.Type) -> [EntityInfo] { let mine = EntityInfo.of(type), all = schema.models.filter { $0 === mine || $0.isA(type) }; return all.isEmpty ? [mine] : all }
   func store(_ entity: String) -> Store {
     guard let store = stores[entity]?.store else { fatalError("\(entity) is not in the schema of this ModelContainer, which has \(schema.models.map(\.name).joined(separator: ", ")).") }
     return store

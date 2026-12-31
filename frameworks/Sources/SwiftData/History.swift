@@ -202,7 +202,7 @@ public final class HistoryObserver: Observable, @unchecked Sendable {
   }
   deinit { if let watcher { NotificationCenter.default.removeObserver(watcher) } }
   private func look() {
-    let names = Set(observedModels.map(EntityInfo.name))
+    let names = Set(observedModels.flatMap(modelContainer.family).map(\.name))
     let news = lock.withLock { () -> Bool in
       var found = false
       for store in modelContainer.allStores {

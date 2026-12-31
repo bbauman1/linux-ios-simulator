@@ -126,7 +126,7 @@ extension NSObjectProtocol where Self: NSObject {
     }
     /// Threads of the app have no run loops that take work, so all but the main one start the method themselves.
     public func perform(_ s: Selector, on thread: Thread, with a: Any?, waitUntilDone wait: Bool) {
-        if thread == Thread.main { performSelector(onMainThread: s, with: a, waitUntilDone: wait) } else if thread == Thread.current { _ = _perform(self, s, [a]) } else if !wait { performSelector(inBackground: s, with: a) } else {
+        if thread.isMainThread { performSelector(onMainThread: s, with: a, waitUntilDone: wait) } else if thread == Thread.current { _ = _perform(self, s, [a]) } else if !wait { performSelector(inBackground: s, with: a) } else {
             nonisolated(unsafe) let me = self, a = a; let done = DispatchSemaphore(value: 0)
             Thread.detachNewThread { _ = _perform(me, s, [a]); done.signal() }; done.wait()
         }
@@ -262,6 +262,7 @@ public typealias Protocol = Any.Type
 public struct objc_method_description { public var name: Selector?, types: UnsafeMutablePointer<CChar>? }
 /// Knows UIKit's protocols. A protocol of the app has no list of its methods, so for it nothing is found.
 public func protocol_getMethodDescription(_ p: Protocol, _ s: Selector, _ isRequired: Bool, _ isInstance: Bool) -> objc_method_description {
-    guard let types = so_protocol_method(String(describing: p), s.p, isRequired, isInstance) else { return .init(name: nil, types: nil) }
+    let found: UnsafePointer<CChar>? = so_protocol_method(String(describing: p), s.p, isRequired, isInstance)
+    guard let types = found else { return .init(name: nil, types: nil) }
     return .init(name: s, types: UnsafeMutablePointer(mutating: types))
 }
