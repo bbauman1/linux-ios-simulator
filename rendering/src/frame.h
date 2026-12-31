@@ -17,6 +17,9 @@ struct Frame {
     bool records() const { return recording_ != nullptr; }
     ~Frame();
     SkCanvas *canvas() const;
+    // For the next flush: strips of rows that have their final pixels, and those that still did after it.
+    void keep(std::vector<char> strips);
+    const std::vector<char> &kept() const;
     void flush();  // until then the pixels are old
     void count();  // call it for each thing drawn, so that a recording nobody looks at doesn't grow forever
     // Whether a rect, in the canvas's coordinates, is surely out of sight. In a layer, a blur may still bring it back.

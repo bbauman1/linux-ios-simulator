@@ -10,6 +10,10 @@
 // pixels, which counts as 0 0. Nothing if part of it can't be known. With `seen`, what is drawn outside of it doesn't count.
 std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen = nullptr);
 
+// For each strip of so many rows, a number for all that a frame's recording draws there, in the exact places. If it is the same as
+// for another frame, the strip's pixels are too. What can't be known gets a new number each time.
+std::vector<uint64_t> strip_sums(SkDrawable *calls, SkISize size, int strip);
+
 struct KeptLayer {
     uint64_t what = 0;
     SkPoint from = {0, 0}, last = {0, 0};  // where the layer was for the picture, and in the last frame
