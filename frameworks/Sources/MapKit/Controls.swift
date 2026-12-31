@@ -84,7 +84,7 @@ private final class Watcher {
   func update() { 
     let mode = mapView?.userTrackingMode ?? MKUserTrackingMode.none
     setImage(UIImage(systemName: mode == MKUserTrackingMode.none ? "location" : mode == .follow ? "location.fill" : "location.north.line.fill"), for: .normal)
-  } }
+  }
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
 }
 @preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {
