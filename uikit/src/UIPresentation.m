@@ -289,7 +289,11 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
 // An animator may move the screen behind into its container; afterwards it goes back.
+// An app's transition may move the page behind into the stage. When that page stays visible, it also stays where the app put it until
+// the other one is gone, as SideMenu's sliding menus expect.
+- (BOOL)keepsHomes { return _homes != nil; }
 - (void)rememberHomes {
+  if (_homes) return;
   _homes = [NSMutableArray new];
   for (UIView *v = _below.view; v.superview && _homes.count < 2; v = v.superview) [_homes addObject:@[ v, v.superview, @([v.superview.subviews indexOfObjectIdenticalTo:v]) ]];
 }
@@ -887,7 +891,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
-    [p goHome];
+    if (covers || p.transitionWasCancelled) [p goHome];
     p.busy = NO;
     if (p.transitionWasCancelled) {
       vc.simInTransition = root.simInTransition = NO;
@@ -965,9 +969,10 @@ void SIMAdaptPresentations(UIViewController *below) {
   if (covers) [root simBeginAppear:a];
   [c dismissalTransitionWillBegin];
   void (^hide)(void) = ^{ if (!animator) [p place:NO]; [p lookBehind:NO]; [k run]; };
+  BOOL kept = p.keepsHomes;
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.leaving) return;
-    [p goHome];
+    if (!kept || !p.transitionWasCancelled) [p goHome];
     p.leaving = NO;
     if (p.transitionWasCancelled) {
       p.busy = NO;
