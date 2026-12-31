@@ -7,7 +7,9 @@
    "title": "Compare only what apps saved when trying an update",
    "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
    "since": 1798691462.4016495,
-   "hurry": true
+   "hurry": true,
+   "ok": "593884f30e98534ea4441369fc3f37a9f939df35",
+   "on": "10e817ccdf28c85fcb3393b4b3ae8b464094668a"
   },
   {
    "pr": 1000178,
@@ -211,23 +213,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798692355.5200636,
-  "beat": 1798692355.5200636
+  "since": 1798692361.487349,
+  "beat": 1798692361.487349
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0f9b1f56",
-   "kind": "check",
-   "prs": [
-    1000188
-   ],
-   "shas": [
-    "593884f30e98534ea4441369fc3f37a9f939df35"
-   ],
-   "since": 1798691466.7197568,
-   "beat": 1798692313.1831245
-  },
   {
    "by": "32121c73",
    "kind": "train",
