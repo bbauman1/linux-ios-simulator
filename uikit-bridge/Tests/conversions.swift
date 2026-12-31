@@ -119,8 +119,8 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("wish for a bar", wish.axisBehavior == .verticalPreferred && UIViewController().preferredVerticalBarBehavior == .automatic)
         let word: AnyObject = "tree" as NSString, list: [AnyObject] = [["a": 1] as NSDictionary]
         check("AnyObject compares", word.isEqual(to: "tree") && !word.isEqual(to: "bush") && list.filter { !$0.isEqual(to: ["a": 1]) }.isEmpty)
-        let titles = list.compactMap { item in item["a"] as? Int }, plain = [["a": 2]].compactMap { item in item["a"] as Int? }
-        check("AnyObject as a dictionary", titles == [1] && plain == [2])
+        let titles = list.compactMap { item in item["a"] as? Int }, numbers = [["a": 2]].compactMap { item in item["a"] as Int? }
+        check("AnyObject as a dictionary", titles == [1] && numbers == [2])
         check("a class answers for its objects", UITableViewCell.classForCoder() == UITableViewCell.self)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
