@@ -10,18 +10,6 @@
    "hurry": true
   },
   {
-   "pr": 1000167,
-   "branch": "uikit-bridge/public-shadow",
-   "sha": "0e406452c6d1c7989c1c4bbff802f5ec0c78c51c",
-   "title": "Foundation's classes can fulfil public protocols of packages again (Kingfisher)",
-   "body": "Kingfisher and other packages in which a Foundation class fulfils a public protocol didn't build: \"method 'addOperation' must be declared public because it matches a requirement in public protocol 'CallbackOperationQueue'\". Swift took the replacement in `FoundationShadow.swift`, which wasn't public, for the package's requirement.\n\nThe members in that file are public now. A module's own one still wins over those of other modules, so nothing becomes ambiguous.\n\nTested: `OwnNamesTests` has four such protocols now and passes; it fails without the change. Two libraries that both carry the file, in one app that uses the same methods, build and run in Swift 5 and Swift 6 mode. Kingfisher compiles again in an app that uses it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798688893.9771228,
-   "hurry": false,
-   "ok": "0e406452c6d1c7989c1c4bbff802f5ec0c78c51c",
-   "on": "0b4a678068e970d007173e4a9fe0c6ce1946d4c0",
-   "pull": 630
-  },
-  {
    "pr": 1000139,
    "branch": "mapkit/ghost-walks",
    "sha": "d4c944b40326bd36518d34478fdb0b991765dd28",
@@ -320,10 +308,6 @@
  ],
  "failed": [],
  "landed": [
-  1000010,
-  508,
-  1000008,
-  1000006,
   1000013,
   506,
   1000015,
@@ -519,7 +503,11 @@
   1000163,
   1000163,
   1000160,
-  1000165
+  1000165,
+  1000163,
+  1000160,
+  1000165,
+  1000167
  ],
  "last": 1000178,
  "pulls": {
