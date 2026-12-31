@@ -125,7 +125,9 @@
    "sha": "16c25001cfea9f5a457dd071ffadd555f02ad0c2",
    "title": "Test builds have their own folder, and builds in one folder wait for each other",
    "body": "`tapsim test` could fail with \"undefined symbol: main\" while `tapsim run` was starting on the same project.\n\nTest builds give the app's main function another name, because the tests bring their own. Both commands built in the same folder, so each could link the object files of the other.\n\n- Tests are built in a folder of their own (`.sim/apps/<id>-tests`). Switching between `run` and `test` also no longer compiles the app again each time.\n- simbuild locks its output folder while it builds, so two builds there wait for each other.\n\nChecked by building and testing one project at the same time in one folder: before, 5 of 12 rounds failed, now none of 12. There is a test for the lock.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798675861.3065984
+   "since": 1798675861.3065984,
+   "ok": "16c25001cfea9f5a457dd071ffadd555f02ad0c2",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
    "pr": 1000089,
@@ -165,23 +167,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677068.8303666,
-  "beat": 1798677068.8303666
+  "since": 1798677080.518801,
+  "beat": 1798677080.5188012
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b26d0bb7",
-   "kind": "check",
-   "prs": [
-    1000086
-   ],
-   "shas": [
-    "16c25001cfea9f5a457dd071ffadd555f02ad0c2"
-   ],
-   "since": 1798675869.1568012,
-   "beat": 1798677068.8303652
-  },
   {
    "by": "16ec20d0",
    "kind": "train",
