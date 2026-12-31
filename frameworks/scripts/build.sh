@@ -15,7 +15,10 @@ else
   rm -r "$out/libxml"; echo "libxml2-dev is not installed: leaving out libxml2" >&2
 fi
 pdfium=$(scripts/pdfium.sh); cp "$pdfium/lib/libpdfium.so" "$out/"
+(sqlite=$(scripts/sqlite.sh); cp -P "$sqlite"/libsqlite3.so* "$out/") &
 objects=$(mktemp -d); trap 'rm -r "$objects"' EXIT
+# Any step that fails, also one in the background, leaves a line in failed. Otherwise those that wait for it would wait forever.
+set -E; trap '[ -s "$objects/failed" ] || echo "(line $LINENO of build.sh)" 2> /dev/null >> "$objects/failed" || true' ERR
 
 c_module() {  # name, extra flags
   local name=$1; shift
@@ -32,12 +35,13 @@ swift_module() {  # name, source folders separated by colons, extra flags
   if [ "${ONLY:-}" ] && [[ " $ONLY " != *" $1 "* ]]; then touch "$objects/ended-$1"; return 0; fi
   local name=$1 dirs; IFS=: read -ra dirs <<< "$2"; shift 2
   local files=(); while IFS= read -r -d '' f; do files+=("$f"); done < <(find "${dirs[@]}" -name '*.swift' -print0 | sort -z)
+  [ "$name" = FoundationAdditions ] || ! grep -qE '^(@[A-Za-z_]+ )?import FoundationAdditions' "${files[@]}" || after FoundationAdditions
   # Bash forgets the status of a job that ends before it is waited for, so a module that fails leaves its name behind.
   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}" || { echo "$name" >> "$objects/failed"; touch "$objects/ended-$name"; return 1; }
   touch "$objects/ended-$name"
 }
-after() { until [ -e "$objects/ended-$1" ]; do [ -d "$objects" ] || exit 1; sleep 0.2; done; }  # waits for a module that another job builds
+after() { until [ -e "$objects/ended-$1" ]; do [ -d "$objects" ] && [ ! -e "$objects/failed" ] || exit 1; sleep 0.2; done; }  # waits for a module that another job builds
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
@@ -63,7 +67,8 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
 swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module
 for part in network tls; do clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c "Sources/CNetwork/$part.c" -o "$objects/$part.o"; done
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
-(swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" -l_FoundationICU
+clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CLocalized/timers.c -o "$objects/timers.o"
+(swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" "$objects/timers.o" -l_FoundationICU
  swift_module CoreTransferable Sources/CoreTransferable -swift-version 5
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
@@ -92,13 +97,13 @@ for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth Ad
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
-(swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
+(swift_module CoreMIDI Sources/CoreMIDI -swift-version 5; swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
 for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
  after FoundationAdditions  # which asks for permission
- for name in CoreLocation Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
+ for name in CoreLocation Contacts; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
@@ -129,6 +134,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
    after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
+   clang++ -std=c++17 -O3 -ffp-contract=fast -fPIC -shared -fvisibility=hidden -w -I Sources/CoreImage/faces Sources/CoreImage/faces/*.cpp Sources/CoreImage/faces/libfacedetection/*.cpp -o "$out/libTapsimFaces.so"
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &
@@ -142,7 +148,7 @@ swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=S
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 # These need FoundationAdditions.
-swift_module UserNotifications Sources/UserNotifications -swift-version 6 &
+(after CoreLocation; swift_module UserNotifications Sources/UserNotifications -swift-version 6) &
 swift_module Accessibility Sources/Accessibility -swift-version 5 &  # needs CoreGraphics
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &

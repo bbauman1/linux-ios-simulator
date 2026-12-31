@@ -5407,6 +5407,57 @@ static NSUInteger CountKind(NSArray<UIView *> *views, NSString *kind) {
   for (UIView *v in views) n += [NSStringFromClass([v class]) isEqualToString:kind] + CountKind(v.subviews, kind);
   return n;
 }
+// The keyboard belongs to the key window. It leaves when another window becomes key, and comes back with the old one.
+static void TestKeyboardOfKeyWindow(void) {
+  SIMHostSetHardwareKeyboard(NO);
+  __block BOOL shown = NO;
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillShowNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = YES; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillHideNotification object:nil queue:nil usingBlock:^(NSNotification *n) { shown = NO; }];
+  UIView *root = FreshRoot();
+  UITextField *under = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)], *over = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
+  over.accessibilityIdentifier = @"over";
+  [root addSubview:under]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(shown);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:gWindow.bounds];
+  w.rootViewController = [UIViewController new];
+  [w.rootViewController.view addSubview:over];
+  [w makeKeyAndVisible]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(under.isFirstResponder);
+  // Focus that code gives to a field below doesn't bring it back, a finger on a field in front does.
+  [under resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(w.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(over.isFirstResponder);
+  [over resignFirstResponder]; [under becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  w.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  CHECK(shown);
+  [under resignFirstResponder]; SIMHostAdvance(1);
+  CHECK(!shown);
+  // A field in a window that isn't key takes the keyboard when it is tapped.
+  UIWindow *part = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, gWindow.bounds.size.width, 300)];
+  part.rootViewController = [UIViewController new];
+  [part.rootViewController.view addSubview:over];
+  part.hidden = NO; SIMHostAdvance(0.1);
+  CHECK(!part.isKeyWindow);
+  SIMHostTap(Center(@"over")); SIMHostAdvance(1);
+  CHECK(shown); CHECK(part.isKeyWindow);
+  [over resignFirstResponder]; part.hidden = YES; [gWindow makeKeyWindow]; SIMHostAdvance(1);
+  // Without a scene a window is off the screen, and the one before it is key again.
+  [under becomeFirstResponder]; SIMHostAdvance(1);
+  UIWindowScene *scene = [UIWindowScene new];  // this program has none
+  w.windowScene = scene;
+  w.hidden = NO; [w makeKeyWindow]; SIMHostAdvance(1);
+  CHECK(!shown); CHECK(w.isKeyWindow);
+  w.windowScene = nil; SIMHostAdvance(1);
+  CHECK(!w.hidden); CHECK(![UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow); CHECK(shown);
+  w.windowScene = scene; SIMHostAdvance(0.1);
+  CHECK([UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow);
+  w.hidden = YES;
+  [under resignFirstResponder]; SIMHostAdvance(1);
+  [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
+  SIMHostSetHardwareKeyboard(YES);
+}
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -10430,6 +10481,7 @@ int main(int argc, char **argv) {
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestKeyboardOfKeyWindow();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);

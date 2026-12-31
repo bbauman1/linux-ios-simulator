@@ -70,21 +70,39 @@ struct AlignedGridLayout: Layout {
             } else { solution.rows.append([Cell(index: index, column: 0, info: info)]) }
         }
         let cells = solution.rows.joined(), count = max(cells.filter { $0.info.row != nil }.map { $0.column + $0.info.span }.max() ?? 1, 1)
-        func measure(_ offer: CGFloat?) -> [CGFloat] {
-            var widths = [CGFloat](repeating: 0, count: count)
-            func size(_ cell: Cell) -> CGFloat { views[cell.index].sizeThatFits(ProposedViewSize(width: offer, height: nil)).width }
-            for cell in cells where cell.info.row != nil && cell.info.span == 1 && !cell.info.unsized.contains(.horizontal) { widths[cell.column] = max(widths[cell.column], size(cell)) }
-            // A cell over several columns widens them only by what they lack.
+        func isSingle(_ cell: Cell) -> Bool { cell.info.row != nil && cell.info.span == 1 && !cell.info.unsized.contains(.horizontal) }
+        // A cell over several columns widens them only by what they lack, each by the same.
+        func widen(_ widths: inout [CGFloat], offer: (Cell, [CGFloat]) -> CGFloat?) {
             for cell in cells where (cell.info.row == nil || cell.info.span > 1) && !cell.info.unsized.contains(.horizontal) {
-                let columns = cell.info.row == nil ? 0..<count : cell.column..<min(cell.column + cell.info.span, count), missing = size(cell) - width(cell, widths)
+                let columns = cell.info.row == nil ? 0..<count : cell.column..<min(cell.column + cell.info.span, count)
+                let wide = views[cell.index].sizeThatFits(ProposedViewSize(width: offer(cell, widths), height: nil)).width
+                if wide == .infinity { for column in columns { widths[column] = .infinity }; continue }
+                let missing = wide - width(cell, widths)
                 if missing > 0 { for column in columns { widths[column] += missing / CGFloat(columns.count) } }
             }
+        }
+        func measure(_ offer: CGFloat?) -> [CGFloat] {
+            var widths = [CGFloat](repeating: 0, count: count)
+            for cell in cells where isSingle(cell) { widths[cell.column] = max(widths[cell.column], views[cell.index].sizeThatFits(ProposedViewSize(width: offer, height: nil)).width) }
+            widen(&widths) { _, _ in offer }
             return widths
         }
         let gaps = columnGap * CGFloat(count - 1)
         if let total = p.width {
+            // Like a stack: the columns that can stretch least choose first, and what they leave goes to the others.
+            // A cell over several columns makes each of them as flexible as it is itself.
             let least = measure(0), most = measure(.infinity)
-            solution.widths = share(max(total - gaps, 0), zip(least, most).map { ($0, max($0, $1)) })
+            var left = max(total - gaps, 0), waiting = CGFloat(count)
+            solution.widths = [CGFloat](repeating: 0, count: count)
+            func flexibility(_ column: Int) -> CGFloat { most[column].isFinite ? most[column] - least[column] : .infinity }
+            for column in (0..<count).sorted(by: { (flexibility($0), $0) < (flexibility($1), $1) }) {
+                for cell in cells where cell.column == column && isSingle(cell) {
+                    solution.widths[column] = max(solution.widths[column], views[cell.index].sizeThatFits(ProposedViewSize(width: left / waiting, height: nil)).width)
+                }
+                (left, waiting) = (left.isFinite ? max(left - solution.widths[column], 0) : left, waiting - 1)
+            }
+            // Such a cell is offered what the other columns leave.
+            widen(&solution.widths) { cell, widths in total.isFinite ? width(cell, widths) + max(total - gaps - widths.reduce(0, +), 0) : .infinity }
         } else { solution.widths = measure(nil) }
 
         func height(_ row: [Cell], _ offer: CGFloat?) -> CGFloat {

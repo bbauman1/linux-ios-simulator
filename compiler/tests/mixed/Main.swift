@@ -46,9 +46,18 @@ func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " 
     check(f.describe() == "<fancy>" && f.extra.count == 3, "Swift subclass of an app's ObjC class")
     check(hashOf(Matrix()) == 77 && hashOf(NSObject()) != 77, "ObjC code finds an override whose types Swift writes differently")
     check((0..<9).allSatisfy { _ in Int(bitPattern: Unmanaged.passUnretained(Matrix()).toOpaque()) % 16 == 0 } && Matrix().v.w == 4, "an object can hold vectors")
+    let deep = Third(); deep.name = "third"
+    check(deep.first == [1] && deep.action?() == 5 && deep.last == "end" && deep.name == "third" && deep.saves == 0, "fields two levels below an ObjC class")
+    let deeper = Fourth(); deeper.name = "fourth"; deeper.more.append(3)
+    check(deeper.first == [1] && deeper.last == "end" && deeper.more == [2, 3] && deeper.name == "fourth", "and three")
     let objc = Int(runObjCSide())
     print(bad + objc, "failures")
   }
 }
 
 class Matrix: NSObject { var v = SIMD4<Float>(1, 2, 3, 4), n = 1, w = SIMD4<Double>(repeating: 2); override var hash: Int { 77 } }
+/// Without a name for Objective-C: the header gives it the mangled one, and clang still links to the short one.
+class Unnamed: NSObject { @objc class func word() -> String { "unnamed" } }
+class Second: LegacyStore { var first = [1] }
+class Third: Second { var action: (() -> Int)? = { 5 }, start = ContinuousClock.now, last = "end" }
+class Fourth: Third { var more = [2] }

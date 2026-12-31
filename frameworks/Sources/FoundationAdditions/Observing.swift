@@ -46,18 +46,25 @@ extension NSObjectProtocol where Self: OperationQueue {
     poll(self, keyPath, options, changeHandler)
   }
 }
+extension NSObjectProtocol where Self: NSObject {
+  /// Every other object, such as a Bluetooth manager, whose class has no better way of its own
+  @_disfavoredOverload public func observe<Value: Equatable>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+    nonisolated(unsafe) let changeHandler = changeHandler; return poll(self, keyPath, options, on: .main) { changeHandler($0, $1) }
+  }
+}
 /// Nothing tells us when a Progress or an OperationQueue of Linux Foundation changes, so this looks ten times a second. Changes in between
 /// arrive as one.
-private func poll<Object: NSObject & Sendable, Value: Equatable>(_ object: Object, _ keyPath: KeyPath<Object, Value>, _ options: NSKeyValueObservingOptions,
+private func poll<Object: NSObject, Value: Equatable>(_ object: Object, _ keyPath: KeyPath<Object, Value>, _ options: NSKeyValueObservingOptions, on queue: DispatchQueue = .global(qos: .utility),
                                                       _ changeHandler: @escaping @Sendable (Object, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
   let watch = Watch(object[keyPath: keyPath])
   if options.contains(.initial) { changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? watch.last : nil, oldValue: nil)) }
-  let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
-  nonisolated(unsafe) let keyPath = keyPath
-  timer.setEventHandler { [weak object] in
-    guard let object else { timer.cancel(); return }
+  let timer = DispatchSource.makeTimerSource(queue: queue)
+  nonisolated(unsafe) let keyPath = keyPath, held = Watched(object)
+  timer.setEventHandler {
+    guard let object = held.object else { timer.cancel(); return }
     let now = object[keyPath: keyPath], old = watch.last
-    guard now != old else { return }
+    // Asked after the value was read, so a change made after `invalidate()` is never told.
+    guard now != old, !timer.isCancelled else { return }
     watch.last = now
     changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
   }
@@ -65,5 +72,7 @@ private func poll<Object: NSObject & Sendable, Value: Equatable>(_ object: Objec
   timer.resume()
   return NSKeyValueObservation { timer.cancel() }
 }
+private final class Watched<Object: AnyObject>: @unchecked Sendable { weak var object: Object?; init(_ object: Object) { self.object = object } }
 /// Only the timer's queue touches it.
 private final class Watch<Value>: @unchecked Sendable { var last: Value; init(_ value: Value) { last = value } }
+extension DispatchSource { public typealias DispatchSourceHandler = () -> Void }

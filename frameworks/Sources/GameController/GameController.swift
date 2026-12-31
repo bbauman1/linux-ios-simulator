@@ -107,13 +107,18 @@ open class GCExtendedGamepad: GCPhysicalInputProfile {
   open internal(set) weak var controller: GCController?
   public let dpad = GCControllerDirectionPad(), leftThumbstick = GCControllerDirectionPad(), rightThumbstick = GCControllerDirectionPad()
   public let buttonA = GCControllerButtonInput(), buttonB = GCControllerButtonInput(), buttonX = GCControllerButtonInput(), buttonY = GCControllerButtonInput()
-  public let leftShoulder = GCControllerButtonInput(), rightShoulder = GCControllerButtonInput(), leftTrigger = GCControllerButtonInput(), rightTrigger = GCControllerButtonInput()
+  public let leftShoulder = GCControllerButtonInput(), rightShoulder = GCControllerButtonInput()
   public let buttonMenu = GCControllerButtonInput()
   public let buttonOptions: GCControllerButtonInput? = GCControllerButtonInput(), buttonHome: GCControllerButtonInput? = nil
   public let leftThumbstickButton: GCControllerButtonInput? = GCControllerButtonInput(), rightThumbstickButton: GCControllerButtonInput? = GCControllerButtonInput()
+  // A DualSense has triggers of its own.
+  let triggers: (GCControllerButtonInput, GCControllerButtonInput)
+  class func makeTrigger() -> GCControllerButtonInput { GCControllerButtonInput() }
+  open var leftTrigger: GCControllerButtonInput { triggers.0 }
+  open var rightTrigger: GCControllerButtonInput { triggers.1 }
   open var valueChangedHandler: ((GCExtendedGamepad, GCControllerElement) -> Void)?
   public required init() {
-    super.init()
+    triggers = (Self.makeTrigger(), Self.makeTrigger()); super.init()
     add(dpad, GCInputDirectionPad, "dpad"); add(leftThumbstick, GCInputLeftThumbstick, "l.joystick"); add(rightThumbstick, GCInputRightThumbstick, "r.joystick")
     add(buttonA, GCInputButtonA, "a.circle"); add(buttonB, GCInputButtonB, "b.circle"); add(buttonX, GCInputButtonX, "x.circle"); add(buttonY, GCInputButtonY, "y.circle")
     add(leftShoulder, GCInputLeftShoulder, "l1.rectangle.roundedbottom"); add(rightShoulder, GCInputRightShoulder, "r1.rectangle.roundedbottom")
@@ -158,7 +163,7 @@ open class GCController: NSObject, GCDevice {
   open class func withExtendedGamepad() -> GCController { withExtendedGamepad(as: GCController()) }
   static func withExtendedGamepad(as c: GCController) -> GCController { let pad = GCExtendedGamepad(); pad.controller = c; pad.device = c; c.extendedGamepad = pad; return c }
   open class func withMicroGamepad() -> GCController { let c = GCController(), pad = GCMicroGamepad(); pad.device = c; c.microGamepad = pad; return c }
-  open class func startWirelessControllerDiscovery(completionHandler: (@Sendable () -> Void)? = nil) { if let completionHandler { DispatchQueue.main.async(execute: completionHandler) } }
+  @preconcurrency open class func startWirelessControllerDiscovery(completionHandler: (@Sendable () -> Void)? = nil) { if let completionHandler { DispatchQueue.main.async(execute: completionHandler) } }
   open class func stopWirelessControllerDiscovery() {}
 }
 public struct GCKeyCode: RawRepresentable, Hashable, Sendable {

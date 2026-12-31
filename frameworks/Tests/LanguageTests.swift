@@ -47,6 +47,20 @@ import Symbols
         func discrete(_ effect: some DiscreteSymbolEffect & SymbolEffect, _ options: SymbolEffectOptions = .default) -> Double { options.speed }
         same(discrete(.pulse, .repeat(3).speed(2)), 2, "options")
         same(SymbolEffectOptions.repeat(.periodic(2, delay: 0.5)).behavior?.delay, 0.5, "repeat behavior")
+        // Words and vectors of the app's own
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("words-\(UUID())")
+        try! NLEmbedding.write(["king": [1, 0.9], "queen": [0.9, 1], "car": [-1, 0.2]], language: .english, revision: 3, to: file)
+        let vectors = try! NLEmbedding(contentsOf: file)
+        check(vectors.dimension == 2 && vectors.vocabularySize == 3 && vectors.language == .english && vectors.revision == 3 && vectors.contains("car"), "embedding")
+        same(vectors.neighbors(for: "king", maximumCount: 5).map(\.0), ["queen", "car"], "neighbors"); same(vectors.neighbors(for: [-1, 0], maximumCount: 1).map(\.0), ["car"], "neighbors of a vector")
+        check(vectors.distance(between: "king", and: "queen") < 0.01 && vectors.distance(between: "king", and: "car") > 1 && vectors.distance(between: "king", and: "?") == 2, "distances")
+        try! NLGazetteer.write(["Drink": ["Tea", "Coffee"], "City": ["Oslo"]], language: nil, to: file)
+        let namer = NLTagger(tagSchemes: [.nameType, .sentimentScore]); namer.setGazetteers([try! NLGazetteer(contentsOf: file)], for: .nameType)
+        let sentence = "Tea in Oslo"; namer.string = sentence
+        same(namer.tags(in: sentence.startIndex..<sentence.endIndex, unit: .word, scheme: .nameType, options: [.omitWhitespace]).map { $0.0?.rawValue }, ["Drink", nil, "City"], "gazetteer")
+        check((try? NLEmbedding(contentsOf: file)) == nil, "another kind of file")
+        func mood(_ text: String) -> Double { namer.string = text; return Double(namer.tag(at: text.startIndex, unit: .paragraph, scheme: .sentimentScore).0?.rawValue ?? "") ?? .nan }
+        check(mood("I love this app, it is wonderful!") > 0.5 && mood("Terrible. It crashed and I lost everything.") < -0.5 && mood("The box is on the table.") == 0 && mood("This isn’t good") < 0, "mood")
         finish("NaturalLanguage, Symbols")
     }
 }

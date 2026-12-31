@@ -5,8 +5,23 @@
 set -euo pipefail
 repo=${TAPSIM_REPO:-bbauman1/tapsim}
 download() {  # file, to: from the latest release
-  curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
+  curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
   echo "Could not download $1 from the latest release of github.com/$repo" >&2; return 1
+}
+# What apps saved lies inside the old install. The new one gets it before the old one goes, so stopping halfway loses nothing.
+keep_data() {  # old install, new install
+  local data to session file
+  # Apps in sessions of any name, but only those that this install runs
+  for file in "${SIMVIEW_HOME:-$1/.sim/sessions}"/*.json; do
+    grep -qsF "$1/.sim/" "$file" || continue
+    session=$(basename "$file" .json); "$1/tapsim" stop --session "$session" > /dev/null 2>&1 || true
+  done
+  for data in "$1"/.sim/apps/*/Data; do
+    [ -d "$data" ] || continue
+    to=$2${data#"$1"}; mkdir -p "$(dirname "$to")"
+    # Links take no time and no space. Not every disk has them.
+    cp -al "$data" "$to" 2> /dev/null || { rm -rf "$to"; cp -a "$data" "$to"; } || { echo "Could not keep what your apps saved in $data. Nothing was changed"; return 1; }
+  done
 }
 main() {
   local home=${TAPSIM_HOME:-$HOME/.tapsim} name=tapsim-linux-x86_64.tar.zst start=$SECONDS missing=() package job= sudo= work bin
@@ -18,7 +33,7 @@ main() {
   if [ -e "$home" ] && [ ! -f "$home/VERSION" ]; then echo "$home exists and is not a tapsim install. Set TAPSIM_HOME to another folder"; exit 1; fi
 
   mkdir -p "$(dirname "$home")"
-  work=$(mktemp -d "$home.new-XXXXXX"); trap "rm -rf '$work'" EXIT
+  work=$(mktemp -d "$home.new-XXXXXX"); trap "[ -e '$home' ] || [ ! -e '$work/old' ] || mv '$work/old' '$home'; rm -rf '$work'" EXIT
   package=${TAPSIM_PACKAGE:-$work/$name}
   if [ -z "${TAPSIM_PACKAGE:-}" ]; then
     echo "Downloading tapsim"
@@ -35,9 +50,11 @@ main() {
   if [ ${#missing[@]} -gt 0 ]; then
     echo "Installing ${#missing[@]} Ubuntu packages: ${missing[*]}"
     [ "$(id -u)" = 0 ] || sudo=sudo
-    local install=($sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${missing[@]}")
+    # A mirror that stands still ends with an error. The time limits are inside sudo, because only root can end what root started.
+    local get=($sudo timeout -k 10 15m env DEBIAN_FRONTEND=noninteractive apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=300)
+    local install=("${get[@]}" install -y --no-install-recommends "${missing[@]}")
     # The package lists are often there already, and fetching them again takes a while.
-    "${install[@]}" > "$work/apt.log" 2>&1 || { $sudo apt-get update -q && "${install[@]}"; } > "$work/apt.log" 2>&1 \
+    "${install[@]}" > "$work/apt.log" 2>&1 || { "${get[@]}" update && "${install[@]}"; } > "$work/apt.log" 2>&1 \
       || { tail -20 "$work/apt.log"; echo "Could not install the Ubuntu packages"; exit 1; }
   fi
 
@@ -51,7 +68,7 @@ main() {
     const zlib = require("zlib"), window = { params: { [zlib.constants.ZSTD_d_windowLogMax]: 27 } };
     require("stream").pipeline(require("fs").createReadStream(process.argv[1]), zlib.createZstdDecompress(window), process.stdout,
       (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
-  if [ -e "$home" ]; then "$home/tapsim" stop > /dev/null 2>&1 || true; mv "$home" "$work/old"; fi
+  if [ -e "$home" ]; then keep_data "$home" "$work/tapsim" || exit 1; mv "$home" "$work/old"; fi
   mv "$work/tapsim" "$home"
   "$home/scripts/write-toolchain.sh" "$home/.sim"
 

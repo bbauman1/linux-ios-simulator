@@ -22,6 +22,12 @@ nonisolated(unsafe) var key = 0
 
 @inline(never) func words(_ s: String) -> [String] { [s + " with a tail that is too long to be stored in place"] }
 
+final class Watched: NSObject { @objc dynamic var level = 0 }
+final class Watcher: NSObject {
+  var seen = 0
+  override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) { seen += 1 }
+}
+
 @main struct Main {
   static func main() {
     // Objects as variable arguments stay owned by the caller.
@@ -54,6 +60,17 @@ nonisolated(unsafe) var key = 0
     let bytes = Bytes(values: [1, 2, 3])
     check(bytes.length == 3 && Data(referencing: bytes) == Data([1, 2, 3]), "subclass of NSData")
     check(NSData().length == 0 && NSMutableData().length == 0, "empty NSData")
+
+    // A session keeps the queue that it was given.
+    weak var given: OperationQueue?
+    let session = { () -> URLSession in let queue = OperationQueue(); given = queue; return URLSession(configuration: .default, delegate: nil, delegateQueue: queue) }()
+    check(given != nil && session.delegateQueue === given, "queue of a session")
+
+    // An object that goes away while it is observed.
+    let observer = Watcher()
+    weak var watched: Watched?
+    autoreleasepool { let w = Watched(); watched = w; w.addObserver(observer, forKeyPath: "level", options: .new, context: nil); w.level = 3 }
+    check(observer.seen == 1 && watched == nil, "observed object goes away")
 
     // The storage of such arrays is a class that the compiler specialized in advance.
     var total = 0

@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(FoundationAdditions)
+import FoundationAdditions
+#else
+private func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] { Bundle.preferredLocalizations(from: available, forPreferences: wanted) }
+#endif
 @_implementationOnly import SimRender
 @_implementationOnly import SimSymbols
 @_spi(Host) import SwiftUI
@@ -63,7 +68,7 @@ private func isRightToLeft() -> Bool {
     let defaults = UserDefaults.standard
     if defaults.bool(forKey: "AppleTextDirection"), defaults.bool(forKey: "NSForceRightToLeftWritingDirection") { return true }
     guard let wanted = defaults.stringArray(forKey: "AppleLanguages") ?? defaults.string(forKey: "AppleLanguages").map({ [$0.trimmingCharacters(in: CharacterSet(charactersIn: "() \""))] }),
-          let language = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first else { return false }
+          let language = simulatorLanguages(from: Bundle.main.localizations, for: wanted).first else { return false }
     return ["ar", "he", "fa", "ur", "ug", "yi", "ps", "sd", "ckb", "dv"].contains(language.split(separator: "-").first.map(String.init) ?? language)
 }
 

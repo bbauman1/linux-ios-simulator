@@ -17,11 +17,11 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 open class VTFrameProcessor: NSObject, @unchecked Sendable {
   open func startSession(configuration: any VTFrameProcessorConfiguration) throws { throw _unavailable() }
   open func process(parameters: any VTFrameProcessorParameters) -> some AsyncSequence<VTFrameProcessorFrame.ReadOnlyFrame, any Error> { AsyncThrowingStream<VTFrameProcessorFrame.ReadOnlyFrame, any Error> { _idle(); return $0.finish() } }
-  open func process(parameters: any VTFrameProcessorParameters, completionHandler: @escaping (any VTFrameProcessorParameters, (any Error)?) -> Void) { _idle() }
+  open func process(parameters: any VTFrameProcessorParameters, completionHandler: @escaping (any VTFrameProcessorParameters, (any Error)?) -> Void) { _idle(); completionHandler(parameters, _unavailable()) }
   open func endSession() { _idle() }
   open func process(parameters: any VTFrameProcessorParameters) async throws -> any VTFrameProcessorParameters { try await withCheckedThrowingContinuation { (done: CheckedContinuation<any VTFrameProcessorParameters, any Error>) in process(parameters: parameters, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
-public protocol VTFrameProcessorConfiguration {
+public protocol VTFrameProcessorConfiguration: NSObjectProtocol, Sendable {
   static var isSupported: Bool { get }
   static var maximumDimensions: CMVideoDimensions? { get }
   static var minimumDimensions: CMVideoDimensions? { get }
@@ -48,7 +48,7 @@ extension VTFrameProcessorFrame { public struct ReadOnlyFrame: @unchecked Sendab
   public var timeStamp: CMTime = .invalid
   init() {}
 } }
-public protocol VTFrameProcessorParameters {
+public protocol VTFrameProcessorParameters: NSObjectProtocol {
   var sourceFrame: VTFrameProcessorFrame { get }
   var destinationFrame: VTFrameProcessorFrame? { get }
   var destinationFrames: [VTFrameProcessorFrame]? { get }
@@ -294,20 +294,20 @@ public struct VTFrameProcessorError: CustomNSError, Hashable, Sendable {
   public static var unsupportedResolution: VTFrameProcessorError.Code { .unsupportedResolution }
 }
 extension VTFrameProcessorError { public enum Code: Int, Sendable {
-  case fatalError
-  case initializationFailed
-  case invalidFrameTiming
-  case invalidParameterError
-  case memoryAllocationFailure
-  case processingError
-  case revisionNotSupported
-  case sessionAlreadyActive
-  case sessionLevelError
-  case sessionNotStarted
-  case unknownError
-  case unsupportedInput
-  case unsupportedResolution
-  case assetDownloadFailed
+  case fatalError = -19734
+  case initializationFailed = -19736
+  case invalidFrameTiming = -19742
+  case invalidParameterError = -19741
+  case memoryAllocationFailure = -19738
+  case processingError = -19740
+  case revisionNotSupported = -19739
+  case sessionAlreadyActive = -19733
+  case sessionLevelError = -19735
+  case sessionNotStarted = -19732
+  case unknownError = -19730
+  case unsupportedInput = -19737
+  case unsupportedResolution = -19731
+  case assetDownloadFailed = -19743
 } }
 open class VTMotionEstimationSession: NSObject, @unchecked Sendable {
   open var label: String? = nil

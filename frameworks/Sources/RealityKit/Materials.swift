@@ -2,7 +2,7 @@ import CoreGraphics
 import ImageIO
 import SceneKit
 
-public protocol Material { var name: String? { get set }; func _node() -> SCNMaterial }
+public protocol Material { typealias Color = UIColor; var name: String? { get set }; func _node() -> SCNMaterial }
 extension Material {
   public var name: String? { get { nil } set {} }
   /// A material that this module knows only by name is drawn in grey.

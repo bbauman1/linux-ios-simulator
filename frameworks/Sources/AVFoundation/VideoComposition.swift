@@ -202,12 +202,12 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
   private static func later<C: AVVideoComposition>(_ asset: AVAsset, _ h: @escaping @Sendable (C?, (any Error)?) -> Void, _ make: @escaping @Sendable () -> C) {
     DispatchQueue.global().async { if asset.info == nil { h(nil, AVError(.fileFormatNotRecognized)) } else { h(make(), nil) } }
   }
-  open class func videoComposition(withPropertiesOf asset: AVAsset, completionHandler h: @escaping @Sendable (AVVideoComposition?, (any Error)?) -> Void) { later(asset, h) { AVVideoComposition(propertiesOf: asset) } }
+  @preconcurrency open class func videoComposition(withPropertiesOf asset: AVAsset, completionHandler h: @escaping @Sendable (AVVideoComposition?, (any Error)?) -> Void) { later(asset, h) { AVVideoComposition(propertiesOf: asset) } }
   open class func videoComposition(withPropertiesOf asset: AVAsset) async throws -> AVVideoComposition { try await asset._ready(); return AVVideoComposition(propertiesOf: asset) }
-  open class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void, completionHandler h: @escaping @Sendable (AVVideoComposition?, (any Error)?) -> Void) {
+  @preconcurrency open class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void, completionHandler h: @escaping @Sendable (AVVideoComposition?, (any Error)?) -> Void) {
     later(asset, h) { AVVideoComposition(asset: asset, applyingCIFiltersWithHandler: f) }
   }
-  open class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) async throws -> AVVideoComposition {
+  @preconcurrency open class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) async throws -> AVVideoComposition {
     try await asset._ready(); return AVVideoComposition(asset: asset, applyingCIFiltersWithHandler: f)
   }
   fileprivate static func laterMutable(_ asset: AVAsset, _ h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void, _ make: @escaping @Sendable () -> AVMutableVideoComposition) { later(asset, h, make) }
@@ -244,7 +244,7 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
     return fine
   }
   open func isValid(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?) -> Bool { check(asset.map { Set($0._tracks.map(\.trackID)) }, asset, timeRange, d) }
-  open func determineValidity(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?, completionHandler h: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func determineValidity(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?, completionHandler h: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     let d = _Sent(d); DispatchQueue.global().async { h(self.isValid(for: asset, timeRange: timeRange, validationDelegate: d.value), nil) }
   }
   public func isValid(for tracks: [AVAssetTrack], assetDuration: CMTime, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?) -> Bool {
@@ -255,15 +255,15 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
 }
 open class AVMutableVideoComposition: AVVideoComposition, @unchecked Sendable {
   public convenience init(propertiesOf asset: AVAsset, prototypeInstruction p: AVVideoCompositionInstruction) { self.init(); held.take(asset, p) }
-  open override class func videoComposition(withPropertiesOf asset: AVAsset, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) { laterMutable(asset, h) { AVMutableVideoComposition(propertiesOf: asset) } }
-  open class func videoComposition(withPropertiesOf asset: AVAsset, prototypeInstruction p: AVVideoCompositionInstruction, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) {
+  @preconcurrency open override class func videoComposition(withPropertiesOf asset: AVAsset, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) { laterMutable(asset, h) { AVMutableVideoComposition(propertiesOf: asset) } }
+  @preconcurrency open class func videoComposition(withPropertiesOf asset: AVAsset, prototypeInstruction p: AVVideoCompositionInstruction, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) {
     laterMutable(asset, h) { AVMutableVideoComposition(propertiesOf: asset, prototypeInstruction: p) }
   }
-  open override class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) {
+  @preconcurrency open override class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void, completionHandler h: @escaping @Sendable (AVMutableVideoComposition?, (any Error)?) -> Void) {
     laterMutable(asset, h) { AVMutableVideoComposition(asset: asset, applyingCIFiltersWithHandler: f) }
   }
   open override class func videoComposition(withPropertiesOf asset: AVAsset) async throws -> AVMutableVideoComposition { try await asset._ready(); return AVMutableVideoComposition(propertiesOf: asset) }
-  open override class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) async throws -> AVMutableVideoComposition {
+  @preconcurrency open override class func videoComposition(with asset: AVAsset, applyingCIFiltersWithHandler f: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) async throws -> AVMutableVideoComposition {
     try await asset._ready(); return AVMutableVideoComposition(asset: asset, applyingCIFiltersWithHandler: f)
   }
   open override var renderSize: CGSize { get { held.renderSize } set { held.renderSize = newValue } }

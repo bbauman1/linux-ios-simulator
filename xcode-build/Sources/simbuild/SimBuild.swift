@@ -10,6 +10,18 @@ struct SimBuild: ParsableCommand {
         subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
 
     static func main() {
+        // The package manager can't read the quoted form that git uses for file names in other alphabets.
+        // It removes GIT_CONFIG_COUNT and the like, so this is a file that takes in the user's own.
+        if getenv("GIT_CONFIG_GLOBAL") == nil, let home = getenv("HOME").map({ String(cString: $0) }) {
+            let xdg = getenv("XDG_CONFIG_HOME").map { String(cString: $0) } ?? home + "/.config"
+            let folder = home + "/.cache/tapsim", file = folder + "/gitconfig"
+            let text = "[include]\n\tpath = \"\(xdg)/git/config\"\n\tpath = \"\(home)/.gitconfig\"\n[core]\n\tquotePath = false\n"
+            if (try? String(contentsOfFile: file, encoding: .utf8)) != text {
+                try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                try? text.write(toFile: file, atomically: true, encoding: .utf8)
+            }
+            if (try? String(contentsOfFile: file, encoding: .utf8)) == text { setenv("GIT_CONFIG_GLOBAL", file, 1) }
+        }
         // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
         if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
             do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
@@ -152,8 +164,12 @@ struct PlanningOptions: ParsableArguments {
             graph = try Workspace.load(project.path, options: options)
         }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
-        let plan: BuildPlan
-        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
+        var plan: BuildPlan
+        do {
+            let roots = try tests ? testTargets(graph) : roots(graph)
+            plan = try planner.plan(targets: roots)
+            if !tests, let app = roots.first { plan.launch = graph.launchSettings(scheme: scheme, target: app) }
+        } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -219,6 +235,8 @@ struct Plan: ParsableCommand {
     @OptionGroup var options: PlanningOptions
 
     func run() throws {
+        let lock = try FolderLock(options.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, _) = try options.makePlan()
         print("\(plan.tasks.count) steps written to \(folder)/plan.json and build.ninja")
         if plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
@@ -247,6 +265,9 @@ struct BuildingOptions: ParsableArguments {
 
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        // Two builds in one folder would replace each other's files.
+        let lock = try FolderLock(planning.project.loadOptions().locations.root)
+        defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
@@ -310,7 +331,7 @@ struct Run: ParsableCommand {
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
-        try launcher.start(arguments: arguments)
+        try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
 
@@ -384,7 +405,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -478,6 +499,13 @@ struct Tool: ParsableCommand {
         func run() throws { try ToolSteps.modelClass(path, output: output, isPackage: package) }
     }
 
+    struct IntentClasses: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "intent-classes")
+        @Option var output: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.intentClasses(path, output: output) }
+    }
+
     struct CompileManifest: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "compile-manifest")
         @Option var compiler: String
@@ -524,11 +552,13 @@ struct Tool: ParsableCommand {
         @Flag var keepConditions = false
         @Flag var hasCamera = false
         @Flag var separateNetworking = false
+        @Flag var hideDarwin = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
+        @Flag var checksMembers = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, hideDarwin: hideDarwin,
                                          module: module, rewriter: rewriter)
         }
     }

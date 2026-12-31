@@ -12,9 +12,12 @@ void sim_poll_remove(int poll, int fd);
 int sim_poll_wait(int poll, uint64_t *ids, int most);
 
 struct sim_tls;
-/// `protocols` is ALPN's list, each name after its length. Versions are TLS's own numbers, 0 for the default.
-/// NULL if there is no OpenSSL 3.
-struct sim_tls *sim_tls_create(const char *host, int is_address, int verify, const uint8_t *protocols, unsigned length, int least, int most);
+/// Certificates and a private key, in DER
+struct sim_tls_identity { const uint8_t *const *certificates; const long *lengths; int count; const uint8_t *key; long key_length; };
+/// A client of `host`, or a server if that is NULL. `verify`: 0 not at all, 1 as usual, 2 asks for a certificate and takes any.
+/// `who` may be NULL. `protocols` is ALPN's list, each name after its length. Versions are TLS's own numbers, 0 for the default.
+/// NULL if there is no OpenSSL 3, or if the key and the certificate don't belong together.
+struct sim_tls *sim_tls_create(const char *host, int is_address, int verify, const uint8_t *protocols, unsigned length, int least, int most, const struct sim_tls_identity *who);
 void sim_tls_free(struct sim_tls *);
 int sim_tls_handshake(struct sim_tls *);  // 1 done, 0 needs more bytes, -1 failed
 long sim_tls_verify_result(struct sim_tls *);

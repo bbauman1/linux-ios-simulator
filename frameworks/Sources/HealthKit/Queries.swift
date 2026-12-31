@@ -27,7 +27,13 @@ open class HKQuery: NSObject, @unchecked Sendable {
   open var sampleType: HKSampleType? { types.first }
   public let predicate: NSPredicate?
   let types: [HKSampleType]
-  init(_ types: [HKSampleType], _ predicate: NSPredicate?) { self.types = types; self.predicate = predicate }
+  /// A query of several kinds has a predicate for each.
+  private let descriptors: [HKQueryDescriptor]
+  init(_ types: [HKSampleType], _ predicate: NSPredicate?) { self.types = types; self.predicate = predicate; descriptors = types.map { HKQueryDescriptor(sampleType: $0, predicate: predicate) } }
+  init(_ all: [HKQueryDescriptor]) { types = all.map(\.sampleType); predicate = all.count == 1 ? all[0].predicate : nil; descriptors = all }
+  var wanted: [(HKSampleType, NSPredicate?)] { descriptors.map { ($0.sampleType, $0.predicate) } }
+  /// The types that have changed since the last update
+  var news: Set<HKSampleType> = []
   func first() {}
   /// Runs after each change of the query's types, for a query that stays.
   var update: (() -> Void)? { nil }
@@ -39,7 +45,9 @@ open class HKQuery: NSObject, @unchecked Sendable {
       first()
     }
   }
-  func found() throws -> [HKSample] { try types.flatMap { try Database.shared.find($0, predicate) } }
+  func found() throws -> [HKSample] { 
+    var seen: Set<UUID> = []; return try wanted.flatMap { try Database.shared.find($0.0, $0.1) }.filter { seen.insert($0.uuid).inserted }
+  }
 
   private class func check<T: AnyObject>(_ type: T.Type = HKSample.self, _ body: @escaping (T) -> Bool) -> NSPredicate { NSPredicate { object, _ in (object as? T).map(body) ?? false } }
   open class func predicateForSamples(withStart start: Date?, end: Date?, options: HKQueryOptions = []) -> NSPredicate {
@@ -91,13 +99,18 @@ open class HKSampleQuery: HKQuery, @unchecked Sendable {
   public init(sampleType: HKSampleType, predicate: NSPredicate?, limit: Int, sortDescriptors: [NSSortDescriptor]?, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
     self.limit = limit; self.sortDescriptors = sortDescriptors; handler = resultsHandler; super.init([sampleType], predicate)
   }
+  public init(queryDescriptors: [HKQueryDescriptor], limit: Int, sortDescriptors: [NSSortDescriptor], resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
+    self.limit = limit; self.sortDescriptors = sortDescriptors; handler = resultsHandler; super.init(queryDescriptors)
+  }
+  public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(queryDescriptors: queryDescriptors, limit: limit, sortDescriptors: [], resultsHandler: resultsHandler) }
   override func first() { do { handler(self, ordered(try found(), sortDescriptors, limit), nil) } catch { handler(self, nil, error) } }
 }
 public typealias HKObserverQueryCompletionHandler = () -> Void
 open class HKObserverQuery: HKQuery, @unchecked Sendable {
-  let handler: @Sendable (HKObserverQuery, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void
-  public init(sampleType: HKSampleType, predicate: NSPredicate?, updateHandler: @escaping @Sendable (HKObserverQuery, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = updateHandler; super.init([sampleType], predicate) }
-  override func first() { handler(self, {}, nil) }
+  let handler: @Sendable (HKObserverQuery, Set<HKSampleType>?, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void
+  public init(sampleType: HKSampleType, predicate: NSPredicate?, updateHandler: @escaping @Sendable (HKObserverQuery, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = { updateHandler($0, $2, $3) }; super.init([sampleType], predicate) }
+  public init(queryDescriptors: [HKQueryDescriptor], updateHandler: @escaping @Sendable (HKObserverQuery, Set<HKSampleType>?, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = updateHandler; super.init(queryDescriptors) }
+  override func first() { let changed = news.isEmpty ? Set(types) : news; news = []; handler(self, changed, {}, nil) }
   override var update: (() -> Void)? { { [weak self] in self?.first() } }
 }
 open class HKSourceQuery: HKQuery, @unchecked Sendable {
@@ -123,8 +136,9 @@ open class HKAnchoredObjectQuery: HKQuery, @unchecked Sendable {
   let limit: Int, handler: HKAnchoredObjectHandler; var number: Int
   open var updateHandler: HKAnchoredObjectHandler?
   public init(type: HKSampleType, predicate: NSPredicate?, anchor: HKQueryAnchor?, limit: Int, resultsHandler: @escaping HKAnchoredObjectHandler) { self.limit = limit; number = anchor?.number ?? 0; handler = resultsHandler; super.init([type], predicate) }
+  public init(queryDescriptors: [HKQueryDescriptor], anchor: HKQueryAnchor?, limit: Int, resultsHandler: @escaping HKAnchoredObjectHandler) { self.limit = limit; number = anchor?.number ?? 0; handler = resultsHandler; super.init(queryDescriptors) }
   private func send(_ handler: HKAnchoredObjectHandler) {
-    do { let found = try anchored([(types[0], predicate)], number, limit); number = found.anchor.number; handler(self, found.added, found.deleted, found.anchor, nil) } catch { handler(self, nil, nil, nil, error) }
+    do { let found = try anchored(wanted, number, limit); number = found.anchor.number; handler(self, found.added, found.deleted, found.anchor, nil) } catch { handler(self, nil, nil, nil, error) }
   }
   override func first() { send(handler) }
   override var update: (() -> Void)? { updateHandler.map { handler in { [weak self] in self?.send(handler) } } }
@@ -289,10 +303,10 @@ open class HKWorkoutConfiguration: NSObject, @unchecked Sendable {
 }
 open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
   public let workoutConfiguration: HKWorkoutConfiguration, device: HKDevice?
-  open private(set) var startDate: Date?, endDate: Date?, metadata: [String: Any] = [:], workoutEvents: [HKWorkoutEvent] = []
-  private var samples: [HKSample] = [], done = false
+  open internal(set) var startDate: Date?, endDate: Date?, metadata: [String: Any] = [:], workoutEvents: [HKWorkoutEvent] = [], workoutActivities: [HKWorkoutActivity] = []
+  var samples: [HKSample] = []; private var done = false
   public init(healthStore: HKHealthStore, configuration: HKWorkoutConfiguration, device: HKDevice?) { workoutConfiguration = configuration; self.device = device }
-  private func active() throws { if startDate == nil || done { throw HKError(.errorInvalidArgument) } }
+  func active() throws { if startDate == nil || done { throw HKError(.errorInvalidArgument) } }
   open func beginCollection(at start: Date) async throws { guard startDate == nil else { throw HKError(.errorInvalidArgument) }; startDate = start }
   open func addSamples(_ new: [HKSample]) async throws { try active(); for sample in new { try Database.shared.check(sample.sampleType) }; samples += new }
   open func addWorkoutEvents(_ events: [HKWorkoutEvent]) async throws { try active(); workoutEvents += events }
@@ -308,13 +322,15 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
     try active(); guard let startDate, let endDate else { throw HKError(.errorInvalidArgument) }
     let distance = samples.first { ($0.sampleType as? HKQuantityType)?.short.hasPrefix("Distance") == true }?.sampleType as? HKQuantityType
     let workout = HKWorkout(workoutConfiguration.activityType, startDate, endDate, duration: nil, energy: statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity(), distance: distance.flatMap { statistics(for: $0)?.sumQuantity() }, events: workoutEvents.isEmpty ? nil : workoutEvents, device: device, metadata: metadata.isEmpty ? nil : metadata)
+    for one in workoutActivities { one.allStatistics = HealthKit.statistics(of: samples.filter { one.contains($0.endDate) }) }
+    workout.parts = workoutActivities
     for sample in samples { sample.metadata = (sample.metadata ?? [:]).merging(["_HKWorkout": workout.uuid.uuidString]) { $1 } }
     try Database.shared.save([workout] + samples); done = true
     return workout
   }
-  open func beginCollection(withStart start: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.beginCollection(at: start) } }
-  open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
-  open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
+  @preconcurrency open func beginCollection(withStart start: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.beginCollection(at: start) } }
+  @preconcurrency open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
+  @preconcurrency open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
   open func finishWorkout(completion: @escaping @Sendable (HKWorkout?, (any Error)?) -> Void) { Task { do { completion(try await self.finishWorkout(), nil) } catch { completion(nil, error) } } }
-  private func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
+  func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
 }

@@ -21,11 +21,16 @@ public class MusicPlayer: @unchecked Sendable {
 
   public class Queue: ObservableObject, ExpressibleByArrayLiteral, @unchecked Sendable {
     public struct Entry: Identifiable, Hashable, Sendable, CustomStringConvertible {
-      public enum Item: Hashable, Sendable { case song(Song), musicVideo(MusicVideo) }
+      public enum Item: Hashable, Identifiable, Sendable {
+        case song(Song), musicVideo(MusicVideo)
+        public var id: MusicItemID { switch self { case .song(let song): song.id; case .musicVideo(let video): video.id } }
+      }
       public let id: String
       public let item: Item?
       public let title: String, subtitle: String?, artwork: Artwork?
       public var isTransient: Bool { item == nil }
+      /// What an entry stands for until its songs are known.
+      public private(set) var transientItem: (any PlayableMusicItem)?
       let duration: TimeInterval?
       public var startTime: TimeInterval?, endTime: TimeInterval?
       public init(_ playableMusicItem: some PlayableMusicItem, startTime: TimeInterval? = nil, endTime: TimeInterval? = nil) {
@@ -41,7 +46,10 @@ public class MusicPlayer: @unchecked Sendable {
         case let station as Station: (item, title, subtitle, artwork, duration) = (nil, station.name, nil, station.artwork, nil)
         default: (item, title, subtitle, artwork, duration) = (nil, "", nil, nil, nil)
         }
+        transientItem = item == nil ? playableMusicItem : nil
       }
+      public static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.item == b.item && a.startTime == b.startTime && a.endTime == b.endTime }
+      public func hash(into hasher: inout Hasher) { hasher.combine(id) }
       public var description: String { "MusicPlayer.Queue.Entry(id: \"\(id)\", title: \"\(title)\")" }
     }
     public enum EntryInsertionPosition: Hashable, Sendable { case afterCurrentEntry, tail }

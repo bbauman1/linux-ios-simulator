@@ -1,6 +1,7 @@
 import Foundation
+import FoundationAdditions
 
-public enum StoreKitError: Error, Sendable { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported }
+public enum StoreKitError: Error, Sendable { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported, invalidPresentationContext }
 
 public enum VerificationResult<SignedType: Sendable>: Sendable {
   public enum VerificationError: Error, Sendable { case revokedCertificate, invalidCertificateChain, invalidDeviceVerification, invalidEncoding, invalidSignature, missingRequiredProperties }
@@ -163,7 +164,7 @@ public struct Product: Identifiable, Hashable, Sendable {
   public static func products<Identifiers: Collection>(for identifiers: Identifiers) async throws -> [Product] where Identifiers.Element == String {
     if let error = Store.shared.rules.errors["loadProducts"] { throw error }
     let wanted = Set(identifiers)
-    return Store.shared.products.filter { wanted.contains($0.id) }
+    return Store.shared.products(named: Set(wanted))
   }
   /// Succeeds at once, without a sheet. `SIM_STOREKIT_PURCHASE` can be `cancel`, `pending` or `fail` instead.
   /// iOS shows its sheet in this scene or above this view controller.

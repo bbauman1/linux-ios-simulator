@@ -8,6 +8,7 @@
       { "record": "selection" }, { "drag": [70, 170, 300, 170] }, { "wait": 1 }, { "stopRecord": true }
     ] },
     { "args": ["-page", "4"], "steps": [ { "wait": 0.5 }, { "shot": "single-bar-and-months" } ] },
-    { "args": ["-page", "5"], "steps": [ { "wait": 0.5 }, { "shot": "wide-labels" } ] }
+    { "args": ["-page", "5"], "steps": [ { "wait": 0.5 }, { "shot": "wide-labels" } ] },
+    { "args": ["-page", "6"], "steps": [ { "wait": 0.5 }, { "shot": "scrolling-dates" }, { "swipe": [300, 170, 100, 170] }, { "swipe": [300, 340, 100, 340] }, { "swipe": [300, 510, 100, 510] }, { "swipe": [300, 670, 100, 670] }, { "wait": 1 }, { "shot": "scrolling-dates-moved" } ] }
   ]
 }

@@ -57,7 +57,7 @@ import Testing
                 }
             }
         }
-        let log = Log(), scene = WindowGroup { V(log: log) }.commands { NoteCommands(log: log) }
+        let log = Log(), scene = WindowGroup { V(log: log) }.commands { if let more = Optional(log) { NoteCommands(log: more) } }
         let h = phone(windowView(of: scene))
         for key in ["command+d", "command+e", "command+n", "command+p"] { #expect(h.pressKey(key)) }
         #expect(!h.pressKey("command+x"))

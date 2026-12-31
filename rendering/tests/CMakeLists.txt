@@ -7,7 +7,7 @@ add_custom_command(OUTPUT effects.metallib COMMAND "${METAL}/metalc" "${CMAKE_CU
   DEPENDS effects.metal "${METAL}/metalc" ${METAL_HEADERS})
 add_custom_target(simrender_effects DEPENDS effects.metallib)
 add_dependencies(simrender_tests simrender_effects)
-target_compile_definitions(simrender_tests PRIVATE EFFECTS="${CMAKE_CURRENT_BINARY_DIR}/effects.metallib")
+target_compile_definitions(simrender_tests PRIVATE EFFECTS="${CMAKE_CURRENT_BINARY_DIR}/effects.metallib" FONTS="${CMAKE_CURRENT_SOURCE_DIR}/../fonts")
 add_test(NAME unit COMMAND simrender_tests)
 
 # The header must stay usable from plain C.

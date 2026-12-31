@@ -20,6 +20,7 @@ extension Tab {
     // These keep the type of the tab, so that `TabView` can still give its value a type.
     nonisolated public func badge(_ count: Int) -> Self { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> Self { badge(label.map { Text($0) }) }
+    @_disfavoredOverload nonisolated public func badge<S: StringProtocol>(_ label: S?) -> Self { badge(label.map { Text($0) }) }
     nonisolated public func badge(_ label: Text?) -> Self { var tab = self; tab.badge = label; return tab }
     /// Leaves the tab out.
     nonisolated public func hidden(_ hidden: Bool = true) -> Self { var tab = self; tab.isHidden = hidden; return tab }
@@ -244,8 +245,7 @@ extension View {
     nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
 }
 /// What the window as a whole follows.
-protocol WindowPreferenceKey: PreferenceKey {}
-struct PreferredSchemeKey: WindowPreferenceKey {
+struct PreferredSchemeKey: PreferenceKey {
     static var defaultValue: ColorScheme? { nil }
     static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
 }
@@ -257,10 +257,15 @@ public struct TabSection<Header: View, Content: View>: View {
     let content: Content, header: Header
     var hasTitle = Header.self != EmptyView.self, places = TabPlaces()
     @State private var id = Int.random(in: 1...Int.max)
-    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
-    nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
-    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), true) }
-    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), true) }
+    @_disfavoredOverload nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
+    @_disfavoredOverload nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
+    @_disfavoredOverload nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    // What the builder makes of several tabs is known to hold tabs, so that the section can be hidden like one of them. The builder of views is for tabs it can't take.
+    nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content, @ViewBuilder header: () -> Header) where Content: TabContent, Content.TabValue == V { (self.content, self.header) = (content(), header()) }
+    nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content) where Header == EmptyView, Content: TabContent, Content.TabValue == V { (self.content, header) = (content(), EmptyView()) }
+    nonisolated public init<V: Hashable>(_ title: LocalizedStringKey, @TabContentBuilder<V> content: () -> Content) where Header == Text, Content: TabContent, Content.TabValue == V { (self.content, header) = (content(), Text(title)) }
+    @_disfavoredOverload nonisolated public init<V: Hashable, S: StringProtocol>(_ title: S, @TabContentBuilder<V> content: () -> Content) where Header == Text, Content: TabContent, Content.TabValue == V { (self.content, header) = (content(), Text(title)) }
     public var body: some View {
         let section = TabItemKey.Section(id: id, title: hasTitle ? AnyView(header) : nil)
         content.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section = section }; places.apply(to: &$0) }

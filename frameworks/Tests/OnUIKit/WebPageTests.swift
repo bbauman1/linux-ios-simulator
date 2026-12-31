@@ -41,6 +41,53 @@ import _WebKit_SwiftUI
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: WebView(page).webViewContentBackground(.hidden).frame(width: 200, height: 100))
     window.rootViewController = host; window.isHidden = false; window.layoutIfNeeded()
     let web = shown(window); same(web?.bounds.size, CGSize(width: 200, height: 100), "size"); same(web?.backgroundColor, .clear, "background")
+    // Pages that were loaded ahead of time: any of them draws once it is shown, and knows where the bars are.
+    let ahead = (0..<3).map { _ in WKWebView(frame: UIScreen.main.bounds) }
+    for (n, view) in ahead.enumerated() {
+      view.scrollView.contentInsetAdjustmentBehavior = .never
+      view.loadHTMLString("<meta name=viewport content='width=device-width, viewport-fit=cover'><body style='background:rgb(\(n * 100), 0, 200)'><div id=a style='height:env(safe-area-inset-top)'>", baseURL: nil)
+    }
+    func wait(_ what: String, _ done: () async throws -> Bool) async throws {
+      for _ in 0..<100 { if try await done() { return }; try await Task.sleep(for: .milliseconds(50)) }
+      check(false, what)
+    }
+    for view in ahead { try await wait("loaded ahead") { !view.isLoading } }
+    func picture(_ view: WKWebView) -> Any? { view.scrollView.subviews.lazy.compactMap { $0.layer.sublayers?.first?.contents }.first }
+    let screen = UIWindow(frame: UIScreen.main.bounds), page0 = UIViewController(); screen.rootViewController = page0; screen.isHidden = false
+    for view in ahead {
+      check(picture(view) == nil, "no pictures while hidden")
+      page0.view.addSubview(view); screen.layoutIfNeeded()
+      try await wait("picture") { picture(view) != nil }
+      let top = Int(view.safeAreaInsets.top.rounded())
+      try await wait("safe area \(top)") { try await view.evaluateJavaScript("document.getElementById('a').offsetHeight") as? Int == top }
+      view.removeFromSuperview()
+    }
+    // What is in a page has names and places in the accessibility tree. It is looked up when the tree is read.
+    let named = ahead[0]
+    page0.view.addSubview(named); screen.layoutIfNeeded()
+    named.loadHTMLString("""
+      <meta name=viewport content='width=device-width'><body style='margin:0'><h1>Plans</h1><a href='#x'>Terms</a> <button id=go disabled>Start <b>now</b></button>
+      <input type=checkbox checked aria-label=Yearly><input placeholder=Mail><div style='cursor:pointer;height:50px'><p>Weekly</p></div><p style='display:none'>Gone</p>
+      """, baseURL: nil)
+    func parts(_ view: UIView) -> [UIView] { view.accessibilityLabel != nil && view.isAccessibilityElement ? [view] : view.subviews.flatMap(parts) }
+    func read() -> [String] {
+      NotificationCenter.default.post(name: Notification.Name("UISimWillReadAccessibilityTree"), object: nil)  // as UIKit does in a running app
+      return parts(named).map { "\(($0 as? any _SIMAccessibilityRole)?._role ?? "") \($0.accessibilityLabel ?? "")\($0.accessibilityValue.map { "=" + $0 } ?? "")\($0.accessibilityTraits.contains(.notEnabled) ? " off" : "")" }
+    }
+    let wanted = ["heading Plans", "link Terms", "button Start now off", "switch Yearly=1", "textField Mail=Mail", "button Weekly"]
+    try await wait("names") { !named.isLoading && read() == wanted }
+    same(read(), wanted, "elements")
+    same(parts(named).first { $0.accessibilityIdentifier == "go" }?.accessibilityLabel, "Start now", "identifier")
+    same(parts(named).last?.bounds.height, 50, "place")
+    // Pages get the stand-ins of iOS's fonts: code is as wide in every letter, and rounded and serif text differ from the default.
+    named.loadHTMLString("<span id=a style='font:40px ui-monospace'>iiii</span><br><span id=b style='font:40px ui-monospace'>MMMM</span><br><span id=c style='font:40px ui-serif'>Hamburg</span><br><span id=d style='font:40px system-ui'>Hamburg</span>", baseURL: nil)
+    try await wait("fonts") { try await named.evaluateJavaScript("document.getElementById('d') !== null") as? Bool == true }
+    let widths = try await named.evaluateJavaScript("['a','b','c','d'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().width))") as? [Int] ?? []
+    check(widths.count == 4 && widths[0] == widths[1] && widths[2] != widths[3], "fonts \(widths)")
+    // A page that shows an alert or is busy doesn't hold the app up for long.
+    named.evaluateJavaScript("setTimeout(() => { const end = Date.now() + 1500; while (Date.now() < end); }, 0)", completionHandler: nil)
+    try await Task.sleep(for: .milliseconds(300))
+    let start = Date(); _ = read(); check(Date().timeIntervalSince(start) < 1, "a busy page")
     finish("WebPageTests")
   }
 }

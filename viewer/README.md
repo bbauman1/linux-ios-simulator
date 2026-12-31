@@ -28,9 +28,24 @@ Then, in another terminal:
 bin/simview tree
 bin/simview tap label=Settings
 bin/simview screenshot out=screen.png
+bin/simview tap label=Go frames=8 interval=60 out=frames.png   # eight pictures of what the tap starts, on one sheet
 bin/simview start_recording
 bin/simview stop_recording out=demo.mp4
 bin/simview --help                # every action and option
+```
+
+More than taps:
+
+```sh
+bin/simview drag from="Row 1" to="Row 3" hold=600             # moves a row. Places are names or points: from=100,200
+bin/simview draw points="100,300 150,340 200,300; 120,260"    # strokes, with a semicolon between them
+bin/simview touches fingers='[{"at":"C4","hold":800},{"at":"E4","start":100,"hold":700}]'
+bin/simview press_key key=n modifiers=command
+bin/simview type_text identifier=name value="New name" replace=true
+bin/simview steps steps='[{"action":"tap","label":"Jump"},{"wait":300},{"action":"tap","label":"Jump"}]'
+bin/simview tap label=Add tree=changes                        # answers with what changed. tree=none says nothing
+bin/simview performance                                       # pictures a second, longest pause, processor use
+cp song.wav "$(bin/simview data)/Documents/"                  # the app's files
 ```
 
 With `run --background` the command returns once the app is on screen, and `simview stop` ends it. `simview help tap` lists
@@ -56,7 +71,8 @@ person can watch in the browser while the agent works. Its touches show up as a 
 
 Every action first resolves its target in the accessibility tree, sends real touches,
 waits until the app is idle and returns the new tree. If an app stays busy, the result
-says it had not settled.
+says it had not settled. On a screen that turns out never to rest, such as a game, later
+actions wait only 0.7 seconds, or as long as `settle_timeout` says.
 
 ## Playing test scripts
 
@@ -74,7 +90,7 @@ and one for each answer, see [`src/uitest.ts`](src/uitest.ts). `simview` ends wi
 ## HTTP
 
 `POST /api/<action>` with a JSON body and `Authorization: Bearer <token>`. The token is in
-the viewer link. Results are `{ "text", "data", "settled" }`, and `screenshot` returns a PNG.
+the viewer link. Results are `{ "text", "data", "settled" }`, and `screenshot` returns a PNG. With `frames`, the result also has the sheet as `image`, in base64.
 Status 400 means the request is wrong, 409 that the app could not do it.
 
 The server listens on 127.0.0.1 only, unless `--host` says otherwise. Anyone with the token
