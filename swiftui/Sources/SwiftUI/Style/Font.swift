@@ -41,6 +41,7 @@ public struct Font: Hashable, Sendable {
     /// How far apart lines are: two points closer or further than usual. Never closer than the font alone, which tight body text is on iOS too.
     public enum Leading: Hashable, Sendable { case standard, tight, loose }
     var spacing = Leading.standard
+    var factor: CGFloat = 1
 
     public static func system(size: CGFloat, weight: Weight? = nil, design: Design? = nil) -> Font { Font(base: .system(size), design: design ?? .default, weight: weight) }
     public static func system(_ style: TextStyle, design: Design? = nil, weight: Weight? = nil) -> Font { Font(base: .style(style), design: design ?? .default, weight: weight) }
@@ -62,6 +63,8 @@ public struct Font: Hashable, Sendable {
     public func lowercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .uppercase ? .all : .lowercase } }
     public func uppercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .lowercase ? .all : .uppercase } }
     public func leading(_ leading: Leading) -> Font { with { $0.spacing = leading } }
+    /// The same font at a multiple of its size, whatever that is where it is used.
+    public func scaled(by factor: CGFloat) -> Font { with { $0.factor *= factor } }
     public func monospacedDigit() -> Font { with { $0.monospacedDigits = true } }
 
     func resolve(in env: EnvironmentValues) -> ResolvedFont {
@@ -78,6 +81,7 @@ public struct Font: Hashable, Sendable {
         }
         if let weight { font.weight = weight.value }
         if spacing != .standard { font.leading = max(0, font.leading + (spacing == .loose ? 2 : -2)) }
+        if factor != 1 { font.size *= factor; font.leading *= factor }
         font.isItalic = isItalic
         font.design = design
         font.monospacedDigits = monospacedDigits
