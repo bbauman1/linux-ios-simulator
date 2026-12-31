@@ -617,11 +617,13 @@ final class PackageLoader {
                 let full = absolute(path, relativeTo: root)
                 target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
-            if rule == "copy" {
+            // Xcode compiles data models that a package only wants copied too, and apps look for the result.
+            let copies = rule == "copy" && !["xcdatamodeld", "xcdatamodel"].contains(path.pathExtension)
+            if copies {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
             if rule != "embedInCode" { target.namesResources = true }
-            rules.append((standardize(path), rule != "process"))
+            rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
         var publicFiles: [String] = []

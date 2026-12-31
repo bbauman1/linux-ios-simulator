@@ -207,6 +207,8 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check(UIApplication.responds(to: NSSelectorFromString("sharedApplication")), true)
         check(UIApplication.responds(to: NSSelectorFromString("noSuchThing")), false)
         check((UIDevice.perform(NSSelectorFromString("currentDevice"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
+        let device: any NSObjectProtocol = UIDevice.current
+        check((device.perform(NSSelectorFromString("self"))?.takeUnretainedValue().perform(NSSelectorFromString("self"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
         let any: AnyObject = Animated(); check(type(of: any).description(), "test.Animated")
         print("objc: passed")
     }

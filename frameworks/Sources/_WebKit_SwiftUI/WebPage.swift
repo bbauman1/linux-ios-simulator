@@ -44,6 +44,7 @@ import _SwiftUI_UIKit
     let info: WKFrameInfo
     @MainActor public var isMainFrame: Bool { info.isMainFrame }
     @MainActor public var request: URLRequest { info.request }
+    @MainActor public var securityOrigin: WKSecurityOrigin { info.securityOrigin }
   }
   @MainActor public struct NavigationAction {
     let action: WKNavigationAction

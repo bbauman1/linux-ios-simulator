@@ -107,6 +107,14 @@ extension NSObjectProtocol {
     @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
     @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { (self as! NSObject).perform(s) }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { (self as! NSObject).perform(s, with: a) }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { (self as! NSObject).perform(s, with: a, with: b) }
+}
+/// `x.perform(a)?.takeUnretainedValue().perform(b)`: simrewrite takes these there, as AnyObject has no methods without Objective-C.
+extension Unmanaged {
+    public func _simTakeUnretainedValue() -> NSObject { takeUnretainedValue() as! NSObject }
+    public func _simTakeRetainedValue() -> NSObject { takeRetainedValue() as! NSObject }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }

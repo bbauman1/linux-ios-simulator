@@ -831,6 +831,10 @@ final class Rewriter: SyntaxVisitor {
         }
         // `case (let a?, let b?): a.isEqual(b)`, where the function's parameters are AnyObject
         if name == "isEqual", base.is(DeclReferenceExprSyntax.self), objects.contains(text) || comparesObjects(n) { edits.append((range(base), "(\(text) as! NSObject)")) }
+        // `x.perform(a)?.takeUnretainedValue().perform(b)`
+        if name == "perform", let taken = base.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName, ["takeUnretainedValue", "takeRetainedValue"].contains(taken.text) {
+            edits.append((range(taken), "_simT" + taken.text.dropFirst()))
+        }
         if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }
