@@ -703,6 +703,11 @@ final class Rewriter: SyntaxVisitor {
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if asksUnknownObject(n) {
+            let start = range(n).lowerBound
+            edits.append((start..<start, "_simItem("))
+            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
             let at = range(inner)
@@ -977,7 +982,6 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     /// On Apple's systems an AnyObject can be asked like a dictionary: `item["Title"] as? String`. Without types, this goes by the name's
     /// declaration: as an AnyObject, or as what a closure or loop is given in a file that has AnyObject. The function takes dictionaries too.
     private func asksUnknownObject(_ n: SubscriptCallExprSyntax) -> Bool {
@@ -986,14 +990,6 @@ final class Rewriter: SyntaxVisitor {
         let file = n.root.description
         guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
         return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
-    }
-    override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if asksUnknownObject(n) {
-            let start = range(n).lowerBound
-            edits.append((start..<start, "_simItem("))
-            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
-        }
-        return .visitChildren
     }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
@@ -1004,6 +1000,7 @@ final class Rewriter: SyntaxVisitor {
             let end = n.endPositionBeforeTrailingTrivia.utf8Offset
             edits.append((end..<end, " as! Self)"))
         }
+        // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
         // Foundation for Linux keeps this to itself
