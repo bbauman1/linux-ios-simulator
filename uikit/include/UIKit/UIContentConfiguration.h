@@ -22,9 +22,7 @@ NS_SWIFT_UNAVAILABLE("written in Swift")
 @protocol UIContentView <NSObject>
 @property(nonatomic, copy) id<UIContentConfiguration> configuration;
 @end
-typedef NS_ENUM(NSInteger, UIListContentTextTransform) { UIListContentTextTransformNone, UIListContentTextTransformUppercase, UIListContentTextTransformLowercase, UIListContentTextTransformCapitalized };
 @interface UIListContentTextProperties : NSObject <NSCopying>
-@property(nonatomic) UIListContentTextTransform transform;
 @property(nonatomic, strong) UIFont *font;
 @property(nonatomic, strong) UIColor *color;
 @property(nonatomic) NSInteger numberOfLines;

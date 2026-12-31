@@ -163,13 +163,6 @@ const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets = {CGFLOAT_MAX, CGF
 @implementation UICollectionLayoutSectionOrthogonalScrollingProperties
 - (id)copyWithZone:(NSZone *)z { UICollectionLayoutSectionOrthogonalScrollingProperties *p = [[self class] new]; p.decelerationRate = _decelerationRate; p.bounce = _bounce; return p; }
 @end
-/// What lies behind a section of a list, in place of the collection view's own background color.
-@interface SIMListBackground : UICollectionReusableView
-@end
-@implementation SIMListBackground
-- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a { [super applyLayoutAttributes:a]; self.backgroundColor = a.simColor; }
-- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return NO; }
-@end
 @interface UICollectionViewLayoutAttributes (SIMVisibleItem) <NSCollectionLayoutVisibleItem>
 @end
 @implementation UICollectionViewLayoutAttributes (SIMVisibleItem)
@@ -246,7 +239,6 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   NSMutableDictionary<NSArray *, NSValue *> *_asked;  // sizes that views chose
   NSMutableDictionary<NSNumber *, SIMSideways *> *_sideways;
   UICollectionLayoutListConfiguration *_wholeList;
-  NSMutableArray<UICollectionViewLayoutAttributes *> *_backs;  // behind the sections of lists
   CGSize _content;
   CGFloat _width;
   SIMLayoutEnvironment *_environment;
@@ -258,7 +250,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)p { return [self initWithSectionProvider:p configuration:[UICollectionViewCompositionalLayoutConfiguration new]]; }
 - (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)p configuration:(UICollectionViewCompositionalLayoutConfiguration *)c {
-  if ((self = [super init])) { _provider = [p copy]; _configuration = [c copy]; _asked = [NSMutableDictionary new]; [self registerClass:[SIMListBackground class] forDecorationViewOfKind:@"SIMListBackground"]; }
+  if ((self = [super init])) { _provider = [p copy]; _configuration = [c copy]; _asked = [NSMutableDictionary new]; }
   return self;
 }
 + (instancetype)layoutWithListConfiguration:(UICollectionLayoutListConfiguration *)c {
@@ -429,7 +421,7 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
     UIEdgeInsets m = self.collectionView.layoutMargins;
     c.leading = m.left; c.trailing = m.right;
   } else if (ref != UIContentInsetsReferenceAutomatic) c.leading = c.trailing = 0;
-  if (!sec.supplementariesFollowContentInsets || (sec->_list && !Now() && sec->_list.appearance != UICollectionLayoutListAppearanceInsetGrouped)) c.leading = c.trailing = 0;  // the titles of other lists run the whole width on iOS 18
+  if (!sec.supplementariesFollowContentInsets || (sec->_list && !Now())) c.leading = c.trailing = 0;  // iOS 18 list titles run the whole width
   if (ref == UIContentInsetsReferenceAutomatic || ref == UIContentInsetsReferenceSafeArea) { UIEdgeInsets e = self.simEdges; c.leading += e.left; c.trailing += e.right; }
   CGFloat start = y;
   for (NSCollectionLayoutBoundarySupplementaryItem *x in sec.boundarySupplementaryItems) {
@@ -487,7 +479,7 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
   _environment = [SIMLayoutEnvironment new];
   _environment->_size = CGSizeMake(w, MAX(0, v.bounds.size.height - a.top - a.bottom));
   _environment.traitCollection = v.traitCollection;
-  _sections = [NSMutableArray new]; _sideways = [NSMutableDictionary new]; _backs = [NSMutableArray new];
+  _sections = [NSMutableArray new]; _sideways = [NSMutableDictionary new];
   NSInteger total = v.numberOfSections;
   _whole = nil;
   if (!across && _configuration.boundarySupplementaryItems.count) {
@@ -508,10 +500,6 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
     if (across) y = [self addAcross:s at:y section:i count:count insets:c];
     if (!across) {
     if (i == 0 && [sec->_list grouped] && c.top > 0) c.top *= 2;  // the first group has no footer above it
-    const CGFloat behind = y;
-    // Measured on iOS 18.0: a plain list keeps this above each title. With iOS 27 it isn't measured.
-    if (sec->_list.headerMode != UICollectionLayoutListHeaderModeNone && sec->_list.appearance == UICollectionLayoutListAppearancePlain)
-      y += sec->_list.headerTopPadding >= 0 ? sec->_list.headerTopPadding : Now() ? 0 : 22;
     s->_start = y;
     y = [self addEdges:YES at:y width:w to:s section:i] + c.top;
     CGSize in = CGSizeMake(MAX(0, w - c.leading - c.trailing), _environment->_size.height);
@@ -546,22 +534,11 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
       for (NSInteger r = 0; r <= last; r++)
         s->_items[r].simRow = (SIMListRow){.on = YES, .first = r == (lead ? 1 : 0), .last = r == last, .header = lead && r == 0, .look = sec->_list.appearance,
           .separator = sec->_list.showsSeparators && !(lead && r == 0) && !(inset && r == last),
-          .topSeparator = !Now() && sec->_list.showsSeparators && r == (lead ? 1 : 0) &&
-                          (sec->_list.appearance == UICollectionLayoutListAppearanceGrouped || (sec->_list.appearance == UICollectionLayoutListAppearancePlain && sec->_list.headerMode != UICollectionLayoutListHeaderModeNone))};
+          .topSeparator = NO};
       for (UICollectionViewLayoutAttributes *e in s->_items) e.simSeparator = [sec->_list simSeparatorAt:e.indexPath];
     }
     y = [self addEdges:NO at:y + c.bottom width:w to:s section:i];
     s->_end = y;
-    // It covers the collection view's color, also far above the first section and below the last one.
-    UIColor *behindColor = !sec->_list || sec->_list.appearance >= UICollectionLayoutListAppearanceSidebar ? nil : sec->_list.backgroundColor ?: [sec->_list grouped] ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
-    if (behindColor) {
-      UICollectionViewLayoutAttributes *b = [UICollectionViewLayoutAttributes layoutAttributesForDecorationViewOfKind:@"SIMListBackground" withIndexPath:[NSIndexPath indexPathForItem:0 inSection:i]];
-      const CGFloat far = 2 * v.bounds.size.height, up = i ? 0 : far, down = i + 1 < total ? _configuration.interSectionSpacing : far;
-      b.frame = CGRectMake(-a.left, behind - up, v.bounds.size.width, y - behind + up + down);
-      b.zIndex = -10000;
-      b.simColor = behindColor;
-      [_backs addObject:b];
-    }
     }
     NSInteger di = 0;
     for (NSCollectionLayoutDecorationItem *x2 in sec.decorationItems) {
@@ -627,7 +604,6 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
   NSMutableArray *a = [NSMutableArray new];
   UICollectionView *v = self.collectionView;
   NSInteger i = -1;
-  for (UICollectionViewLayoutAttributes *e in _backs) if (CGRectIntersectsRect(e.frame, r)) [a addObject:e];
   BOOL across = _configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal;
   for (SIMCompositionalSection *s in _sections) {
     i++;
@@ -669,10 +645,7 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
   return nil;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return [self find:k at:p]; }
-- (UICollectionViewLayoutAttributes *)layoutAttributesForDecorationViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
-  for (UICollectionViewLayoutAttributes *e in _backs) if ([e.representedElementKind isEqual:k] && [e.indexPath isEqual:p]) return e;
-  return [self find:k at:p];
-}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForDecorationViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return [self find:k at:p]; }
 - (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { return !CGSizeEqualToSize(b.size, self.collectionView.bounds.size); }
 - (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
   if (!(o.simSelfWidth || o.simSelfHeight)) return NO;

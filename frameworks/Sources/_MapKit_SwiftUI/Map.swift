@@ -86,8 +86,8 @@ public struct MapCameraBounds: Sendable {
   var shown: Projection?, insets = EdgeInsets()
   private(set) var turn = 0.0, isMoved = false
   let feed = PictureFeed()
-  var location: CLLocation?, heading: CLHeading?, ground: Image?, names: Image?, whole: Image?, drawn: Picture?
-  private var position: MapCameraPosition?, content = MKMapRect.null, wrote: MKCoordinateRegion?, there: CLLocation?, looked: Double?, locations: Locations?, isWaiting = false, changes = 0
+  var location: CLLocation?, ground: Image?, names: Image?, whole: Image?, drawn: Picture?
+  private var position: MapCameraPosition?, content = MKMapRect.null, wrote: MKCoordinateRegion?, there: CLLocation?, locations: Locations?, isWaiting = false, changes = 0
   var write: ((MapCameraPosition) -> Void)?, bounds: MapCameraBounds?, tell: ((Projection, Bool) -> Void)?
 
   init() { feed.onChange = { [weak self] in self?.pictureCame() } }
@@ -100,9 +100,7 @@ public struct MapCameraBounds: Sendable {
 
   private final class Locations: NSObject, CLLocationManagerDelegate {
     let manager = CLLocationManager(), found: (CLLocation?) -> Void
-    var turned: ((CLHeading) -> Void)?
-    init(_ found: @escaping (CLLocation?) -> Void) { self.found = found; super.init(); manager.delegate = self; manager.startUpdatingLocation(); manager.startUpdatingHeading() }
-    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) { turned?(newHeading) }
+    init(_ found: @escaping (CLLocation?) -> Void) { self.found = found; super.init(); manager.delegate = self; manager.startUpdatingLocation() }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { found(manager.location) }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { found(locations.last) }
   }
@@ -110,7 +108,6 @@ public struct MapCameraBounds: Sendable {
     guard locations == nil else { return }
     location = CLLocationManager().location
     locations = Locations { [weak self] place in MainActor.assumeIsolated { guard let self, let place else { return }; self.location = place; self.changed() } }
-    locations?.turned = { [weak self] heading in MainActor.assumeIsolated { self?.heading = heading; self?.changed() } }
   }
   /// Views are told once per turn of the run loop, and never while they are being made.
   func changed() {
@@ -138,12 +135,7 @@ public struct MapCameraBounds: Sendable {
     case .rect(let rect): return fit(rect)
     case .camera(let camera): return Projection(lookingAt: camera.centerCoordinate, from: camera.distance, in: size, heading: camera.heading, pitch: camera.pitch).inside(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
     case .item(let item): return fit(.around([item.placemark.coordinate]))
-    case .user(let turns, let fallback):
-      locate()
-      guard let location else { return target(fallback, size) }
-      var seen = fit(.around([location.coordinate]))
-      if turns, let heading { let place = seen.point(location.coordinate); seen.set(heading: heading.magneticHeading, pitch: 0); seen = seen.dragged(from: seen.point(location.coordinate), to: place) }
-      return seen
+    case .user(_, let fallback): locate(); return location.map { fit(.around([$0.coordinate])) } ?? target(fallback, size)
     }
   }
   /// Where the map should be now. It stays where it is until the app asks for something new.
@@ -157,7 +149,6 @@ public struct MapCameraBounds: Sendable {
     if !isMoved {
       if case .automatic = new.kind, bounds != content { isNew = true }
       if new.followsUserLocation, location?.coordinate.latitude != there?.coordinate.latitude || location?.coordinate.longitude != there?.coordinate.longitude { isNew = true }
-      if case .user(true, _) = new.kind, heading?.magneticHeading != looked { isNew = true }
     }
     position = new; content = bounds
     if !isNew, let goal {
@@ -165,7 +156,7 @@ public struct MapCameraBounds: Sendable {
       if isMoved { set(Projection(center: goal.center, scale: goal.scale, size: size, heading: goal.heading, pitch: goal.pitch)); return self.goal! }
     }
     let next = target(new, size)!
-    there = location; looked = heading?.magneticHeading
+    there = location
     set(self.bounds?.holding(next) ?? next)
     return goal!
   }
@@ -439,7 +430,7 @@ struct MapStage: View, Animatable {
     return (marks + (chosen.map { look.chosen?($0) ?? Self.marks($0) } ?? [])).compactMap {
       switch $0.kind {
       case .view(let place, let anchor, let content): Pin(id: $0.id, mark: $0, place: place, anchor: anchor, content: content)
-      case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content(.init(heading: model.heading, location: $0))) }
+      case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content(.init(heading: nil, location: $0))) }
       case .shape: nil
       }
     }
@@ -486,11 +477,10 @@ struct MapStage: View, Animatable {
       pin.content
         .environment(\.markColor, pin.mark.tint.map { AnyShapeStyle($0) })
         .environment(\.markIsSelected, tag != nil && tag == selected)
-        .modifier(Spoken(title: pin.mark.spoken, isButton: tag != nil && select != nil, isSelected: tag != nil && tag == selected))
         .overlay(alignment: .bottom) {
           if let title = pin.mark.title, hasTitle {
             title.font(.system(size: 11, weight: .semibold)).foregroundStyle(isDark ? Color.white : Color.black).shadow(color: halo, radius: 1).shadow(color: halo, radius: 1)
-              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: Self.titleGap(pin.anchor)).allowsHitTesting(false).accessibilityHidden(true)
+              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: Self.titleGap(pin.anchor)).allowsHitTesting(false)
           }
         }
         .fixedSize()
@@ -501,16 +491,6 @@ struct MapStage: View, Animatable {
 private struct SelectingFeature: ViewModifier {
   let action: ((CGPoint) -> Void)?
   func body(content: Content) -> some View { if let action { content.contentShape(Rectangle()).onTapGesture(coordinateSpace: .local) { action($0) } } else { content } }
-}
-/// A marker with a name is one element, as large as its pin. Others are what their views are.
-private struct Spoken: ViewModifier {
-  let title: Text?, isButton: Bool, isSelected: Bool
-  func body(content: Content) -> some View {
-    if let title {
-      content.accessibilityElement(children: .combine).accessibilityLabel(title)
-        .accessibilityAddTraits(isButton ? isSelected ? [.isButton, .isSelected] : .isButton : [])
-    } else { content }
-  }
 }
 private struct Selecting: ViewModifier {
   let action: (() -> Void)?

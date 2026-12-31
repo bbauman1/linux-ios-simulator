@@ -502,20 +502,10 @@ struct GlassSegments: View {
     let children: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
     @State private var pressed: Int?
     @State private var drag: (from: Int, distance: CGFloat)?
-    @State private var room = Room()
     @Environment(\.colorScheme) private var scheme
-    /// How wide a segment is.
-    private final class Room { nonisolated(unsafe) var step: CGFloat = 1; nonisolated init() {} }
     var body: some View {
-        SegmentRow(spacing: 0) {
-            ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                    .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
-                    .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
-            }
-        }
-        .background { GeometryReader { space in
-            let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0)), _ = room.step = max(step, 1)
+        GeometryReader { space in
+            let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0))
             let x = drag.map { min(max(step * CGFloat($0.from) + $0.distance, 0), last) } ?? (pressed ?? current).map { step * CGFloat($0) }
             ZStack(alignment: .topLeading) {
                 Capsule().fill(Color.tertiaryFill)
@@ -524,15 +514,22 @@ struct GlassSegments: View {
                         .frame(width: step - 4, height: space.size.height - 4).offset(x: x + 2, y: 2)
                         .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
                 }
+                HStack(spacing: 0) {
+                    ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                        child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                            .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
+                            .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
+                    }
+                }
             }
-        } }
-        .gesture(DragGesture(minimumDistance: 3).onChanged { value in
-            drag = (drag?.from ?? nearest(value.startLocation.x - room.step / 2, room.step), value.translation.width)
-        }.onEnded { value in
-            let end = nearest(room.step * CGFloat(drag?.from ?? current ?? 0) + value.translation.width, room.step)
-            drag = nil
-            choose(end)
-        })
+            .gesture(DragGesture(minimumDistance: 3).onChanged { value in
+                drag = (drag?.from ?? nearest(value.startLocation.x - step / 2, step), value.translation.width)
+            }.onEnded { value in
+                let end = nearest(step * CGFloat(drag?.from ?? current ?? 0) + value.translation.width, step)
+                drag = nil
+                choose(end)
+            })
+        }
         .frame(height: 32)
     }
     private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(Int((x / step).rounded()), 0), max(children.count - 1, 0)) }

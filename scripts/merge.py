@@ -640,6 +640,9 @@ def main():
         for run in live(queue): print(f"In test for {(time.time() - run['since']) / 60:.0f} minutes, {run['kind']}: {names_of(queue, run['prs'])}")
         if not queue["waiting"]: print("Nothing is waiting")
         return
+    # Main is the code of the launch release for now. The newer work is on the branch "next", and what waits in the queue is made for that.
+    # Reverting the commit that added these lines brings all of it back.
+    sys.exit("Nothing is merged into main right now, because it holds exactly the code of the release. Newer work is on the branch next. Leave your branch as it is")
     if sys.argv[1:] == ["--work"]: return wait_for()
     if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
         if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None

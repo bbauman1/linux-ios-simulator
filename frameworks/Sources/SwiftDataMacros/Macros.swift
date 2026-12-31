@@ -83,8 +83,6 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         }
       }
       """,
-      "nonisolated internal func access<_M>(keyPath: KeyPath<\(raw: name), _M>) { _$observationRegistrar.access(self, keyPath: keyPath) }",
-      "nonisolated internal func withMutation<_M, _R>(keyPath: KeyPath<\(raw: name), _M>, _ mutation: () throws -> _R) rethrows -> _R { try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation) }",
       "struct _SwiftDataNoType { }",
     ]
   }

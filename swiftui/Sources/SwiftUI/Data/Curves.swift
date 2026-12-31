@@ -48,7 +48,7 @@ public struct Spring: Hashable, Sendable {
         return ((b * exp(a * t) - a * exp(b * t)) / (b - a), (exp(a * t) - exp(b * t)) / (a - b))
     }
 }
-extension VectorArithmetic { fileprivate func scaled(_ factor: Double) -> Self { scaled(by: factor) } }
+extension VectorArithmetic { fileprivate func scaled(_ factor: Double) -> Self { var copy = self; copy.scale(by: factor); return copy } }
 
 /// Maps the part of the time that has passed to the part of the way that is done.
 public struct UnitCurve: Hashable, Sendable {

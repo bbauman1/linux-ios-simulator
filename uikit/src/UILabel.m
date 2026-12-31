@@ -1,10 +1,4 @@
-#import <objc/runtime.h>
 #import "UIKitPrivate.h"
-
-static BOOL SIMSizesItself(UILabel *l) {
-  SEL size = @selector(intrinsicContentSize);
-  return class_getMethodImplementation(object_getClass(l), size) != class_getMethodImplementation([UILabel class], size);
-}
 
 @implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -99,14 +93,6 @@ static BOOL SIMSizesItself(UILabel *l) {
 // Auto Layout: always offer the full unwrapped width, with the height that the
 // width from the last solve needs.
 - (CGSize)simLayoutIntrinsicSize {
-  if (_numberOfLines != 1 && _preferredMaxLayoutWidth <= 0 && _layoutWidth > 0 && SIMSizesItself(self)) {
-    // A subclass is asked again and finds the width in preferredMaxLayoutWidth, as on iOS.
-    CGSize free = self.intrinsicContentSize;
-    _preferredMaxLayoutWidth = _layoutWidth;
-    CGSize s = self.intrinsicContentSize;
-    _preferredMaxLayoutWidth = 0;
-    return CGSizeMake(s.width < 0 ? s.width : free.width, s.height);
-  }
   if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || _layoutWidth <= 0) return self.intrinsicContentSize;
   CGSize free = self.intrinsicContentSize;
   if (_layoutWidth >= free.width) return free;

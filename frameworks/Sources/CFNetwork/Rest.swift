@@ -250,6 +250,7 @@ nonisolated(unsafe) public let kCFHTTPAuthenticationSchemeXMobileMeAuthToken: CF
 nonisolated(unsafe) public let kCFHTTPAuthenticationUsername: CFString = "kCFHTTPAuthenticationUsername"
 public func CFHTTPMessageApplyCredentialDictionary(_ a: CFHTTPMessage, _ b: CFHTTPAuthentication, _ c: CFDictionary, _ d: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFHTTPMessageApplyCredentials(_ a: CFHTTPMessage, _ b: CFHTTPAuthentication, _ c: CFString?, _ d: CFString?, _ e: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
+nonisolated(unsafe) public let kCFHTTPVersion1_1: CFString = "HTTP/1.1"
 public func CFFTPCreateParsedResourceListing(_ a: CFAllocator?, _ b: UnsafePointer<UInt8>, _ c: CFIndex, _ d: UnsafeMutablePointer<Unmanaged<CFDictionary>?>?) -> CFIndex { _missing("CFFTPCreateParsedResourceListing") }
 nonisolated(unsafe) public let kCFFTPResourceGroup: CFString = "kCFFTPResourceGroup"
 nonisolated(unsafe) public let kCFFTPResourceLink: CFString = "kCFFTPResourceLink"

@@ -48,10 +48,6 @@ private struct OpenURLModifier: ViewModifier {
     }
 }
 extension View { nonisolated public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { modifier(OpenURLModifier(action: action)) } }
-extension View {
-    /// Links in here open in the app itself if they can. Here they are only printed either way.
-    nonisolated public func onOpenURL(prefersInApp: Bool) -> some View { environment(\.openURL, OpenURLAction { _ in .systemAction(prefersInApp: prefersInApp) }) }
-}
 
 #if canImport(FoundationAdditions)
 /// The only activity that arrives here is a link to a web page. A view that waits for another type never hears of one.

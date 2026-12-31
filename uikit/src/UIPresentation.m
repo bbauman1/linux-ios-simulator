@@ -22,7 +22,6 @@ static SIMTransitionCoordinator *gCoordinator;
   SIMTransitionCoordinator *c = [self new];
   c->_container = container; c->_from = from; c->_to = to; c->_animated = a; c->_transitionDuration = a ? d : 0;
   c->_presentationStyle = UIModalPresentationNone;
-  c->_targetTransform = CGAffineTransformIdentity;
   c->_alongside = [NSMutableArray new]; c->_after = [NSMutableArray new];
   return gCoordinator = c;
 }
@@ -38,9 +37,6 @@ static SIMTransitionCoordinator *gCoordinator;
   return !animation || !_ran;
 }
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
-- (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
-- (CGFloat)completionVelocity { return 1; }
-- (BOOL)isInterruptible { return NO; }
 - (void)simInteractionStarted { _initiallyInteractive = _interactive = YES; }
 - (void)simInteractionEnded:(BOOL)cancelled { _interactive = NO; _cancelled = cancelled; for (void (^b)(id) in [_changes copy]) b(self); }
 - (UIView *)containerView { return _container; }
@@ -296,10 +292,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
-// An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
-// Otherwise it stays there until the dismissal, as side menus that push the screen away need.
+// An animator may move the screen behind into its container; afterwards it goes back.
 - (void)rememberHomes {
-  if (_homes) return;
   _homes = [NSMutableArray new];
   for (UIView *v = _below.view; v.superview && _homes.count < 2; v = v.superview) [_homes addObject:@[ v, v.superview, @([v.superview.subviews indexOfObjectIdenticalTo:v]) ]];
 }
@@ -494,12 +488,6 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 
 #pragma mark Placing
-// Measured on Apple's simulator: springs without bounce, at an angular frequency of 18 for what comes from below, 22 for alerts and 22.5 for action sheets.
-- (NSTimeInterval)simTime {
-  if (self.alert) return 9.2334 / (((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet ? 22.5 : 22);
-  if (self.popover) return 0;
-  return _style == UIModalPresentationPageSheet || _shown.modalTransitionStyle == UIModalTransitionStyleCoverVertical ? 9.2334 / 18 : 0;
-}
 - (void)place:(BOOL)open {
   CGRect b = _stage.bounds;
   if (self.alert) {
@@ -507,12 +495,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
     _card.frame = b;
     _shown.view.bounds = _card.bounds; _shown.view.center = CGPointMake(b.size.width / 2, b.size.height / 2);  // the window can get another size
     _card.alpha = open || bottom ? 1 : 0;
-    CGFloat top = b.size.height, large = Glass() ? 1.15 : self.leaving ? 1 : 1.2;  // on iOS 18 an alert only fades when it goes
-    if (bottom && !open) {
-      if (!self.leaving) [_shown.view layoutIfNeeded];
-      for (UIView *v in _shown.view.subviews) if (!v.hidden) top = MIN(top, v.frame.origin.y);
-    }
-    _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height - top) : CGAffineTransformMakeScale(large, large);
+    _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height / 2) : CGAffineTransformMakeScale(1.15, 1.15);
   } else if (self.popover) {
     if (open) [self placeBubble];
     [(_UIPopoverView *)_card setShownPart:open ? 1 : 0];
@@ -907,7 +890,7 @@ void SIMAdaptPresentations(UIViewController *below) {
     animator = [t animationControllerForPresentedController:vc presentingController:root sourceController:self];
   SIMZoom *zoom = animator || !a || alert || sheet || p.popover ? nil : [SIMZoom zoomFor:vc];
   animator = animator ?: zoom;
-  NSTimeInterval time = animator ? [animator transitionDuration:p] : p.simTime ?: p.popover ? 0.25 : 0.4;
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.25 : 0.4;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:root to:vc animated:a duration:time];
   k.presentationStyle = p.style;
   if (!alert && [c.delegate respondsToSelector:@selector(presentationController:willPresentWithAdaptiveStyle:transitionCoordinator:)])
@@ -938,7 +921,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
-    if (covers || p.transitionWasCancelled) [p goHome];
+    [p goHome];
     p.busy = NO;
     if (p.transitionWasCancelled) {
       vc.simInTransition = root.simInTransition = NO;
@@ -976,7 +959,7 @@ void SIMAdaptPresentations(UIViewController *below) {
     [p rememberHomes];
     [p simStart:time alongside:show];
   } else if (!a) [UIView performWithoutAnimation:^{ show(); end(YES); }];
-  else if (p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
+  else if (sheet) [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
 }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
@@ -1008,7 +991,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   if (a && !alert && p.style != UIModalPresentationPageSheet && !p.popover && [t respondsToSelector:@selector(animationControllerForDismissedController:)]) animator = [t animationControllerForDismissedController:vc];
   SIMZoom *zoom = animator || !a || alert || p.style == UIModalPresentationPageSheet || p.popover ? nil : [SIMZoom zoomFor:vc];
   animator = animator ?: zoom;
-  NSTimeInterval time = animator ? [animator transitionDuration:p] : p.simTime ?: p.popover ? 0.2 : 0.35;
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
   k.presentationStyle = p.style;
   vc.beingDismissed = YES;
@@ -1061,8 +1044,7 @@ void SIMAdaptPresentations(UIViewController *below) {
     p.simInteractor = [t respondsToSelector:@selector(interactionControllerForDismissal:)] ? [t interactionControllerForDismissal:animator] : zoom.interactor;
     [p rememberHomes];
     [p simStart:time alongside:hide];
-  } else if (a && p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:hide completion:end];
-  else if (a) [UIView animateWithDuration:time animations:hide completion:end];
+  } else if (a) [UIView animateWithDuration:time animations:hide completion:end];
   else [UIView performWithoutAnimation:^{ hide(); end(YES); }];
 }
 @end

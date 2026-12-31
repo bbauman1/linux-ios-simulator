@@ -563,17 +563,13 @@ extension NSSortDescriptor {
   /// The name of the property. Only for descriptors that were made with one.
   public var key: String? { objc_getAssociatedObject(self, Self.nameKey) as? String }
   public convenience init(key: String?, ascending: Bool, comparator: Comparator? = nil) {
-    self.init(keyPath: whole(Any.self), ascending: ascending, comparator: Self._comparator(key: key, comparator)); _name(key)
-  }
-  /// For subclasses in other modules, which can't call the initializer above.
-  public static func _comparator(key: String?, _ comparator: Comparator? = nil) -> Comparator {
     let path = key?.split(separator: ".").map(String.init) ?? []
-    return { a, b in
+    self.init(keyPath: whole(Any.self), ascending: ascending, comparator: { a, b in
       let a = KeyValue.value(a, path: path), b = KeyValue.value(b, path: path)
       return comparator?(a ?? NSNull(), b ?? NSNull()) ?? Operand.sortOrder(a, b)
-    }
+    })
+    objc_setAssociatedObject(self, Self.nameKey, key, .OBJC_ASSOCIATION_RETAIN)
   }
-  public func _name(_ key: String?) { objc_setAssociatedObject(self, Self.nameKey, key, .OBJC_ASSOCIATION_RETAIN) }
   public func _order(_ a: Any, _ b: Any) -> ComparisonResult { compare(a, to: b) }
 }
 /// A key path to the object itself. The one for `Any` takes every object.

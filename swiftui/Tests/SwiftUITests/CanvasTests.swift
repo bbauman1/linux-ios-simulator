@@ -114,11 +114,6 @@ import Testing
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
     }
-    @Test func blursInARowAreOne() {
-        let node = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 6)); c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.addFilter(.blur(radius: 4)); c.fill(box, with: .foreground) }).children[0]
-        #expect(node.blurRadius == 6 && node.children[0].colors != nil && node.children[0].children[0].blurRadius == 5)
-        #expect(node.children[0].children[0].children[0].blurRadius == 0)
-    }
     @Test func colorsCanBeMixedByAMatrix() {
         var matrix = ColorMatrix()
         #expect(matrix.r1 == 1 && matrix.g2 == 1 && matrix.b3 == 1 && matrix.a4 == 1 && matrix.r2 == 0)

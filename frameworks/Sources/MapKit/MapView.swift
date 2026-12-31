@@ -486,16 +486,6 @@ extension MKMapViewDelegate {
     init(_ map: MKMapView) { self.map = map; super.init(); manager.delegate = self; manager.startUpdatingLocation() }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { MainActor.assumeIsolated { map?.moved(to: manager.location) } }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { MainActor.assumeIsolated { map?.moved(to: locations.last) } }
-    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) { MainActor.assumeIsolated { map?.turned(to: newHeading) } }
-  }
-  /// The top of the map is where the top of the device points.
-  private func turned(to heading: CLHeading) {
-    guard userTrackingMode == .followWithHeading else { return }
-    userLocation.heading = heading
-    delegate?.mapView(self, didUpdate: userLocation)
-    let camera = camera; camera.heading = heading.magneticHeading
-    if let place = userLocation.location { camera.centerCoordinate = place.coordinate }
-    setCamera(camera, animated: false)
   }
   private func locate() {
     guard showsUserLocation else {
@@ -521,13 +511,8 @@ extension MKMapViewDelegate {
   }
   open func setUserTrackingMode(_ mode: MKUserTrackingMode, animated: Bool) {
     guard mode != userTrackingMode else { return }
-    let turned = userTrackingMode == .followWithHeading
     userTrackingMode = mode
     if mode != .none { showsUserLocation = true; follow(animated: animated) }
-    if mode == .followWithHeading { locations?.manager.startUpdatingHeading() } else if turned {
-      locations?.manager.stopUpdatingHeading(); userLocation.heading = nil
-      if mode == .follow { let camera = camera; camera.heading = 0; setCamera(camera, animated: animated) }
-    }
     tracker.update()
     delegate?.mapView(self, didChange: mode, animated: animated)
   }
@@ -632,7 +617,7 @@ extension MKMapViewDelegate {
     show(annotations.filter { views[ObjectIdentifier($0)] == nil })
     let new = shapes.filter { renderers[ObjectIdentifier($0.overlay)] == nil }
     if !new.isEmpty, let delegate {
-      let made = new.map { shape in let r = delegate.mapView(self, rendererFor: shape.overlay); r.attach(to: self); renderers[ObjectIdentifier(shape.overlay)] = r; return r }
+      let made = new.map { shape in let r = delegate.mapView(self, rendererFor: shape.overlay); r.map = self; renderers[ObjectIdentifier(shape.overlay)] = r; return r }
       delegate.mapView(self, didAdd: made)
       redrawShapes()
     }

@@ -56,6 +56,7 @@ public final class CFHTTPMessage: @unchecked Sendable {
     let it = CFHTTPMessage(isRequest: isRequest, isComplete: isComplete); it.method = method; it.url = url; it.status = status; it.line = line; it.version = version; it.fields = fields; it.body = body; it.head = head; return it
   }
 }
+public let kCFHTTPVersion1_0 = "HTTP/1.0" as NSString, kCFHTTPVersion2_0 = "HTTP/2.0" as NSString, kCFHTTPVersion3_0 = "HTTP/3.0" as NSString
 public let kCFHTTPAuthenticationSchemeBasic = "Basic" as NSString, kCFHTTPAuthenticationSchemeDigest = "Digest" as NSString
 
 public func CFHTTPMessageGetTypeID() -> CFTypeID { 0xCF48 }

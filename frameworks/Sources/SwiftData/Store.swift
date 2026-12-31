@@ -4,9 +4,6 @@ import Foundation
 final class Store: SQLiteFile, @unchecked Sendable {
   let identifier = UUID().uuidString
   var isInMemory: Bool { path == ":memory:" }
-  /// See History.swift.
-  let historyLock = NSLock()
-  var history: [DefaultHistoryTransaction] = []
   private struct Listener { weak var context: ModelContext? }
   private var listeners: [Listener] = []
 

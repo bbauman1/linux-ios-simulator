@@ -473,7 +473,7 @@ class Branches:
             return self.assign([w for w in words if w != op], op[0], ["1"])
         # A call for what it does
         for k, t in enumerate(words):
-            if t in self.impure and t not in PAIRS and self.masked():
+            if t in self.impure and self.masked():
                 raise Problem(f"{t} changes something")
         if len(words) > 3 and words[0] in self.textures and words[1] == "." and words[2] == "write":
             self.new()
@@ -566,7 +566,7 @@ class Branches:
                     k = solid(ts, k - 1, -1) if k else -1
                     before = k if k >= 0 and ts[k] in self.passes else before
                 if ts[i] == "(" and before >= 0 and ts[before] in self.passes and (before == 0 or ts[solid(ts, before - 1, -1)] not in (".", "->")):
-                    values = [v for v in self.defaults.get(ts[before], [])[len(commas(ts[i + 1:end])) if inside.strip() else 0:] if v.strip()]  # another function of the name may have more parameters
+                    values = self.defaults.get(ts[before], [])[len(commas(ts[i + 1:end])) if inside.strip() else 0:]
                     inside = ", ".join(([inside] if inside.strip() else []) + values + ["tm_on"])
                 out.append(ts[i] + inside + ts[end])
                 i = end + 1
@@ -586,12 +586,6 @@ class Branches:
                 else:
                     raise Problem("a counter inside an expression")
                 i += 1
-                continue
-            if ts[i] in PAIRS and self.masked() and ts[solid(ts, i + 1)] == "(" and ts[solid(ts, i - 1, -1)] not in (".", "->"):
-                i = solid(ts, i + 1)
-                end = closing(ts, i)
-                out.append(f"tm_on_{ts[solid(ts, i - 1, -1)]}(tm_on, {self.expression(ts[i + 1:end])})")
-                i = end + 1
                 continue
             if ts[i] in self.impure and self.masked():
                 raise Problem(f"{ts[i]} changes something")
@@ -1457,9 +1451,7 @@ class Library:
             self.shaders[name] = (result, parameters)
             text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool);\n'
                      f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n"
-                     f"  const bool quads = {lazily.removesuffix(', true') if derived == 'always' else ' || '.join(levels) or 'false'};\n"
-                     # One pixel by itself takes the same time either way, unless its neighbours have to run too.
-                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= (quads ? 1 : 3)) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {targets}, quads{', true' if derived == 'always' and self.constants else ''});\n"
+                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 3) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {targets}, {lazily if derived == 'always' else ' || '.join(levels) or 'false'});\n"
                      f"  else tm_one_{name}(a, s, colors, depths, live);\n}}\n")
         return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}, .more = &tm_more_{name}}}'
 
@@ -1677,15 +1669,7 @@ class Library:
         if rows:
             body = re.sub(rf"\b(?:device|constant)\s+(?:const\s+)?({rows})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", lambda m: (self.rows.add(m[1]), f"tm_Rows_{m[1]} {m[2]}")[1], body)
         body = re.sub(r'^(#[^\n"]*"[^\n"]*")[ \d]+$', r"\1", body, flags=re.M)  # which file included which no longer fits
-        body = fitting(plain_enums(body))
-        body = re.sub(r"\btypedef\s+struct(?:\s+(\w+))?\s*\{([^{}]*)\}\s*(\w+)\s*;", lambda m: m[0] if m[1] and m[1] != m[3] else f"struct {m[3]} {{{m[2]}}};", body)
         body = eight(Library(plain=True).rewrite(discards(body), name))
-        # A field may be called xyz, which reads like a part of a vector.
-        for n, fields in self.structs.items():
-            for _, f, _, _ in fields:
-                if re.fullmatch(r"[xyzw]{2,4}|[rgba]{2,4}", f):
-                    ways = "template <int... I_> TM_IN const auto &tm_s() const { static_assert(sizeof...(I_) == %d); return %s; } template <int... I_> TM_IN auto &tm_ref() { return %s; }" % (len(f), f, f)
-                    body = re.sub(rf"\bstruct\s+{own(n)}\s*\{{", lambda m: m[0] + " " + ways, body, count=1)
         body = "".join(f"struct {own(n)}; typedef Rows<{own(n)}> tm_Rows_{n};\n" for n in sorted(self.rows)) + body
         body = re.sub(r"\bfor\s*\(", '_Pragma("clang loop unroll(full)") for (', body)
         return body, words
@@ -1821,15 +1805,11 @@ class Library:
         out = "namespace tm_plain {\nusing namespace metal;\n"
         for n in order:
             held = self.halves and n in self.stored
-            fields = "".join(f" {'const void *' if '*' in kind else ' '.join('metal::' + w if w in OBJECTS else HALVES.get(w, w) if held else w for w in kind.split())} {f}{f'[{size}]' if size else ''};" for kind, f, size, _ in self.structs[n])
+            fields = "".join(f" {' '.join(HALVES.get(w, w) if held else w for w in kind.split())} {f}{f'[{size}]' if size else ''};" for kind, f, size, _ in self.structs[n])
             out += f"struct {n} {{{fields} }};\n"
         out += "}\n"
 
         def each(call, kind, field, size, end=""):  # structs in an array one by one, since the header's functions for arrays don't know them
-            if "*" in kind or OBJECTS & set(kind.split()):  # what an argument buffer points to, never written
-                if size or call == "one_of":
-                    return "" if call == "one_of" else f"for (int k = 0; k < (int)(sizeof p.{field} / sizeof *p.{field}); k++) tm_object(o.{field}[k], p.{field}[k]);"
-                return f"tm_object(o.{field}, p.{field});"
             if size and kind in self.structs:
                 return f"for (int k = 0; k < (int)(sizeof p.{field} / sizeof *p.{field}); k++) {call}(o.{field}[k], p.{field}[k]{end});"
             return f"{call}(o.{field}, p.{field}{end});"
@@ -2327,10 +2307,6 @@ def only_read(text):
     return "".join(ts), found
 
 
-# What a struct can hold beside numbers
-OBJECTS = {"array", "sampler", "texture2d", "texture2d_array", "texturecube", "texturecube_array", "texture3d", "depth2d", "depth2d_array", "depthcube"}
-# Functions that give a second number through a reference
-PAIRS = {"sincos", "modf"}
 SMALL = r"(u?short|u?char)[234]?"
 # Types of tapsim_metal_wide.h whose names shaders give to things of their own
 TAKEN = {"F", "I", "U", "B", "V", "K", "Mat", "Array", "Rows"}
@@ -2423,39 +2399,6 @@ def preprocess(path, args):
     return re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole)
 
 
-def fitting(text):
-    """float(0.5) for 0.5 in calls of functions with several versions: the C++ number is a double, which fits a float and a vector equally well"""
-    ts, names, twice = tokens(text), set(), set()
-    calls = [k for k, t in enumerate(ts) if t == "(" and re.fullmatch(r"[A-Za-z_]\w*", ts[solid(ts, k - 1, -1)] if k else "")]
-    for k in calls:
-        name, after = ts[solid(ts, k - 1, -1)], solid(ts, closing(ts, k) + 1)
-        if after < len(ts) and ts[after] == "{" and name not in ("if", "for", "while", "switch"):
-            (twice if name in names else names).add(name)
-    for k in calls:
-        if ts[solid(ts, k - 1, -1)] in twice:
-            end, depth = closing(ts, k), 0
-            for n in range(k + 1, end):
-                depth += (ts[n] in ("(", "[", "{")) - (ts[n] in (")", "]", "}"))
-                if depth == 0 and re.fullmatch(r"(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?[fFhH]?", ts[n]) and ts[solid(ts, n - 1, -1)] in ("(", ",") and ts[solid(ts, n + 1)] in (")", ","):
-                    ts[n] = f"float({ts[n]})"
-    return "".join(ts)
-
-
-def plain_enums(text):
-    """Values of an enum as the numbers they are, so that eight pixels can have eight different ones"""
-    found = [(m[3], m[2] or "int", m.span()) for m in re.finditer(r"\btypedef\s+enum\b(?!\s+(?:class|struct)\b)(\s+\w+)?\s*(?::\s*(\w+)\s*)?\{[^{}]*\}\s*(\w+)\s*;", text)]
-    found += [(m[1], m[2] or "int", m.span()) for m in re.finditer(r"(?<!typedef )\benum\s+(?!class\b|struct\b)(\w+)\s*(?::\s*(\w+)\s*)?\{[^{}]*\}\s*;", text)]
-    kinds = {name.strip(): kind for name, kind, _ in found}
-    if not kinds:
-        return text
-    out, at = [], 0
-    names = re.compile(r"(?:\benum\s+)?(?<![\w.])(" + "|".join(map(re.escape, kinds)) + r")\b(?!\s*::)")
-    for start, end in sorted(span for *_, span in found):
-        out += [names.sub(lambda m: kinds[m[1]], text[at:start]), text[start:end]]
-        at = end
-    return "".join(out) + names.sub(lambda m: kinds[m[1]], text[at:])
-
-
 def compile_file(path, args, texts):
     whole, scoped = opened(texts[path])
     library = Library()
@@ -2486,8 +2429,6 @@ def compile_file(path, args, texts):
         except (Problem, ValueError, IndexError, KeyError) as problem:
             if args.verbose:
                 sys.stderr.write(f"{name} will run one pixel at a time: {problem}\n")
-    if os.environ.get("TAPSIM_METAL_ONE"):  # to compare the results
-        eights = {}
     if args.verbose:
         for name, why in library.stays.items():
             sys.stderr.write(f"{name}: pixels that go different ways are drawn one at a time: {why}\n")

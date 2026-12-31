@@ -14,7 +14,7 @@ public struct CKError: CustomNSError, LocalizedError, Hashable, @unchecked Senda
         case notAuthenticated, permissionFailure, unknownItem, invalidArguments, resultsTruncated, serverRecordChanged, serverRejectedRequest
         case assetFileNotFound, assetFileModified, incompatibleVersion, constraintViolation, operationCancelled, changeTokenExpired, batchRequestFailed
         case zoneBusy, badDatabase, quotaExceeded, zoneNotFound, limitExceeded, userDeletedZone, tooManyParticipants, alreadyShared, referenceViolation
-        case managedAccountRestricted, participantMayNeedVerification, serverResponseLost, assetNotAvailable, accountTemporarilyUnavailable, participantAlreadyInvited
+        case managedAccountRestricted, participantMayNeedVerification, serverResponseLost, assetNotAvailable, accountTemporarilyUnavailable
 
         public static func ~= (code: Code, error: any Error) -> Bool { (error as? CKError)?.code == code }
     }

@@ -26,13 +26,13 @@
 - (void)scrollViewWillEndDragging:(UIScrollView *)s withVelocity:(CGPoint)v targetContentOffset:(inout CGPoint *)t {
   UICollectionLayoutSectionOrthogonalScrollingBehavior b = _simInfo->_behavior;
   if (b == UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous || !_simInfo->_groups.count) return;
-  CGFloat page = self.bounds.size.width, least = -self.contentInset.left, most = MAX(least, self.contentSize.width - page + self.contentInset.right), now = self.contentOffset.x;
+  CGFloat page = self.bounds.size.width, most = MAX(0, self.contentSize.width - page), now = self.contentOffset.x;
   NSMutableArray<NSNumber *> *stops = [NSMutableArray new];
   if (b == UICollectionLayoutSectionOrthogonalScrollingBehaviorPaging) for (CGFloat x = 0; x < self.contentSize.width; x += page) [stops addObject:@(MIN(x, most))];
   else for (NSValue *g in _simInfo->_groups) {
     CGPoint p = g.CGPointValue;
     CGFloat x = b == UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPagingCentered ? p.x + p.y / 2 - page / 2 : p.x;
-    [stops addObject:@(MAX(least, MIN(x, most)))];
+    [stops addObject:@(MAX(0, MIN(x, most)))];
   }
   BOOL paging = b != UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuousGroupLeadingBoundary;
   if (_simInfo->_flipped) {  // the same stops, counted from the right
@@ -40,8 +40,7 @@
     for (NSNumber *n in stops.reverseObjectEnumerator) [turned addObject:@(most - n.doubleValue)];
     stops = turned;
   }
-  // Paging goes to the stop nearest to where the finger's speed leads.
-  CGFloat from = t->x, best = stops[0].doubleValue;
+  CGFloat from = paging ? now : t->x, best = stops[0].doubleValue;
   if (paging && fabs(v.x) > 0.2) {  // a flick goes to the next stop
     if (v.x > 0) { best = stops.lastObject.doubleValue; for (NSNumber *n in stops) if (n.doubleValue > now + 0.5) { best = n.doubleValue; break; } }
     else for (NSNumber *n in stops) if (n.doubleValue < now - 0.5) best = n.doubleValue;
@@ -414,17 +413,10 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
     s.simInfo = side[n];
     if (!CGRectEqualToRect(s.frame, side[n]->_frame)) s.frame = side[n]->_frame;
     CGSize c = CGSizeMake(side[n]->_width, side[n]->_frame.size.height);
-    if (side[n]->_behavior == UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPagingCentered && side[n]->_groups.count) {
-      // The first and the last group rest in the middle too. Measured on iOS 18.0.
-      CGFloat first = MAX(0, (s.bounds.size.width - side[n]->_groups.firstObject.CGPointValue.y) / 2), last = MAX(0, (s.bounds.size.width - side[n]->_groups.lastObject.CGPointValue.y) / 2);
-      s.contentInset = side[n]->_flipped ? UIEdgeInsetsMake(0, last, 0, first) : UIEdgeInsetsMake(0, first, 0, last);
-    }
     if (!CGSizeEqualToSize(c, s.contentSize)) {
-      CGFloat left = s.contentSize.width > 0 ? s.contentSize.width - s.bounds.size.width - s.contentOffset.x : -s.contentInset.right;  // still to go to the right
-      const BOOL fresh = s.contentSize.width <= 0;
+      CGFloat left = s.contentSize.width > 0 ? s.contentSize.width - s.bounds.size.width - s.contentOffset.x : 0;  // still to go to the right
       s.contentSize = c;
-      if (fresh && !side[n]->_flipped) s.contentOffset = CGPointMake(-s.contentInset.left, 0);
-      if (side[n]->_flipped) s.contentOffset = CGPointMake(MAX(-s.contentInset.left, c.width - s.bounds.size.width - left), 0);
+      if (side[n]->_flipped) s.contentOffset = CGPointMake(MAX(0, c.width - s.bounds.size.width - left), 0);
     }
     UICollectionLayoutSectionOrthogonalScrollingProperties *own = side[n]->_properties;
     s.decelerationRate = own.decelerationRate > 0 ? own.decelerationRate : side[n]->_behavior == UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous ? UIScrollViewDecelerationRateNormal : UIScrollViewDecelerationRateFast;

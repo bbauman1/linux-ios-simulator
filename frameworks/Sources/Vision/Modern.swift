@@ -447,7 +447,7 @@ func _run<O: VNObservation>(_ request: VNRequest, _ region: NormalizedRect, _ pi
 }
 private final class Lock<T>: @unchecked Sendable { private var v: T; private let l = NSLock(); init(_ v: T) { self.v = v }; var value: T { get { l.withLock { v } } set { l.withLock { v = newValue } } } }
 private func result<T: VisionRequest>(_ request: T, _ picture: _Picture?, _ time: CMTime?, from still: _Picture? = nil) throws -> T.Result {
-  guard let picture else { throw VisionError.invalidImage("The picture can't be read") }
+  guard let picture else { throw _error(.invalidImage, "The picture can't be read") }
   guard let known = request as? any _Bridge else { throw _error(.unsupportedRequest, "\(T.self) is not one of Vision's requests") }
   func run<B: _Bridge>(_ b: B) throws -> T.Result { try b._work(picture, time, from: still) as! T.Result }
   return try run(known)
@@ -481,7 +481,7 @@ public final class TargetedImageRequestHandler: Sendable {
   public convenience init(source: CVPixelBuffer, target: CVPixelBuffer, orientation: CGImagePropertyOrientation? = nil) { self.init(CIImage(cvPixelBuffer: source), CIImage(cvPixelBuffer: target), orientation) }
   public convenience init(source: CMSampleBuffer, target: CMSampleBuffer, orientation: CGImagePropertyOrientation? = nil) { self.init(source._picture, target._picture, orientation) }
   public convenience init(source: CIImage, target: CIImage, orientation: CGImagePropertyOrientation? = nil) { self.init(source as CIImage?, target as CIImage?, orientation) }
-  private func one<T: TargetedRequest>(_ request: T) throws -> T.Result { guard let source else { throw VisionError.invalidImage("The source can't be read") }; return try result(request, target, nil, from: source) }
+  private func one<T: TargetedRequest>(_ request: T) throws -> T.Result { guard let source else { throw _error(.invalidImage, "The source can't be read") }; return try result(request, target, nil, from: source) }
   public func perform<T: TargetedRequest>(_ request: T) async throws -> T.Result { try one(request) }
   public func perform<each T: TargetedRequest>(_ request: repeat each T) async throws -> (repeat (each T).Result) { try (repeat one(each request)) }
   public func performAll(_ requests: some Collection<any TargetedRequest>) -> some AsyncSequence<VisionResult, Never> {

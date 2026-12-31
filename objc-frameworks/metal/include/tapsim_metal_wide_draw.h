@@ -21,10 +21,6 @@ template <class T, class P> TM_IN void spread(T &o, const P &p) {
 template <int C, int R, class P> TM_IN void spread(Mat<C, R> &o, const P &p) { for (int c = 0; c < C; c++) spread(o.columns[c], p.columns[c]); }
 template <class T, class P, size_t N> TM_IN void spread(T (&o)[N], const P (&p)[N]) { for (size_t i = 0; i < N; i++) spread(o[i], p[i]); }
 // One pixel's value, as the ordinary version has it in memory
-// Pointers, samplers and textures in a struct: alike for all pixels
-template <class T, class P> TM_IN void tm_object(T &o, const P &p) { if constexpr (__is_pointer(P)) o = T{(decltype(o.p))(p ? p : (const void *)tm_nothing)}; else o = T(p.t); }
-TM_IN void tm_object(sampler &o, const metal::sampler &p) { o = p; }
-template <class T, class P, size_t N> TM_IN void tm_object(array<T, N> &o, const metal::array<P, N> &p) { for (size_t i = 0; i < N; i++) if constexpr (of<T>::any) spread(o.v[i], p.v[i]); else tm_object(o.v[i], p.v[i]); }
 template <class T, class P> TM_IN void one_of(const T &o, P &p, int j) {
   if constexpr (of<T>::any) {
     typedef typename of<T>::E E;

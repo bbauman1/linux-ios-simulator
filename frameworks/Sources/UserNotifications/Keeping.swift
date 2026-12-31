@@ -1,8 +1,7 @@
-import CoreLocation
 import Foundation
 
 /// Waiting notifications between two starts of the app. The system keeps them on iOS, here they are among the app's settings.
-/// Those that wait for a place are due in the distant future.
+/// Those that wait for a place aren't kept.
 enum Kept {
   private static let key = "simulator.UNPendingRequests"
   nonisolated(unsafe) private static let parts: [(String, WritableKeyPath<DateComponents, Int?>)] = [
@@ -29,9 +28,6 @@ enum Kept {
         for (name, path) in parts { if let n = t.dateComponents[keyPath: path] { date[name] = n } }
         if let zone = t.dateComponents.timeZone { date["zone"] = zone.identifier }
         d["date"] = date
-      case let t as UNLocationNotificationTrigger:
-        guard let region = t.region as? CLCircularRegion else { return nil }
-        d["place"] = ["latitude": region.center.latitude, "longitude": region.center.longitude, "radius": region.radius, "name": region.identifier, "entry": region.notifyOnEntry, "exit": region.notifyOnExit] as [String: Any]
       default: return nil
       }
       d["repeats"] = one.request.trigger?.repeats ?? false
@@ -57,10 +53,6 @@ enum Kept {
         var c = DateComponents(); for (name, path) in parts { if let n = date[name] as? Int { c[keyPath: path] = n } }
         c.timeZone = (date["zone"] as? String).flatMap { TimeZone(identifier: $0) }
         trigger = UNCalendarNotificationTrigger(dateMatching: c, repeats: repeats)
-      } else if let place = d["place"] as? [String: Any], let latitude = place["latitude"] as? Double, let longitude = place["longitude"] as? Double, let radius = place["radius"] as? Double {
-        let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), radius: radius, identifier: place["name"] as? String ?? "")
-        region.notifyOnEntry = place["entry"] as? Bool ?? true; region.notifyOnExit = place["exit"] as? Bool ?? true
-        trigger = UNLocationNotificationTrigger(region: region, repeats: repeats)
       } else { return nil }
       return (UNNotificationRequest(identifier: id, content: UNNotificationContent(v), trigger: trigger), due)
     }

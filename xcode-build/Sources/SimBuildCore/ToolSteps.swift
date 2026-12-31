@@ -240,7 +240,7 @@ public enum ToolSteps {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#.wordBoundaryKind(.simple))
-            || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(|\b(uiColor|uiImage):|\.uiImage\b/#.wordBoundaryKind(.simple))
+            || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#.wordBoundaryKind(.simple))
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
@@ -249,12 +249,6 @@ public enum ToolSteps {
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // A plain constant of a type on the main actor, which code outside of it reads
             || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
-            // A default argument that names a function which runs elsewhere: Swift 6.3 crashes
-            || text.contains("@concurrent") && text.contains(#/@escaping [^=\n]*= *[A-Z]\w*\.[a-z]/#)
-            // A function on the main actor to observe: Swift 6.3 crashes
-            || text.contains("Observations(") || text.contains(#/\bObservations *\{ *@MainActor/#)
-            // A condition on several values that Swift 6.3 takes too long to check
-            || text.contains("$1") && text.contains(#/\{[^{}\n]*\$1[^{}\n]*(?:&&|\|\|)/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4

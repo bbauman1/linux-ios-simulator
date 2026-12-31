@@ -33,8 +33,7 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   init() {}
 } }
 public protocol DeprecatedAppIntent: AppIntent {
-  associatedtype ReplacementIntent: AppIntent = Self
-  static var deprecation: IntentDeprecation<ReplacementIntent> { get }
+  associatedtype ReplacementIntent
 }
 public protocol SearchCriteria: Hashable, Sendable {
   associatedtype SearchScopes
@@ -556,11 +555,10 @@ public struct IntentSystemContext: @unchecked Sendable {
   public var preciseTimestamp: Date? = nil
   init() {}
 }
-/// Why an intent should not be used any more, and which one takes its place.
-public struct IntentDeprecation<ReplacementIntent: AppIntent>: Sendable {
-  public let message: LocalizedStringResource?, replacedBy: ReplacementIntent.Type?
-  public init(message: LocalizedStringResource) { self.message = message; replacedBy = nil }
-  public init(message: LocalizedStringResource? = nil, replacedBy: ReplacementIntent.Type) { self.message = message; self.replacedBy = replacedBy }
+public struct IntentDeprecation: @unchecked Sendable {
+  private var _message: LocalizedStringResource?; public var message: LocalizedStringResource { get { _message ?? "" } set { _message = newValue } }
+  public init(message: LocalizedStringResource) { self.message = message }
+  init() {}
 }
 public protocol IntentValueConvertible: IntentValueExpressing {
   func makeContainer(context: IntentValueContainer.ConversionContext) -> IntentValueContainer

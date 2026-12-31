@@ -695,7 +695,6 @@ static void Turn(SIMDevice d) {
   NSMutableArray<UIViewController *> *screens = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) for (UIViewController *vc = w.rootViewController; vc; vc = vc.presentedViewController) [screens addObject:vc];
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
-  if (turns) k.targetTransform = CGAffineTransformMakeRotation(after == UIInterfaceOrientationPortrait ? -M_PI_2 : M_PI_2);
   gSceneNext = after; gScreenNext = &d; gGeometryNow = SIMSystemVersion() >= 26 ? after : before;
   for (UIViewController *vc in screens) {
     if (vc.viewIfLoaded) {

@@ -115,7 +115,7 @@ static int Predicates(Scanner *s, Predicate *out, BOOL views) {
       BOOL outer = lastIsEdge || closing;
       for (int i = 0; i < gaps; i++) {
         // The standard space to a superview's edge is its margin.
-        double c = standard && outer ? (down ? (closing ? edge.simOwnMargins.bottom : edge.simOwnMargins.top) : (closing ? edge.simOwnMargins.right : edge.simOwnMargins.left)) : gap[i].constant;
+        double c = standard && outer ? (down ? (closing ? edge.layoutMargins.bottom : edge.layoutMargins.top) : (closing ? edge.layoutMargins.right : edge.layoutMargins.left)) : gap[i].constant;
         id a = closing ? edge : next, b = lastIsEdge ? edge : last;
         if (back) c = -c;
         NSLayoutRelation r = gap[i].relation;

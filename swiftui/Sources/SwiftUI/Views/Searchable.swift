@@ -39,17 +39,6 @@ extension View {
     nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, suggestedTokens: Binding<C>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
         tokenSearch(text, tokens, nil, placement, prompt, token).searchSuggestions { SuggestedTokens(text: text, tokens: tokens, suggested: suggestedTokens, token: token) }
     }
-    /// Views of the tokens can change them. A tap on such a token belongs to its view, so only the delete key and the field's clear button take one away.
-    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection>(text: Binding<String>, editableTokens: Binding<C>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (Binding<C.Element>) -> some View) -> some View where C.Element: Identifiable {
-        editableSearch(text, editableTokens, isPresented, placement, prompt, token)
-    }
-    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection>(text: Binding<String>, editableTokens: Binding<C>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (Binding<C.Element>) -> some View) -> some View where C.Element: Identifiable {
-        editableSearch(text, editableTokens, nil, placement, prompt, token)
-    }
-    nonisolated private func editableSearch<C: RandomAccessCollection & RangeReplaceableCollection>(_ text: Binding<String>, _ tokens: Binding<C>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?, _ token: @escaping (Binding<C.Element>) -> some View) -> some View where C.Element: Identifiable {
-        let chosen = SearchTokens(chips: AnyView(EditableChips(tokens: tokens, token: token)), isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() })
-        return modifier(Searching(search: SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement, tokens: chosen)))
-    }
     nonisolated private func tokenSearch<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(_ text: Binding<String>, _ tokens: Binding<C>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?, _ token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
         let chips = AnyView(TokenChips(tokens: tokens, token: token))
         let chosen = SearchTokens(chips: chips, isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() })
@@ -63,30 +52,12 @@ private struct TokenChips<C: RandomAccessCollection & RangeReplaceableCollection
         HStack(spacing: 4) {
             ForEach(Array(tokens.wrappedValue)) { one in
                 Button { tokens.wrappedValue.removeAll { $0.id == one.id } } label: {
-                    token(one).tokenLook()
+                    token(one).font(.system(size: 15)).lineLimit(1).padding(.horizontal, 6).frame(height: 24).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
             }
         }
         .fixedSize()
-    }
-}
-private struct EditableChips<C: RandomAccessCollection & RangeReplaceableCollection, T: View>: View where C.Element: Identifiable {
-    let tokens: Binding<C>, token: (Binding<C.Element>) -> T
-    /// The collection has no setter for one element, so its place is replaced.
-    private func binding(_ one: C.Element) -> Binding<C.Element> {
-        Binding { tokens.wrappedValue.first { $0.id == one.id } ?? one } set: { new in
-            guard let place = tokens.wrappedValue.firstIndex(where: { $0.id == one.id }) else { return }
-            tokens.wrappedValue.replaceSubrange(place...place, with: [new])
-        }
-    }
-    var body: some View {
-        HStack(spacing: 4) { ForEach(Array(tokens.wrappedValue)) { token(binding($0)).tokenLook() } }.fixedSize()
-    }
-}
-extension View {
-    fileprivate func tokenLook() -> some View {
-        font(.system(size: 15)).lineLimit(1).padding(.horizontal, 6).frame(height: 24).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 6))
     }
 }
 private struct SuggestedTokens<C: RandomAccessCollection & RangeReplaceableCollection, T: View>: View where C.Element: Identifiable {

@@ -227,7 +227,7 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
     UIAccessibilityTraitSearchField, UIAccessibilityTraitImage, UIAccessibilityTraitSelected, UIAccessibilityTraitPlaysSound, UIAccessibilityTraitKeyboardKey,
     UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
     UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar,
-    UIAccessibilityTraitToggleButton, UIAccessibilityTraitSupportsZoom;
+    UIAccessibilityTraitToggleButton;
 @interface NSObject (UIAccessibility)
 @property(nonatomic) BOOL isAccessibilityElement;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;

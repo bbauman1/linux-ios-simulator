@@ -165,11 +165,6 @@ final class ScrollItem: UnaryItem {
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
-        // Measured on iOS 27.2: the bar is tinted from the start over a scroll view that ignores the safe area.
-        if let title, env.usesGlass {
-            let top = context.origin.y + rect.minY, isCovered = !env.hiddenEdgeEffects.contains(.top) && top < title.contentTop - 1 && top <= context.container.minY + 1
-            if isCovered || isUnderTitle, title.isCovered.current != isCovered { context.host.scheduleAfterLayout { title.isCovered.set(isCovered, transaction: .current) } }
-        }
         var node = RenderNode(id: id, frame: area)
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)

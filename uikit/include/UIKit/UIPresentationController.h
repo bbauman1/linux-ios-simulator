@@ -61,13 +61,6 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nonatomic, readonly, getter=isCancelled) BOOL cancelled;
 @property(nonatomic, readonly) NSTimeInterval transitionDuration;
 @property(nonatomic, readonly) UIView *containerView;
-/// How far a finger has brought the transition, 0 to 1.
-@property(nonatomic, readonly) CGFloat percentComplete;
-@property(nonatomic, readonly) CGFloat completionVelocity;
-@property(nonatomic, readonly) UIViewAnimationCurve completionCurve;
-@property(nonatomic, readonly) BOOL isInterruptible;
-/// How the interface turns while the device does, else nothing.
-@property(nonatomic, readonly) CGAffineTransform targetTransform;
 - (nullable __kindof UIViewController *)viewControllerForKey:(UITransitionContextViewControllerKey)key;
 - (nullable __kindof UIView *)viewForKey:(UITransitionContextViewKey)key;
 @end

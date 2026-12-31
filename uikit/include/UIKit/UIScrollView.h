@@ -45,7 +45,7 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 - (nullable NSString *)accessibilityScrollStatusForScrollView:(UIScrollView *)scrollView;
 - (nullable NSAttributedString *)accessibilityAttributedScrollStatusForScrollView:(UIScrollView *)scrollView;
 @end
-@interface UIScrollView : UIView
+@interface UIScrollView : UIView <UIGestureRecognizerDelegate>
 @property(nonatomic) CGPoint contentOffset;
 @property(nonatomic) CGSize contentSize;
 @property(nonatomic) UIEdgeInsets contentInset;

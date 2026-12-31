@@ -8,8 +8,7 @@ struct ChartOptions {
   struct Title { let view: AnyView, position: AnnotationPosition, alignment: Alignment?, spacing: CGFloat? }
   enum AxisChoice { case automatic, hidden, sets([_AxisMarkSet]) }
   struct Legend { var visibility = Visibility.automatic, position = AnnotationPosition.automatic, alignment: Alignment?, spacing: CGFloat?, content: AnyView? }
-  enum Way { case x, y, angle }
-  struct Selection { let way: Way, set: @MainActor (CGPoint?, ChartProxy) -> Void; init(_ way: Way, set: @escaping @MainActor (CGPoint?, ChartProxy) -> Void) { self.way = way; self.set = set } }
+  struct Selection { let set: @MainActor (CGPoint?, ChartProxy) -> Void }
   var x = ScaleOptions(), y = ScaleOptions(), xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
   /// `chartXAxis(.hidden)` hides the axis also when marks for it are given, inside or outside.
   var xAxis: AxisChoice { hidesX ? .hidden : xSets.map { .sets($0) } ?? .automatic }
@@ -43,14 +42,6 @@ extension EnvironmentValues { var chartOptions: ChartOptions { get { self[ChartO
     let half = (scale.band(in: length) ?? 0) / 2
     return middle - half...middle + half
   }
-  /// For an app's own gesture: these tell the bindings of `chartXSelection` and its kin.
-  public func selectXValue(at position: CGFloat) { select(.x, CGPoint(x: position, y: 0)) }
-  public func selectYValue(at position: CGFloat) { select(.y, CGPoint(x: 0, y: position)) }
-  public func selectAngleValue(at angle: Angle) {
-    let middle = CGPoint(x: plotSize.width / 2, y: plotSize.height / 2), turn = angle.radians - .pi / 2
-    select(.angle, CGPoint(x: middle.x + cos(turn), y: middle.y + sin(turn)))
-  }
-  private func select(_ way: ChartOptions.Way, _ point: CGPoint) { for selection in model.options.selections where selection.way == way { selection.set(point, self) } }
   public func value<P: Plottable>(atX position: CGFloat, as type: P.Type = P.self) -> P? { model.x.value(at: position, in: plotSize.width).flatMap { P(chartValue: $0) ?? Self.rounded($0) } }
   public func value<P: Plottable>(atY position: CGFloat, as type: P.Type = P.self) -> P? { model.y.value(at: position, in: plotSize.height).flatMap { P(chartValue: $0) ?? Self.rounded($0) } }
   public func value<X: Plottable, Y: Plottable>(at position: CGPoint, as type: (X, Y).Type = (X, Y).self) -> (X, Y)? { value(atX: position.x, as: X.self).flatMap { x in value(atY: position.y, as: Y.self).map { (x, $0) } } }
@@ -139,13 +130,13 @@ extension View {
   public func chartBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: @escaping (ChartProxy) -> V) -> some View { chartOption { $0.backgrounds.append((alignment, { AnyView(content($0)) })) } }
   public func chartGesture<G: Gesture>(_ gesture: @escaping (ChartProxy) -> G) -> some View { chartOption { $0.gestures.append { proxy in AnyGesture(gesture(proxy).map { _ in () }) } } }
   public func chartXSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init(.x) { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atX: min(max($0.x, 0), proxy.plotSize.width - 0.01), as: P.self) } }) }
+    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atX: min(max($0.x, 0), proxy.plotSize.width - 0.01), as: P.self) } }) }
   }
   public func chartYSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init(.y) { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atY: min(max($0.y, 0), proxy.plotSize.height - 0.01), as: P.self) } }) }
+    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atY: min(max($0.y, 0), proxy.plotSize.height - 0.01), as: P.self) } }) }
   }
   public func chartAngleSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init(.angle) { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atAngle: proxy.angle(at: $0), as: P.self) } }) }
+    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atAngle: proxy.angle(at: $0), as: P.self) } }) }
   }
   public func chartScrollableAxes(_ axes: Axis.Set) -> some View { chartOption { $0.scrolls = axes } }
   public func chartXVisibleDomain<P: Plottable>(length: P) -> some View where P.PrimitivePlottable: BinaryFloatingPoint { let n = length.chartValue.number; return chartOption { $0.visibleX = n } }

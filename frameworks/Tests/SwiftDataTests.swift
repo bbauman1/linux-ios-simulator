@@ -19,9 +19,6 @@ struct Place: Codable, Equatable { var x: Double, name: String? }
   @Transient var clicks = 0
   @Attribute(.ephemeral) var isOpen = false
   init(name: String, age: Int? = nil) { self.name = name; self.age = age }
-  @Transient private var touches = 0
-  var watched: Int { access(keyPath: \.watched); return touches }
-  func touch() { withMutation(keyPath: \.watched) { touches += 1 } }
   var upper: String { name.uppercased() }
 }
 @Model final class Profile { var text: String; init(_ text: String) { self.text = text } }
@@ -82,17 +79,6 @@ enum Plan: SchemaMigrationPlan {
     same(try context.fetchCount(FetchDescriptor<Tag>(predicate: #Predicate { $0.tags.contains("4") })), 1, "inside a list"); try context.delete(model: Tag.self, where: #Predicate { $0.title == "t0" }); same(try context.fetchCount(FetchDescriptor<Tag>()), 5, "deleted by predicate")
     try context.save(); let other = ModelContext(memory); same(try other.fetch(FetchDescriptor<Tag>(sortBy: [SortDescriptor(\.title, order: .reverse)])).map(\.title), ["t4", "t3", "t2", "t1", "a"], "another context")
     let change = Flag(); withObservationTracking { _ = tag.title } onChange: { change.value = true }; tag.title = "z"; check(change.value, "observed")
-    let seen = Flag(), author = Author(name: "W"); withObservationTracking { _ = author.watched } onChange: { seen.value = true }; author.touch(); check(seen.value && author.watched == 1, "observed by hand")
-
-    // What was saved, transaction by transaction
-    let past = ModelContext(memory); past.author = "me"; let first = Tag(title: "h1"); past.insert(first); try past.save()
-    let begun = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last!; same(begun.author, "me", "author"); same(begun.changes.map(\.changedPersistentIdentifier), [first.persistentModelID], "what was new")
-    first.title = "h2"; try past.save(); past.delete(first); past.author = nil; try past.save(); let token = begun.token
-    let later = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > token })); same(later.count, 2, "after a token")
-    if case .update? = later.first?.changes.first, case .delete? = later.last?.changes.first { check(true, "kinds") } else { check(false, "kinds") }
-    let me = "me"; same(try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.author == me })).count, 2, "by author")
-    try past.deleteHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > token })); same(try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last?.token, token, "forgotten")
-    same(try JSONDecoder().decode(DefaultHistoryToken.self, from: JSONEncoder().encode(token)), token, "a kept token")
 
     // Relationships, in a file.
     do {

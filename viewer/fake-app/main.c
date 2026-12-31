@@ -529,15 +529,9 @@ int main(void) {
             case SIMLINK_APPEARANCE: dark = e.dark; simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_ACCESSIBILITY: printf("accessibility: %s\n", e.text); fflush(stdout); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_LOCATION:
-                if (e.latitude == e.latitude) snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
-                else snprintf(location, sizeof location, "facing %.0f", e.heading);
+                snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
                 simlink_reply_ok(sim, e.request_id);
                 break;
-            case SIMLINK_ROUTE:
-                snprintf(location, sizeof location, "%.40s at %.1f", e.text, e.speed);
-                simlink_reply_ok(sim, e.request_id);
-                break;
-            case SIMLINK_BUSY: simlink_serve(sim, &e); break;
             case SIMLINK_PUSH: show_push(e.text); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_OPEN_URL:
                 snprintf(last_url, sizeof last_url, "%s", e.text);

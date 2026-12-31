@@ -119,7 +119,7 @@ UIView *SIMInstallBackground(UIView *old, UIBackgroundConfiguration *c, UIView *
 }
 void SIMPlaceBackground(UIView *plate, UIBackgroundConfiguration *c, CGRect r) {
   if (!plate) return;
-  NSDirectionalEdgeInsets i = c.backgroundInsets, m = plate.superview.simPlateMargins;
+  NSDirectionalEdgeInsets i = c.backgroundInsets, m = plate.superview.directionalLayoutMargins;
   NSDirectionalRectEdge from = c.edgesAddingLayoutMarginsToBackgroundInsets;
   if (from & NSDirectionalRectEdgeTop) i.top += m.top;
   if (from & NSDirectionalRectEdgeLeading) i.leading += m.leading;

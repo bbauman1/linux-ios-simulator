@@ -1,9 +1,7 @@
 // Every action an agent can take. HTTP, the command line and MCP all use this table.
-import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { Film } from "./film.ts";
-import { readGpx, untimed } from "./gpx.ts";
 import type { Simulator } from "./simulator.ts";
 import {
   BEHIND, changes, intersect, coveredElements, describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
@@ -103,16 +101,6 @@ async function locate(sim: Simulator, input: Query & { x?: number | undefined; y
     throw new Error(`(${input.x}, ${input.y}) is outside the ${width} x ${height} screen`);
   }
   return [input.x, input.y];
-}
-
-const LEFT = "The app is in the background. Bring it back with foreground";
-
-/** While the app is in the background, only a notification can be tapped, and that opens the app. */
-async function openFromBanner(sim: Simulator, [x, y]: [number, number]): Promise<void> {
-  const [banner] = findAll(await sim.tree(), { identifier: "NotificationShortLookView" });
-  const [left, top, width, height] = banner?.frame ?? [0, 0, 0, 0];
-  if (x < left || y < top || x >= left + width || y >= top + height) throw new Error(LEFT);
-  await sim.setAway(false);
 }
 
 const AGENT_TOUCH = 0;
@@ -343,9 +331,7 @@ export const actions: Record<string, Action> = {
     description: "Tap an element or a point, then return the new screen",
     input: { ...query, ...point, ...film, settle_timeout: settleTimeout },
     run: async (sim, input) => {
-      const point = await locate(sim, input);
-      if (sim.state.away) await openFromBanner(sim, point);
-      await press(sim, point, 50);
+      await press(sim, await locate(sim, input), 50);
       return afterwards(sim, input.settle_timeout);
     },
   }),
@@ -663,7 +649,6 @@ export const actions: Record<string, Action> = {
       increase_contrast: z.boolean().optional(),
       differentiate_without_color: z.boolean().optional(),
       button_shapes: z.boolean().optional(),
-      bold_text: z.boolean().optional().describe("For apps that choose heavier fonts themselves. The system font stays as it is"),
       voice_over: z.boolean().optional().describe("Only says that VoiceOver runs. Nothing is read aloud"),
       settle_timeout: settleTimeout,
     },
@@ -685,7 +670,7 @@ export const actions: Record<string, Action> = {
   }),
 
   background: action({
-    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground, or until a tap on a notification opens the app",
+    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground",
     input: { settle_timeout: settleTimeout },
     run: async (sim, input) => {
       await sim.setAway(true);
@@ -713,42 +698,10 @@ export const actions: Record<string, Action> = {
   }),
 
   set_location: action({
-    description: "Set the device's simulated location, or turn its compass, or both. Ends a route",
-    input: {
-      latitude: z.number().min(-90).max(90).optional(),
-      longitude: z.number().min(-180).max(180).optional(),
-      altitude: z.number().optional().describe("Meters above the sea"),
-      speed: z.number().min(0).optional().describe("Meters a second that the device says it moves with. It stays where it is; use follow_route to move"),
-      course: z.number().min(0).max(360).optional().describe("Direction of the movement in degrees, clockwise from north"),
-      heading: z.number().min(0).max(360).optional().describe("Where the top of the device points, in degrees. Without it the compass follows the course"),
-      settle_timeout: settleTimeout,
-    },
-    run: async (sim, { settle_timeout, ...place }) => {
-      if ((place.latitude === undefined) !== (place.longitude === undefined)) throw new Error("Give latitude and longitude together");
-      if (place.latitude === undefined && (place.heading === undefined || place.altitude !== undefined || place.speed !== undefined || place.course !== undefined)) {
-        throw new Error("Give latitude and longitude. Only heading works without them");
-      }
-      await sim.request("location", place);
-      return afterwards(sim, settle_timeout);
-    },
-  }),
-
-  follow_route: action({
-    description: "Move the device along a line, once a second, with speed, course and heading. Answers at once while the device goes on. set_location ends it",
-    input: {
-      points: z.string().optional().describe('Latitude and longitude of each point, and its altitude in meters if wanted: "40.7,-74.0 40.71,-74.01" or "40.7,-74.0,12 40.71,-74.01,30"'),
-      gpx: z.string().optional().describe("A GPX file instead of points: its track, route or waypoints, with their altitudes"),
-      speed: z.number().positive().optional().describe("Meters a second. 1.4 is a walk and the default, 4 a bicycle, 14 a car in town. A GPX file with times keeps its own pace without it"),
-      settle_timeout: settleTimeout,
-    },
+    description: "Set the device's simulated location",
+    input: { latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), settle_timeout: settleTimeout },
     run: async (sim, input) => {
-      if ((input.points === undefined) === (input.gpx === undefined)) throw new Error("Give either points or gpx");
-      if (input.points !== undefined && !/^\s*-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2}([\s;]+-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2})+\s*$/.test(input.points)) {
-        throw new Error('points needs two or more places, such as "40.7,-74.0 40.71,-74.01"');
-      }
-      const route = input.gpx !== undefined ? readGpx(readFileSync(input.gpx, "utf8")) : { points: input.points!.replace(/\s*,\s*/g, ",").trim().split(/[\s;]+/).map((p) => p.split(",").length > 2 ? p : `${p},nan`).join(" "), timed: false };
-      const ownPace = route.timed && input.speed === undefined;
-      await sim.request("route", ownPace ? { points: route.points } : { points: untimed(route), speed: input.speed ?? 1.4 });
+      await sim.request("location", { latitude: input.latitude, longitude: input.longitude });
       return afterwards(sim, input.settle_timeout);
     },
   }),
@@ -930,7 +883,7 @@ async function shortened(sim: Simulator, tree: "changes" | "none", run: () => Pr
   return { ...result, data: undefined, text: extra + (before ? changes(before, screen) : screen) };
 }
 
-const NEEDS_SCREEN = new Set(["long_press", "swipe", "drag", "draw", "touches", "pinch", "scroll_to", "type_text", "press_key", "shake"]);
+const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "drag", "draw", "touches", "pinch", "scroll_to", "type_text", "press_key", "shake"]);
 
 const queues = new WeakMap<Simulator, Promise<unknown>>();
 
@@ -948,7 +901,7 @@ function parse(name: string, input: unknown): Record<string, unknown> {
 
 async function run(sim: Simulator, name: string, input: Record<string, unknown>): Promise<Result> {
   const chosen = actions[name]!;
-  if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error(LEFT);
+  if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error("The app is in the background. Bring it back with foreground");
   const { tree, frames, interval } = input as { tree?: "full" | "changes" | "none"; frames?: number; interval?: number };
   const act = () => TREES.has(name) && tree && tree !== "full" ? shortened(sim, tree, () => chosen.run(sim, input)) : chosen.run(sim, input);
   return frames ? withFilm(sim, frames, interval!, act) : act();

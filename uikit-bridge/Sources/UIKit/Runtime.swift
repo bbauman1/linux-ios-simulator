@@ -263,6 +263,7 @@ struct _Known { var type: AnyClass; var make: () -> AnyObject }
 /// A method that Objective-C calls and an app's class may implement.
 struct _Entry {
     var name: String      // the Swift name of the method, property or initializer. With `|` and a type for one of several delegate methods of that name
+    var plainName: String { name.firstIndex(of: "|").map { String(name[..<$0]) } ?? name }
     var selector: Int
     var types: String
     var imp: _P
@@ -374,7 +375,7 @@ final class _Classes: @unchecked Sendable {
             if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
         }
         if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
-        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.name] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.plainName] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

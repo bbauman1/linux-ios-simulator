@@ -26,26 +26,6 @@ import Testing
             #expect(all(phone(page(isBar: isBar)).render()).allSatisfy { $0.blurRadius == 0 })
         }
     }
-    /// Measured on iOS 18.0 and 27.2 with a view of 130 points.
-    @Test func fixedHeightsMoveUpToTheEdge() throws {
-        let box = Color.red.frame(height: 130).accessibilityElement().accessibilityLabel("Box").ignoresSafeArea(.container, edges: .top)
-        let rows = ScrollView { Color.green.frame(height: 2000) }
-        for page in [AnyView(rows.ignoresSafeArea(.container, edges: .top).overlay(alignment: .top) { box }), AnyView(rows.overlay(alignment: .top) { box }), AnyView(VStack(spacing: 0) { box; Text("Below").frame(maxHeight: .infinity, alignment: .top) })] {
-            let h = phone(page), frame = try #require(h.element(label: "Box")).frame
-            #expect(frame[1] == 0 && frame[3] == 130)
-            // Its room stays where it was.
-            if let below = h.element(label: "Below") { #expect(below.frame[1] == 192) }
-        }
-    }
-    /// Measured on iOS 27.2: a page that starts under the bar gets the tint without scrolling. On 18.0 it doesn't.
-    @Test func barsOverPagesThatStartUnderThem() {
-        func isTinted(_ ignores: Bool, ios: Int) -> Bool {
-            let rows = ScrollView { Color.green.frame(height: 2000) }
-            let h = phone(NavigationStack { Group { if ignores { rows.ignoresSafeArea(.container, edges: .top) } else { rows } }.navigationTitle("T").navigationBarTitleDisplayMode(.inline) }, ios: ios)
-            return all(h.render()).contains { if case .shape(_, .material, _) = $0.content { $0.frame.height < 200 } else { false } }
-        }
-        #expect(isTinted(true, ios: 27) && !isTinted(false, ios: 27) && !isTinted(true, ios: 18))
-    }
     @Test func touchesReachWhatFades() {
         var row = RenderNode(id: 1, frame: CGRect(x: 0, y: 100, width: 300, height: 300))
         row.contentShape = Path(CGRect(x: 0, y: 0, width: 300, height: 300))

@@ -166,10 +166,6 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     for model in new + updated { model.persistentBackingData.collapse() }
     for model in gone { registered[model.persistentModelID] = nil }
     for model in refreshed { let backing = model.persistentBackingData; if let row = try? container.store(backing.entity.name).rows(backing.entity, key: backing.id.key).first?.row { backing.refresh(row, model) } }
-    for store in container.allStores {
-      func mine(_ models: [any PersistentModel]) -> [any PersistentModel] { models.filter { container.store($0.persistentModelID.entityName) === store } }
-      store.record(inserted: mine(new), updated: mine(updated), deleted: mine(gone), author: author)
-    }
     let ids = (new + updated + gone).map(\.persistentModelID)
     for store in container.allStores { store.announce(Set(ids).union(replaced), from: self) }
     let info: [String: Any] = [NotificationKey.insertedIdentifiers.rawValue: new.map(\.persistentModelID), NotificationKey.updatedIdentifiers.rawValue: updated.map(\.persistentModelID), NotificationKey.deletedIdentifiers.rawValue: gone.map(\.persistentModelID)]

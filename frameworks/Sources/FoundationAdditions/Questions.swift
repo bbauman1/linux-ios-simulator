@@ -47,8 +47,8 @@ private final class Hinted: @unchecked Sendable { let lock = NSLock(); var names
 private let hinted = Hinted()
 /// The app's name as the system's questions give it.
 public var simulatorAppName: String {
-  func name(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
-  return name("CFBundleDisplayName") ?? name("CFBundleName") ?? ProcessInfo.processInfo.processName
+  let info = Bundle.main.infoDictionary
+  return info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String ?? ProcessInfo.processInfo.processName
 }
 /// Who shows the questions: identifier, title, message, and the names of the refusing and the allowing button. Called on the main thread.
 @_cdecl("tapsim_on_question") public func onQuestion(_ handler: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?) { Questions.shared.listen(handler) }

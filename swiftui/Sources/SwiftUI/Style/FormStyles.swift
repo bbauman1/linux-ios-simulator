@@ -119,6 +119,7 @@ extension Alignment {
 public enum LegibilityWeight: Hashable, Sendable { case regular, bold }
 /// What an iPhone in daily use answers.
 extension EnvironmentValues {
+    public var legibilityWeight: LegibilityWeight? { get { .regular } set {} }
     public var isSceneCaptured: Bool { get { false } set {} }
     public var isTabBarShowingSections: Bool { false }
 }

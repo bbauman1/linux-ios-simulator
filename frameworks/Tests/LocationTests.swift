@@ -27,7 +27,6 @@ let move = unsafeBitCast(dlsym(nil, "tapsim_set_location"), to: (@convention(c) 
     manager.requestWhenInUseAuthorization(); try await Task.sleep(nanoseconds: 50_000_000)
     let place = ProcessInfo.processInfo.environment["SIM_LOCATION"] != nil
     same(listener.heard, place ? ["status 0", "status 4", "at 52.5"] : ["status 0", "status 4", "error false"], "after the answer")
-    same(UserDefaults.standard.object(forKey: "simulator.CLAuthorization") as? Int, 4, "kept for the next start, also with SIM_LOCATION")
     for try await update in CLLocationUpdate.liveUpdates() { same(update.location?.coordinate.latitude, place ? 52.5 : nil, "live"); break }
     // Names of places, from the cities that are built in
     setenv("SIM_MAPS", "none", 1); let geocoder = CLGeocoder()

@@ -34,8 +34,6 @@ public struct AnimationContext<Value: VectorArithmetic> {
         (self.animation, self.steps) = (AnyHashableSendable(animation), steps)
     }
     var duration: Double { Double(steps.count) / Self.rate }
-    /// The animation as the app made it.
-    var original: (any CustomAnimation)? { animation.base.base as? any CustomAnimation }
     func progress(_ time: Double) -> Double {
         let place = time * Self.rate, index = Int(place)
         guard index + 1 < steps.count else { return steps.last.map { index < steps.count ? $0 : 1 } ?? 1 }

@@ -4,10 +4,6 @@ extension View {
     nonisolated public func swipeActions<T: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> T) -> some View {
         SwipeActionsRow(content: SwipeActionsView(content: self, actions: content(), edge: edge, allowsFullSwipe: allowsFullSwipe))
     }
-    /// The closure hears when the buttons come into view and when they are gone.
-    nonisolated public func swipeActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> some View, onPresentationChanged: @escaping (Bool) -> Void) -> some View {
-        SwipeActionsRow(content: SwipeActionsView(content: self, actions: content(), edge: edge, allowsFullSwipe: allowsFullSwipe, presented: onPresentationChanged))
-    }
     /// Lets `swipeActions` work on the rows inside, outside of a `List`. New in iOS 27.
     nonisolated public func swipeActionsContainer() -> some View { environment(\.movesRowsAside, true) }
 }
@@ -16,7 +12,6 @@ struct RowActions {
     let edge: HorizontalEdge, allowsFullSwipe: Bool, buttons: AnyView
     /// What a full swipe does.
     let performFirst: @MainActor () -> Void
-    var presented: ((Bool) -> Void)?
 }
 /// How far a row has moved aside, and for which buttons.
 struct RowSwipe: Equatable {
@@ -66,7 +61,6 @@ struct RowActionStrip: View {
 struct SwipeActionsView<Content: View, Actions: View>: View, PrimitiveView {
     typealias Body = Never
     let content: Content, actions: Actions, edge: HorizontalEdge, allowsFullSwipe: Bool
-    var presented: ((Bool) -> Void)?
     func makeNode(_ context: NodeContext) -> Node { SwipeActionsNode<Content, Actions>(context) }
 }
 final class SwipeActionsNode<Content: View, Actions: View>: Node {
@@ -80,7 +74,7 @@ final class SwipeActionsNode<Content: View, Actions: View>: Node {
     }
     override func makeItems() -> [LayoutItem] {
         let view = view as! SwipeActionsView<Content, Actions>
-        let row = RowActions(edge: view.edge, allowsFullSwipe: view.allowsFullSwipe, buttons: AnyView(view.actions), performFirst: { [weak self] in self?.runFirstAction() }, presented: view.presented)
+        let row = RowActions(edge: view.edge, allowsFullSwipe: view.allowsFullSwipe, buttons: AnyView(view.actions)) { [weak self] in self?.runFirstAction() }
         return (content?.items ?? []).wrapped { [env] base in TraitItem(base, id: base.id, env: env) { $0.swipeActions.append(row) } }
     }
     private func runFirstAction() {
@@ -191,13 +185,8 @@ extension View {
             }
         }
     }
-    @ViewBuilder fileprivate func tellsActions(_ actions: [RowActions], _ shown: HorizontalEdge?) -> some View {
-        if actions.contains(where: { $0.presented != nil }) {
-            onChange(of: shown) { old, new in for one in actions where (one.edge == old) != (one.edge == new) { one.presented?(one.edge == new) } }
-        } else { self }
-    }
     func movedAside(_ aside: RowSwiping) -> some View {
         let swipe = aside.swipe.wrappedValue
-        return offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown).strip(aside, swipe).tellsActions(aside.traits.swipeActions, swipe.shown > 0 ? swipe.edge : nil)
+        return offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown).strip(aside, swipe)
     }
 }

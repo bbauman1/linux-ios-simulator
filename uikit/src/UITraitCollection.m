@@ -12,18 +12,15 @@ static void SetCurrent(UITraitCollection *t) { [SIMThreadStack(SIMStackTraits) s
 - (instancetype)init { if ((self = [super init])) { _userInterfaceLevel = UIUserInterfaceLevelUnspecified; _preferredContentSizeCategory = UIContentSizeCategoryUnspecified; } return self; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
-  static UITraitCollection *all[6 * 13 * 16];
+  static UITraitCollection *all[6 * 13 * 8];
   if (s < 0 || s > 2) s = 0;
   UIUserInterfaceSizeClass across = SIMSizeClass(NO), down = SIMSizeClass(YES);
-  BOOL contrast = UIAccessibilityDarkerSystemColorsEnabled(), bold = UIAccessibilityIsBoldTextEnabled();
-  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1) + 78 * ((across == UIUserInterfaceSizeClassRegular) + 2 * (down == UIUserInterfaceSizeClassRegular) + 4 * contrast + 8 * bold);
+  BOOL contrast = UIAccessibilityDarkerSystemColorsEnabled();
+  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1) + 78 * ((across == UIUserInterfaceSizeClassRegular) + 2 * (down == UIUserInterfaceSizeClassRegular) + 4 * contrast);
   if (!all[i]) {
     UITraitCollection *t = all[i] = [UITraitCollection new];
     t->_full = YES; t->_across = across; t->_down = down; t->_userInterfaceStyle = s; t->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; t->_preferredContentSizeCategory = SIMSizeCategoryAt(size);
-    NSMutableDictionary *set = [NSMutableDictionary new];
-    if (contrast) set[@"accessibilityContrast"] = @(UIAccessibilityContrastHigh);
-    if (bold) set[@"legibilityWeight"] = @(UILegibilityWeightBold);
-    if (set.count) t->_set = set;
+    if (contrast) t->_set = @{@"accessibilityContrast" : @(UIAccessibilityContrastHigh)};
   }
   return all[i];
 }

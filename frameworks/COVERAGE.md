@@ -13,10 +13,9 @@ What exactly works in a framework, and what doesn't, is in the table of [README.
 | No code to import | 9 | File formats, settings, or left out on purpose |
 
 **Names here** counts the public names in Apple's documentation, without those marked as deprecated, that a program can also use here:
-109,114 of 144,024 (76%), leaving out Matter, whose 16,083 names would hide everything else. It says whether code compiles, not whether it works.
+108,587 of 145,207 (74%), leaving out Matter, whose 16,083 names would hide everything else. It says whether code compiles, not whether it works.
 The real share is higher: Apple's pages for shared frameworks such as Accelerate, Core Audio, Core Services and Security also list names that only exist on the Mac, and a name
 that is written differently here counts as missing.
-SwiftUI is counted more closely: `swiftui/scripts/coverage.py` reads which platforms each name exists on, and leaves out 1,257 names that aren't on iOS.
 
 ## Works
 | Framework | Names here |
@@ -130,7 +129,7 @@ SwiftUI is counted more closely: `swiftui/scripts/coverage.py` reads which platf
 | SpriteKit | 621 of 948 |
 | StoreKit | 921 of 1,051 |
 | StoreKit Test | 236 of 239 |
-| SwiftUI | 4,538 of 5,410 |
+| SwiftUI | 4,011 of 6,593 |
 | System Configuration | 528 of 558 |
 | Translation | 52 of 67 |
 | UIKit | 7,053 of 10,120 |

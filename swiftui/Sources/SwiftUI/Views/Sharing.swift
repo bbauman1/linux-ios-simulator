@@ -159,11 +159,6 @@ extension SharePreview where Icon == Never {
     public init(_ title: LocalizedStringKey, image: PreviewImage) { self.init(title: "", image: image, text: Text(title)) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: PreviewImage) { self.init(title: String(title), image: image) }
 }
-extension SharePreview where PreviewImage == Never {
-    public init(_ title: Text, icon: Icon) { self.init(title: "", text: title) }
-    public init(_ title: LocalizedStringKey, icon: Icon) { self.init(title: "", text: Text(title)) }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, icon: Icon) { self.init(title: String(title)) }
-}
 extension SharePreview where PreviewImage == Never, Icon == Never {
     public init(_ title: Text) { self.init(title: "", text: title) }
     public init(_ title: LocalizedStringKey) { self.init(title: "", text: Text(title)) }
