@@ -135,7 +135,9 @@
    "title": "Build and open more open source apps unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nAbout 35 more open source apps were tried unedited. This closes most of the gaps they showed.\n\n- Apps that need iOS 26 or newer open with the iOS 27 look by themselves. `--ios` still decides if it's given.\n- UIKit views follow the `@Observable` models that they read, as on iOS 26: in `layoutSubviews`, `updateProperties`, `draw`, view controllers, cells and buttons.\n- SwiftUI: titles from string resources in all controls, spoken labels made of views, `GestureState` that tells its last value, window titles with values.\n- UIKit: pasteboard item providers, effect views and other views whose Swift subclasses write `init(frame:)` without `override`, button behavior styles.\n- Frameworks: `NSLinguisticTagger`, scroll position of `WebView`, Core Data query generations, intent buttons in files that only import WidgetKit.\n- Building: package manifests for iOS 27, git file names in other alphabets, a view's own type called `State`.\n\nTested with new tests for models, tagging, gestures and labels, and by opening the apps without a network.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798679461.751266,
-   "hurry": false
+   "hurry": false,
+   "ok": "38a9da2c71ff14c4a535dda83d8bef081da3a9db",
+   "on": "44d0409521cf892ca7670ab7cfa6684d46610933"
   },
   {
    "pr": 1000116,
@@ -204,23 +206,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798680504.9563518,
-  "beat": 1798680504.9563518
+  "since": 1798680508.1311076,
+  "beat": 1798680508.1311076
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7bdf3f18",
-   "kind": "check",
-   "prs": [
-    1000111
-   ],
-   "shas": [
-    "38a9da2c71ff14c4a535dda83d8bef081da3a9db"
-   ],
-   "since": 1798679479.3162403,
-   "beat": 1798680484.1426497
-  },
   {
    "by": "4192b808",
    "kind": "check",
