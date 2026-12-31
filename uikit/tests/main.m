@@ -7276,7 +7276,7 @@ static void TestPrinting(void) {
   CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape);
   // The panel, and the file that Print writes
   UIPrintInteractionController *c = [UIPrintInteractionController new];
-  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
   w.rootViewController = [UIViewController new];
   [w makeKeyAndVisible];
   NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
@@ -7301,6 +7301,8 @@ static void TestPrinting(void) {
   CHECK(file.length > 500 && !memcmp(file.bytes, "%PDF", 4) && [NSFileManager.defaultManager fileExistsAtPath:[folder stringByAppendingPathComponent:@"Two-pages 2.pdf"]]);
   CHECK([UIPrintInteractionController canPrintData:file] && ![UIPrintInteractionController canPrintData:[@"text" dataUsingEncoding:NSUTF8StringEncoding]]);
   unsetenv("SIM_PRINTER");
+  w.hidden = YES;
+  [before makeKeyWindow];
 }
 static void TestDocuments(void) {
   NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
