@@ -92,7 +92,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
-    let mixed = Scanner(string: "12ab"); var digits: NSString?; check(mixed.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!mixed.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
+    let scanned = Scanner(string: "12ab"); var digits: NSString?; check(scanned.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!scanned.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")

@@ -43,14 +43,9 @@ extension AVPlayerViewController {
   @discardableResult public func beginTrimming() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in beginTrimming(completionHandler: { x in done.resume(returning: x) }) } }
 }
 extension AVPictureInPictureController {
-  public var contentSource: AVPictureInPictureController.ContentSource? { get { _simKept(self, "contentSource") ?? nil } set { _simKeep(self, "contentSource", newValue) } }
-  public var isPictureInPictureSuspended: Bool { get { _simKept(self, "isPictureInPictureSuspended") ?? false } set { _simKeep(self, "isPictureInPictureSuspended", newValue) } }
   public var canStopPictureInPicture: Bool { get { _simKept(self, "canStopPictureInPicture") ?? false } set { _simKeep(self, "canStopPictureInPicture", newValue) } }
   public static var pictureInPictureButtonStartImage: UIImage { UIImage() }
   public static var pictureInPictureButtonStopImage: UIImage { UIImage() }
-  public func invalidatePlaybackState() {  }
-  public static func pictureInPictureButtonStartImage(compatibleWith: UITraitCollection? = nil) -> UIImage { UIImage() }
-  public static func pictureInPictureButtonStopImage(compatibleWith: UITraitCollection? = nil) -> UIImage { UIImage() }
 }
 extension AVRoutePickerView {
   public var delegate: (any AVRoutePickerViewDelegate)? { get { _simKept(self, "delegate") ?? nil } set { _simKeep(self, "delegate", newValue, weak: true) } }

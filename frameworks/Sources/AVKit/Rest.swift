@@ -266,34 +266,6 @@ open class AVDisplayManager: NSObject, @unchecked Sendable {
 }
 extension AVPictureInPictureController {
 }
-extension AVPictureInPictureController { open class ContentSource: NSObject, @unchecked Sendable {
-  open var playerLayer: AVPlayerLayer? = nil
-  open var sampleBufferDisplayLayer: AVSampleBufferDisplayLayer? = nil
-  open var activeVideoCallSourceView: UIView? = nil
-  private var _activeVideoCallContentViewController: AVPictureInPictureVideoCallViewController?; open var activeVideoCallContentViewController: AVPictureInPictureVideoCallViewController { get { _activeVideoCallContentViewController ?? _missing() } set { _activeVideoCallContentViewController = newValue } }
-  open var sampleBufferPlaybackDelegate: (any AVPictureInPictureSampleBufferPlaybackDelegate)? = nil
-  public convenience init(playerLayer: AVPlayerLayer) { self.init(); self.playerLayer = playerLayer }
-  public convenience init(sampleBufferDisplayLayer: AVSampleBufferDisplayLayer, playbackDelegate: any AVPictureInPictureSampleBufferPlaybackDelegate) { self.init(); self.sampleBufferDisplayLayer = sampleBufferDisplayLayer }
-  public convenience init(activeVideoCallSourceView: UIView, contentViewController: AVPictureInPictureVideoCallViewController) { self.init(); self.activeVideoCallSourceView = activeVideoCallSourceView }
-} }
-open class AVPictureInPictureVideoCallViewController: UIViewController {
-}
-public protocol AVPictureInPictureSampleBufferPlaybackDelegate: NSObjectProtocol {
-  func pictureInPictureController(_ a: AVPictureInPictureController, setPlaying: Bool)
-  func pictureInPictureControllerTimeRangeForPlayback(_ a: AVPictureInPictureController) -> CMTimeRange
-  func pictureInPictureControllerIsPlaybackPaused(_ a: AVPictureInPictureController) -> Bool
-  func pictureInPictureController(_ a: AVPictureInPictureController, didTransitionToRenderSize: CMVideoDimensions)
-  func pictureInPictureController(_ a: AVPictureInPictureController, skipByInterval: CMTime, completion: @escaping () -> Void)
-  func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ a: AVPictureInPictureController) -> Bool
-}
-extension AVPictureInPictureSampleBufferPlaybackDelegate {
-  public func pictureInPictureController(_ a: AVPictureInPictureController, setPlaying: Bool) {  }
-  public func pictureInPictureControllerTimeRangeForPlayback(_ a: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .zero, duration: .zero) }
-  public func pictureInPictureControllerIsPlaybackPaused(_ a: AVPictureInPictureController) -> Bool { false }
-  public func pictureInPictureController(_ a: AVPictureInPictureController, didTransitionToRenderSize: CMVideoDimensions) {  }
-  public func pictureInPictureController(_ a: AVPictureInPictureController, skipByInterval: CMTime, completion: @escaping () -> Void) { completion() }
-  public func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ a: AVPictureInPictureController) -> Bool { false }
-}
 extension AVPictureInPictureControllerDelegate {
 }
 open class AVLegibleMediaOptionsMenuController: NSObject, @unchecked Sendable {
