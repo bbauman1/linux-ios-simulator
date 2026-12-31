@@ -52,11 +52,7 @@ extension MusicDataRequest.Error {
 extension ApplicationMusicPlayer {
   public var transition: MusicPlayer.Transition { get { _simKept(self, "transition") ?? .none } set { _simKeep(self, "transition", newValue) } }
 }
-extension MusicPlayer.Queue.Entry {
-  public var transientItem: (any PlayableMusicItem)? { nil }
-}
 extension MusicPlayer.Queue.Entry.Item {
-  public var id: MusicItemID { _missing() }
   public var playParameters: PlayParameters? { nil }
 }
 extension MusicCatalogSearchSuggestionsRequest {

@@ -96,7 +96,7 @@ func addEffects(_ all: inout [String: Recipe]) {
   all["CIHighlightShadowAdjust"] = Recipe([kCIInputRadiusKey: 0, "inputShadowAmount": 0, "inputHighlightAmount": 1]) { f in
     guard let image = f.image() else { return nil }; let r = f.number(kCIInputRadiusKey), s = f.number("inputShadowAmount"), h = f.number("inputHighlightAmount"), soft = r > 0 ? image.clampedToExtent().blurred(r).cropped(to: image.extent) : image
     return image.blended(with: soft) { v, around in
-      let t = encoded(min(max(brightness(around), 0), 1)), dark = pow(1 - t, 3), bright = pow(t, 3); return rgb(v) { c in let e = encoded(max(c, 0)); return linear(max(e + s * dark * (s > 0 ? e.squareRoot() - e : e) - (1 - h) * bright * e * 0.35, 0)) }
+      let t = encoded(min(max(brightness(around), 0), 1)), dark = pow(1 - t, 3), bright = pow(t, 3); let e = encoded(pointwiseMax(v, .zero)), up = (s > 0 ? e.squareRoot() - e : e) * (s * dark); return keepAlpha(linear(pointwiseMax(e + up - e * ((1 - h) * bright * 0.35), .zero)), v.w)
     }
   }
   all["CIVignetteEffect"] = Recipe([kCIInputCenterKey: middle, kCIInputRadiusKey: 150, kCIInputIntensityKey: 1, "inputFalloff": 0.5]) { f in
@@ -110,7 +110,11 @@ func addEffects(_ all: inout [String: Recipe]) {
   }
 
   // Edges
-  func edges(_ all: Pixels, _ x: Int, _ y: Int) -> Float { slope(all, x, y) { encoded(min(max(brightness($0), 0), 1)) }.length }
+  func edges(_ all: Pixels, _ x: Int, _ y: Int) -> Float {
+    func v(_ i: Int, _ j: Int) -> Float { min(max(brightness(all.at(x + i, y + j)), 0), 1) }
+    let corners = encoded(SIMD4(v(1, 1), v(1, -1), v(-1, 1), v(-1, -1))), sides = encoded(SIMD4(v(1, 0), v(-1, 0), v(0, 1), v(0, -1)))
+    return Spot(corners.x + 2 * sides.x + corners.y - corners.z - 2 * sides.y - corners.w, corners.z + 2 * sides.z + corners.x - corners.w - 2 * sides.w - corners.y).length
+  }
   all["CISobelGradients"] = Recipe { f in f.image()?.inside(1) { all, x, y in
     // The color that changes the most decides.
     var g = slope(all, x, y) { $0.x }; for next in [slope(all, x, y) { $0.y }, slope(all, x, y) { $0.z }] where next.x * next.x + next.y * next.y > g.x * g.x + g.y * g.y { g = next }
@@ -141,7 +145,7 @@ func addEffects(_ all: inout [String: Recipe]) {
     guard let image = f.image() else { return nil }
     return image.inside(1) { all, x, y in
       let v = all.at(x, y); if v.w == 0 { return v }; let ink = 1 - min(max((edges(all, x, y) - 0.35) * 4, 0), 1), u = Spot(Float(x), Float(y)).turned(.pi / 4) / 6, dot = (Spot(u.x - u.x.rounded(), u.y - u.y.rounded())).length, dark = 1 - encoded(min(max(brightness(v), 0), 1))
-      let dotted: Float = dark > 0.25 && dot < dark * 0.62 ? 0.55 : 1; return rgb(v) { linear((encoded(min(max($0, 0), 1)) * 5).rounded() / 5) * ink * dotted }
+      let dotted: Float = dark > 0.25 && dot < dark * 0.62 ? 0.55 : 1; return keepAlpha(linear((encoded(pointwiseMin(pointwiseMax(v, .zero), .one)) * 5).rounded(.toNearestOrAwayFromZero) / 5) * (ink * dotted), v.w)
     }
   }
   // Surfaces
