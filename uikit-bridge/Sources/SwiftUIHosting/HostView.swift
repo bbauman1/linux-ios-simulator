@@ -344,6 +344,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var _textBeforeCaret: String { host.textBeforeCaret }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
+    // UIKit sends Command and a letter as these.
+    override func selectAll(_ sender: Any?) { _ = host.pressKey("command+a") }
+    override func cut(_ sender: Any?) { _ = host.pressKey("command+x") }
+    override func copy(_ sender: Any?) { _ = host.pressKey("command+c") }
+    override func paste(_ sender: Any?) { _ = host.pressKey("command+v") }
 
     // MARK: Accessibility
 
