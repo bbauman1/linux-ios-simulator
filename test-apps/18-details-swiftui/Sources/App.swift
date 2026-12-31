@@ -73,6 +73,7 @@ import SwiftUI
             case "status-pair": StatusPage(kind: 1)
             case "status-between": StatusPage(kind: 2)
             case "status-button": StatusPage(kind: 3)
+            case "renderer-cuts": RendererCutsPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1633,5 +1634,22 @@ private struct NamedPage: View {
             Button {} label: { Color.purple.frame(width: 40, height: 20) }.accessibilityLabel("Named button")
             HStack { ForEach(["flame.fill", "bell.fill", "star", "wand.and.stars", "figure.walk"], id: \.self) { Image(systemName: $0) } }
         }
+    }
+}
+/// Shortened texts, plain and through a renderer that only passes them on. Each pair looks the same.
+private struct RendererCutsPage: View {
+    private struct PassOn: TextRenderer { func draw(layout: Text.Layout, in context: inout GraphicsContext) { for line in layout { for run in line { for slice in run { context.draw(slice) } } } } }
+    private let words = "The quick brown fox jumps over the lazy dog again"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach([Text.TruncationMode.head, .middle, .tail], id: \.self) { mode in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(words).lineLimit(1).truncationMode(mode)
+                    Text(words).lineLimit(1).truncationMode(mode).textRenderer(PassOn())
+                    Text(words).lineLimit(2).truncationMode(mode).frame(width: 160)
+                    Text(words).lineLimit(2).truncationMode(mode).textRenderer(PassOn()).frame(width: 160)
+                }
+            }
+        }.frame(width: 240)
     }
 }
