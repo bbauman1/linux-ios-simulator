@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000183,
+   "branch": "uikit-bridge/receive-touch",
+   "sha": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
+   "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
+   "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798690943.4551992,
+   "hurry": true
+  },
+  {
    "pr": 1000178,
    "branch": "uikit-bridge/grdb-combine",
    "sha": "97ec0a05c6f2861c2886600825ebadc94c35177f",
    "title": "GRDB's publishers, private classes in generic types, and queues that override addOperation",
    "body": "GRDB built, but without `ValueObservation.publisher` and its other publishers: it is on the list of packages that are built as for Linux, so it never saw Combine. Taking it off the list works for its newest version only.\n\n- New toolchain key `linuxPackageModulePaths` shows chosen modules to a single package of that list. GRDB gets Combine and nothing else.\n- Combine says that `DispatchWorkItemFlags` is Sendable, as Apple's Dispatch does. GRDB 7.6 needs that in Swift 6 mode.\n- The rewriter turned a private class inside a generic type into a fileprivate one, although the types next to it stayed private. GRDBQuery didn't build because of that.\n- A module may subclass `OperationQueue` and override `addOperation(_ block:)` again. simbuild notices that and leaves the replacement out of that module.\n- GRDB's and Kingfisher's demo apps are in `scripts/outside-apps.txt`, so releases build and open them, and each branch does in its check.\n\nTested: GRDB 6.29.3's Combine demo (with GRDBQuery) and 7.6.1's demo build unedited, open without a network and list the players from their databases. GRDB 7.12.1's and Kingfisher's demo apps build and open as well. New cases in `LinuxPackageTests` and `objc-calls` pass; the second one fails without the change. New: `QueueOverrideTests`.\n\nNot tested: GRDB with the compiler for apps with Objective-C, whose settings are unchanged.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798690255.021747,
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000139,
@@ -112,7 +121,8 @@
    "sha": "9d247bde4e68dda7decc1c76a877f286a2737733",
    "title": "Start an app at another date",
    "body": "`tapsim restart date=+3d` or `date=\"2027-01-01 09:00\"` starts the app at another date, for streaks, calendars, trials and reminders. `SIM_DATE` does the same for `tapsim run`, and `date=now` takes it back. The clock runs on from there, and only the app sees it.\n\n- simbuild loads a small library into the app (viewer/clock/simdate.c), which moves the clock and also the waits that end at a date, so timers and tasks fire on time.\n- Not covered: files keep the computer's date, the status bar stays at 9:41, and servers don't know about it, so a certificate can count as expired.\n\nTried with an app that shows dates in SwiftUI and with DateFormatter, a timer, a task, a wait until a date and a DatePicker, on a leap day, 400 days ahead, and back again.",
-   "since": 1798690408.2632802
+   "since": 1798690408.2632802,
+   "hurry": false
   },
   {
    "pr": 1000180,
@@ -120,7 +130,8 @@
    "sha": "90f359142f89f24b8d967b1e1a9e96a877d35c1b",
    "title": "Give a release's build more time",
    "body": "Compiling everything for release 7e8e4af took 34 minutes on GitHub, after 20 minutes two hours before it, and is stopped after 40. A stopped build is tried again from where it was, but that costs time and could fail twice. The limit is now 60 minutes, and 70 for the package for Objective-C apps.",
-   "since": 1798690559.6234083
+   "since": 1798690559.6234083,
+   "hurry": false
   },
   {
    "pr": 1000181,
@@ -128,7 +139,8 @@
    "sha": "188719aea9df0c5f84ea69265e942f9b236ae1fb",
    "title": "SwiftUI: count only iOS names, and add the most used missing ones",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9CkT8rem9bn9e415GJcXYrm)_\n\nSwiftUI has 4,538 of the 5,410 names that exist on iOS, which is 84%. COVERAGE.md said 4,011 of 6,593 before, because it also counted names that are only on the Mac, Apple Watch, Apple TV or Vision Pro, and overlooked some that other modules bring.\n\n- `swiftui/scripts/coverage.py` counts again, from Apple's documentation and the compiled modules. With `--missing` it lists what isn't here.\n- Alerts and confirmation dialogs open from an optional item or error, and empty it when they close.\n- Tasks and gestures can have names, tasks can run on an executor, and gestures can say which inputs they listen to. Touches count as fingers.\n- `tag(_:includeOptional:)` is exact, so a picker can tell `1` from `Optional(1)`.\n- Search fields take tokens that their own views can change.\n- `swipeActions` tells when the buttons show and hide.\n- `transaction(value:_:)`, `ignoresSafeArea(_:edges:alignment:)` and `multilineTextAlignment(strategy:)`.\n- Springs and animations work out values, speeds, forces and settling times for apps that animate by themselves.\n- Directions, corner sets, a few keys and newer kinds of haptic feedback.\n\nGesture names change nothing yet: they are for recognizers of UIKit that wait for a gesture to fail.\n\nTests: new ones for each point, with and without the frameworks. Nine test apps look the same as before next to Apple's screenshots.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
-   "since": 1798690699.6316962
+   "since": 1798690699.6316962,
+   "hurry": false
   },
   {
    "pr": 1000182,
@@ -136,15 +148,8 @@
    "sha": "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
    "title": "Watch an app's own properties with stock Swift; side menus, unit texts and gestures around UIKit views",
    "body": "With stock Swift, an app can now watch changes of its own properties. This was listed as something only the Objective-C compiler can do.\n\n- simrewrite gives each stored `dynamic` property a `didSet` that tells the watchers, and passes on the name behind each key path given to `observe`, `publisher(for:)`, `willChangeValue(for:)` and `didChangeValue(for:)`.\n- `observe`, `addObserver` with `observeValue`, and Combine's `publisher(for:)` work for classes that derive from NSObject, also over several steps (`\\.player?.rate`) and for `@objc dynamic` properties that apps add to UserDefaults.\n- An operation that keeps its state in one `dynamic` property tells its queue when it's finished. Before, the queue waited forever.\n- `setValue(_:forKey:)` and `value(forKey:)` find the stored `@objc` properties of an app's own classes. Before, they stopped the app.\n- Framework objects, such as a Bluetooth manager, are still asked ten times a second, as main does since HealthKit's latest change. Both ways share one `observe`.\n- `#selector(SomeDelegate.method)` gives the name in Objective-C, and delegates that are known only by their protocol answer `isKind(of:)` and `conforms(to:)`.\n- A `switch` over an optional text trait, such as `keyboardAppearance` with `case .dark?`, compiles (IQKeyboardManager).\n\nIn UIKit and the layer under SwiftUI, for both compilers:\n- When an app's transition moves the page behind into the container, that page stays there until the presentation ends. It was moved back after the animation, so SideMenu's page jumped.\n- A view with a negative `zPosition` stays above the tiles of a pattern background. SideMenu's rows were hidden behind them.\n- A `UIGestureRecognizerRepresentable` around a UIKit view gets the touches that begin inside that view.\n\nWith the Objective-C compiler:\n- `#imageLiteral` and `#colorLiteral` (SideMenu's example app)\n- `NSObject.description` as a selector (FlyHUD's example compiles with it, but still needs the next compiler version to link)\n- `MassFormatter` is a `Formatter`, unit formatters accept a plain number, and `NumberFormatter.currencySymbol` isn't optional. The unit formatters gave empty texts, and now give the same ones as with stock Swift (Eureka's example app)\n\nTested: all of UIKit's tests, with new ones for the side menu, the pattern background and the names; the new own-properties, delegate-names and recognizers programs with stock Swift. The other programs in uikit-bridge/Tests passed before the last merge with main, and the merge check runs them again. SideMenu's and Eureka's example apps build from their unmodified projects with the Objective-C compiler and open without a network; I tapped into SideMenu's menu and Eureka's formatters and looked at the pictures. IQKeyboardManager's demo wasn't built.\n\nAlso: a release run shows a note that names the frameworks that don't compile for apps with Objective-C. The checks before a merge don't cover those.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798690907.5137088
-  },
-  {
-   "pr": 1000183,
-   "branch": "uikit-bridge/receive-touch",
-   "sha": "2990ada3d9125587d3a7698e6f3c82ebe8e23ae4",
-   "title": "Taps and swipes work again when a gesture's delegate has shouldReceive for a touch",
-   "body": "Since the commit \"Members that the first pass missed\" (30 December), a gesture recognizer whose delegate has `gestureRecognizer(_:shouldReceive:)` for a touch got no touches at all in Swift UIKit apps on stock Swift: swipes, taps and pans did nothing.\n\nUIKit has three delegate methods with that Swift name, for a touch, a press and an event. The bridge decided by the name alone which optional methods an app's class has. So a class with only the one for touches also seemed to have the one for events, whose empty version answers false.\n\n- `generate.py` finds the methods of a delegate that share a name and differ in one type. Their entries carry that type, and `selectors.json` says which argument it is.\n- `simrewrite` notes the type for the app's methods with such a name, so each is registered only if the app has it.\n- The same mix-up is gone for `textView(_:shouldInteractWith:in:)`, which exists for links and attachments.\n\nTest: `uikit-bridge/Tests/recognizers.swift` has a delegate with only the method for touches. It lets one tap through and stops another.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798690943.4551992
+   "since": 1798690907.5137088,
+   "hurry": false
   }
  ],
  "refused": {
