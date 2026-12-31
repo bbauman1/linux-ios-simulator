@@ -20,6 +20,12 @@ extern NSInteger SIMFiniteAnimations;
 /// Set while animations are added that say themselves when they begin. All others begin with the frame that shows them first.
 extern BOOL SIMAnimationsStartExactly;
 extern void SIMStartFreshAnimations(void);
+// Contents whose pixels change by themselves, such as an IOSurface that Metal draws into. A layer shows what is in them when a frame ends.
+@protocol SIMLiveContents <NSObject>
+- (uint64_t)simChanges;                      // another number after each change
+- (CGImageRef)simCopyImageIn:(CGRect)unit;   // the part that a contentsRect names
+@end
+extern void SIMRefreshLiveContents(void);
 /// For who keeps the time of animations that were just added: tells how much later they started.
 extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 
