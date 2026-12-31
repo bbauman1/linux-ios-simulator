@@ -591,7 +591,25 @@ extension TupleView: ColumnsOfViews {}
 
 extension View {
     /// Reports a preference on each update of this view, for values that cannot be compared.
+    func stopsPreference<K: PreferenceKey>(_ key: K.Type, _ stops: Bool) -> some View { PreferenceStop<Self, K>(content: self, stops: stops) }
     func observePreference<K: PreferenceKey>(_ key: K.Type, _ action: @escaping @MainActor (K.Value) -> Void) -> some View { PreferenceReporter<Self, K>(content: self, action: action) }
+}
+/// Hides a preference of the content from everything around it, and its changes too.
+struct PreferenceStop<Content: View, K: PreferenceKey>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, stops: Bool
+    func makeNode(_ context: NodeContext) -> Node { PreferenceStopNode<Content, K>(context) }
+}
+final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
+    private var child: Node?, stops = false
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        stops = (view as! PreferenceStop<Content, K>).stops
+        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+    }
+    override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
+    override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
 }
 struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView {
     typealias Body = Never
@@ -1007,11 +1025,13 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.isWideWindow) private var isWide
-    /// What a sheet below its full height presents goes over the whole window, so the root around the sheet shows it.
+    /// What a sheet below its full height, or any sheet on iOS 27, presents goes over the whole window, so the root around the sheet shows it.
     @Environment(\.isInPartialSheet) private var isInPartialSheet
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
+        // On iOS 27 a full sheet over another one leaves the top of that visible.
+        let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
@@ -1037,7 +1057,9 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(item: item, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
+                .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
@@ -1066,7 +1088,9 @@ struct PresentationRoot<Content: View>: View {
     }
 }
 struct PresentationView: View {
-    let item: Presentation, setFull: @MainActor (Bool) -> Void
+    let item: Presentation
+    var isBehind = false, isOver = false
+    let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
@@ -1076,7 +1100,7 @@ struct PresentationView: View {
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
-            SheetView(item: item, setFull: setFull)
+            SheetView(item: item, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
         case .dialog where (usesGlass || isWide) && item.anchor != nil:
@@ -1201,6 +1225,24 @@ struct PresentationSource<Content: View, Presented: View>: View {
         }
     }
 }
+/// Two buttons of an alert beside each other, or one above the other, the second one first, if a title needs more than its half.
+private struct AlertPair: Layout {
+    private func isStacked(_ width: CGFloat, _ views: Subviews) -> Bool { views.contains { $0.sizeThatFits(.unspecified).width > (width - 8) / 2 } }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, isStacked = isStacked(width, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: isStacked ? width : (width - 8) / 2, height: nil)).height }
+        return CGSize(width: width, height: isStacked ? heights.reduce(0, +) + 8 * CGFloat(max(heights.count - 1, 0)) : heights.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let isStacked = isStacked(bounds.width, subviews)
+        var at = bounds.origin
+        for view in isStacked ? Array(subviews.reversed()) : Array(subviews) {
+            let size = ProposedViewSize(width: isStacked ? bounds.width : (bounds.width - 8) / 2, height: isStacked ? nil : bounds.height)
+            view.place(at: at, proposal: size)
+            if isStacked { at.y += view.sizeThatFits(size).height + 8 } else { at.x += size.width! + 8 }
+        }
+    }
+}
 struct AlertBody<Message: View, Actions: View>: View {
     let title: Text?, message: Message, actions: Actions, isDialog: Bool
     var anchor: FloatingAnchor?
@@ -1265,7 +1307,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                         VStack(spacing: 8) { ForEach(others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                             .background { ForEach(cancel) { $0.modifyItems { [anchor] in CancelItem($0, id: $1, env: $2, anchor: anchor) } } }
                     } else if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
-                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                        AlertPair { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     } else {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }

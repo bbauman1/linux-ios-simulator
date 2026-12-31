@@ -8,7 +8,7 @@ public struct ScrollView<Content: View>: View {
     public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.showsIndicators, self.content) = (axes, showsIndicators, content()) }
     public var body: some View {
         // What scrolls in a row of a list isn't laid out like a row: links there have no arrow.
-        let content = content.environment(\.isInList, false).environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
+        let content = content.environment(\.isInList, false).environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBarMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
         ScrollContainer(behavior: behavior, targets: targets, margins: margins, showsBars: showsIndicators, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }
@@ -264,11 +264,13 @@ final class ScrollItem: UnaryItem {
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         let shown = context.host.scrollBars.opacity(of: id)
         if shown > 0, memory.showsBars {
-            let seen = CGRect(x: rect.minX - area.minX, y: rect.minY - area.minY + collapsed, width: rect.width, height: rect.height - collapsed)
+            let margins = env.scrollBarMargins, left = isRightToLeft ? margins.trailing : margins.leading
+            let seen = CGRect(x: rect.minX - area.minX + left, y: rect.minY - area.minY + collapsed + margins.top,
+                              width: max(0, rect.width - margins.leading - margins.trailing), height: max(0, rect.height - collapsed - margins.top - margins.bottom))
             if axes.contains(.vertical), limit.y > 0, env.verticalScrollIndicatorVisibility.showsBars {
                 let whole = area.height / max(content.height + area.height - seen.height, 1)
                 let (at, length) = ScrollBars.place(position.y, limit.y, stretch.height, track: seen.height - 6, part: whole)
-                node.children.append(ScrollBars.bar(CGRect(x: isRightToLeft ? 3 : area.width - 6, y: seen.minY + 3 + at, width: 3, height: length), shown, id: id, number: 1, env))
+                node.children.append(ScrollBars.bar(CGRect(x: isRightToLeft ? 3 + margins.trailing : area.width - 6 - margins.trailing, y: seen.minY + 3 + at, width: 3, height: length), shown, id: id, number: 1, env))
             }
             if axes.contains(.horizontal), limit.x > 0, env.horizontalScrollIndicatorVisibility.showsBars {
                 let whole = area.width / max(content.width + area.width - seen.width, 1), x = isRightToLeft ? limit.x - position.x : position.x
@@ -361,9 +363,10 @@ extension View {
         transformEnvironment(\.horizontalScrollIndicatorVisibility) { if axes.contains(.horizontal) { $0 = visibility } }
             .transformEnvironment(\.verticalScrollIndicatorVisibility) { if axes.contains(.vertical) { $0 = visibility } }
     }
-    // Indicators aren't drawn, so there is nothing to flash.
     nonisolated public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
-        environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
+        let margins = EdgeInsets(edges, length ?? 0)
+        return transformEnvironment(\.scrollMargins) { if placement != .scrollIndicators { $0 = margins } }
+            .transformEnvironment(\.scrollBarMargins) { if placement != .scrollContent { $0 = margins } }
     }
     nonisolated public func contentMargins(_ length: CGFloat, for placement: ContentMarginPlacement = .automatic) -> some View { contentMargins(.all, length, for: placement) }
     /// Each child of the layout is a place where scrolling can stop.
@@ -396,6 +399,8 @@ private struct HidesBackgroundKey: EnvironmentKey { static var defaultValue: Boo
 extension EnvironmentValues { var hidesScrollBackground: Bool { get { self[HidesBackgroundKey.self] } set { self[HidesBackgroundKey.self] = newValue } } }
 private struct ScrollMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
 extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollMarginsKey.self] } set { self[ScrollMarginsKey.self] = newValue } } }
+private struct ScrollBarMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
+extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[ScrollBarMarginsKey.self] } set { self[ScrollBarMarginsKey.self] = newValue } } }
 
 // MARK: - List
 
@@ -482,6 +487,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isFirstOfThree) private var isFirstOfThree
     @Environment(\.isOnPanel) private var isInInspector
     @Environment(\.sheetFloat) private var sheetFloat
+    @Environment(\.scrollMargins) private var margins
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hasWindowButtons) private var hasWindowButtons
@@ -519,7 +525,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
-        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
+        // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
+        let outer = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
+        ScrollContainer(margins: outer, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
@@ -559,7 +567,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                 }
             }
             .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
-            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? (margins.leading > 0 ? margins.leading : side) : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? (margins.trailing > 0 ? margins.trailing : side) : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(outer)
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)

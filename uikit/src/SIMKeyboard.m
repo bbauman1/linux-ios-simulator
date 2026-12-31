@@ -83,9 +83,9 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
   else if (_pale) ink = [UIColor colorWithRed:80 / 255.0 green:85 / 255.0 blue:92 / 255.0 alpha:1];
   if (_off) ink = [ink colorWithAlphaComponent:0.35];
   if (glass) {
-    // The plates under the keys are one view, see _plates. How a pressed key looks is a guess, no capture shows one.
+    // The plates under the keys are one view, see _plates. Pressed keys were measured on iOS 27.2 in light mode: the space bar is darker than a key with a bubble.
     ink = [dark || (_blue && !_off) ? UIColor.whiteColor : UIColor.blackColor colorWithAlphaComponent:_pale ? 0.12 : 1];
-    fill = _down ? [UIColor colorWithWhite:dark alpha:dark ? 0.2 : 0.12] : nil;
+    fill = _down ? [UIColor colorWithWhite:dark alpha:dark ? 0.2 : _kind == KeyText && _title.length == 1 ? 0.12 : 0.28] : nil;
     if (_blue) fill = [UIColor colorWithRed:0 green:122 / 255.0 blue:1 alpha:_down ? 0.7 : 1];
     if (_off) { ink = [ink colorWithAlphaComponent:0.1]; fill = [UIColor colorWithWhite:dark alpha:dark ? 0.4 : 0.153]; }
     if (fill && !CGRectIsEmpty(_face)) { [fill setFill]; [[UIBezierPath bezierPathWithRoundedRect:_face cornerRadius:kKeyCorner] fill]; }
@@ -165,15 +165,24 @@ static CGFloat PadSize(NSString *s, BOOL small) {
 }
 @end
 
-// The larger letter over a key that is held. Its size is from memory of iOS: no capture shows one.
+// The larger letter over a key that is held. On glass a bubble of its own, measured on iOS 27.2: 57 x 65 points, 4 above the key.
+// Before that one piece with the key, whose size is from memory of iOS: no capture shows it.
 @interface _UIKBKeyPopup : UIView
 @property(nonatomic, strong) _UIKBKey *key;
 @end
+static const CGFloat kAir = 16;  // room for the shadow
 @implementation _UIKBKeyPopup { CGRect _face; }
 - (BOOL)isAccessibilityElement { return NO; }
 - (void)simOver:(_UIKBKey *)k width:(CGFloat)w {
   _key = k;
   CGRect f = CGRectOffset(k.face, k.frame.origin.x, k.frame.origin.y);
+  if (Glass()) {
+    CGFloat x = MAX(2, MIN(CGRectGetMidX(f) - 28.5, w - 2 - 57));
+    self.frame = CGRectMake(x - kAir, f.origin.y - 69 - kAir, 57 + 2 * kAir, 65 + 2 * kAir);
+    self.backgroundColor = UIColor.clearColor; self.opaque = NO; self.userInteractionEnabled = NO;
+    [self setNeedsDisplay];
+    return;
+  }
   CGFloat side = 13, x = MAX(2, MIN(f.origin.x - side, w - 2 - f.size.width - 2 * side));
   self.frame = CGRectMake(x - 4, f.origin.y - 62, f.size.width + 2 * side + 8, f.size.height + 70);
   _face = CGRectOffset(f, -self.frame.origin.x, -self.frame.origin.y);
@@ -182,6 +191,19 @@ static CGFloat PadSize(NSString *s, BOOL small) {
 }
 - (void)drawRect:(CGRect)r {
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (Glass()) {
+    CGRect b = CGRectInset(self.bounds, kAir, kAir);
+    CGContextRef g = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(g);
+    CGContextSetShadowWithColor(g, CGSizeMake(0, 2), 10, [UIColor colorWithWhite:0 alpha:0.14].CGColor);
+    [(dark ? GREY(107) : [UIColor colorWithRed:246 / 255.0 green:249 / 255.0 blue:247 / 255.0 alpha:1]) setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:b cornerRadius:13] fill];
+    CGContextRestoreGState(g);
+    UIFont *font = [UIFont systemFontOfSize:_key.size * 1.66];
+    NSDictionary *t = @{NSFontAttributeName : font, NSForegroundColorAttributeName : dark ? UIColor.whiteColor : UIColor.blackColor};
+    [_key.title drawAtPoint:CGPointMake(CGRectGetMidX(b) - [_key.title sizeWithAttributes:t].width / 2, b.origin.y + 46 - font.ascender) withAttributes:t];
+    return;
+  }
   CGRect top = CGRectMake(4, 4, self.bounds.size.width - 8, 52);
   CGFloat a = CGRectGetMinX(_face), b = CGRectGetMaxX(_face), y = CGRectGetMaxY(top), z = _face.origin.y + 8, bottom = CGRectGetMaxY(_face), q = 10, c = Glass() ? kKeyCorner : 5;
   UIBezierPath *p = [UIBezierPath bezierPath];
@@ -683,6 +705,9 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
 
 #pragma mark Suggestion bar
 
+/// Predictive Text in the Settings app: SIM_PREDICTIVE_TEXT=0 turns it off, and the keyboard is lower then.
+static BOOL Predicts(void) { static int on = -1; if (on < 0) { const char *e = getenv("SIM_PREDICTIVE_TEXT"); on = !e || atoi(e) != 0; } return on; }
+
 @interface _UIKBSuggestions : UIView
 @property(nonatomic) BOOL small;  // in the bar below
 @property(nonatomic) BOOL passwords, empty;
@@ -908,7 +933,7 @@ void SIMUpdateKeyboard(void) {
   BOOL secure = (keys || typing) && Secure(r), passwords = secure || (!SIMIsPad() && type == UIKeyboardTypeEmailAddress);
   // On glass the rounded corners need some room above the keys where there are no suggestions.
   CGFloat room = keys && Glass() ? (IsPad(type) ? 18 : 17) : 0;
-  BOOL bar = keys && !IsPad(type) && (SIMIsPad() || passwords || TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo);
+  BOOL bar = keys && !IsPad(type) && (SIMIsPad() || passwords || (Predicts() && TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo));
   CGFloat height = accessoryHeight + (empty ? (accessory ? safe : 0) : input ? inputHeight + safe : keys ? kKeysHeight + below + (bar ? kSuggestions : room) : typing ? 69 : accessory ? safe : 0);
   if (height > 0) [UIView performWithoutAnimation:^{
     if (gHeight <= 0) gHost.frame = CGRectMake(0, screen.height, screen.width, height);

@@ -203,7 +203,7 @@ private enum Keys {
 
 extension EnvironmentValues {
     public var colorScheme: ColorScheme { get { self[Keys.Scheme.self] } set { self[Keys.Scheme.self] = newValue } }
-    public var colorSchemeContrast: ColorSchemeContrast { self[Keys.Contrast.self] }
+    public var colorSchemeContrast: ColorSchemeContrast { _accessibilitySettings.contains(.increaseContrast) ? .increased : self[Keys.Contrast.self] }
     public var layoutDirection: LayoutDirection { get { self[Keys.Direction.self] } set { self[Keys.Direction.self] = newValue } }
     public var horizontalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Horizontal.self] } set { self[Keys.Horizontal.self] = newValue } }
     public var verticalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Vertical.self] } set { self[Keys.Vertical.self] = newValue } }

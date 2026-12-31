@@ -255,13 +255,13 @@ public enum DataStoreSnapshotCodingKey: Sendable {
   case modeledProperty(String)
 }
 extension SwiftDataError {
-  public static var sortingPendingChangesWithIdentifiers: SwiftDataError { _missing() }
-  public static var unsupportedKeyPath: SwiftDataError { _missing() }
-  public static var historyTokenExpired: SwiftDataError { _missing() }
-  public static var invalidTransactionFetchRequest: SwiftDataError { _missing() }
-  public static var configurationFileNameTooLong: SwiftDataError { _missing() }
-  public static var configurationSchemaNotFoundInContainerSchema: SwiftDataError { _missing() }
-  public static var unknownDataStoreSchema: SwiftDataError { _missing() }
+  public static let sortingPendingChangesWithIdentifiers = SwiftDataError(name: "sortingPendingChangesWithIdentifiers")
+  public static let unsupportedKeyPath = SwiftDataError(name: "unsupportedKeyPath")
+  public static let historyTokenExpired = SwiftDataError(name: "historyTokenExpired")
+  public static let invalidTransactionFetchRequest = SwiftDataError(name: "invalidTransactionFetchRequest")
+  public static let configurationFileNameTooLong = SwiftDataError(name: "configurationFileNameTooLong")
+  public static let configurationSchemaNotFoundInContainerSchema = SwiftDataError(name: "configurationSchemaNotFoundInContainerSchema")
+  public static let unknownDataStoreSchema = SwiftDataError(name: "unknownDataStoreSchema")
 }
 public enum DataStoreError: Swift.Error, Sendable {
   case invalidPredicate

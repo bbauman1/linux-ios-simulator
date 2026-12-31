@@ -10,7 +10,7 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
   UITabBarSystemItemMore, UITabBarSystemItemFavorites, UITabBarSystemItemFeatured, UITabBarSystemItemTopRated, UITabBarSystemItemRecents, UITabBarSystemItemContacts,
   UITabBarSystemItemHistory, UITabBarSystemItemBookmarks, UITabBarSystemItemSearch, UITabBarSystemItemDownloads, UITabBarSystemItemMostRecent, UITabBarSystemItemMostViewed,
 };
-@interface UITabBarItem : UIBarItem
+@interface UITabBarItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(nullable NSString *)title image:(nullable UIImage *)image tag:(NSInteger)tag;
@@ -21,8 +21,6 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nullable, nonatomic, copy) UIColor *badgeColor;
 - (void)setBadgeTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)textAttributes forState:(UIControlState)state;
 - (nullable NSDictionary<NSAttributedStringKey, id> *)badgeTextAttributesForState:(UIControlState)state;
-/// Moves the image: positive values move an edge inwards.
-@property(nonatomic) UIEdgeInsets imageInsets;
 /// Moves the title.
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @end

@@ -104,7 +104,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark)
     }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
@@ -121,6 +121,8 @@ import Foundation
     var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
+    /// Views that are never on the screen but keep their state, such as an app's commands.
+    var keptNodes: [Int: Node] = [:]
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
     /// The focused view, where it isn't a text field.

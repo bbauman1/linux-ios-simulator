@@ -44,7 +44,7 @@ extension MKLookAroundViewControllerDelegate {
   public func lookAroundViewControllerDidDismissFullScreen(_ viewController: MKLookAroundViewController) {}
 }
 /// Says that there is nothing to see here.
-open class MKLookAroundViewController: UIViewController {
+/*@objc(MKLookAroundViewController)*/ open class MKLookAroundViewController: UIViewController {
   open weak var delegate: (any MKLookAroundViewControllerDelegate)?
   open var scene: MKLookAroundScene?
   open var isNavigationEnabled = true, showsRoadLabels = true, pointOfInterestFilter: MKPointOfInterestFilter?, badgePosition = MKLookAroundBadgePosition.topLeading
@@ -77,7 +77,7 @@ public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
   public func cancel() {}
 }
 
-open class MKDistanceFormatter: Formatter, @unchecked Sendable {
+/*@objc(MKDistanceFormatter)*/ open class MKDistanceFormatter: Formatter, @unchecked Sendable {
   public enum Units: UInt, Sendable { case `default`, metric, imperial, imperialWithYards }
   public enum DistanceUnitStyle: UInt, Sendable { case `default`, abbreviated, full }
   open var units = Units.default, unitStyle = DistanceUnitStyle.default, locale: Locale! = .current

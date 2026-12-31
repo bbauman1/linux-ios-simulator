@@ -37,6 +37,8 @@ let locationMethods = [
     "locationManager(_:didVisit:)", "locationManagerDidPauseLocationUpdates(_:)", "locationManagerDidResumeLocationUpdates(_:)",
 ]
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
+/// The names that several methods of one delegate have, and which argument's type differs. Written by scripts/generate.py.
+var overloads: [String: Int] = [:]
 var optionals = Dictionary(uniqueKeysWithValues: locationMethods.map { ($0, $0 == "locationManagerShouldDisplayHeadingCalibration(_:)") })
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
@@ -224,6 +226,11 @@ final class Collector: SyntaxVisitor {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
         if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
+        // Delegates' methods that differ only in one type, such as shouldReceive for a touch or an event, are told apart by that.
+        let parameters = Array(n.signature.parameterClause.parameters)
+        if let at = overloads[swiftName(base, l)], at < parameters.count {
+            types[key]!.names.insert(swiftName(base, l) + "|" + argumentType(parameters[at].type).filter { $0 != "?" }.components(separatedBy: ".").last!)
+        }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
             // A parameter that the app leaves nameless gets a name here, as it's passed on.
@@ -450,7 +457,7 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self) {
             let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")]
             let hasTable = t.map { $0.inherits || !$0.actions.isEmpty } ?? false
-            if !hasTable && path.count > 1 || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
+            if !hasTable && path.count > 1 && !allStayPrivate(beside: Syntax(c)) || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         }
         return .visitChildren
     }
@@ -1374,6 +1381,7 @@ while let a = arguments.next() {
 }
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
+for (name, at) in framework.removeValue(forKey: "?overloads") ?? [:] { overloads[name] = Int(at) }
 // MapKit is written in Swift, so these are not in that file.
 for (name, givesValue) in ["viewFor": true, "rendererFor": true, "clusterAnnotationForMemberAnnotations": true, "selectionAccessoryFor": true, "didAdd": false, "regionWillChangeAnimated": false, "regionDidChangeAnimated": false,
                            "didSelect": false, "didDeselect": false, "annotationView:calloutAccessoryControlTapped": false, "annotationView:didChange:fromOldState": false, "didUpdate": false, "didFailToLocateUserWithError": false, "didChange:animated": false] {

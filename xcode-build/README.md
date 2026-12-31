@@ -158,6 +158,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
   and none of the simulator's modules or headers. Use it for packages that support Linux and rely on parts of Apple's systems that the
   simulator lacks, such as `swift-numerics`.
+- `linuxPackageModulePaths`: module folders for single packages of `linuxPackages`, by package name, as in
+  `{ "grdb.swift": ["modules/combine"] }`. GRDB offers publishers when it can import Combine, and is otherwise built for Linux.
 - `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
   the "other" form of each plural. The rules, and a project's own `.stringsdict` files, go into files that end in `.plurals`
   instead. They have the same contents, and `String(localized:)` from `frameworks/` can read them.

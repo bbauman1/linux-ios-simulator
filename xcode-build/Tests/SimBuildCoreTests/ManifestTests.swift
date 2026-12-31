@@ -118,22 +118,11 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.rewriteSubmoduleImports("import SwiftUICore\n@preconcurrency import SwiftUICore\nimport UIKit.UIImage") == "import SwiftUI\n@preconcurrency import SwiftUI\nimport UIKit        ")
         #expect(ToolSteps.rewriteSubmoduleImports("// import SwiftUICore is an error") == nil)
         #expect(ToolSteps.rewriteSubmoduleImports("#if canImport(CoreML.MLState) && os(iOS)\n#elseif canImport(Foundation.NSTask)")
             == "#if canImport(CoreML) && os(iOS)\n#elseif canImport(Foundation.NSTask)")
-    }
-
-    @Test func packageComesBeforeProjectsMadeFromIt() throws {
-        let folder = NSTemporaryDirectory() + "made-\(UUID().uuidString)"
-        defer { try? FileManager.default.removeItem(atPath: folder) }
-        try Files.writeIfChanged("{ }", to: folder + "/_Pods.xcodeproj/project.pbxproj")
-        #expect(try Workspace.find(folder).hasSuffix("_Pods.xcodeproj"))
-        try Files.writeIfChanged("", to: folder + "/Package.swift")
-        try Files.writeIfChanged("\"Kit::SwiftPMPackageDescription\" = { }", to: folder + "/Kit.xcodeproj/project.pbxproj")
-        #expect(try Workspace.find(folder) == folder)
-        try Files.writeIfChanged("{ }", to: folder + "/App.xcodeproj/project.pbxproj")
-        #expect(try Workspace.find(folder).hasSuffix("App.xcodeproj"))
         #expect(ToolSteps.rewriteSubmoduleImports("import CoreData.NSFetchRequest") == "import CoreData               ")
         #expect(ToolSteps.qualifyNetworking("let a: Foundation.URLRequest, b: Foundation.URL") == "let a: FoundationNetworking.URLRequest, b: Foundation.URL")
         #expect(ToolSteps.qualifyNetworking("import Foundation") == nil)
@@ -151,6 +140,18 @@ import Testing
         #expect(ToolSteps.bringUIKit([color])?.1 == "import Foundation\nimport SwiftUI; import UIKit\nlet c = Color(paint)")
         #expect(ToolSteps.bringUIKit([color, ("b.swift", "import SwiftUI\nimport UIKit")]) == nil)
         #expect(ToolSteps.bringUIKit([("a.swift", "import SwiftUI\nlet c = Color(\"paint\")")]) == nil)
+    }
+
+    @Test func packageComesBeforeProjectsMadeFromIt() throws {
+        let folder = NSTemporaryDirectory() + "made-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("{ }", to: folder + "/_Pods.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder).hasSuffix("_Pods.xcodeproj"))
+        try Files.writeIfChanged("", to: folder + "/Package.swift")
+        try Files.writeIfChanged("\"Kit::SwiftPMPackageDescription\" = { }", to: folder + "/Kit.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder) == folder)
+        try Files.writeIfChanged("{ }", to: folder + "/App.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder).hasSuffix("App.xcodeproj"))
     }
 
     @Test func relaxesActorsForSwift5() {

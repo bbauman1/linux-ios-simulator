@@ -34,7 +34,9 @@ typedef enum {
                               if the app turned too, else with simlink_reply_error and why not */
     SIMLINK_SHORTCUTS,     /* which shortcuts the app has: leave it to simlink_serve */
     SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
+    SIMLINK_NOTIFICATIONS, /* text: what to do with one, as JSON: leave it to simlink_serve */
     SIMLINK_SOUND,         /* text: "call_start", "call_end", "headphones_in" or "headphones_out": leave it to simlink_serve */
+    SIMLINK_ACCESSIBILITY, /* text: the name of a text size, a space, and the accessibility settings that are on, with commas. Both can be empty */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 
@@ -79,7 +81,7 @@ int simlink_ask_to_turn(simlink *link, int landscape);
  * Call it until it returns 0, because one read can bring several events. */
 int simlink_next(simlink *link, simlink_event *event);
 
-/* Hands SIMLINK_LOCATION, SIMLINK_PUSH and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
+/* Hands SIMLINK_LOCATION, SIMLINK_PUSH, SIMLINK_NOTIFICATIONS and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
  * that the app has loaded, and replies. 0 for other events, which it leaves alone. */
 int simlink_serve(simlink *link, const simlink_event *event);
 

@@ -66,6 +66,8 @@ public struct AppLauncher {
         if FileManager.default.fileExists(atPath: fontFolder) {
             result["SIMRENDER_FONT_PATH"] = (result["SIMRENDER_FONT_PATH"] ?? "/usr/share/fonts") + ":" + fontFolder
         }
+        // Another date for the device, see viewer/clock/simdate.c. Found through LD_LIBRARY_PATH.
+        if let date = result["SIM_DATE"], !date.isEmpty { result["LD_PRELOAD"] = (inherited["LD_PRELOAD"].map { $0 + ":" } ?? "") + "libsimdate.so" }
         result["HOME"] = container
         result["CFFIXED_USER_HOME"] = container
         result["TMPDIR"] = container.appending(path: "tmp")
