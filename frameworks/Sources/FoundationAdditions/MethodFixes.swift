@@ -65,6 +65,9 @@ extension NSPersonNameComponents { @_silgen_name("tapsim_person_hash") public fu
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
+    (NSError.self, "$s10Foundation7NSErrorC8userInfoSDySSypGvg", "tapsim_error_info"),
+    (NSError.self, "$s10Foundation7NSErrorC20localizedDescriptionSSvg", "tapsim_error_text"),
+    (NSError.self, "$s10Foundation7NSErrorC11descriptionSSvg", "tapsim_error_description"),
   ]
   let objectHash = "$s10Foundation8NSObjectC4hashSivg"
   let hashes: [(type: AnyClass, old: String, new: String)] = [

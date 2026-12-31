@@ -297,6 +297,10 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
       let gone = autoreleasepool { use() }; check(gone(), "let go of")
     }
     var anchor = AttributedString("a link"); anchor.link = URL(string: "https://example.com")
+    let missing = NSError(domain: NSCocoaErrorDomain, code: 260, userInfo: [NSFilePathErrorKey: "/a/b.txt"]), refused = NSError(domain: NSURLErrorDomain, code: -1004, userInfo: [NSLocalizedDescriptionKey: "curl", "NSErrorFailingURLStringKey": "http://a.b"])
+    same([missing.localizedDescription, refused.localizedDescription, NSError(domain: "a.b", code: 3).localizedDescription, URLError(.timedOut).localizedDescription],
+         ["The file “b.txt” couldn’t be opened because there is no such file.", "Could not connect to the server.", "The operation couldn’t be completed. (a.b error 3.)", "The operation couldn’t be completed. (NSURLErrorDomain error -1001.)"], "texts of errors")
+    same("\(NSError(domain: "a.b", code: 3, userInfo: [NSLocalizedDescriptionKey: "Own"]))", "Error Domain=a.b Code=3 \"Own\" UserInfo={NSLocalizedDescription=Own}", "an error's description")
     let objc = NSAttributedString(anchor)
     check(objc.string == "a link" && AttributedString(objc).runs.first?.link == anchor.link, "attributed strings both ways, without UIKit")
     let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
