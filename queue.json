@@ -113,6 +113,14 @@
    "title": "Glass that has gone leaves memory in apps with UIKit",
    "body": "In an app that uses UIKit, every SwiftUI glass effect kept its pictures for good. All views draw with one shared `Drawing`, whose cleanup only ran for whole frames, so the blurred backgrounds of closed pages and sheets stayed, some megabytes each.\n\nEach view now keeps the glass that it draws itself and lets go of what its last drawings didn't use. When a piece of glass moves to another view of the same page, that view takes over what is there.\n\nTest in `hosted-cells`: 60 pages with glass, one after another, added 479 MB before and add 18 MB now.",
    "since": 1798684863.4174047
+  },
+  {
+   "pr": 1000148,
+   "branch": "uikit-bridge/own-names",
+   "sha": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
+   "title": "Apps can have their own types called Notification, Timer or Bundle",
+   "body": "An app or package with a type of its own called `Notification` no longer built: `FoundationShadow.swift`, which is compiled into every module that uses Foundation, wrote Foundation's types without the module's name. Since the version of `addObserver` for blocks was added there, Ice Cubes failed in its first module, and that stopped the release of 02:37 UTC.\n\nAll of Foundation's types in that file now have the module's name in front. A new test, `OwnNamesTests`, compiles the file next to an app's own `Notification`, `Timer`, `Bundle`, `Date`, `URL` and nine others, then uses the replaced functions. It fails without the change.\n\nTested: the new test, and Ice Cubes builds again, unedited, all 117 steps. That was with libraries slightly older than main; the merge check builds the newest.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798684899.3753324
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798684890.4366646,
-  "beat": 1798684890.4366646
+  "since": 1798684901.0998743,
+  "beat": 1798684901.0998743
  },
  "limit": 8,
  "runs": [
@@ -481,7 +489,7 @@
   1000121,
   1000121
  ],
- "last": 1000147,
+ "last": 1000148,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
