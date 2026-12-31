@@ -5,6 +5,10 @@ module ObjectiveC [system] {
   header "Foundation/NSObjCRuntime.h"
   header "Foundation/NSZone.h"
   export *
+  module NSObjCRuntime {}
+  module NSObject {}
+  module runtime {}
+  module message {}
 }
 module CoreFoundation [system] {
   header "CoreFoundation/CFCGTypes.h"

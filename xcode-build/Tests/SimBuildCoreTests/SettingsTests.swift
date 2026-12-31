@@ -145,6 +145,15 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
     }
 
+    @Test func filesOfOtherSystemsAreLeftOut() {
+        let target = BuildTarget(id: "A", name: "A", kind: .application, container: "/p", settings: scope([
+            [("EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]", "*+macOS.swift /p/Mac/*"), ("EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]", "*+iOS.swift"),
+             ("INCLUDED_SOURCE_FILE_NAMES", "Shared.swift")]]))
+        target.sources = ["/p/Bar+macOS.swift", "/p/Bar+iOS.swift", "/p/Mac/Menu.swift", "/p/Mac/Shared.swift"].map { SourceFile(path: $0) }
+        XcodeProjectLoader.leaveOutFiles(of: target)
+        #expect(target.sources.map(\.path) == ["/p/Bar+iOS.swift", "/p/Mac/Shared.swift"])
+    }
+
     @Test func platformConditionsKeepTheirLength() {
         let source = "#if os(iOS) || os( macOS )\nlet a = \"os(iOS)\"\n  #elseif !targetEnvironment(simulator)\n#endif"
         let result = ToolSteps.rewritePlatformConditions(source)

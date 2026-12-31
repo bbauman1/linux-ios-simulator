@@ -270,7 +270,22 @@ final class XcodeProjectLoader {
             target.buildRulePatterns.append(rule.string("filePatterns") ?? rule.string("fileType") ?? "?")
         }
         loadSynchronizedGroups(targetID: id, object, into: target, in: file)
+        Self.leaveOutFiles(of: target)
         target.projectHeaders = file.headers
+    }
+
+    /// Apps for several systems keep the files of one in a pattern such as `*+macOS.swift`, and exclude it for the others.
+    static func leaveOutFiles(of target: BuildTarget) {
+        let excluded = target.settings.list("EXCLUDED_SOURCE_FILE_NAMES"), included = target.settings.list("INCLUDED_SOURCE_FILE_NAMES")
+        guard !excluded.isEmpty else { return }
+        func matches(_ patterns: [String], _ path: String) -> Bool {
+            // A pattern without a folder is for names, any other one for whole paths.
+            patterns.contains { fnmatch($0, $0.contains("/") ? path : path.lastPathComponent, 0) == 0 }
+        }
+        func isLeftOut(_ path: String) -> Bool { matches(excluded, path) && !matches(included, path) }
+        target.sources.removeAll { isLeftOut($0.path) }
+        target.headers.removeAll { isLeftOut($0.path) }
+        target.resources.removeAll { isLeftOut($0.path) }
     }
 
     private func addPackageProduct(_ id: String, to target: BuildTarget, in file: XcodeProjectFile) {
