@@ -6,5 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithYears:(NSInteger)years NS_DESIGNATED_INITIALIZER;
 @property (nonatomic, copy) NSString *toy;
 @property (nonatomic) NSInteger greetings;
++ (NSString *)cousins;
+@end
+@interface Nephew : Cousin
 @end
 NS_ASSUME_NONNULL_END
