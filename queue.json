@@ -142,7 +142,9 @@
    "title": "Optional pointers in C functions, optional delegate methods of every framework, and Swift Crypto on CryptoKit",
    "body": "Found by building open source apps with the packages that many apps share: Lottie, Supabase, Swift Crypto, Swift Sharing and OAuthSwift. All of them compile now.\n\n- **C functions with optional pointers.** `fclose`, `fread`, `fseek`, `strlen`, `memset` and 30 others take what may be nil, as they do with Apple's headers. Linux's headers refuse it. (Lottie)\n- **Swift Crypto** hands its work to CryptoKit, as on iOS. A file for Linux asked for a library that isn't built then.\n- **Optional delegate methods.** `delegate?.done?(self)` works for the delegates of all our frameworks, about 700 methods; before, it did for UIKit and MapKit. (OAuthSwift)\n- **Items of AnyObject:** `table[\"error\"]?[\"code\"]`, where the table is a `[String: AnyObject]`. (OAuthSwift)\n- `SSLCipherSuite` comes with Foundation, and a source that watches a file can go to other threads. (Supabase, Swift Sharing)\n\nTests: `FileEventsTests`, `any-items.swift`, `SettingsTests`.\n- `perror` in converted libraries prints the right error.",
    "since": 1798678987.071845,
-   "hurry": false
+   "hurry": false,
+   "ok": "c73e6380495884d7237ee4e8098a3bcea0aaf232",
+   "on": "199302b671a5aadb88826efbfda9d2dc72146513"
   },
   {
    "pr": 1000106,
@@ -218,8 +220,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679910.5747235,
-  "beat": 1798679910.5747235
+  "since": 1798679914.779901,
+  "beat": 1798679914.779901
  },
  "limit": 8,
  "runs": [
@@ -246,18 +248,6 @@
    ],
    "since": 1798679016.615084,
    "beat": 1798679886.8017077
-  },
-  {
-   "by": "3ee8b1ae",
-   "kind": "check",
-   "prs": [
-    1000105
-   ],
-   "shas": [
-    "c73e6380495884d7237ee4e8098a3bcea0aaf232"
-   ],
-   "since": 1798679108.4089036,
-   "beat": 1798679873.443134
   },
   {
    "by": "c2b9ec59",
