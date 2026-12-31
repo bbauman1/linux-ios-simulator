@@ -78,9 +78,9 @@ enum Plan: SchemaMigrationPlan {
     let seen = Flag(), author = Author(name: "W"); withObservationTracking { _ = author.watched } onChange: { seen.value = true }; author.touch(); check(seen.value && author.watched == 1, "observed by hand")
 
     // What was saved, transaction by transaction
-    let past = ModelContext(memory); past.author = "me"; let first = Tag("h1"); past.insert(first); try past.save()
-    let start = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last!; same(start.author, "me", "author"); same(start.changes.map(\.changedPersistentIdentifier), [first.persistentModelID], "what was new")
-    first.title = "h2"; try past.save(); past.delete(first); past.author = nil; try past.save(); let token = start.token
+    let past = ModelContext(memory); past.author = "me"; let first = Tag(title: "h1"); past.insert(first); try past.save()
+    let begun = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last!; same(begun.author, "me", "author"); same(begun.changes.map(\.changedPersistentIdentifier), [first.persistentModelID], "what was new")
+    first.title = "h2"; try past.save(); past.delete(first); past.author = nil; try past.save(); let token = begun.token
     let later = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > token })); same(later.count, 2, "after a token")
     if case .update? = later.first?.changes.first, case .delete? = later.last?.changes.first { check(true, "kinds") } else { check(false, "kinds") }
     let me = "me"; same(try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.author == me })).count, 2, "by author")
