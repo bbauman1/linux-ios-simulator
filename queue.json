@@ -154,6 +154,14 @@
    "title": "Build and open more open source apps unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nAbout 35 more open source apps were tried unedited. This closes most of the gaps they showed.\n\n- Apps that need iOS 26 or newer open with the iOS 27 look by themselves. `--ios` still decides if it's given.\n- UIKit views follow the `@Observable` models that they read, as on iOS 26: in `layoutSubviews`, `updateProperties`, `draw`, view controllers, cells and buttons.\n- SwiftUI: titles from string resources in all controls, spoken labels made of views, `GestureState` that tells its last value, window titles with values.\n- UIKit: pasteboard item providers, effect views and other views whose Swift subclasses write `init(frame:)` without `override`, button behavior styles.\n- Frameworks: `NSLinguisticTagger`, scroll position of `WebView`, Core Data query generations, intent buttons in files that only import WidgetKit.\n- Building: package manifests for iOS 27, git file names in other alphabets, a view's own type called `State`.\n\nTested with new tests for models, tagging, gestures and labels, and by opening the apps without a network.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798679461.751266
+  },
+  {
+   "pr": 1000112,
+   "branch": "rendering/engine",
+   "sha": "141e1a1ced8c5dab166dcc954cdcdce9b86010b8",
+   "title": "Apps can register their own fonts again; faster layer shaders; no space beside a shortened text's dots",
+   "body": "**Shaders that read their layer.** `SwiftUI::Layer::sample` read one pixel at a time, which was more than half of the time of a layer effect that turns or bends its page. It now reads eight at once. A full-page swirl took 57 ms a picture and takes 39; a transition with two of them went from 82 to 44 (iPhone 17, four cores, busy machine). An app gets this when its shaders are compiled again.\n\n**Shortened texts.** iOS leaves out the space beside the dots: \"\u2026jumps over the lazy dog\", \"The quick b\u2026the lazy dog\". We kept it. Measured in SwiftUI on iOS 18.0 with `test-apps/18-details-swiftui`, page `layout-texts`, for cuts at the start and in the middle. The same rule now holds at the end.\n\nTests: turned, bent and enlarged layers are compared with a separate calculation, also beyond the layer's edges. Texts cut in all three ways are compared at 60 widths.\n\n**Fonts that an app brings along.** Registering a font has reported a failure since #560: `sr_fonts_register_data` returned 0 for every font that isn't a variable one, so `CTFontManagerRegisterFontsForURL` failed with 104 and `CGFont(provider)` gave nil. Fixed, with a test in the renderer that registers a font after a text was laid out in its name. `CoreTextTests` passes again.",
+   "since": 1798679508.6671283
   }
  ],
  "refused": {
@@ -167,8 +175,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798679512.8112583,
-  "beat": 1798679512.8112586
+  "since": 1798679515.0367093,
+  "beat": 1798679515.0367095
  },
  "limit": 8,
  "runs": [
@@ -544,7 +552,7 @@
   1000093,
   1000095
  ],
- "last": 1000111,
+ "last": 1000112,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
