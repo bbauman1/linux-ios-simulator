@@ -91,6 +91,6 @@
     {"args": ["-page", "title-views"], "steps": [{"wait": 0.5}, {"shot": "title-views"}, {"tapAt": [196, 82]}, {"wait": 1}, {"shot": "title-views-menu"}]},
     {"args": ["-page", "title-views-large"], "steps": [{"wait": 0.5}, {"shot": "title-views-large"}, {"swipe": [200, 600, 200, 360]}, {"wait": 2}, {"shot": "title-views-large-scrolled"}]},
     {"args": ["-page", "text-scale"], "steps": [{"wait": 0.5}, {"shot": "text-scale"}]},
-    {"args": ["-page", "search-button"], "steps": [{"wait": 0.5}, {"shot": "search-button"}, {"tap": "Find a recipe"}, {"wait": 1.5}, {"shot": "search-button-open"}]}
+    {"args": ["-page", "search-button"], "steps": [{"wait": 0.5}, {"shot": "search-button"}, {"tapLabel": "Search"}, {"wait": 1.5}, {"shot": "search-button-open"}]}
   ]
 }
