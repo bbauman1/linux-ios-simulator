@@ -76,7 +76,7 @@ namePrefix nameSuffix nickname phoneticRepresentation estimatedTimeRemaining can
 currentProgress standardInput standardOutput standardError launchPath arguments environment
 '''.split())
 # Whole declarations documented as returning an optional.
-NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', r'member:', r'keyEnumerator_',
+NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueFor(Undefined)?Key(Path)?:', r'member:', r'keyEnumerator_',
   r'(string|array|dictionary|data|URL)ForKey:', r'objectForInfoDictionaryKey:', r'(path|URL)ForResource:',
   r'dataUsingEncoding:', r'initWithData:.*encoding:', r'init(With)?ContentsOf(File|URL):',
   r'(string|data|array|dictionary)WithContentsOf(File|URL):', r'initWithString:.*URL', r'URLWithString:',
@@ -272,7 +272,7 @@ FIXES = {
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
-    'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
+    'NSURL.h': [(r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
     'NSHashTable.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;'),
@@ -280,7 +280,7 @@ FIXES = {
                       (r'^- \((GS_GENERIC_CLASS\(NSSet, ElementT\)\*)\) setRepresentation;', r'@property (readonly, nonatomic, copy) \1 setRepresentation;')],
     'NSSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
     'NSEnumerator.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, IterT\) \*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
-    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;')],
+    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
     'NSStream.h': [(r'^typedef NS_ENUM\(NSUInteger, NSStreamEvent\)', 'typedef NS_OPTIONS(NSUInteger, NSStreamEvent)'), (r'^@class NSRunLoop;', '#import <Foundation/NSRunLoop.h>\n@protocol NSStreamDelegate;\ntypedef NSString *NSStreamPropertyKey;\ntypedef NSString *NSStreamSocketSecurityLevel;\ntypedef NSString *NSStreamSOCKSProxyConfiguration;\ntypedef NSString *NSStreamSOCKSProxyVersion;'),
                    (r'nonatomic, strong, nullable\) id delegate;', 'nonatomic, weak, nullable) id<NSStreamDelegate> delegate;'), (r'^GS_EXPORT NSString \* const (?=NSStream(DataWrittenToMemoryStream|FileCurrentOffset|SocketSecurityLevel|SOCKSProxyConfiguration)Key;)', 'GS_EXPORT NSStreamPropertyKey const '),
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSocketSecurityLevel(?!Key))', 'GS_EXPORT NSStreamSocketSecurityLevel const '),
@@ -331,7 +331,7 @@ FIXES = {
                    (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
     'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
     'NSProcessInfo.h': [(r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) (?=NSArray<NSString \*> \*arguments)', 'nonnull) '), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
-    'NSFileManager.h': [
+    'NSFileManager.h': [(r'^@property \(assign\) id<NSFileManagerDelegate> delegate;', '@property (nullable, weak) id<NSFileManagerDelegate> delegate;'),
                         # Generic for Objective-C, as Apple's. Swift's isn't.
                         (r'^@interface NSDirectoryEnumerator : NSEnumerator$', '#ifdef __swift__\n#define SIM_ELEMENT\n#else\n#define SIM_ELEMENT <ObjectType>\n#endif\n@interface NSDirectoryEnumerator SIM_ELEMENT : NSEnumerator'),
                         (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
@@ -350,7 +350,7 @@ FIXES = {
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
                         (r'(?<=textEncodingName: \()(?=NSString)', 'nullable ')],
     'NSTask.h': [(r'^@property \(readonly, nonatomic, nonnull\) NSURL \* currentDirectoryURL;', ''), (r'^@property \(readonly, nonatomic, nullable\) NSURL \* executableURL;', '')],
-    'NSHTTPCookie.h': [(r'^\+ \(NSDictionary \*\) (?=requestHeaderFieldsWithCookies)', '+ (NSDictionary<NSString *, NSString *> *) '), (r'(?<=cookiesWithResponseHeaderFields: )\(NSDictionary \*\)', '(NSDictionary<NSString *, NSString *> *)'), (r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
+    'NSHTTPCookie.h': [(r'^@property \(readonly, nonatomic, nullable\) (?=NSString \* name;)', '@property (readonly, nonatomic, nonnull) '), (r'^\+ \(NSDictionary \*\) (?=requestHeaderFieldsWithCookies)', '+ (NSDictionary<NSString *, NSString *> *) '), (r'(?<=cookiesWithResponseHeaderFields: )\(NSDictionary \*\)', '(NSDictionary<NSString *, NSString *> *)'), (r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
                        (r'^GS_EXPORT NSString \* const (?=NSHTTPCookie(?:\w+);)', 'GS_EXPORT NSHTTPCookiePropertyKey const '),
                        (r'^- \(id\) initWithProperties: \(NSDictionary \*\)', '- (nullable instancetype) initWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
                        (r'^\+ \(id\) cookieWithProperties: \(NSDictionary \*\)', '+ (nullable instancetype) cookieWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
@@ -367,7 +367,11 @@ FIXES = {
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
-    'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable ')],
+    'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
+    'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
+                     (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
+    'NSLocale.h': [(r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;')],
+    'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [
                        (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
@@ -435,6 +439,7 @@ def main(src, dst):
     # They return an object and never return. The compiler can't import that.
     p = os.path.join(dst, 'GNUstepBase', 'NSObject+GNUstepBase.h'); t, k = re.subn(r'^(- \(id\) \w+: \(SEL\)aSel) GS_NORETURN_METHOD;', r'\1;', open(p).read(), flags=re.M)
     if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
+    t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')
     n = 0

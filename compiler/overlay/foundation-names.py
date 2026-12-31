@@ -56,7 +56,8 @@ TYPEDEFS = {'NSExceptionName': 'NSExceptionName', 'NSKeyValueChangeKey': 'NSKeyV
   'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSProgressKind': 'ProgressKind', 'NSProgressUserInfoKey': 'ProgressUserInfoKey', 'NSProgressFileOperationKind': 'Progress.FileOperationKind', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
-GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
+GLOBALS = {'NSURLSessionTaskPriorityDefault': 'NSURLSessionTask.defaultPriority', 'NSURLSessionTaskPriorityLow': 'NSURLSessionTask.lowPriority', 'NSURLSessionTaskPriorityHigh': 'NSURLSessionTask.highPriority',
+  'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
   'NSPortDidBecomeInvalidNotification': 'Port.didBecomeInvalidNotification', 'NSFileHandleReadCompletionNotification': 'FileHandle.readCompletionNotification',
   'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
   'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',
@@ -85,6 +86,7 @@ METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArray
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
 'NSURLSessionConfiguration': 'backgroundSessionConfigurationWithIdentifier: background(withIdentifier:)',
+'NSProgress': 'discreteProgressWithTotalUnitCount: discreteProgress(totalUnitCount:)',
 'NSHTTPCookieStorage': 'sharedCookieStorageForGroupContainerIdentifier: sharedCookieStorage(forGroupContainerIdentifier:)|removeCookiesSinceDate: removeCookies(since:)|sortedCookiesUsingDescriptors: sortedCookies(using:)',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)
 contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error: __contentsOfDirectory(at:includingPropertiesForKeys:options:)
@@ -115,7 +117,7 @@ nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|dec
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:', 'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'discreteProgressWithTotalUnitCount:', 'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:', 'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
