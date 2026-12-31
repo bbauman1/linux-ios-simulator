@@ -260,5 +260,8 @@ extension UISheetPresentationController {
 
 extension UIPopoverPresentationControllerSourceItem {
     /// Where the view, bar button or tab is in another view. Nil if it isn't on the screen.
-    @MainActor public func frame(in view: UIView) -> CGRect? { _place?(in: view).flatMap { $0.isNull ? nil : $0 } }
+    @MainActor public func frame(in view: UIView) -> CGRect? {
+        let place = (self as? UIView)?._place(in: view) ?? (self as? UITab)?._place(in: view) ?? (self as? UIBarButtonItem)?._place(in: view) ?? .null
+        return place.isNull ? nil : place
+    }
 }

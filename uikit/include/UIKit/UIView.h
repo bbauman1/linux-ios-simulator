@@ -58,11 +58,10 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 };
 /// What a popover can point at: views and bar button items.
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
-/// Where it is on the screen, as Swift's frame(in:). Null if it isn't there.
-@optional
-- (CGRect)simPlaceIn:(UIView *)view NS_SWIFT_NAME(_place(in:));
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
+/// Where it is on the screen, for Swift's frame(in:). Null if it isn't there.
+- (CGRect)simPlaceIn:(UIView *)view NS_SWIFT_NAME(_place(in:));
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
