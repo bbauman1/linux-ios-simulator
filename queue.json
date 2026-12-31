@@ -16,7 +16,9 @@
    "sha": "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
    "title": "Fix preloaded web pages, the keyboard behind other windows, and use the scheme's settings",
    "body": "Found by opening a paywall that several web views had loaded ahead of time.\n\n- **Web views in memory.** The thread that reads from Chromium never let go of the pictures that it unpacked, about 13 MB each. An app with four preloaded pages grew by 430 MB a second. It now stays flat.\n- **Black pages.** Of several web views only the one made last was drawn, because Chromium draws the front tab of a window only. Each view now has a window of its own.\n- **Hidden web views** send no pictures until they are in a window.\n- **Safe area in web pages.** `env(safe-area-inset-top)` and the others were always 0. They now say what the page isn't already kept out of.\n- **Keyboard and key window.** The keyboard belongs to the key window: it leaves when another window becomes key and comes back afterwards. Focus that code gives to a field in a window behind doesn't bring it up; tapping a field makes its window key.\n- **Schemes.** `run` uses the scheme's StoreKit file, environment variables and arguments, as Xcode does: the scheme that `--scheme` names, or the one named after the target.\n\nTests: `TestKeyboardOfKeyWindow`, more of `WebPageTests`, and `startsWithWhatTheSchemeSays`.",
-   "since": 1798675857.760324
+   "since": 1798675857.760324,
+   "ok": "29cea9da5f3f7ce7e6fde3667904ea366987d8f8",
+   "on": "bc0fc384bcfbf07a282ff2b99c57310bfa53bc5d"
   },
   {
    "pr": 1000083,
@@ -163,8 +165,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676692.1725018,
-  "beat": 1798676692.1725018
+  "since": 1798676695.4293976,
+  "beat": 1798676695.4293978
  },
  "limit": 8,
  "runs": [
@@ -179,18 +181,6 @@
    ],
    "since": 1798675869.1568012,
    "beat": 1798676633.0183122
-  },
-  {
-   "by": "374b5558",
-   "kind": "check",
-   "prs": [
-    1000087
-   ],
-   "shas": [
-    "29cea9da5f3f7ce7e6fde3667904ea366987d8f8"
-   ],
-   "since": 1798675885.8541543,
-   "beat": 1798676653.7974186
   },
   {
    "by": "5c017132",
