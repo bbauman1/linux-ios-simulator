@@ -25,9 +25,6 @@ extension UIBarButtonItem {
         if let image { self.image = image }
     }
 }
-// `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
-extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
-extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
 extension UIGraphicsPDFRenderer {
     public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
         try pdfData(actions: actions).write(to: url, options: .atomic)

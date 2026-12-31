@@ -26,6 +26,10 @@ private struct ContainerBackgroundKey: PreferenceKey {
         value.merge(nextValue()) { first, _ in first }
     }
 }
+private struct GivenBackgroundsKey: EnvironmentKey { static var defaultValue: [ContainerBackgroundPlacement: LatestBackground] { [:] } }
+private extension EnvironmentValues {
+    var givenContainerBackgrounds: [ContainerBackgroundPlacement: LatestBackground] { get { self[GivenBackgroundsKey.self] } set { self[GivenBackgroundsKey.self] = newValue } }
+}
 private struct ContainerBackgroundView<Content: View, Background: View>: View {
     let content: Content, placement: ContainerBackgroundPlacement, alignment: Alignment, background: Background
     @State private var latest = LatestBackground()
@@ -37,7 +41,9 @@ private struct ContainerBackgroundView<Content: View, Background: View>: View {
         if placement.isForStore {
             let latest = latest, placement = placement
             let _ = latest.view.set(AnyView(Color.clear.overlay(alignment: alignment) { background }), transaction: .current)
+            // For a store further out, and for one inside, when the background was given to the store itself.
             content.transformPreference(ContainerBackgroundKey.self) { $0[placement] = latest }
+                .changeEnvironment(\.givenContainerBackgrounds, by: ObjectIdentifier(latest)) { $0[placement] = latest }
         } else if collected && placement == .widget {
             content.preference(key: WidgetBackgroundKey.self, value: AnyView(ZStack(alignment: alignment) { background }))
         } else {
@@ -48,11 +54,13 @@ private struct ContainerBackgroundView<Content: View, Background: View>: View {
 private struct ContainerBackgroundReader<Content: View>: View {
     let content: Content, placements: Set<ContainerBackgroundPlacement>
     @State private var found: [ContainerBackgroundPlacement: LatestBackground] = [:]
+    @Environment(\.givenContainerBackgrounds) private var given
     var body: some View {
         content.observePreference(ContainerBackgroundKey.self) { new in
             // The content updates with this view, and would report the same ones again without end.
             if new.mapValues(ObjectIdentifier.init) != found.mapValues(ObjectIdentifier.init) { found = new }
         }.background {
+            let found = found.merging(given) { inner, _ in inner }
             ForEach(found.keys.filter { placements.contains($0) }.sorted { $0.name < $1.name }, id: \.self) { placement in
                 if let background = found[placement] { LatestBackgroundView(latest: background).clipped().ignoresSafeArea() }
             }
