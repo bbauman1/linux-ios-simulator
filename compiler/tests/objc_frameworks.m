@@ -4,6 +4,7 @@
 #import <ImageIO/ImageIO.h>
 #import <WebKit/WebKit.h>
 #import <DeviceCheck/DeviceCheck.h>
+#import <StoreKit/StoreKit.h>
 @import CoreSpotlight;
 @import MobileCoreServices;
 @import CoreText;
@@ -35,11 +36,37 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {}
 @end
 
+/// A shop as older apps have it. No product is known here.
+@interface Shop : NSObject <SKProductsRequestDelegate, SKPaymentTransactionObserver>
+@property(nonatomic, copy) NSArray<NSString *> *missing;
+@property(nonatomic) NSError *refused;
+@property(nonatomic) NSInteger seen;
+@property(nonatomic) BOOL finished, removed;
+@end
+@implementation Shop
+- (void)productsRequest:(SKProductsRequest *)request didReceiveResponse:(SKProductsResponse *)response { self.missing = response.invalidProductIdentifiers; }
+- (void)requestDidFinish:(SKRequest *)request { self.finished = YES; }
+- (void)paymentQueue:(SKPaymentQueue *)queue updatedTransactions:(NSArray<SKPaymentTransaction *> *)transactions {
+  for (SKPaymentTransaction *t in transactions) {
+    self.seen += t.payment.quantity;
+    if (t.transactionState == SKPaymentTransactionStateFailed) { self.refused = t.error; [queue finishTransaction:t]; }
+  }
+}
+- (void)paymentQueue:(SKPaymentQueue *)queue removedTransactions:(NSArray<SKPaymentTransaction *> *)transactions { self.removed = YES; }
+@end
+
 int main(void) {
   @autoreleasepool {
     __block NSError *refused;
     [DCDevice.currentDevice generateTokenWithCompletionHandler:^(NSData *token, NSError *error) { refused = error; }];
     check(!DCDevice.currentDevice.supported && !DCAppAttestService.sharedService.isSupported && [refused.domain isEqual:DCErrorDomain] && refused.code == DCErrorFeatureUnsupported, @"device check");
+    Shop *shop = [Shop new]; SKPaymentQueue *queue = SKPaymentQueue.defaultQueue; [queue addTransactionObserver:shop];
+    SKProductsRequest *ask = [[SKProductsRequest alloc] initWithProductIdentifiers:[NSSet setWithObject:@"tea"]]; ask.delegate = shop; [ask start];
+    SKProduct *tea = [SKProduct new]; [tea setValue:@"tea" forKey:@"productIdentifier"];
+    SKMutablePayment *payment = [SKMutablePayment paymentWithProduct:tea]; payment.quantity = 2; [queue addPayment:payment];
+    for (int i = 0; i < 100 && !(shop.finished && shop.removed); i++) [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    check([shop.missing isEqual:@[@"tea"]] && shop.finished, @"asking for products");
+    check(shop.seen == 4 && shop.removed && [shop.refused.domain isEqual:SKErrorDomain] && shop.refused.code == SKErrorStoreProductNotAvailable, @"buying");
     CLLocation *paris = [[CLLocation alloc] initWithLatitude:48.86611 longitude:2.31444], *rome = [[CLLocation alloc] initWithLatitude:41.9 longitude:12.5];
     CLLocationDistance far = [paris distanceFromLocation:rome];
     check(far > 1100000 && far < 1110000, @"distance"); check([paris isNorthOf:rome], @"category");
