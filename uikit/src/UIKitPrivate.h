@@ -391,6 +391,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 - (void)simChanged;
 @end
 @interface UITabBarController () <SIMBarOwner>
+@property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;
 /// Puts the bar into a page that is about to move, and back again.

@@ -39,6 +39,10 @@ struct SplitColumns: View {
     @State private var covers = false
     @Environment(\.tabRow) private var tabRow
 
+    @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
+    /// On iOS 27.2 the bars of the columns are a row of their own below the tabs. On iOS 18 they are level with them.
+    private var staysBelowTabs: Bool { usesGlass && !hasTabsInSidebar }
+
     private struct OpenedColumn { let id: Int, view: AnyView, onPop: (@MainActor () -> Void)? }
     private struct Shown: Equatable { var sidebar: Bool, content: Bool }
 
@@ -51,8 +55,8 @@ struct SplitColumns: View {
         case .all: Shown(sidebar: true, content: true)
         case .doubleColumn: Shown(sidebar: content == nil, content: true)
         case .detailOnly: Shown(sidebar: false, content: false)
-        // Measured on iOS 27.2: the list is open, and the first of three where there is room.
-        default: usesGlass && isOlder ? Shown(sidebar: content == nil || isSideways, content: true) : isSideways ? Shown(sidebar: content == nil, content: true) : Shown(sidebar: false, content: false)
+        // Measured on iOS 27.2: unless the app has a binding for it, the list is open, and the first of three where there is room.
+        default: usesGlass && (isOlder || visibility == nil) ? Shown(sidebar: content == nil || isSideways, content: true) : isSideways ? Shown(sidebar: content == nil, content: true) : Shown(sidebar: false, content: false)
         }
     }
     /// Whether the columns take their room from the last one, instead of covering it.
@@ -70,7 +74,8 @@ struct SplitColumns: View {
             columns(proxy.size.width, isSideways: proxy.size.width > proxy.size.height) }
             // The safe area is up to each column.
             .ignoresSafeArea(.keyboard)
-            .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
+            .safeAreaPadding(.top, staysBelowTabs ? 0 : -tabRow).environment(\.tabRow, 0)
+            .transformEnvironment(\.topTabsHeight) { $0 = staysBelowTabs ? 0 : min($0, 50) }
     }
     @ViewBuilder private func columns(_ width: CGFloat, isSideways: Bool) -> some View {
         if usesGlass, style != .prominentDetail || content == nil { glassColumns(width, isSideways: isSideways) } else { plainColumns(width, isSideways: isSideways) }
