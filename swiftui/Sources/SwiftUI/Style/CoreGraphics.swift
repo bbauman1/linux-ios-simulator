@@ -83,6 +83,11 @@ extension Path {
     public mutating func addLines(_ points: [CGPoint], transform: CGAffineTransform) { add(transform) { $0.addLines(points) } }
     public mutating func addEllipse(in rect: CGRect, transform: CGAffineTransform) { add(transform) { $0.addEllipse(in: rect) } }
     public mutating func addRoundedRect(in rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous, transform: CGAffineTransform) { add(transform) { $0.addRoundedRect(in: rect, cornerSize: cornerSize, style: style) } }
+    public mutating func addArc(center: CGPoint, radius: CGFloat, startAngle: Angle, endAngle: Angle, clockwise: Bool, transform: CGAffineTransform) { add(transform) { $0.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: clockwise) } }
+    public mutating func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: Angle, delta: Angle, transform: CGAffineTransform) { add(transform) { $0.addRelativeArc(center: center, radius: radius, startAngle: startAngle, delta: delta) } }
+    public mutating func addRoundedRect(in rect: CGRect, cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous, transform: CGAffineTransform = .identity) { add(transform) { $0.addPath(UnevenRoundedRectangle(cornerRadii: cornerRadii, style: style).path(in: rect)) } }
+    /// One outline without overlaps.
+    public func normalized(eoFill: Bool = true) -> Path { Path(cgPath.normalized(using: eoFill ? .evenOdd : .winding)) }
     public func strokedPath(_ style: StrokeStyle) -> Path {
         let path = style.dash.isEmpty ? cgPath : cgPath.copy(dashingWithPhase: style.dashPhase, lengths: style.dash)
         return Path(path.copy(strokingWithWidth: style.lineWidth, lineCap: style.lineCap, lineJoin: style.lineJoin, miterLimit: style.miterLimit))

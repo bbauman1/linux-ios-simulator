@@ -62,13 +62,13 @@ struct DestinationKey: PreferenceKey {
     static var defaultValue: [ObjectIdentifier: NavigationDestination] { [:] }
     static func reduce(value: inout [ObjectIdentifier: NavigationDestination], nextValue: () -> [ObjectIdentifier: NavigationDestination]) { value.merge(nextValue()) { a, _ in a } }
 }
-public enum NavigationBarItemTitleDisplayMode: Hashable, Sendable { case automatic, inline, large }
+typealias NavigationBarItemTitleDisplayMode = NavigationBarItem.TitleDisplayMode
 public struct ToolbarTitleDisplayMode: Sendable {
     let kind: NavigationBarItemTitleDisplayMode
     /// `inlineLarge`, a large title between the buttons, is drawn as a large title below them.
     public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .large)
 }
-public struct NavigationBarItem { public typealias TitleDisplayMode = NavigationBarItemTitleDisplayMode }
+public struct NavigationBarItem { public enum TitleDisplayMode: Hashable, Sendable { case automatic, inline, large } }
 struct BarContent {
     var title: Text?
     /// Under the title, from iOS 26 on.

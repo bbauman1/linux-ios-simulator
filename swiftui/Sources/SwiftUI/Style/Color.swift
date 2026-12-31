@@ -29,6 +29,10 @@ public struct Color: Hashable, Sendable {
         /// A background, which is lighter in dark sheets.
         case surface(light: Resolved, dark: Resolved, elevated: Resolved)
         case mix(Color, Color, Double, Gradient.ColorSpace)
+        /// Light multiplied by a power of two.
+        case exposed(Color, stops: Double)
+        /// How much brighter than white the color may get. Only `resolveHDR` tells it.
+        case headroom(Color, Double?)
     }
     let provider: Provider
     init(_ provider: Provider) { self.provider = provider }
@@ -150,6 +154,13 @@ public struct Color: Hashable, Sendable {
             return color
         case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
         case .mix(let a, let b, let t, let space): return ColorVector.mix(a.resolve(in: env), b.resolve(in: env), Float(t), space)
+        case .exposed(let base, let stops):
+            var color = base.resolve(in: env)
+            let factor = Float(pow(2, stops))
+            (color.linearRed, color.linearGreen, color.linearBlue) = (color.linearRed * factor, color.linearGreen * factor, color.linearBlue * factor)
+            color.followsGlass = false
+            return color
+        case .headroom(let base, _): return base.resolve(in: env)
         }
     }
 }

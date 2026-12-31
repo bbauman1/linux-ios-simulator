@@ -11,6 +11,9 @@ public struct Animation: Hashable, Sendable {
         case custom(SampledAnimation)
     }
     @_spi(Host) public var curve: Curve
+    /// When the app says it counts as over, though it still moves.
+    var logicalEnd: Double?
+    init(curve: Curve) { self.curve = curve }
 
     public static let `default` = Animation(curve: .spring(response: 0.55, dampingFraction: 1))
     /// What glass in a container uses in place of the default. It overshoots a little.
@@ -58,13 +61,13 @@ public struct Transaction: Sendable {
     public var dismissBehavior = DismissBehavior.interactive
     /// For changes that go on by themselves for good, such as those of a `TimelineView`. Nobody has to wait for their end.
     var isEndless = false
-    var completions: [@MainActor @Sendable () -> Void] = []
+    var completions: [(criteria: AnimationCompletionCriteria, run: @MainActor @Sendable () -> Void)] = []
     var values = Values()
     public init() {}
     /// Runs `completion` when the animation of this transaction is over, or at once without one.
     public mutating func addAnimationCompletion(criteria: AnimationCompletionCriteria = .logicallyComplete, _ completion: @escaping () -> Void) {
         nonisolated(unsafe) let completion = completion
-        completions.append { completion() }
+        completions.append((criteria, { completion() }))
     }
     public init(animation: Animation?) { self.animation = animation }
 
@@ -79,9 +82,10 @@ public func withTransaction<Result>(_ transaction: Transaction, _ body: () throw
     guard !transaction.completions.isEmpty else { return try Transaction.applying(transaction, body) }
     var inner = transaction
     inner.completions = []
-    let result = try Transaction.applying(inner, body), duration = transaction.disablesAnimations ? 0 : transaction.animation?.duration ?? 0
-    if duration < .infinity {
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { MainActor.assumeIsolated { for completion in transaction.completions { completion() } } }
+    let result = try Transaction.applying(inner, body)
+    for (criteria, run) in transaction.completions {
+        let duration = transaction.disablesAnimations ? 0 : transaction.animation?.end(criteria) ?? 0
+        if duration < .infinity { DispatchQueue.main.asyncAfter(deadline: .now() + duration) { MainActor.assumeIsolated { run() } } }
     }
     return result
 }
@@ -92,7 +96,7 @@ public func withAnimation<Result>(_ animation: Animation? = .default, _ body: ()
 /// Runs `completion` when the animation is over, or at once without one.
 @MainActor public func withAnimation<Result>(_ animation: Animation? = .default, completionCriteria: AnimationCompletionCriteria = .logicallyComplete, _ body: () throws -> Result, completion: @escaping () -> Void) rethrows -> Result {
     let result = try withAnimation(animation, body)
-    let duration = animation?.duration ?? 0
+    let duration = animation?.end(completionCriteria) ?? 0
     if duration < .infinity {
         nonisolated(unsafe) let completion = completion
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { completion() }

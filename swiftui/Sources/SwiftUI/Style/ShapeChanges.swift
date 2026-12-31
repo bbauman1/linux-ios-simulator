@@ -20,8 +20,8 @@ public struct _StrokedShape<S: Shape>: Shape {
 }
 /// Always as large as `size`, from the corner of its space.
 public struct _SizedShape<S: Shape>: Shape {
-    var shape: S, size: CGSize
-    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: CGRect(origin: rect.origin, size: size)) }
+    var shape: S, size: CGSize, anchor = UnitPoint.topLeading
+    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: CGRect(x: rect.minX + (rect.width - size.width) * anchor.x, y: rect.minY + (rect.height - size.height) * anchor.y, width: size.width, height: size.height)) }
     nonisolated public var animatableData: AnimatablePair<S.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
         get { .init(shape.animatableData, .init(size.width, size.height)) }
         set { (shape.animatableData, size) = (newValue.first, CGSize(width: newValue.second.first, height: newValue.second.second)) }
@@ -39,6 +39,13 @@ public struct ScaledShape<Content: Shape>: Shape {
         get { .init(shape.animatableData, .init(scale.width, scale.height)) }
         set { (shape.animatableData, scale) = (newValue.first, CGSize(width: newValue.second.first, height: newValue.second.second)) }
     }
+}
+public struct TransformedShape<Content: Shape>: Shape {
+    public var shape: Content, transform: CGAffineTransform
+    nonisolated public init(shape: Content, transform: CGAffineTransform) { (self.shape, self.transform) = (shape, transform) }
+    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).applying(transform) }
+    nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
+    nonisolated public var animatableData: Content.AnimatableData { get { shape.animatableData } set { shape.animatableData = newValue } }
 }
 public struct RotatedShape<Content: Shape>: Shape {
     public var shape: Content, angle: Angle, anchor: UnitPoint
@@ -75,6 +82,9 @@ extension OffsetShape: InsettableShape where Content: InsettableShape {
 extension Shape {
     nonisolated public func stroke(lineWidth: CGFloat = 1) -> some Shape { _StrokedShape(shape: self, style: StrokeStyle(lineWidth: lineWidth)) }
     nonisolated public func stroke(style: StrokeStyle) -> some Shape { _StrokedShape(shape: self, style: style) }
+    nonisolated public func size(_ size: CGSize, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: size, anchor: anchor) }
+    nonisolated public func size(width: CGFloat, height: CGFloat, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height), anchor: anchor) }
+    nonisolated public func transform(_ transform: CGAffineTransform) -> TransformedShape<Self> { .init(shape: self, transform: transform) }
     nonisolated public func size(_ size: CGSize) -> some Shape { _SizedShape(shape: self, size: size) }
     nonisolated public func size(width: CGFloat, height: CGFloat) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height)) }
     nonisolated public func scale(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> ScaledShape<Self> { .init(shape: self, scale: CGSize(width: x, height: y), anchor: anchor) }

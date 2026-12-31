@@ -7,6 +7,9 @@ public struct SpatialEventCollection: Collection, Equatable, Sendable {
         public enum Kind: Hashable, Sendable { case touch, directPinch, indirectPinch, pointer, pencil }
         public enum Phase: Hashable, Sendable { case active, ended, cancelled }
         public var id: ID, timestamp: TimeInterval, kind: Kind, location: CGPoint, phase: Phase
+        /// How a pencil is held.
+        public struct InputDevicePose: Hashable, Sendable { public var altitude: Angle, azimuth: Angle }
+        public var inputDevicePose: InputDevicePose?, modifierKeys: EventModifiers = []
     }
     public struct Index: Comparable, Hashable, Sendable {
         let place: Int

@@ -10,6 +10,8 @@ extension VisualEffect {
     func addingInEnvironment(_ change: @escaping @Sendable (inout RenderNode, EnvironmentValues) -> Void) -> _ChangedVisualEffect { .init(_changes: .init(list: _changes.list + [change])) }
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { adding { $0.transforms.append(.matrix([1, 0, 0, 0, 1, 0, Double(x), Double(y), 1])) } }
     public func offset(_ offset: CGSize) -> some VisualEffect { self.offset(x: offset.width, y: offset.height) }
+    public func transformEffect(_ transform: CGAffineTransform) -> some VisualEffect { adding { $0.transforms.append(.matrix(ProjectionTransform(transform).values)) } }
+    public func blendMode(_ mode: BlendMode) -> some VisualEffect { adding { $0.blendMode = mode } }
     public func opacity(_ opacity: Double) -> some VisualEffect { adding { $0.opacity *= opacity } }
     public func blur(radius: CGFloat, opaque: Bool = false) -> some VisualEffect { adding { $0.blurRadius = max($0.blurRadius, radius) } }
     public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some VisualEffect { adding { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }

@@ -80,13 +80,14 @@ public struct ScrollTarget: Hashable, Sendable {
     public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
 }
 @dynamicMemberLookup public struct ScrollTargetBehaviorPropertiesContext {
-    let environment: EnvironmentValues
+    public let axes: Axis.Set
+    public let environment: EnvironmentValues
     public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
 }
 /// Whether one flick goes no further than one screen. Not followed for behaviors of the app's own.
 public struct ScrollTargetBehaviorProperties: Sendable { public var limitsScrolls = false; public init() {} }
 public struct AnyScrollTargetBehavior: ScrollTargetBehavior {
-    let base: any ScrollTargetBehavior
+    public let base: any ScrollTargetBehavior
     public init<B: ScrollTargetBehavior>(_ base: B) { self.base = base }
     public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) { base.updateTarget(&target, context: context) }
     public var _kind: _ScrollTargetBehaviorKind { base._kind }

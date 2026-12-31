@@ -40,6 +40,7 @@ public struct SymbolVariants: Hashable, Sendable {
     var suffixes: [String] = []
     public static let none = Self(), fill = Self(suffixes: ["fill"]), circle = Self(suffixes: ["circle"]), square = Self(suffixes: ["square"]), rectangle = Self(suffixes: ["rectangle"]), slash = Self(suffixes: ["slash"])
     private func adding(_ suffix: String) -> Self { suffixes.contains(suffix) ? self : Self(suffixes: suffixes + [suffix]) }
+    public func contains(_ other: Self) -> Bool { Set(other.suffixes).isSubset(of: suffixes) }
     public var fill: Self { adding("fill") }
     public var circle: Self { adding("circle") }
     public var square: Self { adding("square") }

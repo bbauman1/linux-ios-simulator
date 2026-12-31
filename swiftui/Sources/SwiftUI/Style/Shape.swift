@@ -13,6 +13,8 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     init(elements: [Element]) { self.elements = elements }
     public init(_ rect: CGRect) { addRect(rect) }
     public init(ellipseIn rect: CGRect) { addEllipse(in: rect) }
+    public init(roundedRect rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: cornerSize, style: style) }
+    public init(roundedRect rect: CGRect, cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) { self = UnevenRoundedRectangle(cornerRadii: cornerRadii, style: style).path(in: rect) }
     public init(roundedRect rect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style) }
     public init(_ build: (inout Path) -> Void) { build(&self) }
     public init?(_ description: String) { return nil }
@@ -410,9 +412,12 @@ public struct Capsule: InsettableShape {
 }
 extension Shape where Self == Rectangle { nonisolated public static var rect: Rectangle { .init() } }
 extension Shape where Self == Circle { nonisolated public static var circle: Circle { .init() } }
-extension Shape where Self == Capsule { nonisolated public static var capsule: Capsule { .init() } }
+extension Shape where Self == Capsule {
+    nonisolated public static func capsule(style: RoundedCornerStyle) -> Capsule { .init(style: style) }
+    nonisolated public static var capsule: Capsule { .init() } }
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
+    nonisolated public static func rect(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerSize: cornerSize, style: style) }
     nonisolated public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerRadius: cornerRadius, style: style) }
 }
 extension Shape where Self == UnevenRoundedRectangle {

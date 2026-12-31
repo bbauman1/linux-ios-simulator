@@ -255,6 +255,11 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 }
 enum ScrollSpace { case any, vertical, horizontal }
 
+/// Compared only by its place, because shapes can't be compared.
+struct AreaAround: Equatable {
+    var area: ContainerArea?
+    static func == (a: Self, b: Self) -> Bool { a.area?.frame == b.area?.frame && (a.area == nil) == (b.area == nil) }
+}
 public struct GeometryProxy: Equatable {
     public let size: CGSize
     public let safeAreaInsets: EdgeInsets
@@ -263,6 +268,7 @@ public struct GeometryProxy: Equatable {
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
     var windowBottomInset: CGFloat = 0
+    var around = AreaAround()
     @_disfavoredOverload
     public func frame(in space: CoordinateSpace) -> CGRect {
         switch space {
@@ -270,6 +276,13 @@ public struct GeometryProxy: Equatable {
         case .global: return CGRect(origin: origin, size: size)
         case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
         }
+    }
+    /// How round the view's corners are when they follow those of the container's shape. Nil without such a shape, or one that doesn't tell its corners.
+    public var concentricCornerRadii: RectangleCornerRadii? { concentricCornerRadii(in: CGRect(origin: .zero, size: size)) }
+    public func concentricCornerRadii(in rect: CGRect) -> RectangleCornerRadii? {
+        guard var area = around.area, let shape = area.shape as? any RoundedRectangularShape, shape.corners(in: area.frame.size) != nil else { return nil }
+        area.origin = origin
+        return RectangleCornerRadii(topLeading: area.radius(.topLeading, for: rect), bottomLeading: area.radius(.bottomLeading, for: rect), bottomTrailing: area.radius(.bottomTrailing, for: rect), topTrailing: area.radius(.topTrailing, for: rect))
     }
     public func frame(in space: some CoordinateSpaceProtocol) -> CGRect { frame(in: space.coordinateSpace) }
     /// Where the named view or the scroll view around this one is, in the coordinates of this view. Without such a view it is nil.
@@ -320,7 +333,7 @@ extension RenderContext {
         let insets = EdgeInsets(top: origin.y <= safe.minY + near ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX + near ? safe.minX - container.minX : 0,
                                 bottom: origin.y + rect.height >= safe.maxY - near ? container.maxY - safe.maxY : 0,
                                 trailing: origin.x + rect.width >= safe.maxX - near ? container.maxX - safe.maxX : 0)
-        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
+        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)), around: AreaAround(area: containerShape))
     }
 }
 final class GeometryItem: LayoutItem {
