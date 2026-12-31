@@ -27,6 +27,13 @@
 @implementation NSBundle (AppleNames)
 - (NSURL *)appStoreReceiptURL { return [[self.bundleURL URLByAppendingPathComponent:@"_MASReceipt"] URLByAppendingPathComponent:@"receipt"]; }
 @end
+@implementation NSOperation (AppleNames)
+- (NSString *)name { return objc_getAssociatedObject(self, @selector(name)); }
+- (void)setName:(NSString *)name { objc_setAssociatedObject(self, @selector(name), name, OBJC_ASSOCIATION_COPY); }
+@end
+@implementation NSError (AppleNames)
+- (NSString *)helpAnchor { return self.userInfo[@"NSHelpAnchor"]; }
+@end
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end

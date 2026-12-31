@@ -164,6 +164,14 @@ import Testing
         #expect(ImportReport.clangImport("#include <sys/types.h>") == nil)
     }
 
+    @Test func anEmptyStringCatalogStillMakesItsBundle() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try #"{ "sourceLanguage" : "en", "strings" : {}, "version" : "1.0" }"#.write(toFile: folder + "/Localizable.xcstrings", atomically: true, encoding: .utf8)
+        try ToolSteps.strings(folder + "/Localizable.xcstrings", output: folder + "/Kit_Kit.bundle", stamp: folder + "/stamp")
+        #expect(FileManager.default.fileExists(atPath: folder + "/Kit_Kit.bundle"))
+    }
     @Test func stringCatalogSubstitutions() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xcstrings").path
         defer { try? FileManager.default.removeItem(atPath: path) }

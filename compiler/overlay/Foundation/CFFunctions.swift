@@ -182,7 +182,12 @@ public func CFStringGetCString(_ s: CFString!, _ buffer: UnsafeMutablePointer<CC
   for (i, byte) in data.enumerated() { buffer[i] = CChar(bitPattern: byte) }; buffer[data.count] = 0; return true
 }
 public func CFStringGetBytes(_ s: CFString!, _ range: CFRange, _ e: CFStringEncoding, _ loss: UInt8, _ external: Bool, _ buffer: UnsafeMutablePointer<UInt8>!, _ size: CFIndex, _ used: UnsafeMutablePointer<CFIndex>!) -> CFIndex {
-  let end = range.location + range.length, e = encoding(e); var at = range.location, count = 0
+  // UTF-16 and UTF-32 without a byte order get this machine's. A mark comes once, and only for text that leaves the app.
+  var e = encoding(e), at = range.location, count = 0; let end = range.location + range.length, wide = e == .utf16 ? 2 : e == .utf32 ? 4 : 0
+  if wide > 0 {
+    e = wide == 2 ? .utf16LittleEndian : .utf32LittleEndian
+    if external, buffer == nil || size >= wide { if let buffer { for i in 0..<wide { buffer[i] = i == 0 ? 0xFF : i == 1 ? 0xFE : 0 } }; count = wide }
+  }
   while at < end {
     let one = s.rangeOfComposedCharacterSequence(at: at), part = s.substring(with: NSRange(location: at, length: min(NSMaxRange(one), end) - at))
     guard let data = part.data(using: e) ?? (loss != 0 ? Data([loss]) : nil), buffer == nil || count + data.count <= size else { break }
