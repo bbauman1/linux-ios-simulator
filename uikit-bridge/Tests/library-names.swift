@@ -54,6 +54,9 @@ class PartCard: UIView { override var partNames: [String] { super.partNames + ["
 final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoint { didSet { moves += 1 } } }
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
+struct Sized { var font: CTFont; var scale: CGFloat = 1 }
+extension UIView { typealias Keep = NSCache<NSString, UIView> }
+extension UIView.Keep { static var small: Self { let keep = Self(); keep.countLimit = 3; return keep } }
 typealias Face = UIFont
 final class Archived: UIView {
   override func encode(with coder: NSCoder) { super.encode(with: coder); coder.encode("tab", forKey: "kind") }
@@ -71,7 +74,12 @@ final class Archived: UIView {
     UIView.beginAnimations("a", context: nil); UIView.setAnimationDuration(0.3); UIView.setAnimationCurve(.easeIn); UIView.setAnimationDelay(0); UIView.setAnimationRepeatCount(1)
     UIView.setAnimationDelegate(Owner()); UIView.setAnimationDidStop(#selector(Owner.stopped)); UIView.setAnimationBeginsFromCurrentState(true); UIView.setAnimationTransition(.flipFromLeft, for: v, cache: true); UIView.commitAnimations()
     let inner = UISegmentedControl(items: ["a", "b"]).subviews
-    check(inner.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && inner.contains { NSStringFromClass(type(of: $0)) == "_UILiquidLensView" }, "names of inner views")
+#if _runtime(_ObjC)
+    let lens = "_UILensHandle"  // Another view has Apple's name there, and two classes can't share one
+#else
+    let lens = "_UILiquidLensView"
+#endif
+    check(inner.filter { String(describing: type(of: $0)) == "UISegment" }.count == 2 && inner.contains { NSStringFromClass(type(of: $0)) == lens }, "names of inner views")
     check("\(type(of: v)) \(type(of: s)) \(type(of: 1))" == "UIView Swipe Int" && NSStringFromClass(type(of: UILabel())).hasSuffix("UILabel"), "names of other classes")
     check(UISegmentedControl.noSegment == -1 && UISegmentedControl().selectedSegmentIndex == UISegmentedControl.noSegment, "noSegment")
     if failed > 100 { _ = Bundle.main.loadNibNamed("Missing", owner: nil, options: nil)?.first as? UIView }  // stops the app, as Apple's does
@@ -104,6 +112,8 @@ final class Archived: UIView {
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
+    check(CTFontGetSize(Sized(font: UIFont.systemFont(ofSize: 9)).font) == 9 && Sized(font: wide, scale: 2).scale == 2, "either font for a struct's CTFont")
+    check(UIView.Keep.small.countLimit == 3, "Self() of a cache")
     #endif
     #if !_runtime(_ObjC) || REWRITTEN
     let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))

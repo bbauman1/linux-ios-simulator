@@ -9,6 +9,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   /*override*/ open func value(forKey key: String) -> Any? { kept[key] }
   /*override*/ open func setValue(_ value: Any?, forUndefinedKey key: String) { kept[key] = value }
   /*override*/ open func value(forUndefinedKey key: String) -> Any? { kept[key] }
+#if SIM_OBJC_RUNTIME
+  open override func setValue(_ value: Any?, forKeyPath keyPath: String) { setByPath(value, keyPath) }
+  open override func value(forKeyPath keyPath: String) -> Any? { byPath(keyPath) }
+#endif
   open var geometry: SCNGeometry? { didSet { Changes.note() } }
   open var morpher: SCNMorpher? { didSet { morpher?.owner = self; Changes.note() } }
   open var skinner: SCNSkinner? { didSet { if geometry == nil { geometry = skinner?.baseGeometry }; Changes.note() } }

@@ -50,7 +50,7 @@ if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && both; t
 fi
 echo "$part no longer builds with the compiler for Objective-C, which apps with Objective-C code need."
 # Some sources are copied before they are compiled. Name the file that somebody can edit.
-errors=$(cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal )?error:' | sort -u | while IFS= read -r line; do
+errors=$({ cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal )?error:' | sort -u || true; } | while IFS= read -r line; do
   file=${line%%:*}; name=$(basename "$file")
   case $file in
     "$out"/overlay/tmp/types/CFOnlyTypes.swift) file="a part of frameworks/Sources/CoreFoundation/{Objects,Collections,Sources}.swift";;
