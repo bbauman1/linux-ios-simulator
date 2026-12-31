@@ -26,29 +26,73 @@ public struct PlaceholderContentView<Value>: View {
 }
 @_spi(Host) public final class CustomTransition: Hashable, @unchecked Sendable {
     let body: @MainActor (AnyView, TransitionPhase) -> AnyView
-    init(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView) { self.body = body }
+    /// The body a part of the way, 0 in place and 1 gone, if it has animatable data of its own.
+    let onTheWay: (@MainActor (AnyView, Double) -> AnyView)?
+    init(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil) { (self.body, self.onTheWay) = (body, onTheWay) }
     public static func == (a: CustomTransition, b: CustomTransition) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
 /// A view as it is, and as a transition shows it when it is gone. What differs is what moves.
 @_spi(Host) public final class TransitionBlend: Hashable, @unchecked Sendable {
     let identity: RenderNode, active: RenderNode
-    init(identity: RenderNode, active: RenderNode) { (self.identity, self.active) = (identity, active) }
+    /// Runs the transition's body again for a part of the way, where that says more than the two ends.
+    let onTheWay: TransitionOnTheWay?
+    init(identity: RenderNode, active: RenderNode, onTheWay: TransitionOnTheWay? = nil) { (self.identity, self.active, self.onTheWay) = (identity, active, onTheWay) }
     public static func == (a: TransitionBlend, b: TransitionBlend) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+/// Shows content as it was laid out, inside a transition's body at some point of the way. The view itself may be gone already.
+@MainActor final class TransitionOnTheWay {
+    typealias Draw = @MainActor (LayoutItem) -> RenderNode
+    private weak var host: ViewHost?
+    private let content: LayoutItem, env: EnvironmentValues, body: @MainActor (AnyView, Double) -> AnyView, draw: Draw
+    private var root: Node?
+    init(_ host: ViewHost, _ content: LayoutItem, _ env: EnvironmentValues, _ body: @escaping @MainActor (AnyView, Double) -> AnyView, _ draw: @escaping Draw) {
+        (self.host, self.content, self.env, self.body, self.draw) = (host, content, env, body, draw)
+    }
+    func node(at part: Double) -> RenderNode? {
+        guard let host else { return nil }
+        let root = root ?? Node(NodeContext(host: host, parent: nil))
+        self.root = root
+        child = root.reconcile(child, body(AnyView(LaidOutView(item: content)), part), env)
+        return child?.singleItem().map(draw)
+    }
+    private var child: Node?
+    deinit {
+        nonisolated(unsafe) let (child, root, host) = (child, root, host)
+        onMain { if host != nil { child?.unmount() }; _ = root }
+    }
+}
+private struct LaidOutView: View, PrimitiveView {
+    typealias Body = Never
+    let item: LayoutItem
+    func makeNode(_ context: NodeContext) -> Node { LaidOutNode(context) }
+}
+private final class LaidOutNode: Node {
+    override func makeItems() -> [LayoutItem] { (view as? LaidOutView).map { [$0.item] } ?? [] }
 }
 extension AnyTransition {
     public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition {
         nonisolated(unsafe) let (active, identity) = (active, identity)
-        return custom { AnyView($0.modifier($1.isIdentity ? identity : active)) }
+        func moving<A: Animatable>(_ from: A, _ end: Any) -> (@MainActor (AnyView, Double) -> AnyView)? {
+            guard A.AnimatableData.self != EmptyAnimatableData.self, let end = end as? A else { return nil }
+            nonisolated(unsafe) let (from, to) = (from, end)
+            return { content, part in
+                var value = from, way = to.animatableData - from.animatableData
+                way.scale(by: part)
+                value.animatableData += way
+                return AnyView(content.modifier(value as! E))
+            }
+        }
+        return custom({ AnyView($0.modifier($1.isIdentity ? identity : active)) }, onTheWay: (identity as? any Animatable).flatMap { moving($0, active) })
     }
     public init<T: Transition>(_ transition: T) {
         if let known = transition as? any KnownTransition { self = known.erased; return }
         nonisolated(unsafe) let transition = transition
         self = .custom { AnyView(transition.body(content: PlaceholderContentView(view: $0), phase: $1)) }
     }
-    private static func custom(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView) -> AnyTransition {
-        let part = TransitionPart.custom(CustomTransition(body))
+    private static func custom(_ body: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView, onTheWay: (@MainActor (AnyView, Double) -> AnyView)? = nil) -> AnyTransition {
+        let part = TransitionPart.custom(CustomTransition(body, onTheWay: onTheWay))
         return parts(insertion: [part], removal: [part])
     }
 }
@@ -96,14 +140,15 @@ private final class CustomTransitionNode<Content: View>: Node {
         // The items built around the content do not notice by themselves that it changed.
         for user in slot.users { user.node?.invalidateLayout() }
         guard let identity = phases[.identity]?.singleItem() else { return [] }
-        return [CustomTransitionItem(identity, id: host.itemID(id, 0), env: env, transition: transition, insertion: phases[.willAppear]?.singleItem(), removal: phases[.didDisappear]?.singleItem())]
+        return [CustomTransitionItem(identity, id: host.itemID(id, 0), env: env, transition: transition, content: slot.source?.singleItem(), insertion: phases[.willAppear]?.singleItem(), removal: phases[.didDisappear]?.singleItem())]
     }
 }
 private final class CustomTransitionItem: UnaryItem {
-    private let transition: NodeTransition, insertion: LayoutItem?, removal: LayoutItem?, isRTL: Bool
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, transition: NodeTransition, insertion: LayoutItem?, removal: LayoutItem?) {
-        (self.transition, self.insertion, self.removal) = (transition, insertion, removal)
+    private let transition: NodeTransition, content: LayoutItem?, insertion: LayoutItem?, removal: LayoutItem?, isRTL: Bool, around: EnvironmentValues
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, transition: NodeTransition, content: LayoutItem?, insertion: LayoutItem?, removal: LayoutItem?) {
+        (self.transition, self.content, self.insertion, self.removal) = (transition, content, insertion, removal)
         isRTL = env.layoutDirection == .rightToLeft
+        around = env
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -114,11 +159,22 @@ private final class CustomTransitionItem: UnaryItem {
             return node
         }
         var node = draw(base)
-        func parts(_ parts: [TransitionPart], _ item: LayoutItem?) -> [TransitionPart] {
-            let plain = parts.filter { if case .custom = $0 { false } else { true } }.mirrored(isRTL)
-            return plain + (item.map { [.blend(TransitionBlend(identity: node, active: draw($0)))] } ?? [])
+        let all = transition.customs(transition.insertion), removals = transition.customs(transition.removal)
+        let customs = all + removals.filter { !all.contains($0) }
+        func onTheWay(_ active: [CustomTransition], _ phase: TransitionPhase) -> TransitionOnTheWay? {
+            guard let content, active.contains(where: { $0.onTheWay != nil }) else { return nil }
+            return TransitionOnTheWay(context.host, content, around, { view, part in
+                customs.reduce(view) { view, custom in
+                    guard active.contains(custom) else { return custom.body(view, .identity) }
+                    return custom.onTheWay?(view, part) ?? custom.body(view, phase)
+                }
+            }, draw)
         }
-        node.transition = NodeTransition(insertion: parts(transition.insertion, insertion), removal: parts(transition.removal, removal), animation: transition.animation)
+        func parts(_ parts: [TransitionPart], _ item: LayoutItem?, _ phase: TransitionPhase) -> [TransitionPart] {
+            let plain = parts.filter { if case .custom = $0 { false } else { true } }.mirrored(isRTL)
+            return plain + (item.map { [.blend(TransitionBlend(identity: node, active: draw($0), onTheWay: onTheWay(transition.customs(parts), phase)))] } ?? [])
+        }
+        node.transition = NodeTransition(insertion: parts(transition.insertion, insertion, .willAppear), removal: parts(transition.removal, removal, .didDisappear), animation: transition.animation)
         return [node]
     }
 }

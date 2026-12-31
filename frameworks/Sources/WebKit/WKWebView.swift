@@ -59,6 +59,7 @@ import FoundationNetworking
   private let scroller = Scroller(), picture = PageView(), note = UILabel()
   private var edges: [UIScreenEdgePanGestureRecognizer] = []
   private var page: String?, target: String?, mainFrame = "", waiting: [() -> Void] = []
+  private var elements: PageElements?
   private var hasFrame = false, obscured = UIEdgeInsets.zero
 
   /*@objc(initWithFrame:configuration:)*/ public init(frame: CGRect, configuration: WKWebViewConfiguration) {
@@ -86,6 +87,11 @@ import FoundationNetworking
       addGestureRecognizer(g); edges.append(g)
     }
     configuration.userContentController.attach(self)
+    elements = PageElements(in: picture) { [weak self] in
+      guard let self, let page, !mainFrame.isEmpty else { return nil }
+      let r = Browser.shared.ask("Runtime.evaluate", ["expression": PageElements.script, "returnByValue": true], page: page, seconds: 0.5)
+      return (r?["result"] as? [String: Any])?["value"] as? [[String: Any]]
+    }
     if Browser.shared.isRunning { connect() } else { say("Web pages need Chromium.\n\nInstall it, or set SIM_BROWSER to the path of a Chromium or Chrome.") }
   }
   private func say(_ text: String) {
