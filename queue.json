@@ -80,7 +80,9 @@
    "title": "Swift Playgrounds apps, storyboard fixes, Swift 4 names, and packages for iOS 27",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Apps made in Swift Playgrounds (`.swiftpm` packages with `.iOSApplication`) build and run.\n- Project files written as XML are read.\n- Compiled libraries of a package are found when its name has capitals, and no Core ML class is generated if the app has its own.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for Swift Playgrounds apps, XML projects, storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798689480.3873715,
-   "hurry": false
+   "hurry": false,
+   "ok": "9851c9fcc2ccf58c45e774155ba5183a748fdb5c",
+   "on": "2c7c51a2fdf8acc8d06f90c2a442356ba4b8c280"
   },
   {
    "pr": 1000175,
@@ -208,23 +210,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798691684.966872,
-  "beat": 1798691684.966872
+  "since": 1798691698.691432,
+  "beat": 1798691698.691432
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7f9ded1d",
-   "kind": "check",
-   "prs": [
-    1000174
-   ],
-   "shas": [
-    "9851c9fcc2ccf58c45e774155ba5183a748fdb5c"
-   ],
-   "since": 1798689492.7368388,
-   "beat": 1798691592.9049819
-  },
   {
    "by": "034639ed",
    "kind": "train",
