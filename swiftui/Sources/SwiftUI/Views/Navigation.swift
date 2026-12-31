@@ -650,9 +650,9 @@ struct NavigationBar: View {
     private var isPad: Bool { isWide && !usesGlass }
     private var margin: CGFloat { (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
     private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
-    private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: isWide && !isInSheet, usesGlass: usesGlass) }
+    private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: (isWide || hasWindowButtons) && !isInSheet, usesGlass: usesGlass) }
     /// In a wide window the buttons that a view gets from the outside come before its own.
-    private var entries: [ToolbarEntry] { isWide ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
+    private var entries: [ToolbarEntry] { isWide || hasWindowButtons ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
     var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isWide, sizeClass) }
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, titleHeight: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
     private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
@@ -757,7 +757,7 @@ struct NavigationBar: View {
             .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
-            .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
+            .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide || hasWindowButtons ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
             if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.

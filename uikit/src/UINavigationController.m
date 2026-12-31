@@ -1431,7 +1431,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
   CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
   // On iOS 27.2 the bar starts 16 points below the top of a sheet, 10 on an iPad.
-  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMIsPad() ? -10 : -16;
+  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMOnPad() ? -10 : -16;
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? (SIMIsPad() ? 3 : 6) : 0;

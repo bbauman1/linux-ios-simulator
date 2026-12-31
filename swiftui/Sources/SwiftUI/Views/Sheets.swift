@@ -130,11 +130,13 @@ struct SheetView: View {
     @State private var distance: CGFloat = 0
     @Environment(\.self) private var environment
     @Environment(\.isInSheet) private var isInSheet
+    /// On iOS 27.2 a narrow window's buttons stay in view above the sheet.
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         GeometryReader { proxy in
-            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (usesGlass ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
         }
     }
     private var resting: PresentationDetent? {

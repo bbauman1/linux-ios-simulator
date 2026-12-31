@@ -333,6 +333,10 @@ struct InspectorView<Content: View, Panel: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
+        // As on iOS 27.2, a panel closes when its window gets narrow. It would cover the page there, as a sheet.
+        views.onChange(of: sizeClass) { old, new in if old == .regular, new != .regular, isPresented.wrappedValue { isPresented.wrappedValue = false } }
+    }
+    @ViewBuilder private var views: some View {
         if sizeClass == .regular {
             let wide = width?.ideal ?? (usesGlass ? ColumnLook.glassInspectorWidth : ColumnLook.inspectorWidth), shows = isPresented.wrappedValue
             GeometryReader { proxy in

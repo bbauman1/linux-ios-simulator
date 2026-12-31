@@ -312,7 +312,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (UIView *)front { return _style == UIModalPresentationCustom ? _controller.presentedView ?: _shown.view : _card; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
-- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() ? 0 : 10); }
+- (CGFloat)top { return _stage.window.safeAreaInsets.top + (SIMHasWindowButtons() ? 44 : Glass() ? 0 : 10); }  // a narrow window's buttons stay in view
 - (CGFloat)full { return _wide ? self.cardSize.height : _stage.bounds.size.height - self.top; }
 // Measured on an 11-inch iPad with iOS 18.0: a page has the shape of A4 paper, and a form, which is also what a sheet without a wish
 // gets, has one size. Heights of a sheet's own make it a page. An app can ask for another size.
