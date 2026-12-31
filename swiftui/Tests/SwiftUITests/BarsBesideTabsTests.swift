@@ -62,3 +62,40 @@ import Foundation
         #expect(hasField(pad(ios, width: 1210, Page())))
     }
 }
+
+/// What a small title is and does. Numbers from Apple's pictures of test app 24, page bars.
+@MainActor struct TitleBarTests {
+    private func host(_ ios: Int, isPad: Bool = true, _ page: some View) -> ViewHost {
+        var environment = EnvironmentValues()
+        (environment.horizontalSizeClass, environment.verticalSizeClass, environment.systemVersion) = (isPad ? .regular : .compact, .regular, ios)
+        let h = ViewHost(size: isPad ? CGSize(width: 834, height: 1210) : CGSize(width: 393, height: 852), environment: environment, rootView: NavigationStack { page })
+        h.update(); h.advance(to: 1)
+        return h
+    }
+    private struct Editor: View {
+        @State var name = "Report"
+        var body: some View {
+            Text("named \(name)").navigationTitle($name).navigationBarTitleDisplayMode(.inline).toolbarRole(.editor).toolbar {
+                ToolbarItemGroup(placement: .secondaryAction) { ForEach(["bold", "italic", "underline"], id: \.self) { Button($0, systemImage: $0) {} } }
+            }
+        }
+    }
+    @Test func theTitleFurtherInsideStays() {
+        let h = host(18, Text("page").navigationTitle("Inside").navigationTitle("Outside"))
+        #expect(h.labels.contains("Inside") && !h.labels.contains("Outside"), "\(h.labels)")
+    }
+    @Test(arguments: [18, 27]) func anEditorsTitleIsAtTheStart(ios: Int) {
+        let h = host(ios, Editor()), title = h.element(label: "Report, Actions Menu")?.frame ?? [0, 0, 0, 0]
+        #expect(abs(title[0] - 20) < 0.5, "\(title) \(h.labels)")
+        let middles = ["bold", "italic", "underline"].map { name in h.element(label: name).map { $0.frame[0] + $0.frame[2] / 2 } ?? 0 }
+        #expect(abs(middles[1] - 417) < 1.5 && abs(middles[2] + middles[0] - 834) < 1.5 && middles[0] > 340, "\(middles)")
+    }
+    @Test(arguments: [18, 27], [false, true]) func aTitleIsRenamed(ios: Int, isPad: Bool) {
+        let h = host(ios, isPad: isPad, Editor())
+        h.tap(h.element(label: "Report, Actions Menu")); h.advance(to: 3)
+        h.tap(h.element(label: "Rename")); h.advance(to: 5)
+        #expect(h.type("s"), "\(h.labels)")
+        h.type("\n"); h.advance(to: 6)
+        #expect(h.labels.contains("named Reports") && h.labels.contains("Reports, Actions Menu"), "\(h.labels)")
+    }
+}

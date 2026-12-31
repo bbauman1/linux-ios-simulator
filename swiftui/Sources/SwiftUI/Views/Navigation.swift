@@ -84,6 +84,8 @@ struct BarContent {
     var search: SearchContent?
     /// Opens from the small title.
     var titleMenu: AnyView?
+    /// The app's own variable for the title. The small title's menu then has a button to rename it.
+    var renames: Binding<String>?
     /// Shown over the content while someone searches.
     var suggestions: AnyView?
     /// The choice below the search field.
@@ -127,6 +129,7 @@ struct BarKey: PreferenceKey {
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
         value.titleMenu = value.titleMenu ?? next.titleMenu
+        value.renames = value.renames ?? next.renames
         value.suggestions = value.suggestions ?? next.suggestions
         value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
@@ -140,8 +143,9 @@ struct BarKey: PreferenceKey {
     }
 }
 extension View {
-    nonisolated public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = title } }
-    nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)) }
+    /// A title set further inside stays, measured on iOS 18.0 and 27.2.
+    nonisolated public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = $0.title ?? title } }
+    nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)).transformPreference(BarKey.self) { $0.renames = $0.renames ?? title } }
     nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
     @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
     nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
@@ -652,6 +656,17 @@ extension Text {
 private struct TitleMenuStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.foregroundStyle(Color.primary).opacity(configuration.isPressed ? 0.6 : 1) }
 }
+/// Takes the small title's place while someone renames it.
+private struct RenameField: View {
+    @Binding var text: String
+    let finish: () -> Void
+    @FocusState private var isFocused: Bool
+    var body: some View {
+        TextField("", text: $text).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.center).submitLabel(.done).focused($isFocused).onSubmit(finish)
+            .padding(.horizontal, 8).frame(width: 220, height: 30).background(Color.secondaryFill, in: RoundedRectangle(cornerRadius: 8))
+            .onAppear { isFocused = true }.onChange(of: isFocused) { if !isFocused { finish() } }
+    }
+}
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -664,6 +679,7 @@ struct NavigationBar: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.roomBesideTabs) private var roomBesideTabs
+    @State private var newTitle: String?
     @Environment(\.columnKind) private var columnKind
     @Environment(\.isLoneColumn) private var isLoneColumn
     private var column: ColumnKind { isLoneColumn ? .sidebar : columnKind }
@@ -695,6 +711,7 @@ struct NavigationBar: View {
                 }
                 // On iOS 27.2 all of them go if one has no room.
                 if let sideRoom { OfferWidth(width: sideRoom - (isRoot ? 0 : 56)) { ViewThatFits(in: .horizontal) { HStack(spacing: 12) { glassGroups(.leading) }; Color.clear.frame(width: 0, height: 0) } } } else { glassGroups(.leading) }
+                if isEditor, !hasLeadingTitle { titleView(isTitle: true).padding(.leading, isRoot && toggle == nil && items(.leading).isEmpty ? 10 : 4) }
             }
             HStack(spacing: 12) {
                 if hidesButtons {} else if let buttonRoom {
@@ -738,15 +755,18 @@ struct NavigationBar: View {
     private var buttonRoom: CGFloat? { sideRoom.map { $0 - (!hasInlineSearch ? 0 : hidesField ? usesGlass ? 56 : 60 : 256) } }
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
-            HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
+            let buttons = ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) }
+            if usesGlass { ChildrenReader(buttons.environment(\.fontWeight, .medium)) { if !$0.isEmpty { SharedBarGlass(children: Array($0)) } } } else { HStack(spacing: 29) { buttons }.imageScale(.large) }
         } else if !isUnderTabs || !isRoot, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
             let text = VStack(spacing: 0) {
                 title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
-            if let menu = bar.titleMenu {
-                Menu { menu } label: {
+            if let newTitle, let renames = bar.renames {
+                RenameField(text: Binding { newTitle } set: { self.newTitle = $0 }) { if !newTitle.isEmpty { renames.wrappedValue = newTitle }; self.newTitle = nil }
+            } else if let menu = bar.titleMenu ?? bar.renames.map({ _ in AnyView(RenameButton()) }) {
+                Menu { if let renames = bar.renames { menu.renameAction { newTitle = renames.wrappedValue } } else { menu } } label: {
                     if usesGlass {
                         HStack(spacing: 8) { text; Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary).frame(width: 17, height: 17).background(Color.secondaryFill, in: Circle()).accessibilityHidden(true) }
                     } else { HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) } }
@@ -856,7 +876,7 @@ struct SharedBarGlass: View {
         return children.count > 1 ? isOnPad ? 11 : 12 + 1 / 3 : isOnPad ? 7 : 10
     }
     var body: some View {
-        HStack(spacing: isOnPad && size <= 44 ? 30 : 32) { ForEach(children, id: \.id) { $0 } }
+        HStack(spacing: isOnPad && size <= 44 ? 30 : 32) { ForEach(children, id: \.id) { $0.frame(minWidth: isOnPad && size <= 44 && $0.traits.textLeading == nil ? 22 : nil) } }
             .padding(.horizontal, Self.padding(children, size: size, isOnPad: isOnPad)).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)

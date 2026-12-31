@@ -10490,6 +10490,34 @@ static UIView *Spoken(UIView *v, NSString *label) {
   for (UIView *s in v.subviews) { UIView *f = Spoken(s, label); if (f) return f; }
   return nil;
 }
+// An editor's page: title first, groups in the middle, search at the end of the bar and a toolbar. Numbers from Apple's pictures of page bars, test app 24.
+static void TestEditorBarsOnAPad(void) {
+  const BOOL glass = SIMSystemVersion() >= 26;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  const CGFloat wide = w.bounds.size.width, tall = w.bounds.size.height;
+  UIViewController *p = [UIViewController new];
+  p.title = @"Bars";
+  p.navigationItem.style = UINavigationItemStyleEditor;
+  p.navigationItem.customizationIdentifier = @"bars";
+  NSMutableArray *groups = [NSMutableArray new];
+  for (NSString *n in @[ @"bold", @"italic", @"underline" ]) [groups addObject:[[[UIBarButtonItem alloc] initWithTitle:n image:[UIImage systemImageNamed:n] target:nil action:nil menu:nil] creatingFixedGroup]];
+  p.navigationItem.centerItemGroups = groups;
+  p.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  UIView *own = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 60, 30)];
+  p.toolbarItems = @[ [[UIBarButtonItem alloc] initWithCustomView:own] , [UIBarButtonItem flexibleSpaceItem] ];
+  UINavigationController *c = [[UINavigationController alloc] initWithRootViewController:p];
+  c.toolbarHidden = NO;
+  w.rootViewController = c;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  [w layoutIfNeeded];
+  UISearchBar *s = p.navigationItem.searchController.searchBar;
+  CGRect f = [s.searchTextField convertRect:s.searchTextField.bounds toView:nil], bar = [c.toolbar convertRect:c.toolbar.bounds toView:nil];
+  CHECK(fabs(f.size.width - 240) < 1 && CGRectGetMinY(f) < 60 && fabs(CGRectGetMaxX(f) - (wide - (glass ? 10 : 20))) < 1);
+  CHECK([[[c.navigationBar simAccessibilityChildren] valueForKey:@"accessibilityLabel"] containsObject:@"More"] == !glass);
+  if (glass) CHECK(CGRectGetMaxY(bar) == tall - 20 && bar.size.height == 44 && p.view.safeAreaInsets.bottom == 74);
+  w.hidden = YES;
+}
 // The bar of a page shares its row with an iPad's tabs. Numbers from Apple's pictures of test app 24, page tabs-bars.
 static void TestBarsBesideTabs(void) {
   const BOOL glass = SIMSystemVersion() >= 26, wide = UIScreen.mainScreen.bounds.size.width > 1000;
@@ -10946,7 +10974,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestSharingOnAPad(); TestBarsBesideTabs(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
+      TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
