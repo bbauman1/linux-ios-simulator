@@ -80,6 +80,8 @@ The device. The text size is an argument of the app, as in Xcode, with XS, S, M,
 A running app starts again with other ones by restart, which also takes a language and a text size:
   ${me} restart language=ar text_size=A3 settings="SIM_BIOMETRY=none"
   SIM_HARDWARE_KEYBOARD=1           No keyboard on the screen
+  SIM_PREDICTIVE_TEXT=0             No row for suggestions above the keys, in UIKit apps
+  SIM_ISLAND=1                      Draws the Dynamic Island, as Apple's simulator does in recordings
   SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
   SIM_STOREKIT_PURCHASE=cancel, pending or fail   How a purchase ends
 

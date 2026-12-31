@@ -40,6 +40,7 @@ extension UIColor {
 }
 
 extension Font {
+    public init(_ font: CTFont) { self.init(font._uiFont) }
     public init(_ font: UIFont) {
         let d = font.fontDescriptor, size = font.pointSize
         let value = sr_font_weight(OpaquePointer(font._simRef))
