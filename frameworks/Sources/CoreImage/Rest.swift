@@ -87,7 +87,7 @@ extension CIFilterProtocol {
 extension CIPhotoEffect {
   public var extrapolate: Bool { false }
 }
-public protocol CICoreMLModel {
+public protocol CICoreMLModel: CIFilterProtocol {
   var headIndex: Float { get }
   var inputImage: CIImage? { get }
   var softmaxNormalization: Bool { get }
@@ -97,7 +97,7 @@ extension CICoreMLModel {
   public var inputImage: CIImage? { nil }
   public var softmaxNormalization: Bool { false }
 }
-public protocol CIPersonSegmentation {
+public protocol CIPersonSegmentation: CIFilterProtocol {
   var inputImage: CIImage? { get }
   var qualityLevel: Int { get }
 }
@@ -105,7 +105,7 @@ extension CIPersonSegmentation {
   public var inputImage: CIImage? { nil }
   public var qualityLevel: Int { 0 }
 }
-public protocol CISaliencyMap {
+public protocol CISaliencyMap: CIFilterProtocol {
   var inputImage: CIImage? { get }
 }
 extension CISaliencyMap {
@@ -153,7 +153,7 @@ public struct CIRAWFilterOption: RawRepresentable, Hashable, @unchecked Sendable
   public static let ciInputLocalToneMapAmountKey = CIRAWFilterOption(rawValue: "inputLocalToneMapAmount")
   public static let propertiesKey = CIRAWFilterOption(rawValue: "properties")
 }
-open class CIRAWFilter: NSObject, @unchecked Sendable {
+open class CIRAWFilter: CIFilter, @unchecked Sendable {
   public static var supportedCameraModels: [String] { [] }
   open var supportedDecoderVersions: [CIRAWDecoderVersion] = []
   open var isColorNoiseReductionSupported: Bool = false
@@ -230,14 +230,14 @@ open class CIKernel: NSObject, @unchecked Sendable {
   public static func kernels(withMetalString: String) throws -> [CIKernel] { throw _unavailable() }
   public static func makeKernels(source: String) -> [CIKernel]? { _idle(); return nil }
 }
-open class CIColorKernel: NSObject, @unchecked Sendable {
+open class CIColorKernel: CIKernel, @unchecked Sendable {
   public convenience init?(source: String) { self.init() }
   open func apply(extent: CGRect, arguments: [Any]) -> CIImage? { _idle(); return nil }
 }
-open class CIWarpKernel: NSObject, @unchecked Sendable {
+open class CIWarpKernel: CIKernel, @unchecked Sendable {
   public convenience init?(source: String) { self.init() }
 }
-open class CIBlendKernel: NSObject, @unchecked Sendable {
+open class CIBlendKernel: CIColorKernel, @unchecked Sendable {
   public static let clear: CIBlendKernel = CIBlendKernel()
   public static let color: CIBlendKernel = CIBlendKernel()
   public static let colorBurn: CIBlendKernel = CIBlendKernel()

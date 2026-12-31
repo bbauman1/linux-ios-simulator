@@ -56,6 +56,8 @@ nonisolated final class Ear: @unchecked Sendable {
     func add<T: FixedWidthInteger>(_ n: T) { withUnsafeBytes(of: n.littleEndian) { data.append(contentsOf: $0) } }
     data += Data("RIFF".utf8); add(UInt32(36 + count * 2)); data += Data("WAVEfmt ".utf8); add(UInt32(16)); add(UInt16(1)); add(UInt16(1)); add(UInt32(rate)); add(UInt32(rate * 2)); add(UInt16(2)); add(UInt16(16)); data += Data("data".utf8); add(UInt32(count * 2))
     for i in 0..<count { add(Int16(16384 * sin(2 * .pi * hertz * Double(i) / Double(rate)))) }
-    let url = URL(fileURLWithPath: NSTemporaryDirectory() + "/" + name); try! data.write(to: url); return url
+    // Tests run side by side, so each has its own folder.
+    let folder = NSTemporaryDirectory() + "/sounds-\(getpid())"; try! FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    let url = URL(fileURLWithPath: folder + "/" + name); try! data.write(to: url); return url
   }
 }

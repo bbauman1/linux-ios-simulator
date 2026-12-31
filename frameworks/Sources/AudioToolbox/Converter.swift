@@ -1,7 +1,7 @@
 import CoreAudioTypes
 import Foundation
 
-// Converts between uncompressed formats, µ-law and A-law: sample types, rates and channels. Rates change by straight lines between the samples.
+// Converts between uncompressed formats, µ-law and A-law: sample types, rates and channels. MP3, AAC, AC-3 and Apple Lossless can be decoded. Rates change by straight lines between the samples.
 
 public typealias AudioConverterRef = OpaquePointer
 public typealias AudioConverterInputDataProc = (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<UnsafeMutableRawPointer>, UnsafeMutableRawPointer?) -> OSStatus
@@ -13,21 +13,35 @@ public struct AudioConverterOptions: OptionSet, Sendable { public let rawValue: 
 final class Converter {
   let from: AudioStreamBasicDescription, to: AudioStreamBasicDescription, step: Double
   var waiting: [[Double]], place = 0.0, map: [Int32]?, settings: [UInt32: Data] = [:]
+  let decoder: _SoundDecoder?
   init?(_ from: AudioStreamBasicDescription, _ to: AudioStreamBasicDescription) {
-    guard SampleFormat(from) != nil, SampleFormat(to) != nil, from.mSampleRate > 0, to.mSampleRate > 0, from.mChannelsPerFrame > 0, to.mChannelsPerFrame > 0 else { return nil }
+    decoder = SampleFormat(from) == nil ? _SoundDecoder(from) : nil
+    guard SampleFormat(from) != nil || decoder != nil, SampleFormat(to) != nil, from.mSampleRate > 0, to.mSampleRate > 0, from.mChannelsPerFrame > 0, to.mChannelsPerFrame > 0 else { return nil }
     self.from = from; self.to = to; step = from.mSampleRate / to.mSampleRate; waiting = Array(repeating: [], count: Int(to.mChannelsPerFrame))
   }
   static func of(_ id: AudioConverterRef) -> Converter { Unmanaged<Converter>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
-  func reset() { for i in waiting.indices { waiting[i] = [] }; place = 0 }
+  func reset() { for i in waiting.indices { waiting[i] = [] }; place = 0; decoder?.reset() }
   /// Takes frames in, already with the channels of the output.
-  func take(_ input: Channels, _ frames: Int) {
-    let many = input.starts.count, wanted = waiting.count
+  func take(_ input: Channels, _ frames: Int) { take(input.starts.count, frames) { input.read($0, $1) } }
+  private func take(_ many: Int, _ frames: Int, _ read: (Int, Int) -> Double) {
+    let wanted = waiting.count
     for channel in 0..<wanted {
       let source: Int = map.map { channel < $0.count ? Int($0[channel]) : -1 } ?? (many == 1 ? 0 : channel < many ? channel : -1)
-      if map == nil, wanted == 1, many == 2 { waiting[0].append(contentsOf: (0..<frames).lazy.map { (input.read(0, $0) + input.read(1, $0)) / 2 }) }
+      if map == nil, wanted == 1, many == 2 { waiting[0].append(contentsOf: (0..<frames).map { (read(0, $0) + read(1, $0)) / 2 }) }
       else if source < 0 || source >= many { waiting[channel].append(contentsOf: repeatElement(0, count: frames)) }
-      else { waiting[channel].append(contentsOf: (0..<frames).lazy.map { input.read(source, $0) }) }
+      else { waiting[channel].append(contentsOf: (0..<frames).map { read(source, $0) }) }
     }
+  }
+  /// Decodes packets that lie in one piece of memory.
+  func take(_ data: UnsafeRawBufferPointer, _ packets: Int, _ descriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) -> Bool {
+    guard let decoder, packets > 0 else { return false }
+    decoder.cookie = settings[kAudioConverterDecompressionMagicCookie]
+    for i in 0..<packets {
+      let start = descriptions.map { Int($0[i].mStartOffset) } ?? i * (data.count / packets), size = descriptions.map { Int($0[i].mDataByteSize) } ?? data.count / packets
+      guard start >= 0, size >= 0, start + size <= data.count else { return false }
+      let sound = decoder.decode(UnsafeRawBufferPointer(rebasing: data[start..<start + size])); take(sound.count, sound[0].count) { Double(sound[$0][$1]) }
+    }
+    return true
   }
   /// How many frames can come out now. Between two samples the later one has to be there, unless this is the end.
   func ready(ended: Bool) -> Int {
@@ -63,6 +77,13 @@ public func AudioConverterFillComplexBuffer(_ id: AudioConverterRef, _ input: Au
     let ready = min(converter.ready(ended: ended), wanted - done)
     if ready > 0 { converter.put(output, done, ready); done += ready; continue }
     if ended { break }
+    if let decoder = converter.decoder {
+      var count = UInt32(max(1, (Double(wanted - done) * converter.step / Double(decoder.length)).rounded(.up))), about: UnsafeMutablePointer<AudioStreamPacketDescription>?
+      list[0] = AudioBuffer(mNumberChannels: converter.from.mChannelsPerFrame, mDataByteSize: 0, mData: nil); status = input(id, &count, list.unsafeMutablePointer, &about, user)
+      if status != noErr { break }; if count == 0 { ended = true; continue }
+      guard converter.take(UnsafeRawBufferPointer(start: list[0].mData, count: Int(list[0].mDataByteSize)), Int(count), about) else { status = kAudioConverterErr_InvalidInputSize; break }
+      continue
+    }
     var count = UInt32((Double(wanted - done) * converter.step).rounded(.up)) + (converter.step == 1 ? 0 : 1)
     for i in 0..<buffers { list[i] = AudioBuffer(mNumberChannels: converter.from.separate ? 1 : converter.from.mChannelsPerFrame, mDataByteSize: count * converter.from.mBytesPerFrame, mData: nil) }
     status = input(id, &count, list.unsafeMutablePointer, nil, user)
@@ -79,7 +100,7 @@ public func AudioConverterFillComplexBuffer(_ id: AudioConverterRef, _ input: Au
 public func AudioConverterFillComplexBufferRealtimeSafe(_ id: AudioConverterRef, _ input: AudioConverterComplexInputDataProcRealtimeSafe, _ user: UnsafeMutableRawPointer?, _ packets: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>, _ descriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) -> OSStatus { AudioConverterFillComplexBuffer(id, input, user, packets, out, descriptions) }
 /// For whole buffers and the same rate on both sides
 public func AudioConverterConvertComplexBuffer(_ id: AudioConverterRef, _ frames: UInt32, _ input: UnsafePointer<AudioBufferList>, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus {
-  let converter = Converter.of(id); guard converter.step == 1 else { return kAudioConverterErr_OperationNotSupported }
+  let converter = Converter.of(id); guard converter.step == 1, converter.decoder == nil else { return kAudioConverterErr_OperationNotSupported }
   guard let from = Channels(converter.from, .init(UnsafeMutablePointer(mutating: input))), from.frames >= Int(frames) else { return kAudioConverterErr_InvalidInputSize }
   guard let to = Channels(converter.to, .init(out)), to.frames >= Int(frames) else { return kAudioConverterErr_InvalidOutputSize }
   converter.reset(); converter.take(from, Int(frames)); converter.put(to, 0, Int(frames)); return noErr
@@ -107,8 +128,9 @@ public func AudioConverterGetProperty(_ id: AudioConverterRef, _ property: Audio
   switch property {
   case kAudioConverterCurrentInputStreamDescription: return give(converter.from, size, out, bad)
   case kAudioConverterCurrentOutputStreamDescription: return give(converter.to, size, out, bad)
-  case kAudioConverterPropertyMaximumInputPacketSize, kAudioConverterPropertyMinimumInputBufferSize: return give(converter.from.mBytesPerPacket, size, out, bad)
+  case kAudioConverterPropertyMaximumInputPacketSize, kAudioConverterPropertyMinimumInputBufferSize: return give(converter.from.mBytesPerPacket > 0 ? converter.from.mBytesPerPacket : 2048 * max(1, converter.from.mChannelsPerFrame), size, out, bad)
   case kAudioConverterPropertyMaximumOutputPacketSize, kAudioConverterPropertyMinimumOutputBufferSize: return give(converter.to.mBytesPerPacket, size, out, bad)
+  case kAudioConverterPropertyCalculateInputBufferSize, kAudioConverterPropertyCalculateOutputBufferSize where converter.decoder != nil: return kAudioConverterErr_PropertyNotSupported
   case kAudioConverterPropertyCalculateInputBufferSize: let frames = Double(out.load(as: UInt32.self) / converter.to.mBytesPerFrame) * converter.step; return give(UInt32(frames.rounded(.up)) * converter.from.mBytesPerFrame, size, out, bad)
   case kAudioConverterPropertyCalculateOutputBufferSize: let frames = Double(out.load(as: UInt32.self) / converter.from.mBytesPerFrame) / converter.step; return give(UInt32(frames.rounded(.up)) * converter.to.mBytesPerFrame, size, out, bad)
   case kAudioConverterChannelMap: let map = converter.map ?? (0..<Int32(converter.to.mChannelsPerFrame)).map { $0 < converter.from.mChannelsPerFrame ? $0 : -1 }; return give(map.withUnsafeBytes { Data($0) }, size, out, bad)

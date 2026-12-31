@@ -59,6 +59,8 @@ final class Choices: UIViewController {
         a.beginIgnoringInteractionEvents()
         let _: (NSCoder) -> UIStackView = { UIStackView(coder: $0) }, _: (NSCoder) -> UIActivityIndicatorView = { UIActivityIndicatorView(coder: $0) }  // These never give nil
         let windows = UIApplication.shared.delegate?.window??.bounds == window!.bounds && UIApplication.shared.delegate!.window!!.isKeyWindow && !a.openURL(URL(string: "nothing-opens-this:x")!)
+        let kept = UIApplication.shared.delegate?.window
+        guard let twice = UIApplication.shared.delegate?.window, twice?.bounds == kept??.bounds else { fatalError("The delegate's window is optional twice") }
         // Text that shrinks to fit has all its letters: three dots would leave the top right empty.
         let whole = ["245", "196", "30", "12:34"].allSatisfy { text in
             let label = UILabel(); (label.text, label.font, label.adjustsFontSizeToFitWidth, label.minimumScaleFactor) = (text, .boldSystemFont(ofSize: 13), true, 0.5)

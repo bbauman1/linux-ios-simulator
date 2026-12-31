@@ -101,7 +101,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private var untried: [(family: Int32, bytes: [UInt8])] = [], timer: DispatchWorkItem?
     private var outgoing: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = []
     private var wanted: [(least: Int, most: Int, message: Bool, completion: Receiver)] = []
-    private var early: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = [], tls: TLSClient?, isSecure = false  // with TLS, `early` waits for the handshake
+    private var early: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = [], tls: TLSSide?, isSecure = false  // with TLS, `early` waits for the handshake
     /// For the module's own use: reach the endpoint through an HTTP proxy, which answers `request` first. Set before start.
     var proxy: (place: NWEndpoint, request: Data)?
     private var proxyAnswer: Data?  // while the proxy hasn't answered
@@ -164,7 +164,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         tls = nil; isSecure = false; layersReady = false; messages = []; stopLayers()
         attempts += 1; times = (Network.now(), 0, 0, 0, 0)
         if let options = parameters.tlsOptions {  // never in the clear: without OpenSSL, or with UDP, it fails
-            guard !parameters.isDatagram, fd < 0, let client = TLSClient(options, endpoint) else { return fail(.tls(-9800)) }
+            guard !parameters.isDatagram, let client = TLSSide(options, endpoint, serves: fd >= 0) else { return fail(.tls(-9800)) }
             tls = client
         }
         if fd >= 0 { return connected() }
@@ -253,7 +253,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         rise(path)
     }
     /// Reads what has arrived with TLS. Gives false after a failure.
-    @discardableResult private func decrypt(_ tls: TLSClient) -> Bool {
+    @discardableResult private func decrypt(_ tls: TLSSide) -> Bool {
         do {
             let (data, isOver) = try tls.read()
             if !data.isEmpty { received(data) }
@@ -572,7 +572,8 @@ public final class NWListener: @unchecked Sendable, CustomDebugStringConvertible
     }
     private func listen() {
         if state == .cancelled { return }
-        if parameters.usesTLS { return become(.failed(.tls(-9800))) }
+        // A listener has to have a certificate to show, and its key.
+        if let options = parameters.tlsOptions, parameters.isDatagram || TLSSide(options, .unix(path: ""), serves: true) == nil { return become(.failed(.tls(-9800))) }
         let type = parameters.isDatagram ? datagramType : streamType
         var places: [NWEndpoint] = []
         if case .hostPort(let host, _)? = parameters.requiredLocalEndpoint { places = [.hostPort(host: host, port: wantedPort)] }

@@ -58,6 +58,7 @@ import simd
     let f: Float = 1.75, w: Int32 = -4
     check(simd_clamp(f, 0, 1) == 1 && simd_mix(f, 2.75, 0.5) == 2.25 && simd_fract(-0.25) == 0.75 && simd_step(2, f) == 0 && simd_smoothstep(1, 2, 1.5) == 0.5 && simd_sign(-f) == -1 && simd_max(f, 3) == 3, "single numbers")
     check(simd_abs(w) == 4 && simd_clamp(w, -2, 2) == -2 && simd_min(3, 2) == 2 && simd_rsqrt(4.0) == 0.5, "whole numbers")
+    same(matrix_multiply(m, m), m * m, "matrix_multiply"); same(matrix_multiply(m, simd_double4(1, 1, 1, 1)), m * simd_double4(1, 1, 1, 1), "with a vector")
     finish("simd")
   }
 }
