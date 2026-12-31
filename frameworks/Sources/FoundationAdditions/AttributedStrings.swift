@@ -54,9 +54,11 @@ extension NSAttributedString {
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
+#if !SIM_OBJC_RUNTIME  // That Foundation has its own.
 extension NSString {
   /// Numbers in the text look as they do where the person lives.
   public class func localizedStringWithFormat(_ format: NSString, _ arguments: any CVarArg...) -> NSString {
     NSString(string: String(format: format as String, locale: .current, arguments: arguments))
   }
 }
+#endif
