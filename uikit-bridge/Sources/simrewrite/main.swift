@@ -208,6 +208,7 @@ final class Collector: SyntaxVisitor {
         // `typealias UIImage = NSImage` is for Macs
         let isForMacs = n.name.text.hasPrefix("UI") && n.initializer.value.trimmedDescription.hasPrefix("NS")
         if path.isEmpty, !isForMacs { declared.insert(n.name.text); aliases[n.name.text, default: []].append(n.initializer.value.trimmedDescription) }
+        else if n.initializer.value.trimmedDescription.hasPrefix("NSCache<") { aliases[n.name.text, default: []].append(n.initializer.value.trimmedDescription) }
         return .skipChildren
     }
     override func visit(_ n: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
@@ -915,7 +916,7 @@ final class Rewriter: SyntaxVisitor {
         guard !n.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) else { return }
         for case .attribute(let a) in isolated where a.attributeName.trimmedDescription == "available" { attributes += a.trimmedDescription + " " }
         let own: Set = ["private", "fileprivate"], starting: Set = ["Namespace", "FocusState", "AccessibilityFocusState", "EnvironmentObject", "GestureState"]
-        var isHidden = false, given: [String] = [], set: [String] = [], names: [String] = []
+        var isHidden = false, hasFont = false, given: [String] = [], set: [String] = [], names: [String] = []
         for m in n.memberBlock.members {
             if m.decl.is(InitializerDeclSyntax.self) || m.decl.is(IfConfigDeclSyntax.self) { return }
             guard let v = m.decl.as(VariableDeclSyntax.self), !v.modifiers.contains(where: { ["static", "lazy"].contains($0.name.text) }) else { continue }
@@ -941,15 +942,22 @@ final class Rewriter: SyntaxVisitor {
                     else if starts { names.removeLast(); continue } else { return }
                     continue
                 }
+                // Swift passes a UIFont for a CTFont, since they are one class at Apple. This initializer takes either.
+                if t == "CTFont", b.initializer == nil { hasFont = true; given.append("\(id): any _CTFontConvertible"); set.append("self.\(id) = \(id)._ctFont"); continue }
                 let isFunction = type.map(Self.isFunction) == true
                 if let builder, !isFunction { given.append("\(builder.trimmedDescription) \(id): () -> \(t)"); set.append("self.\(id) = \(id)()") }
                 else { given.append("\(builder.map { $0.trimmedDescription + " " } ?? "")\(id): \(isFunction ? "@escaping " : "")\(t)\(value)"); set.append("self.\(id) = \(id)") }
             }
         }
         let key = path.joined(separator: ".")
-        guard isHidden, !names.isEmpty, module[key]?.names.contains(swiftName("init", names)) != true else { return }
+        guard isHidden || hasFont, !names.isEmpty, module[key]?.names.contains(swiftName("init", names)) != true else { return }
         let shown = condition(n), text = "\(attributes)extension \(key) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n"
         defaults += shown.isEmpty ? text : "#if \(shown)\n\(text)#endif\n"
+    }
+    /// By its own name or by that of an alias, such as `Font.Cache` for `NSCache<Key, Font>`.
+    private static func isCacheOrFormatter(_ name: String) -> Bool {
+        let last = name.split(separator: ".").last.map(String.init) ?? name
+        return ([last] + (aliases[last] ?? [])).contains { ["NSCache", "DateFormatter", "NumberFormatter"].contains(String($0.prefix { $0 != "<" })) }
     }
     private static func isFunction(_ t: TypeSyntax) -> Bool {
         if let a = t.as(AttributedTypeSyntax.self) { return isFunction(a.baseType) }
@@ -1088,6 +1096,8 @@ final class Rewriter: SyntaxVisitor {
             let end = n.endPositionBeforeTrailingTrivia.utf8Offset
             edits.append((end..<end, " as! Self)"))
         }
+        // The same for Foundation's classes that apps extend by a constant of type Self
+        if called == "Self", let kind = path.last, path.count == 1, n.arguments.isEmpty, n.trailingClosure == nil, Self.isCacheOrFormatter(kind) { edits.append((range(n), "(\(kind)() as! Self)")) }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {

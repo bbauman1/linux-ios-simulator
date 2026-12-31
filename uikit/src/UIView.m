@@ -64,7 +64,7 @@ SIM_FOCUS(@[])
   if (self) SIMNibDecode(coder, self);
   return self;
 }
-- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)encodeWithCoder:(NSCoder *)coder { (void)coder; }  // for apps that override it; nothing of its own is written
 - (void)dealloc {
   _layer.delegate = nil;
   [_layer removeFromSuperlayer];
@@ -95,7 +95,8 @@ SIM_FOCUS(@[])
   if (counts) [self simMarkLayoutDirty];
   if (moves && _simReads) [self simInsetsMayMove];
 }
-- (CGAffineTransform)transform { return _layer.affineTransform; }
+// One in space can't be told in these terms, and iOS then says that there is none.
+- (CGAffineTransform)transform { return CATransform3DIsAffine(_layer.transform) ? _layer.affineTransform : CGAffineTransformIdentity; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
 - (CGFloat)contentScaleFactor { return _layer.contentsScale; }
@@ -574,6 +575,7 @@ void SIMUpdateStaleProperties(void) {
   CGSize s = self.bounds.size;
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
   if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  l.zPosition = -1000;  // also below subviews that an app puts at the back this way
   if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];
