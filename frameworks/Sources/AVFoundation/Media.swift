@@ -38,22 +38,14 @@ enum Media {
   nonisolated(unsafe) private static var known: [String: (size: Int, changed: timespec, probe: Probe)] = [:]
   /// A file that didn't change isn't looked at again: starting ffprobe takes a tenth of a second.
   static func probe(_ url: URL) -> Probe? { remembered(url) { look(url) } }
-  /// The same for a file that should hold sound. The headers of uncompressed files are read right here.
-  static func sound(_ url: URL) -> Probe? { remembered(url) { plain(url) ?? look(url) } }
-  private static func remembered(_ url: URL, _ look: () -> Probe?) -> Probe? {
+  /// The same for a file that should hold sound. The headers of the usual kinds are read right here, without the file's tags.
+  static func sound(_ url: URL) -> Probe? { remembered(url, "sound ") { SoundHeader.read(url) ?? look(url) } }
+  private static func remembered(_ url: URL, _ kind: String = "", _ look: () -> Probe?) -> Probe? {
     var about = stat(); guard url.isFileURL, stat(url.path, &about) == 0 else { return look() }
-    let size = Int(about.st_size), changed = about.st_mtim
-    if let old = lock.withLock({ known[url.path] }), old.size == size, old.changed.tv_sec == changed.tv_sec, old.changed.tv_nsec == changed.tv_nsec { return old.probe }
+    let size = Int(about.st_size), changed = about.st_mtim, name = kind + url.path
+    if let old = lock.withLock({ known[name] }), old.size == size, old.changed.tv_sec == changed.tv_sec, old.changed.tv_nsec == changed.tv_nsec { return old.probe }
     guard let new = look() else { return nil }
-    lock.withLock { if known.count > 500 { known = [:] }; known[url.path] = (size, changed, new) }; return new
-  }
-  private static func plain(_ url: URL) -> Probe? {
-    guard let handle = try? FileHandle(forReadingFrom: url), let head = try? handle.read(upToCount: 4) else { return nil }; try? handle.close()
-    guard ["RIFF", "FORM", "caff"].contains(String(decoding: head, as: UTF8.self)) else { return nil }
-    var file: AudioFileID?; guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &file) == noErr, let file else { return nil }; defer { AudioFileClose(file) }
-    var one = AudioStreamBasicDescription(), size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size), seconds = 0.0, eight: UInt32 = 8
-    guard AudioFileGetProperty(file, kAudioFilePropertyDataFormat, &size, &one) == noErr, one.mFormatID == kAudioFormatLinearPCM, AudioFileGetProperty(file, kAudioFilePropertyEstimatedDuration, &eight, &seconds) == noErr, seconds > 0 else { return nil }
-    return Probe(duration: seconds, tracks: [.init(id: 1, kind: .audio, codec: "pcm", size: .zero, turned: 0, rate: 0, bits: one.mSampleRate * Double(one.mBytesPerFrame) * 8, duration: seconds, language: nil, channels: Int(one.mChannelsPerFrame), sampleRate: one.mSampleRate)])
+    lock.withLock { if known.count > 500 { known = [:] }; known[name] = (size, changed, new) }; return new
   }
   private static func look(_ url: URL) -> Probe? {
     guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
