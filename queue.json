@@ -146,6 +146,14 @@
    "title": "Objective-C compiler: what Wikipedia needs, and Core Data observers after a rollback",
    "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
    "since": 1798676661.8783226
+  },
+  {
+   "pr": 1000092,
+   "branch": "rendering/engine",
+   "sha": "20c183a39edb7cace68432970deb353075eb2055",
+   "title": "Canvas gradients follow uneven transforms, and Core Image works on all cores",
+   "body": "Gradients in SwiftUI's Canvas follow uneven transforms, and Core Image works on all cores.\n\n**Gradients**\n- After `scaleBy(x: 1.5, y: 1)` a radial gradient in `Canvas` stayed round while its ellipse stretched, so it was cut off at the top and bottom and ended early at the sides. The radii were multiplied by the average scale. Linear and conic gradients, repeated ones, gradient styles and strokes had the same fault. Gradients that a transform stretches or slants are now drawn in the context's own coordinates.\n- Core Graphics was right for linear and radial gradients, and has tests for that now. `CGContextDrawConicGradient` did nothing; it draws, in Swift and Objective-C.\n\n**Core Image**\n- Changes of colors go over the picture row by row, on all cores, and several filters in a row take one pass. The curve of sRGB is worked out for four numbers at once. Tones and curves come from tables, and wide blurs are worked out in cells of 2 to 8 pixels.\n- On 1200 x 1200 pixels, four cores, in ms: color controls, sepia and a vignette together 266, now 29; sepia 256, now 21; tone curve 142, now 20; bloom 102, now 18; a blur of 10 points 70, now 24; a photo without filters 35, now 9.\n- All 246 filters were compared with their old results, with and without a working color space. The largest difference is 0.03 of 255 steps, and up to 1.3 where a wide blur is part of the filter.",
+   "since": 1798677237.324757
   }
  ],
  "refused": {
@@ -159,8 +167,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798677235.416635,
-  "beat": 1798677235.4166353
+  "since": 1798677240.3926497,
+  "beat": 1798677240.3926497
  },
  "limit": 8,
  "runs": [
@@ -488,7 +496,7 @@
   1000075,
   1000083
  ],
- "last": 1000091,
+ "last": 1000092,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
