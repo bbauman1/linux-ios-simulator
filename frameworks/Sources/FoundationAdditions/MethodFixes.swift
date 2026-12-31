@@ -91,3 +91,13 @@ extension NSValue {
   public var pointerValue: UnsafeMutableRawPointer? { (self as? NSNumber).flatMap { UnsafeMutableRawPointer(bitPattern: $0.uintValue) } }
 }
 #endif
+
+// Apple's block doesn't outlive the call, so it can use what doesn't either. simbuild calls this one in its place, since an overload never wins.
+extension NSRegularExpression {
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange, using block: (NSTextCheckingResult?, MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    withoutActuallyEscaping(block) { block in
+      nonisolated(unsafe) let block = block
+      enumerateMatches(in: string, options: options, range: range) { block($0, $1, $2) }
+    }
+  }
+}

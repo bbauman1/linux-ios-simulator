@@ -232,6 +232,8 @@ public enum ToolSteps {
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
+            // A block that Foundation for Linux wants to keep
+            || text.contains(".enumerateMatches(in:")
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -267,7 +269,8 @@ public enum ToolSteps {
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
-            let bundles = nameBundle(versions ?? text, hasOwn: hasOwnBundle) ?? versions
+            let matches = enumerateAtOnce(versions ?? text) ?? versions
+            let bundles = nameBundle(matches ?? text, hasOwn: hasOwnBundle) ?? matches
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
@@ -379,6 +382,13 @@ public enum ToolSteps {
         return lines.indices.contains { line in
             lines[line].contains("targetEnvironment(simulator)") && lines[max(0, line - 2)...min(lines.count - 1, line + 3)].contains { $0.contains("camera") || $0.contains("Camera") }
         }
+    }
+
+    /// The block that NSRegularExpression runs for each match doesn't outlive the call on Apple's systems, so it can use other blocks
+    /// that don't. Foundation for Linux wants one to keep. FoundationAdditions has a method that takes both.
+    static func enumerateAtOnce(_ text: String) -> String? {
+        guard text.contains(".enumerateMatches(in:"), !text.contains("func enumerateMatches(in ") else { return nil }
+        return text.replacing(".enumerateMatches(in:", with: "._simEnumerateMatches(in:")
     }
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has

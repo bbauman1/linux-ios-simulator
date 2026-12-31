@@ -87,3 +87,8 @@ extension NSNumber {
   @_disfavoredOverload @usableFromInline nonisolated convenience init(floatLiteral value: Double) { self.init(value: value) }
   @_disfavoredOverload @usableFromInline nonisolated convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 }
+
+// Swift 6 refuses Glibc's variables. Apple's module has them like this.
+@usableFromInline nonisolated var stdin: UnsafeMutablePointer<FILE> { simulatorStream(0) }
+@usableFromInline nonisolated var stdout: UnsafeMutablePointer<FILE> { simulatorStream(1) }
+@usableFromInline nonisolated var stderr: UnsafeMutablePointer<FILE> { simulatorStream(2) }
