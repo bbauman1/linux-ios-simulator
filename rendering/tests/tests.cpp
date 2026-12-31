@@ -316,11 +316,35 @@ static void texts() {
         st.max_width = 80 + i * 7.3;
         l = text(lorem, st);
         CHECK(sr_text_layout_line(l, 0, &a));
-        std::string next(lorem, (size_t)a.range.length + 1);
+        std::string next(lorem, (size_t)a.range.length + (lorem[a.range.length] == ' ' ? 2 : 1));  // a space goes with the cut
         next += "\xE2\x80\xA6";
         SrTextLayout *more = text(next.c_str(), sr_paragraph_style_default());
         CHECK(sr_text_layout_size(l).width <= st.max_width + 0.02 && sr_text_layout_size(more).width > st.max_width);
         sr_release(more); sr_release(l);
+    }
+    // No space beside the dots, wherever the text is cut.
+    {
+        const std::string fox = "The quick brown fox jumps over the lazy dog", dots = "\xE2\x80\xA6";
+        auto width = [&](const std::string &t) { SrTextLayout *x = text(t.c_str(), sr_paragraph_style_default()); double w = sr_text_layout_size(x).width; sr_release(x); return w; };
+        std::vector<double> heads, tails, middles;
+        for (size_t i = 1; i < fox.size(); i++) {
+            if (fox[i] != ' ') heads.push_back(width(dots + fox.substr(i)));
+            if (fox[i - 1] != ' ') tails.push_back(width(fox.substr(0, i) + dots));
+            for (size_t k = i + 1; k < fox.size(); k++) if (fox[i - 1] != ' ' && fox[k] != ' ') middles.push_back(width(fox.substr(0, i) + dots + fox.substr(k)));
+        }
+        for (int i = 0; i < 60; i++) for (SrLineBreak mode : {SR_BREAK_TRUNCATE_HEAD, SR_BREAK_TRUNCATE_TAIL, SR_BREAK_TRUNCATE_MIDDLE}) {
+            st.max_width = 60 + i * 4.1; st.line_break = mode;
+            l = text(fox.c_str(), st);
+            const double w = sr_text_layout_size(l).width;
+            if (mode == SR_BREAK_TRUNCATE_MIDDLE) CHECK(w <= st.max_width + .02 && std::any_of(middles.begin(), middles.end(), [&](double m) { return std::fabs(m - w) < .01; }));
+            else {
+                double best = 0;
+                for (double m : mode == SR_BREAK_TRUNCATE_HEAD ? heads : tails) if (m <= st.max_width) best = std::max(best, m);
+                NEAR(w, best, .02);
+            }
+            sr_release(l);
+        }
+        st.line_break = SR_BREAK_TRUNCATE_TAIL;
     }
     st.max_width = 300;
     l = text("first\nsecond", st);
