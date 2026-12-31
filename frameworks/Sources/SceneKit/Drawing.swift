@@ -108,8 +108,8 @@ enum Drawing {
       if let known = samplers[key] { return known }
       func wrap(_ w: SCNWrapMode) -> MTLSamplerAddressMode { switch w { case .repeat: .repeat; case .mirror: .mirrorRepeat; default: .clampToEdge } }
       let d = MTLSamplerDescriptor(); d.sAddressMode = wrap(p.wrapS); d.tAddressMode = wrap(p.wrapT)
-      d.magFilter = p.magnificationFilter == .nearest ? .nearest : .linear; d.minFilter = p.minificationFilter == .nearest ? .nearest : .linear
-      d.mipFilter = p.mipFilter == .none ? .notMipmapped : p.mipFilter == .linear ? .linear : .nearest
+      d.magFilter = p.magnificationFilter == .linear ? .linear : .nearest; d.minFilter = p.minificationFilter == .linear ? .linear : .nearest
+      d.mipFilter = p.mipFilter == .linear ? .linear : p.mipFilter == .none || p.minificationFilter == .linear ? .notMipmapped : .nearest   // as measured
       let made = device.makeSamplerState(descriptor: d)!; samplers[key] = made; return made
     }
   }
@@ -122,6 +122,7 @@ enum Drawing {
 
 /// Textures that a view draws into, kept from one frame to the next.
 final class Canvas {
+  var keepsBelow = false, below: Below?   // the last picture, if the 2D scene over it needs it
   var count = 0   // of items in the last picture
   private var kept: [String: any MTLTexture] = [:]
   var light: Float = 0.18, adapted = 0.0   // how bright a picture the eye is used to, and since when

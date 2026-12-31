@@ -275,6 +275,7 @@ final class SceneFile {
     if let v = file.whole("wrapS").flatMap(SCNWrapMode.init(rawValue:)) { p.wrapS = v }
     if let v = file.whole("wrapT").flatMap(SCNWrapMode.init(rawValue:)) { p.wrapT = v }
     if let v = file.whole("magnificationFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.magnificationFilter = v }
+    if let v = file.whole("minificationFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.minificationFilter = v }
     if let v = file.whole("mipFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.mipFilter = v }
     if let v = file.whole("mappingChannel") { p.mappingChannel = v }
     if let m = file.matrix("contentsTransform") { p.contentsTransform = m }

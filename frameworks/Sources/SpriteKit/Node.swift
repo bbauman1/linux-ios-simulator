@@ -48,7 +48,11 @@
     while let here = node { if let scene = here as? SKScene { return scene }; node = here.parent }
     return nil
   }
-  open override var next: UIResponder? { parent ?? (self as? SKScene)?.surface }
+  open override var next: UIResponder? {
+    // Over a SceneKit view, who wants touches keeps them: the view had them first.
+    if (self is SKScene || isUserInteractionEnabled), scene?.over != nil { return nil }
+    return parent ?? (self as? SKScene)?.surface
+  }
 
   open func setScale(_ scale: CGFloat) { (xScale, yScale) = (scale, scale) }
 

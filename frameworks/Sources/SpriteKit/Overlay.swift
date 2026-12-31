@@ -36,6 +36,8 @@ import UIKit
 /// A scene that lies over something else, as SceneKit's `overlaySKScene` does. Its background isn't drawn.
 @MainActor public final class _SKOverlay {
   public let scene: SKScene
+  /// While one draws. Plain colors then never add up, also not with `.add`, as measured.
+  static var painting = false
   private lazy var touching = TouchRoutes { [scene] in scene }
   public init(_ scene: SKScene, over view: UIView?) { self.scene = scene; scene.view?.presentScene(nil); scene.over = view }
   public func leave() { scene.over = nil }
@@ -47,7 +49,7 @@ import UIKit
   }
   public func paint(_ context: CGContext, _ size: CGSize) {
     let t = scene.toView(size)
-    context.saveGState()
+    context.saveGState(); Self.painting = true; defer { Self.painting = false }
     if scene.scaleMode == .aspectFit, scene.camera == nil { context.clip(to: scene.frame.applying(t)) }
     Painter.paint(scene, context, t, scene.alpha, itself: false)
     context.restoreGState()

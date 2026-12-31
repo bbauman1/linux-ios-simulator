@@ -209,7 +209,7 @@ final class Painter {
 
   func picture() -> CGImage? {
     guard let t = draw() else { return nil }
-    return _simPixels(t, opaque: false, linear: false) { CGImage._sim(rgba: $0, width: t.width, height: t.height, bytesPerRow: $1, opaque: isOpaque) }
+    return _simPixels(t, opaque: false, linear: false) { if canvas.keepsBelow { canvas.below = Below($0, t.width, t.height, $1) }; return CGImage._sim(rgba: $0, width: t.width, height: t.height, bytesPerRow: $1, opaque: isOpaque) }
   }
   private var isOpaque: Bool { shot.background.w >= 0.999 }
 

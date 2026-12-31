@@ -52,8 +52,20 @@ final class Hud: SKScene {
     let dot = SKSpriteNode(color: .red, size: CGSize(width: 10, height: 10)); dot.position = CGPoint(x: 5, y: 35); render.overlaySKScene!.addChild(dot)
     let made = render.snapshot(atTime: 0, with: CGSize(width: 40, height: 40), antialiasingMode: .none)
     check(near(color(made, 5, 5), [255, 0, 0, 255]) && color(made, 30, 30)[0] < 4, "a renderer's snapshot: \(color(made, 5, 5)) \(color(made, 30, 30))")
+
+    // Light is mixed as on Apple's simulator, where the numbers come from.
+    let mixed = SKScene(size: CGSize(width: 50, height: 10)); render.scene.background.contents = UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1); render.overlaySKScene = mixed
+    for (i, c) in [UIColor.black.withAlphaComponent(0.9), .black.withAlphaComponent(0.5), .white.withAlphaComponent(0.5), .red.withAlphaComponent(0.5), UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1)].enumerated() {
+      let n = SKSpriteNode(color: c, size: CGSize(width: 10, height: 10)); n.position = CGPoint(x: i * 10 + 5, y: 5); if i == 4 { n.blendMode = .add }; mixed.addChild(n)
+    }
+    let mix = render.snapshot(atTime: 0, with: CGSize(width: 50, height: 10), antialiasingMode: .none), found = (0..<5).map { color(mix, $0 * 10 + 5, 5) }
+    check(zip(found, [[60, 60, 60, 255], [113, 113, 113, 255], [165, 165, 165, 255], [165, 113, 113, 255], [76, 76, 76, 255]]).allSatisfy { near($0, $1) }, "see-through colors: \(found)")
+    let glass = SKSpriteNode(color: .white.withAlphaComponent(0.5), size: CGSize(width: 40, height: 40)); glass.position = CGPoint(x: 100, y: 40); hud.addChild(glass)
+    view.scene!.background.contents = UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1); for _ in 0..<4 { clock(1.0 / 60) }
+    let live = UIGraphicsImageRenderer(bounds: window.bounds).image { window.layer.render(in: $0.cgContext) }
+    check(near(color(live, 100, 40), [165, 165, 165, 255]) && near(color(live, 180, 40), [127, 127, 127, 255]), "also on the screen: \(color(live, 100, 40))")
     view.overlaySKScene = nil; picture = view.snapshot()
-    check(near(color(picture, 60, 20), [0, 0, 255, 255]), "and it can go again")
+    check(near(color(picture, 60, 20), [127, 127, 127, 255]), "and it can go again")
     finish("SceneKit overlay")
   }
 }

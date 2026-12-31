@@ -57,7 +57,7 @@ extension SCNSceneRenderer {
 public final class _SCNCore: NSObject {
   weak var owner: (any SCNSceneRenderer)?
   @MainActor var overlay: _SKOverlay? { didSet { if oldValue?.scene !== overlay?.scene { oldValue?.leave() } } }
-  private let canvas = Canvas()
+  let canvas = Canvas()
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -80,7 +80,8 @@ public final class _SCNCore: NSObject {
     guard let overlay, let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
     context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     context.translateBy(x: 0, y: CGFloat(image.height)); context.scaleBy(x: CGFloat(image.width) / size.width, y: -CGFloat(image.height) / size.height)
-    overlay.paint(context, size)
+    context.flush(); guard let cover = Cover(overlay, size, image.width, image.height), let data = context.data else { return image }
+    cover.onto(data.assumingMemoryBound(to: UInt32.self), context.bytesPerRow / 4)
     return context.makeImage() ?? image
   }
   /// Builds what drawing this needs, by drawing it very small.
@@ -130,12 +131,15 @@ public final class _SCNCore: NSObject {
 private func anyThread<T>(_ body: @MainActor () -> T) -> T { withoutActuallyEscaping(body) { unsafeBitCast($0, to: (() -> T).self)() } }
 
 final class OverlayLayer: CALayer {
-  var overlay: _SKOverlay?
+  var overlay: _SKOverlay?, cover: Cover?
   override init() { super.init(); isOpaque = false }
   override init(layer: Any) { super.init(layer: layer) }
   required init?(coder: NSCoder) { super.init(coder: coder) }
   override func action(forKey event: String) -> (any CAAction)? { nil }
-  override func draw(in context: CGContext) { MainActor.assumeIsolated { overlay?.paint(context, bounds.size) } }
+  override func display() {
+    MainActor.assumeIsolated { cover = overlay.flatMap { Cover($0, bounds.size, Int((bounds.width * contentsScale).rounded()), Int((bounds.height * contentsScale).rounded())) } }
+    contents = cover?.alone()
+  }
 }
 
 /// Draws into pictures, without a view.
@@ -226,7 +230,12 @@ open class SCNView: UIView, SCNSceneRenderer {
   private func cover(_ now: Double, _ seconds: Double) {
     guard let overlay = _core.overlay, let cover else { return }
     overlay.frame(now, seconds, bounds.size); let look = overlay.look(bounds.size)
-    if look == nil || look != shown { shown = look; cover.setNeedsDisplay() }
+    if look == nil || look != shown { shown = look; cover.display(); mixCover(); if cover.cover?.needsBelow == true, _core.canvas.below == nil { setNeedsDisplay() } }
+  }
+  /// Mixes what is see-through in the 2D scene with the 3D scene's last picture.
+  private func mixCover() {
+    let needs = cover?.cover?.needsBelow == true; _core.canvas.keepsBelow = needs; if !needs { _core.canvas.below = nil }
+    if needs, let cover, let below = _core.canvas.below { cover.contents = cover.cover?.over(below) }
   }
   open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.began(touches, event, self) != true { super.touchesBegan(touches, with: event) } }
   open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.moved(touches, event) != true { super.touchesMoved(touches, with: event) } }
@@ -262,7 +271,7 @@ open class SCNView: UIView, SCNSceneRenderer {
     guard var image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
     if !coarse { full = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
     if showsStatistics { image = counted(image, fine) }
-    layer.contentsScale = fine; layer.contents = image
+    layer.contentsScale = fine; layer.contents = image; mixCover()
   }
   private func counted(_ image: CGImage, _ scale: CGFloat) -> CGImage {
     let format = UIGraphicsImageRendererFormat(); format.scale = scale

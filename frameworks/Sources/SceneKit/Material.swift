@@ -109,9 +109,9 @@ open class SCNMaterialProperty: NSObject {
     set { let old = tweens.seen("intensity", SIMD4(repeating: Float(bright))); bright = newValue; tweens.change("intensity", from: old) }
   }
   var seenIntensity: Float { _moves.seen("intensity", tweens.seen("intensity", SIMD4(repeating: Float(bright)))).x }
-  open var minificationFilter = SCNFilterMode.linear
+  open var minificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
   open var magnificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
-  open var mipFilter = SCNFilterMode.nearest { didSet { Changes.note() } }
+  open var mipFilter = SCNFilterMode.none { didSet { Changes.note() } }
   open var contentsTransform = SCNMatrix4Identity { didSet { Changes.note() } }
   open var wrapS = SCNWrapMode.clamp { didSet { Changes.note() } }
   open var wrapT = SCNWrapMode.clamp { didSet { Changes.note() } }
@@ -214,7 +214,7 @@ open class SCNMaterial: NSObject, NSCopying {
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNMaterial()
     for (a, b) in zip(all, c.all) {
-      b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.magnificationFilter, a.mipFilter)
+      b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.minificationFilter, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.minificationFilter, a.magnificationFilter, a.mipFilter)
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
     (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
