@@ -1273,6 +1273,12 @@ static void TestTextSizes(NSString *root) {
   SIMHostSetAccessibility(@"");
   CHECK(page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal && !UIAccessibilityIsReduceMotionEnabled());
   CHECK([changes isEqual:(@[ @"motion", @"contrast", @"motion", @"contrast" ])], "%@", changes);
+  id bold = [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityBoldTextStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [changes addObject:@"bold"]; }];
+  SIMHostSetAccessibility(@"bold_text");
+  CHECK(page.traitCollection.legibilityWeight == UILegibilityWeightBold && UIAccessibilityIsBoldTextEnabled() && page.traitCollection.accessibilityContrast == UIAccessibilityContrastNormal);
+  SIMHostSetAccessibility(@"");
+  CHECK(page.traitCollection.legibilityWeight == UILegibilityWeightRegular && [changes.lastObject isEqual:@"bold"] && changes.count == 6, "%@", changes);
+  [NSNotificationCenter.defaultCenter removeObserver:bold];
   [NSNotificationCenter.defaultCenter removeObserver:motion]; [NSNotificationCenter.defaultCenter removeObserver:contrast];
 }
 
