@@ -285,3 +285,8 @@ extension UIPopoverPresentationControllerSourceItem {
         return place.isNull ? nil : place
     }
 }
+
+extension UITextDirection {
+    public static func storage(_ direction: UITextStorageDirection) -> UITextDirection { .init(rawValue: direction.rawValue) }
+    public static func layout(_ direction: UITextLayoutDirection) -> UITextDirection { .init(rawValue: direction.rawValue) }
+}

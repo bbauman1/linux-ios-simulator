@@ -213,4 +213,9 @@ import Testing
             .overlayPreferenceValue(ChosenKey.self) { anchor in GeometryReader { _ in let _ = anchor == nil ? record.missing += 1 : (); Color.clear } })
         #expect(record.missing == 0)
     }
+    @Test func scaledFonts() {
+        let env = EnvironmentValues()
+        #expect(Font.body.scaled(by: 2).resolve(in: env).size == 34)
+        #expect(Font.system(size: 10).scaled(by: 0.5).scaled(by: 3).bold().resolve(in: env).size == 15)
+    }
 }
