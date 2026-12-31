@@ -360,10 +360,11 @@ final class _Classes: @unchecked Sendable {
             so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
             so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
         }
-        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+        addActions(own?.actions.keys.filter { !$0.hasPrefix("?") } ?? [], to: c)
     }
     /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only
-    /// a subclass has is out of reach, as on iOS, unless it is marked @objc with its Objective-C name.
+    /// a subclass has is in the subclass's table. Where a generic class is involved it is out of reach, as on iOS, unless it is marked
+    /// @objc with its Objective-C name.
     private func reached(_ p: _GeneratedProtocol, from t: AnyClass) -> [_Entry] {
         guard let mine = own(t), let parent = _getSuperclass(t), p.matches(parent) else { return p.entries }
         var names: Set<String> = [], s: AnyClass? = parent
@@ -373,7 +374,7 @@ final class _Classes: @unchecked Sendable {
             if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
         }
         if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
-        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.name] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

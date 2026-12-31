@@ -25,6 +25,8 @@ func _tellObserver(_ observer: NSObject, _ path: String, _ object: Any, _ change
 nonisolated(unsafe) private var toldAbout: Set<String> = []
 private let tellingLock = NSLock()
 extension NSObject {
+    /// In place of `super.awakeFromNib` where the class above is NSObject.
+    public func _simAwoke() {}
     /// What simrewrite puts in place of `super.observeValue`. Apple's throws an exception, because nobody handled the change.
     public func _simUnobserved(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     /// For code that only knows that it has an NSObject. UIKit's objects can be watched, and so can the players, web views and others that tell

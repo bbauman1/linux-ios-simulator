@@ -96,7 +96,7 @@ final class Archived: UIView {
     let window = UIApplication.shared.delegate?.window; check(window??.isHidden != true, "a delegate's window in a constant")
     let session = UIApplication.shared.openSessions.first; session?.stateRestorationActivity = NSUserActivity(activityType: "a"); check(session == nil || session!.stateRestorationActivity?.activityType == "a", "a session's activity")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
-    #if !_runtime(_ObjC)  // The rewriter turns these casts into calls. The compiler for Objective-C uses no rewriter.
+    #if !_runtime(_ObjC) || REWRITTEN  // The rewriter turns these casts into calls, for the compiler for Objective-C too.
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
     #endif
@@ -104,6 +104,8 @@ final class Archived: UIView {
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
+    #endif
+    #if !_runtime(_ObjC) || REWRITTEN
     let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))
     for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
       let own = CTRunGetAttributes(run) as NSDictionary, all = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]

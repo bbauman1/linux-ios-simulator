@@ -198,7 +198,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0 }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "" }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
@@ -240,13 +240,20 @@ public struct ToolbarSpacer: ToolbarContent {
 }
 public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
-    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
+    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList {
+        var list = content._entries.list
+        for i in list.indices where list[i].place.isEmpty { list[i].place = "\(i)" }
+        return .init(_entries: .init(list: list))
+    }
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
     public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
-    public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
-    public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }
-    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList { .init(_entries: .init(list: parts.flatMap(\._entries.list))) }
+    public static func buildEither(first: _ToolbarList) -> _ToolbarList { join([first]) }
+    public static func buildEither(second: _ToolbarList) -> _ToolbarList { join([.init(_entries: .init(list: [])), second]) }
+    /// Every entry knows its place in the source, so that it keeps its state when another one before it comes or goes.
+    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList {
+        .init(_entries: .init(list: parts.enumerated().flatMap { index, part in part._entries.list.map { var entry = $0; entry.place = "\(index).\(entry.place)"; return entry } }))
+    }
 }
 
 // MARK: - Stack

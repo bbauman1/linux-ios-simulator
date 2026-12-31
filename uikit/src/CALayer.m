@@ -621,6 +621,8 @@ static id OwnInit(CALayer *l) {
   return ((Init)init)(l, @selector(init));
 }
 - (instancetype)initWithCoder:(NSCoder *)coder { return OwnInit(self); }
+- (void)encodeWithCoder:(NSCoder *)coder {}
++ (BOOL)supportsSecureCoding { return YES; }
 - (instancetype)initWithLayer:(id)other {
   if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;

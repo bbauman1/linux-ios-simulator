@@ -778,6 +778,11 @@ public struct BorderlessButtonMenuStyle: MenuStyle { public init() {}; public fu
 extension MenuStyle where Self == DefaultMenuStyle { public static var automatic: Self { .init() } }
 extension MenuStyle where Self == ButtonMenuStyle { public static var button: Self { .init() } }
 extension MenuStyle where Self == BorderlessButtonMenuStyle { public static var borderlessButton: Self { .init() } }
+private struct MenuStyleBody<S: MenuStyle>: View {
+    var box: StyleBox<S>
+    let configuration: MenuStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
 struct MenuStyleBox { let make: @MainActor (MenuStyleConfiguration) -> AnyView }
 private struct MenuStyleKey: EnvironmentKey { static var defaultValue: MenuStyleBox? { nil } }
 extension EnvironmentValues { var menuStyle: MenuStyleBox? { get { self[MenuStyleKey.self] } set { self[MenuStyleKey.self] = newValue } } }
@@ -785,7 +790,7 @@ extension View {
     /// A phone's menus show no indicator either way.
     nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { environment(\.menuIndicatorVisibility, visibility) }
     nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
-        changeEnvironment(\.menuStyle, by: style) { $0 = style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) } }
+        changeEnvironment(\.menuStyle, by: style) { $0 = style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(MenuStyleBody(box: StyleBox(style: style), configuration: $0)) } }
     }
 }
 private struct MenuAnchorKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue: FloatingAnchor? = nil }

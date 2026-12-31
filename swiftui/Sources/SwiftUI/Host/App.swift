@@ -63,6 +63,10 @@ struct EnvironmentScene<Base: Scene>: Scene, WindowScene {
     var body: Never { fatalError() }
     var rootView: AnyView { wrap(windowView(of: base)) }
 }
+extension EnvironmentScene: DocumentScene {
+    /// The document groups inside, whose documents get what this scene sets.
+    var parts: [DocumentPart] { documentParts(of: base).map { $0.wrapped(wrap) } }
+}
 extension Scene {
     public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(keyPath, value)) } }
     public func environment<T: AnyObject & Observable>(_ object: T?) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(object)) } }

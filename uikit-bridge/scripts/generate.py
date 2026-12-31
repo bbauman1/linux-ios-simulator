@@ -103,7 +103,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
+CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
@@ -583,10 +583,10 @@ class Generator:
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
     def late(self, d):
-        """In the empty version of an optional method: a class whose parent conforms may have the method under its Objective-C name, which Swift's conformance doesn't see."""
+        """In the empty version of an optional method: a class whose parent conforms may have the method, which Swift's conformance doesn't see."""
         if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
         call = f"f(self, [{', '.join(p.name for p in d.params)}])"
-        found = f"if let f = _added(self, {self.sel(d.selector)})"
+        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{d.name}\")"
         if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
         if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
         return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "

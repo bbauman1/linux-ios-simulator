@@ -149,6 +149,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (CGRect)frameForAlignmentRect:(CGRect)alignmentRect;
 /// The view inside this one whose text the baselines follow. This view itself unless a subclass says otherwise.
 @property(nonatomic, readonly, strong) UIView *viewForFirstBaselineLayout NS_SWIFT_NAME(forFirstBaselineLayout);
+/// Older; nothing asks for it.
+- (UIView *)viewForBaselineLayout NS_SWIFT_NAME(forBaselineLayout());
 @property(nonatomic, readonly, strong) UIView *viewForLastBaselineLayout NS_SWIFT_NAME(forLastBaselineLayout);
 - (void)drawRect:(CGRect)rect;
 - (void)setNeedsDisplay;

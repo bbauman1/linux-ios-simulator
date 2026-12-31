@@ -45,7 +45,7 @@ extension RenderNode {
 
     /// Tells whether a mask has to be drawn again
     fileprivate var look: String {
-        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
+        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(colors.map { "\($0)" } ?? "")\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
@@ -144,7 +144,7 @@ private extension Path {
         format.scale = window?.screen.scale ?? UIScreen.main.scale; format.opaque = false
         let picture = UIGraphicsImageRenderer(size: area.size, format: format).image { context in
             context.cgContext.translateBy(x: -area.minX, y: -area.minY)
-            Shared.drawing(isDark: false).draw(tree, OpaquePointer(context.cgContext._simLive))
+            Shared.drawing(isDark: false).draw(tree, in: OpaquePointer(context.cgContext._simLive))
         }
         let mask = CALayer()
         mask.frame = CGRect(origin: .zero, size: area.size); mask.contents = picture.cgImage; mask.contentsScale = format.scale
@@ -206,11 +206,12 @@ private extension Path {
 /// SwiftUI content above a UIKit view. HostView decides about its touches.
 @MainActor final class LayerView: UIView {
     var tree: RenderNode?, isDark = false
+    let glass = KeptGlass()
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false; contentMode = .redraw }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override func draw(_ rect: CGRect) {
         guard let tree, let context = UIGraphicsGetCurrentContext() else { return }
         context.translateBy(x: -frame.minX, y: -frame.minY)
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 }
