@@ -62,13 +62,31 @@ unsigned long CFStringConvertEncodingToNSStringEncoding(CFStringEncoding e) {
     case kCFStringEncodingUTF16: return NSUTF16StringEncoding;
     case kCFStringEncodingUTF16BE: return NSUTF16BigEndianStringEncoding;
     case kCFStringEncodingUTF16LE: return NSUTF16LittleEndianStringEncoding;
-    default: return NSUTF8StringEncoding;
+    case kCFStringEncodingUTF32: return NSUTF32StringEncoding;
+    case kCFStringEncodingUTF32BE: return NSUTF32BigEndianStringEncoding;
+    case kCFStringEncodingUTF32LE: return NSUTF32LittleEndianStringEncoding;
+    case kCFStringEncodingUTF8: return NSUTF8StringEncoding;
+    case kCFStringEncodingNextStepLatin: return NSNEXTSTEPStringEncoding;
+    case kCFStringEncodingNonLossyASCII: return NSNonLossyASCIIStringEncoding;
+    case kCFStringEncodingISOLatin2: return NSISOLatin2StringEncoding;
+    case kCFStringEncodingWindowsLatin2: return NSWindowsCP1250StringEncoding;
+    case kCFStringEncodingWindowsCyrillic: return NSWindowsCP1251StringEncoding;
+    case kCFStringEncodingWindowsGreek: return NSWindowsCP1253StringEncoding;
+    case kCFStringEncodingWindowsLatin5: return NSWindowsCP1254StringEncoding;
+    case kCFStringEncodingEUC_JP: return NSJapaneseEUCStringEncoding;
+    case kCFStringEncodingShiftJIS: return NSShiftJISStringEncoding;
+    case kCFStringEncodingISO_2022_JP: return NSISO2022JPStringEncoding;
+    case kCFStringEncodingInvalidId: return kCFStringEncodingInvalidId;
+    default: return 0x80000000UL | e;  // Foundation has no number of its own for the others.
   }
 }
 CFStringEncoding CFStringConvertNSStringEncodingToEncoding(unsigned long n) {
   static const CFStringEncoding all[] = {kCFStringEncodingUTF8, kCFStringEncodingMacRoman, kCFStringEncodingWindowsLatin1, kCFStringEncodingISOLatin1,
-    kCFStringEncodingASCII, kCFStringEncodingUTF16, kCFStringEncodingUTF16BE, kCFStringEncodingUTF16LE};
+    kCFStringEncodingASCII, kCFStringEncodingUTF16, kCFStringEncodingUTF16BE, kCFStringEncodingUTF16LE, kCFStringEncodingUTF32, kCFStringEncodingUTF32BE, kCFStringEncodingUTF32LE,
+    kCFStringEncodingNextStepLatin, kCFStringEncodingNonLossyASCII, kCFStringEncodingISOLatin2, kCFStringEncodingWindowsLatin2, kCFStringEncodingWindowsCyrillic,
+    kCFStringEncodingWindowsGreek, kCFStringEncodingWindowsLatin5, kCFStringEncodingEUC_JP, kCFStringEncodingShiftJIS, kCFStringEncodingISO_2022_JP};
   for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (CFStringConvertEncodingToNSStringEncoding(all[i]) == n) return all[i];
+  if (n & 0x80000000UL && n <= 0xffffffffUL) return (CFStringEncoding)n & 0x7fffffff;
   return kCFStringEncodingInvalidId;
 }
 CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *b, CFIndex n, CFStringEncoding e, Boolean bom) {

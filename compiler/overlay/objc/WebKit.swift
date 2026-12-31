@@ -27,11 +27,3 @@ extension _WKWebViewMaking {
     self = withUnsafePointer(to: frame) { make(Self.self as! AnyClass, $0, configuration).takeRetainedValue() as! Self }
   }
 }
-
-// SwiftUI has these for itself too, see SwiftUI/Host.swift.
-/// A view that stands for an element of the accessibility tree and that nobody sees.
-protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
-@MainActor func _simUseRole(_ v: any _SIMAccessibilityRole) {
-  let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
-  _ = class_addMethod(type(of: v), Selector("simAccessibilityRole"), imp_implementationWithBlock(role), "@@:")
-}
