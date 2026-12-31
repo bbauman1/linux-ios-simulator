@@ -24,18 +24,6 @@
    "pull": 619
   },
   {
-   "pr": 1000148,
-   "branch": "uikit-bridge/own-names",
-   "sha": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
-   "title": "Apps can have their own types called Notification, Timer or Bundle",
-   "body": "An app or package with a type of its own called `Notification` no longer built: `FoundationShadow.swift`, which is compiled into every module that uses Foundation, wrote Foundation's types without the module's name. Since the version of `addObserver` for blocks was added there, Ice Cubes failed in its first module, and that stopped the release of 02:37 UTC.\n\nAll of Foundation's types in that file now have the module's name in front. A new test, `OwnNamesTests`, compiles the file next to an app's own `Notification`, `Timer`, `Bundle`, `Date`, `URL` and nine others, then uses the replaced functions. It fails without the change.\n\nTested: the new test, and Ice Cubes builds again, unedited, all 117 steps. That was with libraries slightly older than main; the merge check builds the newest.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798684899.3753324,
-   "hurry": false,
-   "ok": "2a09252f4794c4dcfc3e566afd909967e387b3d5",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "pull": 616
-  },
-  {
    "pr": 1000138,
    "branch": "viewer/notifications",
    "sha": "837f6c458a5bea0db09d3beabd7be74607ad4bc8",
@@ -67,30 +55,6 @@
    "hurry": false,
    "ok": "c9b2b4f3cb2329bedd29dcf0f923b202019bf697",
    "on": "d41290714627df9855dcfbdca56dfc55860a186d"
-  },
-  {
-   "pr": 1000143,
-   "branch": "compiler/interop",
-   "sha": "629135fa3fc15f23dcb7d95fdfe3b789200ebd5c",
-   "title": "Objective-C compiler: names that iOS versions take away, resources beside Info.plist, and files of texts",
-   "body": "With the compiler for Objective-C:\n\n- `Bundle.resourceURL` and `resourcePath` of an app, a framework or a resource bundle for iOS name the folder with Info.plist. They named a folder `Resources` that doesn't exist, so apps that build a path to a file from it found nothing.\n- `PropertyListSerialization` reads files of texts (`\"key\" = \"text\";`), as Apple's does.\n- `UIView.animate(springDuration:...)` takes blocks that don't escape, which swift-navigation passes.\n- The UIKit name test runs the casts between UIFont and CTFont through simrewrite's `--only-casts`.\n\nFor both compilers: `CALayer` conforms to NSSecureCoding, so `required init?(coder:)` in a layer's subclass compiles. Archives of layers stay empty.\n\nTested with the compiler for Objective-C: language checks (new ones for the first two), all framework modules, the test apps, and FoundationAdditionsTests, which showed the first fault. With stock Swift only the merge queue's own check has built the change to CALayer.\n\nThe compiler (patch 0021, from compiler-3 on):\n\n- `-simulate-ios-version 17.0`, beside `-simulate-ios`: what is unavailable on iOS, or obsoleted up to that version, is gone for this module. Packages bring types to older systems that way, for example Bindable in swift-perception, which was ambiguous with SwiftUI's.\n- A type that comes through several imports counts as imported by the one that the source has written, not by one from the command line. So `@preconcurrency import Foundation` works beside the modules that simbuild imports.\n\nA relaunch in a test flow tells UIKit apps first that they leave the screen, as 26-saving-uikit expects.",
-   "since": 1798684625.643735,
-   "hurry": false,
-   "ok": "629135fa3fc15f23dcb7d95fdfe3b789200ebd5c",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "pull": 617
-  },
-  {
-   "pr": 1000149,
-   "branch": "rendering/engine",
-   "sha": "f4172520dbe70eccbf322792fe09240dec403cac",
-   "title": "Draw only the rows of a picture that changed",
-   "body": "Until now every new picture was drawn in full, also when only a small part of the page moved. Now the engine works out, for each strip of 96 rows, a number for everything a frame draws there. A strip with the same number as before keeps its pixels, or gets them from the picture before, since the viewer's link takes turns with three buffers.\n\n- `sr_pixels_stay` in `simrender.h`: the host promises that memory keeps what was drawn into it. `simlink_frame_life` tells when the link's memory is new. Both hosts, for SwiftUI and UIKit, use it for each frame.\n- Glass, materials and other things that read the page count as changed when anything they can see changed. What can't be known, such as a shader effect, is drawn each time.\n- Pictures that are drawn only near their places while they move are drawn again once they rest, as before. Rows beside them stay.\n- Working out what changed takes 0.1 to 0.2 ms.\n\nDrawing per picture on four cores, iPhone 17, debug apps:\n\n| | before | now |\n| --- | --- | --- |\n| a music app's page where a waveform moves | 5.6 ms | 0.6 ms |\n| processor time of that whole app | 147% of a core | 50% |\n| scrolling the SwiftUI store | 7 to 8 ms | 4 to 5 ms |\n| scrolling the UIKit store | 4 to 7 ms | 4 to 5 ms |\n\n**Tests:** a new one draws 720 frames of random pages with glass, materials, shadows, blurs, soft edges, clips, layers and turned gradients into three buffers in turn, and compares each with a picture drawn in full. It was also run over 12,000 frames.",
-   "since": 1798685021.0971386,
-   "ok": "f4172520dbe70eccbf322792fe09240dec403cac",
-   "on": "d41290714627df9855dcfbdca56dfc55860a186d",
-   "hurry": false,
-   "pull": 618
   },
   {
    "pr": 1000151,
@@ -273,11 +237,6 @@
  ],
  "failed": [],
  "landed": [
-  505,
-  462,
-  505,
-  507,
-  507,
   1000002,
   507,
   1000002,
@@ -472,7 +431,12 @@
   1000144,
   1000145,
   1000147,
-  1000146
+  1000146,
+  1000147,
+  1000146,
+  1000148,
+  1000143,
+  1000149
  ],
  "last": 1000156,
  "pulls": {
