@@ -117,6 +117,14 @@
    "title": "Pushes, delayed animations and margins as on iOS",
    "body": "Pushes, delayed animations, margins and paging now behave as measured on Apple's simulator.\n\n- **Pushes and pops** follow Apple's spring. On iOS 18 the large title turns into the back button's text, the title comes in from the side, the search field leaves with its page, and the page below gets 10% darker. Checked against the recording of `03-contacts-swiftui`.\n- **Delayed animations**: a second animation of the same property with a delay no longer replaces the one that runs. Messages that slide in, stay and leave by themselves never showed before.\n- **Margins**: `layoutMargins` tells of the safe area, and setting it adds the safe area again. Views that override `safeAreaInsetsDidChange` or `layoutMarginsDidChange` hear of changes. HorizonCalendar's first month no longer starts under the bar.\n- **Right-to-left apps**: with the on-screen keyboard, an empty text field keeps its side after it was tapped.\n- `test-apps/27-parts-uikit` also drags its third and fourth paged rows.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798696609.604764
+  },
+  {
+   "pr": 1000209,
+   "branch": "ipad/more-tab",
+   "sha": "37e1dab343bcaa3a6f315493a7876e46e41d4894",
+   "title": "The More tab, split view sidebars, large titles and narrow iPad windows as on Apple's",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nApps with more than five tabs, and iPad apps in a narrow window, now look and behave as in Apple's simulator.\n\n**Large titles (iPhone too).** A SwiftUI page opened from a page with a large title now has a large title as well, unless the app sets its own. Until now it was small.\n\n**The More tab**\n- iOS 18 shows the first four tabs and More. iOS 27 keeps pinned tabs and search in the bar.\n- The list has Apple's icons, lines and spacing.\n- SwiftUI pages from the list keep their own bar below the one that leads back.\n- The tab returns to the page that was open, and a second tap leads to the list.\n- Tabs hidden by default in the tab bar still show on an iPhone.\n- On iOS 18, UIKit fills the symbols of `UITab`, as Apple does.\n\n**Narrow iPad windows, iOS 27**\n- Sheets and popovers start below the window's buttons.\n- An inspector closes when the window gets narrow.\n- Toolbar buttons are in Apple's order.\n\n**Split view sidebars**\n- The chosen row keeps its colors when the sidebar opens again. It had blue icons on blue and black text on iOS 27.\n- Links in a sidebar show white text in the chosen row and no arrows on iOS 27.\n- The button is named \"Show Sidebar\" or \"Hide Sidebar\" on iOS 18 too.\n\n- Links written one by one count as rows of the list, so the chosen one is marked (Food Truck had white text without a box).\n- On iOS 27 the sidebar is open at first, unless the app has a binding for the columns.\n\n**Split views inside tabs**\n- On iOS 27 the bars of the columns are a row of their own below the tabs. They were hidden behind them, for example in Unwrap and MovieSwiftUI.\n- On iOS 18 they have Apple's height.\n- An older `NavigationView` with one view has its sidebar button at the end.\n\n**UIKit**\n- The share sheet is a popover at its button on an iPad. It was a sheet over the whole width.\n- The baseline of a button is that of its title, wherever the button's height puts it. Two buttons lined up by it could lose their height, on iPhones too (Hacking with Swift, project 13).\n\n**Tools.** `simview play` reads positions in narrow windows as the capture script does, and a swipe in the test runner also reaches views that follow a finger without scrolling.\n\n**Checked:** 514 SwiftUI tests, 2,539 UIKit checks, the viewer's tests. The 40 iPhone pictures of these pages are within 2.7% of Apple's, SwiftUI's narrow windows within 1.1%, and split views in tabs within 0.7%, on both iOS versions, upright and on its side. Screens of 7 SwiftUI and 8 UIKit test apps on iPhones look as before.\n\n**Not done:** UIKit's Edit button in the More list shows but opens nothing, and a SwiftUI page from the list appears without sliding in. SwiftUI's `ShareLink` still opens a sheet on an iPad. There is no picture from Apple of a UIKit sheet in a narrow window; it follows SwiftUI's.\n\n**`tapsim run` no longer reads half a file.** The app's server wrote its session file in two steps, and the command, which looks for it meanwhile, could stop with \"Unexpected end of JSON input\". It appears in one step now.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
+   "since": 1798697027.3105886
   }
  ],
  "refused": {
@@ -134,8 +142,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798697027.5399187,
-  "beat": 1798697027.5399187
+  "since": 1798697032.0152862,
+  "beat": 1798697032.0152864
  },
  "limit": 8,
  "runs": [
@@ -407,7 +415,7 @@
   1000196,
   1000202
  ],
- "last": 1000208,
+ "last": 1000209,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
