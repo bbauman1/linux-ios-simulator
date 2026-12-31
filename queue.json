@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000098,
+   "branch": "viewer/keep-data",
+   "sha": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
+   "title": "Updating keeps what apps saved",
+   "body": "Installing a new version over an old one deleted the whole old folder, and with it the data of every app, which lies in `.sim/apps/<app>/Data`.\n\nThe installer now stops the apps that the old install runs, in sessions of any name, and gives the new install their data as hard links before the old folder goes. An install that fails or stops halfway leaves the old one as it was; before, one that failed in its last step left none.\n\nThe rescue is in `install.sh` itself, so it also works for updates from the releases before this one. Tried on a clean Ubuntu over 2026.12.30-bdeea00 with an app running: its file, its settings and what it saves when it is stopped are there after the update. A damaged download and a failure in the last step change nothing.\n\n`scripts/try-update.sh` checks this before each release.",
+   "since": 1798678513.8229213
+  },
+  {
    "pr": 1000097,
    "branch": "uikit/window-scene",
    "sha": "134e0ac96958f96101bdde66e5e76c36045e4b2a",
@@ -115,14 +123,6 @@
    "since": 1798678066.7438653,
    "ok": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
    "on": "d8cc5a8fe75a9e659ef654add7faad5cdf812fc5"
-  },
-  {
-   "pr": 1000098,
-   "branch": "viewer/keep-data",
-   "sha": "31fad648b57ea7e09b84deeedf7dc575d8ef7b8b",
-   "title": "Updating keeps what apps saved",
-   "body": "Installing a new version over an old one deleted the whole old folder, and with it the data of every app, which lies in `.sim/apps/<app>/Data`.\n\nThe installer now stops the apps that the old install runs, in sessions of any name, and gives the new install their data as hard links before the old folder goes. An install that fails or stops halfway leaves the old one as it was; before, one that failed in its last step left none.\n\nThe rescue is in `install.sh` itself, so it also works for updates from the releases before this one. Tried on a clean Ubuntu over 2026.12.30-bdeea00 with an app running: its file, its settings and what it saves when it is stopped are there after the update. A damaged download and a failure in the last step change nothing.\n\n`scripts/try-update.sh` checks this before each release.",
-   "since": 1798678513.8229213
   }
  ],
  "refused": {
