@@ -250,7 +250,7 @@ import Foundation
             layers += 1
         }
         if let edge = node.softEdge {
-            sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count))
+            if edge.isSideways { sr_context_begin_side_blur_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs.last ?? 0) } else { sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count)) }
             layers += 1
         }
         for effect in node.shaders.reversed() {
