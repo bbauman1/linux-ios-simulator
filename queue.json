@@ -142,6 +142,14 @@
    "title": "Objective-C code that runs while a program loads can use its Swift classes",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nTwo repairs in the Objective-C libraries that the next compiler release needs. With them Wikipedia's iOS app opens.\n\n- libobjc2: a `+load` method can use the Swift classes of its own image. Swift's runtime registers an image's Objective-C classes before the Swift ones, so libobjc2 now keeps the `+load` messages until the image's own later call for the same record.\n- GNUstep Base: a URL session keeps the queue that it was given. It used to go away when the caller let go of it, and the app crashed at the end of a request. The cancel handler of its timer no longer reads from the freed session.\n\nBoth have a test in `compiler/tests` that fails with the old libraries.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798676435.1101198
+  },
+  {
+   "pr": 1000091,
+   "branch": "compiler/interop",
+   "sha": "7a24167aeb58647b79ace2af227aeda7d48a880d",
+   "title": "Objective-C compiler: what Wikipedia needs, and Core Data observers after a rollback",
+   "body": "With the Objective-C compiler (patch 0019 and GNUstep Base; they reach apps with the next published compiler):\n\n- A class method that an Objective-C subclass inherits from a Swift class can be called from Swift. It crashed before (`Note.entity()` in Wikipedia).\n- Objective-C code can use and subclass a Swift class without a name in `@objc(...)`. It didn't link.\n- `enumerateSubstrings` by words says which white space belongs to a word.\n\nIn shared code, so with both compilers:\n\n- Core Data tells observers right after a rollback or a refresh. It asked the main queue to do it, which could run before the values were back, so a rollback was sometimes not told: in 7 of 12 runs of the tests under load, and in none of 12 now.\n- SystemConfiguration's last error is cleared when asking for the network's flags succeeds, as its test expects.\n- AVFoundation builds with the Objective-C compiler again.\n\nAlso has the two library repairs of the branch mixed-apps/load-order.\n\nTested with the Objective-C compiler: all language checks, with new ones for the first two points, and the tests of Core Data, Substring and Network. All 248 framework modules built before the last compiler change.",
+   "since": 1798676661.8783226
   }
  ],
  "refused": {
@@ -155,8 +163,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798676658.2878966,
-  "beat": 1798676658.2878966
+  "since": 1798676664.7374082,
+  "beat": 1798676664.7374084
  },
  "limit": 8,
  "runs": [
@@ -488,7 +496,7 @@
   1000076,
   1000075
  ],
- "last": 1000090,
+ "last": 1000091,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
