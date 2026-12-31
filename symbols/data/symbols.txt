@@ -1459,4 +1459,3 @@ figure.handball own:sport_throw
 figure.hockey own:sport_hockey
 figure.fall own:sport_fall
 figure.skating own:sport_skating
-figure.run.motion person-simple-run|at=152,128,216|over=own:motion_lines

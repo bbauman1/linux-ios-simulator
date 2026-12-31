@@ -90,6 +90,8 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let layer = CALayer(); layer.opacity = 0.5
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
+        let kind: AnyClass = Screen.self
+        check(kind.isSubclass(of: NSObject.self) && kind.isSubclass(of: Screen.self) && !NSObject.isSubclass(of: Screen.self), "classes and their superclasses")
         UIView().watchAll(screen)
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")

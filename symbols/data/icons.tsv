@@ -927,7 +927,6 @@ figure.pool.swim	match	person-simple-swim	Phosphor Icons 2.1.1 (MIT)
 figure.roll	match	wheelchair-motion	Phosphor Icons 2.1.1 (MIT)
 figure.rower	match	sport_rower	this project
 figure.run	match	person-simple-run	Phosphor Icons 2.1.1 (MIT)
-figure.run.motion	match	person-simple-run, motion_lines	Phosphor Icons 2.1.1 (MIT); this project
 figure.skating	match	sport_skating	this project
 figure.skiing.downhill	match	person-simple-ski	Phosphor Icons 2.1.1 (MIT)
 figure.snowboarding	match	person-simple-snowboard	Phosphor Icons 2.1.1 (MIT)

@@ -50,6 +50,8 @@ public func pthread_threadid_np(_ thread: pthread_t, _ identifier: UnsafeMutable
 }
 
 // MARK: Structures
+/// The size of the names in `utsname`: 256 on Apple's systems, 65 in Linux's structure.
+public var _SYS_NAMELEN: Int32 { 65 }
 /// A plain number on Apple's systems, as `funopen` has it.
 extension stat {
   public var st_atimespec: timespec { get { st_atim } set { st_atim = newValue } }

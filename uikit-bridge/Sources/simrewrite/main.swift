@@ -1082,6 +1082,14 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
         }
+        // Every class of Objective-C knows its superclasses. A class that is only known as AnyClass has no members in stock Swift.
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, m.declName.baseName.text == "isSubclass", n.arguments.count == 1,
+           n.arguments.first?.label?.text == "of", !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
+           !module.values.contains(where: { $0.names.contains("isSubclass(of:)") }) {
+            let start = range(base), other = range(n.arguments.first!.expression)
+            let isType = base.as(DeclReferenceExprSyntax.self)?.baseName.text.first?.isUppercase == true
+            edits.append((start.lowerBound..<start.lowerBound, "_simIsSubclass(")); edits.append((start.upperBound..<other.lowerBound, (isType ? ".self" : "") + ", "))
+        }
         // `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function
         if let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !path.isEmpty, module[path.joined(separator: ".")]?.names.contains(where: { $0.hasPrefix(name + "(") }) == true {
             var p = n.parent, isInside = false, isNamed = false
