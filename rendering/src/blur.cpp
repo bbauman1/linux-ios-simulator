@@ -125,6 +125,11 @@ SkIRect drawn_part(const SkBitmap &in) {
     return SkIRect::MakeLTRB(left, top, right, bottom);
 }
 
+SR_CLONES bool any_set(const uint32_t *p, int n) {
+    uint32_t all = 0;
+    for (int x = 0; x < n; x++) all |= p[x];
+    return all;
+}
 // Bits that any pixel has set, and bits in which any of its colors differs from its alpha
 SR_CLONES void look_at_colors(const uint32_t *__restrict p, int n, uint32_t *set, uint32_t *differ) {
     uint32_t all = 0, other = 0;
@@ -180,49 +185,87 @@ public:
         constexpr int kRows = 8;
         const bool large = (int64_t)source.width() * source.height() > 250000;
         auto each = [&](int count, const std::function<void(int)> &work) { if (large) in_parallel(count, work); else for (int i = 0; i < count; i++) work(i); };
+        // Rings, glowing frames and the like are mostly clear. So blocks of cells without anything in them are only marked, here and
+        // in the result, and what is in their memory is never read.
+        const int blocks = (pw + kBlock - 1) / kBlock;
+        std::vector<uint8_t> full((size_t)ph * blocks);
         each((ph + kRows - 1) / kRows, [&](int part) {
           std::vector<float> sums(source.width());
           for (int cy = part * kRows; cy < std::min(ph, (part + 1) * kRows); cy++) {
             const int y0 = std::max(py + cy * y_.cell, source.top()), y1 = std::min(py + (cy + 1) * y_.cell, source.bottom());
-            for (int k = 0; k < n_; k++) {
-                if (kinds_[k] != kOwn) continue;
-                std::fill_n(&rows[((size_t)k * ph + cy) * pw], pw, 0.f);
-                if (y0 >= y1) continue;
-                std::fill(sums.begin(), sums.end(), 0.f);
-                for (int y = y0; y < y1; y++) add_channel(sums.data(), in.getAddr32(0, y - source.top()), n_ == 1 ? 24 : 8 * k, source.width());
-                float *to = &rows[((size_t)k * ph + cy) * pw];
-                if (x_.cell == 1) {
-                    const int from = std::max(px, source.left()), end = std::min(px + pw, source.right());
-                    if (from < end) add_scaled(to + from - px, &sums[from - source.left()], 1 / (float)y_.cell, end - from);
-                } else for (int cx = std::max(0, (source.left() - px) / x_.cell); cx < pw; cx++) {
-                    const int x0 = std::max(px + cx * x_.cell, source.left()), x1 = std::min(px + (cx + 1) * x_.cell, source.right());
-                    if (x0 >= source.right()) break;
-                    float sum = 0;
-                    for (int x = x0; x < x1; x++) sum += sums[x - source.left()];
-                    to[cx] = sum / (float)(x_.cell * y_.cell);
+            uint8_t *has = &full[(size_t)cy * blocks];
+            // Where a block begins, in pixels of the picture
+            auto start = [&](int block) { return std::clamp(px + std::min(block * kBlock, pw) * x_.cell, source.left(), source.right()) - source.left(); };
+            for (int b = 0; b < blocks; b++) {
+                const int from = start(b), end = start(b + 1);
+                for (int y = y0; y < y1 && !has[b]; y++) has[b] = any_set(in.getAddr32(0, y - source.top()) + from, end - from);
+            }
+            for (int b = 0; b < blocks; b++) {
+                if (!has[b]) continue;
+                const int first = b;
+                while (b < blocks && has[b]) b++;
+                const int c0 = first * kBlock, c1 = std::min(b * kBlock, pw), from = start(first), end = start(b);
+                for (int k = 0; k < n_; k++) {
+                    if (kinds_[k] != kOwn) continue;
+                    float *to = &rows[((size_t)k * ph + cy) * pw];
+                    std::fill(to + c0, to + c1, 0.f);
+                    std::fill(sums.begin() + from, sums.begin() + end, 0.f);
+                    for (int y = y0; y < y1; y++) add_channel(sums.data() + from, in.getAddr32(0, y - source.top()) + from, n_ == 1 ? 24 : 8 * k, end - from);
+                    if (x_.cell == 1) {
+                        add_scaled(to + from + source.left() - px, &sums[from], 1 / (float)y_.cell, end - from);
+                    } else for (int cx = std::max(c0, (source.left() - px) / x_.cell); cx < c1; cx++) {
+                        const int x0 = std::max(px + cx * x_.cell, source.left()), x1 = std::min(px + (cx + 1) * x_.cell, source.right());
+                        if (x0 >= source.right()) break;
+                        float sum = 0;
+                        for (int x = x0; x < x1; x++) sum += sums[x - source.left()];
+                        to[cx] = sum / (float)(x_.cell * y_.cell);
+                    }
                 }
             }
           }
         });
         // Along the columns, then along the rows.
-        small_.assign((size_t)h_ * w_ * n_, 0);
+        blocks_ = (w_ + kBlock - 1) / kBlock;
+        full_.assign((size_t)h_ * blocks_, 0);
+        small_.reset(new float[(size_t)h_ * w_ * n_]);
         each((h_ + kRows - 1) / kRows, [&](int part) {
+          static constexpr float kNone[kBlock] = {};
           std::vector<float> line(pw);
+          std::vector<uint8_t> used(blocks);
           std::vector<const float *> from(2 * std::max(rx, ry) + 1);
           std::vector<float> across(2 * rx + 1), along(2 * ry + 1);
           for (int j = -rx; j <= rx; j++) across[rx + j] = x_.g[std::abs(j)];
           for (int j = -ry; j <= ry; j++) along[ry + j] = y_.g[std::abs(j)];
-          for (int k = 0; k < n_; k++) for (int cy = part * kRows; cy < std::min(h_, (part + 1) * kRows) && kinds_[k] == kOwn; cy++) {
-            for (int j = 0; j <= 2 * ry; j++) from[j] = &rows[((size_t)k * ph + cy + j) * pw];
-            weigh(line.data(), from.data(), along.data(), 2 * ry + 1, pw);
-            for (int j = 0; j <= 2 * rx; j++) from[j] = &line[j];
-            weigh(&small_[((size_t)k * h_ + cy) * w_], from.data(), across.data(), 2 * rx + 1, w_);
+          for (int cy = part * kRows; cy < std::min(h_, (part + 1) * kRows); cy++) {
+            for (int b = 0; b < blocks; b++) {
+                used[b] = 0;
+                for (int j = 0; j <= 2 * ry; j++) used[b] |= full[(size_t)(cy + j) * blocks + b];
+            }
+            uint8_t *has = &full_[(size_t)cy * blocks_];
+            for (int b = 0; b < blocks_; b++) {
+                const int end = std::min((b + 1) * kBlock, w_) - 1 + 2 * rx;
+                for (int i = b; i <= end / kBlock; i++) has[b] |= used[i];
+            }
+            for (int k = 0; k < n_; k++) {
+                if (kinds_[k] != kOwn) continue;
+                for (int b = 0; b < blocks; b++) {
+                    const int x = b * kBlock, n = std::min(kBlock, pw - x);
+                    if (!used[b]) { std::fill_n(&line[x], n, 0.f); continue; }
+                    for (int j = 0; j <= 2 * ry; j++) from[j] = full[(size_t)(cy + j) * blocks + b] ? &rows[((size_t)k * ph + cy + j) * pw + x] : kNone;
+                    weigh(&line[x], from.data(), along.data(), 2 * ry + 1, n);
+                }
+                for (int b = 0; b < blocks_; b++) {
+                    if (!has[b]) continue;
+                    const int x = b * kBlock;
+                    for (int j = 0; j <= 2 * rx; j++) from[j] = &line[x + j];
+                    weigh(&small_[((size_t)k * h_ + cy) * w_ + x], from.data(), across.data(), 2 * rx + 1, std::min(kBlock, w_ - x));
+                }
+            }
           }
         });
         if (rows.size() < 8000000) kept = std::move(rows);
-        for (int k = 0; k < 3; k++) if (kinds_[k] == kAlpha) std::copy_n(&small_[(size_t)3 * h_ * w_], (size_t)h_ * w_, &small_[(size_t)k * h_ * w_]);
     }
-    bool empty() const { return small_.empty(); }
+    bool empty() const { return !small_; }
     int cells_at(int y) const {
         int cy;
         float ty;
@@ -235,13 +278,30 @@ public:
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
         const float *a = &small_[((size_t)(n_ - 1) * h_ + cy) * w_];  // the alpha
-        for (int i = 0; i < 2; i++, a += w_) {
-            for (int x = 0; x < first; x++) if (a[x] >= 0.49f) first = x;
-            for (int x = w_ - 1; x > last; x--) if (a[x] >= 0.49f) last = x;
+        const uint8_t *has = &full_[(size_t)cy * blocks_];
+        for (int i = 0; i < 2; i++, a += w_, has += blocks_) {
+            for (int b = 0; b < blocks_ && b * kBlock < first; b++)
+                for (int x = b * kBlock, end = std::min(x + kBlock, first); has[b] && x < end; x++) if (a[x] >= 0.49f) { first = x; break; }
+            for (int b = blocks_ - 1; b >= 0 && (b + 1) * kBlock > last + 1; b--)
+                for (int x = std::min((b + 1) * kBlock, w_) - 1, end = std::max(b * kBlock, last + 1); has[b] && x >= end; x--) if (a[x] >= 0.49f) { last = x; break; }
         }
         // A cell reaches to the middle of the next one. The first and the last go on to the edges of what was asked for.
         if (first > last) return {0, 0};
         return {first == 0 ? INT_MIN : left_ + (first - 1) * x_.cell, last == w_ - 1 ? INT_MAX : left_ + (last + 2) * x_.cell};
+    }
+    // The widest clear stretch of row y between columns that aren't clear
+    std::pair<int, int> gap(int y) const {
+        int cy, first = 0, last = 0, from = -1;
+        float ty;
+        spot(y, top_, y_.cell, h_, cy, ty);
+        const uint8_t *has = &full_[(size_t)cy * blocks_];
+        for (int b = 0; b < blocks_; b++) {
+            if (!has[b] && !has[blocks_ + b]) continue;
+            if (from >= 0 && b - from > last - first) first = from, last = b;
+            from = b + 1;
+        }
+        if (first == last) return {0, 0};
+        return {left_ + (first * kBlock + 1) * x_.cell, left_ + (last * kBlock - 1) * x_.cell};
     }
     // Where columns fall between cells
     void place(int left, int n, std::vector<int> &at, std::vector<float> &t) const {
@@ -255,13 +315,14 @@ public:
         int cy, first = 0, last = 0;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
+        for (int b = begin / kBlock; b * kBlock < end; b++) if (!full_[(size_t)cy * blocks_ + b] || !full_[(size_t)(cy + 1) * blocks_ + b]) return {0, 0};
         const float *a = &small_[(size_t)cy * w_];
         // Two places in such a stretch are the same, too. Most rows of small things have none.
         const int step = std::max(1, 64 / x_.cell / 2);
         bool any = false;
         for (int x = begin; x + step < end && !any; x += step) {
             any = true;
-            for (int k = 0; k < n_ && any; k++) any = std::fabs(a[(size_t)k * h_ * w_ + x] - a[(size_t)k * h_ * w_ + x + step]) < 0.008f;
+            for (int k = 0; k < n_ && any; k++) any = kinds_[k] != kOwn || std::fabs(a[(size_t)k * h_ * w_ + x] - a[(size_t)k * h_ * w_ + x + step]) < 0.008f;
         }
         if (!any) return {0, 0};
         for (int from = begin; from < end;) {
@@ -269,6 +330,7 @@ public:
             for (; x < end; x++) {
                 bool same = true;
                 for (int k = 0; k < n_ && same; k++) {
+                    if (kinds_[k] != kOwn) continue;
                     const float *b = a + (size_t)k * h_ * w_;
                     same = std::fabs(b[x] - b[from]) < 0.004f && std::fabs(b[w_ + x] - b[w_ + from]) < 0.004f;
                 }
@@ -286,14 +348,26 @@ public:
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
         between.resize(w_);
+        if (n <= 0) return;
+        const int begin = at[first], end = std::min(at[first + n - 1] + 2, w_);
+        const uint8_t *has = &full_[(size_t)cy * blocks_];
+        const bool pixels = x_.cell == 1 && y_.cell == 1 && begin + n <= w_;  // cells are pixels
+        if (pixels) ty = ty > 0.5f;
         for (int k = n_ - 1; k >= 0; k--) {
             if (kinds_[k] == kClear) { std::fill_n(out + k * n, n, 0.f); continue; }
             if (kinds_[k] == kAlpha) { std::copy_n(out + 3 * n, n, out + k * n); continue; }
             const float *a = &small_[((size_t)k * h_ + cy) * w_];
-            if (x_.cell == 1 && y_.cell == 1 && at[first] + n <= w_) { std::copy_n((ty > 0.5f ? a + w_ : a) + at[first], n, out + k * n); continue; }  // cells are pixels
-            std::fill(between.begin(), between.end(), 0.f);
-            add_scaled(between.data(), a, 1 - ty, w_);
-            add_scaled(between.data(), a + w_, ty, w_);
+            float *to = pixels ? out + k * n - begin : between.data();
+            for (int x = begin, next; x < (pixels ? begin + n : end); x = next) {
+                next = std::min((x / kBlock + 1) * kBlock, pixels ? begin + n : end);
+                const bool upper = has[x / kBlock] && ty < 1, lower = has[blocks_ + x / kBlock] && ty > 0;
+                if (upper && ty == 0) { std::copy(a + x, a + next, to + x); continue; }
+                if (lower && ty == 1) { std::copy(a + w_ + x, a + w_ + next, to + x); continue; }
+                std::fill(to + x, to + next, 0.f);
+                if (upper) add_scaled(to + x, a + x, 1 - ty, next - x);
+                if (lower) add_scaled(to + x, a + w_ + x, ty, next - x);
+            }
+            if (pixels) continue;
             widen_row(out + k * n, n, between.data(), at.data() + first, t.data() + first);
         }
     }
@@ -305,7 +379,10 @@ private:
     }
     int n_, left_ = 0, top_ = 0, w_ = 0, h_ = 0;
     Axis x_, y_;
-    std::vector<float> small_;
+    static constexpr int kBlock = 64;
+    int blocks_ = 0;
+    std::vector<uint8_t> full_;  // whether a block of cells has anything in it. If not, `small_` has nothing to read there.
+    std::unique_ptr<float[]> small_;
     enum Kind { kOwn, kClear, kAlpha } kinds_[4] = {};  // of a channel: `kAlpha` if it is the same as the alpha
 };
 
@@ -403,11 +480,16 @@ public:
         std::pair<int, int> shadow = {0, 0};
         if (!soft_.empty()) {
             // The same for all rows of a cell
-            if (const int cells = soft_.cells_at(from_.top() + y); cells != cells_) cells_ = cells, seen_ = soft_.seen(from_.top() + y), even_ = soft_.even(from_.top() + y, seen_);
+            if (const int cells = soft_.cells_at(from_.top() + y); cells != cells_) cells_ = cells, seen_ = soft_.seen(from_.top() + y), even_ = soft_.even(from_.top() + y, seen_), hole_ = soft_.gap(from_.top() + y);
             auto [from, end] = seen_;
             shadow = {std::clamp(from, from_.left(), from_.right()) - from_.left(), std::clamp(end, from_.left(), from_.right()) - from_.left()};
         }
         if (shadow.first < shadow.second) first = n ? std::min(first, shadow.first) : shadow.first, last = n ? std::max(last, shadow.second) : shadow.second;
+        gap = {0, 0};
+        if (shadow.first < shadow.second) gap = {std::max(hole_.first - from_.left(), shadow.first), std::min(hole_.second - from_.left(), shadow.second)};
+        if (gap.second - gap.first < 64) gap = {0, 0};
+        const auto clear = gap;
+        if (n && left < gap.second && left + n > gap.first) gap = {0, 0};
         if (whole) std::fill_n(to, w, 0u);
         else std::fill(to + first, to + last, 0u);
         std::pair<int, int> same = {0, 0};
@@ -421,7 +503,7 @@ public:
             if (shade_) write_shadow(to + x, values_.data(), color_.data(), end - x);
             else write_blurred(to + x, values_.data(), end - x);
         };
-        auto under = [&](int x, int end) {
+        auto piece = [&](int x, int end) {
             x = std::max(x, shadow.first), end = std::min(end, shadow.second);
             if (x >= end) return;
             const int l = std::max(x, same.first), r = std::min(end, same.second);
@@ -432,6 +514,10 @@ public:
             } else {
                 write(x, end);
             }
+        };
+        auto under = [&](int x, int end) {
+            if (clear.first < clear.second) piece(x, std::min(end, clear.first)), piece(std::max(x, clear.second), end);
+            else piece(x, end);
         };
         if (a == b) {
             under(0, w);
@@ -445,6 +531,8 @@ public:
         }
         return {first, last};
     }
+    // The part of the row before that is clear although it has something on both sides
+    std::pair<int, int> gap;
 
 private:
     const SkBitmap &in_;
@@ -452,7 +540,7 @@ private:
     SkIRect r_, source_, from_;
     bool shade_;
     int left_, right_, cells_ = -1;
-    std::pair<int, int> seen_, even_;
+    std::pair<int, int> seen_, even_, hole_;
     std::array<float, 4> color_{};
     std::vector<float> between_, values_, t_;
     std::vector<int> columns_;
@@ -558,9 +646,14 @@ public:
         for (int y = 0; y < r.height(); y++) {
             const auto [from, end] = rows.row(y, row.data(), false);
             if (from >= end) continue;
-            auto *to = (uint32_t *)(pixels + (size_t)(r.top() + y + o.y() - corner.y()) * stride) + (r.left() + o.x() - corner.x()) + from;
-            if (alpha != 255) fade(row.data() + from, alpha, end - from);
-            (mode == SkBlendMode::kScreen ? blend_screen : mode == SkBlendMode::kPlus ? blend_plus : blend_over)(to, row.data() + from, end - from);
+            auto *to = (uint32_t *)(pixels + (size_t)(r.top() + y + o.y() - corner.y()) * stride) + (r.left() + o.x() - corner.x());
+            auto put = [&](int from, int end) {
+                if (from >= end) return;
+                if (alpha != 255) fade(row.data() + from, alpha, end - from);
+                (mode == SkBlendMode::kScreen ? blend_screen : mode == SkBlendMode::kPlus ? blend_plus : blend_over)(to + from, row.data() + from, end - from);
+            };
+            if (rows.gap.first < rows.gap.second) put(from, rows.gap.first), put(rows.gap.second, end);
+            else put(from, end);
         }
         return true;
     }
