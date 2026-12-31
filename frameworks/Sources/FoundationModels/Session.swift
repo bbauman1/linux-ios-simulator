@@ -70,16 +70,29 @@ public struct TranscriptErrorHandlingPolicy: Equatable, Sendable { let name: Str
   struct Ask: Sendable {
     let prompt: Prompt, schema: GenerationSchema?, options: GenerationOptions, context: ContextOptions, metadata: [String: GeneratedContent]
     init(_ prompt: Prompt, _ schema: GenerationSchema?, _ options: GenerationOptions, _ context: ContextOptions, _ metadata: [String: any ConvertibleToGeneratedContent]) { self.prompt = prompt; self.schema = schema; self.options = options; self.context = context; self.metadata = metadata.mapValues { $0.generatedContent } }
+    private init(_ old: Ask, _ options: GenerationOptions, _ context: ContextOptions) { prompt = old.prompt; schema = old.schema; metadata = old.metadata; self.options = options; self.context = context }
+    /// What the request leaves open comes from the profile.
+    func with(_ profile: _Resolved) -> Ask {
+      var options = options, context = context
+      options.temperature = options.temperature ?? profile.options.temperature; options.samplingMode = options.samplingMode ?? profile.options.samplingMode
+      options.maximumResponseTokens = options.maximumResponseTokens ?? profile.options.maximumResponseTokens; options.toolCallingMode = options.toolCallingMode ?? profile.options.toolCallingMode
+      context.reasoningLevel = context.reasoningLevel ?? profile.reasoningLevel
+      return Ask(self, options, context)
+    }
   }
   private struct Engine: Sendable { let capabilities: @Sendable () -> LanguageModelCapabilities, respond: @Sendable (LanguageModelExecutorGenerationRequest, LanguageModelExecutorGenerationChannel) async throws -> Void, prewarm: @Sendable (Transcript) -> Void }
-  private static func engine<M: LanguageModel>(_ model: M) -> Engine {
-    let made = Result { try M.Executor(configuration: model.executorConfiguration) }
+  private static func engine<M: LanguageModel>(_ model: M) -> Engine { engine(model, Result { try M.Executor(configuration: model.executorConfiguration) }) }
+  private static func engine<M: LanguageModel>(_ model: M, _ made: Result<M.Executor, any Swift.Error>) -> Engine {
     return Engine(capabilities: { model.capabilities }, respond: { try await made.get().respond(to: $0, model: model, streamingInto: $1) }, prewarm: { transcript in (try? made.get())?.prewarm(model: model, transcript: transcript) })
   }
 
   @ObservationIgnored private let lock = NSRecursiveLock()
-  @ObservationIgnored private let engine: Engine
-  @ObservationIgnored private let tools: [any Tool]
+  /// What the model is asked with, worked out before each request
+  @ObservationIgnored private let source: Source
+  @ObservationIgnored private let states = _StateStore()
+  @ObservationIgnored private var executors: [AnyHashable: any Sendable] = [:]
+  @ObservationIgnored private var active: [String: _Resolved.Action?] = [:]
+  @ObservationIgnored public let properties = SessionPropertyValues()
   @ObservationIgnored private var changed = false
   private var entries: Transcript
   /// Changing it while the session answers makes that answer fail.
@@ -89,7 +102,46 @@ public struct TranscriptErrorHandlingPolicy: Equatable, Sendable { let name: Str
   /// What happens to the transcript when an answer fails. Without a policy it goes back to what it was, so that the next prompt doesn't follow one without an answer.
   @ObservationIgnored public var transcriptErrorHandlingPolicy: TranscriptErrorHandlingPolicy?
 
-  private init(_ engine: Engine, _ tools: [any Tool], _ transcript: Transcript) { self.engine = engine; self.tools = tools; entries = transcript }
+  private struct Key: Hashable { let model: ObjectIdentifier, settings: AnyHashable }
+  private enum Source: @unchecked Sendable { case fixed(Engine, [any Tool]), dynamic((inout _Resolved) -> Void) }
+  private init(_ engine: Engine, _ tools: [any Tool], _ transcript: Transcript) { source = .fixed(engine, tools); entries = transcript; properties.session = self }
+  private init(_ resolve: @escaping (inout _Resolved) -> Void, _ history: some Collection<Transcript.Entry>) { source = .dynamic(resolve); entries = Transcript(entries: history); properties.session = self }
+  public convenience init(profile: sending some DynamicProfile, history: some Collection<Transcript.Entry> = []) { self.init({ profile._resolve(&$0) }, history) }
+  public convenience init(model: some LanguageModel = SystemLanguageModel.default, dynamicInstructions: sending some DynamicInstructions, history: some Collection<Transcript.Entry> = []) { self.init({ dynamicInstructions._gather(&$0); $0.model = model }, history) }
+
+  /// Works out the profile and puts its instructions in front of the transcript.
+  private func resolve() -> (engine: Engine, tools: [any Tool], profile: _Resolved) {
+    switch source {
+    case .fixed(let engine, let tools): return (engine, tools, _Resolved())
+    case .dynamic(let resolve):
+      var all = _Resolved(); all.store = states
+      SessionPropertyValues.$current.withValue(properties) { resolve(&all) }
+      let new = all.instructions
+      lock.withLock {
+        let old: Transcript.Instructions? = if case .instructions(let v)? = entries.entries.first { v } else { nil }
+        if old != new { if old != nil { entries.entries.removeFirst() }; if let new { entries.entries.insert(.instructions(new), at: 0) } }
+      }
+      let model: any LanguageModel = all.model ?? SystemLanguageModel.default; return (engine(model), all.tools, all)
+    }
+  }
+  /// A profile names its model each time. The one that does its work stays the same as long as its settings do.
+  private func engine<M: LanguageModel>(_ model: M) -> Engine {
+    let key = AnyHashable(Key(model: ObjectIdentifier(M.self), settings: AnyHashable(model.executorConfiguration)))
+    let made = lock.withLock { () -> Result<M.Executor, any Swift.Error> in
+      if let old = executors[key] as? M.Executor { return .success(old) }
+      return Result { try M.Executor(configuration: model.executorConfiguration) }.map { executors[key] = $0; return $0 }
+    }
+    return Self.engine(model, made)
+  }
+  /// For an action that changes the history, also while the session answers
+  func rewrite(_ history: Transcript.HistoryView) { lock.withLock { entries.history = history } }
+  nonisolated(nonsending) private func tell(_ moment: _Resolved.Moment, _ profile: _Resolved) async throws { for (when, action) in profile.hooks where when == moment { try await action() } }
+  nonisolated(nonsending) private func activate(_ profile: _Resolved) async {
+    let old = lock.withLock { () -> [String: _Resolved.Action?] in defer { active = Dictionary(profile.active.map { ($0.id, $0.ends) }) { $1 } }; return active }
+    let now = Set(profile.active.map(\.id))
+    for (id, ends) in old where !now.contains(id) { await ends?() }
+    for (id, starts, _) in profile.active where old[id] == nil { await starts?() }
+  }
   private static func start(_ instructions: Instructions?, _ tools: [any Tool]) -> Transcript {
     instructions == nil && tools.isEmpty ? Transcript() : Transcript(entries: [.instructions(.init(segments: instructions?.segments ?? [], toolDefinitions: tools.filter(\.includesSchemaInInstructions).map { Transcript.ToolDefinition(tool: $0) }))])
   }
@@ -101,44 +153,62 @@ public struct TranscriptErrorHandlingPolicy: Equatable, Sendable { let name: Str
   public convenience init(model: some LanguageModel, tools: [any Tool] = [], instructions: String) { self.init(Self.engine(model), tools, Self.start(Instructions(instructions), tools)) }
   public convenience init(model: some LanguageModel, tools: [any Tool] = [], instructions: Instructions? = nil) { self.init(Self.engine(model), tools, Self.start(instructions, tools)) }
   public convenience init(model: some LanguageModel, tools: [any Tool] = [], transcript: Transcript) { self.init(Self.engine(model), tools, transcript) }
-  public func prewarm(promptPrefix: Prompt? = nil) { var all = transcript; if let promptPrefix { all.entries.append(.prompt(.init(segments: promptPrefix.segments))) }; engine.prewarm(all) }
+  public func prewarm(promptPrefix: Prompt? = nil) { let engine = resolve().engine; var all = transcript; if let promptPrefix { all.entries.append(.prompt(.init(segments: promptPrefix.segments))) }; engine.prewarm(all) }
 
   nonisolated(nonsending) private func answer<Content: Generable>(_ ask: Ask) async throws -> Response<Content> { try Self.response(await perform(ask) { _ in }) }
   static func response<Content: Generable>(_ state: State) throws -> Response<Content> { .init(content: try Content(state.raw), rawContent: state.raw, usage: state.usage, transcriptEntries: state.entries) }
 
   /// Asks the model, runs the tools that it calls, and asks again until it answers.
   nonisolated(nonsending) func perform(_ ask: Ask, _ show: @escaping @Sendable (State) -> Void) async throws -> State {
+    try await SessionPropertyValues.$current.withValue(properties) { try await answer(ask, show) }
+  }
+  nonisolated(nonsending) private func answer(_ first: Ask, _ show: @escaping @Sendable (State) -> Void) async throws -> State {
+    var policy = transcriptErrorHandlingPolicy
     let before = try lock.withLock { () -> Transcript in if isResponding { throw Error.concurrentRequests }; isResponding = true; changed = false; return entries }
     do {
-      let tools = ask.options.toolCallingMode == .disallowed ? [] : self.tools, able = engine.capabilities()
+      var (engine, tools, profile) = resolve(), ask = first.with(profile)
+      policy = profile.policy ?? policy
+      await activate(profile)
+      if ask.options.toolCallingMode == .disallowed { tools = [] }
+      let able = engine.capabilities()
       func need(_ capability: LanguageModelCapabilities.Capability, _ wanted: Bool) throws { if wanted, !able.contains(capability) { throw LanguageModelError.unsupportedCapability(.init(capability: capability, debugDescription: "The model doesn't support \(capability.name)")) } }
       try need(.toolCalling, !tools.isEmpty); try need(.guidedGeneration, ask.schema != nil); try need(.vision, ask.prompt.segments.contains { if case .attachment(let v) = $0, case .image = v.content { true } else { false } })
       append([.prompt(.init(metadata: ask.metadata, segments: ask.prompt.segments, options: ask.options, responseFormat: ask.schema.map { .init(schema: $0) }, contextOptions: ask.context))])
-      let start = before.count + 1; var state = State(raw: .init(.string(""), isComplete: false), entries: [], usage: .zero)
+      try await tell(.prompt, profile)
+      let start = lock.withLock { entries.count }; var state = State(raw: .init(.string(""), isComplete: false), entries: [], usage: .zero)
       while true {
-        let request = LanguageModelExecutorGenerationRequest(transcript: transcript, enabledTools: tools.map { Transcript.ToolDefinition(tool: $0) }, schema: ask.schema, generationOptions: ask.options, contextOptions: ask.context, metadata: ask.metadata)
-        let round = try await listen(request, state, start, show)
+        var seen = transcript
+        if !profile.transforms.isEmpty { seen.history = Transcript.HistoryView(profile.transforms.reduce(Array(seen.history)) { $1($0) }) }
+        let request = LanguageModelExecutorGenerationRequest(transcript: seen, enabledTools: tools.map { Transcript.ToolDefinition(tool: $0) }, schema: ask.schema, generationOptions: ask.options, contextOptions: ask.context, metadata: ask.metadata)
+        let round = try await listen(engine, request, state, start, show)
         try lock.withLock { if changed { throw Error.transcriptMutationWhileResponding } }; try Task.checkCancellation()
-        append(round.entries(ask.schema, done: true)); state.usage = round.usage(after: state.usage); state.entries = transcript.entries[start...]
+        append(round.entries(ask.schema, done: true)); state.usage = round.usage(after: state.usage); state.entries = answers(from: start)
+        if round.drafts.contains(where: { $0.kind == .reasoning }) { try await tell(.reasoning, profile) }
+        if round.drafts.contains(where: { $0.kind == .data }) { try await tell(.dataEntry, profile) }
         let calls = round.drafts.flatMap { $0.kind == .calls ? $0.calls : [] }
         if calls.isEmpty {
-          state.raw = try round.content(ask.schema, done: true); let used = state.usage; lock.withLock { usage.add(used); isResponding = false }; return state
+          state.raw = try round.content(ask.schema, done: true); try await tell(.response, profile); let used = state.usage; lock.withLock { usage.add(used); isResponding = false }; return state
         }
-        append(try await run(calls, tools)); try lock.withLock { if changed { throw Error.transcriptMutationWhileResponding } }; state.entries = transcript.entries[start...]; show(state)
+        for _ in calls { try await tell(.toolCall, profile) }
+        append(try await run(calls, tools)); for _ in calls { try await tell(.toolOutput, profile) }
+        if case .dynamic = source { (engine, tools, profile) = resolve(); ask = first.with(profile); if ask.options.toolCallingMode == .disallowed { tools = [] }; await activate(profile) }
+        try lock.withLock { if changed { throw Error.transcriptMutationWhileResponding } }; state.entries = answers(from: start); show(state)
       }
     } catch {
-      lock.withLock { if transcriptErrorHandlingPolicy != .preserveTranscript, !changed { entries = before }; isResponding = false }; throw error
+      lock.withLock { if policy != .preserveTranscript, !changed { entries = before }; isResponding = false }; throw error
     }
   }
+  /// An action may have shortened the history.
+  private func answers(from start: Int) -> ArraySlice<Transcript.Entry> { let all = transcript.entries; return all[min(start, all.count)...] }
   private func append(_ new: [Transcript.Entry]) { lock.withLock { entries.entries += new } }
 
-  nonisolated(nonsending) private func listen(_ request: LanguageModelExecutorGenerationRequest, _ state: State, _ start: Int, _ show: @Sendable (State) -> Void) async throws -> Round {
-    let channel = LanguageModelExecutorGenerationChannel(), engine = engine, work = Task { defer { channel.finish() }; try await engine.respond(request, channel) }
+  nonisolated(nonsending) private func listen(_ engine: Engine, _ request: LanguageModelExecutorGenerationRequest, _ state: State, _ start: Int, _ show: @Sendable (State) -> Void) async throws -> Round {
+    let channel = LanguageModelExecutorGenerationChannel(), work = Task { defer { channel.finish() }; try await engine.respond(request, channel) }
     return try await withTaskCancellationHandler {
       var round = Round()
       for await event in channel {
         round.take(event); guard event.kind != .calls, let raw = try? round.content(request.schema, done: false) else { continue }
-        show(State(raw: raw, entries: (transcript.entries + round.entries(request.schema, done: false))[start...], usage: round.usage(after: state.usage)))
+        show(State(raw: raw, entries: { let all = transcript.entries + round.entries(request.schema, done: false); return all[min(start, all.count)...] }(), usage: round.usage(after: state.usage)))
       }
       try await work.value; return round
     } onCancel: { work.cancel() }
