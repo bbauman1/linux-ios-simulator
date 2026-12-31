@@ -9,7 +9,7 @@ The result is a shared object that Metal.m loads where an app asks for its defau
 clang does the work, include/tapsim_metal_stdlib.h stands for <metal_stdlib>, and this script finds the shader functions,
 writes a wrapper for each, and rewrites what C++ has no equal for (address spaces, vector constructors, literals).
 """
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, concurrent.futures, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 INCLUDE = os.path.join(HERE, "include")
@@ -99,6 +99,12 @@ def attributes(ts):
     return found, [t for t in rest if not blank(t)]
 
 
+def parameter(ts):
+    """The words of a parameter, without the value that it has when a call leaves it out"""
+    words = attributes(ts)[1]
+    return words[:words.index("=")] if "=" in words else words
+
+
 def join(ts):
     return " ".join(ts)
 
@@ -118,18 +124,21 @@ class Branches:
     is left in it. What is assigned inside keeps its old value for all others. `gone` are the pixels that have returned.
     Functions in `passes` are told by their last argument which pixels ask."""
 
-    def __init__(self, arrays, textures, impure, returns, passes, entry, fixed=()):
+    def __init__(self, arrays, textures, impure, returns, passes, entry, fixed=(), numbers=()):
         self.arrays, self.textures, self.impure, self.returns, self.passes, self.entry = arrays, textures, impure, returns, passes, entry
         self.fixed = fixed  # function constants: alike for all pixels
         self.region, self.count, self.scopes, self.loops = 0, 0, [{}], []
         self.returned = 0
         self.switches = set()  # the numbers in `loops` that are switches: a break leaves them, a continue doesn't
+        self.defaults = {}  # what a function takes for parameters that a call leaves out
+        self.numbers = numbers  # constants of the file, such as an array's size
+        self.places = False  # an expression says where something is put
         self.sometimes = False  # inside an expression with parts that may not run
         self.left, self.same = False, set()  # whether pixels may have returned; counters that are alike for all pixels
 
     def function(self, parameters, body):
         for part in split(parameters):
-            words = [t for t in attributes(part)[1]]
+            words = [t for t in parameter(part)]
             if words:
                 self.scopes[0][next((w for w in reversed(words) if re.match(r"[A-Za-z_]", w)), "")] = -1 if "&" in words else 0
         text, end = self.block(body, 0)
@@ -430,6 +439,8 @@ class Branches:
             text = self.expression(ts)
             for n in names:
                 self.scopes[-1][n] = self.region
+            if "*" in words and "constant" in words and self.masked():  # where it points for the pixels that don't take part
+                text += "".join(f"; {n}.keep(tm_on)" for n in names)
             return text
         parts = commas(ts)
         if len(parts) > 1:
@@ -467,18 +478,45 @@ class Branches:
             raise Problem("an assignment through a pointer")
         if {"++", "--"} & set(words):
             raise Problem("a counter in the place of an assignment")
-        value, place = self.expression(right), self.expression(left)
+        value = self.expression(right)
         if base in self.arrays:
-            if words[1:2] != ["["] or closing(words, 1) != len(words) - 1:
-                raise Problem("a part of a value in memory")
-            self.new()
-            at = self.expression(words[2:-1])
+            if words[1:2] != ["["]:
+                raise Problem("a value in memory without a place")
+            n, end = self.new(), closing(words, 1)
+            at = self.expression(words[2:end])
+            if end != len(words) - 1:  # a part of it: the rest is written back as it was
+                held = [f"tm_held{n}"] + words[end + 1:]
+                part = self.scattered(held, op, value) or f"{self.place(held)} {op}= {value}"
+                return f"{{ auto tm_held{n} = {base}[tm_place(tm_on, {at})]; {part}; {base}.put(tm_on, {at}, tm_held{n}); }}"
             return f"{base}.put(tm_on, {at}, {f'{base}[tm_place(tm_on, {at})] {op} ({value})' if op else value})"
+        apart, place = self.scattered(words, op, value), self.place(left)
+        if apart:
+            return apart
         if self.where(base) == self.region:
             return f"{place} {op}= {value}"
         if value.lstrip().startswith("{"):
             raise Problem("braces")
         return f"{place} = tm_pick(tm_on, {f'({place}) {op} ({value})' if op else value}, {place})"
+
+    def place(self, ts):
+        self.places, text = True, self.expression(ts)
+        self.places = False
+        return text
+
+    def scattered(self, words, op, value):
+        """a[i] = value, where each pixel may mean another i. None for any other assignment."""
+        if words[-1] != "]":
+            return None
+        start = next(k for k in range(len(words) - 1, -1, -1) if words[k] == "[" and closing(words, k) == len(words) - 1)
+        if not start or not self.differs(words[start + 1:-1]) or value.lstrip().startswith("{"):
+            return None
+        self.new()
+        whole, at = self.place(words[:start]), f"tm_place(tm_on, {self.expression(words[start + 1:-1])})"
+        return f"tm_set(tm_on, {whole}, {at}, {f'tm_at({whole}, {at}) {op} ({value})' if op else value})"
+
+    def differs(self, ts):
+        """Whether pixels may ask for different places with this between the brackets."""
+        return any(re.match(r"[A-Za-z_]", w) and w not in self.same and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", w) and not (w in self.numbers and self.where(w) == -1) for w in ts)
 
     def expression(self, ts):
         """Rewrites ?: and places in arrays."""
@@ -497,8 +535,14 @@ class Branches:
                 end = closing(ts, i)
                 inside = self.expression(ts[i + 1:end])
                 before = solid(ts, i - 1, -1) if i else -1
-                if ts[i] == "[" and before >= 0 and self.masked() and any(re.match(r"[A-Za-z_]", w) and w not in self.same and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", w) for w in ts[i + 1:end]):
-                    inside = f"tm_place(tm_on, {inside})"
+                if ts[i] == "[" and before >= 0 and self.differs(ts[i + 1:end]):
+                    if self.masked() or self.sometimes:
+                        inside = f"tm_place(tm_on, {inside})"
+                    start = None if self.places else self.beginning(out)
+                    if start is not None:  # each pixel may ask for another one
+                        out[start:] = [f"tm_at({''.join(out[start:])}, {inside})"]
+                        i = end + 1
+                        continue
                 if ts[i] == "(" and before >= 0 and ts[before] == ">":  # a<1>(b)
                     level, k = 1, before
                     while level and k > 0:
@@ -507,7 +551,8 @@ class Branches:
                     k = solid(ts, k - 1, -1) if k else -1
                     before = k if k >= 0 and ts[k] in self.passes else before
                 if ts[i] == "(" and before >= 0 and ts[before] in self.passes and (before == 0 or ts[solid(ts, before - 1, -1)] not in (".", "->")):
-                    inside += ", tm_on" if inside.strip() else "tm_on"
+                    values = self.defaults.get(ts[before], [])[len(commas(ts[i + 1:end])) if inside.strip() else 0:]
+                    inside = ", ".join(([inside] if inside.strip() else []) + values + ["tm_on"])
                 out.append(ts[i] + inside + ts[end])
                 i = end + 1
                 continue
@@ -534,6 +579,26 @@ class Branches:
         parts = split_all(out)
         return ",".join(self.choice(p) for p in parts)
 
+    def beginning(self, out):
+        """Where the expression begins that `out` ends with: a, a.b, a[1].b, f(x). None where that isn't clear."""
+        k = solid(out, len(out) - 1, -1)
+        while k >= 0:
+            if out[k][0] == "[":
+                k = solid(out, k - 1, -1) if k else -1
+                continue
+            before = solid(out, k - 1, -1) if k else -1
+            if out[k][0] == "(" and before >= 0 and (re.match(r"[A-Za-z_]", out[before]) or out[before][-1] == ">") and out[before] != "return":
+                if not re.fullmatch(r"[A-Za-z_]\w*", out[before]):
+                    return None
+                k = before
+                before = solid(out, k - 1, -1) if k else -1
+            elif out[k][0] != "(" and not re.match(r"[A-Za-z_]", out[k]):
+                return None
+            if before < 0 or out[before] not in (".", "->", "::"):
+                return None if before >= 0 and re.match(r"[A-Za-z_>*&]", out[before]) and out[before] != "return" else k  # float a[n] declares
+            k = solid(out, before - 1, -1)
+        return None
+
     def choice(self, ts):
         if "?" not in ts:
             return "".join(ts)
@@ -548,8 +613,8 @@ class Branches:
         condition, yes, no = "".join(ts[begin:at]), self.choice(ts[at + 1:k]), self.choice(ts[k + 1:])
         if self.settled(tokens(condition)):
             return "".join(ts[:begin]) + f" tm_either({condition}, [&]() {{ return {yes}; }}, [&]() {{ return {no}; }})"
-        if "[" in yes + no:  # one of the places may be outside
-            return "".join(ts[:begin]) + f" {condition} ? {yes} : {no}"
+        if "[" in yes + no or "tm_at(" in yes + no:  # One of the places may be outside: each side runs for its own pixels only.
+            return "".join(ts[:begin]) + f" tm_either_side(tm_on, {condition}, [&](const i8 tm_on) {{ return {yes}; }}, [&](const i8 tm_on) {{ return {no}; }})"
         return "".join(ts[:begin]) + f" tm_choose({condition}, {yes}, {no})"
 
 
@@ -701,7 +766,7 @@ def one_of_two(text):
                         given = [w for w in ts[first:k] if not blank(w)]
                     parameters = []
                     for part in split(ts[opening + 1:closing(ts, opening)]):
-                        kinds = attributes(part)[1]
+                        kinds = parameter(part)
                         kinds = kinds[:kinds.index("=")] if "=" in kinds else kinds
                         kinds = [w for w in kinds if w != "const"] if not {"*", "&"} & set(kinds) else kinds
                         if len(kinds) > 1 and re.fullmatch(r"[A-Za-z_]\w*", kinds[-1]) and kinds[-2] not in ("const", "unsigned", "::", *SPACES, "thread"):
@@ -742,6 +807,7 @@ class Library:
         self.shaders, self.kernels, self.stays = {}, {}, {}
         self.plain, self.stored, self.templates, self.computed, self.notes = plain, set(), {}, [], {}
         self.scoped = {}
+        self.elsewhere = []  # the other files of the library
 
     def survey(self, ts):
         """Finds the structs that buffers hold: a half in them has 16 bits. Elsewhere it is a float."""
@@ -928,7 +994,7 @@ class Library:
 
     def alike(self, kind):
         """The type of a function constant. Where numbers hold eight pixels, it stays a single one: it is alike for all."""
-        if self.plain and kind not in ("bool", "int", "uint", "float"):
+        if self.plain and kind not in ("bool", "int", "uint", "float", "short", "ushort", "char", "uchar"):
             raise Problem(f"a function constant of the type {kind}")
         return f"tm_same_{kind}" if self.plain else kind
 
@@ -1457,7 +1523,9 @@ class Library:
                     head = [t for t in ts[start:i] if not blank(t)]
                     if head[0] == "template" and head[1] == "<":
                         head = head[angle(head, 1) + 1:]
-                    if not ({"struct", "enum", "class", "union", "typedef", "="} & set(head[:head.index("{")])):
+                    first = head[:head.index("{")]
+                    first = first[:min(k for k in (*(j for j, t in enumerate(first) if t == "("), len(first)))]  # parameters may have values
+                    if not ({"struct", "enum", "class", "union", "typedef", "="} & set(first)):
                         out.append(self.piece(ts[start:i + 1]))
                         start = i + 1
             elif ts[i] == ";":
@@ -1493,7 +1561,7 @@ class Library:
         end = closing(ts, opening)
         entry = ts[solid(ts, opening - 1, -1)] == self.entry_name
         for part in split(ts[opening + 1:end]):
-            words = attributes(part)[1]
+            words = parameter(part)
             if words.count("*") != 1 or not {"device", "constant"} & set(words):
                 continue
             name = [w for w in words if re.match(r"[A-Za-z_]", w)][-1]
@@ -1527,9 +1595,10 @@ class Library:
             end = closing(ts, opening)
         return "".join(ts)
 
-    def needed(self, text, name, branches):
-        """A function and all it needs, with the types of tapsim_metal_wide.h."""
-        everything, wanted, words = self.pieces(text), set(), {name}
+    def needed(self, text, name, branches, used=(), extra=()):
+        """A function and all it needs, with the types of tapsim_metal_wide.h. `extra`: what other files declare."""
+        extra = list(extra)
+        everything, wanted, words = self.pieces(text) + extra, set(), {name}
         while True:
             more = {k for k, (names, _) in enumerate(everything) if k not in wanted and (names is None or names & words)}
             if not more:
@@ -1541,7 +1610,14 @@ class Library:
         texts = [self.followed(everything[k][1]) for k in sorted(wanted)]
         ahead = {m[1] for t in texts for m in [re.match(r"[^={}();]*?(\w+)\s*\([^{}]*\)\s*;\s*$", t.strip())] if m and not re.search(r"\bsampler\s+\w+\s*\(", t)}
         for missing in ahead - {m[1] for t in texts for m in re.finditer(r"(\w+)\s*\([^{};]*\)\s*(?:const\s*)?\{", t)}:
-            raise Problem(f"{missing} is defined in another file")
+            other = next((t for t in self.elsewhere if t is not text and t not in used and re.search(rf"\b{missing}\s*\([^{{}};]*\)\s*\{{", t)), None)
+            if other is None:
+                raise Problem(f"{missing} is defined in another file")
+            here = {n for names, piece in everything for n in names or [] if "{" in piece or "=" in piece}
+            return self.needed(text, name, branches, [*used, other], extra + [(names, piece) for names, piece in self.pieces(other) if names and not names & here])
+        ts = [t for text in texts for t in tokens(text) if not blank(t)]
+        if any(re.fullmatch(SMALL, t) for t in ts) and ({"~", "<<=", "as_type"} & set(ts) or any(t == "<<" and ts[k - 1] != "1" for k, t in enumerate(ts))):
+            raise Problem("numbers of 8 or 16 bits that are moved")  # what falls off there would stay here
         if branches:
             texts = self.branching(texts)
         body = "".join(texts)
@@ -1555,7 +1631,7 @@ class Library:
             body = re.sub(rf"\b(?:device|constant)\s+(?:const\s+)?({rows})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", lambda m: (self.rows.add(m[1]), f"tm_Rows_{m[1]} {m[2]}")[1], body)
         body = re.sub(r'^(#[^\n"]*"[^\n"]*")[ \d]+$', r"\1", body, flags=re.M)  # which file included which no longer fits
         body = eight(Library(plain=True).rewrite(discards(body), name))
-        body = "".join(f"struct {n}; typedef Rows<{n}> tm_Rows_{n};\n" for n in sorted(self.rows)) + body
+        body = "".join(f"struct {own(n)}; typedef Rows<{own(n)}> tm_Rows_{n};\n" for n in sorted(self.rows)) + body
         body = re.sub(r"\bfor\s*\(", '_Pragma("clang loop unroll(full)") for (', body)
         return body, words
 
@@ -1592,7 +1668,7 @@ class Library:
                 continue
             name = solid(ts, opening - 1, -1)
             found.append([k, ts, opening, end, body, ts[name]])
-            words = [attributes(p)[1] for p in split(ts[opening + 1:end])]
+            words = [parameter(p) for p in split(ts[opening + 1:end])]
             if any(("&" in w or "*" in w) and not {"const", "constant"} & set(w) for w in words) or {"discard_fragment", "tm_discard", "write"} & set(ts[body:]):
                 impure.add(ts[name])
         while True:
@@ -1601,7 +1677,9 @@ class Library:
                 break
             impure |= more
         entry = self.entry
+        numbers = {m[1] for t in texts for m in re.finditer(r"\bconstant\s+(?:const\s+|constexpr\s+)?(?:int|uint)\s+(\w+)\s*=[^;{]*;", t)}
         names = [f[5] for f in found]
+        defaults = {f[5]: ["".join(p[p.index("=") + 1:]) if "=" in p else "" for p in split(f[1][f[2] + 1:f[3]])] for f in found}
         declared = {}  # ahead of their definitions
         for k, text in enumerate(texts):
             ts = tokens(text)
@@ -1619,7 +1697,7 @@ class Library:
                     continue
                 arrays, textures = set(), set()
                 for part in split(ts[opening + 1:end]):
-                    words = attributes(part)[1]
+                    words = parameter(part)
                     if any(w.startswith("texture") for w in words):
                         textures.add(words[-1])
                     elif ("*" in words or "]" in words) and {"device", "constant"} & set(words):
@@ -1632,7 +1710,9 @@ class Library:
                     returns = returns[returns.rindex(")") + 1:].strip()
                 try:
                     given = "".join(ts[opening + 1:end])
-                    text = Branches(arrays, textures, impure - passes, returns, passes, name == entry, fixed).function(ts[opening + 1:end], ts[body:])
+                    branches = Branches(arrays, textures, impure - passes, returns, passes, name == entry, fixed, numbers)
+                    branches.defaults = defaults
+                    text = branches.function(ts[opening + 1:end], ts[body:])
                     mask = "i8 tm_on" if name in ahead else "i8 tm_on = ~(i8)0"
                     done[k] = "".join(ts[:opening + 1]) + (f"{given}, {mask}" if given.strip() not in ("", "void") else mask) + ")" + "".join(ts[end + 1:body]) + text + "\n"
                 except (Problem, IndexError, StopIteration) as problem:
@@ -1690,8 +1770,12 @@ class Library:
             out += f"struct {n} {{{fields} }};\n"
         out += "}\n"
         for n in order:
-            out += f"TM_IN void spread({n} &o, const tm_plain::{n} &p) {{ {' '.join(f'spread(o.{f}, p.{f});' for _, f, _, _ in self.structs[n])} }}\n"
-            out += f"TM_IN void tm_row({n} &o, const void *p, int i) {{ spread(o, ((const tm_plain::{n} *)p)[i]); }}\n" if n in self.rows else ""
+            out += f"TM_IN void spread({own(n)} &o, const tm_plain::{n} &p) {{ {' '.join(f'spread(o.{f}, p.{f});' for _, f, _, _ in self.structs[n])} }}\n"
+            if n in self.rows:
+                out += f"TM_IN void tm_row({own(n)} &o, const void *p, int i) {{ spread(o, ((const tm_plain::{n} *)p)[i]); }}\n"
+            out += f"TM_IN void one_of(const {own(n)} &o, tm_plain::{n} &p, int j) {{ {' '.join(f'one_of(o.{f}, p.{f}, j);' for _, f, _, _ in self.structs[n])} }}\n"
+            if n in self.rows:
+                out += f"TM_IN void tm_unrow(const {own(n)} &o, void *p, long i, int j) {{ one_of(o, ((tm_plain::{n} *)p)[i], j); }}\n"
         return out
 
     def order(self, names):
@@ -1722,7 +1806,7 @@ class Library:
             k = len(call)
             if "stage_in" in found:
                 stage = rest[0]
-                inputs = f"    {stage} in;\n"
+                inputs = f"    {own(stage)} in;\n"
                 for of, field, size, at in self.structs[stage]:
                     if "position" in at:
                         inputs += f"    in.{field} = place;\n"
@@ -1772,7 +1856,7 @@ class Library:
                       "      const f8 dx = (f8){0, 1, 2, 3, 0, 1, 2, 3} + (float)from, dy = (f8){0, 0, 0, 0, 1, 1, 1, 1} - (float)upper, x = dx + (float)s.x + .5f, y = dy + (float)s.y + .5f, iw = s.w + s.wX * dx + s.wY * dy, u = 1 / iw;\n"
                       "      const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx + s.weightY[0] * dy) * u, (s.weight[1] + s.weightX[1] * dx + s.weightY[1] * dy) * u, (s.weight[2] + s.weightX[2] * dx + s.weightY[2] * dy) * u};\n"
                       "      const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx + s.zY * dy), F(iw)};\n      (void)w, (void)place;\n"
-                      f"{inputs}      const auto r = {name}({', '.join(call)});\n      alignas(32) float all[8 * 4 * targets];\n"
+                      f"{inputs}      const auto r = tm_file::{name}({', '.join(call)});\n      alignas(32) float all[8 * 4 * targets];\n"
                       + "".join(f"      color(all, targets, {n}, {v});\n" for n, v in outputs)
                       + "      memcpy(colors + i * targets * 4, all + (upper * 4 + at) * targets * 4, n * targets * 16);\n"
                       + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
@@ -1787,7 +1871,7 @@ class Library:
                 "    const float y = s.y + .5f;\n    const f8 dx = lane + (float)i, x = lane + (float)(s.x + i) + .5f, iw = s.w + s.wX * dx, u = 1 / iw;\n"
                 "    const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx) * u, (s.weight[1] + s.weightX[1] * dx) * u, (s.weight[2] + s.weightX[2] * dx) * u};\n"
                 "    const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx), F(iw)};\n    (void)w, (void)place;\n"
-                f"{inputs}    const auto r = {name}({', '.join(call)});\n"
+                f"{inputs}    const auto r = tm_file::{name}({', '.join(call)});\n"
                 + "".join(f"    color(colors + i * targets * 4, targets, {n}, {v});\n" for n, v in outputs)
                 + ("    for (int k = 0; k < 8; k++) if (tm_gone[k]) live[i + k] = 0;\n" if gone else "")
                 + "    *done = i + 8;\n  }\n}\n}\n")
@@ -1813,13 +1897,15 @@ class Library:
             kind = [t for t in rest[:-1] if t not in ("const", "&", "constant", "device")]
             k = len(call)
             key = next((key for key in places if key in found), None)
-            if key and len(kind) == 1 and kind[0] in ("uint", "uint2", "uint3"):
+            if key and len(kind) == 1 and kind[0] in ("uint", "uint2", "uint3", "ushort", "ushort2", "ushort3"):
                 call.append(f"tm_threads<{eight(kind[0])}>({places[key].replace('F0(', 'U(')})")
             elif self.uniform(found, rest, kind, k, call, structs) is not None:
                 before += self.uniform_text
             elif "buffer" in found and re.fullmatch(r"(float|int|uint)[234]?", kind[0]) and "*" in rest and len(kind) == 2:
                 before += f"  int *a{k} = (int *)a->buffers[{number(found['buffer'])}];\n"
                 call.append(f"{{a{k}}}")
+            elif self.table(found, rest, kind, call, structs, True):
+                pass
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
         return (("#define TM_TOGETHER 1\n" if writes else "") + '#include "tapsim_metal_wide_draw.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
@@ -1827,11 +1913,11 @@ class Library:
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{self.prepare(words)}{before}'
                 "  for (int i = *done; i + 8 <= count; i += 8) {\n    *done = i;\n    const U x((u8){0, 1, 2, 3, 4, 5, 6, 7} + (at[0] + i));\n"
-                f"    {name}({', '.join(call)});\n    *done = i + 8;\n  }}\n}}\n}}\n")
+                f"    tm_file::{name}({', '.join(call)});\n    *done = i + 8;\n  }}\n}}\n}}\n")
 
-    def table(self, found, rest, kind, call, structs):
-        """`constant Style *styles`: structs that a function only reads."""
-        if "buffer" not in found or "*" not in rest or len(kind) != 2 or kind[0] not in self.rows or "device" in rest and "const" not in rest:
+    def table(self, found, rest, kind, call, structs, writes=False):
+        """`constant Style *styles`: structs in memory. Only compute functions may write them."""
+        if "buffer" not in found or "*" not in rest or len(kind) != 2 or kind[0] not in self.rows or "device" in rest and not writes:
             return False
         structs.append(kind[0])
         at = f"a->buffers[{number(found['buffer'])}]"
@@ -1846,11 +1932,11 @@ class Library:
             if kind[0] in self.structs:
                 structs.append(kind[0])
                 plain = f"tm_plain::{kind[0]}"
-            elif re.fullmatch(r"(float|int|uint|bool)[234]?|float[234]x[234]|half[234]?|half[234]x[234]", kind[0]):
+            elif re.fullmatch(r"(float|int|uint|bool|u?short|u?char)[234]?|float[234]x[234]|half[234]?|half[234]x[234]", kind[0]):
                 plain = HALVES.get(kind[0], kind[0]) if self.halves else kind[0]
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
-            self.uniform_text = f"  {kind[0] if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
+            self.uniform_text = f"  {own(kind[0]) if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
             call.append(f"a{k}")
         elif "texture" in found and kind[0] in ("texture2d", "texture2d_array", "texturecube", "depth2d", "depth2d_array") and "array" not in rest and "[" not in rest:
             call.append(f"a->textures[{number(found['texture'])}]")
@@ -2066,17 +2152,134 @@ def discards(text):
     return "".join(ts)
 
 
+def only_read(text):
+    """What functions only read becomes `constant`, for the version with eight pixels. Also returns these parameters: {(function, name)}."""
+    ts, found = tokens(text), set()
+    for i, t in enumerate(ts):
+        if t == "constant":  # constant static int
+            k = solid(ts, i + 1)
+            if k < len(ts) and ts[k] == "static":
+                ts[k] = ""
+        elif t == "device":
+            end = i
+            while end < len(ts) and ts[end] not in ("*", "&", ",", ")", ";", "=", "["):
+                end += 1
+            before = solid(ts, i - 1, -1) if i else -1
+            for k in [*range(i, end), before]:
+                if k >= 0 and ts[k] == "const":
+                    ts[k], ts[i] = "", "constant"
+    ts, given = tokens("".join(ts)), {}  # which parameters of a function are only read
+    changes = Branches((), (), (), "", (), False).changes
+    i = 0
+    while i < len(ts):
+        if ts[i] != "(" or not i or not re.fullmatch(r"[A-Za-z_]\w*", ts[solid(ts, i - 1, -1)]):
+            i = closing(ts, i) + 1 if ts[i] in ("{", "[[") else i + 1
+            continue
+        name, end = ts[solid(ts, i - 1, -1)], closing(ts, i)
+        body = solid(ts, end + 1)
+        if body >= len(ts) or ts[body] != "{":
+            i = end + 1
+            continue
+        close = closing(ts, body)
+
+        def written(p, a, b, pointer=False):
+            for k in range(a, b):
+                if ts[k] == p and ts[solid(ts, k - 1, -1)] not in (".", "->"):
+                    j = solid(ts, k + 1)
+                    while ts[j] in ("[", ".", "->"):  # p[i].x.y
+                        j = solid(ts, closing(ts, j) + 1 if ts[j] == "[" else solid(ts, j + 1) + 1)
+                    before = solid(ts, k - 1, -1)
+                    ahead = ts[solid(ts, before - 1, -1)]
+                    if ts[j] in ASSIGN + ("++", "--") or ts[j] in ("<<", ">>") and ts[j + 1] == "=" or ts[before] in ("++", "--"):
+                        return True
+                    if ts[before] in ("*", "&") and ahead in ("(", ",", "=", "return") and (ts[before] == "&" or ts[j] == ")" and ahead == "("):
+                        return True
+                    if pointer and ts[solid(ts, k + 1)] not in ("[", "->") and ts[before] != "*":  # given to another function, perhaps
+                        level, j, n = 0, k - 1, 0
+                        while j > a and (level or ts[j] not in ("(", "[", "{", ";")):
+                            level += {")": 1, "]": 1, "}": 1, "(": -1, "[": -1, "{": -1}.get(ts[j], 0)
+                            n += ts[j] == "," and not level
+                            j -= 1
+                        called = given.get(ts[solid(ts, j - 1, -1)], []) if ts[j] == "(" else []
+                        if not called[n:n + 1] == [True]:
+                            return True
+            return False
+        # Locals first: device T &p = all[i]; is another name for that place.
+        k = body
+        while k < close:
+            if ts[k] in ("device", "constant"):
+                sign = k + 1
+                while ts[sign] not in ("*", "&", ";", "=", "(", ")", ","):
+                    sign += 1
+                own = solid(ts, sign + 1)
+                equal = solid(ts, own + 1)
+                if ts[sign] in ("*", "&") and re.match(r"[A-Za-z_]", ts[own]) and ts[equal] == "=":
+                    stop = equal
+                    while ts[stop] != ";":
+                        stop = closing(ts, stop) + 1 if ts[stop] in ("(", "[", "{") else stop + 1
+                    level, last = 0, stop
+                    while level >= 0:  # to the end of the block
+                        last += 1
+                        level += {"{": 1, "}": -1}.get(ts[last], 0)
+                    place = [t for t in ts[equal + 1:stop]]
+                    while place and blank(place[0]):
+                        place.pop(0)
+                    if ts[k] == "constant":
+                        pass
+                    elif not written(ts[own], stop, last, ts[sign] == "*"):
+                        ts[k] = "constant"
+                    elif ts[sign] == "&" and not any(changes(ts[stop:last + 1], w) for w in place if re.match(r"[A-Za-z_]", w)) and not {"(", "++", "--"} & set(place):
+                        p = ts[own]
+                        for j in range(stop, last):
+                            if ts[j] == p and ts[solid(ts, j - 1, -1)] not in (".", "->"):
+                                ts[j] = "".join(place)
+                        ts[k:stop + 1] = [""] * (stop + 1 - k)
+                    if ts[sign] == "*" and ts[k] == "constant":
+                        for j in range(stop, last):
+                            after = solid(ts, j + 1)
+                            if ts[j] == ts[own] and ts[after] == "->":
+                                ts[after] = "[0]."
+            k += 1
+        for part in split(ts[i + 1:end]):
+            words = parameter(part)
+            if "device" in words and ("*" in words or "&" in words or "[" in words) and not any("atomic" in w for w in words):
+                own = [w for w in words if re.match(r"[A-Za-z_]", w)][-1]
+                if not written(own, body, close, "&" not in words):
+                    found.add((name, own))
+                    at = next(k for k in range(i, end) if ts[k] == own and ts[solid(ts, k + 1)] in (",", ")", "[", "[["))
+                    ts[max(k for k in range(i, at) if ts[k] == "device")] = "constant"
+        mine = ["device" not in part for part in split(ts[i + 1:end])]
+        given[name] = [x and y for x, y in zip(mine, given.get(name, mine))]
+        # &p[i] is p + i.
+        pointers = {[w for w in parameter(part) if re.match(r"[A-Za-z_]", w)][-1] for part in split(ts[i + 1:end]) if "*" in part and {"device", "constant"} & set(part)}
+        for k in range(body, close):
+            if ts[k] == "&" and ts[solid(ts, k - 1, -1)] in ("=", "(", ",", "return"):
+                own = solid(ts, k + 1)
+                at = solid(ts, own + 1)
+                if ts[own] in pointers and ts[at] == "[" and ts[solid(ts, closing(ts, at) + 1)] in (";", ",", ")"):
+                    stop = closing(ts, at)
+                    ts[k:stop + 1] = [f"({ts[own]} + ({''.join(ts[at + 1:stop])}))"] + [""] * (stop - k)
+        i = close + 1
+    return "".join(ts), found
+
+
+SMALL = r"(u?short|u?char)[234]?"
 # Types of tapsim_metal_wide.h whose names shaders give to things of their own
 TAKEN = {"F", "I", "U", "B", "V", "K", "Mat", "Array", "Rows"}
 
 
+def own(name):
+    """A shader's own type, as `eight` writes it"""
+    return name + "_own" if name in TAKEN else name
+
+
 def eight(text):
     """The names of plain types become those of tapsim_metal_wide.h, and v.xy a call."""
-    base = {"float": "F", "half": "F", "int": "I", "uint": "U", "bool": "B"}
+    base = {"float": "F", "half": "F", "int": "I", "uint": "U", "bool": "B", "short": "I", "ushort": "U", "char": "I", "uchar": "U"}
     ts, out, i = tokens(text), [], 0
     while i < len(ts):
         t = ts[i]
-        m = re.fullmatch(r"(tm_Array_|packed_(?=\w+[234]$))?(float|half|int|uint|bool)([234])?(?:x([234]))?", t)
+        m = re.fullmatch(r"(tm_Array_|packed_(?=\w+[234]$))?(float|half|int|uint|bool|u?short|u?char)([234])?(?:x([234]))?", t)
         after = solid(ts, i + 1)
         if t == "template" and after < len(ts) and ts[after] == "<":  # its numbers stay plain
             end = angle(ts, after)
@@ -2099,6 +2302,8 @@ def eight(text):
                 i = after
         elif m:
             kind = f"Mat<{m[3]}, {m[4]}>" if m[4] else f"V<{base[m[2]]}, {m[3]}>" if m[3] else base[m[2]]
+            if m[2] in ("short", "ushort", "char", "uchar") and not m[3] and after < len(ts) and ts[after] == "(":
+                kind = "tm_" + m[2]
             out.append(f"Array<{kind}>" if m[1] == "tm_Array_" else kind)
         elif t in TAKEN:
             out.append(t + "_own")
@@ -2133,7 +2338,8 @@ def machine():
     return []
 
 
-def compile_file(path, args, folder, index):
+def preprocess(path, args):
+    """A file's text, with all that it includes"""
     clang = os.environ.get("CLANG", "clang")
     pre = subprocess.run([clang, "-E", "-x", "c++", "-std=c++17", "-nostdinc", "-undef", "-D__METAL__", "-D__METAL_VERSION__=320", "-D__METAL_IOS__", "-Wno-everything",
                           "-I", os.path.join(INCLUDE, "msl"), "-I", os.path.dirname(os.path.abspath(path))]
@@ -2146,8 +2352,11 @@ def compile_file(path, args, folder, index):
         whole = pre.stdout
     # ::Name means the file's own names, which stand in a namespace here.
     whole = re.sub(r"(?<![\w>:\]\)])::(?=[A-Za-z_])", "", whole)
-    whole = re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole)
-    whole, scoped = opened(whole)
+    return re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole)
+
+
+def compile_file(path, args, texts):
+    whole, scoped = opened(texts[path])
     library = Library()
     library.scoped = scoped
     library.find_bodies(whole)
@@ -2160,7 +2369,16 @@ def compile_file(path, args, folder, index):
             eights[name] = [library.wide(whole, name, b) for b in (True, False)]
         except (Problem, ValueError, IndexError):
             pass
-    whole = re.sub(r"__attribute__\s*\(\((?:always_inline|noinline|const|pure|unused|\s|,)*\)\)", "", whole)
+    plain = lambda t: only_read(re.sub(r"__attribute__\s*\(\((?:always_inline|noinline|const|pure|unused|\s|,)*\)\)", "", t))
+    try:
+        library.elsewhere = [plain(opened(t)[0])[0] for other, t in texts.items() if other != path]
+        whole, read = plain(whole)
+        for stage in (library.shaders, library.kernels):
+            for name, (result, parameters) in stage.items():
+                stage[name] = result, [(found, ["constant" if t == "device" else t for t in rest if t != "const"] if "device" in rest and ("const" in rest or any((name, t) in read for t in rest)) else rest) for found, rest in parameters]
+    except (Problem, ValueError, IndexError, StopIteration) as problem:
+        if args.verbose:
+            sys.stderr.write(f"{path}: {problem}\n")
     for name in [*library.shaders, *library.kernels]:
         try:
             eights[name] = [library.wide_fragment(whole, name, b) for b in (True, False)] if name in library.shaders else [library.wide_kernel(whole, name)] * 2
@@ -2184,8 +2402,9 @@ def main():
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         objects, eights = [], []
+        texts = {path: preprocess(path, args) for path in args.files}
         for n, path in enumerate(args.files):
-            library, body, wide = compile_file(path, args, folder, n)
+            library, body, wide = compile_file(path, args, texts)
             # Each file keeps its own names. The last file asks all of them.
             body = body.replace("tapsim_metal_functions(uint32_t version", f"tapsim_metal_functions_{n}(uint32_t version").replace('__attribute__((visibility("default"))) const TMFunction', "const TMFunction")
             source = os.path.join(folder, f"{n}.cpp")
@@ -2206,36 +2425,37 @@ def main():
                     + "  *count = n;\n  return all;\n}\n")
         clang = os.environ.get("CLANGXX", "clang++")
         flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-reciprocal-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fdeclspec", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        pool = concurrent.futures.ThreadPoolExecutor(len(os.sched_getaffinity(0)))  # A library can have hundreds of files.
         def start(path, source, n):
-            return path, source + ".o", subprocess.Popen([clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
+            return path, source + ".o", pool.submit(subprocess.run, [clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
         jobs = [start(p, s, n) for n, s, p, _ in objects] + [start("", os.path.join(folder, "all.cpp"), 0)]
         extra = [start(name, source, n) for name, source, n, _ in eights]
         failed = False
         for path, _, job in jobs:
-            _, err = job.communicate()
-            if job.returncode:
+            err = job.result().stderr
+            if job.result().returncode:
                 failed = True
                 sys.stderr.write(f"{path}: could not be compiled\n{err}")
         # An effect that can't be compiled for eight pixels at a time runs one at a time.
         again = []
         for k, (name, source, n, other) in enumerate(eights):
-            _, err = extra[k][2].communicate()
-            if extra[k][2].returncode and other:
+            err = extra[k][2].result().stderr
+            if extra[k][2].result().returncode and other:
                 if args.verbose:
                     sys.stderr.write(f"{name}: pixels that go different ways are drawn one at a time:\n{err}")
                 with open(source, "w") as f:
                     f.write(other)
                 extra[k] = start(name, source, n)
                 again.append(k)
-            elif extra[k][2].returncode and args.verbose:
+            elif extra[k][2].result().returncode and args.verbose:
                 sys.stderr.write(f"{name} will run one pixel at a time:\n{err}")
         for k in again:
-            _, err = extra[k][2].communicate()
-            if extra[k][2].returncode and args.verbose:
+            err = extra[k][2].result().stderr
+            if extra[k][2].result().returncode and args.verbose:
                 sys.stderr.write(f"{extra[k][0]} will run one pixel at a time:\n{err}")
         if failed:
             return 1
-        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.returncode == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
+        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.result().returncode == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
         sys.stderr.write(link.stderr)
         return link.returncode
 

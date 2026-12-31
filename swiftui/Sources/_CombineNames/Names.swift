@@ -1,5 +1,5 @@
 // What apps see of Combine without importing it. tapsim's app builds import this module into every file, so that files which only
-// import Foundation can observe and publish, as on iOS. `Subscription` is left out: Apple's sample app Food Truck has a type of that
+// import Foundation can observe and publish, as on iOS. `Cancellable` is left out for the picture library Nuke, which has its own, and `Subscription` too: Apple's sample app Food Truck has a type of that
 // name, and uses it in files that import SwiftUI and StoreKit without saying which one it means.
 @_exported import class Combine.AnyCancellable
 @_exported import class Combine.CurrentValueSubject
@@ -9,7 +9,6 @@
 @_exported import enum Combine.Publishers
 @_exported import enum Combine.Subscribers
 @_exported import enum Combine.Subscriptions
-@_exported import protocol Combine.Cancellable
 @_exported import protocol Combine.ConnectablePublisher
 @_exported import protocol Combine.CustomCombineIdentifierConvertible
 @_exported import protocol Combine.ObservableObject

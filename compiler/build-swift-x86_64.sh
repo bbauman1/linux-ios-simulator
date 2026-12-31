@@ -15,7 +15,7 @@ exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
   --host-cc /usr/bin/clang --host-cxx /usr/bin/clang++ \
   --cmake /usr/bin/cmake --ninja-bin /usr/bin/ninja \
   --release --llvm-build-type Release --swift-build-type Release --swift-stdlib-build-type Release \
-  --swift-enable-assertions true --swift-stdlib-enable-assertions false \
+  --no-assertions --no-llvm-assertions --swift-enable-assertions false --swift-stdlib-enable-assertions false \
   --swift-stdlib-enable-strict-availability false --jobs "${JOBS:-5}" \
   --build-swift-libexec true --build-swift-examples false \
   --swift-include-tests false --llvm-include-tests false \

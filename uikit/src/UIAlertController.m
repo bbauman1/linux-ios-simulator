@@ -17,13 +17,12 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 @property(nonatomic) UIAlertAction *action;
 @property(nonatomic) BOOL simGlass;  // the look of iOS 26 and later
 @property(nonatomic) BOOL simPreferred;
-@property(nonatomic) BOOL simBright;  // in a popover, where nothing behind is dimmed
 @end
 @implementation _UIAlertButton
 - (void)simStateChanged {
   [super simStateChanged];
   // Measured on iOS 27.2, except for the look while pressed.
-  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive && !(self.simBright && self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark), NO);
+  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive, NO);
   if (self.simPreferred) {
     // Measured on iOS 27.2 with the blue tint: (0, 136, 255) is (0, 130, 247) here, and in dark mode (0, 145, 255) is (24, 169, 255).
     UIColor *tint = self.tintColor;
@@ -170,7 +169,6 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
     b.label.text = a.title;
     b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:self.simGlass ? UIFontWeightMedium : a == (_preferredAction ?: cancel) ? UIFontWeightSemibold : UIFontWeightRegular];
     b.simGlass = self.simGlass;
-    b.simBright = bubble && self.simGlass;
     b.simPreferred = self.simGlass && a == _preferredAction && a.style != UIAlertActionStyleDestructive;
     [b addSubview:b.label];
     a->_button = b;

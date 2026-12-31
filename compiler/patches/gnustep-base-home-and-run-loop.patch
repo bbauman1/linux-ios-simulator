@@ -182,7 +182,7 @@ index 14a9077..55ca224 100644
  #if	GS_EXPOSE(NSError)
  @private
 diff --git a/Headers/Foundation/NSExpression.h b/Headers/Foundation/NSExpression.h
-index f393047..49823c3 100644
+index f393047..28b948d 100644
 --- a/Headers/Foundation/NSExpression.h
 +++ b/Headers/Foundation/NSExpression.h
 @@ -35,6 +35,7 @@ extern "C" {
@@ -193,7 +193,17 @@ index f393047..49823c3 100644
  @class NSString;
  
  enum
-@@ -85,6 +86,9 @@ GS_EXPORT_CLASS
+@@ -74,6 +75,9 @@ GS_EXPORT_CLASS
+ + (NSExpression *) expressionForEvaluatedObject;
+ + (NSExpression *) expressionForFunction: (NSString *)name
+ 			       arguments: (NSArray *)args;
+++ (NSExpression *) expressionForFunction: (NSExpression *)target
++			    selectorName: (NSString *)name
++			       arguments: (NSArray *)args;
+ + (NSExpression *) expressionForKeyPath: (NSString *)path;
+ + (NSExpression *) expressionForVariable: (NSString *)string;
+ 
+@@ -85,6 +89,9 @@ GS_EXPORT_CLASS
  				    with: (NSExpression *)right;
  + (NSExpression *) expressionForMinusSet: (NSExpression *)left
  				    with: (NSExpression *)right;
@@ -203,7 +213,7 @@ index f393047..49823c3 100644
  #endif
  
  #if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
-@@ -108,6 +112,7 @@ GS_EXPORT_CLASS
+@@ -108,6 +115,7 @@ GS_EXPORT_CLASS
  
  #if OS_API_VERSION(MAC_OS_X_VERSION_10_5, GS_API_LATEST)
  - (id) collection;
@@ -1158,7 +1168,7 @@ index 465a814..fb9f654 100644
  }
  
 diff --git a/Source/NSAttributedString.m b/Source/NSAttributedString.m
-index 04331b6..945f185 100644
+index 04331b6..f10f7b4 100644
 --- a/Source/NSAttributedString.m
 +++ b/Source/NSAttributedString.m
 @@ -366,6 +366,14 @@ appendUIntData(NSMutableData *d, NSUInteger i)
@@ -1176,6 +1186,19 @@ index 04331b6..945f185 100644
    return [self initWithString: @"" attributes: nil];
  }
  
+@@ -661,6 +669,12 @@ appendUIntData(NSMutableData *d, NSUInteger i)
+   return result;
+ }
+ 
++/* Equal texts must have equal hashes. */
++- (NSUInteger) hash
++{
++  return [[self string] hash];
++}
++
+ - (BOOL) isEqual: (id)anObject
+ {
+   if (anObject == self)
 diff --git a/Source/NSBundle.m b/Source/NSBundle.m
 index 1762a8e..6478d0d 100644
 --- a/Source/NSBundle.m
@@ -1262,7 +1285,7 @@ index 1762a8e..6478d0d 100644
  
  - (NSArray *) localizations
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 867b155..46314d0 100644
+index 867b155..14bc545 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -25,6 +25,7 @@
@@ -1342,7 +1365,7 @@ index 867b155..46314d0 100644
  }
  
  - (BOOL) rangeOfUnit: (NSCalendarUnit) unit
-@@ -879,7 +921,194 @@ do \
+@@ -879,11 +921,205 @@ do \
              interval: (NSTimeInterval *)tip
               forDate: (NSDate *)date
  {
@@ -1535,9 +1558,37 @@ index 867b155..46314d0 100644
 +{
 +  return HAS_SWIFT(sim_date:matchesComponents:)
 +    ? [self sim_date: date matchesComponents: comps] : NO;
++}
++
++- (NSUInteger) hash
++{
++  return [[self calendarIdentifier] hash];
  }
  
  - (BOOL) isEqual: (id) obj
+ {
++  if (obj == self) return YES;
++  if (NO == [obj isKindOfClass: [NSCalendar class]]) return NO;
+ #if GS_USE_ICU == 1
+   return (BOOL)ucal_equivalentTo(my->cal, [obj _UCalendar]);
+ #else
+diff --git a/Source/NSCharacterSet.m b/Source/NSCharacterSet.m
+index 7cf2350..ba22f55 100644
+--- a/Source/NSCharacterSet.m
++++ b/Source/NSCharacterSet.m
+@@ -1085,6 +1085,12 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+   return AUTORELEASE(c);
+ }
+ 
++/* Equal sets can be stored in different ways, so nothing cheap tells more. */
++- (NSUInteger) hash
++{
++  return 1;
++}
++
+ - (BOOL) isEqual: (id)anObject
+ {
+   if (anObject == self)
 diff --git a/Source/NSData.m b/Source/NSData.m
 index 08c891c..6fb0d9d 100644
 --- a/Source/NSData.m
@@ -2637,7 +2688,7 @@ index 1507267..653ffa6 100644
  
  + (id) JSONObjectWithData: (NSData *)data
 diff --git a/Source/NSLocale.m b/Source/NSLocale.m
-index 5c2744b..74223ff 100644
+index 5c2744b..1d53f7f 100644
 --- a/Source/NSLocale.m
 +++ b/Source/NSLocale.m
 @@ -408,8 +408,20 @@ static NSRecursiveLock *classLock = nil;
@@ -2663,6 +2714,18 @@ index 5c2744b..74223ff 100644
        [classLock lock];
        if (currentLocale == nil)
          currentLocale = [[NSLocale alloc] initWithLocaleIdentifier: localeId];
+@@ -866,6 +878,11 @@ static NSRecursiveLock *classLock = nil;
+   return _localeId;
+ }
+ 
++- (NSUInteger) hash
++{
++  return [_localeId hash];
++}
++
+ - (BOOL) isEqual: (id)obj
+ {
+   if ([obj isKindOfClass: [self class]])
 diff --git a/Source/NSNumber.m b/Source/NSNumber.m
 index da05e41..6094e3e 100644
 --- a/Source/NSNumber.m
@@ -3296,8 +3359,113 @@ index 77f84ad..a800135 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
+diff --git a/Source/NSPersonNameComponents.m b/Source/NSPersonNameComponents.m
+index 0d18261..3a801ea 100644
+--- a/Source/NSPersonNameComponents.m
++++ b/Source/NSPersonNameComponents.m
+@@ -43,29 +43,34 @@
+   return self;
+ }
+ 
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
+ - (instancetype) initWithCoder: (NSCoder *)aCoder
+ {
+   if((self = [self init]) != nil)
+     {
+       if([aCoder allowsKeyedCoding])
+         {
+-          _namePrefix = [aCoder decodeObjectForKey: @"namePrefix"];
+-          _givenName =  [aCoder decodeObjectForKey: @"givenName"];
+-          _middleName = [aCoder decodeObjectForKey: @"middleName"];
+-          _familyName = [aCoder decodeObjectForKey: @"familyName"];
+-          _nameSuffix = [aCoder decodeObjectForKey: @"nameSuffix"];
+-          _nickname =   [aCoder decodeObjectForKey: @"nickname"];
+-          _phoneticRepresentation = [aCoder decodeObjectForKey: @"phoneticRepresentation"];
++          ASSIGN(_namePrefix, [aCoder decodeObjectForKey: @"namePrefix"]);
++          ASSIGN(_givenName, [aCoder decodeObjectForKey: @"givenName"]);
++          ASSIGN(_middleName, [aCoder decodeObjectForKey: @"middleName"]);
++          ASSIGN(_familyName, [aCoder decodeObjectForKey: @"familyName"]);
++          ASSIGN(_nameSuffix, [aCoder decodeObjectForKey: @"nameSuffix"]);
++          ASSIGN(_nickname, [aCoder decodeObjectForKey: @"nickname"]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObjectForKey: @"phoneticRepresentation"]);
+         }
+       else
+         {
+-          _namePrefix = [aCoder decodeObject];
+-          _givenName =  [aCoder decodeObject];
+-          _middleName = [aCoder decodeObject];
+-          _familyName = [aCoder decodeObject];
+-          _nameSuffix = [aCoder decodeObject];
+-          _nickname =   [aCoder decodeObject];
+-          _phoneticRepresentation = [aCoder decodeObject];
++          ASSIGN(_namePrefix, [aCoder decodeObject]);
++          ASSIGN(_givenName, [aCoder decodeObject]);
++          ASSIGN(_middleName, [aCoder decodeObject]);
++          ASSIGN(_familyName, [aCoder decodeObject]);
++          ASSIGN(_nameSuffix, [aCoder decodeObject]);
++          ASSIGN(_nickname, [aCoder decodeObject]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObject]);
+         }
+     }
+   return self;
+@@ -85,8 +90,8 @@
+                     forKey: @"familyName"];
+       [aCoder encodeObject: _nameSuffix
+                     forKey: @"nameSuffix"];
+-      [aCoder encodeObject: _nameSuffix
+-                    forKey: @"nameSuffix"];
++      [aCoder encodeObject: _nickname
++                    forKey: @"nickname"];
+       [aCoder encodeObject: _phoneticRepresentation
+                     forKey: @"phoneticRepresentation"];
+     }
+@@ -97,7 +102,7 @@
+       [aCoder encodeObject: _middleName];
+       [aCoder encodeObject: _familyName];
+       [aCoder encodeObject: _nameSuffix];
+-      [aCoder encodeObject: _nameSuffix];
++      [aCoder encodeObject: _nickname];
+       [aCoder encodeObject: _phoneticRepresentation];
+     }
+ }
+@@ -200,6 +205,31 @@
+   ASSIGNCOPY(_phoneticRepresentation, pr);
+ }
+ 
++static BOOL
++sameOrNil(id a, id b)
++{
++  return a == b || [a isEqual: b];
++}
++
++- (BOOL) isEqual: (id)other
++{
++  if (other == self) return YES;
++  if (NO == [other isKindOfClass: [NSPersonNameComponents class]]) return NO;
++  return sameOrNil([self namePrefix], [other namePrefix])
++    && sameOrNil([self givenName], [other givenName])
++    && sameOrNil([self middleName], [other middleName])
++    && sameOrNil([self familyName], [other familyName])
++    && sameOrNil([self nameSuffix], [other nameSuffix])
++    && sameOrNil([self nickname], [other nickname])
++    && sameOrNil([self phoneticRepresentation],
++      [other phoneticRepresentation]);
++}
++
++- (NSUInteger) hash
++{
++  return [[self givenName] hash] ^ ([[self familyName] hash] << 1);
++}
++
+ @end
+ 
+ 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..d4e93e3 100644
+index d07557d..8aabdc6 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
 @@ -25,6 +25,7 @@
@@ -3308,7 +3476,21 @@ index d07557d..d4e93e3 100644
  #import "common.h"
  
  #define	EXPOSE_NSComparisonPredicate_IVARS	1
-@@ -80,6 +81,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -38,10 +39,13 @@
+ 
+ #import "Foundation/NSArray.h"
+ #import "Foundation/NSDate.h"
++#import "Foundation/NSDecimalNumber.h"
+ #import "Foundation/NSDictionary.h"
+ #import "Foundation/NSEnumerator.h"
+ #import "Foundation/NSException.h"
+ #import "Foundation/NSKeyValueCoding.h"
++#import "Foundation/NSInvocation.h"
++#import "Foundation/NSMethodSignature.h"
+ #import "Foundation/NSNull.h"
+ #import "Foundation/NSScanner.h"
+ #import "Foundation/NSValue.h"
+@@ -80,6 +84,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (NSPredicate *) parseNot;
  - (NSPredicate *) parseOr;
  - (NSPredicate *) parseComparison;
@@ -3316,7 +3498,7 @@ index d07557d..d4e93e3 100644
  - (NSExpression *) parseExpression;
  - (NSExpression *) parseFunctionalExpression;
  - (NSExpression *) parsePowerExpression;
-@@ -156,6 +158,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -156,6 +161,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  @end
  
  @interface GSSubqueryExpression : NSExpression
@@ -3329,7 +3511,7 @@ index d07557d..d4e93e3 100644
  @end
  
  @interface GSAggregateExpression : NSExpression
-@@ -288,40 +296,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -288,40 +299,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
                    va_arg(args, double)]];
                  break;
  
@@ -3402,7 +3584,7 @@ index d07557d..d4e93e3 100644
                  break;
              }
          }
-@@ -496,6 +502,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -496,6 +505,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (id) initWithType: (NSCompoundPredicateType)type
        subpredicates: (NSArray *)list
  {
@@ -3418,7 +3600,7 @@ index d07557d..d4e93e3 100644
    if ((self = [super init]) != nil)
      {
        _type = type;
-@@ -684,6 +699,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -684,6 +702,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  
  @end
  
@@ -3447,7 +3629,7 @@ index d07557d..d4e93e3 100644
  @implementation NSComparisonPredicate
  
  + (NSPredicate *) predicateWithLeftExpression: (NSExpression *)left
-@@ -790,7 +827,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -790,7 +830,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
          modi = @"ANY "; 
          break;
        case NSAllPredicateModifier:
@@ -3456,7 +3638,7 @@ index d07557d..d4e93e3 100644
          break;
        default:
          modi = @"?modifier?";
-@@ -805,13 +842,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -805,13 +845,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
          comp = @"<=";
          break;
        case NSGreaterThanPredicateOperatorType:
@@ -3473,7 +3655,7 @@ index d07557d..d4e93e3 100644
          break;
        case NSNotEqualToPredicateOperatorType:
          comp = @"!=";
-@@ -1047,13 +1084,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1047,13 +1087,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
          }
      }
  
@@ -3513,7 +3695,7 @@ index d07557d..d4e93e3 100644
        case NSMatchesPredicateOperatorType:
  #if	GS_USE_ICU == 1
  	return GSICUStringMatchesRegex(leftResult, rightResult, compareOptions);
-@@ -1111,6 +1172,33 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1111,6 +1175,33 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  			      options: compareOptions
  				range: range] == NSOrderedSame ? YES : NO);
  	}
@@ -3547,7 +3729,7 @@ index d07557d..d4e93e3 100644
        case NSInPredicateOperatorType:
  	/* Handle special case where rightResult is a collection
  	 * and leftResult an element of it.
-@@ -1244,6 +1332,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1244,6 +1335,45 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -3579,10 +3761,21 @@ index d07557d..d4e93e3 100644
 +  return name;
 +}
 +
+++ (NSExpression *) expressionForFunction: (NSExpression *)target
++			    selectorName: (NSString *)name
++			       arguments: (NSArray *)args
++{
++  NSMutableArray	*all = [NSMutableArray arrayWithObjects:
++    target, [NSExpression expressionForConstantValue: name], nil];
++
++  if (args) [all addObjectsFromArray: args];
++  return [self expressionForFunction: @"FUNCTION" arguments: all];
++}
++
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1368,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1382,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -3591,7 +3784,7 @@ index d07557d..d4e93e3 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,6 +1378,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,6 +1392,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -3599,7 +3792,7 @@ index d07557d..d4e93e3 100644
    if ([name isEqualToString: @"_add"]) e->_op = @"+";
    else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
    else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
-@@ -1297,6 +1414,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1297,6 +1428,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return e;
  }
  
@@ -3620,7 +3813,7 @@ index d07557d..d4e93e3 100644
  + (NSExpression *) expressionForVariable: (NSString *)string
  {
    GSVariableExpression *e;
-@@ -1327,7 +1458,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1327,7 +1472,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSAggregateExpression alloc]
      initWithExpressionType: NSAggregateExpressionType]);
@@ -3629,7 +3822,7 @@ index d07557d..d4e93e3 100644
    
    return e;
  }
-@@ -1480,6 +1611,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1480,6 +1625,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return nil;
  }
  
@@ -3642,7 +3835,7 @@ index d07557d..d4e93e3 100644
  - (id) collection
  {
    [self subclassResponsibility: _cmd];
-@@ -1523,18 +1660,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1523,18 +1674,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  {
    if ([_obj isKindOfClass: [NSString class]])
      {
@@ -3687,7 +3880,7 @@ index d07557d..d4e93e3 100644
    return [_obj description];
  }
  
-@@ -1872,6 +2030,104 @@ do { \
+@@ -1872,6 +2044,104 @@ do { \
  @end
  
  @implementation GSSubqueryExpression
@@ -3792,7 +3985,7 @@ index d07557d..d4e93e3 100644
  @end
  
  @implementation GSAggregateExpression
-@@ -1893,7 +2149,8 @@ do { \
+@@ -1893,7 +2163,8 @@ do { \
  
  - (NSString *) description
  {
@@ -3802,7 +3995,7 @@ index d07557d..d4e93e3 100644
  }
  
  - (id) collection
-@@ -1959,7 +2216,8 @@ do { \
+@@ -1959,7 +2230,8 @@ do { \
  
        return [NSString stringWithFormat: @"%@ %@ %@", a0, _op, a1];
      }
@@ -3812,7 +4005,7 @@ index d07557d..d4e93e3 100644
  }
  
  - (NSString *) function
-@@ -1981,8 +2239,20 @@ do { \
+@@ -1981,8 +2253,25 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -3823,6 +4016,11 @@ index d07557d..d4e93e3 100644
 +
 +      if (nil == value || [NSNull null] == value)
 +	{
++	  if (_selector == @selector(_eval_FUNCTION:))
++	    {
++	      [eargs addObject: [NSNull null]];
++	      continue;
++	    }
 +	  /* Only a function of several values can leave one out.
 +	   */
 +	  if (_argc > 1 && nil == _op)
@@ -3835,7 +4033,80 @@ index d07557d..d4e93e3 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2132,40 +2402,105 @@ do { \
+@@ -2034,6 +2323,72 @@ do { \
+    return [NSExpression expressionForFunction: _function arguments: args];
+ }
+ 
++/* FUNCTION(target, "selector:", ...) sends a message, as Apple's does.
++ */
++- (id) _eval_FUNCTION: (NSArray *)expressions
++{
++  id			target;
++  SEL			sel;
++  NSMethodSignature	*sig;
++  NSInvocation		*inv;
++  NSUInteger		count = [expressions count];
++  NSUInteger		i;
++  const char		*type;
++
++  if (count < 2)
++    {
++      [NSException raise: NSInvalidArgumentException
++		  format: @"FUNCTION needs an object and a selector"];
++    }
++  target = [expressions objectAtIndex: 0];
++  if (target == [NSNull null]) return nil;
++  sel = NSSelectorFromString([expressions objectAtIndex: 1]);
++  sig = [target methodSignatureForSelector: sel];
++  if (nil == sig || [sig numberOfArguments] != count)
++    {
++      [NSException raise: NSInvalidArgumentException
++		  format: @"%@ does not answer %@ with %u values", target,
++	[expressions objectAtIndex: 1], (unsigned)(count - 2)];
++    }
++  inv = [NSInvocation invocationWithMethodSignature: sig];
++  [inv setTarget: target];
++  [inv setSelector: sel];
++  for (i = 2; i < count; i++)
++    {
++      id	value = [expressions objectAtIndex: i];
++
++      if (*[sig getArgumentTypeAtIndex: i] != _C_ID)
++	{
++	  [NSException raise: NSInvalidArgumentException
++		      format: @"%@ takes something else than an object",
++	    [expressions objectAtIndex: 1]];
++	}
++      if (value == [NSNull null]) value = nil;
++      [inv setArgument: &value atIndex: i];
++    }
++  [inv invoke];
++  type = [sig methodReturnType];
++  if (*type == _C_ID || *type == _C_CLASS)
++    {
++      id	result = nil;
++
++      [inv getReturnValue: &result];
++      return result;
++    }
++  if (*type == _C_VOID || [sig methodReturnLength] > 16) return nil;
++  {
++    uint64_t	bytes[2] = {0, 0};
++
++    [inv getReturnValue: bytes];
++    switch (*type)
++      {
++	case _C_FLT: return [NSNumber numberWithFloat: *(float *)bytes];
++	case _C_DBL: return [NSNumber numberWithDouble: *(double *)bytes];
++	default: return [[[NSNumber alloc] initWithBytes: bytes objCType: type] autorelease];
++      }
++  }
++}
++
+ - (id) _eval__chs: (NSArray *)expressions
+ {
+   return [NSNumber numberWithInt: -[[expressions objectAtIndex: 0] intValue]];
+@@ -2132,40 +2487,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -3962,7 +4233,31 @@ index d07557d..d4e93e3 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2196,7 +2531,7 @@ do { \
+@@ -2192,11 +2612,31 @@ do { \
+ 	[left doubleValue]];
+     }
+ 
++  if ([right isEqualToString: @"NSString"])
++    {
++      return [left isKindOfClass: [NSNumber class]] ? [left stringValue]
++	: [left description];
++    }
++  if ([right isEqualToString: @"NSNumber"])
++    {
++      if ([left isKindOfClass: [NSDate class]])
++	{
++	  return [NSNumber numberWithDouble:
++	    [left timeIntervalSinceReferenceDate]];
++	}
++      return [left isKindOfClass: [NSString class]]
++	? (id)[NSNumber numberWithDouble: [left doubleValue]] : left;
++    }
++  if ([right isEqualToString: @"NSDecimalNumber"])
++    {
++      return [NSDecimalNumber decimalNumberWithString: [left description]];
++    }
++
+   NSLog(@"Cast to unknown type %@", right);
    return nil;
  }
  
@@ -3971,7 +4266,7 @@ index d07557d..d4e93e3 100644
  
  @end
  
-@@ -2427,8 +2762,56 @@ do { \
+@@ -2427,8 +2867,56 @@ do { \
    return l;
  }
  
@@ -4028,7 +4323,7 @@ index d07557d..d4e93e3 100644
    if ([self scanString: @"(" intoString: NULL])
      {
        NSPredicate *r = [self parsePredicate];
-@@ -2529,7 +2912,6 @@ do { \
+@@ -2529,7 +3017,6 @@ do { \
    NSExpression *right;
    NSPredicate *p;
    BOOL negate = NO;
@@ -4036,7 +4331,7 @@ index d07557d..d4e93e3 100644
  
    if ([self scanPredicateKeyword: @"ANY"])
      {
-@@ -2601,41 +2983,11 @@ do { \
+@@ -2601,41 +3088,11 @@ do { \
      }
    else if ([self scanPredicateKeyword: @"CONTAINS"])
      {
@@ -4080,7 +4375,7 @@ index d07557d..d4e93e3 100644
      }
    else
      {
-@@ -2659,14 +3011,6 @@ do { \
+@@ -2659,14 +3116,6 @@ do { \
      }
  
    right = [self parseExpression];
@@ -4095,7 +4390,7 @@ index d07557d..d4e93e3 100644
    p = [NSComparisonPredicate predicateWithLeftExpression: left 
                               rightExpression: right
                               modifier: modifier 
-@@ -2704,6 +3048,38 @@ do { \
+@@ -2704,6 +3153,38 @@ do { \
    return [NSExpression expressionForKeyPath: ident];
  }
  
@@ -4134,7 +4429,7 @@ index d07557d..d4e93e3 100644
  - (NSExpression *) parseSimpleExpression
  {
    unsigned      location;
-@@ -2780,6 +3156,40 @@ do { \
+@@ -2780,6 +3261,40 @@ do { \
      {
        return [NSExpression expressionForEvaluatedObject];
      }
@@ -4175,7 +4470,7 @@ index d07557d..d4e93e3 100644
    if ([self scanString: @"$" intoString: NULL])
      {
        // variable
-@@ -2833,32 +3243,20 @@ do { \
+@@ -2833,32 +3348,20 @@ do { \
                  return [NSExpression expressionForConstantValue:
                    [self nextArg]];
  
@@ -4222,7 +4517,7 @@ index d07557d..d4e93e3 100644
                  break;
              }
          }
-@@ -2868,44 +3266,13 @@ do { \
+@@ -2868,44 +3371,13 @@ do { \
  	
    if ([self scanString: @"\"" intoString: NULL])
      {
@@ -4271,7 +4566,18 @@ index d07557d..d4e93e3 100644
      }
  
    if ([self scanString: @"@" intoString: NULL])
-@@ -3007,7 +3374,8 @@ do { \
+@@ -2932,7 +3404,9 @@ do { \
+     
+   while (YES)
+     {
+-      if ([self scanString: @"(" intoString: NULL])
++      // Apple's names of functions end in a colon: uppercase:(name)
++      if ([self scanString: @"(" intoString: NULL]
++	|| [self scanString: @":(" intoString: NULL])
+         { 
+           // function - this parser allows for (max)(a, b, c) to be properly 
+           // recognized and even (%K)(a, b, c) if %K evaluates to "max"
+@@ -3007,7 +3481,8 @@ do { \
            if (evaluatedObjectExpression != left)
              {
  	      // if both are simple key expressions (identifiers)

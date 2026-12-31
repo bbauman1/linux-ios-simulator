@@ -164,7 +164,13 @@ CALayerContentsFilter const kCAFilterNearest = @"nearest", kCAFilterLinear = @"l
 CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFormatRGBA16Float = @"RGBAh", kCAContentsFormatGray8Uint = @"Gray8";
 CADynamicRange const CADynamicRangeAutomatic = @"automatic", CADynamicRangeStandard = @"standard", CADynamicRangeConstrainedHigh = @"constrainedHigh", CADynamicRangeHigh = @"high";
 CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = @"never", CAToneMapModeIfSupported = @"ifSupported";
-@implementation CALayer { SIM_SWIFT_HALF
+static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
+@interface CALayer (Live)
+- (void)simRefresh;
+- (void)simShowPicture:(id)c;
+@end
+@implementation CALayer { SIM_SWIFT_HALF  // must stay the first
+  BOOL _live; CGRect _liveRect; uint64_t _liveSeen;
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
   CGColorRef _background, _border, _shadow;
@@ -173,6 +179,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
+  __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
 @synthesize duration = _duration, repeatCount = _repeatCount, repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
@@ -203,7 +210,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
 - (SrLayer *)srLayer { return _sr; }
 - (BOOL)simOnScreen {
   CALayer *l = self;
-  while (l->_superlayer) l = l->_superlayer;
+  for (CALayer *up; (up = l->_superlayer ?: l->_masked); ) l = up;
   return l.simIsScreenRoot;
 }
 // Tells a tree's layers that they came on the screen or left it. As measured on iOS 27.2: at once, children first, hidden ones too, and
@@ -228,6 +235,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
 - (void)simCancelTree {
   [self removeAllAnimations];
   for (CALayer *l in [_subs copy]) [l simCancelTree];
+  [_mask simCancelTree];
 }
 
 // Every animatable property goes through here, so UIView animation blocks work
@@ -427,7 +435,30 @@ COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
   sr_layer_set_shadow_path(_sr, SIMPath(copy));
 }
 - (void)setContents:(id)c {
+  BOOL live = [c respondsToSelector:@selector(simCopyImageIn:)];
+  if (live != _live) {
+    CGRect part = self.contentsRect;
+    _live = live;
+    if (live) {
+      static dispatch_once_t once;
+      dispatch_once(&once, ^{ gLive = [NSHashTable weakObjectsHashTable]; });
+      [gLive addObject:self];
+      sr_layer_set(_sr, SR_CONTENTS_RECT, (double[]){0, 0, 1, 1}, 4);  // the picture is only the part itself
+    } else [gLive removeObject:self];
+    self.contentsRect = part;
+  }
   _contents = c;
+  if (live) { _liveSeen = 0; return; }
+  [self simShowPicture:c];
+}
+- (void)simRefresh {
+  uint64_t now = [_contents simChanges] + 1;
+  if (now == _liveSeen) return;
+  _liveSeen = now;
+  [self simShowPicture:(__bridge_transfer id)[_contents simCopyImageIn:_liveRect]];
+}
+void SIMRefreshLiveContents(void) { for (CALayer *l in gLive.allObjects) [l simRefresh]; }
+- (void)simShowPicture:(id)c {
   SrImage *i = [c isKindOfClass:[SIMCGImage class]] ? ((SIMCGImage *)c)->_i : NULL;
   // A CGImage has no scale of its own; the layer says how many of its pixels make a point.
   if (i && _contentsScale > 0 && _contentsScale != 1 && sr_image_scale(i) == 1) {
@@ -450,8 +481,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSUInteger i = [Gravities() indexOfObject:g];
   sr_layer_set_number(_sr, SR_CONTENTS_GRAVITY, i == NSNotFound ? 0 : i);
 }
-- (CGRect)contentsRect { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_RECT, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
-- (void)setContentsRect:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; [self simSet:SR_CONTENTS_RECT values:v count:4]; }
+- (CGRect)contentsRect { if (_live) return _liveRect; double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_RECT, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
+- (void)setContentsRect:(CGRect)r { if (_live) { _liveRect = r; _liveSeen = 0; return; } double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; [self simSet:SR_CONTENTS_RECT values:v count:4]; }
 - (CGRect)contentsCenter { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_CENTER, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
 - (void)setContentsCenter:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(_sr, SR_CONTENTS_CENTER, v, 4); }
 - (CALayerContentsFilter)magnificationFilter { return [self simNumber:SR_CONTENTS_FILTER] == SR_FILTER_NONE ? kCAFilterNearest : kCAFilterLinear; }
@@ -463,7 +494,11 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
-- (void)setMask:(CALayer *)m { _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
+- (void)setMask:(CALayer *)m {
+  if (m != _mask && _mask && _mask->_masked == self) { [_mask simCancelTree]; _mask->_masked = nil; }
+  if (m) m->_masked = self;
+  _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL);
+}
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
@@ -586,6 +621,7 @@ static id OwnInit(CALayer *l) {
   return self;
 }
 - (instancetype)presentationLayer {
+  if (_model) return self;
   CALayer *copy = [[[self class] alloc] initWithLayer:self];
   double v[64], now = SIMNow();
   for (int p = 0; p < SR_LAYER_PROPERTY_COUNT; p++) {
@@ -648,6 +684,7 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
 NSUInteger SIMLayoutStamp;
 - (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
 - (BOOL)needsLayout { return _needsLayout; }
+- (BOOL)simIsLayingOut { return _isLayingOut; }
 - (void)layoutSublayers {
   id<CALayerDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(layoutSublayersOfLayer:)]) [d layoutSublayersOfLayer:self];

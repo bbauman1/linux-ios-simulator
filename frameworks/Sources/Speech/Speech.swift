@@ -93,7 +93,8 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
   /// The user is asked once. With SIM_SPEECH the answer is yes without a question, and with SIM_SPEECH=deny no.
   private static let refusedKey = "simulator.SpeechRefused"
   open class func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { !UserDefaults.standard.bool(forKey: key) ? .notDetermined : said.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: refusedKey) ? .denied : .authorized }
-  open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { 
+  open class func requestAuthorization(_ handler: @escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) {
+    nonisolated(unsafe) let handler = handler
     let finish: @Sendable () -> Void = { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { handler(authorizationStatus()) } }
     if said != nil || UserDefaults.standard.bool(forKey: key) { return finish() }
     simulatorAsk(forAccessTo: "speech", purposes: ["NSSpeechRecognitionUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Speech Recognition") { UserDefaults.standard.set(!$0, forKey: refusedKey); finish() }

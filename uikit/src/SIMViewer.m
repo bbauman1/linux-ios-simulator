@@ -146,6 +146,11 @@ static BOOL Turn(void) {
         if (e.request_id) simlink_reply_ok(link, e.request_id);
         break;
       }
+      case SIMLINK_OPEN_URL: {
+        NSString *problem = started ? SIMHostOpenLink(e.text ? @(e.text) : @"") : @"the app has not started";
+        if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
+        break;
+      }
       case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
       default:
         if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");

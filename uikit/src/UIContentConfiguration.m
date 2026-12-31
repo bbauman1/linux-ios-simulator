@@ -4,6 +4,8 @@
 - (id)copyWithZone:(NSZone *)z {
   UIListContentTextProperties *p = [UIListContentTextProperties new];
   p.font = _font; p.color = _color; p.numberOfLines = _numberOfLines; p.alignment = _alignment; p.lineBreakMode = _lineBreakMode;
+  p.adjustsFontSizeToFitWidth = _adjustsFontSizeToFitWidth; p.adjustsFontForContentSizeCategory = _adjustsFontForContentSizeCategory;
+  p.allowsDefaultTighteningForTruncation = _allowsDefaultTighteningForTruncation; p.minimumScaleFactor = _minimumScaleFactor;
   return p;
 }
 @end
@@ -141,6 +143,7 @@ static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTe
 - (id<UIContentConfiguration>)configuration { return [_config copy]; }
 static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTextProperties *p) {
   l.font = p.font; l.textColor = p.color; l.numberOfLines = p.numberOfLines; l.textAlignment = p.alignment; l.lineBreakMode = p.lineBreakMode;
+  l.adjustsFontSizeToFitWidth = p.adjustsFontSizeToFitWidth; l.minimumScaleFactor = p.minimumScaleFactor;
   if (a) l.attributedText = a; else l.text = s;
 }
 - (void)setConfiguration:(id<UIContentConfiguration>)c {

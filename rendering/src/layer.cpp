@@ -1,6 +1,7 @@
 // The layer tree: properties, geometry, compositing and the surface.
 #include "layer.h"
 #include "frame.h"
+#include "tilted_rows.h"
 
 #include "include/effects/SkBlenders.h"
 #include "include/core/SkBlender.h"
@@ -754,17 +755,25 @@ struct Renderer {
                 const SkMatrix m = canvas->getLocalToDeviceAs3x3();
                 const float area = std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY());
                 const bool wide = 3 * sigma * std::sqrt(area) > 128 || (sigma > 0 && area * cast.getBounds().width() * cast.getBounds().height() > 500000);
+                const bool large = wide || area * cast.getBounds().width() * cast.getBounds().height() > 40000;
                 if (sigma > 0 && !wide) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
                 canvas->save();
                 canvas->translate((float)o[0], (float)o[1]);
-                if (wide) {
-                    SkPaint soft;
-                    soft.setImageFilter(soft_blur(sigma, turns()));
-                    const SkRect b = cast.getBounds().makeOutset(1, 1);
-                    canvas->saveLayer(&b, &soft);
+                SkRect hidden = SkRect::MakeEmpty();  // by the layer itself
+                if (opacity >= 1 && p.color(SR_BACKGROUND_COLOR).a >= 1 && l->kind != SR_LAYER_SHAPE) {
+                    const float in = 1 + 0.3f * (float)p.num(SR_CORNER_RADIUS);
+                    hidden = p.bounds().makeInset(in, in).makeOffset(-(float)o[0], -(float)o[1]);
                 }
-                canvas->drawPath(cast, paint);
-                if (wide) canvas->restore();
+                if ((!large && m.isScaleTranslate()) || sigma * std::sqrt(area) < 8 || !coarse_shadow(canvas, cast, sigma, sk(c), hidden)) {
+                    if (wide) {
+                        SkPaint soft;
+                        soft.setImageFilter(soft_blur(sigma, turns()));
+                        const SkRect b = cast.getBounds().makeOutset(1, 1);
+                        canvas->saveLayer(&b, &soft);
+                    }
+                    canvas->drawPath(cast, paint);
+                    if (wide) canvas->restore();
+                }
                 canvas->restore();
                 shadow = false;
             } else {
