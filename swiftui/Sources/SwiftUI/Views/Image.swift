@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Image: View, Equatable, Sendable {
+public struct Image: Equatable, Sendable {
     public typealias Body = Never
     public enum Scale: Hashable, Sendable { case small, medium, large }
     public enum ResizingMode: Hashable, Sendable { case tile, stretch }
@@ -88,7 +88,7 @@ extension Image {
         }
     }
 }
-extension Image: PrimitiveView {
+extension Image: View, PrimitiveView {
     /// An app's own symbols are drawn like the system's.
     fileprivate var found: Source { if case .named(let name) = source, CustomSymbol.isOwn(name) { .system(CustomSymbol.prefix + name) } else { source } }
     private var isTinted: Bool { if case .system = found { renderingMode != .original } else { renderingMode == .template } }

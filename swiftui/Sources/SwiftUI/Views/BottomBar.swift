@@ -13,7 +13,7 @@ struct BottomBar: View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
             ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
-                if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
+                if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil).trait { if entry.placement.isStatus { $0.isBarStatus = true } } }
                 else if usesGlass, entry.isFlexible { Spacer(minLength: 0) }
                 else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
             }.environment(\.stackAxis, .horizontal)) { children in
@@ -56,13 +56,14 @@ struct BottomBar: View {
     }
     @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end, except for one text alone.
-        let items = children.filter { !$0.traits.splitsBarGlass }
+        let items = children.filter { !$0.traits.splitsBarGlass && !$0.traits.isBarStatus }, status = children.filter(\.traits.isBarStatus)
         let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
         // On an iPad everything is in the middle, unless spacers push it apart.
         let hasSpacer = items.contains(where: \.traits.isSpacer)
         HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
-            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer || items.count == 1 && first ? .center : .leading).frame(height: isWide ? 45 : 44)
+            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer || items.count == 1 && first && status.isEmpty ? .center : .leading).frame(height: isWide ? 45 : 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
+            .overlay { HStack(spacing: 8) { ForEach(status, id: \.id) { $0 } }.padding(.top, 5) }
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))
     }
 }
