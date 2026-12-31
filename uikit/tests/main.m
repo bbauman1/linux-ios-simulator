@@ -6042,6 +6042,15 @@ static void TestMovedCaret(void) {
   v.text = @"a";
   CHECK(empty == 0 && [v caretRectForPosition:v.beginningOfDocument].origin.x == 0);
 }
+static void TestContainerOfTheApp(void) {
+  // A container without a size takes the width of its text view, so the text has lines.
+  NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
+  NSTextContainer *c = [[NSTextContainer alloc] initWithSize:CGSizeZero]; [l addTextContainer:c];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectZero textContainer:c];
+  v.scrollEnabled = NO;
+  v.text = @"Good design begins with clear structure and careful details";
+  CHECK(c.widthTracksTextView && [v sizeThatFits:CGSizeMake(120, CGFLOAT_MAX)].height > 3 * v.font.lineHeight);
+}
 static void TestTimeZone(void) {
   const char *was = getenv("TZ");
   NSString *before = was ? @(was) : nil;
@@ -10476,6 +10485,7 @@ int main(int argc, char **argv) {
     TestPlaceholders(dir);
     TestTextItems(dir);
     TestTimeZone();
+    TestContainerOfTheApp();
     TestMovedCaret();
     TestLooseCoordinateSpaces();
     TestInsetKeepsPossibleOffset();
