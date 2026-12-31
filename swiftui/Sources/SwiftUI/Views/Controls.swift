@@ -766,7 +766,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
-                HStack(spacing: 1) {
+                SegmentLayout(spacing: 1) {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {

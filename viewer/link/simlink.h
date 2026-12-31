@@ -27,7 +27,7 @@ typedef enum {
     SIMLINK_TREE,          /* answer with simlink_reply_tree */
     SIMLINK_IDLE,          /* answer with simlink_reply_ok once settled */
     SIMLINK_APPEARANCE,    /* dark */
-    SIMLINK_LOCATION,      /* latitude, longitude, speed, course, heading */
+    SIMLINK_LOCATION,      /* latitude, longitude, altitude, speed, course, heading */
     SIMLINK_ROUTE,         /* text: points and times */
     SIMLINK_BUSY,          /* what the app waits for */
     SIMLINK_PUSH,          /* text: the APNs payload as JSON */
@@ -53,7 +53,7 @@ typedef struct {
     int64_t touch_id;
     double x, y;
     double time_ms; /* use this, not arrival time, to work out velocity */
-    double latitude, longitude;
+    double latitude, longitude, altitude;
     double speed, course, heading; /* NaN if not given */
     double screen_width, screen_height; /* the whole screen. On an iPad, width can be less: the app has part of it */
     int by_app;       /* the turn is an answer to simlink_ask_to_turn */

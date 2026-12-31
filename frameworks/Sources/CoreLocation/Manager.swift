@@ -18,7 +18,7 @@ enum Device {
     let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     return CLLocationCoordinate2DIsValid(coordinate) ? coordinate : nil
   }()
-  nonisolated(unsafe) private static var pace = Pace(), facing = 0.0, turned: Double? = ProcessInfo.processInfo.environment["SIM_HEADING"].flatMap(Double.init).flatMap(direction)
+  nonisolated(unsafe) private static var pace = Pace(), height: Double?, facing = 0.0, turned: Double? = ProcessInfo.processInfo.environment["SIM_HEADING"].flatMap(Double.init).flatMap(direction)
   /// How the device moves. A minus says that it isn't known, as in CLLocation.
   struct Pace { var speed = -1.0, course = -1.0 }
   private static let key = "simulator.CLAuthorization", fixed = ProcessInfo.processInfo.environment["SIM_LOCATION"]
@@ -28,8 +28,8 @@ enum Device {
 
   static var coordinate: CLLocationCoordinate2D? { lock.withLock { place } }
   static var location: CLLocation? {
-    let (here, now) = lock.withLock { (place, pace) }
-    return here.map { CLLocation(coordinate: $0, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, course: now.course, courseAccuracy: now.course < 0 ? -1 : 5, speed: now.speed, speedAccuracy: now.speed < 0 ? -1 : 0.5, timestamp: Date()) }
+    let (here, now, high) = lock.withLock { (place, pace, height) }
+    return here.map { CLLocation(coordinate: $0, altitude: high ?? 0, horizontalAccuracy: 5, verticalAccuracy: high == nil ? -1 : 3, course: now.course, courseAccuracy: now.course < 0 ? -1 : 5, speed: now.speed, speedAccuracy: now.speed < 0 ? -1 : 0.5, timestamp: Date()) }
   }
   static var isMoving: Bool { lock.withLock { pace.speed > 0 } }
   /// Where the top of the device points: where it was turned to, or else where it went last, or else north.
@@ -55,8 +55,8 @@ enum Device {
     for manager in lock.withLock({ stored = new; return managers.compactMap(\.manager) }) { manager.tellStatus() }
     tellWatchers()
   }
-  static func move(to new: CLLocationCoordinate2D, _ newPace: Pace = Pace()) {
-    let (old, all) = lock.withLock { () -> (CLLocationCoordinate2D?, [CLLocationManager]) in let old = place; place = new; pace = newPace; if newPace.course >= 0 { facing = newPace.course }; return (old, managers.compactMap(\.manager)) }
+  static func move(to new: CLLocationCoordinate2D, altitude: Double? = nil, _ newPace: Pace = Pace()) {
+    let (old, all) = lock.withLock { () -> (CLLocationCoordinate2D?, [CLLocationManager]) in let old = place; place = new; height = altitude; pace = newPace; if newPace.course >= 0 { facing = newPace.course }; return (old, managers.compactMap(\.manager)) }
     for manager in all { manager.moved(from: old, to: new); manager.turned() }
     tellWatchers()
   }
@@ -86,10 +86,10 @@ enum Device {
   let new = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
   if CLLocationCoordinate2DIsValid(new) { Route.stop(); Device.move(to: new) }
 }
-/// The same with a speed in meters a second and a course in degrees. NaN stands for what isn't known.
-@_cdecl("tapsim_move") public func moveDevice(_ latitude: Double, _ longitude: Double, _ speed: Double, _ course: Double) {
+/// The same with meters above the sea, a speed in meters a second and a course in degrees. NaN stands for what isn't known.
+@_cdecl("tapsim_move") public func moveDevice(_ latitude: Double, _ longitude: Double, _ altitude: Double, _ speed: Double, _ course: Double) {
   let new = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-  if CLLocationCoordinate2DIsValid(new) { Route.stop(); Device.move(to: new, .init(speed: speed >= 0 ? speed : -1, course: Device.direction(course) ?? -1)) }
+  if CLLocationCoordinate2DIsValid(new) { Route.stop(); Device.move(to: new, altitude: altitude.isFinite ? altitude : nil, .init(speed: speed >= 0 ? speed : -1, course: Device.direction(course) ?? -1)) }
 }
 /// Turns the device's top to a direction. NaN lets it point where the device goes again.
 @_cdecl("tapsim_set_heading") public func setDeviceHeading(_ degrees: Double) { Device.turn(to: Device.direction(degrees)) }

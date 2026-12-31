@@ -682,6 +682,7 @@ export const actions: Record<string, Action> = {
     input: {
       latitude: z.number().min(-90).max(90).optional(),
       longitude: z.number().min(-180).max(180).optional(),
+      altitude: z.number().optional().describe("Meters above the sea"),
       speed: z.number().min(0).optional().describe("Meters a second that the device says it moves with. It stays where it is; use follow_route to move"),
       course: z.number().min(0).max(360).optional().describe("Direction of the movement in degrees, clockwise from north"),
       heading: z.number().min(0).max(360).optional().describe("Where the top of the device points, in degrees. Without it the compass follows the course"),
@@ -689,7 +690,7 @@ export const actions: Record<string, Action> = {
     },
     run: async (sim, { settle_timeout, ...place }) => {
       if ((place.latitude === undefined) !== (place.longitude === undefined)) throw new Error("Give latitude and longitude together");
-      if (place.latitude === undefined && (place.heading === undefined || place.speed !== undefined || place.course !== undefined)) {
+      if (place.latitude === undefined && (place.heading === undefined || place.altitude !== undefined || place.speed !== undefined || place.course !== undefined)) {
         throw new Error("Give latitude and longitude. Only heading works without them");
       }
       await sim.request("location", place);
@@ -700,17 +701,17 @@ export const actions: Record<string, Action> = {
   follow_route: action({
     description: "Move the device along a line, once a second, with speed, course and heading. Answers at once while the device goes on. set_location ends it",
     input: {
-      points: z.string().optional().describe('Latitude and longitude of each point: "40.7,-74.0 40.71,-74.01"'),
-      gpx: z.string().optional().describe("A GPX file instead of points: its track, route or waypoints"),
+      points: z.string().optional().describe('Latitude and longitude of each point, and its altitude in meters if wanted: "40.7,-74.0 40.71,-74.01" or "40.7,-74.0,12 40.71,-74.01,30"'),
+      gpx: z.string().optional().describe("A GPX file instead of points: its track, route or waypoints, with their altitudes"),
       speed: z.number().positive().optional().describe("Meters a second. 1.4 is a walk and the default, 4 a bicycle, 14 a car in town. A GPX file with times keeps its own pace without it"),
       settle_timeout: settleTimeout,
     },
     run: async (sim, input) => {
       if ((input.points === undefined) === (input.gpx === undefined)) throw new Error("Give either points or gpx");
-      if (input.points !== undefined && !/^\s*-?[\d.]+\s*,\s*-?[\d.]+([\s;]+-?[\d.]+\s*,\s*-?[\d.]+)+\s*$/.test(input.points)) {
+      if (input.points !== undefined && !/^\s*-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2}([\s;]+-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2})+\s*$/.test(input.points)) {
         throw new Error('points needs two or more places, such as "40.7,-74.0 40.71,-74.01"');
       }
-      const route = input.gpx !== undefined ? readGpx(readFileSync(input.gpx, "utf8")) : { points: input.points!.replace(/\s*,\s*/g, ",").trim().replace(/[\s;]+/g, " "), timed: false };
+      const route = input.gpx !== undefined ? readGpx(readFileSync(input.gpx, "utf8")) : { points: input.points!.replace(/\s*,\s*/g, ",").trim().split(/[\s;]+/).map((p) => p.split(",").length > 2 ? p : `${p},nan`).join(" "), timed: false };
       const ownPace = route.timed && input.speed === undefined;
       await sim.request("route", ownPace ? { points: route.points } : { points: untimed(route), speed: input.speed ?? 1.4 });
       return afterwards(sim, input.settle_timeout);

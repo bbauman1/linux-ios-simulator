@@ -10,8 +10,10 @@ import UserNotifications
   func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) { entered.append(region.identifier) }
 }
 @main struct RouteTests {
-  static func follow(_ points: [Double], times: [Double]? = nil, speed: Double = 0) -> String? {
-    followRoute(points, times, Int32(points.count / 2), speed).map { text in defer { free(text) }; return String(cString: text) }
+  static func follow(_ points: [Double], altitudes: [Double]? = nil, times: [Double]? = nil, speed: Double = 0) -> String? {
+    var all: [Double] = []
+    for i in 0..<points.count / 2 { all += [points[2 * i], points[2 * i + 1]]; all.append(altitudes?[i] ?? .nan) }
+    return followRoute(all, times, Int32(points.count / 2), speed).map { text in defer { free(text) }; return String(cString: text) }
   }
   @MainActor static func main() async throws {
     setenv("SIM_LOCATION", "0,0", 1); func rest(_ s: Double = 0.1) async { try? await Task.sleep(for: .seconds(s)) }
@@ -20,7 +22,7 @@ import UserNotifications
 
     // Turned and moved by hand
     setDeviceHeading(-90); await rest(); same(walker.headings.last?.magneticHeading, 270, "turned west"); setDeviceHeading(270.4); await rest(); same(walker.headings.count, 2, "less than the filter")
-    moveDevice(0, 0.001, 3, 90); await rest(); same(walker.places.last?.speed, 3, "speed"); same(walker.places.last?.course, 90, "course"); same(walker.headings.count, 2, "a turned device stays so")
+    moveDevice(0, 0.001, 250, 3, 90); await rest(); same(walker.places.last?.altitude, 250, "altitude"); same(walker.places.last?.verticalAccuracy, 3, "a known altitude"); same(walker.places.last?.speed, 3, "speed"); same(walker.places.last?.course, 90, "course"); same(walker.headings.count, 2, "a turned device stays so")
     setDeviceHeading(.nan); await rest(); same(walker.headings.last?.trueHeading, 90, "looks where it goes"); setDeviceLocation(0, 0); await rest(); same(walker.places.last?.course, -1, "set down"); same(manager.heading?.trueHeading, 90, "still looks there")
 
     // Only large moves
@@ -39,7 +41,8 @@ import UserNotifications
     same(walker.places[3].coordinate.longitude, 0.001, "arrived"); same(walker.places[3].speed, 0, "and stands"); same(walker.entered, ["corner"], "came by"); same(manager.heading?.trueHeading.rounded(), 90, "looks east")
 
     // By a file's times, over the line where the day changes, and stopped by hand
-    walker.places = []; same(follow([0, 179.999, 0, -179.999], times: [10, 14]), nil, "times"); await rest(1.2)
+    walker.places = []; same(follow([0, 179.999, 0, -179.999], altitudes: [100, 140], times: [10, 14]), nil, "times"); await rest(1.2)
+    check(abs(walker.places.last!.altitude - 110) < 1, "climbs: \(walker.places.last!.altitude)")
     check(abs(abs(walker.places.last!.coordinate.longitude) - 179.9995) < 0.0001, "over the line: \(walker.places.last!.coordinate.longitude)"); setDeviceLocation(5, 5); await rest(1.2); same(walker.places.last?.coordinate.latitude, 5, "stopped"); same(walker.places.count, 3, "no more steps")
     finish("Routes")
   }

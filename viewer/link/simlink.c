@@ -361,6 +361,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->time_ms = number(json, "time");
     e->latitude = number_or_nan(json, "latitude");
     e->longitude = number_or_nan(json, "longitude");
+    e->altitude = number_or_nan(json, "altitude");
     e->speed = number_or_nan(json, "speed");
     e->course = number_or_nan(json, "course");
     e->heading = number_or_nan(json, "heading");
@@ -913,12 +914,13 @@ const char *simlink_app_waits_for(void) {
     return loading ? loading() : NULL;
 }
 
-/* "latitude,longitude latitude,longitude ...", with the seconds as a third number of each point if there is no speed. */
+/* "latitude,longitude,altitude ...", with "nan" for an altitude that isn't known, and the seconds as a fourth number of each point if there
+   is no speed. */
 static char *follow_route(const char *text, double speed) {
     char *(*follow)(const double *, const double *, int32_t, double);
     *(void **)&follow = dlsym(RTLD_DEFAULT, "tapsim_follow_route");
     if (!follow) return strdup("the app does not use CoreLocation");
-    const size_t each = isnan(speed) ? 3 : 2;
+    const size_t each = isnan(speed) ? 4 : 3;
     size_t count = 0, cap = strlen(text) / 2 + 1;
     double *all = malloc(cap * sizeof *all), *points = malloc(cap * sizeof *points), *times = malloc(cap * sizeof *times);
     char *problem = NULL;
@@ -933,11 +935,10 @@ static char *follow_route(const char *text, double speed) {
         }
         const size_t n = count / each;
         for (size_t i = 0; i < n; i++) {
-            points[2 * i] = all[each * i];
-            points[2 * i + 1] = all[each * i + 1];
-            if (each == 3) times[i] = all[3 * i + 2];
+            memcpy(points + 3 * i, all + each * i, 3 * sizeof *points);
+            if (each == 4) times[i] = all[4 * i + 3];
         }
-        problem = follow(points, each == 3 ? times : NULL, (int32_t)n, speed);
+        problem = follow(points, each == 4 ? times : NULL, (int32_t)n, speed);
     }
     free(all);
     free(points);
@@ -964,13 +965,13 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         return 1;
     }
     if (e->type == SIMLINK_LOCATION) {
-        void (*move)(double, double, double, double);
+        void (*move)(double, double, double, double, double);
         void (*turn)(double);
         *(void **)&move = dlsym(RTLD_DEFAULT, "tapsim_move");
         *(void **)&turn = dlsym(RTLD_DEFAULT, "tapsim_set_heading");
         if (!move || !turn) { simlink_reply_error(l, e->request_id, "the app does not use CoreLocation"); return 1; }
         if (!isnan(e->heading)) turn(e->heading);
-        if (!isnan(e->latitude)) move(e->latitude, e->longitude, e->speed, e->course);
+        if (!isnan(e->latitude)) move(e->latitude, e->longitude, e->altitude, e->speed, e->course);
         simlink_reply_ok(l, e->request_id);
         return 1;
     }
