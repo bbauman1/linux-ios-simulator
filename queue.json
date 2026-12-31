@@ -92,7 +92,9 @@
    "sha": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
    "title": "More icons for symbols that open source apps use",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nAbout 60 open source apps use 1,019 symbol names. 102 of them showed as question marks here. Now only company marks and names that Apple doesn't have either are left.\n\n- 153 icons (outlined, solid and with badges), drawn for this project or put together from Phosphor's (MIT). Nothing was copied or traced from Apple's artwork.\n- Sizes and color layers of all but the newest 15 were measured on iOS 18.0 and 27.2, as numbers only.\n- Checked by eye on a sheet, in one color and in palette colors. The symbols test passes.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798678066.7438653
+   "since": 1798678066.7438653,
+   "ok": "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd",
+   "on": "d8cc5a8fe75a9e659ef654add7faad5cdf812fc5"
   }
  ],
  "refused": {
@@ -106,8 +108,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798678186.2753375,
-  "beat": 1798678186.2753375
+  "since": 1798678191.2769268,
+  "beat": 1798678191.2769268
  },
  "limit": 8,
  "runs": [
@@ -191,18 +193,6 @@
    ],
    "since": 1798677998.4877827,
    "beat": 1798678106.002933
-  },
-  {
-   "by": "e2d6e887",
-   "kind": "check",
-   "prs": [
-    1000095
-   ],
-   "shas": [
-    "ca1b634f0e0e6883abd18e6d4cf0f3fd476eebfd"
-   ],
-   "since": 1798678071.8008223,
-   "beat": 1798678178.7897139
   }
  ],
  "failed": [],
