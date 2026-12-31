@@ -67,6 +67,7 @@ import Testing
                       ("struct Row {\n  let id: Int\n  private var open = false\n}", true), ("struct Row {\n  let id: Int\n  private var open: Bool?\n}", true),
                       ("struct Row {\n  private let id: Int\n  private var open: Bool { true }\n}", false),
                       ("import SwiftUI\nextension View { func a() -> some View { if #available(iOS 26, *) { return b() }; return self } }", true),
+                      ("func a(_ r: @escaping R) { b(Observations(r)) }", true), ("let a = Observations { m.x }", false),
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
                       ("struct R { init(f: @escaping F = R.go) {}\n  @concurrent static func go() async {} }", true), ("struct R { init(f: @escaping F = { }) {}\n  @concurrent static func go() async {} }", false),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])

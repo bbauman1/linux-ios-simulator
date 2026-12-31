@@ -1022,6 +1022,11 @@ final class Rewriter: SyntaxVisitor {
         }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
+        // Swift 6.3 passes a function on the main actor to this one wrongly, and the app crashes. Closures without an actor work.
+        if ["Observations", "Observation.Observations"].contains(called), n.arguments.count + (n.trailingClosure == nil ? 0 : 1) == 1, n.arguments.first?.label == nil {
+            let closure = n.trailingClosure ?? n.arguments.first?.expression.as(ClosureExprSyntax.self)
+            if closure.map({ $0.signature?.attributes.trimmedDescription.contains("@MainActor") == true }) ?? true { edits.append((range(n.calledExpression), "FoundationAdditions._simObserved")) }
+        }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Foundation for Linux answers with NSURL

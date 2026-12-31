@@ -230,6 +230,8 @@ public enum ToolSteps {
             || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
             // A default argument that names a function which runs elsewhere: Swift 6.3 crashes
             || text.contains("@concurrent") && text.contains(#/@escaping [^=\n]*= *[A-Z]\w*\.[a-z]/#)
+            // A function on the main actor to observe: Swift 6.3 crashes
+            || text.contains("Observations(") || text.contains(#/\bObservations *\{ *@MainActor/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4

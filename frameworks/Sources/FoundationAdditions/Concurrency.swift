@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Observation
 
 /// Tasks can prefer a queue, as on Apple's platforms.
 extension DispatchQueue: @retroactive TaskExecutor {
@@ -19,6 +20,18 @@ public struct _SimSequence<Element, Failure: Error>: AsyncSequence, @unchecked S
   let make: () -> any AsyncIteratorProtocol<Element, Failure>
   public init<S: AsyncSequence>(_ base: S) where S.Element == Element, S.Failure == Failure { make = { base.makeAsyncIterator() } }
   public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(base: make()) }
+}
+
+/// `Observations(read)` for a function on the main actor. Swift 6.3 loses the function's data when it turns it into one that
+/// carries its actor, so the app crashes. A closure that is made on the main actor keeps it.
+public func _simObserved<Element: Sendable, Failure: Error>(_ read: @escaping @MainActor @Sendable () throws(Failure) -> Element) -> Observations<Element, Failure> {
+  typealias Make = (@escaping @MainActor @Sendable () throws(Failure) -> Element) -> Observations<Element, Failure>
+  let make: @MainActor (@escaping @MainActor @Sendable () throws(Failure) -> Element) -> Observations<Element, Failure> = observedOnMain
+  // Only makes the closure, so it may run on any thread.
+  return withoutActuallyEscaping(make) { unsafeBitCast($0, to: Make.self)(read) }
+}
+@MainActor private func observedOnMain<Element: Sendable, Failure: Error>(_ read: @escaping @MainActor @Sendable () throws(Failure) -> Element) -> Observations<Element, Failure> {
+  Observations { () throws(Failure) -> Element in try read() }
 }
 
 extension NSError {
