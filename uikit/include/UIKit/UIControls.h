@@ -34,6 +34,9 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 @interface UISlider : UIControl
 @property(nullable, nonatomic, copy) UISliderTrackConfiguration *trackConfiguration;
 @property(nonatomic) UISliderStyle sliderStyle;
+/// As for buttons: the Mac style is only for apps on a Mac.
+@property(nonatomic) UIBehavioralStyle preferredBehavioralStyle;
+@property(nonatomic, readonly) UIBehavioralStyle behavioralStyle;
 @property(nonatomic) float value, minimumValue, maximumValue;
 - (void)setValue:(float)value animated:(BOOL)animated;
 @property(nonatomic, getter=isContinuous) BOOL continuous;
