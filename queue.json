@@ -1,13 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000188,
+   "branch": "viewer/try-update",
+   "sha": "593884f30e98534ea4441369fc3f37a9f939df35",
+   "title": "Compare only what apps saved when trying an update",
+   "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
+   "since": 1798691462.4016495,
+   "hurry": true
+  },
+  {
    "pr": 1000178,
    "branch": "uikit-bridge/grdb-combine",
    "sha": "97ec0a05c6f2861c2886600825ebadc94c35177f",
    "title": "GRDB's publishers, private classes in generic types, and queues that override addOperation",
    "body": "GRDB built, but without `ValueObservation.publisher` and its other publishers: it is on the list of packages that are built as for Linux, so it never saw Combine. Taking it off the list works for its newest version only.\n\n- New toolchain key `linuxPackageModulePaths` shows chosen modules to a single package of that list. GRDB gets Combine and nothing else.\n- Combine says that `DispatchWorkItemFlags` is Sendable, as Apple's Dispatch does. GRDB 7.6 needs that in Swift 6 mode.\n- The rewriter turned a private class inside a generic type into a fileprivate one, although the types next to it stayed private. GRDBQuery didn't build because of that.\n- A module may subclass `OperationQueue` and override `addOperation(_ block:)` again. simbuild notices that and leaves the replacement out of that module.\n- GRDB's and Kingfisher's demo apps are in `scripts/outside-apps.txt`, so releases build and open them, and each branch does in its check.\n\nTested: GRDB 6.29.3's Combine demo (with GRDBQuery) and 7.6.1's demo build unedited, open without a network and list the players from their databases. GRDB 7.12.1's and Kingfisher's demo apps build and open as well. New cases in `LinuxPackageTests` and `objc-calls` pass; the second one fails without the change. New: `QueueOverrideTests`.\n\nNot tested: GRDB with the compiler for apps with Objective-C, whose settings are unchanged.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798690255.021747,
-   "hurry": true,
+   "hurry": false,
    "ok": "97ec0a05c6f2861c2886600825ebadc94c35177f",
    "on": "f0bff9ad959f40afe7c25724da295e377a94a7a1"
   },
@@ -150,7 +159,8 @@
    "sha": "d9e84c2dd6ae3322e99eb02619cfccbf2e473322",
    "title": "Held keys on iOS 27's keyboard as measured",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nOn iOS 26 and later a held letter key now looks as on iOS 27.2, where it was a guess before:\n\n- The large letter is in a bubble of its own (57 x 65 points, 4 above the key). Before, bubble and key were one piece that covered the key.\n- The key turns light gray and keeps its letter. The space bar turns darker.\n\nMeasured from a recording of Apple's simulator, in light mode, in the middle of the keyboard. Dark mode and keys at the screen's edge weren't measured. The look before iOS 26 is unchanged.\n\nChecked by typing in an app and comparing recordings side by side.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798691104.1006927
+   "since": 1798691104.1006927,
+   "hurry": false
   },
   {
    "pr": 1000185,
@@ -158,7 +168,8 @@
    "sha": "0acca11062ea83f1735aad749dca99d3c3dc57e0",
    "title": "Share sheet: files, Save to Files and gray close buttons",
    "body": "The share sheet, from reports by apps built with tapsim.\n\n- Shared items that can be files are written into the app's folder for temporary files, and the log says where. The sheet says what they are, such as \"PDF Document \u00b7 695 KB\".\n- \"Save to Files\" opens the Files panel in the same sheet and copies the files to the chosen folder.\n- The close buttons of the share sheet and the color picker are gray and don't take on the app's tint.\n- The preview of a held list row no longer hands its own menu to the page, which made the page update without end (since #626).\n\nTests: ShareSheetTests saves a file through the sheet. Also tried in a running app, together with sharing from inside a menu.",
-   "since": 1798691265.6821246
+   "since": 1798691265.6821246,
+   "hurry": false
   },
   {
    "pr": 1000186,
@@ -166,7 +177,8 @@
    "sha": "e04f8dfaa670da084c4e22a71f9b748fc6f8b57c",
    "title": "Metal layers with Apple's sizes, pictures with 16 and 32 bits per color, HDR files",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nFound with the example app of Satin, an open source 3D engine on Metal. It now builds unmodified, and 42 of its pages draw. Before, they were black.\n\nMetal layers and views, as measured on Apple's simulator with iOS 18.0 and 27.2:\n- The size of a layer's drawables is 0 until it is set or the first one is asked for. Later it doesn't follow the layer.\n- A view on a Metal layer has scale 1, unless it has a `draw(_ rect:)`. `draw(_ rect:)` isn't called on it, and `display(_ layer:)` only where both exist.\n\nShaders:\n- `saturate`, `min`, `max` and `clamp` leave out what isn't a number, as graphics chips do. 0 / 0 used to turn whole pages black. It costs about 1% more time.\n- `bool2`, `bool3` and `bool4` in buffers take one byte for each value.\n\nCore Graphics and Image I/O:\n- `CGImage` and `CGContext` take 16 bits per component, and 16 or 32 bits as floating point numbers. Pictures drawn into such a context keep all their bits and their light beyond white. Paths and text are still drawn with 8 bits and laid over.\n- Radiance files (.hdr) open as pictures with 16-bit floating point numbers in linear light.\n- Core Text: a text always fits in the size that was suggested for it.\n\nNot measured on Apple's side yet: the properties of a Radiance picture, and the byte order when a bitmap format names none (the higher byte comes first here).\n\nTests: new ones for Metal layers (8), what isn't a number (3), bools in buffers (3) and deep pictures (26). The Metal, Core Graphics and Core Text tests pass too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798691422.3262842
+   "since": 1798691422.3262842,
+   "hurry": false
   },
   {
    "pr": 1000187,
@@ -174,15 +186,8 @@
    "sha": "5323fa32a09fab8f326def38b163d33d1b0989b7",
    "title": "Less work while scrolling: kept blurs, and cards that reuse their picture",
    "body": "Scrolling pages need less work per picture.\n\n- **Blurred columns and bars keep their pixels.** A material, blur or glass whose own look and all that lies behind it stay the same is no longer worked out again, and what it covers isn't drawn. On an iPad with a sidebar and a list, scrolling the list took 23.6 ms of work over all cores for each picture, now 18.4.\n- **Cards that scroll keep their picture.** The rectangle behind a gradient and the bounds of a shadow's layer changed by parts of a pixel while a card moved, so its picture never counted as the same.\n- **Cards that shrink or grow a little reuse one picture**, as a graphics chip does, and are drawn exactly once they rest. This is common with `scrollTransition`. A list of three such cards took 29 ms of work a picture, now 18.\n- **Shadows of SwiftUI views follow the view.** With `scaleEffect` and `rotationEffect` they kept their size and direction, as Core Graphics shadows do. New call: `sr_context_set_view_shadow`. This follows from how layer transforms work and wasn't compared with Apple's simulator.\n\nTests: `cards_that_shrink` compares each picture with one drawn from scratch: 0.21 of 255 off on average while the card shrinks, at most 1 at rest. `only_what_changed` covers the kept blurs with random pages.",
-   "since": 1798691425.9750104
-  },
-  {
-   "pr": 1000188,
-   "branch": "viewer/try-update",
-   "sha": "593884f30e98534ea4441369fc3f37a9f939df35",
-   "title": "Compare only what apps saved when trying an update",
-   "body": "The last release was held back by \"The update lost what apps had saved\", although nothing was lost. `scripts/try-update.sh` compared every file below a folder named Data, also those in the source of packages that were downloaded to build an app. An update drops those on purpose.\n\nIt now compares only each app's own Data folder, and prints the difference when something is missing.\n\nTested on a clean Ubuntu: with a package that has a Data folder, the old script fails and the new one passes, and the app's saved file is still there.",
-   "since": 1798691462.4016495
+   "since": 1798691425.9750104,
+   "hurry": false
   }
  ],
  "refused": {
