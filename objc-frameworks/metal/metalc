@@ -1468,6 +1468,7 @@ class Library:
             return "", None  # called by other shaders only
         args, k, pointer, layer, color = ["at"], 0, None, False, False
         for i, (_, rest) in enumerate(parameters[1:]):
+            rest = parameter(rest)
             kind = [t for t in rest[:-1] if t not in ("const", "&", "thread")]
             if "Layer" in kind:
                 args.append("SwiftUI::Layer{{s->layer}, {s->layerX, s->layerY}, s->scale}")
