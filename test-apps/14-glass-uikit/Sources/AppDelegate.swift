@@ -29,7 +29,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|flip|turned|faded|accent|press|filled|solid|tinted`.
+/// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|flip|turned|faded|accent|bar-tint|press|filled|solid|tinted`.
 @MainActor private func makePage() -> UIViewController {
     switch UserDefaults.standard.string(forKey: "page") {
     case "merge": MergeViewController()
@@ -44,6 +44,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     case "faded": FadedController()
     case "accent": AccentController()
     case "search-bars": SearchBarsController()
+    case "bar-tint": BarTintController()
     case "press": PressController()
     case "filled": FilledController()
     case "solid": SolidController()
