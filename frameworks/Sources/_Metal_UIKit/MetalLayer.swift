@@ -26,12 +26,9 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
   /// What the layer's drawables live in. Memory is always at hand here, so it stays empty.
   public private(set) lazy var residencySet: any MTLResidencySet = try! (device ?? preferredDevice!).makeResidencySet(descriptor: MTLResidencySetDescriptor())
   open var developerHUDProperties: [AnyHashable: Any]?
-  private var chosen: CGSize?
-  /// Follows the layer's size until the app sets one.
-  open var drawableSize: CGSize {
-    get { chosen ?? CGSize(width: bounds.width * contentsScale, height: bounds.height * contentsScale) }
-    set { chosen = newValue.width > 0 && newValue.height > 0 ? newValue : nil }
-  }
+  private var chosen = CGSize.zero
+  /// Empty until the app sets it or asks for the first drawable, which takes the layer's size. It doesn't follow the layer after that. Measured on iOS 18.0 and 27.2.
+  open var drawableSize: CGSize { get { chosen } set { if newValue.width > 0, newValue.height > 0 { chosen = newValue } } }
 
   // The app draws from any thread; what follows is behind the lock.
   private let lock = NSCondition()
@@ -39,7 +36,8 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
 
   /// Nil if there's no device or size. Off the main thread it waits while all drawables are on their way to the screen.
   open func nextDrawable() -> (any CAMetalDrawable)? {
-    let size = drawableSize
+    if chosen == .zero { drawableSize = CGSize(width: bounds.width * contentsScale, height: bounds.height * contentsScale) }
+    let size = chosen
     guard let device, size.width >= 1, size.height >= 1, size.width <= 16384, size.height <= 16384 else { return nil }
     let w = Int(size.width), h = Int(size.height), usage: MTLTextureUsage = framebufferOnly ? .renderTarget : [.renderTarget, .shaderRead, .shaderWrite]
     lock.lock(); defer { lock.unlock() }
@@ -71,7 +69,9 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
     super.layoutSublayers()
     if screen.contents != nil { CATransaction.begin(); CATransaction.setDisableActions(true); place(); CATransaction.commit() }
   }
-  open override func display() {}
+  /// UIKit asks this only of views that also have a draw(_:), which it never calls.
+  open override func display() { delegate?.display?(self) }
+  @objc func simShowsDrawables() {}
 }
 
 final class Drawable: NSObject, CAMetalDrawable, @unchecked Sendable {
