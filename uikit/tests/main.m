@@ -50,6 +50,7 @@ extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
 extern SrSurface *SIMScreenSurface(void);
 extern int SIMSystemVersion(void);
+extern UIView *SIMViewOfTab(id tab);
 @interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) UIStatusBarAnimation way; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
@@ -279,6 +280,124 @@ static void TestLabel(void) {
 - (void)longPress:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) _longs++; }
 @end
 
+// As image libraries use for display links, so that these don't keep a view alive.
+@interface PassingProxy : NSProxy { @public __weak id _to; } @end
+@implementation PassingProxy
+- (id)forwardingTargetForSelector:(SEL)s { return _to; }
+- (BOOL)respondsToSelector:(SEL)s { return [_to respondsToSelector:s]; }
+@end
+@interface TapCounter : NSObject @property int taps; @end
+@implementation TapCounter
+- (void)tapped:(id)sender { _taps++; }
+@end
+// Like cells that update their fonts in here, which only works once they are set up.
+@interface CountingCell : UICollectionViewCell @property int asked; @end
+@implementation CountingCell
+- (void)setNeedsLayout { _asked++; [super setNeedsLayout]; }
+@end
+static void TestCellSetUp(void) {
+  CountingCell *cell = [[CountingCell alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  cell.preservesSuperviewLayoutMargins = NO; cell.backgroundView = [UIView new]; cell.selectedBackgroundView = [UIView new];
+  CHECK(cell.asked == 0 && cell.layer.needsLayout);
+  cell.frame = CGRectMake(0, 0, 120, 60);
+  cell.contentView.translatesAutoresizingMaskIntoConstraints = NO;
+  cell.contentView.translatesAutoresizingMaskIntoConstraints = YES;
+  CHECK(cell.asked == 0);
+  CHECK(!cell.contentView.autoresizingMask && CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 120, 60)));
+}
+@interface SafePage : UIViewController { @public int told; CGFloat top; } @end
+@implementation SafePage
+- (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; told++; top = self.view.safeAreaInsets.top; }
+@end
+static void TestKeptMargins(void) {
+  UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 400)], *list = [[UIScrollView alloc] initWithFrame:page.bounds];
+  page.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 20);
+  [page addSubview:list];
+  CHECK(list.layoutMargins.left == 8);
+  list.preservesSuperviewLayoutMargins = YES;
+  CHECK(list.layoutMargins.left == 16 && list.layoutMargins.right == 20 && list.layoutMargins.top == 8);
+  list.frame = CGRectMake(10, 0, 290, 400);
+  CHECK(list.layoutMargins.left == 8 && list.directionalLayoutMargins.trailing == 20);
+}
+@interface ToolPage : UIViewController @property BOOL asks; @end
+@implementation ToolPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Tool" style:UIBarButtonItemStylePlain target:nil action:NULL] ];
+  if (_asks) [self.navigationController setToolbarHidden:NO animated:NO];
+}
+@end
+// A page can hide the tab bar and still bring its own toolbar.
+static void TestToolbarInsteadOfTabs(void) {
+  UITabBarController *tabs = [UITabBarController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  tabs.viewControllers = @[ n ];
+  gWindow.rootViewController = tabs; SIMHostAdvance(0.1);
+  ToolPage *page = [ToolPage new]; page.asks = YES; page.hidesBottomBarWhenPushed = YES;
+  [n pushViewController:page animated:NO]; SIMHostAdvance(0.1);
+  CGFloat bottom = SIMScreenSafeArea().bottom, height = gWindow.bounds.size.height;
+  CHECK(CGRectGetMinY(n.toolbar.frame) < height - bottom - 10 && page.view.safeAreaInsets.bottom > bottom + 30);
+  ToolPage *quiet = [ToolPage new]; quiet.hidesBottomBarWhenPushed = YES;
+  [n pushViewController:quiet animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y >= height && quiet.view.safeAreaInsets.bottom == bottom);
+  [n setToolbarHidden:NO animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y < height);
+  [n popToRootViewControllerAnimated:NO]; [n setToolbarHidden:YES animated:NO]; SIMHostAdvance(0.1);
+  CHECK(n.toolbar.frame.origin.y >= height);
+}
+static void TestSafeAreaTold(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  UIViewController *root = [UIViewController new];
+  w.rootViewController = root; w.hidden = NO;
+  [root.view layoutIfNeeded];
+  // A page that is added later is told once, before it is laid out.
+  SafePage *page = [SafePage new];
+  [root addChildViewController:page];
+  page.view.frame = root.view.bounds;
+  [root.view addSubview:page.view];
+  [page didMoveToParentViewController:root];
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 1 && page->top == root.view.safeAreaInsets.top && page->top > 0);
+  [page.view setNeedsLayout]; [page.view layoutIfNeeded];
+  CHECK(page->told == 1);
+  page.view.frame = CGRectMake(0, 200, 402, 400);
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 2 && page->top == 0);
+  page.additionalSafeAreaInsets = UIEdgeInsetsMake(10, 0, 0, 0);
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 3 && page->top == 10);
+  page.view.frame = CGRectMake(0, 0, 402, 400);  // moved, with the same size
+  [root.view layoutIfNeeded];
+  CHECK(page->told == 4 && page->top == root.view.safeAreaInsets.top + 10);
+  // One that was laid out before it came to the screen
+  SafePage *early = [SafePage new];
+  early.view.frame = root.view.bounds;
+  [early.view layoutIfNeeded];
+  CHECK(early->told == 0);
+  [root addChildViewController:early]; [root.view addSubview:early.view];
+  [root.view layoutIfNeeded];
+  CHECK(early->told == 1 && early->top == root.view.safeAreaInsets.top);
+  w.hidden = YES;
+}
+static void TestButtonTitleTied(void) {
+  UIButton *b = [[UIButton alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  UIView *mark = [UIView new];
+  mark.translatesAutoresizingMaskIntoConstraints = NO;
+  [b addSubview:mark];
+  [mark.trailingAnchor constraintEqualToAnchor:b.titleLabel.leadingAnchor constant:-6].active = YES;
+  CHECK(b.titleLabel.superview == b);
+  [b setTitle:@"EN" forState:UIControlStateNormal];
+  [b layoutIfNeeded];
+  CHECK(b.titleLabel.frame.size.width > 0 && fabs(CGRectGetMaxX(mark.frame) - (CGRectGetMinX(b.titleLabel.frame) - 6)) < 1);
+}
+static void TestProxyTarget(void) {
+  TapCounter *counter = [TapCounter new];
+  PassingProxy *proxy = [PassingProxy alloc]; proxy->_to = counter;
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b addTarget:proxy action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
+  [b sendActionsForControlEvents:UIControlEventTouchUpInside];
+  CHECK(counter.taps == 1);
+}
 static void TestControlsAndGestures(void) {
   UIView *root = FreshRoot();
   Probe *p = [[Probe alloc] initWithFrame:CGRectMake(100, 300, 100, 50)];
@@ -2390,6 +2509,23 @@ static void TestHugeOrder(void) {
   NSMutableArray *order = [NSMutableArray new];
   for (UIView *v in c.subviews) if ([v isKindOfClass:[UICollectionReusableView class]]) [order addObject:@([(UICollectionReusableView *)v simOrder] == NSIntegerMax)];
   CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
+}
+static void TestBarImageInsets(void) {
+  UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, 393, 44)];
+  UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] style:UIBarButtonItemStylePlain target:nil action:NULL];
+  bar.items = @[ item ];
+  [bar layoutIfNeeded];
+  UIImageView *(^picture)(UIView *) = ^UIImageView *(UIView *v) {
+    for (NSMutableArray *all = [NSMutableArray arrayWithObject:v]; all.count; [all removeObjectAtIndex:0]) {
+      if ([all[0] isKindOfClass:[UIImageView class]] && [[all[0] superview] isKindOfClass:NSClassFromString(@"_UIButtonBarButton")]) return all[0];
+      [all addObjectsFromArray:[all[0] subviews]];
+    }
+    return nil;
+  };
+  CGRect before = picture(bar).frame;
+  item.imageInsets = UIEdgeInsetsMake(3, 0, -3, 0);
+  [bar layoutIfNeeded];
+  CHECK(picture(bar) && CGRectEqualToRect(picture(bar).frame, CGRectOffset(before, 0, 3)), "a bar button's image moves: %s", NSStringFromCGRect(picture(bar).frame).UTF8String);
 }
 static void TestBarsAndCommands(void) {
   UINavigationBar *empty = [UINavigationBar new];  // as a storyboard sets it, before the bar has items
@@ -5930,6 +6066,8 @@ static void TestGlass(NSString *root) {
   SIMHostAdvance(0.1);
   CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
   CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
+  UIView *button = SIMViewOfTab(tabs.tabs[1]);  // what a popover from a tab points at
+  CHECK(button && button == SIMViewOfTab(tabs.viewControllers[1].tabBarItem) && CGRectContainsRect(CGRectInset(FrameOf(@"Library"), -1, -1), [button convertRect:button.bounds toView:nil]));
   CHECK(Near(FrameOf(@"accessory"), 21, 735, 360, 48));
   // The two images share a capsule, so they touch; the space keeps Done 12 points away.
   CGRect like = FrameOf(@"like"), share = FrameOf(@"share"), done = FrameOf(@"done");
@@ -10840,7 +10978,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -10907,7 +11045,7 @@ int main(int argc, char **argv) {
     TestGeometry();
     TestOrder();
     TestLabel();
-    TestControlsAndGestures();
+    TestControlsAndGestures(); TestProxyTarget(); TestCellSetUp(); TestButtonTitleTied(); TestKeptMargins(); TestToolbarInsteadOfTabs(); TestSafeAreaTold();
     TestScroll(dir);
     TestAnimation();
     TestAutoLayout(dir); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
@@ -10937,7 +11075,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
