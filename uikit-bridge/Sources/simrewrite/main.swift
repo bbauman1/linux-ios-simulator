@@ -556,6 +556,10 @@ final class Rewriter: SyntaxVisitor {
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
                 || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
+        // NSObject's own belong to no actor, and an override in a class of the main actor doesn't either.
+        if ["description", "debugDescription", "isEqual", "hash"].contains(name.text), !modifiers.contains(where: { $0.name.text == "nonisolated" }), let first = modifiers.first {
+            edits.append((range(first).lowerBound..<range(first).lowerBound, "nonisolated "))
+        }
         edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
 
@@ -842,6 +846,12 @@ final class Rewriter: SyntaxVisitor {
                 || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
                 let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
             }
+        }
+        // `((touches as NSSet).anyObject()! as AnyObject).location(in: self)`, which Xcode wrote when it converted old Swift
+        if ["location", "previousLocation"].contains(name), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.first?.label?.text == "in",
+           let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+            let end = range(c.elements.first!).upperBound
+            edits.append((end - "as AnyObject".utf8.count..<end, "as! UITouch"))
         }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,

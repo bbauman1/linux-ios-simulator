@@ -101,6 +101,8 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nullable, nonatomic, readonly, strong) UIView *containerView;
 /// Those of the presented controller.
 @property(nonatomic, readonly) UITraitOverrides *traitOverrides;
+/// The same for apps before iOS 17.
+@property(nullable, nonatomic, copy) UITraitCollection *overrideTraitCollection;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;

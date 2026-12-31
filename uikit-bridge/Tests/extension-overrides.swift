@@ -29,6 +29,9 @@ final class Second: Helper { override func awakeFromNib() { super.awakeFromNib()
 final class Third: Typed { var woken = 0; override func awakeFromNib() { woken += 1 } }
 class Typed: NSObject {}
 final class Space: NSLayoutConstraint { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
+// Belongs to the main actor, but its description to none
+@MainActor final class Driver: NSObject {}
+extension Driver { override public var debugDescription: String { "driver" } }
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }

@@ -72,6 +72,14 @@ extension Font.Resolved {
     }
 }
 
+extension Text.LineStyle {
+    /// Nil for a style without a line.
+    public init?(nsUnderlineStyle s: NSUnderlineStyle) {
+        let patterns: [Int: Text.LineStyle.Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
+        if s.rawValue == 0 { return nil }
+        self.init(pattern: patterns[s.rawValue & 0x700] ?? .solid)
+    }
+}
 /// `attributed.foregroundColor = .red` sets UIKit's attribute where both are imported, also in a string for `Text`. SwiftUI's own win.
 enum TextAttributes {
     static let install: Void = {
@@ -82,10 +90,7 @@ enum TextAttributes {
             func fill<A: AttributedStringKey, B: AttributedStringKey>(_ from: A.Type, _ to: B.Type, _ convert: (A.Value) -> B.Value?) {
                 if given[to] == nil, let v = given[from] { c[to] = convert(v) }
             }
-            func line(_ s: NSUnderlineStyle) -> Text.LineStyle? {
-                let patterns: [Int: Text.LineStyle.Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
-                return s.rawValue == 0 ? nil : .init(pattern: patterns[s.rawValue & 0x700] ?? .solid)
-            }
+            func line(_ s: NSUnderlineStyle) -> Text.LineStyle? { .init(nsUnderlineStyle: s) }
             fill(From.FontAttribute.self, To.FontAttribute.self) { Font($0) }
             fill(From.ForegroundColorAttribute.self, To.ForegroundColorAttribute.self) { Color(uiColor: $0) }
             fill(From.BackgroundColorAttribute.self, To.BackgroundColorAttribute.self) { Color(uiColor: $0) }

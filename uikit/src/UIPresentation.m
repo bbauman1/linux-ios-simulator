@@ -626,6 +626,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
 - (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
+- (void)setOverrideTraitCollection:(UITraitCollection *)t {
+  _overrideTraitCollection = [t copy];
+  [_presentingViewController ?: _presentedViewController setOverrideTraitCollection:t forChildViewController:_presentedViewController];
+}
 - (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationNone; }
 - (UIView *)containerView { return _simPresentation.stage; }
