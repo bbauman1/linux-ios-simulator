@@ -20,6 +20,7 @@ public struct GraphicsContext {
         public static func color(_ space: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading { .color(Color(space, white: white, opacity: opacity)) }
         /// Unit points of a gradient count within the shape that is drawn.
         public static func style<S: ShapeStyle>(_ style: S) -> Shading { .init(kind: .style(AnyShapeStyle(style))) }
+        public static func meshGradient(_ mesh: MeshGradient) -> Shading { .style(mesh) }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint, options)) }
         public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius, options)) }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
@@ -78,6 +79,13 @@ public struct GraphicsContext {
         var projection: ProjectionTransform?
         public static func projectionTransform(_ matrix: ProjectionTransform) -> Filter { Filter(apply: { _, _ in }, projection: matrix) }
         public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
+        /// The renderer works on plain colors. There, what depends on the opacity is a constant, exact for all that is opaque.
+        public static func colorMatrix(_ matrix: ColorMatrix, isPremultiplied: Bool) -> Filter {
+            guard isPremultiplied else { return colors(matrix) }
+            var plain = matrix
+            for row in 0..<3 { (plain.values[row * 5 + 3], plain.values[row * 5 + 4]) = (0, matrix.values[row * 5 + 3] + matrix.values[row * 5 + 4]) }
+            return colors(plain)
+        }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
         public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.

@@ -428,6 +428,12 @@ struct DrawingStep {
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?
+    /// What modifiers around a source or a target say about it.
+    var dragConfiguration: DragConfiguration?, dropConfiguration: ((DropSession) -> DropConfiguration)?
+    var dragUpdated: ((DragSession) -> Void)?, dropUpdated: ((DropSession) -> Void)?
+    var dragContainer: DragContainer?, dragSelection: (() -> [AnyHashable])?
+    /// The place of an item in a `reorderContainer`, and the one after it.
+    var reorderPlaces: (own: ReorderPlace, next: ReorderPlace)?
     /// Whether a list row passes taps anywhere in the row to this.
     var fillsRow = false
     public struct TextInput {
@@ -458,6 +464,12 @@ struct DrawingStep {
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
     var activation: ((CGSize) -> CGPoint)?
+    /// Other names that a voice can call the element by.
+    var inputLabels: [String]?
+    /// Elements with a higher one come before others beside them.
+    var sortPriority: Double?
+    /// Asked only when someone looks at the tree, because some are the buttons of a view.
+    var actions: (@MainActor () -> [AccessibilityElement.Action])?
     /// The title of a control whose title isn't drawn. It goes in front of the names of the buttons inside.
     var title: String?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
@@ -485,6 +497,21 @@ struct DrawingStep {
     public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
     public var activationPoint: CGPoint?
+    /// What the app says that activating the element does.
+    public var hint: String?
+    public var inputLabels: [String]?
+    var sortPriority = 0.0
+    /// What an assistive app can do with the element beyond a tap. The names are those of the app, or `increment`, `decrement`, `escape` and the like.
+    public struct Action: Equatable, Sendable {
+        public let name: String, perform: @MainActor @Sendable () -> Void
+        public static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+    }
+    public var actions: [Action] = []
+    /// By priority, and otherwise as they were.
+    static func sorted(_ all: [Self]) -> [Self] {
+        if all.allSatisfy({ $0.sortPriority == 0 }) { return all }
+        return all.enumerated().sorted { ($1.element.sortPriority, $0.offset) < ($0.element.sortPriority, $1.offset) }.map(\.element)
+    }
     /// A picture that the app gave no label. A button with a text is called only by the text.
     var isUnnamedImage = false
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
@@ -591,6 +618,7 @@ extension RenderNode {
             }
         }
         guard let properties else { return result }
+        if properties.element == .combineChildren || properties.element == .containChildren { result = AccessibilityElement.sorted(result) }
         if properties.givesFrameToContent, result.count == 1, ["button", "staticText", "genericElement", "textField", "secureTextField"].contains(result[0].role) {
             if result[0].activationPoint == nil, result[0].role != "button" { result[0].activationPoint = firstControl(origin) }
             result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
@@ -614,6 +642,9 @@ extension RenderNode {
             let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
+            // Combining keeps what the parts can do.
+            result[0].actions = parts.flatMap(\.actions)
+            result[0].hint = parts.lazy.compactMap(\.hint).first
             // A test finds a button by the text in it too.
             if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }
             // Apple counts what the content covers, before clipping.
@@ -643,7 +674,13 @@ extension RenderNode {
             result = [element(role)]
             result[0].frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
         }
+        let actions = result.isEmpty ? [] : properties.actions?() ?? []
         for index in result.indices {
+            if let hint = properties.hint { result[index].hint = hint.isEmpty ? nil : hint }
+            if let labels = properties.inputLabels { result[index].inputLabels = labels }
+            if let priority = properties.sortPriority { result[index].sortPriority = priority }
+            // Those of the outer view come first.
+            result[index].actions = actions + result[index].actions.filter { old in !actions.contains(old) }
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
             if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }

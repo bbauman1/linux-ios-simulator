@@ -54,6 +54,8 @@ struct RareTraits {
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
+    /// What `sectionActions` gave the section that this is in.
+    var sectionActions: AnyView?
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?
     var swipeActions: [RowActions] = []

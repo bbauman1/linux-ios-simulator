@@ -56,6 +56,7 @@ struct FileEntry: Identifiable {
     static var root: URL {
         ProcessInfo.processInfo.environment["SIM_FILES"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
+    static func isFolder(_ url: URL) -> Bool { var isFolder: ObjCBool = false; return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue }
     static func all(in folder: URL) -> [FileEntry] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter { !$0.hasPrefix(".") }.map { name in
@@ -69,11 +70,28 @@ struct FilePanel: View {
     enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move, /** In an app for documents, which starts with its files. */ browse(types: [UTType]) }
     let purpose: Purpose, finish: ([URL]?) -> Void
     @Environment(\.isWideWindow) private var isWide
-    var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: isWide ? "On My iPad" : "On My iPhone", purpose: purpose, finish: finish) } }
+    @Environment(\.fileDialogDirectory) private var directory
+    /// The folders that are open, once someone has moved. Before that it is the way to the one that the app asks for.
+    @State private var path: [URL]?
+    private var start: [URL] {
+        guard let directory, FileEntry.isFolder(directory) else { return [] }
+        let root = FileEntry.root.standardizedFileURL.pathComponents, wanted = directory.standardizedFileURL.pathComponents
+        guard wanted.starts(with: root) else { return [directory] }
+        return wanted.indices.dropFirst(root.count).map { URL(fileURLWithPath: NSString.path(withComponents: Array(wanted[...$0]))) }
+    }
+    var body: some View {
+        NavigationStack(path: Binding(get: { path ?? start }, set: { path = $0 })) {
+            FileFolder(folder: FileEntry.root, title: isWide ? "On My iPad" : "On My iPhone", purpose: purpose, finish: finish)
+                .navigationDestination(for: URL.self) { FileFolder(folder: $0, title: $0.lastPathComponent, purpose: purpose, finish: finish) }
+        }
+    }
 }
+private struct FileDialogDirectoryKey: EnvironmentKey { static var defaultValue: URL? { nil } }
+extension EnvironmentValues { fileprivate var fileDialogDirectory: URL? { get { self[FileDialogDirectoryKey.self] } set { self[FileDialogDirectoryKey.self] = newValue } } }
 struct FileFolder: View {
     let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void
     @State private var chosen: Set<String> = []
+    @Environment(\.documentLaunchTexts) private var launchTexts
     private var types: [UTType] { switch purpose { case .open(let all, _), .browse(let all): all; default: [] } }
     private func isChoice(_ entry: FileEntry) -> Bool {
         if entry.isPackage(for: types) { return true }
@@ -103,11 +121,12 @@ struct FileFolder: View {
             if case .save(let name) = purpose { Section { LabeledContent("Name") { Text(verbatim: name) } } }
             ForEach(entries) { entry in
                 if entry.isFolder, !entry.isPackage(for: types) {
-                    NavigationLink { FileFolder(folder: entry.url, title: entry.url.lastPathComponent, purpose: purpose, finish: finish) } label: { label(entry) }
+                    NavigationLink(value: entry.url) { label(entry) }
                 } else {
                     Button {
                         if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
                     } label: { label(entry) }.buttonStyle(.plain).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
+                        .contextMenu { if let menu = launchTexts.menu { menu([entry.url]) } }
                 }
             }
         }
@@ -160,6 +179,29 @@ extension View {
             guard let document else { return }
             try document.fileWrapper(configuration: .init(contentType: type, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
         }, onCompletion, onCancellation)
+    }
+    nonisolated public func fileExporter<D: WritableDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType? = nil, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: (() -> Void)? = nil) -> some View where D.Writer.Destination == URL {
+        let type = contentType ?? D.writableContentTypes.first ?? .data
+        let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
+        return exporter(shows, fileName(defaultFilename, type), { url in if let document { try await write(document, url, type) } }, onCompletion, onCancellation ?? {})
+    }
+    /// Several documents go into one folder.
+    nonisolated public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentTypes: [UTType] = [], onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: (() -> Void)? = nil) -> some View where C.Element: WritableDocument, C.Element.Writer.Destination == URL {
+        let type = contentTypes.first ?? C.Element.writableContentTypes.first ?? .data
+        return filePanel(Binding(get: { isPresented.wrappedValue && !documents.isEmpty }, set: { isPresented.wrappedValue = $0 }), .save(name: documents.count == 1 ? "1 item" : "\(documents.count) items")) { urls in
+            guard let folder = urls?.first?.deletingLastPathComponent() else { onCancellation?(); return }
+            Task { @MainActor in
+                do {
+                    var written: [URL] = []
+                    for (index, document) in documents.enumerated() {
+                        let url = folder.appendingPathComponent(fileName(index == 0 ? nil : "Untitled \(index + 1)", type))
+                        try await write(document, url, type)
+                        written.append(url)
+                    }
+                    onCompletion(.success(written))
+                } catch { onCompletion(.failure(error)) }
+            }
+        }
     }
     nonisolated public func fileExporter<D: ReferenceFileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
         let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
@@ -229,17 +271,13 @@ extension View {
     nonisolated public func fileMover<C: Collection>(isPresented: Binding<Bool>, files: C, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View where C.Element == URL {
         filePanel(Binding(get: { isPresented.wrappedValue && !files.isEmpty }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
             guard let folder = urls?.first else { return onCancellation() }
-            onCompletion(Result {
-                try files.map { file in
-                    let target = folder.appendingPathComponent(file.lastPathComponent)
-                    try FileManager.default.moveItem(at: file, to: target)
-                    return target
-                }
-            })
+            onCompletion(Result { try files.map { let target = folder.appendingPathComponent($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: target); return target } })
         }
     }
+    /// Only a Mac shows these two.
     nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }
     nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
-    nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }
+    /// The folder that the panels of the view open with.
+    nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { environment(\.fileDialogDirectory, directory) }
 }
 #endif

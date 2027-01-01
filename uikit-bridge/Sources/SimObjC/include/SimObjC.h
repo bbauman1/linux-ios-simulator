@@ -66,6 +66,7 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+void so_touches_above(void *view, void *_Nullable above);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
@@ -146,6 +147,10 @@ void so_attributed_editing(void *attributed, int begins);
 /// Opens a PDF context that hands the file to `done` when it ends.
 void so_begin_pdf(void *data, void (*done)(void *data, const void *_Nullable bytes, long length), SO4 bounds, void *_Nullable info);
 long so_attributed_length(void *attributed);
+/// How often a text storage was edited, and how many of these edits its own processing made.
+SORange so_storage_edits(void *storage);
+/// Gives a paragraph style, also one that can't be changed, the values of another.
+void so_style_take(void *style, void *from);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));

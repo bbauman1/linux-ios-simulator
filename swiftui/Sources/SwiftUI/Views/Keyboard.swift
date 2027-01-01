@@ -328,7 +328,7 @@ struct Suggestions: View {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {
                     line.frame(width: 1, height: high)
-                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).rotationEffect(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
+                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).turned(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
                     line.frame(width: 1, height: high)
                 }
                 .padding(.horizontal, 30)

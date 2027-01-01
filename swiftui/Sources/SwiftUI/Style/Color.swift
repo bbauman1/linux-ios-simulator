@@ -15,6 +15,10 @@ public struct Color: Hashable, Sendable {
         public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
         public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
+        public init(colorSpace: RGBColorSpace = .sRGB, red: Float, green: Float, blue: Float, opacity: Float = 1) {
+            guard case .fixed(let made) = Color(colorSpace, red: Double(red), green: Double(green), blue: Double(blue), opacity: Double(opacity)).provider else { self.init(red: red, green: green, blue: blue, opacity: opacity); return }
+            self = made
+        }
     }
     indirect enum Provider: Hashable, Sendable {
         case fixed(Resolved)
@@ -32,6 +36,10 @@ public struct Color: Hashable, Sendable {
         /// A background, which is lighter in dark sheets.
         case surface(light: Resolved, dark: Resolved, elevated: Resolved)
         case mix(Color, Color, Double, Gradient.ColorSpace)
+        /// Light multiplied by a power of two.
+        case exposed(Color, stops: Double)
+        /// How much brighter than white the color may get. Only `resolveHDR` tells it.
+        case headroom(Color, Double?)
     }
     let provider: Provider
     init(_ provider: Provider) { self.provider = provider }
@@ -153,6 +161,13 @@ public struct Color: Hashable, Sendable {
             return color
         case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
         case .mix(let a, let b, let t, let space): return ColorVector.mix(a.resolve(in: env), b.resolve(in: env), Float(t), space)
+        case .exposed(let base, let stops):
+            var color = base.resolve(in: env)
+            let factor = Float(pow(2, stops))
+            (color.linearRed, color.linearGreen, color.linearBlue) = (color.linearRed * factor, color.linearGreen * factor, color.linearBlue * factor)
+            color.followsGlass = false
+            return color
+        case .headroom(let base, _): return base.resolve(in: env)
         }
     }
 }
@@ -530,7 +545,11 @@ public struct LinearGradient: PaintableStyle, View, PrimitiveView {
     nonisolated public init(gradient: AnyGradient, startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: gradient.gradient, startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(colors: colors), startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(stops: stops), startPoint: startPoint, endPoint: endPoint) }
-    nonisolated func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), startPoint, endPoint) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint {
+        // Leading and trailing change sides on iOS 27.2, and don't on iOS 18.0.
+        func side(_ p: UnitPoint) -> UnitPoint { env.usesGlass && env.layoutDirection == .rightToLeft ? UnitPoint(x: 1 - p.x, y: p.y) : p }
+        return .linear(gradient.resolve(env), side(startPoint), side(endPoint))
+    }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! LinearGradient } }
 }
 public struct RadialGradient: PaintableStyle, View, PrimitiveView {
