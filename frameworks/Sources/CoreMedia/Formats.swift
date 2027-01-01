@@ -104,8 +104,6 @@ public func CMVideoFormatDescriptionGetCleanAperture(_ d: CMVideoFormatDescripti
 }
 public func CMVideoFormatDescriptionMatchesImageBuffer(_ d: CMVideoFormatDescription, imageBuffer b: CVImageBuffer) -> Bool { d.mediaSubType.rawValue == CVPixelBufferGetPixelFormatType(b) && Int(d.dimensions.width) == CVPixelBufferGetWidth(b) && Int(d.dimensions.height) == CVPixelBufferGetHeight(b) }
 public func CMAudioFormatDescriptionGetStreamBasicDescription(_ d: CMAudioFormatDescription) -> UnsafePointer<AudioStreamBasicDescription>? { d.sound.map { UnsafePointer($0) } }
-/// Always nil: the order of the channels isn't read from files, and one or two channels need no layout.
-public func CMAudioFormatDescriptionGetChannelLayout(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafePointer<AudioChannelLayout>? { sizeOut?.pointee = 0; return nil }
 public func CMAudioFormatDescriptionEqual(_ a: CMAudioFormatDescription, otherFormatDescription b: CMAudioFormatDescription, equalityMask: UInt32, equalityMaskOut: UnsafeMutablePointer<UInt32>?) -> Bool { a == b }
 
 /// The picture size written in the first facts of an H.264 stream.

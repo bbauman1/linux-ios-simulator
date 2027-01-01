@@ -35,18 +35,6 @@ extension NSKeyedUnarchiver {
 extension NSCoder {
   public func decodeObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) -> T? { (decodeObject(of: type as AnyClass, forKey: key) as AnyObject?) as? T }
   public func decodeObject(of types: [AnyClass]?, forKey key: String) -> Any? { decodeObject(forKey: key).flatMap { object in types?.contains { (object as AnyObject).isKind(of: $0) } ?? true ? object : nil } }
-  public func decodeArrayOfObjects<T: NSObject & NSCoding>(ofClass type: T.Type, forKey key: String) -> [T]? { decodeArrayOfObjects(ofClasses: [type], forKey: key) as? [T] }
-  /// nil if one of the objects has another class
-  public func decodeArrayOfObjects(ofClasses types: [AnyClass], forKey key: String) -> [Any]? {
-    guard let list = decodeObject(forKey: key) as? [Any], list.allSatisfy({ object in types.contains { (object as AnyObject).isKind(of: $0) } }) else { return nil }
-    return list
-  }
-  public func decodeDictionary<K: NSObject & NSCopying & NSCoding, V: NSObject & NSCoding>(withKeyClass keys: K.Type, objectClass values: V.Type, forKey key: String) -> [K: V]? {
-    guard let found = decodeObject(forKey: key) as? NSDictionary else { return nil }
-    var result: [K: V] = [:]
-    for (k, v) in found { guard let k = k as? K, let v = v as? V else { return nil }; result[k] = v }
-    return result
-  }
 }
 
 /// The name under which the outermost object is stored
@@ -93,13 +81,6 @@ extension NSKeyedArchiver {
   }
 }
 extension NSKeyedUnarchiver {
-  public func decodeTopLevelObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) throws -> T? { try decodeTopLevelObject(of: [type], forKey: key) as? T }
-  public func decodeTopLevelObject(of types: [AnyClass]?, forKey key: String) throws -> Any? {
-    guard containsValue(forKey: key) else { return nil }
-    let object = try decodeTopLevelObject(forKey: key)
-    guard types?.contains(where: { (object as AnyObject).isKind(of: $0) }) ?? true else { throw CocoaError(.coderReadCorrupt) }
-    return object
-  }
   public func decodeTopLevelDecodable<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
     guard let data = decodeObject(of: NSData.self, forKey: key) else { return nil }
     return try PropertyListDecoder().decode([T].self, from: data as Data).first
@@ -143,7 +124,7 @@ extension NSCoder {
   @_disfavoredOverload public func decodeCGSize(forKey key: String) -> CGSize { (self as? NSKeyedUnarchiver)?.decodeSize(forKey: key) ?? .zero }
   @_disfavoredOverload public func decodeCGRect(forKey key: String) -> CGRect { (self as? NSKeyedUnarchiver)?.decodeRect(forKey: key) ?? .zero }
   public func decodeTopLevelObject<T: NSObject & NSCoding>(of kind: T.Type, forKey key: String) throws -> T? { let value = decodeObject(of: kind, forKey: key); if let error { throw error }; return value }
-  public func decodeTopLevelObject(of classes: [AnyClass], forKey key: String) throws -> Any? { let value = decodeObject(of: classes, forKey: key); if let error { throw error }; return value }
+  public func decodeTopLevelObject(of classes: [AnyClass]?, forKey key: String) throws -> Any? { let value = decodeObject(of: classes, forKey: key); if let error { throw error }; return value }
 }
 extension NSExceptionName {
   public static let invalidArchiveOperationException = Self(rawValue: "NSInvalidArchiveOperationException"), invalidUnarchiveOperationException = Self(rawValue: "NSInvalidUnarchiveOperationException")

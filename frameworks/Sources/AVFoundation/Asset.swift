@@ -128,13 +128,6 @@ extension AVPartialAsyncProperty where Root: AVAsset {
 }
 extension AVPartialAsyncProperty where Root: AVAssetTrack {
   public static var naturalSize: AVAsyncProperty<Root, CGSize> { .init { $0.naturalSize } }
-  public static var isEnabled: AVAsyncProperty<Root, Bool> { .init { $0.isEnabled } }
-  public static var isDecodable: AVAsyncProperty<Root, Bool> { .init { $0.isDecodable } }
-  public static var isSelfContained: AVAsyncProperty<Root, Bool> { .init { $0.isSelfContained } }
-  public static var naturalTimeScale: AVAsyncProperty<Root, CMTimeScale> { .init { $0.naturalTimeScale } }
-  public static var totalSampleDataLength: AVAsyncProperty<Root, Int64> { .init { $0.totalSampleDataLength } }
-  public static var mediaCharacteristics: AVAsyncProperty<Root, [AVMediaCharacteristic]> { .init { $0.mediaCharacteristics } }
-  public static var minFrameDuration: AVAsyncProperty<Root, CMTime> { .init { $0.minFrameDuration } }
   public static var preferredTransform: AVAsyncProperty<Root, CGAffineTransform> { .init { $0.preferredTransform } }
   public static var nominalFrameRate: AVAsyncProperty<Root, Float> { .init { $0.nominalFrameRate } }
   public static var estimatedDataRate: AVAsyncProperty<Root, Float> { .init { $0.estimatedDataRate } }
@@ -238,7 +231,6 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   open var isEnabled: Bool { true }
   open var isDecodable: Bool { isPlayable }
   open var isSelfContained: Bool { true }
-  open var naturalTimeScale: CMTimeScale { mediaType == .audio && track.sampleRate > 0 ? CMTimeScale(track.sampleRate) : 600 }
   /// From the data rate, so close rather than exact
   open var totalSampleDataLength: Int64 { Int64(track.bits * track.duration / 8) }
   open var mediaCharacteristics: [AVMediaCharacteristic] { [.visual, .audible, .legible].filter(hasMediaCharacteristic) }

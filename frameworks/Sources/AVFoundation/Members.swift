@@ -38,9 +38,6 @@ extension AVURLAsset {
   public static func setUpConnection(for a: URL, options: [String : Any]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in setUpConnection(for: a, options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension AVAssetTrack {
-  public var isDecodable: Bool { get { _simKept(self, "isDecodable") ?? false } set { _simKeep(self, "isDecodable", newValue) } }
-  public var isSelfContained: Bool { get { _simKept(self, "isSelfContained") ?? false } set { _simKeep(self, "isSelfContained", newValue) } }
-  public var totalSampleDataLength: Int64 { get { _simKept(self, "totalSampleDataLength") ?? 0 } set { _simKeep(self, "totalSampleDataLength", newValue) } }
   public var extendedLanguageTag: String? { get { _simKept(self, "extendedLanguageTag") ?? nil } set { _simKeep(self, "extendedLanguageTag", newValue) } }
   public var hasAudioSampleDependencies: Bool { get { _simKept(self, "hasAudioSampleDependencies") ?? false } set { _simKeep(self, "hasAudioSampleDependencies", newValue) } }
   public var requiresFrameReordering: Bool { get { _simKept(self, "requiresFrameReordering") ?? false } set { _simKeep(self, "requiresFrameReordering", newValue) } }

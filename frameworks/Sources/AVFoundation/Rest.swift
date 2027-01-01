@@ -68,7 +68,6 @@ extension AVMetadataItem {
   public convenience init(propertiesOf: AVMetadataItem, valueLoadingHandler: @escaping (AVMetadataItemValueRequest) -> Void) { self.init() }
   public static func metadataItems(from: [AVMetadataItem], with: Locale) -> [AVMetadataItem] { _idle(); return [] }
   public static func metadataItems(from: [AVMetadataItem], filteredAndSortedAccordingToPreferredLanguages: [String]) -> [AVMetadataItem] { _idle(); return [] }
-  public static func metadataItems(from: [AVMetadataItem], filteredBy: AVMetadataItemFilter) -> [AVMetadataItem] { _idle(); return [] }
   public static func identifier(forKey: Any, keySpace: AVMetadataKeySpace) -> AVMetadataIdentifier? { _idle(); return nil }
   public static func key(forIdentifier: AVMetadataIdentifier) -> Any? { _idle(); return nil }
   public static func keySpace(forIdentifier: AVMetadataIdentifier) -> AVMetadataKeySpace? { _idle(); return nil }
@@ -102,9 +101,6 @@ public struct AVMetadataFormat: RawRepresentable, Hashable, @unchecked Sendable 
   public static let quickTimeMetadata = AVMetadataFormat(rawValue: "com.apple.quicktime.mdta")
   public static let quickTimeUserData = AVMetadataFormat(rawValue: "com.apple.quicktime.udta")
   public static let unknown = AVMetadataFormat(rawValue: "public.unknown")
-}
-open class AVMetadataItemFilter: NSObject, @unchecked Sendable {
-  public static func forSharing() -> AVMetadataItemFilter { _idle(); return AVMetadataItemFilter() }
 }
 extension AVAsynchronousKeyValueLoading {
   public func loadValuesAsynchronously(forKeys: [String], completionHandler: (() -> Void)?) { completionHandler?() }
@@ -1699,14 +1695,6 @@ extension AVCaptureSessionDeferredStartDelegate {
 }
 extension AVCaptureSessionControlsDelegate {
 }
-extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
-  case videoDeviceNotAvailableInBackground = 1
-  case audioDeviceInUseByAnotherClient = 2
-  case videoDeviceInUseByAnotherClient = 3
-  case videoDeviceNotAvailableWithMultipleForegroundApps = 4
-  case videoDeviceNotAvailableDueToSystemPressure = 5
-  case sensitiveContentMitigationActivated = 6
-} }
 extension AVCaptureOutput {
   public func transformedMetadataObject(for a: AVMetadataObject, connection: AVCaptureConnection) -> AVMetadataObject? { _idle(); return nil }
   public func metadataOutputRectConverted(fromOutputRect: CGRect) -> CGRect { _idle(); return .zero }
@@ -2099,9 +2087,7 @@ extension AVCaptureFileOutputRecordingDelegate {
 }
 extension AVCaptureVideoDataOutput {
   public func recommendedMovieMetadata(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType) -> [AVMetadataItem]? { _idle(); return nil }
-  public func recommendedVideoSettings(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType) -> [String : Any]? { _idle(); return nil }
-  public func recommendedVideoSettings(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType, outputFileURL: URL? = nil) -> [String : Any]? { _idle(); return nil }
-  public func recommendedVideoSettingsForAssetWriter(writingTo: AVFileType) -> [String : Any]? { _idle(); return nil }
+  public func recommendedVideoSettings(forVideoCodecType codec: AVVideoCodecType, assetWriterOutputFileType type: AVFileType, outputFileURL: URL?) -> [String : Any]? { recommendedVideoSettings(forVideoCodecType: codec, assetWriterOutputFileType: type) }
   public func availableVideoCodecTypesForAssetWriter(writingTo: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }
 open class AVCaptureSpatialAudioMetadataSampleGenerator: NSObject, @unchecked Sendable {
@@ -2440,9 +2426,6 @@ public let AVContentKeyRequestShouldRandomizeDeviceIdentifierKey: String = "Shou
 public func AVSampleBufferAttachContentKey(_ a: CMSampleBuffer, _ b: AVContentKey, _ c: UnsafeMutablePointer<NSError?>?) -> Bool { _idle(); return false }
 public let AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey: String = "AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey"
 public let AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey: String = "AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey"
-public let AVCaptureSessionInterruptionSystemPressureStateKey: String = "AVCaptureSessionInterruptionSystemPressureStateKey"
-public let AVCaptureSessionInterruptionReasonKey: String = "AVCaptureSessionInterruptionReasonKey"
-public let AVCaptureSessionErrorKey: String = "AVCaptureSessionErrorKey"
 public let AVMovieReferenceRestrictionsKey: String = "AVMovieReferenceRestrictionsKey"
 public let AVMovieShouldSupportAliasDataReferencesKey: String = "AVMovieShouldSupportAliasDataReferencesKey"
 public let AVErrorDeviceKey: String = "AVErrorDeviceKey"

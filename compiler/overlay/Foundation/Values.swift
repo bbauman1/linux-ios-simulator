@@ -172,13 +172,6 @@ extension Data {
   }
 }
 
-extension NSData: @retroactive DataProtocol {
-  public var startIndex: Int { 0 }
-  public var endIndex: Int { length }
-  public subscript(i: Int) -> UInt8 { precondition(i >= 0 && i < length, "NSData index out of range"); return bytes.load(fromByteOffset: i, as: UInt8.self) }
-  public var regions: CollectionOfOne<Data> { CollectionOfOne(self as Data) }
-}
-
 // NSData's calls with options, whose types are those of Data
 extension NSData {
   public typealias ReadingOptions = Data.ReadingOptions

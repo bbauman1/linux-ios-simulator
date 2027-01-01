@@ -40,7 +40,7 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   public enum RecordPermission: UInt, Sendable { case undetermined = 0x756e_6474, denied = 0x6465_6e79, granted = 0x6772_6e74 }
   public enum PortOverride: UInt, Sendable { case none, speaker = 0x7370_6b72 }
   public enum InterruptionType: UInt, Sendable { case ended, began }
-  public enum InterruptionReason: UInt, Sendable { case `default`, appWasSuspended, builtInMicMuted, routeDisconnected = 4 }
+  public enum InterruptionReason: UInt, Sendable { case `default`, appWasSuspended, builtInMicMuted, sceneWasBackgrounded, routeDisconnected }
   public enum RenderingMode: Int, Sendable { case notApplicable, monoStereo, surround, spatialAudio, dolbyAudio, dolbyAtmos }
   public static let renderingModeChangeNotification = Notification.Name("AVAudioSessionRenderingModeChangeNotification"), outputMuteStateChangeNotification = Notification.Name("AVAudioSessionOutputMuteStateChangeNotification")
   open var renderingMode: RenderingMode { .notApplicable }

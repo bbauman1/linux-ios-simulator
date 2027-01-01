@@ -93,14 +93,6 @@ public struct TLS: StreamProtocol, OneToOneProtocol, _Tuned {
   }
 }
 
-/// Made to be sent with TLS on. Apple's own type; the connection code here never reads it.
-public typealias sec_identity_t = SecIdentityHolder
-public final class SecIdentityHolder: @unchecked Sendable { let identity: SecIdentity; init(_ identity: SecIdentity) { self.identity = identity } }
-public func sec_identity_create(_ identity: SecIdentity) -> sec_identity_t? { SecIdentityHolder(identity) }
-public func sec_identity_copy_ref(_ identity: sec_identity_t) -> Unmanaged<SecIdentity>? { .passRetained(identity.identity) }
-/// Kept, and not sent: clients here don't show a certificate of their own, and listeners don't have TLS.
-public func sec_protocol_options_set_local_identity(_ options: sec_protocol_options_t, _ identity: sec_identity_t) { options.identity = identity }
-
 public protocol NetworkFixedWidthInteger: FixedWidthInteger, Sendable {}
 extension UInt8: NetworkFixedWidthInteger {}
 extension UInt16: NetworkFixedWidthInteger {}
