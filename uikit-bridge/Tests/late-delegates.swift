@@ -19,6 +19,13 @@ extension Lowest {
     func textField(_ f: UITextField, shouldChangeCharactersIn r: NSRange, replacementString s: String) -> Bool { s != "no" }
     func textFieldShouldClear(_ f: UITextField) -> Bool { false }
 }
+// A method that only shares its name with an optional one, here with CALayerDelegate's display(_:)
+struct Picture { var number: Int }
+class Screen: UIView {}
+class PictureScreen: Screen {
+    var shown = 0
+    func display(_ picture: Picture?) { shown = picture?.number ?? -1 }
+}
 
 @main struct Test {
     @MainActor static func main() {
@@ -36,6 +43,9 @@ extension Lowest {
         check("methods in an extension", f.delegate?.textField?(f, shouldChangeCharactersIn: NSRange(location: 0, length: 0), replacementString: "no") == false && f.delegate?.textField?(f, shouldChangeCharactersIn: NSRange(location: 0, length: 0), replacementString: "yes") == true && f.delegate?.textFieldShouldClear?(f) == false)
         let b = BasePage(); b.table.delegate = b; b.table.dataSource = b; b.table.layoutIfNeeded()
         check("the base class alone keeps the default", b.table.rectForRow(at: first).height != 77 && !b.responds(to: #selector(UITableViewDelegate.tableView(_:didSelectRowAt:))))
+        let s = PictureScreen(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        s.display(Picture(number: 3)); s.setNeedsDisplay(); s.layer.displayIfNeeded()
+        check("a method that only shares the name", s.shown == 3)
         if failed { fatalError("failed") }
     }
 }
