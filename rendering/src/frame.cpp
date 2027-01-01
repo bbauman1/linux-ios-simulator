@@ -643,8 +643,13 @@ struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; std::f
 // What a LiveDrawable draws on right now, as long as nothing has been saved or clipped since.
 struct Reading { const SkCanvas *canvas = nullptr; int saves = 0; const std::vector<Clip> *clips = nullptr; SkBitmap pixels; };
 thread_local const Reading *g_reading = nullptr;
+// Where the screen lies on the canvas that pixels are being read from. The picture of a layer may end before that.
+struct Screen { const SkCanvas *canvas = nullptr; SkIRect area; };
+thread_local Screen g_screen;
+constexpr SkIRect kNoScreen = {-(1 << 28), -(1 << 28), 1 << 28, 1 << 28};  // its edges are nowhere near
 const Reading *reading(const SkCanvas *c) { return g_reading && g_reading->canvas == c && g_reading->saves == c->getSaveCount() ? g_reading : nullptr; }
 }  // namespace
+SkIRect screen_on(const SkCanvas *c) { return g_screen.canvas == c ? g_screen.area : SkIRect::MakeSize(c->getBaseLayerSize()); }
 bool clip_leaves(SkCanvas *canvas, const SkIRect &r) {
     const Reading *now = reading(canvas);
     if (!now || !canvas->getDeviceClipBounds().contains(r)) return false;
@@ -737,6 +742,9 @@ public:
         start();
     }
     bool in_layer() const { return layers_ > 0; }
+    // For the picture of a layer: its corner on `outer`, so that what reaches out of the screen is known here too.
+    void lies_on(const FrameCanvas &outer, SkIPoint corner) { screen_ = outer.screen_.makeOffset(-corner); }
+    void lies_nowhere() { screen_ = kNoScreen; }
     static constexpr int kStrip = 96;
     // For the next flush: which strips have their final pixels already. They aren't drawn, unless something needs them: then they
     // are no longer in kept(), and hold what has been drawn there.
@@ -876,6 +884,7 @@ private:
             if (!own || !own->peekPixels(&to)) return;
             if (strips) {
                 FrameCanvas inside(own, false, true);
+                inside.lies_on(*this, s.area.topLeft());
                 inside.translate(-(float)s.area.left(), -(float)s.area.top());
                 s.content->draw(&inside);
                 inside.flush();
@@ -1001,8 +1010,9 @@ private:
             for (const Clip &clip : r.clips) c.setMatrix(clip.matrix), clip.apply(&c);
             c.setMatrix(r.matrix);
             const Reading here{&c, c.getSaveCount(), &r.clips, pixels}, *before = std::exchange(g_reading, &here);
+            const Screen last = std::exchange(g_screen, {&c, screen_});
             r.what->draw(&c);
-            g_reading = before;
+            g_reading = before, g_screen = last;
             g_exact_pictures = was;
             if (r.save) read_->save(*r.save, pixels);
             if (trace.on()) trace.reading += (Trace::Clock::now() - began).count();
@@ -1039,7 +1049,9 @@ private:
         c->save();
         const int count = c->getSaveCount();
         replay(c, false);
+        const Screen last = std::exchange(g_screen, {c, screen_});
         draw(c);
+        g_screen = last;
         c->restoreToCount(count);
         c->restore();
     }
@@ -1203,6 +1215,7 @@ private:
             }
         }
         FrameCanvas inside(own, false, false);
+        inside.lies_on(*this, area.topLeft());
         inside.translate(-(float)area.left(), -(float)area.top());
         content->draw(&inside);
         inside.flush();
@@ -1246,6 +1259,7 @@ private:
                 auto [own, old] = uncleared_surface(r.size());
                 if (!own) return sk_sp<SkImage>();
                 FrameCanvas inside(own, false, true, old);
+                inside.lies_nowhere();
                 inside.translate(-(float)r.left(), -(float)r.top());
                 work(&inside);
                 inside.flush();
@@ -1365,6 +1379,7 @@ private:
             if (SkPixmap here; alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
                 if (auto [own, old] = uncleared_surface(area.size()); own) {
                     auto inside = std::make_shared<FrameCanvas>(own, false, true, old);
+                    inside->lies_on(*this, area.topLeft());
                     inside->translate(-(float)area.left(), -(float)area.top());
                     content->draw(inside.get());
                     auto d = sk_make_sp<LiveDrawable>();
@@ -1391,6 +1406,7 @@ private:
                 struct Exact { bool before = g_exact_pictures; ~Exact() { g_exact_pictures = before; } } exact;
                 g_exact_pictures |= kept && still;
                 FrameCanvas inside(own, false, true, old);
+                inside.lies_on(*this, area.topLeft());
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
                 inside.flush(kept);
@@ -1414,14 +1430,17 @@ private:
         if (soft && image && kept && kept->image == image) {
             // The whole of it, to be used again wherever the picture goes
             const auto now = soft_key(flat);
-            if (!kept->soft || kept->made != now) {
+            // One that changes from frame to frame is made for this frame only.
+            const bool once = !kept->soft || kept->made != now;
+            if (once || kept->soft_once) {
+                kept->soft_once = once;
                 SkMatrix scale = flat;
                 scale.setTranslateX(0), scale.setTranslateY(0);
-                kept->soft = soft_prepared(outer_.paint.getImageFilter(), scale, image, {0, 0}, SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)), kept->made = now;
+                kept->soft = soft_prepared(outer_.paint.getImageFilter(), scale, image, {0, 0}, SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000), once), kept->made = now;
             }
             done = kept->soft, corner = area.topLeft();
         } else if (soft && image) {
-            done = soft_prepared(outer_.paint.getImageFilter(), flat, image, area.topLeft(), outer_.clip);
+            done = soft_prepared(outer_.paint.getImageFilter(), flat, image, area.topLeft(), outer_.clip, true);
         }
         // Nothing shows through the solid middle of a picture, so it is copied without looking at the shadow under it. In the clear
         // middle of a frame, there is nothing to draw where its shadow doesn't reach.
@@ -1573,6 +1592,7 @@ private:
         if (!own) return false;
         TRACE(trace, "tilted, %d x %d", own->width(), own->height());
         FrameCanvas inside(own, false, true, old);
+        inside.lies_nowhere();
         inside.translate(-(float)corner.x(), -(float)corner.y());
         inside.scale(wide, high);
         content->draw(&inside);
@@ -1743,6 +1763,7 @@ private:
     std::vector<ReaderSum> sums_;  // see know()
     ReadPixels *read_ = nullptr;
     bool whole_ = false;  // this is the last time it plays
+    SkIRect screen_ = SkIRect::MakeWH(surface_->width(), surface_->height());
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers
     bool alone_ = false;  // something in the layer reads pixels

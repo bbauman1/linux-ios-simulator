@@ -30,7 +30,7 @@ final class Named: @unchecked Sendable {
     let value: Any? = get(key); return value as? T ?? (value as? UInt ?? (value as? Int).map(UInt.init(bitPattern:)) ?? (value as? NSNumber)?.uintValue).flatMap(T.init)
   }
 }
-open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
+/*@objc(SKProductSubscriptionPeriod)*/ /*@objcMembers*/ open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
   private var units = 0, kind = SKProduct.PeriodUnit.day; private let named = Named()
   open var numberOfUnits: Int { named.get("numberOfUnits") ?? units }
   open var unit: SKProduct.PeriodUnit { named.get("unit") ?? kind }
@@ -42,9 +42,9 @@ open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
   #endif
   init(_ period: Product.SubscriptionPeriod) { units = period.value; kind = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
 }
-open class SKProductDiscount: NSObject, @unchecked Sendable {
-  public enum PaymentMode: UInt, Sendable { case payAsYouGo, payUpFront, freeTrial }
-  public enum `Type`: UInt, Sendable { case introductory, subscription }
+/*@objc(SKProductDiscount)*/ /*@objcMembers*/ open class SKProductDiscount: NSObject, @unchecked Sendable {
+  /*@objc(SKProductDiscountPaymentMode)*/ public enum PaymentMode: UInt, Sendable { case payAsYouGo, payUpFront, freeTrial }
+  /*@objc(SKProductDiscountType)*/ public enum `Type`: UInt, Sendable { case introductory, subscription }
   let offer: Product.SubscriptionOffer?; private let named = Named()
   public override init() { offer = nil }
   init(_ offer: Product.SubscriptionOffer) { self.offer = offer }
@@ -64,8 +64,8 @@ open class SKProductDiscount: NSObject, @unchecked Sendable {
     return switch offer?.paymentMode { case .payUpFront: .payUpFront; case .freeTrial: .freeTrial; default: .payAsYouGo }
   }
 }
-open class SKProduct: NSObject, @unchecked Sendable {
-  public enum PeriodUnit: UInt, Sendable { case day, week, month, year }
+/*@objc(SKProduct)*/ /*@objcMembers*/ open class SKProduct: NSObject, @unchecked Sendable {
+  /*@objc(SKProductPeriodUnit)*/ public enum PeriodUnit: UInt, Sendable { case day, week, month, year }
   /// None in a product that the app makes itself.
   let product: Product?; private let named = Named()
   public override init() { product = nil }
@@ -80,75 +80,47 @@ open class SKProduct: NSObject, @unchecked Sendable {
   open var localizedDescription: String { named.get("localizedDescription") ?? product?.description ?? "" }
   open var price: NSDecimalNumber { named.get("price") ?? NSDecimalNumber(decimal: product?.price ?? 0) }
   open var priceLocale: Locale { named.get("priceLocale") ?? product?.locale ?? Locale(identifier: "en_US") }
-  open var isFamilyShareable: Bool { named.get("isFamilyShareable") ?? product?.isFamilyShareable ?? false }
+  /*@objc(isFamilyShareable)*/ open var isFamilyShareable: Bool { named.get("isFamilyShareable") ?? product?.isFamilyShareable ?? false }
   open var subscriptionGroupIdentifier: String? { named.get("subscriptionGroupIdentifier") ?? product?.subscription?.subscriptionGroupID }
   open var subscriptionPeriod: SKProductSubscriptionPeriod? { named.get("subscriptionPeriod") ?? product?.subscription.map { .init($0.subscriptionPeriod) } }
   open var introductoryPrice: SKProductDiscount? { named.get("introductoryPrice") ?? product?.subscription?.introductoryOffer.map(SKProductDiscount.init) }
   open var discounts: [SKProductDiscount] { named.get("discounts") ?? product?.subscription?.promotionalOffers.map(SKProductDiscount.init) ?? [] }
   /// Content that Apple hosted for a purchase. Apple stopped this.
-  open var isDownloadable: Bool { false }
+  /*@objc(isDownloadable)*/ open var isDownloadable: Bool { false }
   open var downloadContentLengths: [NSNumber] { [] }
   open var downloadContentVersion: String { "" }
   open var contentVersion: String { "" }
 }
 
+#if SIM_OBJC_RUNTIME  // Stock Swift has no optional methods on Linux, so there each has a default.
+@objc(SKRequestDelegate) public protocol SKRequestDelegate: NSObjectProtocol {
+  @objc optional func requestDidFinish(_ request: SKRequest)
+  @objc optional func request(_ request: SKRequest, didFailWithError error: any Error)
+}
+@objc(SKProductsRequestDelegate) public protocol SKProductsRequestDelegate: SKRequestDelegate { @objc(productsRequest:didReceiveResponse:) func productsRequest(_ request: SKProductsRequest, didReceive response: SKProductsResponse) }
+@objc(SKPaymentTransactionObserver) public protocol SKPaymentTransactionObserver: NSObjectProtocol {
+  func paymentQueue(_ queue: SKPaymentQueue, updatedTransactions transactions: [SKPaymentTransaction])
+  @objc optional func paymentQueue(_ queue: SKPaymentQueue, removedTransactions transactions: [SKPaymentTransaction])
+  @objc optional func paymentQueue(_ queue: SKPaymentQueue, restoreCompletedTransactionsFailedWithError error: any Error)
+  @objc optional func paymentQueueRestoreCompletedTransactionsFinished(_ queue: SKPaymentQueue)
+  @objc(paymentQueue:shouldAddStorePayment:forProduct:) optional func paymentQueue(_ queue: SKPaymentQueue, shouldAddStorePayment payment: SKPayment, for product: SKProduct) -> Bool
+  @objc optional func paymentQueueDidChangeStorefront(_ queue: SKPaymentQueue)
+  @objc optional func paymentQueue(_ queue: SKPaymentQueue, updatedDownloads downloads: [SKDownload])
+  @objc optional func paymentQueue(_ queue: SKPaymentQueue, didRevokeEntitlementsForProductIdentifiers productIdentifiers: [String])
+}
+@objc(SKPaymentQueueDelegate) public protocol SKPaymentQueueDelegate: NSObjectProtocol {
+  @objc(paymentQueue:shouldContinueTransaction:inStorefront:) optional func paymentQueue(_ paymentQueue: SKPaymentQueue, shouldContinue transaction: SKPaymentTransaction, in newStorefront: SKStorefront) -> Bool
+  @objc optional func paymentQueueShouldShowPriceConsent(_ paymentQueue: SKPaymentQueue) -> Bool
+}
+extension SKRequestDelegate { func _finished(_ request: SKRequest) { requestDidFinish?(request) } }
+extension SKPaymentTransactionObserver {
+  func _removed(_ queue: SKPaymentQueue, _ transactions: [SKPaymentTransaction]) { paymentQueue?(queue, removedTransactions: transactions) }
+  func _restored(_ queue: SKPaymentQueue) { paymentQueueRestoreCompletedTransactionsFinished?(queue) }
+}
+#else
 public protocol SKRequestDelegate: NSObjectProtocol { func requestDidFinish(_ request: SKRequest); func request(_ request: SKRequest, didFailWithError error: any Error) }
 extension SKRequestDelegate { public func requestDidFinish(_ request: SKRequest) {}; public func request(_ request: SKRequest, didFailWithError error: any Error) {} }
-open class SKRequest: NSObject, @unchecked Sendable {
-  open weak var delegate: (any SKRequestDelegate)?
-  var cancelled = false
-  open func cancel() { cancelled = true }
-  open func start() { DispatchQueue.main.async { if !self.cancelled { self.finish(); self.delegate?.requestDidFinish(self) } } }
-  func finish() {}
-}
-open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
 public protocol SKProductsRequestDelegate: SKRequestDelegate { func productsRequest(_ request: SKProductsRequest, didReceive response: SKProductsResponse) }
-open class SKProductsResponse: NSObject, @unchecked Sendable {
-  private let found: [SKProduct], missing: [String]
-  open var products: [SKProduct] { found }
-  open var invalidProductIdentifiers: [String] { missing }
-  public override init() { found = []; missing = [] }
-  init(_ products: [SKProduct], _ invalid: [String]) { found = products; missing = invalid }
-}
-open class SKProductsRequest: SKRequest, @unchecked Sendable {
-  private let identifiers: Set<String>
-  public init(productIdentifiers: Set<String>) { identifiers = productIdentifiers }
-  /// Asks for nothing.
-  public override init() { identifiers = [] }
-  override func finish() {
-    let found = Store.shared.products(named: Set(identifiers))
-    (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: SKProductsResponse(found.map(SKProduct.init), identifiers.subtracting(found.map(\.id)).sorted()))
-  }
-}
-
-/// Signed by the app's own server. Nobody checks it here.
-open class SKPaymentDiscount: NSObject, @unchecked Sendable {
-  public let identifier: String, keyIdentifier: String, nonce: UUID, signature: String, timestamp: NSNumber
-  public init(identifier: String, keyIdentifier: String, nonce: UUID, signature: String, timestamp: NSNumber) { self.identifier = identifier; self.keyIdentifier = keyIdentifier; self.nonce = nonce; self.signature = signature; self.timestamp = timestamp }
-}
-open class SKPayment: NSObject, @unchecked Sendable {
-  open fileprivate(set) var productIdentifier: String, quantity = 1, applicationUsername: String?, simulatesAskToBuyInSandbox = false, paymentDiscount: SKPaymentDiscount?, requestData: Data?
-  public init(product: SKProduct) { productIdentifier = product.productIdentifier }
-  public override init() { productIdentifier = "" }
-  fileprivate init(_ id: String, _ quantity: Int) { productIdentifier = id; self.quantity = quantity }
-}
-open class SKMutablePayment: SKPayment, @unchecked Sendable {
-  open override var productIdentifier: String { get { super.productIdentifier } set { super.productIdentifier = newValue } }
-  open override var quantity: Int { get { super.quantity } set { super.quantity = newValue } }
-  open override var applicationUsername: String? { get { super.applicationUsername } set { super.applicationUsername = newValue } }
-  open override var simulatesAskToBuyInSandbox: Bool { get { super.simulatesAskToBuyInSandbox } set { super.simulatesAskToBuyInSandbox = newValue } }
-  open override var paymentDiscount: SKPaymentDiscount? { get { super.paymentDiscount } set { super.paymentDiscount = newValue } }
-  open override var requestData: Data? { get { super.requestData } set { super.requestData = newValue } }
-}
-public enum SKPaymentTransactionState: Int, Sendable { case purchasing, purchased, failed, restored, deferred }
-open class SKPaymentTransaction: NSObject, @unchecked Sendable {
-  private let paid: SKPayment
-  open var payment: SKPayment { paid }
-  open fileprivate(set) var transactionState = SKPaymentTransactionState.purchasing, error: (any Error)?, transactionIdentifier: String?, transactionDate: Date?, original: SKPaymentTransaction?
-  open var downloads: [SKDownload] { [] }
-  public override init() { paid = SKPayment() }
-  init(_ payment: SKPayment) { paid = payment }
-}
 public protocol SKPaymentTransactionObserver: NSObjectProtocol {
   func paymentQueue(_ queue: SKPaymentQueue, updatedTransactions transactions: [SKPaymentTransaction])
   func paymentQueue(_ queue: SKPaymentQueue, removedTransactions transactions: [SKPaymentTransaction])
@@ -167,9 +139,78 @@ extension SKPaymentTransactionObserver {
   public func paymentQueue(_ queue: SKPaymentQueue, updatedDownloads downloads: [SKDownload]) {}
   public func paymentQueue(_ queue: SKPaymentQueue, didRevokeEntitlementsForProductIdentifiers productIdentifiers: [String]) {}
 }
-public enum SKDownloadState: Int, Sendable { case waiting, active, paused, finished, failed, cancelled }
+public protocol SKPaymentQueueDelegate: NSObjectProtocol {
+  func paymentQueue(_ paymentQueue: SKPaymentQueue, shouldContinue transaction: SKPaymentTransaction, in newStorefront: SKStorefront) -> Bool
+  func paymentQueueShouldShowPriceConsent(_ paymentQueue: SKPaymentQueue) -> Bool
+}
+extension SKPaymentQueueDelegate {
+  public func paymentQueue(_ paymentQueue: SKPaymentQueue, shouldContinue transaction: SKPaymentTransaction, in newStorefront: SKStorefront) -> Bool { true }
+  public func paymentQueueShouldShowPriceConsent(_ paymentQueue: SKPaymentQueue) -> Bool { true }
+}
+extension SKRequestDelegate { func _finished(_ request: SKRequest) { requestDidFinish(request) } }
+extension SKPaymentTransactionObserver {
+  func _removed(_ queue: SKPaymentQueue, _ transactions: [SKPaymentTransaction]) { paymentQueue(queue, removedTransactions: transactions) }
+  func _restored(_ queue: SKPaymentQueue) { paymentQueueRestoreCompletedTransactionsFinished(queue) }
+}
+#endif
+/*@objc(SKRequest)*/ /*@objcMembers*/ open class SKRequest: NSObject, @unchecked Sendable {
+  open weak var delegate: (any SKRequestDelegate)?
+  var cancelled = false
+  open func cancel() { cancelled = true }
+  open func start() { DispatchQueue.main.async { if !self.cancelled { self.finish(); self.delegate?._finished(self) } } }
+  func finish() {}
+}
+/*@objc(SKReceiptRefreshRequest)*/ /*@objcMembers*/ open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
+/*@objc(SKProductsResponse)*/ /*@objcMembers*/ open class SKProductsResponse: NSObject, @unchecked Sendable {
+  private let found: [SKProduct], missing: [String]
+  open var products: [SKProduct] { found }
+  open var invalidProductIdentifiers: [String] { missing }
+  public override init() { found = []; missing = [] }
+  init(_ products: [SKProduct], _ invalid: [String]) { found = products; missing = invalid }
+}
+/*@objc(SKProductsRequest)*/ /*@objcMembers*/ open class SKProductsRequest: SKRequest, @unchecked Sendable {
+  private let identifiers: Set<String>
+  public init(productIdentifiers: Set<String>) { identifiers = productIdentifiers }
+  /// Asks for nothing.
+  public override init() { identifiers = [] }
+  override func finish() {
+    let found = Store.shared.products(named: Set(identifiers))
+    (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: SKProductsResponse(found.map(SKProduct.init), identifiers.subtracting(found.map(\.id)).sorted()))
+  }
+}
+
+/// Signed by the app's own server. Nobody checks it here.
+/*@objc(SKPaymentDiscount)*/ /*@objcMembers*/ open class SKPaymentDiscount: NSObject, @unchecked Sendable {
+  public let identifier: String, keyIdentifier: String, nonce: UUID, signature: String, timestamp: NSNumber
+  public init(identifier: String, keyIdentifier: String, nonce: UUID, signature: String, timestamp: NSNumber) { self.identifier = identifier; self.keyIdentifier = keyIdentifier; self.nonce = nonce; self.signature = signature; self.timestamp = timestamp }
+}
+/*@objc(SKPayment)*/ /*@objcMembers*/ open class SKPayment: NSObject, @unchecked Sendable {
+  open fileprivate(set) var productIdentifier: String, quantity = 1, applicationUsername: String?, simulatesAskToBuyInSandbox = false, paymentDiscount: SKPaymentDiscount?, requestData: Data?
+  public init(product: SKProduct) { productIdentifier = product.productIdentifier }
+  public override init() { productIdentifier = "" }
+  fileprivate init(_ id: String, _ quantity: Int) { productIdentifier = id; self.quantity = quantity }
+}
+/*@objc(SKMutablePayment)*/ /*@objcMembers*/ open class SKMutablePayment: SKPayment, @unchecked Sendable {
+  open override var productIdentifier: String { get { super.productIdentifier } set { super.productIdentifier = newValue } }
+  open override var quantity: Int { get { super.quantity } set { super.quantity = newValue } }
+  open override var applicationUsername: String? { get { super.applicationUsername } set { super.applicationUsername = newValue } }
+  open override var simulatesAskToBuyInSandbox: Bool { get { super.simulatesAskToBuyInSandbox } set { super.simulatesAskToBuyInSandbox = newValue } }
+  open override var paymentDiscount: SKPaymentDiscount? { get { super.paymentDiscount } set { super.paymentDiscount = newValue } }
+  open override var requestData: Data? { get { super.requestData } set { super.requestData = newValue } }
+}
+/*@objc(SKPaymentTransactionState)*/ public enum SKPaymentTransactionState: Int, Sendable { case purchasing, purchased, failed, restored, deferred }
+/*@objc(SKPaymentTransaction)*/ /*@objcMembers*/ open class SKPaymentTransaction: NSObject, @unchecked Sendable {
+  private let paid: SKPayment
+  open var payment: SKPayment { paid }
+  open fileprivate(set) var transactionState = SKPaymentTransactionState.purchasing, error: (any Error)?, transactionIdentifier: String?, transactionDate: Date?
+  /*@objc(originalTransaction)*/ open fileprivate(set) var original: SKPaymentTransaction?
+  open var downloads: [SKDownload] { [] }
+  public override init() { paid = SKPayment() }
+  init(_ payment: SKPayment) { paid = payment }
+}
+/*@objc(SKDownloadState)*/ public enum SKDownloadState: Int, Sendable { case waiting, active, paused, finished, failed, cancelled }
 /// Content that Apple hosted for a purchase. Apple stopped this, so there are no objects of it.
-open class SKDownload: NSObject, @unchecked Sendable {
+/*@objc(SKDownload)*/ /*@objcMembers*/ open class SKDownload: NSObject, @unchecked Sendable {
   public let transaction: SKPaymentTransaction
   open var state: SKDownloadState { .waiting }
   open var contentIdentifier: String { "" }
@@ -183,38 +224,30 @@ open class SKDownload: NSObject, @unchecked Sendable {
   open class func contentURL(forProductID productID: String) -> URL? { nil }
   open class func deleteContent(forProductID productID: String) {}
 }
-open class SKStorefront: NSObject, @unchecked Sendable {
+/*@objc(SKStorefront)*/ /*@objcMembers*/ open class SKStorefront: NSObject, @unchecked Sendable {
   public let countryCode: String, identifier: String
   init(_ storefront: Storefront) { countryCode = storefront.countryCode; identifier = storefront.id }
 }
-public protocol SKPaymentQueueDelegate: NSObjectProtocol {
-  func paymentQueue(_ paymentQueue: SKPaymentQueue, shouldContinue transaction: SKPaymentTransaction, in newStorefront: SKStorefront) -> Bool
-  func paymentQueueShouldShowPriceConsent(_ paymentQueue: SKPaymentQueue) -> Bool
-}
-extension SKPaymentQueueDelegate {
-  public func paymentQueue(_ paymentQueue: SKPaymentQueue, shouldContinue transaction: SKPaymentTransaction, in newStorefront: SKStorefront) -> Bool { true }
-  public func paymentQueueShouldShowPriceConsent(_ paymentQueue: SKPaymentQueue) -> Bool { true }
-}
 /// The older way to buy. Observers are called on the main queue.
-open class SKPaymentQueue: NSObject, @unchecked Sendable {
+/*@objc(SKPaymentQueue)*/ /*@objcMembers*/ open class SKPaymentQueue: NSObject, @unchecked Sendable {
   private static let shared = SKPaymentQueue()
-  open class func `default`() -> SKPaymentQueue { shared }
+  /*@objc(defaultQueue)*/ open class func `default`() -> SKPaymentQueue { shared }
   open class func canMakePayments() -> Bool { true }
   open weak var delegate: (any SKPaymentQueueDelegate)?
   open var storefront: SKStorefront? { SKStorefront(.here) }
   open func showPriceConsentIfNeeded() {}
   // Apple stopped hosting content, so a purchase never has any
-  open func start(_ downloads: [SKDownload]) {}
-  open func pause(_ downloads: [SKDownload]) {}
-  open func resume(_ downloads: [SKDownload]) {}
-  open func cancel(_ downloads: [SKDownload]) {}
+  /*@objc(startDownloads:)*/ open func start(_ downloads: [SKDownload]) {}
+  /*@objc(pauseDownloads:)*/ open func pause(_ downloads: [SKDownload]) {}
+  /*@objc(resumeDownloads:)*/ open func resume(_ downloads: [SKDownload]) {}
+  /*@objc(cancelDownloads:)*/ open func cancel(_ downloads: [SKDownload]) {}
   open func restoreCompletedTransactions(withApplicationUsername username: String?) { restoreCompletedTransactions() }
   open func presentCodeRedemptionSheet() {}
   private let lock = NSLock()
   private var observers: [any SKPaymentTransactionObserver] = [], waiting: [SKPaymentTransaction] = []
   open var transactions: [SKPaymentTransaction] { lock.withLock { waiting } }
   open var transactionObservers: [any SKPaymentTransactionObserver] { lock.withLock { observers } }
-  open func add(_ observer: any SKPaymentTransactionObserver) { _ = Self.listening; lock.withLock { observers.append(observer) } }
+  /*@objc(addTransactionObserver:)*/ open func add(_ observer: any SKPaymentTransactionObserver) { _ = Self.listening; lock.withLock { observers.append(observer) } }
   /// Purchases of a test session that didn't start here: renewals, approvals, purchases that the test makes.
   private static let listening: Void = Store.shared.outside.append { purchase, there in
     let queue = SKPaymentQueue.default(), id = "\(purchase.id)", known = queue.lock.withLock { queue.waiting.first { $0.transactionIdentifier == id } }
@@ -223,7 +256,7 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
     if known == nil { queue.lock.withLock { queue.waiting.append(transaction) } }
     queue.update(transaction, there ? .purchased : .failed, error: there ? nil : SKError(.paymentCancelled))
   }
-  open func remove(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.removeAll { $0 === observer } } }
+  /*@objc(removeTransactionObserver:)*/ open func remove(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.removeAll { $0 === observer } } }
   private func tell(_ body: @escaping @Sendable (SKPaymentQueue, any SKPaymentTransactionObserver) -> Void) { DispatchQueue.main.async { for observer in self.transactionObservers { body(self, observer) } } }
   private func update(_ transaction: SKPaymentTransaction, _ state: SKPaymentTransactionState, error: (any Error)? = nil) {
     DispatchQueue.main.async {
@@ -231,7 +264,7 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
       for observer in self.transactionObservers { observer.paymentQueue(self, updatedTransactions: [transaction]) }
     }
   }
-  open func add(_ payment: SKPayment) {
+  /*@objc(addPayment:)*/ open func add(_ payment: SKPayment) {
     let transaction = SKPaymentTransaction(payment)
     lock.withLock { waiting.append(transaction) }
     update(transaction, .purchasing)
@@ -255,7 +288,7 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
   open func finishTransaction(_ transaction: SKPaymentTransaction) {
     lock.withLock { waiting.removeAll { $0 === transaction } }
     if transaction.transactionState == .purchased, let id = transaction.transactionIdentifier.flatMap(UInt64.init) { Store.shared.finish(id) }
-    tell { $1.paymentQueue($0, removedTransactions: [transaction]) }
+    tell { $1._removed($0, [transaction]) }
   }
   open func restoreCompletedTransactions() {
     let restored = Store.shared.all().filter { $0.revoked == nil && Store.shared.product($0.productID)?.type != .consumable }.map { purchase -> SKPaymentTransaction in
@@ -265,17 +298,17 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
       return transaction
     }
     lock.withLock { waiting += restored }
-    tell { if !restored.isEmpty { $1.paymentQueue($0, updatedTransactions: restored) }; $1.paymentQueueRestoreCompletedTransactionsFinished($0) }
+    tell { if !restored.isEmpty { $1.paymentQueue($0, updatedTransactions: restored) }; $1._restored($0) }
   }
 }
 
-open class SKStoreReviewController: NSObject {
+/*@objc(SKStoreReviewController)*/ /*@objcMembers*/ open class SKStoreReviewController: NSObject {
   open class func requestReview() { ReviewLog.note() }
   open class func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
 }
 
 /// Reports nothing: there is no ad network to report to.
-open class SKAdNetwork: NSObject {
+/*@objc(SKAdNetwork)*/ /*@objcMembers*/ open class SKAdNetwork: NSObject {
   public struct CoarseConversionValue: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let low = Self(rawValue: "low"), medium = Self(rawValue: "medium"), high = Self(rawValue: "high") }
   open class func registerAppForAdNetworkAttribution() {}
