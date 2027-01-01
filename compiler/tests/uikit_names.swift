@@ -220,6 +220,11 @@ do {
     cell.accessories = [.delete(), .multiselect(), .insert(), .reorder(options: .init(showsVerticalSeparator: true)), .detail(actionHandler: {}), .label(text: name, displayed: .whenEditing)]
   }
   let source = UICollectionViewDiffableDataSource<Int, String>(collectionView: list) { v, p, name in v.dequeueConfiguredReusableCell(using: row, for: p, item: name) }
+  // A fetched results controller names its sections with strings. Apps that take them for numbers work as long as they don't read one.
+  let named = NSDiffableDataSourceSnapshotReference(); named.appendSections(withIdentifiers: ["A", "B"]); named.appendItems(withIdentifiers: ["x", "y"], intoSectionWithIdentifier: "B")
+  let taken = named as NSDiffableDataSourceSnapshot<Int, String>, right = named as NSDiffableDataSourceSnapshot<String, String>
+  check(taken.numberOfSections == 2 && taken.itemIdentifiers == ["x", "y"] && taken.indexOfSection(1) == nil && right.sectionIdentifiers == ["A", "B"] && right.itemIdentifiers(inSection: "B") == ["x", "y"], "sections of another type")
+  check((taken as NSDiffableDataSourceSnapshotReference).sectionIdentifiers as? [String] == ["A", "B"] && (named as? NSDiffableDataSourceSnapshot<Int, Int>) == nil, "and back")
   var s = NSDiffableDataSourceSnapshot<Int, String>(); s.appendSections([0, 1]); s.appendItems(["a", "b", "c"], toSection: 0); s.appendItems(["d"], toSection: 1)
   source.apply(s, animatingDifferences: false); list.layoutIfNeeded()
   check((list.cellForItem(at: IndexPath(item: 0, section: 0)) as? UICollectionViewListCell)?.accessories.count == 6, "accessories")

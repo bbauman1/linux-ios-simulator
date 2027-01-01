@@ -16,7 +16,7 @@ extension _Differ {
     let old = swift(t.initialSnapshot), new = swift(t.finalSnapshot)
     return .init(initialSnapshot: old, finalSnapshot: new, difference: new.itemIdentifiers.difference(from: old.itemIdentifiers), sectionTransactions: t.sectionTransactions.map {
       let a = items.swift($0.initialSnapshot), b = items.swift($0.finalSnapshot)
-      return .init(sectionIdentifier: sections.value($0.sectionIdentifier), initialSnapshot: a, finalSnapshot: b, difference: b.items.difference(from: a.items))
+      return .init(sectionIdentifier: sections.value($0.sectionIdentifier).value, initialSnapshot: a, finalSnapshot: b, difference: b.items.difference(from: a.items))
     })
   }
 }

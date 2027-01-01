@@ -3527,6 +3527,28 @@ static void TestParts(void) {
   SIMHostTap(CGPointMake(CGRectGetMidX(below), CGRectGetMidY(below))); SIMHostAdvance(0.6);
   w.hidden = YES; [before makeKeyWindow]; SIMHostAdvance(0.1);
 }
+// Changes the bar's buttons while the bar is laid out, which replaces what the bar shows.
+@interface BusyTitle : UIView @property(weak) UINavigationItem *item; @property int turns; @end
+@implementation BusyTitle
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
+}
+@end
+static void TestBarThatChangesInLayout(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  w.rootViewController = nav; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  @autoreleasepool {
+    UIViewController *page = [UIViewController new];
+    BusyTitle *title = [[BusyTitle alloc] initWithFrame:CGRectMake(0, 0, 80, 30)]; title.item = page.navigationItem;
+    page.navigationItem.titleView = title;
+    [nav pushViewController:page animated:YES]; SIMHostAdvance(1);
+    CHECK(title.window == w && title.turns >= 1 && FrameOf([NSString stringWithFormat:@"Turn %d", MIN(title.turns, 3)]).size.width > 20, "%d turns", title.turns);
+    [nav popViewControllerAnimated:NO]; SIMHostAdvance(0.1);
+  }
+  w.hidden = YES; [before makeKeyWindow]; SIMHostAdvance(0.1);
+}
 static void TestChatFeedback(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -3703,7 +3725,8 @@ static void TestLinks(void) {
     TestMovingMasks();
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
-    TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
+    TestBarThatChangesInLayout();
+  TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
