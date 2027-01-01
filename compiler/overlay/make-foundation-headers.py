@@ -322,10 +322,8 @@ FIXES = {
     'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
     'NSBundle.h': [(r'(?<=\()(?=NSString ?\*\)\s*(?:name|extension|subpath|ext|bundlePath|localizationName|localization)\b)', 'nullable '), (r'^- \(id\)(?= initWithURL:)', '- (nullable instancetype)'), (r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
     'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
-    'NSLinguisticTagger.h': [(r'^(- \(instancetype\) initWithTagSchemes: \()NSArray \*', r'\1NSArray<NSLinguisticTagScheme> *'),
-                             (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
-                             (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
-                             (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
+    # GNUstep's answers nothing. Swift gets the one of FoundationAdditions, which finds words and sentences.
+    'NSLinguisticTagger.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
     'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],

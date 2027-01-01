@@ -8793,6 +8793,19 @@ static void TestDrawingExtras(void) {
   CGDataProviderRef p = CGDataProviderCreateWithNSData([NSData dataWithBytes:red length:16]), q = CGDataProviderCreateWithNSData([NSData dataWithBytes:half length:4]);
   CGImageRef picture = CGImageCreate(2, 2, 8, 32, 8, rgb, kCGImageAlphaPremultipliedLast, p, NULL, false, kCGRenderingIntentDefault);
   CGImageRef shade = CGImageCreate(2, 2, 8, 8, 2, gray, kCGImageAlphaNone, q, NULL, false, kCGRenderingIntentDefault);
+  // 16 and 32 bits for each component are shown with 8. More than white is white.
+  float light[8] = {4, 0.5f, 0, 1, 0.25f, 0, 0, 0.5f};
+  uint16_t halves[4] = {0x3c00, 0x3800, 0, 0}, word = __builtin_bswap16(0x8080);
+  CGDataProviderRef lp = CGDataProviderCreateWithNSData([NSData dataWithBytes:light length:32]), hp = CGDataProviderCreateWithNSData([NSData dataWithBytes:halves length:8]), wp = CGDataProviderCreateWithNSData([NSData dataWithBytes:&word length:2]);
+  CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
+  CHECK(PixelOf(li, 0, 0) == 0xFFFF8000, "%08x", PixelOf(li, 0, 0));
+  CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
+  CHECK(PixelOf(hi, 0, 0) == 0xFFFF8000, "%08x", PixelOf(hi, 0, 0));
+  CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
+  CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
+  CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
   CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);
   CHECK(CGImageIsMask(mask));
   CHECK(!CGImageIsMask(picture));
