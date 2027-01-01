@@ -16,17 +16,37 @@ enum Earth {
 
 // Places on a map. Map points are the Mercator projection that Apple documents: the world is 2^28 points wide.
 
+// Methods for Objective-C can only have structures that are C's, so there compiler/overlay/objc/MapKit.h declares the five below.
+#if !SIM_OBJC_RUNTIME
 public struct MKCoordinateSpan: Sendable {
   public var latitudeDelta: CLLocationDegrees, longitudeDelta: CLLocationDegrees
   public init() { latitudeDelta = 0; longitudeDelta = 0 }
   public init(latitudeDelta: CLLocationDegrees, longitudeDelta: CLLocationDegrees) { self.latitudeDelta = latitudeDelta; self.longitudeDelta = longitudeDelta }
 }
-public func MKCoordinateSpanMake(_ latitudeDelta: CLLocationDegrees, _ longitudeDelta: CLLocationDegrees) -> MKCoordinateSpan { .init(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta) }
-
 public struct MKCoordinateRegion: Sendable {
   public var center: CLLocationCoordinate2D, span: MKCoordinateSpan
   public init() { center = .init(); span = .init() }
   public init(center: CLLocationCoordinate2D, span: MKCoordinateSpan) { self.center = center; self.span = span }
+}
+public struct MKMapPoint: Sendable {
+  public var x: Double, y: Double
+  public init() { x = 0; y = 0 }
+  public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
+public struct MKMapSize: Sendable {
+  public var width: Double, height: Double
+  public init() { width = 0; height = 0 }
+  public init(width: Double, height: Double) { self.width = width; self.height = height }
+}
+public struct MKMapRect: Sendable {
+  public var origin: MKMapPoint, size: MKMapSize
+  public init() { origin = .init(); size = .init() }
+  public init(origin: MKMapPoint, size: MKMapSize) { self.origin = origin; self.size = size }
+}
+#endif
+public func MKCoordinateSpanMake(_ latitudeDelta: CLLocationDegrees, _ longitudeDelta: CLLocationDegrees) -> MKCoordinateSpan { .init(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta) }
+
+extension MKCoordinateRegion {
   public init(center: CLLocationCoordinate2D, latitudinalMeters: CLLocationDistance, longitudinalMeters: CLLocationDistance) {
     let turn = 180 / Double.pi
     self.init(center: center, span: .init(latitudeDelta: latitudinalMeters / Earth.alongRadius(center.latitude) * turn,
@@ -51,14 +71,12 @@ public func MKCoordinateRegionMakeWithDistance(_ center: CLLocationCoordinate2D,
 }
 public func MKCoordinateRegionForMapRect(_ rect: MKMapRect) -> MKCoordinateRegion { .init(rect) }
 
-public struct MKMapPoint: Hashable, Sendable {
-  public var x: Double, y: Double
-  public init() { x = 0; y = 0 }
-  public init(x: Double, y: Double) { self.x = x; self.y = y }
+extension MKMapPoint: Hashable {
+  public static func == (a: MKMapPoint, b: MKMapPoint) -> Bool { a.x == b.x && a.y == b.y }
+  public func hash(into hasher: inout Hasher) { hasher.combine(x); hasher.combine(y) }
   public init(_ coordinate: CLLocationCoordinate2D) {
     let size = MKMapSize.world.width, s = sin(min(max(coordinate.latitude, -85.05112878), 85.05112878) * .pi / 180)
-    x = (coordinate.longitude + 180) / 360 * size
-    y = (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * size
+    self.init(x: (coordinate.longitude + 180) / 360 * size, y: (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * size)
   }
   public var coordinate: CLLocationCoordinate2D {
     let size = MKMapSize.world.width
@@ -73,17 +91,15 @@ public func MKMapPointForCoordinate(_ coordinate: CLLocationCoordinate2D) -> MKM
 public func MKMetersPerMapPointAtLatitude(_ latitude: CLLocationDegrees) -> CLLocationDistance { 2 * .pi * Earth.acrossRadius(latitude) / MKMapSize.world.width }
 public func MKMapPointsPerMeterAtLatitude(_ latitude: CLLocationDegrees) -> Double { 1 / MKMetersPerMapPointAtLatitude(latitude) }
 
-public struct MKMapSize: Hashable, Sendable {
-  public var width: Double, height: Double
-  public init() { width = 0; height = 0 }
-  public init(width: Double, height: Double) { self.width = width; self.height = height }
+extension MKMapSize: Hashable {
+  public static func == (a: MKMapSize, b: MKMapSize) -> Bool { a.width == b.width && a.height == b.height }
+  public func hash(into hasher: inout Hasher) { hasher.combine(width); hasher.combine(height) }
   public static let world = MKMapSize(width: 268_435_456, height: 268_435_456)
 }
 
-public struct MKMapRect: Hashable, Sendable {
-  public var origin: MKMapPoint, size: MKMapSize
-  public init() { origin = .init(); size = .init() }
-  public init(origin: MKMapPoint, size: MKMapSize) { self.origin = origin; self.size = size }
+extension MKMapRect: Hashable {
+  public static func == (a: MKMapRect, b: MKMapRect) -> Bool { a.origin == b.origin && a.size == b.size }
+  public func hash(into hasher: inout Hasher) { hasher.combine(origin); hasher.combine(size) }
   public init(x: Double, y: Double, width: Double, height: Double) { self.init(origin: .init(x: x, y: y), size: .init(width: width, height: height)) }
   public static let world = MKMapRect(origin: .init(), size: .world)
   public static let null = MKMapRect(x: .infinity, y: .infinity, width: 0, height: 0)

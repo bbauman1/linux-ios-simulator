@@ -3,6 +3,10 @@
 
 @implementation UIResponder { SIM_SWIFT_HALF }
 - (UIResponder *)nextResponder { return nil; }
+- (NSUserActivity *)userActivity { return objc_getAssociatedObject(self, @selector(userActivity)); }
+- (void)setUserActivity:(NSUserActivity *)a { objc_setAssociatedObject(self, @selector(userActivity), a, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)restoreUserActivityState:(NSUserActivity *)a {}
+- (void)updateUserActivityState:(NSUserActivity *)a {}
 - (BOOL)canBecomeFirstResponder { return NO; }
 - (BOOL)canResignFirstResponder { return YES; }
 - (BOOL)isFirstResponder { return UIApplication.sharedApplication.simFirstResponder == self; }
