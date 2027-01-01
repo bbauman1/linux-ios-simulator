@@ -63,9 +63,9 @@
   {
    "pr": 1000212,
    "branch": "compiler/interop",
-   "sha": "6d8d2d1f1f0325f631637e730501fa52408b2c29",
-   "title": "Decimal numbers, encodings and other gaps in Foundation for the Objective-C compiler",
-   "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.",
+   "sha": "0bb211744c87ddb87ef93e579d3ad2a032a7c415",
+   "title": "Decimal numbers, encodings, deep pictures and other gaps in Foundation for the Objective-C compiler",
+   "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.\n\nAlso, from a second set tested together with it:\n\n- C functions take a missing pointer as on Apple's systems: closedir, readdir, strlen, strdup, atoi, strcmp, access, unlink, pthread_key_create.\n- `Stream.getStreamsToHost` has Apple's types, so optional variables can be passed.\n- `NSLinguisticTagger` finds words, punctuation and sentences. GNUstep's returned nothing.\n- Pictures with 16 or 32 bits for each color (16 bit PNG data, light maps) are shown with 8. They were nil before. Contexts of that kind are still missing with this compiler.\n- The framework test runner compiles OwnNamesTests without helpers that use the names it redefines.\n- CloudKit's sorting by distance has a version for this compiler.\n\nThis also starts the build of compiler-3, which has the decimal numbers, URLProtocol, timers and the response of a redirected request. Installs stay on the version that scripts/get-objc-compiler.sh names.",
    "since": 1798698478.4846451,
    "ok": "6d8d2d1f1f0325f631637e730501fa52408b2c29",
    "on": "bee080460dec7e2165c2370ccb0924563d5378ff"
@@ -120,8 +120,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798842767.0752923,
-  "beat": 1798842767.0752923
+  "since": 1798842789.8854184,
+  "beat": 1798842789.8854187
  },
  "limit": 8,
  "runs": [
