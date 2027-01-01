@@ -664,6 +664,7 @@ public struct UniqueAppEntityProvider: @unchecked Sendable {
 }
 extension EntityProperty {
   public convenience init(identifier: String) { self.init() }
+  public convenience init(identifier: String, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
   public convenience init(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
 }
 public struct EntityPropertyModifiers: @unchecked Sendable {

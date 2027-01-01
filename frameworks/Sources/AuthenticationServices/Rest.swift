@@ -97,6 +97,11 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, 
   open var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationOutput? = nil
 }
 extension ASAuthorizationPublicKeyCredentialRegistrationRequest {
+  public var challenge: Data { Data() }
+  public var displayName: String? { nil }
+  public var name: String { "" }
+  public var relyingPartyIdentifier: String { "" }
+  public var userID: Data { Data() }
 }
 extension ASAuthorizationPublicKeyCredentialAssertion {
   public var signature: Data! { nil }
@@ -108,6 +113,8 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertion: NSObject, @un
   open var prf: ASAuthorizationPublicKeyCredentialPRFAssertionOutput? = nil
 }
 extension ASAuthorizationPublicKeyCredentialAssertionRequest {
+  public var challenge: Data { Data() }
+  public var relyingPartyIdentifier: String { "" }
   public var allowedCredentials: [any ASAuthorizationPublicKeyCredentialDescriptor] { [] }
 }
 extension ASPublicKeyCredential {

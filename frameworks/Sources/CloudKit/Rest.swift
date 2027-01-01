@@ -326,6 +326,9 @@ extension CKUserIdentity { open class LookupInfo: NSObject, @unchecked Sendable 
   open var emailAddress: String? = nil
   open var phoneNumber: String? = nil
   open var userRecordID: CKRecord.ID? = nil
+  public convenience init(emailAddress: String) { self.init(); self.emailAddress = emailAddress }
+  public convenience init(phoneNumber: String) { self.init(); self.phoneNumber = phoneNumber }
+  public convenience init(userRecordID: CKRecord.ID) { self.init(); self.userRecordID = userRecordID }
 } }
 extension CKContainer {
   public func status(forApplicationPermission: CKContainer.ApplicationPermissions, completionHandler: @escaping (CKContainer.ApplicationPermissionStatus, (any Error)?) -> Void) { _idle(); return completionHandler(.initialState, _unavailable()) }

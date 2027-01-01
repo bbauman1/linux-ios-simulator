@@ -106,6 +106,7 @@ extension CBError {
   public static var leGattNearBackgroundNotificationLimit: CBError.Code { .leGattNearBackgroundNotificationLimit }
   public static var channelSoundingConfigurationFailed: CBError.Code { .channelSoundingConfigurationFailed }
   public static var channelSoundingProcedureFailed: CBError.Code { .channelSoundingProcedureFailed }
+  public static var unkownDevice: CBError.Code { .unkownDevice }
 }
 extension CBATTError {
   public static var success: CBATTError.Code { .success }
