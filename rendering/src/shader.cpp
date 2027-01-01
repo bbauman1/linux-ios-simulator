@@ -242,6 +242,50 @@ private:
         }
         return true;
     }
+    // The same for every second row, where only some places aren't smooth, such as stars in a sky: those are worked out, with some
+    // room around them. Only what is less than two rows high could be missed by the rows that are known. So this is for screens with
+    // several pixels a point, and a few pixels are tried in each row.
+    static void mend(TMEffectSpan s, float *results, int from, int to, int w, const TMFunction *f) {
+        auto row = [&](int y) { return results + (size_t)w * 4 * (y - from); };
+        auto work_out = [&](int y, int x, int end, float *to) {
+            TMEffectSpan t = s;
+            t.x += x, t.y = y, t.count = end - x;
+            if (t.colors) t.colors += x * 4;
+            f->effect(&t, to);
+        };
+        constexpr int kTried = 16, kBlock = 32;
+        const int blocks = (w + kBlock - 1) / kBlock;
+        static thread_local std::vector<uint8_t> rough;
+        bool trusted = true;
+        float tried[kTried * 4];
+        for (int y = from + 1; y + 1 < to; y += 2) {
+            const bool above = y - 3 >= from, below = y + 3 < to;
+            const int start = (int)((uint32_t)y * 2654435761u % (uint32_t)(w - kTried)) & ~7;
+            if (trusted && (above || below)) {
+                rough.assign(blocks + 2, 0);
+                int many = 0;
+                for (int b = 0; b < blocks; b++) {
+                    const int x = b * kBlock * 4, n = std::min(kBlock * 4, w * 4 - x);
+                    if ((above && !in_line(row(y - 3) + x, row(y - 1) + x, row(y + 1) + x, n)) || (below && !in_line(row(y - 1) + x, row(y + 1) + x, row(y + 3) + x, n))) rough[b] |= 1, rough[b + 1] |= 1, rough[b + 2] |= 1;
+                }
+                for (int b = 0; b < blocks; b++) many += rough[b + 1];
+                if (many * 4 < blocks * 3) {
+                    between(row(y), row(y - 1), row(y + 1), .5f, w * 4);
+                    work_out(y, start, start + kTried, tried);
+                    for (int i = 0; i < kTried * 4; i++) if (!rough[(start + i / 4) / kBlock + 1] && !(std::fabs(tried[i] - row(y)[start * 4 + i]) < 1.f / 255)) trusted = false;
+                    if (trusted) {
+                        for (int b = 0; b < blocks; b++) if (rough[b + 1]) {
+                            const int first = b;
+                            while (b < blocks && rough[b + 1]) b++;
+                            work_out(y, first * kBlock, std::min(b * kBlock, w), row(y) + first * kBlock * 4);
+                        }
+                        continue;
+                    }
+                }
+            }
+            work_out(y, 0, w, row(y));
+        }
+    }
     // `at` is where the input is, `r` what is wanted. False if a color didn't fit the format.
     bool run(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
         const TMTexture layer = texture(in);
@@ -302,11 +346,12 @@ private:
                     }
                 }
             };
-            // Every fourth row first, then every second, then all of them.
+            // Every fourth row first, then every second, then what is still missing.
             auto left_out = [&](int y, int step) { return (y - from) % step && y - (y - from) % step + step < to; };
             for (int step = smooth ? 4 : 1, before = 0; step; before = step, step /= 2) {
                 for (int y = from; y < to; y++) if (!left_out(y, step) && (!before || left_out(y, before))) work_out(y);
                 if (step > 1 && fill_in(s, results.data(), from, to, w, step, f)) break;
+                if (step == 2 && scale >= 2) { mend(s, results.data(), from, to, w, f); break; }
             }
             for (int y = from; y < to; y++) {
                 const float *result = &results[(size_t)w * 4 * (y - from)];

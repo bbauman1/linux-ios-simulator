@@ -69,24 +69,6 @@ open class MDLMaterialPropertyNode: NSObject, @unchecked Sendable {
   open var outputs: [MDLMaterialProperty] = []
   public convenience init(inputs: [MDLMaterialProperty], outputs: [MDLMaterialProperty], evaluationFunction: @escaping (MDLMaterialPropertyNode) -> Void) { self.init(); self.inputs = inputs; self.outputs = outputs; self.evaluationFunction = evaluationFunction }
 }
-open class MDLSkyCubeTexture: MDLTexture, @unchecked Sendable {
-  open var turbidity: Float = 0
-  open var sunElevation: Float = 0
-  open var upperAtmosphereScattering: Float = 0
-  open var groundAlbedo: Float = 0
-  open var groundColor: CGColor? = nil
-  open var horizonElevation: Float = 0
-  open var gamma: Float = 0
-  open var exposure: Float = 0
-  open var brightness: Float = 0
-  open var contrast: Float = 0
-  open var saturation: Float = 0
-  private var _highDynamicRangeCompression: vector_float2?; open var highDynamicRangeCompression: vector_float2 { get { if let it = _highDynamicRangeCompression { return it }; let it: vector_float2 = .init(); _highDynamicRangeCompression = it; return it } set { _highDynamicRangeCompression = newValue } }
-  open var sunAzimuth: Float = 0
-  public convenience init(name: String? = nil, channelEncoding: MDLTextureChannelEncoding, textureDimensions: vector_int2, turbidity: Float, sunElevation: Float, upperAtmosphereScattering: Float, groundAlbedo: Float) { self.init(); self.turbidity = turbidity; self.sunElevation = sunElevation; self.upperAtmosphereScattering = upperAtmosphereScattering; self.groundAlbedo = groundAlbedo }
-  public convenience init(name: String? = nil, channelEncoding: MDLTextureChannelEncoding, textureDimensions: vector_int2, turbidity: Float, sunElevation: Float, sunAzimuth: Float, upperAtmosphereScattering: Float, groundAlbedo: Float) { self.init(); self.turbidity = turbidity; self.sunElevation = sunElevation; self.sunAzimuth = sunAzimuth; self.upperAtmosphereScattering = upperAtmosphereScattering; self.groundAlbedo = groundAlbedo }
-  open func update() {  }
-}
 public enum MDLMaterialTextureWrapMode: UInt, Sendable {
   case clamp
   case `repeat`

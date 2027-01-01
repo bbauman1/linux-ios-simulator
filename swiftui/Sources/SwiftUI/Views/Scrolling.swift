@@ -479,6 +479,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.hidesScrollBackground) private var isBare
     @State private var starts = ScrollPlaces()
     @State private var stuck = StuckHeaders()
+    /// What the app animates with, while the rows move in their own way.
+    @State private var outer = OuterAnimation()
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
     @Environment(\.hasSmallTitles) private var hasSmallTitles
@@ -531,8 +533,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
-        let outer = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
-        ScrollContainer(margins: outer, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
+        let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
+        ScrollContainer(margins: around, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
@@ -562,7 +564,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
                     LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look) }.environment(\.appearsWhenDrawn, true), isLazy: true)
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look, outer: outer) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RowsShape(radius: isInset && !hasCards && !reachesEdges ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .padding(sides)
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent, startsSection: true) }
@@ -573,7 +575,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             }
             .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
             .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? (margins.leading > 0 ? margins.leading : side) : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? (margins.trailing > 0 ? margins.trailing : side) : isSidebar ? 16 : isMiddle ? 8 : 0))
-            .padding(outer)
+            .padding(around)
+            .modifier(RowPace(outer: outer))
         })
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
@@ -707,10 +710,18 @@ private final class RowRoomItem: UnaryItem {
         return base.render(in: CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: rect.width, height: size.height), room, context)
     }
 }
+/// Rows come, go and move at the list's own pace when a change is animated.
+private struct RowPace: ViewModifier {
+    let outer: OuterAnimation
+    @Environment(\.usesGlass) private var usesGlass
+    func body(content: Content) -> some View {
+        ScopedAnimationView(content: content, scope: .transform { [outer, usesGlass] in outer.value = $0; return $0.map { _ in .rows(onGlass: usesGlass) } })
+    }
+}
 /// The number that a row is drawn under.
 @MainActor private final class RowPlace { var id = 0 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
+    let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook, outer: OuterAnimation
     @Environment(\.editing) private var editing
     @State private var swipe = RowSwipe()
     @State private var place = RowPlace()
@@ -737,7 +748,7 @@ private struct ListRow: View {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
-            SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen).frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
+            ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")

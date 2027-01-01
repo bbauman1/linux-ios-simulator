@@ -1,3 +1,4 @@
+import ModelIO
 import Foundation
 import UIKit
 import simd
@@ -264,10 +265,21 @@ final class SceneFile {
     for (key, property) in all { if let one = file.object(key) { read(one, property) } }
     return m
   }
+  /// A sky as Xcode's scene editor writes one: its settings, not its pixels
+  private func sky(_ v: [String: Any]) -> MDLSkyCubeTexture {
+    func number(_ key: String) -> Float { (v[key] as? NSNumber)?.floatValue ?? 0 }
+    let side = Int32(min(max(number("dimensions.x"), 8), 1024))
+    let t = MDLSkyCubeTexture(name: v["name"] as? String, channelEncoding: MDLTextureChannelEncoding(rawValue: Int(number("channelEncoding"))) ?? .float16, textureDimensions: [side, side], turbidity: number("turbidity"), sunElevation: number("sunElevation"), sunAzimuth: number("sunAzimuth"), upperAtmosphereScattering: number("upperAtmosphereScattering"), groundAlbedo: number("groundAlbedo"))
+    (t.exposure, t.brightness, t.contrast, t.saturation, t.horizonElevation) = (number("exposure"), number("brightness"), number("contrast"), number("saturation"), number("horizonElevation"))
+    if number("gamma") != 0 { t.gamma = number("gamma") }
+    if number("highDynamicRangeCompression.y") > 0 { t.highDynamicRangeCompression = [number("highDynamicRangeCompression.x"), number("highDynamicRangeCompression.y")] }
+    return t
+  }
   private func read(_ file: SceneArchive.Object, _ p: SCNMaterialProperty) {
     if let image = file.object("image") {
       let place = image.dictionary
-      if let name = place["path"] as? String ?? place["URL"] as? String, let url = find(name) { p.contents = url }
+      if place["type"] as? String == "MDLSkyCubeTexture" { p.contents = sky(place) }
+      else if let name = place["path"] as? String ?? place["URL"] as? String, let url = find(name) { p.contents = url }
       else if let data = image.data("data") ?? place["data"] as? Data, let picture = UIImage(data: data) { p.contents = picture }
     } else if let color = file.shade("color") { p.contents = color }
     else if let v = file.number("float") { p.contents = NSNumber(value: Double(v)) }
@@ -275,6 +287,7 @@ final class SceneFile {
     if let v = file.whole("wrapS").flatMap(SCNWrapMode.init(rawValue:)) { p.wrapS = v }
     if let v = file.whole("wrapT").flatMap(SCNWrapMode.init(rawValue:)) { p.wrapT = v }
     if let v = file.whole("magnificationFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.magnificationFilter = v }
+    if let v = file.whole("minificationFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.minificationFilter = v }
     if let v = file.whole("mipFilter").flatMap(SCNFilterMode.init(rawValue:)) { p.mipFilter = v }
     if let v = file.whole("mappingChannel") { p.mappingChannel = v }
     if let m = file.matrix("contentsTransform") { p.contentsTransform = m }

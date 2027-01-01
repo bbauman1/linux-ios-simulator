@@ -1396,9 +1396,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // One statement for each method: the compiler takes too long over a long list of closures
         // A class can add optional methods of a protocol that its base class adopts. Apple's Swift gives them to Objective-C, unless a class on
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
-        let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter { optionals[swiftName($0.name, $0.labels)] != nil } : []
+        let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter(mayAnswer) : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
-            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
+            // A late method may share its name with one that the class inherits from UIKit, such as display(_:).
+            let clear = a.selector.hasPrefix("?") || whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
@@ -1406,8 +1407,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         let values = isClass && inheritsLayer(name, all) ? t.values : []
         actions += values.map { "m[\"\($0)\"] = { o, a in return o.\($0) }\n" }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
+        // UIKit asks a class for these names, so one that means something else stays out.
+        let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
-        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if t.hasOwnInit, !generic, isClass {
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
@@ -1420,6 +1423,17 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
 }
 
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
+/// The optional methods of the app's own protocols
+var ownOptionals: Set<String> = []
+/// Whether a method can be one of an optional method's. One that takes a type of the app only shares its name with a method of UIKit's protocols.
+func mayAnswer(_ f: Function) -> Bool {
+    let name = swiftName(f.name, f.labels)
+    guard optionals[name] != nil else { return false }
+    return ownOptionals.contains(name) || !f.types.contains { t in
+        let type = t.filter { !"?!() ".contains($0) }.components(separatedBy: ".").last!
+        return declared.contains(type) && aliases[type] == nil
+    }
+}
 /// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
 var internalImports = false
 /// For the compiler that knows Objective-C: only casts between UIFont and CTFont
@@ -1470,6 +1484,7 @@ for (f, text, tree, c) in try spread(files, { f in
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
     optionals.merge(c.optionals) { $1 }
+    ownOptionals.formUnion(c.optionals.keys)
     aliases.merge(c.aliases) { $0 + $1 }
     fontRequirements.formUnion(c.fonts)
     for (name, t) in c.types {
