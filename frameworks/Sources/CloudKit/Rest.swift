@@ -40,6 +40,9 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
     super.init(keyPath: \Any.self, ascending: true, comparator: Self._comparator(key: key, nearer)); _name(key)
 #endif
   }
+#if SIM_OBJC_RUNTIME
+  public required init?(coder: NSCoder) { nil }
+#endif
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil
