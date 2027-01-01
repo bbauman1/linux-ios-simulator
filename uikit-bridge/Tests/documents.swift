@@ -8,6 +8,12 @@ private let sendKey = host("SIMHostKey", (@convention(c) (UnsafeMutableRawPointe
 func key(_ k: String) { sendKey(string(k, k.utf8.count)) }
 func type(_ t: String) { sendText(string(t, t.utf8.count)) }
 
+final class Editor: UIView {
+    let inner = UITextView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    override init(frame: CGRect) { super.init(frame: frame); addSubview(inner) }
+    required init?(coder: NSCoder) { nil }
+    override var undoManager: UndoManager? { inner.undoManager }
+}
 final class Note: UIDocument {
     var text = ""
     struct Bad: Error {}
@@ -82,6 +88,10 @@ final class Page: UIViewController {
         page.keys = []
         key("shift+a"); key("escape"); key("cmd+s")
         check(page.keys == ["4 a true", "41 \(UIKeyCommand.inputEscape) false"] && page.commands == 1, "keys \(page.keys) \(page.commands)")
+        let editor = Editor(frame: CGRect(x: 0, y: 0, width: 100, height: 100)); window!.addSubview(editor)
+        check(editor.undoManager != nil && editor.undoManager === editor.inner.undoManager && editor.undoManager !== window!.undoManager, "a view that asks the text view inside it")
+        check(editor.inner.becomeFirstResponder(), "editor"); type("Ab"); check(editor.undoManager!.canUndo, "typed in it"); editor.undoManager!.undo(); check(editor.inner.text == "", "undone: \(editor.inner.text!)")
+        editor.removeFromSuperview()
         let slider = UISlider()
         slider.trackConfiguration = .init(allowsTickValuesOnly: true, neutralValue: 0.5, enabledRange: 0...0.6, ticks: [.init(position: 0, title: "Low", image: nil), .init(position: 0.5), .init(position: 1)])
         slider.value = 1

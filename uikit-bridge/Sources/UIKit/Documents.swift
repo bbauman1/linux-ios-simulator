@@ -5,11 +5,23 @@ import FoundationAdditions
 import SimObjC
 
 @MainActor private var _undoManagers: [UnsafeMutableRawPointer: UndoManager] = [:]
+@MainActor private var _undoAsked: Set<UnsafeMutableRawPointer> = []
 @MainActor private var _undoTargets: [UnsafeMutableRawPointer: NSObject] = [:]
 extension UIResponder {
-    /// Up the responder chain to the window, which has one.
+    /// Up the responder chain to the window, which has one. A view that answers with the manager of a text view inside it
+    /// gets that text view's own, as the question would go round in circles.
     @MainActor static func _undoManager(of r: UIResponder) -> UndoManager? {
-        guard r is UIWindow else { return r.next?.undoManager }
+        guard r is UIWindow else {
+            let object = r._o
+            if !_undoAsked.insert(object).inserted {
+                if let box = so_attached(object) { return Unmanaged<UndoManager>.fromOpaque(so_box_context(box)).takeUnretainedValue() }
+                let own = UndoManager()
+                so_attach(object, so_box(Unmanaged.passRetained(own).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() })
+                return own
+            }
+            defer { _undoAsked.remove(object) }
+            return r.next?.undoManager
+        }
         if let m = _undoManagers[r._o] { return m }
         let m = UndoManager()
         _undoManagers[r._o] = m

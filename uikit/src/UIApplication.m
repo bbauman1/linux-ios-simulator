@@ -609,9 +609,10 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
+  // What Info.plist says is there already while the app is asked.
+  session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
   if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)])
     session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
-  else session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
   UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
   scene.simSession = session;
   scene.activationState = UISceneActivationStateForegroundInactive;
