@@ -182,4 +182,3 @@ public struct ResultsSection: Equatable, @unchecked Sendable {
 public struct SectionedResults: Equatable, @unchecked Sendable {
   init() {}
 }
-}
