@@ -218,6 +218,12 @@ struct PlanningOptions: ParsableArguments {
         }
         let applications = graph.startingApps
         if applications.count == 1 { return [applications[0].id] }
+        // The app named like its project, as with a second one for a car's screen beside it.
+        func plain(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        if let path = try? Workspace.find(project.path) {
+            let named = applications.filter { plain($0.name) == plain((path as NSString).lastPathComponent.components(separatedBy: ".")[0]) }
+            if named.count == 1 { return [named[0].id] }
+        }
         if applications.isEmpty {
             // For a package, everything in it except its dependencies.
             let path = try Workspace.find(project.path)
@@ -286,9 +292,8 @@ struct BuildingOptions: ParsableArguments {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = arguments
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ExitCode(process.terminationStatus) }
+        let status = try process.runStoppably()
+        guard status == 0 else { throw ExitCode(status) }
         return (plan, folder, toolchain)
     }
 }

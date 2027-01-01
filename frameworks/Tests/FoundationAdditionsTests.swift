@@ -168,6 +168,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).map(\.path), [NSHomeDirectory() + "/Library"], "the library"); same(NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true), [NSHomeDirectory() + "/Library"], "its path")
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
+    check(NSURL.fileURL(withPath: "/tmp/a", isDirectory: true).hasDirectoryPath && NSURL.fileURL(withPath: "/tmp/a").path == "/tmp/a", "NSURL's file addresses")
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
     func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }
@@ -320,6 +321,18 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
     check(exception.name.rawValue == "NSRangeException" && exception.description == "too far" && exception.userInfo?["at"] as? Int == 3, "exceptions")
     check(CGRectGetMaxX(CGRectMake(1, 2, 3, 4)) == 4, "geometry functions")
+    let listFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).plist"); defer { try? FileManager.default.removeItem(at: listFile) }
+    try! NSDictionary(dictionary: ["a": 1, "l": ["x"]]).write(to: listFile)
+    let list = try! NSMutableDictionary(contentsOf: listFile, error: ()); list["b"] = "c"; try! list.write(to: listFile)
+    check((try? NSDictionary(contentsOf: listFile, error: ()))?.count == 3 && (try? NSDictionary(contentsOf: listFile.appendingPathExtension("no"), error: ())) == nil, "property lists in files")
+    check(NSString.classForCoder() == NSString.self, "the class that a coder saves")
+    let record = NetService.data(fromTXTRecord: ["path": Data("/a=b".utf8), "v": Data("1".utf8)])
+    check(record.first == 9 && NetService.dictionary(fromTXTRecord: record) == ["path": Data("/a=b".utf8), "v": Data("1".utf8)], "text record of a service")
+    let watcher = ServiceWatcher(), service = NetService(domain: "local.", type: "_a._tcp.", name: "a", port: 80), browser = NetServiceBrowser()
+    service.delegate = watcher; browser.delegate = watcher
+    service.publish(); browser.searchForServices(ofType: "_a._tcp.", inDomain: ""); browser.stop()
+    waitAMoment()
+    check(watcher.log == ["not published", "searching", "stopped"], "services are neither announced nor found")
 // Measurement.FormatStyle. The units per region are ICU's.
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
 same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")
@@ -337,6 +350,14 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
+for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
+  var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)
+  check((try? reader.getObjectValue(&object, for: text, range: &range)) != nil && (object as? NSNumber)?.doubleValue == value && range.length == length, "a number is read from \(text)")
+}
+var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
+check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
+same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")
   }
@@ -370,6 +391,13 @@ final class Slow: @unchecked Sendable {
 }
 
 private final class Changes: @unchecked Sendable { var count = 0 }
+private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrowserDelegate, @unchecked Sendable {
+  var log: [String] = []
+  func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) { log.append("not published") }
+  func netServiceBrowserWillSearch(_ browser: NetServiceBrowser) { log.append("searching") }
+  func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }
+}
+private func waitAMoment() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
 
 private actor QueueStore {
   private let queue = DispatchSerialQueue(label: "store", qos: .utility)

@@ -127,7 +127,7 @@ extension Image {
 }
 extension Color {
     @available(*, deprecated, message: "Use Color(cgColor:) instead")
-    // Generic, so that `Color(.white)` means UIColor's white and never CGColor's.
+    // Generic, so that Color(.clear) can only mean the UIColor, as on Apple. Both have colors of the same names.
     @_disfavoredOverload
     nonisolated public init<C: CGColor>(_ cgColor: C) { self.init(cgColor: cgColor) }
     nonisolated public init(cgColor: CGColor) {

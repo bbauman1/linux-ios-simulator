@@ -1983,6 +1983,27 @@ static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
 }
 @end
 // Space around items, anchors, headers around the whole layout, and effects while scrolling.
+// Buttons and fields keep their text in the middle, so their baselines follow the center.
+static void TestBaselines(void) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 400)];
+  UIButton *fixed = [UIButton buttonWithType:UIButtonTypeSystem], *open = [UIButton buttonWithType:UIButtonTypeSystem];
+  UITextField *field = [UITextField new];
+  UILabel *name = [UILabel new];
+  field.borderStyle = UITextBorderStyleRoundedRect; field.font = [UIFont systemFontOfSize:17]; field.text = @"Text";
+  name.text = @"Name"; name.font = field.font;
+  [fixed setTitle:@"Lap" forState:UIControlStateNormal]; [open setTitle:@"Start" forState:UIControlStateNormal];
+  for (UIView *x in @[ fixed, open, field, name ]) { x.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview:x]; }
+  [NSLayoutConstraint activateConstraints:@[
+    [fixed.heightAnchor constraintEqualToConstant:60], [fixed.topAnchor constraintEqualToAnchor:v.topAnchor constant:20], [fixed.leadingAnchor constraintEqualToAnchor:v.leadingAnchor],
+    [open.topAnchor constraintEqualToAnchor:fixed.topAnchor], [open.trailingAnchor constraintEqualToAnchor:v.trailingAnchor],
+    [open.lastBaselineAnchor constraintEqualToAnchor:fixed.firstBaselineAnchor], [fixed.lastBaselineAnchor constraintEqualToAnchor:open.firstBaselineAnchor],
+    [field.topAnchor constraintEqualToAnchor:fixed.bottomAnchor constant:10], [field.heightAnchor constraintEqualToConstant:50], [field.trailingAnchor constraintEqualToAnchor:v.trailingAnchor],
+    [name.firstBaselineAnchor constraintEqualToAnchor:field.firstBaselineAnchor], [name.leadingAnchor constraintEqualToAnchor:v.leadingAnchor] ]];
+  [v layoutIfNeeded];
+  CHECK(fixed.frame.size.height == 60 && fabs(open.frame.size.height - 60) < 0.5, "buttons on one baseline: %g %g", fixed.frame.size.height, open.frame.size.height);
+  CHECK(fabs(CGRectGetMidY(name.frame) - CGRectGetMidY(field.frame)) < 0.5, "a label beside a field: %g %g", CGRectGetMidY(name.frame), CGRectGetMidY(field.frame));
+  CHECK(fixed.viewForFirstBaselineLayout == fixed.titleLabel, "a button's baseline is its title's");
+}
 static void TestLayoutEdges(void) {
   UIView *root = FreshRoot();
   EdgesSource *source = [EdgesSource new];
@@ -11465,7 +11486,7 @@ int main(int argc, char **argv) {
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
-      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
+      TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);

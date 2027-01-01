@@ -181,12 +181,13 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isStatus = false
     /// Instead of the texts of the title and the subtitle, from iOS 26 on.
     public static let largeTitle = Self(side: .largeTitle), subtitle = Self(side: .subtitle), largeSubtitle = Self(side: .largeSubtitle)
+    public static let title = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
     public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     /// Behind the button with three dots.
     public static let secondaryAction = Self(side: .trailing, isSecondary: true)
-    public static let title = Self(side: .center), principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom, isStatus: true)
+    public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom, isStatus: true)
 }
 extension [ToolbarEntry] {
     /// With the secondary actions in one menu, after the other buttons on that side.
@@ -1603,6 +1604,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var isSideways: Bool?
     private var isWide: Bool { isWideWindow && sizeClass == .regular }
     private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar || placement.start == .automatic && isSideways == true)) }
+    public init(selection: Binding<SelectionValue>?, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else if isWide, placement.isAdaptable {

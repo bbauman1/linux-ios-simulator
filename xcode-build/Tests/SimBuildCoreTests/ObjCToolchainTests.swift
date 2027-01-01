@@ -42,6 +42,36 @@ import Testing
         #expect(try Toolchain().forObjectiveC(graph: graph, roots: roots) == nil)
     }
 
+    /// A time limit ends simbuild with SIGTERM. The setup that it started writes into .sim, so it has to end too.
+    @Test func stoppingTakesTheSetupAlong() throws {
+        let built = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
+        let program = try #require(try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe") as String?).deletingLastPathComponent + "/simbuild"
+        try #require(FileManager.default.isExecutableFile(atPath: program))
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        // The setup has a program of its own running, as the compiler is for the real one.
+        let setup = "sleep 60 & echo $! > '\(folder)/started.new'; mv '\(folder)/started.new' '\(folder)/started'; wait"
+        let settings: [String: Any] = ["objcToolchain": folder + "/objc.json", "fetchObjcToolchain": ["bash", "-c", setup]]
+        try JSONSerialization.data(withJSONObject: settings).write(to: URL(fileURLWithPath: folder + "/toolchain.json"))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = ["build", built + "/Fixtures/HelloObjC", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"]
+        process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
+        try process.run()
+        func wait(_ seconds: Double, until done: () -> Bool) -> Bool {
+            let end = Date(timeIntervalSinceNow: seconds)
+            while !done() { if Date() > end { return false }; usleep(50_000) }
+            return true
+        }
+        #expect(wait(30) { FileManager.default.fileExists(atPath: folder + "/started") })
+        let sleeper = try #require(pid_t(try String(contentsOfFile: folder + "/started", encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        process.terminate()
+        #expect(wait(10) { !process.isRunning })
+        #expect(process.terminationReason == .uncaughtSignal)
+        #expect(wait(5) { kill(sleeper, 0) != 0 })
+        kill(sleeper, SIGTERM)
+    }
+
     @Test func swiftAndCDoNot() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)

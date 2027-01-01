@@ -2008,7 +2008,6 @@ open class AVCaptureDeferredPhotoProxy: AVCapturePhoto, @unchecked Sendable {
 }
 extension AVCapturePhotoOutput {
   public func supportedRawPhotoPixelFormatTypes(for a: AVFileType) -> [OSType] { _idle(); return [] }
-  public static func jpegPhotoDataRepresentation(forJPEGSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public static func dngPhotoDataRepresentation(forRawSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public func supportedRawPhotoCodecTypes(forRawPhotoPixelFormatType: OSType, fileType: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }

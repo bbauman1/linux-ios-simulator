@@ -5,7 +5,7 @@
 import AVFoundation
 import Metal
 @_exported import simd
-import CoreImage
+@_exported import CoreImage
 import CoreFoundation
 import StoreKit
 import SpriteKit

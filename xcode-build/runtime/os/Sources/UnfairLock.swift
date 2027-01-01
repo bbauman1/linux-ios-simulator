@@ -65,3 +65,8 @@ extension OSAllocatedUnfairLock where State == Void {
         try withLockIfAvailableUnchecked { _ in try body() }
     }
 }
+
+/// swift-argument-parser and others take `os_unfair_lock` where there is an `os`, and then ask about Glibc on its own to destroy the
+/// lock. Here both are there. Such a lock holds nothing that has to be given back.
+@discardableResult
+public func pthread_mutex_destroy(_ lock: UnsafeMutablePointer<os_unfair_lock>) -> Int32 { 0 }

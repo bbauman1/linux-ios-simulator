@@ -48,7 +48,11 @@
     while let here = node { if let scene = here as? SKScene { return scene }; node = here.parent }
     return nil
   }
-  open override var next: UIResponder? { parent ?? (self as? SKScene)?.view }
+  open override var next: UIResponder? {
+    // Over a SceneKit view, who wants touches keeps them: the view had them first.
+    if (self is SKScene || isUserInteractionEnabled), scene?.over != nil { return nil }
+    return parent ?? (self as? SKScene)?.surface
+  }
 
   open func setScale(_ scale: CGFloat) { (xScale, yScale) = (scale, scale) }
 
@@ -241,7 +245,7 @@ extension UITouch {
   public func location(in node: SKNode) -> CGPoint { place(node) { location(in: $0) } }
   public func previousLocation(in node: SKNode) -> CGPoint { place(node) { previousLocation(in: $0) } }
   private func place(_ node: SKNode, _ point: (UIView) -> CGPoint) -> CGPoint {
-    guard let scene = node.scene, let view = scene.view else { return .zero }
+    guard let scene = node.scene, let view = scene.surface else { return .zero }
     return node.convert(scene.convertPoint(fromView: point(view)), from: scene)
   }
 }
@@ -291,7 +295,7 @@ extension UITouch {
     if held { held = false; sound.play(looped: autoplayLooped); watch() } else if autoplayLooped, !asked { asked = true; sound.play(looped: true); watch() }
   }
   private var runs: Bool {
-    guard let scene, let view = scene.view, !view.isPaused, view.window != nil else { return false }
+    guard let view = scene?.surface, (view as? SKView)?.isPaused != true, view.window != nil else { return false }
     return !sequence(first: self as SKNode, next: { $0.parent }).contains { $0.isPaused }
   }
   /// Nobody tells a node that its scene was paused or has gone, so it looks while it can be heard.

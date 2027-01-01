@@ -25,6 +25,9 @@ extension SKSceneDelegate {
   open weak var listener: SKNode?
   open weak var delegate: (any SKSceneDelegate)?
   open internal(set) weak var view: SKView?
+  /// Where the scene is shown: its view, or the 3D view that it lies over
+  var surface: UIView? { view ?? over }
+  weak var over: UIView?
   open private(set) lazy var physicsWorld = SKPhysicsWorld(self)
   private var loaded = false
 
@@ -74,8 +77,8 @@ extension SKSceneDelegate {
     // The camera's place comes to the middle of the view.
     return camera.worldTransform.inverted().concatenating(CGAffineTransform(translationX: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)).concatenating(place)
   }
-  open func convertPoint(fromView point: CGPoint) -> CGPoint { point.applying(toView(view?.bounds.size ?? size).inverted()) }
-  open func convertPoint(toView point: CGPoint) -> CGPoint { point.applying(toView(view?.bounds.size ?? size)) }
+  open func convertPoint(fromView point: CGPoint) -> CGPoint { point.applying(toView(surface?.bounds.size ?? size).inverted()) }
+  open func convertPoint(toView point: CGPoint) -> CGPoint { point.applying(toView(surface?.bounds.size ?? size)) }
 
   func frame(_ now: TimeInterval, _ seconds: Double) {
     guard !isPaused else { return }
@@ -319,30 +322,9 @@ open class SKTransition: NSObject, NSCopying {
     return SKTexture(image: image)
   }
 
-  // MARK: Touches go to the topmost node that wants them, or to the scene, and stay with it.
-
-  private var holders: [ObjectIdentifier: SKNode] = [:]
-  private func holder(_ touch: UITouch) -> SKNode? {
-    guard let scene, leaving == nil else { return nil }
-    let place = scene.convertPoint(fromView: touch.location(in: self))
-    return scene.nodes(at: place).first { $0.isUserInteractionEnabled } ?? (scene.isUserInteractionEnabled ? scene : nil)
-  }
-  private func deliver(_ touches: Set<UITouch>, ends: Bool = false, _ body: (SKNode, Set<UITouch>) -> Void) {
-    var groups: [(SKNode, Set<UITouch>)] = []
-    for touch in touches {
-      guard let node = holders[ObjectIdentifier(touch)] else { continue }
-      if let i = groups.firstIndex(where: { $0.0 === node }) { groups[i].1.insert(touch) } else { groups.append((node, [touch])) }
-      if ends { holders[ObjectIdentifier(touch)] = nil }
-    }
-    for (node, touches) in groups { body(node, touches) }
-  }
-  /// A node that doesn't handle a touch passes it on to the view, which must not give it back.
-  private var delivering = false
-  private func once(_ body: () -> Void, else pass: () -> Void) { if delivering { pass() } else { delivering = true; body(); delivering = false } }
-  open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    once { for touch in touches { holders[ObjectIdentifier(touch)] = holder(touch) }; deliver(touches) { $0.touchesBegan($1, with: event) } } else: { super.touchesBegan(touches, with: event) }
-  }
-  open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches) { $0.touchesMoved($1, with: event) } } else: { super.touchesMoved(touches, with: event) } }
-  open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches, ends: true) { $0.touchesEnded($1, with: event) } } else: { super.touchesEnded(touches, with: event) } }
-  open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches, ends: true) { $0.touchesCancelled($1, with: event) } } else: { super.touchesCancelled(touches, with: event) } }
+  private lazy var touching = TouchRoutes { [unowned self] in leaving == nil ? scene : nil }
+  open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { if !touching.began(touches, event, self) { super.touchesBegan(touches, with: event) } }
+  open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { if !touching.moved(touches, event) { super.touchesMoved(touches, with: event) } }
+  open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { if !touching.ended(touches, event) { super.touchesEnded(touches, with: event) } }
+  open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if !touching.cancelled(touches, event) { super.touchesCancelled(touches, with: event) } }
 }

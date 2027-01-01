@@ -9,9 +9,9 @@ extension Label where Title == Text, Icon == Image {
     @_disfavoredOverload public init(_ title: LocalizedStringResource, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }
     @_disfavoredOverload public init(_ title: LocalizedStringResource, image resource: ImageResource) { self.init(title: { Text(title) }, icon: { Image(resource) }) }
 }
-extension Button where Label == Text { @_disfavoredOverload public init(_ title: LocalizedStringResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } } }
+extension Button where Label == Text { @preconcurrency @_disfavoredOverload public init(_ title: LocalizedStringResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } } }
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init(_ title: LocalizedStringResource, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @preconcurrency @_disfavoredOverload public init(_ title: LocalizedStringResource, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 extension Tab where Value == Never, Label == DefaultTabLabel {
     @_disfavoredOverload nonisolated public init(_ title: LocalizedStringResource, systemImage: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }

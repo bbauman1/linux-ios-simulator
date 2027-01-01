@@ -20,7 +20,8 @@ final class Queue: NSObject, MTLCommandQueue, @unchecked Sendable {
 
   func add(_ b: CommandBuffer) { lock.withLock { order.append(b) } }
   /// Runs what is committed. Buffers behind one that isn't committed yet, or that waits for an event, wait too.
-  func run() {
+  /// A thread that commits stops after its own buffer: others may go on committing for as long as the app runs.
+  func run(until mine: CommandBuffer? = nil) {
     while true {
       let next = lock.withLock { () -> CommandBuffer? in
         guard !running, let b = order.first, b.status.rawValue >= MTLCommandBufferStatus.committed.rawValue else { return nil }
@@ -31,6 +32,10 @@ final class Queue: NSObject, MTLCommandQueue, @unchecked Sendable {
       let done = autoreleasepool { next.run() }
       lock.withLock { running = false; if done { order.removeFirst() } }
       if !done, !next.ready() { return }  // its event calls run() again
+      if let mine, next === mine {
+        if lock.withLock({ order.first.map { $0.status.rawValue >= MTLCommandBufferStatus.committed.rawValue } ?? false }) { DispatchQueue.global(qos: .userInteractive).async { self.run() } }
+        return
+      }
     }
   }
 }
@@ -74,7 +79,7 @@ final class CommandBuffer: NSObject, MTLCommandBuffer, @unchecked Sendable {
     guard let first else { return }
     group.enter()  // until the work is done, which may be on another thread
     for h in first { h(self) }
-    queue.run()
+    queue.run(until: self)
   }
   func ready() -> Bool { lock.withLock { signalled } }
   /// False if an event is still to come.

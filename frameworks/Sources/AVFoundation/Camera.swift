@@ -283,9 +283,19 @@ extension AVCapturePhoto {
     CIContext().render(CIImage(cgImage: image), to: made)
     return made
   }
+  /// The file for a photo that came through the older delegate method
+  static func file(of sample: CMSampleBuffer) -> Data? {
+    guard let buffer = CMSampleBufferGetImageBuffer(sample) else { return nil }
+    let picture = CIImage(cvPixelBuffer: buffer)
+    guard let image = CIContext().createCGImage(picture, from: picture.extent) else { return nil }
+    let turned = (CMGetAttachment(sample, key: "Orientation" as CFString, attachmentModeOut: nil) as? NSNumber)?.uint32Value ?? 1
+    return AVCapturePhoto(image, turned, AVCaptureResolvedPhotoSettings(uniqueID: 0), .invalid).fileDataRepresentation()
+  }
   /// For the older delegate method
   var sample: CMSampleBuffer? {
     guard let buffer = pixelBuffer ?? pixels(kCVPixelFormatType_32BGRA), let format = try? CMFormatDescription(imageBuffer: buffer) else { return nil }
-    return try? CMSampleBuffer(imageBuffer: buffer, formatDescription: format, sampleTiming: CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: timestamp, decodeTimeStamp: .invalid))
+    let sample = try? CMSampleBuffer(imageBuffer: buffer, formatDescription: format, sampleTiming: CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: timestamp, decodeTimeStamp: .invalid))
+    if let sample, let turned = metadata["Orientation"] as? Int { CMSetAttachment(sample, key: "Orientation" as CFString, value: NSNumber(value: turned), attachmentMode: 1) }
+    return sample
   }
 }

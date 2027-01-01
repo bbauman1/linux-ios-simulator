@@ -48,7 +48,7 @@ import UIKit
     if !isWarping, let grid = warpGeometry as? SKWarpGeometryGrid, !grid.changesNothing {
       isWarping = true; defer { isWarping = false }; return grid.draw(bounds, in: context) { draw($0, alpha: alpha) }
     }
-    context.setBlendMode(blendMode.cg)
+    context.setBlendMode(_SKOverlay.painting && texture == nil && blendMode == .add ? .normal : blendMode.cg)
     guard let texture else {
       context.setAlpha(alpha); context.setFillColor(color.cgColor); context.fill(bounds)
       return

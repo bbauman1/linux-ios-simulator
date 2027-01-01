@@ -15,6 +15,14 @@ public protocol MTKViewDelegate: NSObjectProtocol {
   /// Not a designated one, as on Apple: subclasses that override the one above also get this.
   public override convenience init(frame: CGRect) { self.init(frame: frame, device: nil) }
   public required init(coder: NSCoder) { super.init(coder: coder)!; prepare() }
+  /// What storyboards set. They give formats as numbers.
+  @objc func setColorPixelFormat(_ raw: UInt) { if let f = MTLPixelFormat(rawValue: raw) { colorPixelFormat = f } }
+  @objc func setDepthStencilPixelFormat(_ raw: UInt) { if let f = MTLPixelFormat(rawValue: raw) { depthStencilPixelFormat = f } }
+  @objc func setSampleCount(_ count: Int) { sampleCount = count }
+  @objc func setPreferredFramesPerSecond(_ rate: Int) { preferredFramesPerSecond = rate }
+  @objc func setPaused(_ on: Bool) { isPaused = on }
+  @objc func setEnableSetNeedsDisplay(_ on: Bool) { enableSetNeedsDisplay = on }
+  @objc func setFramebufferOnly(_ on: Bool) { framebufferOnly = on }
   private func prepare() { isOpaque = true; metal.isOpaque = true; metal.contentsScale = UIScreen.main.scale }
 
   open weak var delegate: (any MTKViewDelegate)? { didSet { told = nil; if window != nil { setNeedsLayout() } } }
