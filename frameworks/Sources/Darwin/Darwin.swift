@@ -100,7 +100,9 @@ public struct ip {
   public init() {}
 }
 
-extension timeval {
-  /// Apple's microseconds are an Int32.
-  @_disfavoredOverload @_alwaysEmitIntoClient public init(tv_sec: Int, tv_usec: Int32) { self.init(tv_sec: tv_sec, tv_usec: Int(tv_usec)) }
+/// Apple's microseconds are an Int32. A function, because the compiler sometimes misses an initializer added to a type of C.
+@_disfavoredOverload @_alwaysEmitIntoClient public func timeval(tv_sec: Int, tv_usec: Int32) -> Glibc.timeval {
+  var t = Glibc.timeval()
+  t.tv_sec = tv_sec; t.tv_usec = Int(tv_usec)
+  return t
 }

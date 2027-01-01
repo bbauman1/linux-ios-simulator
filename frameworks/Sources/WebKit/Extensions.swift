@@ -247,7 +247,7 @@ private struct ExtensionFiles {
 /*@objc(WKWebExtension)*/ @MainActor @preconcurrency open class WKWebExtension: NSObject {
   private let files: ExtensionFiles?
   public let manifest: [String: Any]
-  public private(set) var errors: [any Swift.Error] = []
+  /*@objc*/ public private(set) var errors: [any Swift.Error] = []
   private var texts: [String: String] = [:]
 
   public convenience init(appExtensionBundle: Bundle) async throws {
@@ -530,7 +530,7 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   /*@objc*/ public internal(set) weak var webExtensionController: WKWebExtensionController?
   /*@objc*/ public var isLoaded: Bool { webExtensionController != nil }
   private var failures: [any Swift.Error] = []
-  public var errors: [any Swift.Error] { webExtension.errors + failures }
+  /*@objc*/ public var errors: [any Swift.Error] { webExtension.errors + failures }
   /*@objc*/ open var uniqueIdentifier = UUID().uuidString
   /*@objc*/ open var baseURL: URL
   /*@objc*/ open var isInspectable = false, inspectionName: String?, hasAccessToPrivateData = false, hasRequestedOptionalAccessToAllHosts = false
