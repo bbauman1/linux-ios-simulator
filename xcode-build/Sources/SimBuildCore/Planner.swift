@@ -729,7 +729,12 @@ public final class Planner {
             // The program that runs the tests uses Foundation and XCTest. It isn't written yet at a first build.
             let hasRunner = options.runsTests && target.kind.isTest
             if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || hasRunner || usesFoundation(sources) {
-                arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Foundation brings Security along, for the code that uses it. An import that isn't needed would undo a file's
+                // `@preconcurrency import Foundation`, as Swift takes the first import that shows a type.
+                let implicit = toolchain.implicitImports.filter { name in
+                    name != "Security" || sources.contains { notes.isTrue("names Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_)/#.wordBoundaryKind(.simple)) } }
+                }
+                arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
