@@ -1,6 +1,7 @@
 #import "UIKitPrivate.h"
 
 @implementation UIListContentTextProperties
+- (UIColor *)resolvedColor { return _color; }
 - (id)copyWithZone:(NSZone *)z {
   UIListContentTextProperties *p = [UIListContentTextProperties new];
   p.font = _font; p.color = _color; p.numberOfLines = _numberOfLines; p.alignment = _alignment; p.lineBreakMode = _lineBreakMode;

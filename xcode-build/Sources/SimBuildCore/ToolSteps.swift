@@ -265,6 +265,10 @@ public enum ToolSteps {
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
+            // A formatter's names of months and days, which may be missing on Apple's
+            || text.contains("Symbols") && text.contains(#/\blet \w+ *= *[\w.]+Symbols\b/#)
+            // Blocks with Swift's types
+            || text.contains("@convention(block)")
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }

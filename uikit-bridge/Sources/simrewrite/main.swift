@@ -787,6 +787,11 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
         // `guard let window = delegate?.window` leaves one of the two.
         if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        // Apple's DateFormatter may have none of these. The one for Linux always has them, and then there is nothing to unwrap.
+        if n.typeAnnotation == nil, let value = n.initializer?.value, let member = value.as(MemberAccessExprSyntax.self), member.declName.baseName.text.contains(#/^(very)?(short)?(standalone)?(month|weekday|quarter|era)Symbols$/#.ignoresCase()) {
+            let end = range(value).upperBound
+            edits.append((end..<end, " as [String]?"))
+        }
         note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
