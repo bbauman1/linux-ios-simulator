@@ -1038,17 +1038,17 @@ public final class Planner {
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
-            // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
-            if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
-                let copy = try write(changed, base + "." + type)
-                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
-                arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
-            }
             // Without the compiler that knows Objective-C, these files are C and C++ with blocks, such as an audio unit's signal
             // processing. They get the headers of Apple's kernel, and Dispatch as Linux has it: its queues are no objects.
             if !host, !toolchain.objcInterop {
                 arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
                 arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
+            }
+            // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
+            if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
+                let copy = try write(changed, base + "." + type)
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
+                arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
             }
         }
         // As with Apple's compiler, C++ has modules only when it is told so.
