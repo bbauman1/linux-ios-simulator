@@ -116,6 +116,10 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
+@interface NSExpression (AppleNames)
++ (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@end
+
 /// The times of one request. Nothing measures them yet: a task's metrics are empty.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
@@ -133,7 +137,6 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @property(readonly) int64_t countOfRequestHeaderBytesSent, countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding,
     countOfResponseHeaderBytesReceived, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
 @property(copy, readonly, nullable) NSString *localAddress, *remoteAddress;
-@property(copy, readonly, nullable) NSNumber *localPort, *remotePort;
 @end
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject

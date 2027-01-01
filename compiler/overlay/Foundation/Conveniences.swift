@@ -126,3 +126,14 @@ extension JSONEncoder.DateEncodingStrategy {
     }
   }
 }
+
+extension NSOrderedSet {
+  public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
+}
+extension Scanner {
+  @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    if let result { return scanHexLongLong(result) }
+    var value: UInt64 = 0
+    return scanHexLongLong(&value)
+  }
+}

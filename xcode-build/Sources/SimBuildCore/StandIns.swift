@@ -401,7 +401,7 @@ enum SwiftInterface {
                 let name = node.keyword == "subscript" ? "subscript" : halves[0]
                 let type = node.keyword == "subscript" ? Signature(node.rest).result : halves.dropFirst().joined(separator: ": ")
                 guard node.hasBlock else {
-                    if node.modifiers.contains("static") || kind == nil { put("\(node.line) = \(value(type) ?? "_standIn(\"\(label(name))\")")") }
+                    if node.modifiers.contains("static") || kind == nil { put("\(node.line) = \(value(type) ?? "{ _standIn(\"\(label(name))\") }()")") }
                     else if node.keyword == "var", let v = value(type), v != "nil" { put("\(node.line) = \(v)") }
                     else { put(node.line) }
                     return
