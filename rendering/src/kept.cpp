@@ -1,6 +1,7 @@
 #include "kept.h"
 #include "frame.h"
 #include "gradient_rows.h"
+#include "tilted_rows.h"
 
 #include "include/core/SkBlender.h"
 #include "include/core/SkColorFilter.h"
@@ -290,7 +291,7 @@ private:
             Each e(this, d->getBounds(), nullptr);
             if (!e) return;
             place('g');
-            if (is_rows(d)) add(rows_key(d)); else known = false;
+            if (is_rows(d)) add(rows_key(d)); else if (const auto look = tilted_look(d)) tilted(*look, look->matrix); else known = false;
             return;
         }
         auto *live = static_cast<LiveDrawable *>(d);
@@ -309,6 +310,11 @@ private:
         if (std::any_of(groups_.begin(), groups_.end(), [](const Group &g) { return g.layer; })) return;
         e.done();
         readers_.back() = {live, all, sum};
+    }
+    void tilted(const TiltedLook &look, const SkMatrix &m) {
+        float nine[9];
+        m.get9(nine);
+        add(look.image, look.every, look.color_rb, look.color_ga, look.part, nine);
     }
     void unknown() { Each e(this); known = false; }
     void drawable(SkDrawable *d, const char *name) {
@@ -329,6 +335,11 @@ private:
             const SkRect r = this->getTotalMatrix().mapRect(d->getBounds()).makeOffset(-from_);
             const int at[4] = {near(r.left()), near(r.top()), near(r.right()), near(r.bottom())};
             add('g', rows_key(d), at);
+        } else if (const auto look = tilted_look(d)) {
+            const SkMatrix m = SkMatrix::Concat(this->getTotalMatrix(), look->matrix);
+            if (m.hasPerspective()) { known = false; return; }
+            add('t', near(m.getTranslateX() - from_.x()), near(m.getTranslateY() - from_.y()));
+            tilted(*look, SkMatrix::MakeAll(m.getScaleX(), m.getSkewX(), 0, m.getSkewY(), m.getScaleY(), 0, 0, 0, 1));
         } else {
             known = false;
         }
