@@ -14,8 +14,7 @@ CF_EXPORT const CFStringRef kSecAttrAccessibleAlways, kSecAttrAccessibleAlwaysTh
     kSecAttrCanSign, kSecAttrCanVerify, kSecAttrProtocolHTTP, kSecAttrProtocolHTTPS, kSecAttrAuthenticationTypeDefault, kSecAttrAuthenticationTypeHTTPBasic,
     kSecAttrAuthenticationTypeHTMLForm, kSecValuePersistentRef, kSecMatchCaseInsensitive, kSecMatchItemList, kSecUseAuthenticationUI, kSecUseAuthenticationUIAllow,
     kSecUseAuthenticationUIFail, kSecUseAuthenticationUISkip, kSecUseNoAuthenticationUI;
-// With ARC, a dictionary can be cast to CFDictionaryRef in these calls without __bridge.
-#pragma clang arc_cf_code_audited begin
+#pragma clang arc_cf_code_audited begin  // so that ARC takes (CFDictionaryRef)dictionary
 CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef changes);

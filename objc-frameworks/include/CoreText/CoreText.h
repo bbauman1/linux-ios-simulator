@@ -5,7 +5,6 @@
 #pragma once
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
-#import <CoreGraphics/CGDetails.h>
 #include <CoreText/SFNTLayoutTypes.h>
 
 #define CT_EXTERN CG_EXTERN
@@ -67,6 +66,19 @@ CT_EXTERN CTFontRef _Nullable CTFontCreateUIFontForLanguage(CTFontUIFontType typ
 CT_EXTERN CTFontRef CTFontCreateCopyWithAttributes(CTFontRef font, CGFloat size, const CGAffineTransform *_Nullable matrix, CTFontDescriptorRef _Nullable attributes);
 CT_EXTERN CTFontRef _Nullable CTFontCreateCopyWithSymbolicTraits(CTFontRef font, CGFloat size, const CGAffineTransform *_Nullable matrix, CTFontSymbolicTraits value, CTFontSymbolicTraits mask);
 /// The font that draws the range when `current` lacks its characters, or else `current`.
+#ifndef __swift__  // Swift's Core Graphics has a class of its own.
+/// A font file, or a font's name. It is here because Core Text registers it and draws with it.
+typedef struct SIM_BRIDGED CGFont *CGFontRef;
+/// NULL if the data isn't a TrueType or OpenType font.
+CT_EXTERN CGFontRef _Nullable CGFontCreateWithDataProvider(CGDataProviderRef _Nullable provider);
+CT_EXTERN CGFontRef _Nullable CGFontCreateWithFontName(CFStringRef _Nullable name);
+CT_EXTERN CFStringRef _Nullable CGFontCopyPostScriptName(CGFontRef _Nullable font);
+CT_EXTERN CGFontRef _Nullable CGFontRetain(CGFontRef _Nullable font) CF_RETURNS_RETAINED;
+CT_EXTERN void CGFontRelease(CGFontRef _Nullable font);
+/// Unlike on iOS, the font can also be found by its name from then on.
+CT_EXTERN CTFontRef CTFontCreateWithGraphicsFont(CGFontRef font, CGFloat size, const CGAffineTransform *_Nullable matrix, CTFontDescriptorRef _Nullable attributes);
+CT_EXTERN bool CTFontManagerRegisterGraphicsFont(CGFontRef font, CFErrorRef _Nullable *_Nullable error);
+#endif
 CT_EXTERN CTFontRef CTFontCreateForString(CTFontRef current, CFStringRef string, CFRange range);
 CT_EXTERN CGFloat CTFontGetSize(CTFontRef font);
 CT_EXTERN CGAffineTransform CTFontGetMatrix(CTFontRef font);
@@ -100,7 +112,6 @@ CT_EXTERN CFTypeRef _Nullable CTFontDescriptorCopyAttribute(CTFontDescriptorRef 
 
 typedef CF_ENUM(uint32_t, CTFontManagerScope) { kCTFontManagerScopeNone = 0, kCTFontManagerScopeProcess = 1, kCTFontManagerScopePersistent = 2, kCTFontManagerScopeSession = 3 };
 CT_EXTERN bool CTFontManagerRegisterFontsForURL(CFURLRef url, CTFontManagerScope scope, CFErrorRef _Nullable *_Nullable error);
-CT_EXTERN bool CTFontManagerRegisterGraphicsFont(CGFontRef font, CFErrorRef _Nullable *_Nullable error);
 
 #pragma mark Paragraph styles
 typedef CF_ENUM(uint8_t, CTTextAlignment) {

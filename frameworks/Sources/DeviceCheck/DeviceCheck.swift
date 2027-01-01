@@ -13,17 +13,17 @@ public struct DCError: Error, CustomNSError, Hashable, Sendable {
 /// Neither service works in Apple's simulator, and they do not work here either.
 /*@objc(DCDevice)*/ open class DCDevice: NSObject, @unchecked Sendable {
   /*@objc(currentDevice)*/ public static let current = DCDevice()
-  /*@objc(isSupported)*/ open var isSupported: Bool { false }
-  /*@objc(generateTokenWithCompletionHandler:)*/ @preconcurrency open func generateToken(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  /*@objc(supported)*/ open var isSupported: Bool { /*@objc(isSupported)*/ get { false } }
+  @preconcurrency /*@objc(generateTokenWithCompletionHandler:)*/ open func generateToken(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateToken() async throws -> Data { throw DCError(.featureUnsupported) }
 }
 /*@objc(DCAppAttestService)*/ open class DCAppAttestService: NSObject, @unchecked Sendable {
   /*@objc(sharedService)*/ public static let shared = DCAppAttestService()
-  /*@objc(isSupported)*/ open var isSupported: Bool { false }
-  /*@objc(generateKeyWithCompletionHandler:)*/ @preconcurrency open func generateKey(completionHandler: @escaping @Sendable (String?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  /*@objc(supported)*/ open var isSupported: Bool { /*@objc(isSupported)*/ get { false } }
+  @preconcurrency /*@objc(generateKeyWithCompletionHandler:)*/ open func generateKey(completionHandler: @escaping @Sendable (String?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateKey() async throws -> String { throw DCError(.featureUnsupported) }
-  /*@objc(attestKey:clientDataHash:completionHandler:)*/ @preconcurrency open func attestKey(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency /*@objc(attestKey:clientDataHash:completionHandler:)*/ open func attestKey(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data { throw DCError(.featureUnsupported) }
-  /*@objc(generateAssertion:clientDataHash:completionHandler:)*/ @preconcurrency open func generateAssertion(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
+  @preconcurrency /*@objc(generateAssertion:clientDataHash:completionHandler:)*/ open func generateAssertion(_ keyId: String, clientDataHash: Data, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) { completionHandler(nil, DCError(.featureUnsupported)) }
   open func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data { throw DCError(.featureUnsupported) }
 }

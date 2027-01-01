@@ -14,15 +14,6 @@ enum { kCGImagePixelFormatMask = 0xF0000, kCGImagePixelFormatPacked = 0 };
 enum { kCGImageByteOrderMask = 0x7000, kCGImageByteOrderDefault = 0, kCGImageByteOrder16Little = 1 << 12, kCGImageByteOrder16Big = 3 << 12 };
 CG_EXTERN CGImageByteOrderInfo CGImageGetByteOrderInfo(CGImageRef _Nullable image);
 
-CG_EXTERN CGDataProviderRef _Nullable CGDataProviderCreateWithFilename(const char *_Nullable path) CF_RETURNS_RETAINED;
-CG_EXTERN CGDataProviderRef _Nullable CGDataProviderCreateWithURL(CFURLRef _Nullable url) CF_RETURNS_RETAINED;
-
-/// A font file, to register with CTFontManagerRegisterGraphicsFont. Text is drawn with Core Text's fonts.
-typedef struct SIM_BRIDGED CGFont *CGFontRef;
-CG_EXTERN CGFontRef _Nullable CGFontCreateWithDataProvider(CGDataProviderRef _Nullable provider) CF_RETURNS_RETAINED;
-CG_EXTERN CGFontRef _Nullable CGFontRetain(CGFontRef _Nullable font);
-CG_EXTERN void CGFontRelease(CGFontRef _Nullable font);
-
 // Files in PDF can't be read here: no document opens.
 typedef struct SIM_BRIDGED CGPDFDocument *CGPDFDocumentRef;
 typedef struct SIM_BRIDGED CGPDFPage *CGPDFPageRef;

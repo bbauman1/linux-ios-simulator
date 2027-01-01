@@ -163,10 +163,65 @@ bool CTFontManagerRegisterFontsForURL(CFURLRef u, CTFontManagerScope s, CFErrorR
   if (e) *e = NULL;
   return sr_fonts_register_file(((__bridge NSURL *)u).path.fileSystemRepresentation) > 0;
 }
+
+#pragma mark Font files
+@interface SIMCGFont : NSObject {
+@public
+  NSData *_data;
+  NSString *_name;
+}
+@end
+@implementation SIMCGFont
+@end
+static uint32_t Number(NSData *d, NSUInteger at, int bytes) {
+  const uint8_t *b = d.bytes; uint32_t n = 0;
+  if (at + bytes > d.length) return 0;
+  for (int i = 0; i < bytes; i++) n = n << 8 | b[at + i];
+  return n;
+}
+/// The PostScript name in the font's table of names. Fonts have it for Windows in UTF-16 or for the Mac in one byte per letter.
+static NSString *PostScriptName(NSData *d) {
+  NSUInteger start = Number(d, 0, 4) == 'ttcf' ? Number(d, 12, 4) : 0;
+  for (NSUInteger i = 0, n = Number(d, start + 4, 2); i < n; i++) {
+    if (Number(d, start + 12 + i * 16, 4) != 'name') continue;
+    NSUInteger table = Number(d, start + 20 + i * 16, 4), text = table + Number(d, table + 4, 2);
+    for (NSUInteger k = 0, all = Number(d, table + 2, 2); k < all; k++) {
+      NSUInteger r = table + 6 + k * 12, length = Number(d, r + 8, 2), from = text + Number(d, r + 10, 2);
+      if (Number(d, r + 6, 2) != 6 || !length || from + length > d.length) continue;
+      return [[NSString alloc] initWithData:[d subdataWithRange:NSMakeRange(from, length)] encoding:Number(d, r, 2) == 1 ? NSISOLatin1StringEncoding : NSUTF16BigEndianStringEncoding];
+    }
+  }
+  return nil;
+}
+CGFontRef CGFontCreateWithDataProvider(CGDataProviderRef p) {
+  SIMCGFont *f = [SIMCGFont new];
+  f->_data = CGDataProviderCopyNSData(p); f->_name = PostScriptName(f->_data);
+  return f->_name ? TAKE(CGFontRef, f) : NULL;
+}
+CGFontRef CGFontCreateWithFontName(CFStringRef name) {
+  SrFont *found = name ? sr_font_create_postscript(((__bridge NSString *)name).UTF8String, 12) : NULL;
+  if (!found) return NULL;
+  sr_release(found);
+  SIMCGFont *f = [SIMCGFont new]; f->_name = [(__bridge NSString *)name copy];
+  return TAKE(CGFontRef, f);
+}
+static SIMCGFont *G(CGFontRef f) { return (__bridge SIMCGFont *)f; }
+CFStringRef CGFontCopyPostScriptName(CGFontRef f) { return f ? TAKE(CFStringRef, G(f)->_name) : NULL; }
+CGFontRef CGFontRetain(CGFontRef f) { return f ? TAKE(CGFontRef, G(f)) : NULL; }
+void CGFontRelease(CGFontRef f) { if (f) (void)(__bridge_transfer id)f; }
 bool CTFontManagerRegisterGraphicsFont(CGFontRef f, CFErrorRef *e) {
   if (e) *e = NULL;
-  NSData *d = (__bridge NSData *)(void *)f;
-  return d && sr_fonts_register_data(d.bytes, d.length) > 0;
+  if (!f) return false;
+  SIMCGFont *font = G(f);
+  if (!font->_data) return true;  // came from a name that is registered
+  bool done = sr_fonts_register_data(font->_data.bytes, font->_data.length) > 0;
+  if (done) font->_data = nil;
+  return done;
+}
+CTFontRef CTFontCreateWithGraphicsFont(CGFontRef f, CGFloat s, const CGAffineTransform *m, CTFontDescriptorRef d) {
+  CTFontManagerRegisterGraphicsFont(f, NULL);
+  UIFont *u = Named(G(f)->_name, s);
+  return d ? CTFontCreateCopyWithAttributes((__bridge CTFontRef)u, s, m, d) : TAKE(CTFontRef, u);
 }
 
 #pragma mark Paragraph styles

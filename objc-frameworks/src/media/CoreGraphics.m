@@ -7,20 +7,6 @@ const CGFloat *CGImageGetDecode(CGImageRef i) { return NULL; }
 bool CGImageGetShouldInterpolate(CGImageRef i) { return true; }
 CGImageByteOrderInfo CGImageGetByteOrderInfo(CGImageRef i) { return CGImageGetBitmapInfo(i) & kCGImageByteOrderMask; }
 
-CGDataProviderRef CGDataProviderCreateWithFilename(const char *path) { return path ? CGDataProviderCreateWithNSData([NSData dataWithContentsOfFile:@(path)]) : NULL; }
-CGDataProviderRef CGDataProviderCreateWithURL(CFURLRef u) { return u ? CGDataProviderCreateWithNSData([NSData dataWithContentsOfURL:(__bridge NSURL *)u]) : NULL; }
-
-// The bytes of the file, if they begin like a font.
-CGFontRef CGFontCreateWithDataProvider(CGDataProviderRef p) {
-  NSData *d = p ? CGDataProviderCopyNSData(p) : nil;
-  if (d.length < 12) return NULL;
-  const char *b = d.bytes;
-  BOOL isFont = !memcmp(b, "\0\1\0\0", 4) || !memcmp(b, "OTTO", 4) || !memcmp(b, "true", 4) || !memcmp(b, "ttcf", 4);
-  return isFont ? (__bridge_retained CGFontRef)d : NULL;
-}
-CGFontRef CGFontRetain(CGFontRef f) { if (f) CFRetain((CFTypeRef)f); return f; }
-void CGFontRelease(CGFontRef f) { if (f) CFRelease((CFTypeRef)f); }
-
 CGPDFDocumentRef CGPDFDocumentCreateWithProvider(CGDataProviderRef p) { return NULL; }
 CGPDFDocumentRef CGPDFDocumentCreateWithURL(CFURLRef u) { return NULL; }
 size_t CGPDFDocumentGetNumberOfPages(CGPDFDocumentRef d) { return 0; }

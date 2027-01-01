@@ -9,6 +9,7 @@
 #import <SafariServices/SafariServices.h>
 #import <Security/Security.h>
 @import CoreMedia;
+#import <StoreKit/StoreKit.h>
 @import CoreSpotlight;
 @import MobileCoreServices;
 @import CoreText;
@@ -31,12 +32,13 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 - (void)share:(id)sender {}
 - (BOOL)canGoBack { return YES; }
 @end
-@interface Pages : NSObject <WKNavigationDelegate, WKScriptMessageHandler>
+@interface Pages : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @end
 @implementation Pages
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
   decisionHandler(action.navigationType == WKNavigationTypeLinkActivated ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow);
 }
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features { return nil; }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {}
 @end
 
@@ -52,8 +54,6 @@ static void signIn(void) {
     completionHandler:^(NSURL *_Nullable url, NSError *_Nullable error) { (void)(error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin); }];
   session.presentationContextProvider = anchor; session.prefersEphemeralWebBrowserSession = YES;
   check(session.presentationContextProvider == anchor && ASWebAuthenticationSessionErrorDomain.length > 0, @"web session");
-  check(DCDevice.currentDevice && DCAppAttestService.sharedService == [DCAppAttestService sharedService] && !DCDevice.currentDevice.isSupported, @"device check");
-  check([DCErrorDomain isEqual:@"com.apple.devicecheck.error"] && DCErrorFeatureUnsupported == 1, @"device check errors");
   NSError *error; LAContext *context = [LAContext new];
   BOOL can = [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error];
   check(can ? !error : [error.domain isEqual:LAErrorDomain], @"local authentication");
@@ -77,9 +77,38 @@ static void signIn(void) {
   check(!CGDataProviderCreateWithFilename("/no/such/file"), @"no file");
 }
 
+/// A shop as older apps have it. No product is known here.
+@interface Shop : NSObject <SKProductsRequestDelegate, SKPaymentTransactionObserver>
+@property(nonatomic, copy) NSArray<NSString *> *missing;
+@property(nonatomic) NSError *refused;
+@property(nonatomic) NSInteger seen;
+@property(nonatomic) BOOL finished, removed;
+@end
+@implementation Shop
+- (void)productsRequest:(SKProductsRequest *)request didReceiveResponse:(SKProductsResponse *)response { self.missing = response.invalidProductIdentifiers; }
+- (void)requestDidFinish:(SKRequest *)request { self.finished = YES; }
+- (void)paymentQueue:(SKPaymentQueue *)queue updatedTransactions:(NSArray<SKPaymentTransaction *> *)transactions {
+  for (SKPaymentTransaction *t in transactions) {
+    self.seen += t.payment.quantity;
+    if (t.transactionState == SKPaymentTransactionStateFailed) { self.refused = t.error; [queue finishTransaction:t]; }
+  }
+}
+- (void)paymentQueue:(SKPaymentQueue *)queue removedTransactions:(NSArray<SKPaymentTransaction *> *)transactions { self.removed = YES; }
+@end
+
 int main(void) {
   @autoreleasepool {
     signIn();
+    __block NSError *refused;
+    [DCDevice.currentDevice generateTokenWithCompletionHandler:^(NSData *token, NSError *error) { refused = error; }];
+    check(!DCDevice.currentDevice.supported && !DCAppAttestService.sharedService.isSupported && [refused.domain isEqual:DCErrorDomain] && refused.code == DCErrorFeatureUnsupported, @"device check");
+    Shop *shop = [Shop new]; SKPaymentQueue *queue = SKPaymentQueue.defaultQueue; [queue addTransactionObserver:shop];
+    SKProductsRequest *ask = [[SKProductsRequest alloc] initWithProductIdentifiers:[NSSet setWithObject:@"tea"]]; ask.delegate = shop; [ask start];
+    SKProduct *tea = [SKProduct new]; [tea setValue:@"tea" forKey:@"productIdentifier"];
+    SKMutablePayment *payment = [SKMutablePayment paymentWithProduct:tea]; payment.quantity = 2; [queue addPayment:payment];
+    for (int i = 0; i < 100 && !(shop.finished && shop.removed); i++) [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    check([shop.missing isEqual:@[@"tea"]] && shop.finished, @"asking for products");
+    check(shop.seen == 4 && shop.removed && [shop.refused.domain isEqual:SKErrorDomain] && shop.refused.code == SKErrorStoreProductNotAvailable, @"buying");
     CLLocation *paris = [[CLLocation alloc] initWithLatitude:48.86611 longitude:2.31444], *rome = [[CLLocation alloc] initWithLatitude:41.9 longitude:12.5];
     CLLocationDistance far = [paris distanceFromLocation:rome];
     check(far > 1100000 && far < 1110000, @"distance"); check([paris isNorthOf:rome], @"category");
@@ -113,6 +142,8 @@ int main(void) {
     WKWebViewConfiguration *settings = [[WKWebViewConfiguration alloc] init]; settings.suppressesIncrementalRendering = YES;
     Pages *pages = [Pages new]; [settings.userContentController addScriptMessageHandler:pages name:@"app"];
     QuietWebView *web = [[QuietWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 50) configuration:settings];
+    web.UIDelegate = pages; settings.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    check(web.UIDelegate == pages && settings.mediaTypesRequiringUserActionForPlayback == 0 && [[WKWebViewConfiguration alloc] init].mediaTypesRequiringUserActionForPlayback == WKAudiovisualMediaTypeAll, @"web view's windows and media");
     web.navigationDelegate = pages; web.note = @"mine";
     check(web.navigationDelegate == pages && [web.note isEqual:@"mine"] && web.scrollView != nil && web.configuration.suppressesIncrementalRendering, @"web view");
     check(web.canGoBack && ![[[WKWebView alloc] initWithFrame:CGRectZero configuration:settings] canGoBack], @"override");

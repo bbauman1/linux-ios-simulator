@@ -18,6 +18,20 @@ extension WKNavigationDelegate {
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { webView?(w, navigationAction: a, didBecome: d) }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { webView?(w, navigationResponse: r, didBecome: d) }
 }
+extension WKUIDelegate {
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+    webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil
+  }
+  func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable () -> Void) {
+    if responds(to: NSSelectorFromString("webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptAlertPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) } else { done() }
+  }
+  func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (Bool) -> Void) {
+    if responds(to: NSSelectorFromString("webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptConfirmPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) } else { done(false) }
+  }
+  func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText t: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (String?) -> Void) {
+    if responds(to: NSSelectorFromString("webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptTextInputPanelWithPrompt: p, defaultText: t, initiatedByFrame: f, completionHandler: done) } else { done(nil) }
+  }
+}
 // Swift doesn't see the initializers that an Objective-C subclass inherits from a class in Swift. A protocol's reach any subclass.
 @_silgen_name("SIMMakeWebView") private func make(_ type: AnyClass, _ frame: UnsafePointer<CGRect>, _ settings: WKWebViewConfiguration) -> Unmanaged<AnyObject>
 @MainActor @preconcurrency public protocol _WKWebViewMaking {}  // any type, because such an initializer can only replace "self" when it isn't sure to be an object
