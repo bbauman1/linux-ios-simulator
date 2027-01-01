@@ -5849,6 +5849,17 @@ static void TestAppearanceOrder(void) {
   CHECK([plain.textColor isEqual:UIColor.redColor] && plain.numberOfLines == 3 && [plain.tintColor isEqual:UIColor.orangeColor]);
   // What was set on the label itself stays; the rest comes from the appearance.
   CHECK([own.textColor isEqual:UIColor.blueColor] && own.numberOfLines == 2 && [own.tintColor isEqual:UIColor.brownColor] && [own.backgroundColor isEqual:UIColor.greenColor]);
+  // An app's windows can have an appearance too.
+  [UIWindow appearance].tintColor = UIColor.redColor;
+  [UIWindow appearance].backgroundColor = UIColor.greenColor;
+  NSUInteger windows = UIApplication.sharedApplication.windows.count;
+  UIWindow *styled = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  [styled makeKeyAndVisible];
+  CHECK([styled.tintColor isEqual:UIColor.redColor] && [styled.backgroundColor isEqual:UIColor.greenColor]);
+  CHECK(UIApplication.sharedApplication.windows.count == windows + 1);
+  styled.hidden = YES;
+  [UIWindow appearance].tintColor = nil;
+  [UIWindow appearance].backgroundColor = nil;
   w.hidden = YES;
   [before makeKeyWindow];
 }
