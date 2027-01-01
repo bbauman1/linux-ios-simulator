@@ -1353,6 +1353,14 @@ def dashes_below(w, solid):
     return union(*(stroke(polyline((x, 228), (x + 20, 228)), w) for x in (28, 88, 148, 208)))
 
 
+def open_gauge_33(w, solid):
+    """A half open gauge with lines around it and a needle to the left of the middle."""
+    def out(degrees, near, far):
+        t = math.radians(degrees)
+        return stroke(polyline((128 + near * math.cos(t), 148 + near * math.sin(t)), (128 + far * math.cos(t), 148 + far * math.sin(t))), w)
+    return union(*(out(a, 88, 112) for a in (135, 172, 208, 288, 332, 368, 405)), out(247, 0, 104), disc(128, 148, w * 1.3))
+
+
 def dial_warning(w, solid):
     """A half open gauge with lines around it, a needle far to the right, and an exclamation mark below."""
     def out(degrees, near, far):

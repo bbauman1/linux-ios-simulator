@@ -221,8 +221,8 @@ struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
     /// Whether it is the grey `.bordered` style.
     var isBordered = false
-    @MainActor init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
-    @MainActor init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
+    nonisolated init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
+    nonisolated init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }

@@ -1503,3 +1503,8 @@ signpost.left signpost|flipx
 squareshape.squareshape.dashed own:shapes_dashed
 applewatch.and.arrow.forward watch|at=88,128,200|over=arrow-right@184,128,112
 align.horizontal.center align-center-horizontal
+airplay.audio own:airplay_audio
+music.note.square.stack soft:square_stack|with=music-note!@128,158,88 f
+gauge.open.with.lines.needle.33percent own:open_gauge_33
+10.arrow.trianglehead.clockwise own:skip|flipx|with=10@128,140,88
+10.arrow.trianglehead.counterclockwise own:skip|with=10@128,140,88

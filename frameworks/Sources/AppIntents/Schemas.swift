@@ -19,6 +19,7 @@ public macro AppEnum<T: AppSchemaEnum>(schema: T) = #externalMacro(module: "AppI
 @attached(extension, conformances: AppEnum, AssistantSchemaEnum, names: named(typeDisplayRepresentation))
 public macro AssistantEnum<T: AssistantSchemas.Enum>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EnumMacro")
 
+extension AppUnionValue { public static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(stringLiteral: String(describing: Self.self)) } }
 @attached(extension, conformances: AppUnionValue, names: named(Cases), named(_case)) public macro UnionValue() = #externalMacro(module: "AppIntentsMacros", type: "UnionMacro")
 
 @attached(peer, names: prefixed(`$`)) public macro ComputedProperty() = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")

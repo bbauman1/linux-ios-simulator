@@ -1,6 +1,8 @@
 name	match	artwork	license
 01.square	match	square, zero_one	this project
 01.square.fill	match	square, zero_one	this project
+10.arrow.trianglehead.clockwise	match	skip, digits	this project
+10.arrow.trianglehead.counterclockwise	match	skip, digits	this project
 123.rectangle	match	rectangle, digits	this project
 123.rectangle.fill	match	rectangle, digits	this project
 =0	match	digits	this project
@@ -89,6 +91,7 @@ accessibility.fill	match	person-simple-circle	Phosphor Icons 2.1.1 (MIT)
 airplane	match	airplane	Phosphor Icons 2.1.1 (MIT)
 airplane.arrival	match	airplane-landing	Phosphor Icons 2.1.1 (MIT)
 airplane.departure	match	airplane-takeoff	Phosphor Icons 2.1.1 (MIT)
+airplay.audio	match	airplay_audio	this project
 airplayaudio	match	airplay_audio	this project
 airplayvideo	match	airplay	Phosphor Icons 2.1.1 (MIT)
 airpods	match	earbuds	this project
@@ -1045,6 +1048,7 @@ gauge.badge.plus	match	gauge, badge, plus	Phosphor Icons 2.1.1 (MIT); this proje
 gauge.high	match	dial_high	this project
 gauge.low	match	dial_low	this project
 gauge.medium	match	dial_medium	this project
+gauge.open.with.lines.needle.33percent	match	open_gauge_33	this project
 gauge.open.with.lines.needle.84percent.exclamation	match	dial_warning	this project
 gauge.with.dots.needle.0percent	match	needle_0	this project
 gauge.with.dots.needle.100percent	match	needle_100	this project
@@ -1461,6 +1465,8 @@ music.note	match	music-note	Phosphor Icons 2.1.1 (MIT)
 music.note.house	match	house, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.house.fill	match	house, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.list	match	playlist	Phosphor Icons 2.1.1 (MIT)
+music.note.square.stack	match	square_stack, music-note	this project; Phosphor Icons 2.1.1 (MIT)
+music.note.square.stack.fill	match	square_stack, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.tv	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.tv.fill	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.quarternote.3	match	music-notes	Phosphor Icons 2.1.1 (MIT)
