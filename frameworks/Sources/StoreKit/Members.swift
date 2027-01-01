@@ -106,6 +106,6 @@ extension SKProductStorePromotionController {
 extension SKAdNetwork {
   public static func startImpression(_ a: SKAdImpression, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   public static func endImpression(_ a: SKAdImpression, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  public static func startImpression(_ a: SKAdImpression) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startImpression(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  public static func endImpression(_ a: SKAdImpression) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endImpression(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  /*@nonobjc*/ public static func startImpression(_ a: SKAdImpression) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startImpression(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  /*@nonobjc*/ public static func endImpression(_ a: SKAdImpression) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endImpression(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }

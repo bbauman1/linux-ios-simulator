@@ -150,3 +150,9 @@ extension URLError {
   public static var downloadDecodingFailedMidStream: Code { .downloadDecodingFailedMidStream }
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
 }
+
+extension URLError {
+  public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
+  /// The simulator's network has no limits, so no request fails for this reason.
+  public var networkUnavailableReason: NetworkUnavailableReason? { nil }
+}

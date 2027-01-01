@@ -105,6 +105,29 @@ NSString *const NSKeyedArchiveRootObjectKey = @"root";
   return self;
 }
 @end
+@implementation NSKeyedUnarchiver (AppleErrors)
+- (NSError *)error { return nil; }
+@end
+@implementation NSKeyedArchiver (AppleNames)
+- (instancetype)initRequiringSecureCoding:(BOOL)secure {
+  NSMutableData *data = [NSMutableData data];
+  if ((self = [self initForWritingWithMutableData:data])) {
+    self.requiresSecureCoding = secure;
+    objc_setAssociatedObject(self, @selector(encodedData), data, OBJC_ASSOCIATION_RETAIN);
+  }
+  return self;
+}
+- (NSData *)encodedData {
+  NSMutableData *data = objc_getAssociatedObject(self, @selector(encodedData));
+  if (data && data.length == 0) [self finishEncoding];
+  return data ?: [NSData data];
+}
+- (NSError *)error { return nil; }
+@end
+@implementation NSLocale (AppleNames)
+- (NSString *)currencyCode { return [self objectForKey:NSLocaleCurrencyCode]; }
+- (NSString *)currencySymbol { return [self objectForKey:NSLocaleCurrencySymbol] ?: @""; }
+@end
 @implementation NSCoder (AppleNames)
 - (id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError **)error {
   @try { return [self decodeObjectForKey:key]; }

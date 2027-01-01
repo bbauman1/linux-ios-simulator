@@ -304,7 +304,7 @@ FIXES = {
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
     'NSMapTable.h': [(r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<KeyT, ValT> *) dictionaryRepresentation;')],
-    'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
+    'NSUUID.h': [(r'(?<=initWithUUIDBytes: \()(?=gsuuid_t)', 'const '), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
         (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
         (r'(isDateIn(?:Today|Yesterday|Tomorrow|Weekend)): (\(NSDate \*\) ?date);', r'\1: \2 __attribute__((swift_name("\1(_:)")));'),
@@ -389,6 +389,18 @@ FIXES = {
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [
+                       # Sessions here have no background, wait for nothing and make no streams, so these are never called.
+                       (r"^@protocol NSURLSessionDelegate <NSObject>\n@optional", r'''typedef NS_ENUM(NSInteger, NSURLSessionDelayedRequestDisposition) {
+  NSURLSessionDelayedRequestContinueLoading = 0, NSURLSessionDelayedRequestUseNewRequest = 1, NSURLSessionDelayedRequestCancel = 2
+};
+__attribute__((swift_attr("@Sendable"))) \g<0>
+- (void) URLSessionDidFinishEventsForBackgroundURLSession: (NSURLSession *)session;'''),
+                       (r"^@protocol NSURLSessionTaskDelegate <NSURLSessionDelegate>\n@optional", r'''\g<0>
+- (void) URLSession: (NSURLSession *)session taskIsWaitingForConnectivity: (NSURLSessionTask *)task;
+- (void) URLSession: (NSURLSession *)session task: (NSURLSessionTask *)task willBeginDelayedRequest: (NSURLRequest *)request completionHandler: (void (^)(NSURLSessionDelayedRequestDisposition disposition, NSURLRequest *_Nullable newRequest))completionHandler;'''),
+                       (r"^@protocol NSURLSessionDataDelegate <NSURLSessionTaskDelegate>\n@optional", r'''@class NSURLSessionStreamTask;
+\g<0>
+- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask didBecomeStreamTask: (NSURLSessionStreamTask *)streamTask;'''),
                        (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
                        (r'^@property NSInteger networkServiceType;', '@property NSInteger networkServiceType __attribute__((swift_private));'),
                        (r'^@property \([^)]*\) NSArray\s*\*\s*protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),
@@ -410,6 +422,9 @@ FIXES = {
 SENDABLE = {'NSTimer.h': ['GSTimerBlock'], 'NSNotification.h': ['GSNotificationBlock'], 'NSOperation.h': ['GSOperationCompletionBlock', 'GSBlockOperationBlock'],
             'NSProcessInfo.h': ['GSPerformExpiringActivityBlock'], 'NSThread.h': ['GSThreadBlock'],
             'NSURLSession.h': ['GSNSURLSessionDataCompletionHandler', 'GSNSURLSessionDownloadCompletionHandler']}
+
+# Code may redeclare init as one that can fail, and implements NSDiscardableContent under Apple's names.
+FIXES['NSObject.h'] += [(r'^- \((BOOL|void)\) (begin|end)ContentAccess;', r'- (\1) \2ContentAccess __attribute__((swift_name("\2ContentAccess()")));'), (r'^- \(BOOL\) isContentDiscarded;', '- (BOOL) isContentDiscarded __attribute__((swift_name("isContentDiscarded()")));'), (r'^- \(id\) init;', r'NS_ASSUME_NONNULL_END\n#ifdef __swift__\n- (nonnull id) init;\n#else\n- (id) init;\n#endif\nNS_ASSUME_NONNULL_BEGIN')]
 
 def sendable(text, name):
     mark = '(__attribute__((swift_attr("@Sendable"))) ^'

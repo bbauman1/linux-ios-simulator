@@ -294,8 +294,10 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
-            let timers = holdTimers(text)
-            if keepConditions { return (adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers).map(keep) ?? () }
+            if keepConditions {
+                let timers = holdTimers(text), adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
+                return ((hasUIKit ? importUIKit(adapted ?? text, checksMembers: checksMembers) : nil) ?? adapted).map(keep) ?? ()
+            }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.

@@ -385,6 +385,7 @@ extension CGContext: CustomStringConvertible {
 
 extension CGImage {
   public var shouldInterpolate: Bool { true }
+  public var decode: UnsafePointer<CGFloat>? { nil }
 }
 
 // Lists of numbers, as Apple writes them

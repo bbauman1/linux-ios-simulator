@@ -356,6 +356,8 @@ CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizer
 #ifdef __OBJC__
 #import <CoreGraphics/CoreGraphics.h>
 #define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
+#define CGDataProviderCreateWithURL(u) CGDataProviderCreateWithNSData([NSData dataWithContentsOfURL:(__bridge NSURL *)(CFURLRef)(u)])
+#define CGDataProviderCreateWithFilename(name) CGDataProviderCreateWithNSData([NSData dataWithContentsOfFile:[NSFileManager.defaultManager stringWithFileSystemRepresentation:(name) length:strlen(name)]])
 #define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
 // Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray.
 static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {

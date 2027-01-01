@@ -230,3 +230,11 @@ public func -(time: DispatchWallTime, seconds: Double) -> DispatchWallTime {
 	let t = __dispatch_time(time.rawValue, toInt64Clamped(-seconds * Double(NSEC_PER_SEC)));
 	return DispatchWallTime(rawValue: t)
 }
+
+// Apple's overlay has these for DispatchTime as well.
+extension DispatchTime {
+	public func distance(to other: DispatchTime) -> DispatchTimeInterval {
+		.nanoseconds(Int(clamping: Int64(bitPattern: other.uptimeNanoseconds &- uptimeNanoseconds)))
+	}
+	public func advanced(by n: DispatchTimeInterval) -> DispatchTime { self + n }
+}
