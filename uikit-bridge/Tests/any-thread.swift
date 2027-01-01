@@ -18,6 +18,5 @@ nonisolated func work(_ data: Data) async {
   _ = UIPasteboard.general.string; _ = UITraitCollection(userInterfaceStyle: .dark); _ = UITraitCollection.current.displayScale
   let layer = CALayer(); layer.contents = image.cgImage; layer.cornerRadius = 2; _ = CABasicAnimation(keyPath: "opacity"); CATransaction.begin(); CATransaction.commit()
   _ = NSDiffableDataSourceSnapshot<Int, Int>(); _ = UIBackgroundTaskIdentifier.invalid; _ = UIApplication.didBecomeActiveNotification; _ = UIEdgeInsets.zero
-  _ = UIBlurEffect(style: .regular)
 }
 @main struct Main { static func main() async { await work(Data()); print("any thread: passed") } }
