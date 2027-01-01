@@ -2103,11 +2103,12 @@ static void shaders() {
 
 // Of large soft effects, some rows are made from their neighbours. Narrow pieces are always worked out in full.
 static void soft_effects() {
-    for (const char *name : {"clouds", "ruled", "stars"}) for (const bool edge : {false, true}) {
+    for (const char *name : {"clouds", "ruled", "stars", "sky"}) for (const bool edge : {false, true}) {
+        const double scale = name == std::string("sky") ? 3 : 1;
         SrShader *s = sr_shader_create(EFFECTS, name, nullptr, 0);
         Pixels got[2];
         for (int pieces = 0; pieces < 2; pieces++) {
-            SrContext *c = sr_context_create_bitmap(600, 700, 1);
+            SrContext *c = sr_context_create_bitmap(600, 700, scale);
             for (int x = 0; x < 600; x += pieces ? 200 : 600) {
                 sr_context_save(c);
                 sr_context_clip_rect(c, {{(double)x, 0}, {pieces ? 200. : 600., 700}});
@@ -3333,6 +3334,31 @@ static void soft_edges() {
         sr_context_set_fill_color(c, blue); sr_context_fill_rect(c, {{0, 0}, {200, 150}}); sr_context_end_layer(c);
     });
     CHECK(is(far.at(200, 100), 128, 128, 255)); CHECK(is(far.at(200, 300), 191, 191, 255, 255, 4)); CHECK(is(far.at(200, 500), 255, 255, 255));
+}
+// A faint layer with one shape and one text: both fade.
+static void faint_text() {
+    for (const bool with_line : {false, true}) {
+        SrFont *f = sr_font_create("system", 80, 700, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f; a.color = {0, 0, 0, 1};
+        SrText *t = sr_text_create();
+        sr_text_append(t, "II", 2, &a);
+        SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(120, 120, 1);
+        sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {120, 120}});
+        sr_context_set_alpha(c, .25);
+        sr_context_begin_layer(c);
+        if (with_line) sr_context_set_fill_color(c, {.2, .2, .2, .12}), sr_context_fill_rect(c, {{110, 0}, {2, 120}});
+        sr_context_draw_text(c, l, {5, 5});
+        sr_context_end_layer(c);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        int darkest = 255;
+        for (int y = 0; y < 120; y++) for (int x = 0; x < 105; x++) darkest = std::min<int>(darkest, p.at(x, y)[0]);
+        NEAR(darkest, 191, 2);
+        sr_release(i), sr_release(c), sr_release(l), sr_release(t), sr_release(f);
+    }
 }
 static void outlined_text() {
     auto shot = [](double width, SrSize *size) {
@@ -5057,6 +5083,7 @@ int main() {
     faded_blur();
     shadow_around_solid();
     soft_edges();
+    faint_text();
     outlined_text();
     long_texts();
     far_corners();

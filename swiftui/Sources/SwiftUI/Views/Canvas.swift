@@ -217,7 +217,7 @@ public struct GraphicsContext {
         var place = ProjectionTransform()
         (place.m11, place.m12, place.m21, place.m22, place.m31, place.m32) = matrix
         let values = place.inverted().concatenating(projection).concatenating(place).values
-        filters.append((Filter { node, _ in node.transforms.append(.matrix(values)) }, (1, 0, 0, 1, 0, 0)))  // already in the canvas's points
+        filters.append((Filter { node, _ in node.transforms.append(.matrix(values)) }, (1, 0, 0, 1, 0, 0)))
     }
 
     // MARK: Clips and layers
