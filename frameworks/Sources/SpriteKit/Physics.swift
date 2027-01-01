@@ -542,7 +542,7 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
 }
 
 /// A region that pushes bodies.
-open class SKFieldNode: SKNode {
+@preconcurrency @MainActor open class SKFieldNode: SKNode {
   enum Kind { case none, linear(SIMD3<Float>), radial, spring, drag, vortex, noise, velocity(SIMD3<Float>), custom(SKFieldForceEvaluator) }
   var kind = Kind.none
   open var isEnabled = true, isExclusive = false, strength: Float = 1, falloff: Float = 0, minimumRadius: Float = 0.001, categoryBitMask: UInt32 = .max

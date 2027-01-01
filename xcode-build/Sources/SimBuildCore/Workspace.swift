@@ -29,7 +29,15 @@ public enum Workspace {
         guard Files.exists(path) else { throw SimBuildError("no such file: \(path)") }
         if ["xcodeproj", "xcworkspace"].contains(path.pathExtension) { return path }
         if path.lastPathComponent == "Package.swift" { return path.deletingLastPathComponent }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        var names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        if names.contains("Package.swift") {
+            // CocoaPods' template for libraries puts a link to the example's pods next to the package, and older versions of SwiftPM made
+            // projects from packages. Both are only as good as the last time someone made them.
+            names.removeAll { name in
+                name == "_Pods.xcodeproj" || (name.pathExtension == "xcodeproj"
+                    && readText(path.appending(path: name + "/project.pbxproj"))?.contains("::SwiftPMPackageDescription\"") == true)
+            }
+        }
         for type in ["xcworkspace", "xcodeproj"] {
             let matches = names.filter { $0.pathExtension == type }.sorted()
             if matches.count == 1 { return path.appending(path: matches[0]) }
@@ -47,6 +55,7 @@ public enum Workspace {
         let packages = PackageLoader(graph: graph, options: options)
         var local: [String] = []
         var resolved: [String] = []
+        var isMissingPackages = false
 
         switch path.pathExtension {
         case "xcodeproj": try projects.load(path)
@@ -73,12 +82,16 @@ public enum Workspace {
                 for reference in target.packageProducts {
                     guard let ids = packages.targets(for: reference) else {
                         graph.diagnostics.error("\(target.id) needs package product '\(reference.product)', which was not found")
+                        isMissingPackages = true
                         continue
                     }
                     for id in ids where graph.targets[id] != nil { target.addDependency(id, link: true) }
                 }
                 for plugin in target.pluginProducts { packages.connectPlugin(target, named: plugin.product, package: plugin.package) }
             }
+        }
+        if isMissingPackages, path.pathExtension == "xcodeproj", let workspace = workspace(around: path) {
+            graph.diagnostics.warn("a workspace contains this project and perhaps the missing packages. Build that instead: \(workspace)")
         }
         CompiledLibraries.adopt(graph)
         CocoaPods.adapt(graph)
@@ -88,6 +101,17 @@ public enum Workspace {
                 + target.buildRulePatterns.joined(separator: ", "))
         }
         return graph
+    }
+
+    /// A workspace beside a project or up to two folders above it that lists the project.
+    private static func workspace(around project: String) -> String? {
+        var folder = project.deletingLastPathComponent
+        for _ in 0..<3 {
+            let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".xcworkspace") }.sorted()
+            for name in names where (try? contents(of: folder.appending(path: name)))?.contains(standardize(project)) == true { return folder.appending(path: name) }
+            folder = folder.deletingLastPathComponent
+        }
+        return nil
     }
 
     private static func contents(of workspace: String) throws -> [String] {

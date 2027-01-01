@@ -52,7 +52,7 @@ open class SKWarpGeometryGrid: SKWarpGeometry, @unchecked Sendable {
     return t.inverted().concatenating(u)
   }
 }
-@MainActor public protocol SKWarpable: AnyObject {
+@preconcurrency @MainActor public protocol SKWarpable: AnyObject {
   var warpGeometry: SKWarpGeometry? { get set }
   var subdivisionLevels: Int { get set }
 }
