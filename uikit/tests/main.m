@@ -3535,6 +3535,25 @@ static void TestParts(void) {
   if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
 }
 @end
+// What Interface Builder calls attributed text
+static void TestStyledTextInNibs(void) {
+  NSDictionary *text = @{@"attributedString" : @[
+    @{@"string" : @"Big ", @"NSFont" : @{@"font" : @{@"type" : @"boldSystem", @"size" : @20}}, @"NSParagraphStyle" : @{@"paragraphStyle" : @{@"alignment" : @2, @"lineSpacing" : @3}}},
+    @{@"string" : @"red", @"NSColor" : @{@"color" : @[ @1, @0, @0, @1 ]}, @"NSKern" : @2} ]};
+  NSArray *nodes = @[ @{@"class" : @"UIButton", @"id" : @"a", @"states" : @[ @{@"state" : @0, @"attributedTitle" : text} ]}, @{@"class" : @"UILabel", @"id" : @"b", @"properties" : @{@"attributedText" : text}} ];
+  NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"objects" : nodes} options:0 error:NULL];
+  NSArray *made = [[UINib nibWithData:data bundle:nil] instantiateWithOwner:nil options:nil];
+  CHECK(made.count == 2);
+  for (id one in made) {
+    NSAttributedString *s = [one isKindOfClass:UIButton.class] ? [one attributedTitleForState:UIControlStateNormal] : [one attributedText];
+    CHECK([s.string isEqual:@"Big red"], "%s", s.string.UTF8String);
+    if (s.length != 7) continue;
+    NSDictionary *first = [s attributesAtIndex:0 effectiveRange:NULL], *last = [s attributesAtIndex:5 effectiveRange:NULL];
+    NSParagraphStyle *p = first[NSParagraphStyleAttributeName]; CGFloat r = 0, g = 1;
+    CHECK([(UIFont *)first[NSFontAttributeName] pointSize] == 20 && p.alignment == NSTextAlignmentRight && p.lineSpacing == 3);
+    CHECK([(UIColor *)last[NSForegroundColorAttributeName] getRed:&r green:&g blue:NULL alpha:NULL] && r == 1 && g == 0 && [last[NSKernAttributeName] intValue] == 2);
+  }
+}
 static void TestBarThatChangesInLayout(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
@@ -3726,6 +3745,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
+  TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
