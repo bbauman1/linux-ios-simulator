@@ -625,6 +625,31 @@ import Testing
             #expect(abs(width - wanted) < 1, "kind \(kind): \(width)")
         }
     }
+    /// A field in a box that moves, with an effect that has its own animation, stays in its box.
+    @Test func placesDontFollowAModifiersOwnAnimation() {
+        for kind in 0..<3 {
+            struct Content: View {
+                let model: Model, kind: Int
+                var body: some View {
+                    let box = Color.red.frame(width: 20, height: 10)
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: model.other)
+                        switch kind {
+                        case 0: box.modifier(_ScaleEffect(scale: CGSize(width: 1, height: 1)).animation(nil))
+                        case 1: box.modifier(_ScaleEffect(scale: CGSize(width: 1, height: 1)).animation(.linear(duration: 4)))
+                        default: box.animation(nil) { $0.opacity(0.9) }
+                        }
+                    }
+                }
+            }
+            let model = Model(), player = Player(ViewHost(size: CGSize(width: 100, height: 300), rootView: Content(model: model, kind: kind).frame(maxHeight: .infinity, alignment: .top)))
+            func top(_ node: RenderNode, _ y: Double = 0) -> [Double] { var out = node.children.flatMap { top($0, y + node.frame.minY) }; if case .shape(_, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.5 { out.append(y + node.frame.minY) }; return out }
+            withAnimation(.linear(duration: 1)) { model.other = 100 }
+            player.commit(at: 0)
+            let y = top(player.animator.frame(at: 0.5)).first ?? -1
+            #expect(abs(y - 50) < 1, "kind \(kind): \(y)")
+        }
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()

@@ -2,7 +2,7 @@ import CoreGraphics
 import UIKit
 
 /// Particles. They live in the space of `targetNode`, or of the emitter itself.
-open class SKEmitterNode: SKNode {
+@preconcurrency @MainActor open class SKEmitterNode: SKNode {
   open var particleTexture: SKTexture?, particleBlendMode = SKBlendMode.alpha
   open var particleBirthRate: CGFloat = 0, numParticlesToEmit = 0, particleLifetime: CGFloat = 0, particleLifetimeRange: CGFloat = 0
   open var particlePosition = CGPoint.zero, particlePositionRange = CGVector.zero, particleZPosition: CGFloat = 0
