@@ -73,6 +73,12 @@ public struct ShortcutsLinkStyle: Hashable, Sendable {
 private struct ShortcutsLinkStyleKey: EnvironmentKey { static let defaultValue = ShortcutsLinkStyle.automatic }
 extension EnvironmentValues { fileprivate var shortcutsLinkStyle: ShortcutsLinkStyle { get { self[ShortcutsLinkStyleKey.self] } set { self[ShortcutsLinkStyleKey.self] = newValue } } }
 extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { environment(\.shortcutsLinkStyle, style) } }
+
+extension View {
+  nonisolated public func accessibilityAction(_ actionKind: AccessibilityActionKind = .default, intent: some AppIntent) -> some View { accessibilityAction(actionKind) { MainActor.assumeIsolated { run(intent) } } }
+  nonisolated public func accessibilityAction(named name: Text, intent: some AppIntent) -> some View { accessibilityAction(named: name) { MainActor.assumeIsolated { run(intent) } } }
+  nonisolated public func accessibilityAction(intent: some AppIntent, @ViewBuilder label: () -> some View) -> some View { accessibilityAction(action: { MainActor.assumeIsolated { run(intent) } }, label: label) }
+}
 extension View {
   /// Says which of the app's entities a view shows, for the system's assistant. There is none here.
   nonisolated public func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }

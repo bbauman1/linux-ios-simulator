@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // addObserver and observeValue for any object, by the name of a property
@@ -24,28 +25,77 @@ func _tellObserver(_ observer: NSObject, _ path: String, _ object: Any, _ change
     else if let o = observer as? any _SIMKeyPathObserver { o.observeValue(forKeyPath: path, of: object, change: change, context: context) }
 }
 nonisolated(unsafe) private var toldAbout: Set<String> = []
+/// Who watches the app's own objects, for removeObserver
+nonisolated(unsafe) private var ownWatches: [(observer: Observer, object: ObjectIdentifier, path: String, context: UnsafeMutableRawPointer?, token: NSKeyValueObservation)] = []
+private final class Observer { weak var object: NSObject?; init(_ o: NSObject) { object = o } }
 private let tellingLock = NSLock()
+/// An object of one of the app's own classes. See FoundationAdditions/PropertyWatching.swift.
+private func watchOwn(_ object: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ observer: NSObject, _ context: UnsafeMutableRawPointer?) {
+    nonisolated(unsafe) let context = context
+    func plain(_ v: Any?) -> Any {
+        guard let v else { return NSNull() }
+        let m = Mirror(reflecting: v)
+        return m.displayStyle == .optional ? plain(m.children.first?.value) : v
+    }
+    let read = { (o: NSObject) in _ownValue(o, path) ?? NSNull() }
+    let tell = { [weak object, weak observer] (old: Any?) in
+        guard let object, let observer else { return }
+        var change: [NSKeyValueChangeKey: Any] = [.kindKey: NSKeyValueChange.setting.rawValue]
+        if options.contains(.new) { change[.newKey] = read(object) }
+        if options.contains(.old), let old { change[.oldKey] = plain(old) }
+        _tellObserver(observer, path, object, change, context)
+    }
+    if options.contains(.initial) { tell(nil) }
+    var before: Any?
+    let token = _simWatch(object, path) { [weak object] change in
+        guard case .did(let old) = change else { before = object.map(read); return }
+        let was = old ?? before
+        before = nil
+        tell(was)
+    }
+    tellingLock.lock(); defer { tellingLock.unlock() }
+    ownWatches.removeAll { $0.observer.object == nil }
+    ownWatches.append((Observer(observer), ObjectIdentifier(object), path, context, token))
+}
+/// Works in a deinit too, where nothing refers to the object weakly any more.
+private func forgetOwn(_ object: NSObject, _ path: String, _ observer: NSObject, _ context: UnsafeMutableRawPointer?) {
+    tellingLock.lock(); defer { tellingLock.unlock() }
+    let id = ObjectIdentifier(object)
+    if let i = ownWatches.lastIndex(where: { $0.object == id && $0.path == path && ($0.observer.object === observer || $0.observer.object == nil) && (context == nil || $0.context == context) }) {
+        ownWatches.remove(at: i).token.invalidate()
+    }
+}
+extension NSObjectProtocol where Self: NSObject {
+    /// For the app's own classes.
+    @_disfavoredOverload
+    public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
+        _changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
+    }
+}
 extension NSObject {
     /// In place of `super.awakeFromNib` where the class above is NSObject.
     public func _simAwoke() {}
     /// What simrewrite puts in place of `super.observeValue`. Apple's throws an exception, because nobody handled the change.
     public func _simUnobserved(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
-    /// For code that only knows that it has an NSObject. UIKit's objects can be watched, and so can the players, web views and others that tell
-    /// their watchers. Swift on Linux can't see changes of any other object, such as one of the app's own classes.
+    /// For code that only knows that it has an NSObject.
     @_disfavoredOverload
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         if let o = self as? any _SIMWatched { return o.addObserver(observer, forKeyPath: path, options: options, context: context) }
         if let o = self as? _SIMObject { return _watchFrames(o, path, options, observer, context) }
         if let o = self as? UserDefaults { return watchDefaults(o, path, options, observer, context) }
+        watchOwn(self, path, options, observer, context)
+        // Objects of Linux Foundation don't tell anyone about their changes.
+        guard String(reflecting: type(of: self)).hasPrefix("Foundation.") else { return }
         let name = "\(type(of: self)).\(path)"
         tellingLock.lock(); let isNew = toldAbout.insert(name).inserted; tellingLock.unlock()
-        if isNew { FileHandle.standardError.write(Data("tapsim: changes of \(name) can't be watched with addObserver, because Swift on Linux has no key-value observing. The observer won't be called.\n".utf8)) }
+        if isNew { FileHandle.standardError.write(Data("tapsim: changes of \(name) can't be watched with addObserver on Linux. The observer won't be called.\n".utf8)) }
     }
     @_disfavoredOverload
     public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) {
         if let o = self as? any _SIMWatched { return o.removeObserver(observer, forKeyPath: path, context: context) }
         if let o = self as? _SIMObject { return _forgetFrames(o, path, observer) }
-        if let o = self as? UserDefaults { forgetDefaults(o, path, observer, context) }
+        if let o = self as? UserDefaults { return forgetDefaults(o, path, observer, context) }
+        forgetOwn(self, path, observer, context)
     }
 }
 

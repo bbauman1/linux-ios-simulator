@@ -214,7 +214,7 @@ final class PackageLoader {
             .map { try Files.writeIfChanged($0 + Data("\n// FIREBASE_SOURCE_FIRESTORE".utf8), to: manifest) } ?? true
         let incomplete = scratch.appending(path: "simbuild-incomplete")
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
-        if Files.exists(incomplete) { return checkouts(in: scratch) }
+        if Files.exists(incomplete) { return Self.checkouts(in: scratch) }
         if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
             var result: ProcessResult
             // Revisions of our copies must not end up in a package of the user's.
@@ -233,7 +233,7 @@ final class PackageLoader {
                 if !failures.isEmpty, failures.allSatisfy({ $0.contains("binary target") }) {
                     graph.diagnostics.warn("some binary-only packages could not be downloaded; they need stand-ins anyway")
                     try Files.writeIfChanged("", to: incomplete)
-                    return checkouts(in: scratch)
+                    return Self.checkouts(in: scratch)
                 }
                 try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
@@ -242,18 +242,23 @@ final class PackageLoader {
                 return []
             }
         }
-        guard let data = FileManager.default.contents(atPath: state),
-              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let dependencies = (json["object"] as? [String: Any])?["dependencies"] as? [[String: Any]]
-        else { throw SimBuildError("cannot read \(state)") }
+        guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        return result.map { ($0.identity, $0.path) }
+    }
+
+    /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.
+    static func recorded(in scratch: String) -> [(identity: String, path: String, isFolder: Bool)]? {
+        guard let data = FileManager.default.contents(atPath: scratch.appending(path: "workspace-state.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let dependencies = (json["object"] as? [String: Any])?["dependencies"] as? [[String: Any]] else { return nil }
         return dependencies.compactMap { entry in
             guard let reference = entry["packageRef"] as? [String: Any],
                   let identity = reference["identity"] as? String else { return nil }
             if reference["kind"] as? String == "fileSystem", let location = reference["location"] as? String {
-                return (identity, location)
+                return (identity, location, true)
             }
             guard let subpath = entry["subpath"] as? String else { return nil }
-            return (identity, scratch.appending(path: "checkouts/" + subpath))
+            return (identity, scratch.appending(path: "checkouts/" + subpath), false)
         }
     }
 
@@ -272,10 +277,10 @@ final class PackageLoader {
     }
 
     /// The packages that were fetched before SwiftPM gave up.
-    private func checkouts(in scratch: String) -> [(identity: String, path: String)] {
+    static func checkouts(in scratch: String) -> [(identity: String, path: String)] {
         let folder = scratch.appending(path: "checkouts")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
-            .map { (packageIdentity($0), folder.appending(path: $0)) }
+        let fetched = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().map { (packageIdentity($0), folder.appending(path: $0)) }
+        return (fetched + (recorded(in: scratch) ?? []).filter(\.isFolder).map { ($0.identity, $0.path) })
             .filter { Files.exists($0.1.appending(path: "Package.swift")) }
     }
 

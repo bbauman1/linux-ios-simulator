@@ -245,6 +245,8 @@ public enum ToolSteps {
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
+            // Watching a property by its key path
+            || text.contains(#/\b(observe\(|(publisher|ChangeValue)\(for:)\s*\\/#.wordBoundaryKind(.simple))
             || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
@@ -291,7 +293,8 @@ public enum ToolSteps {
             if keepConditions {
                 let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
                 let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
-                return (writeKeyPaths(imports ?? text) ?? imports).map(keep) ?? ()
+                let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
+                return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams

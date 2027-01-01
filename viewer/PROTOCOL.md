@@ -135,6 +135,9 @@ element refuse taps, `activationPoint` [x, y] says where to tap when that is
 not the middle, and `covered: true` says that it and its children are behind an
 alert, a sheet or a menu, where nothing can be tapped until that is closed.
 
+Apps can also say more about an element. SwiftUI apps send it: `hint` is what activating it does, and `actions` are the names
+of what an assistive app can do with it beyond a tap, such as `increment` or "Archive".
+
 ### For UI tests
 
 An app that a UI test starts finds `SIM_TEST_TREE=1` in its environment. Its elements then have more fields, all of them optional:

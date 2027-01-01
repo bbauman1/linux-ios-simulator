@@ -377,7 +377,9 @@ public final class Planner {
                 output.extraModules.insert(name)
             }
         }
-        let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
+        // As in SwiftPM, a target of Swift code has no module of C headers, whatever lies in its folder of public headers.
+        let isSwiftOnly = target.package != nil && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
+        let headers = isSwiftOnly ? Headers() : try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
         output.clangFlags = headers.exported
 
@@ -780,9 +782,13 @@ public final class Planner {
                 }
             }
             let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
+            let hasUIKit = simulatorModules.contains { $0.contains("/UIKit.swiftmodule") }
+            let checksMembers = arguments.contains { $0.hasPrefix("MemberImportVisibility") }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
-                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.writeKeyPaths(text) != nil
+                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil
+                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.writeKeyPaths(text) != nil
+                    || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
@@ -791,7 +797,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
-                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains { $0.hasPrefix("MemberImportVisibility") } ? ["--checks-members"] : []) : [])
+                                            + (hasUIKit ? ["--has-uikit"] + (checksMembers ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
