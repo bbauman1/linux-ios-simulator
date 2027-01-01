@@ -336,6 +336,7 @@ struct WheelColumn<Row: View>: View {
     @ViewBuilder let row: (Int) -> Row
     /// How far the wheel is turned past the selected row, in rows.
     @State private var turn: CGFloat = 0
+    @State private var turns = 0
     /// How far text outside the band moves to the leading side. The hours shrink that way on iOS.
     var shift: CGFloat = 0
     @Environment(\.usesGlass) private var usesGlass
@@ -350,18 +351,32 @@ struct WheelColumn<Row: View>: View {
         let offset = (position - range.lowerBound) % range.count
         return range.lowerBound + (offset < 0 ? offset + range.count : offset)
     }
+    /// A turning wheel keeps its picker's value. It changes once the wheel rests, as on iOS.
     private func move(_ rows: CGFloat, isEnd: Bool) {
         guard !range.isEmpty else { return }
+        turns += 1
         var place = CGFloat(selection) + turn + rows
         if !isLooping { place = min(max(place, CGFloat(range.lowerBound)), CGFloat(range.upperBound - 1)) }
-        let nearest = place.rounded()
-        withAnimation(isEnd ? .control : nil) {
-            turn = isEnd ? 0 : place - nearest
-            if let new = value(Int(nearest)), new != selection { selection = new }
+        guard isEnd else { turn = place - CGFloat(selection); return }
+        let target = Int(place.rounded()), distance = abs(CGFloat(target) - CGFloat(selection) - turn), own = turns
+        // Measured after a slow drag in test-apps/10-calendar-swiftui. That longer ways take longer is a guess.
+        let time = 0.217 * (1 + min(max(distance - 1, 0), 8) / 4)
+        withAnimation(.spring(response: time, dampingFraction: 1)) { turn = CGFloat(target - selection) }
+        guard target != selection else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(time * 1.1 * 1e9))
+            // A finger that turns it again in the meantime sets the value when it lets go.
+            guard turns == own else { return }
+            let new = value(target)
+            // From a value outside the picker's limits the wheel turns back to the nearest one inside.
+            withAnimation(new.map(isAllowed) == false ? .control : nil) {
+                turn = 0
+                if let new, new != selection { selection = new }
+            }
         }
     }
     var body: some View {
-        let center = selection, turn = turn
+        let center = selection + Int(turn.rounded()), turn = turn - turn.rounded()
         ZStack {
             ForEach(Array(center - 5...center + 5), id: \.self) { position in
                 let offset = position - center, distance = CGFloat(offset) - turn, isChosen = abs(distance) < 0.5

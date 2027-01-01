@@ -121,6 +121,12 @@ extension ViewHost {
             decide(touch, time)
             // The movement that decided it counts too.
             step = touch.translation
+            // Scrolling begins where the finger was told from a tap. Measured on a wheel and a row of cards
+            // in test-apps/10-calendar-swiftui and 13-grids-swiftui, which stay 10 points behind the finger.
+            if case .scrolling = touch.phase {
+                let part = max(1 - Self.slop / max(hypot(step.width, step.height), 1), 0)
+                step = CGSize(width: step.width * part, height: step.height * part)
+            }
         }
         moveSides(time)
         switch touch.phase {

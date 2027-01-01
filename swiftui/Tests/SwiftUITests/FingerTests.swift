@@ -59,6 +59,6 @@ import Foundation
         let a = middle("row 5", h), b = middle("row 9", h), before = h.frame(label: "row 9")![1]
         h.fingerBegan(1, at: a, time: 0); h.fingerBegan(2, at: b, time: 0)
         for i in 1...5 { for (id, p) in [(1, a), (2, b)] { h.fingerMoved(id, to: CGPoint(x: p.x, y: p.y - CGFloat(i) * 20), time: Double(i) / 10) } }
-        #expect(abs(before - 100 - h.frame(label: "row 9")![1]) < 1)
+        #expect(abs(before - 90 - h.frame(label: "row 9")![1]) < 1)
     }
 }
