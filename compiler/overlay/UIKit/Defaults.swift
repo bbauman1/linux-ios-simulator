@@ -18,6 +18,7 @@ extension UIControl.State {
 extension UIImage {
   public func pngData() -> Data? { UIImagePNGRepresentation(self) }
   public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
+  public func heicData() -> Data? { UIImageHEICRepresentation(self) }
 }
 extension UISheetPresentationController {
   public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
@@ -93,8 +94,10 @@ extension UIContextMenuConfiguration {
 }
 extension UIView {
   public static func animate(springDuration duration: TimeInterval = 0.5, bounce: CGFloat = 0, initialSpringVelocity: CGFloat = 0, delay: TimeInterval = 0,
-                             options: UIView.AnimationOptions = [], animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {
-    __animate(springDuration: duration, bounce: bounce, initialSpringVelocity: initialSpringVelocity, delay: delay, options: options, animations: animations, completion: completion)
+                             options: UIView.AnimationOptions = [], animations: () -> Void, completion: ((Bool) -> Void)? = nil) {
+    withoutActuallyEscaping(animations) { animations in  // runs before the call returns
+      __animate(springDuration: duration, bounce: bounce, initialSpringVelocity: initialSpringVelocity, delay: delay, options: options, animations: animations, completion: completion)
+    }
   }
 }
 
@@ -135,9 +138,6 @@ extension UIWindow.Level: @retroactive Comparable {
   public static func += (a: inout Self, b: CGFloat) { a = a + b }
   public static func -= (a: inout Self, b: CGFloat) { a = a - b }
 }
-extension UIFontDescriptor.FeatureKey {
-  public static let type = featureIdentifier, selector = typeIdentifier
-}
 extension NSValue {
   public func getValue(_ value: UnsafeMutableRawPointer, size: Int) { getValue(value) }
 }
@@ -174,4 +174,15 @@ extension UIColor {
     }
     self.init(red: bright(red), green: bright(green), blue: bright(blue), alpha: alpha)
   }
+}
+
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
 }

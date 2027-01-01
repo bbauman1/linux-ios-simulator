@@ -34,11 +34,17 @@ public struct Color: Hashable, Sendable {
     init(_ provider: Provider) { self.provider = provider }
 
     public init(_ colorSpace: RGBColorSpace = .sRGB, red: Double, green: Double, blue: Double, opacity: Double = 1) {
-        func encode(_ v: Double) -> Float {
-            guard colorSpace == .sRGBLinear else { return Float(v) }
-            return Float(v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055)
+        func encode(_ v: Double) -> Float { let a = abs(v), e = a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1 / 2.4) - 0.055; return Float(v < 0 ? -e : e) }
+        func linear(_ v: Double) -> Double { let a = abs(v), l = a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4); return v < 0 ? -l : l }
+        let alpha = Float(opacity)
+        switch colorSpace {
+        case .sRGB: provider = .fixed(Resolved(red: Float(red), green: Float(green), blue: Float(blue), opacity: alpha))
+        case .sRGBLinear: provider = .fixed(Resolved(red: encode(red), green: encode(green), blue: encode(blue), opacity: alpha))
+        case .displayP3:
+            // Its strongest colors lie outside sRGB, so parts can be under 0 or over 1. The screen shows the nearest sRGB color.
+            let (r, g, b) = (linear(red), linear(green), linear(blue))
+            provider = .fixed(Resolved(red: encode(1.2249401 * r - 0.2249404 * g), green: encode(-0.0420569 * r + 1.0420571 * g), blue: encode(-0.0196376 * r - 0.0786361 * g + 1.0982735 * b), opacity: alpha))
         }
-        provider = .fixed(Resolved(red: encode(red), green: encode(green), blue: encode(blue), opacity: Float(opacity)))
     }
     public init(_ colorSpace: RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) {
         self.init(colorSpace, red: white, green: white, blue: white, opacity: opacity)
@@ -116,6 +122,8 @@ public struct Color: Hashable, Sendable {
     @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
     // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
     @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
+    // For a color that is one already. `Color(.red)` has the two above to choose from.
+    @_disfavoredOverload public init<S: ShapeStyle>(_ color: S, _rank: Void = (), _least: Void = ()) where S == Color { self = color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
     public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }
@@ -216,7 +224,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     private struct Oklab {
         var l: Double, a: Double, b: Double, opacity: Double
         init(_ c: Color.Resolved) {
-            func linear(_ v: Float) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            func linear(_ v: Float) -> Double { let a = Double(abs(v)), l = a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4); return v < 0 ? -l : l }
             let (r, g, b) = (linear(c.red), linear(c.green), linear(c.blue))
             let x = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), y = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), z = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
             l = 0.2104542553 * x + 0.7936177850 * y - 0.0040720468 * z
@@ -304,6 +312,8 @@ public struct AnyShapeStyle: PaintableStyle {
     /// A tint that comes from `accentColor`, which leaves bordered buttons gray.
     var isAccent = false
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
+    /// The color, if the style is nothing else.
+    @_spi(Host) public var _color: Color? { style as? Color }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
             if let style = style as? any PaintableStyle { return style.paint(in: env) }
@@ -343,6 +353,7 @@ struct ControlTintShapeStyle: PaintableStyle {
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.isTintDimmed ? .init() : env.tint?.effects(in: env.withoutTint) ?? .init() }
     func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint).steady ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {
@@ -576,6 +587,12 @@ extension ShapeStyle where Self == Material {
 extension ShapeStyle where Self == ForegroundStyle { public static var foreground: ForegroundStyle { .init() } }
 extension ShapeStyle where Self == TintShapeStyle { public static var tint: TintShapeStyle { .init() } }
 extension ShapeStyle where Self == BackgroundStyle { public static var background: BackgroundStyle { .init() } }
+/// What is behind everything in a window. On iOS that is the system's background.
+public struct WindowBackgroundShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.systemBackground.resolve(in: env)) }
+}
+extension ShapeStyle where Self == WindowBackgroundShapeStyle { public static var windowBackground: WindowBackgroundShapeStyle { .init() } }
 extension ShapeStyle where Self == SeparatorShapeStyle { public static var separator: SeparatorShapeStyle { .init() } }
 extension ShapeStyle where Self == LinearGradient {
     public static func linearGradient(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient { .init(colors: colors, startPoint: startPoint, endPoint: endPoint) }

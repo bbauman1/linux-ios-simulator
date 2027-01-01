@@ -301,6 +301,13 @@ private func value(_ view: UIView, _ name: String) -> any UIContentConfiguration
 extension UICollectionViewCell {
   public var contentConfiguration: (any UIContentConfiguration)? { get { __contentConfiguration.map(unbox) } set { __contentConfiguration = newValue.map(object) } }
 }
+extension UITabSidebarItem {
+  public var contentConfiguration: (any UIContentConfiguration)? { get { __contentConfiguration.map(unbox) } set { __contentConfiguration = newValue.map(object) } }
+}
+extension UITabBarController.Sidebar {
+  public var headerContentConfiguration: (any UIContentConfiguration)? { get { __headerContentConfiguration.map(unbox) } set { __headerContentConfiguration = newValue.map(object) } }
+  public var footerContentConfiguration: (any UIContentConfiguration)? { get { __footerContentConfiguration.map(unbox) } set { __footerContentConfiguration = newValue.map(object) } }
+}
 extension UITableViewCell {
   public var contentConfiguration: (any UIContentConfiguration)? { get { __contentConfiguration.map(unbox) } set { __contentConfiguration = newValue.map(object) } }
 }

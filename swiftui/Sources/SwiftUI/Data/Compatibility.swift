@@ -15,16 +15,31 @@ public enum ContentSizeCategory: Hashable, CaseIterable, Sendable {
     public static func > (a: Self, b: Self) -> Bool { a.size > b.size }
     public static func >= (a: Self, b: Self) -> Bool { a.size >= b.size }
 }
+/// What the person chose in Settings > Accessibility. The app is told, but SwiftUI's own look stays the same.
+public struct _AccessibilitySettings: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let reduceMotion = Self(rawValue: 1), reduceTransparency = Self(rawValue: 2), differentiateWithoutColor = Self(rawValue: 4), buttonShapes = Self(rawValue: 8)
+    public static let voiceOver = Self(rawValue: 16), increaseContrast = Self(rawValue: 32), boldText = Self(rawValue: 64)
+}
+private struct AccessibilitySettingsKey: EnvironmentKey { static var defaultValue: _AccessibilitySettings { [] } }
+private struct LegibilityWeightKey: EnvironmentKey { static var defaultValue: LegibilityWeight? { nil } }
 private struct AccessibilityEnabledKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     public var sizeCategory: ContentSizeCategory { get { ContentSizeCategory(dynamicTypeSize) } set { dynamicTypeSize = newValue.size } }
+    public var _accessibilitySettings: _AccessibilitySettings { get { self[AccessibilitySettingsKey.self] } set { self[AccessibilitySettingsKey.self] = newValue } }
     public var accessibilityEnabled: Bool { get { self[AccessibilityEnabledKey.self] } set { self[AccessibilityEnabledKey.self] = newValue } }
-    public var accessibilityReduceMotion: Bool { false }
-    public var accessibilityReduceTransparency: Bool { false }
-    public var accessibilityDifferentiateWithoutColor: Bool { false }
+    /// Apps with fonts of their own read this and choose a heavier one. The system font stays as it is.
+    public var legibilityWeight: LegibilityWeight? {
+        get { self[LegibilityWeightKey.self] ?? (_accessibilitySettings.contains(.boldText) ? .bold : .regular) }
+        set { self[LegibilityWeightKey.self] = newValue }
+    }
+    public var accessibilityReduceMotion: Bool { self[AccessibilitySettingsKey.self].contains(.reduceMotion) }
+    public var accessibilityReduceTransparency: Bool { self[AccessibilitySettingsKey.self].contains(.reduceTransparency) }
+    public var accessibilityDifferentiateWithoutColor: Bool { self[AccessibilitySettingsKey.self].contains(.differentiateWithoutColor) }
     public var accessibilityInvertColors: Bool { false }
-    public var accessibilityShowButtonShapes: Bool { false }
-    public var accessibilityVoiceOverEnabled: Bool { false }
+    public var accessibilityShowButtonShapes: Bool { self[AccessibilitySettingsKey.self].contains(.buttonShapes) }
+    public var accessibilityVoiceOverEnabled: Bool { self[AccessibilitySettingsKey.self].contains(.voiceOver) }
     public var accessibilitySwitchControlEnabled: Bool { false }
 }
 

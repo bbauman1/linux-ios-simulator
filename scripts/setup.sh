@@ -9,7 +9,7 @@ mkdir -p "$logs" "$stamps"
 [ "${VERSION_ID:-}" = 24.04 ] || echo "Warning: this is only tested on Ubuntu 24.04"
 
 packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate-ninja pkg-config git curl python3 binutils
-  libheif1 libheif-plugin-libde265 libheif-plugin-aomdec
+  libheif1 libheif-plugin-libde265 libheif-plugin-aomdec libheif-plugin-x265 libheif-plugin-aomenc
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
   hyphen-en-us autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
@@ -17,10 +17,10 @@ packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate
 [ -z "${SIM_QUICK_BUILD:-}" ] || packages+=(ccache)  # see below
 if ! dpkg -s "${packages[@]}" > /dev/null 2>&1; then
   echo "Installing Ubuntu packages"
-  sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-  { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${packages[@]}"; } \
-    > "$logs/packages.log" 2>&1 || { tail -20 "$logs/packages.log"; exit 1; }
+  scripts/install-packages.sh "${packages[@]}" > "$logs/packages.log" 2>&1 || { tail -20 "$logs/packages.log"; exit 1; }
 fi
+# A download that stands still for a minute ends with an error, instead of holding everything up.
+export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
 node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 18) ? 0 : 1)' 2> /dev/null \
   || { echo "Node.js 22.18 or later is needed. See https://nodejs.org/en/download"; exit 1; }
 
@@ -69,13 +69,18 @@ icons() {
   cp -r symbols/include "$sim/symbols/include"
   install -m 755 "$sim/build/symbols/libsimsymbols.so" "$sim/symbols/lib/"
 }
-viewer() { cd viewer && npm ci --no-audit --no-fund; }
+viewer() {
+  mkdir -p "$sim/render/lib"
+  /usr/bin/clang -O2 -Wall -fPIC -shared -o "$sim/render/lib/libsimdate.so" viewer/clock/simdate.c
+  cd viewer && npm ci --no-audit --no-fund
+}
 swift_toolchain() { python3 -I scripts/fetch-swift.py "$sim/swift" && "$sim/swift/usr/bin/swift" --version; }
 simbuild() {
   swift build --package-path xcode-build --scratch-path "$sim/build/simbuild" -c release --product simbuild
 }
 # A folder of modules is replaced as a whole, so nothing stale stays behind. Apps built with the old one would crash.
-replace() { rm -rf "$sim/apps"; rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
+# Built apps no longer fit new modules. What they saved stays.
+replace() { [ ! -d "$sim/apps" ] || find "$sim/apps" -mindepth 2 -maxdepth 2 ! -name Data -exec rm -rf {} +; rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
 swiftui() {
   rm -rf "$sim/modules/.new-swiftui"
   SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols SIMFRAMEWORKS_DIR=$sim/modules/frameworks swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"
@@ -109,7 +114,7 @@ uikit() {
 part swift scripts/fetch-swift.py swift_toolchain
 part renderer "rendering objc-frameworks/metal" renderer & a=$!
 part icons symbols icons & b=$!
-part viewer "viewer/package.json viewer/package-lock.json" viewer & c=$!
+part viewer "viewer/package.json viewer/package-lock.json viewer/clock" viewer & c=$!
 part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
 finish $a $b $c $d
 export PATH=$sim/swift/usr/bin:$PATH

@@ -1,4 +1,5 @@
 import Foundation
+import CoreData
 import SwiftData
 
 enum Mood: String, Codable { case good, bad }
@@ -18,6 +19,9 @@ struct Place: Codable, Equatable { var x: Double, name: String? }
   @Transient var clicks = 0
   @Attribute(.ephemeral) var isOpen = false
   init(name: String, age: Int? = nil) { self.name = name; self.age = age }
+  @Transient private var touches = 0
+  var watched: Int { access(keyPath: \.watched); return touches }
+  func touch() { withMutation(keyPath: \.watched) { touches += 1 } }
   var upper: String { name.uppercased() }
 }
 @Model final class Profile { var text: String; init(_ text: String) { self.text = text } }
@@ -60,6 +64,12 @@ enum Plan: SchemaMigrationPlan {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sd-\(getpid())"); defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appendingPathComponent("a.store")
 
+    // What Core Data says about a store.
+    let stored = folder.appendingPathComponent("models.store"); _ = try ModelContainer(for: Author.self, configurations: ModelConfiguration(url: stored))
+    let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: stored)
+    check(NSManagedObjectModel.makeManagedObjectModel(for: [Author.self])!.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata), "the store fits its models")
+    check(!NSManagedObjectModel.makeManagedObjectModel(for: [Tag.self])!.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata), "and no others")
+
     // Before and after insertion.
     let memory = try ModelContainer(for: Author.self, Tag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)), context = ModelContext(memory)
     let tag = Tag(title: "a"); same(tag.title, "a", "read"); same(tag.lastUse, Date(timeIntervalSince1970: 5), "set in init"); check(tag.modelContext == nil && !context.hasChanges, "not inserted")
@@ -72,6 +82,17 @@ enum Plan: SchemaMigrationPlan {
     same(try context.fetchCount(FetchDescriptor<Tag>(predicate: #Predicate { $0.tags.contains("4") })), 1, "inside a list"); try context.delete(model: Tag.self, where: #Predicate { $0.title == "t0" }); same(try context.fetchCount(FetchDescriptor<Tag>()), 5, "deleted by predicate")
     try context.save(); let other = ModelContext(memory); same(try other.fetch(FetchDescriptor<Tag>(sortBy: [SortDescriptor(\.title, order: .reverse)])).map(\.title), ["t4", "t3", "t2", "t1", "a"], "another context")
     let change = Flag(); withObservationTracking { _ = tag.title } onChange: { change.value = true }; tag.title = "z"; check(change.value, "observed")
+    let seen = Flag(), author = Author(name: "W"); withObservationTracking { _ = author.watched } onChange: { seen.value = true }; author.touch(); check(seen.value && author.watched == 1, "observed by hand")
+
+    // What was saved, transaction by transaction
+    let past = ModelContext(memory); past.author = "me"; let first = Tag(title: "h1"); past.insert(first); try past.save()
+    let begun = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last!; same(begun.author, "me", "author"); same(begun.changes.map(\.changedPersistentIdentifier), [first.persistentModelID], "what was new")
+    first.title = "h2"; try past.save(); past.delete(first); past.author = nil; try past.save(); let token = begun.token
+    let later = try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > token })); same(later.count, 2, "after a token")
+    if case .update? = later.first?.changes.first, case .delete? = later.last?.changes.first { check(true, "kinds") } else { check(false, "kinds") }
+    let me = "me"; same(try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.author == me })).count, 2, "by author")
+    try past.deleteHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > token })); same(try past.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last?.token, token, "forgotten")
+    same(try JSONDecoder().decode(DefaultHistoryToken.self, from: JSONEncoder().encode(token)), token, "a kept token")
 
     // Relationships, in a file.
     do {
@@ -102,6 +123,23 @@ enum Plan: SchemaMigrationPlan {
     do { let container = try ModelContainer(for: Schema(versionedSchema: V1.self), configurations: notes), context = ModelContext(container); let note = V1.Note("hello"); note.old = 7; context.insert(note); try context.save() }
     let context2 = ModelContext(try ModelContainer(for: Schema(versionedSchema: V2.self), migrationPlan: Plan.self, configurations: notes)), note = try context2.fetch(FetchDescriptor<V2.Note>())[0]
     check(note.text == "hello" && note.renamed == 7 && note.added == "new" && note.length == 5, "migrated: \(note.renamed) \(note.added) \(note.length)")
+
+    // Undo.
+    do {
+      let context = ModelContext(try ModelContainer(for: Schema(everything), configurations: ModelConfiguration(isStoredInMemoryOnly: true))), undo = UndoManager(); undo.groupsByEvent = false
+      func step(_ change: () throws -> Void) rethrows { undo.beginUndoGrouping(); try change(); undo.endUndoGrouping() }
+      let ann = Author(name: "Ann"), first = Book("First", author: ann); context.insert(first); try context.save(); context.undoManager = undo
+      check(!undo.canUndo, "nothing to undo yet")
+      step { ann.name = "Anna"; ann.name = "Annie" }; check(undo.canUndo, "can undo"); undo.undo(); same(ann.name, "Ann", "a value back"); check(undo.canRedo && !undo.canUndo, "can redo"); undo.redo(); same(ann.name, "Annie", "a value again"); undo.undo()
+      let second = Book("Second"); step { context.insert(second); second.author = ann }; same(ann.books.count, 2, "two books"); undo.undo()
+      same(ann.books.map(\.title), ["First"], "a new object is gone"); same(try context.fetchCount(FetchDescriptor<Book>()), 1, "also when fetching"); check(second.modelContext == nil, "it belongs nowhere")
+      undo.redo(); same(ann.books.count, 2, "and is back"); try context.save(); same(try context.fetchCount(FetchDescriptor<Book>()), 2, "saved")
+      undo.undo(); try context.save(); same(try context.fetchCount(FetchDescriptor<Book>()), 1, "undone after saving")
+      step { context.delete(ann) }; same(try context.fetchCount(FetchDescriptor<Book>()), 0, "deleted with its books"); undo.undo()
+      same(try context.fetch(FetchDescriptor<Author>()).map(\.name), ["Ann"], "a deleted object is back"); same(ann.books.map(\.title), ["First"], "with its books"); check(first.author === ann, "and they with their author")
+      step { context.delete(ann) }; try context.save(); undo.undo(); try context.save(); same(try ModelContext(context.container).fetch(FetchDescriptor<Author>()).first?.books.map(\.title), ["First"], "back after saving")
+      step { ann.name = "X" }; context.rollback(); same(ann.name, "Ann", "rolled back"); check(!undo.canUndo, "rolling back forgets")
+    }
 
     // Memory: nothing keeps a saved object alive.
     weak var gone: Author?; do { let author = Author(name: "M"); let book = Book("B", author: author); context.insert(book); try context.save(); gone = author }; check(gone == nil, "freed")

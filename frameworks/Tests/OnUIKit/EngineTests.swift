@@ -23,6 +23,30 @@ import SimSound
     try! engine.start(); player.scheduleBuffer(sound, options: .loops); player.play(); return render(engine, seconds)
   }
 
+  /// Rules that AudioKit's tests showed, whose checksums come from Apple's engine.
+  static func rules() throws {
+    let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!, engine = AVAudioEngine(), player = AVAudioPlayerNode(), room = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
+    try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024); engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: format); engine.connect(engine.mainMixerNode, to: engine.outputNode, format: format)
+    func go(_ frames: Int) throws -> [Float] { var all: [Float] = [], left = frames; while left > 0 { let many = min(left, 1024); _ = try engine.renderOffline(UInt32(many), to: room); all += UnsafeBufferPointer(start: room.floatChannelData![0], count: many); left -= many }; return all }
+    func seconds() -> Double? { player.lastRenderTime.flatMap { player.playerTime(forNodeTime: $0) }.map { Double($0.sampleTime) / $0.sampleRate } }
+    let sound = tone(500, 1, 44100, channels: 2); sound.floatChannelData![0][0] = -0.0
+    try engine.start(); player.scheduleBuffer(sound, at: AVAudioTime(hostTime: DispatchTime.now().uptimeNanoseconds + 1_000_000_000)); player.play()
+    let heard = try go(44100); check(heard == Array(UnsafeBufferPointer(start: sound.floatChannelData![0], count: 44100)), "the same samples, at once"); check(heard[0].sign == .minus, "to the bit")
+    same(seconds(), 1, "the time counts the last part of a round"); player.stop(); player.scheduleBuffer(sound); player.play(); same(seconds(), 0, "from the start again"); _ = try go(22050); same(seconds(), 0.5, "goes on"); player.stop()
+    // What a tap waits to tell comes when it is removed.
+    var told = 0; player.installTap(onBus: 0, bufferSize: 4410, format: nil) { buffer, _ in told += Int(buffer.frameLength) }; _ = try go(13230); player.removeTap(onBus: 0); same(told, 13230, "nothing is lost"); engine.stop()
+    // The input takes the format of rendering by hand.
+    let echo = AVAudioEngine(), given = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 10)!, out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 10)!; given.frameLength = 10; out.frameLength = 10; given.floatChannelData![0][0] = 42
+    try echo.enableManualRenderingMode(.realtime, format: format, maximumFrameCount: 10); same(echo.inputNode.outputFormat(forBus: 0).sampleRate, 44100, "its rate"); echo.connect(echo.inputNode, to: echo.mainMixerNode, format: nil); echo.connect(echo.mainMixerNode, to: echo.outputNode, format: format)
+    _ = echo.inputNode.setManualRenderingInputPCMFormat(format) { _ in UnsafePointer(given.audioBufferList) }; try echo.start(); same(echo.manualRenderingBlock(10, out.mutableAudioBufferList, nil), .success, "by hand"); same(out.floatChannelData![0][0], 42, "goes through"); echo.stop()
+    // Another speed starts without fading in, and leaves nothing behind.
+    let pitch = AVAudioUnitTimePitch(), steady = AVAudioSourceNode(format: format) { _, _, count, list in for buffer in UnsafeMutableAudioBufferListPointer(list) { let p = buffer.mData!.assumingMemoryBound(to: Float.self); for i in 0..<Int(count) { p[i] = 0.5 } }; return 0 }
+    engine.attach(pitch); engine.attach(steady); engine.connect(steady, to: pitch, format: format); engine.connect(pitch, to: engine.mainMixerNode, format: format); try engine.start(); check(try go(4096).allSatisfy { $0 == 0.5 }, "steady from the start"); pitch.rate = 2; _ = try go(4096); pitch.rate = 1; check(try go(4096).allSatisfy { $0 == 0.5 }, "and after another speed"); engine.stop()
+    // A file says how its samples lie in it.
+    let ffmpeg = Process(), url = URL(fileURLWithPath: NSTemporaryDirectory() + "/deep.aiff"); ffmpeg.executableURL = URL(fileURLWithPath: "/usr/bin/env"); ffmpeg.arguments = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=500:d=0.1", "-c:a", "pcm_s24be", url.path]; try ffmpeg.run(); ffmpeg.waitUntilExit()
+    let deep = try AVAudioFile(forReading: url); same(deep.fileFormat.streamDescription.pointee.mBitsPerChannel, 24, "24 bits"); same(deep.fileFormat.commonFormat, .otherFormat, "of no common kind"); same(deep.processingFormat.commonFormat, .pcmFormatFloat32, "read as numbers"); same(deep.length, 4410, "length")
+  }
+
   static let ear = Ear()
   nonisolated(unsafe) static var began: DispatchSemaphore?
   static func byHand() throws {
@@ -84,7 +108,7 @@ import SimSound
   }
 
   static func main() async throws {
-    try byHand()
+    try byHand(); try rules()
     // Through the speaker, with a tap on the way
     let ear = ear, live = AVAudioEngine(), voice = AVAudioPlayerNode(), lock = NSLock(); nonisolated(unsafe) var tapped: [Float] = [], times: [Int64] = [], ends = 0
     live.attach(voice); live.connect(voice, to: live.mainMixerNode, format: nil)

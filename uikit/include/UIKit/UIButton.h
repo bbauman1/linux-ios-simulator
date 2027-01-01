@@ -57,6 +57,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic) UIButtonConfigurationIndicator indicator;
 @end
 
+
 @interface UIButton : UIControl
 + (instancetype)buttonWithType:(UIButtonType)type;
 + (instancetype)buttonWithType:(UIButtonType)type primaryAction:(nullable UIAction *)action;
@@ -116,6 +117,9 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic, readonly, getter=isHeld) BOOL held;
 @property(nonatomic, readonly, getter=isHovered) BOOL hovered;
 @property(nonatomic, getter=isPointerInteractionEnabled) BOOL pointerInteractionEnabled;
+/// Buttons always behave as on an iPad or iPhone: the Mac style is only for apps on a Mac.
+@property(nonatomic) UIBehavioralStyle preferredBehavioralStyle;
+@property(nonatomic, readonly) UIBehavioralStyle behavioralStyle;
 @property(nullable, nonatomic, readonly, strong) UIImageView *imageView;
 @end
 NS_ASSUME_NONNULL_END

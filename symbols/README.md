@@ -3,7 +3,7 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 2,058 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 2,211 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
 - One name, `bonjour`, is a stand-in: a related picture, because the real one is a company mark. Lookup reports stand-ins as `SIM_SYMBOL_STAND_IN`.
@@ -103,7 +103,7 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- About 920 of the 1,009 names with several palette layers on iOS have them here. The colours of multicolour icons are up to the caller.
+- About 990 of the 1,104 names with several palette layers on iOS have them here. The colours of multicolour icons are up to the caller.
 - Variable values do nothing for `ellipsis.bubble.fill` and two like it, and for a few charts. `rainbow`, `humidity`,
   `wand.and.rays` and five others have fewer steps than on iOS.
 - Sizes and colours follow iOS 27.2. For iOS 18 only the general rules are there (see `sim_symbols_set_ios_version`): about 25 icons

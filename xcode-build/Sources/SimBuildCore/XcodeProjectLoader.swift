@@ -252,7 +252,12 @@ final class XcodeProjectLoader {
             }
         }
 
-        for product in object.strings("packageProductDependencies") { addPackageProduct(product, to: target, in: file) }
+        // The target's list doesn't say that a product is only linked on the Mac, its entry in a build phase does.
+        let uses = object.strings("buildPhases").flatMap { file.object($0)?.strings("files") ?? [] }.compactMap { file.object($0) }
+        for product in object.strings("packageProductDependencies") {
+            let own = uses.filter { $0.string("productRef") == product }
+            if own.isEmpty || own.contains(where: \.appliesToIOS) { addPackageProduct(product, to: target, in: file) }
+        }
         for dependency in object.strings("dependencies") { addDependency(dependency, to: target, in: file) }
 
         var reachedSources = false
@@ -310,7 +315,8 @@ final class XcodeProjectLoader {
         switch phase.isa {
         case "PBXSourcesBuildPhase":
             for buildFile in buildFiles {
-                let flags = splitWords(buildFile["settings"]?.dictionary?.string("COMPILER_FLAGS") ?? "")
+                let set = buildFile["settings"]?.dictionary
+                let flags = splitWords(set?.string("COMPILER_FLAGS") ?? "") + (set?.strings("ATTRIBUTES") ?? []).filter { $0 == "no_codegen" }
                 for path in expandReference(buildFile.string("fileRef"), in: file) {
                     addMember(path.path, region: path.region, flags: flags, to: target)
                 }
@@ -427,7 +433,7 @@ final class XcodeProjectLoader {
             if target.sources.contains(where: { $0.path == path }) {
                 graph.diagnostics.warn("\(target.id) lists this file twice", path: path)
             } else {
-                target.sources.append(SourceFile(path: path, flags: flags))
+                target.sources.append(SourceFile(path: path, flags: fileRole(path) == .model ? flags : flags.filter { $0 != "no_codegen" }))
             }
         case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
         case .resource: target.resources.append(ResourceFile(path: path, region: region))
@@ -466,7 +472,8 @@ final class XcodeProjectLoader {
             if !isMember && listed.isEmpty { continue }
             guard let root = file.path(of: groupID) else { continue }
             guard Files.isDirectory(root) else {
-                graph.diagnostics.warn("folder is missing: \(root)", path: file.path)
+                // Git keeps no empty folders, so a test target without tests has none.
+                if !target.kind.isTest { graph.diagnostics.warn("folder is missing: \(root)", path: file.path) }
                 continue
             }
             let folders = Set(group.strings("explicitFolders"))
@@ -536,8 +543,26 @@ final class XcodeProjectLoader {
                     configuration: launch?.attributes["buildConfiguration"] ?? "Debug",
                     launchTarget: targetID(launch?.first("BuildableProductRunnable")?.first("BuildableReference")),
                     buildTargets: entries.filter { $0.attributes["buildForRunning"] != "NO" }
-                        .compactMap { targetID($0.first("BuildableReference")) }))
+                        .compactMap { targetID($0.first("BuildableReference")) },
+                    launch: Self.launchSettings(root, folder: folder, container: container, targetID: targetID)))
             }
         }
+    }
+
+    private static func launchSettings(_ root: XMLTree, folder: String, container: String, targetID: (XMLTree?) -> String?) -> LaunchSettings {
+        guard let launch = root.first("LaunchAction") else { return LaunchSettings() }
+        var result = LaunchSettings()
+        func isOn(_ node: XMLTree) -> Bool { node.attributes["isEnabled"] != "NO" }
+        for one in launch.first("CommandLineArguments")?.all("CommandLineArgument") ?? [] where isOn(one) { result.arguments.append(one.attributes["argument"] ?? "") }
+        for one in launch.first("EnvironmentVariables")?.all("EnvironmentVariable") ?? [] where isOn(one) {
+            if let key = one.attributes["key"], !key.isEmpty { result.environment[key] = one.attributes["value"] ?? "" }
+        }
+        // Xcode has written this path from the scheme's folder, and before that from the project's.
+        if let file = launch.first("StoreKitConfigurationFileReference")?.attributes["identifier"], !file.isEmpty {
+            result.storeKitFile = [folder, container, container.appending(path: "xcshareddata"), container.deletingLastPathComponent]
+                .map { absolute(file, relativeTo: $0) }.first { FileManager.default.fileExists(atPath: $0) }
+        }
+        result.expansionTarget = targetID(launch.first("MacroExpansion")?.first("BuildableReference") ?? launch.first("BuildableProductRunnable")?.first("BuildableReference"))
+        return result
     }
 }

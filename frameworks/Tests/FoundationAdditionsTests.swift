@@ -56,6 +56,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(name.formatted(), "Anna Smith", "name"); same(name.formatted(.name(style: .abbreviated)), "AS", "initials")
   }
 
+  /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
+  static func names() {
+    same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
+    same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
+  }
   static func localization() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
     try FileManager.default.createDirectory(at: en, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
@@ -73,6 +78,24 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(text("\(1) in \(2)"), "1 item in 2 boxes", "two plurals"); same(text("\("Ann") has \(1)"), "Ann has 1 item, 100%", "positions in a plural")
     same(text("100% sure"), "100% sure", "percent alone"); same(text("100% of \(4)"), "100% of 4", "percent with a value")
     same(LocalizedStringResource("Hi \("Ann")").key, "Hi %@", "key of a resource")
+    for language in ["ja", "de", "zh-Hant", "pt-BR"] {
+      let other = folder.appendingPathComponent("\(language).lproj"); try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+      try Data("\"Hi\" = \"Hi in \(language)\";".utf8).write(to: other.appendingPathComponent("Localizable.strings"))
+    }
+    try Data("\"Hi\" = \"Hi in English\";".utf8).write(to: en.appendingPathComponent("Words.strings"))
+    func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
+    same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
+    same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
+    let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
+    try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))
+    let arabic = Bundle(path: ar.path)!
+    same([0, 1, 2, 3, 11, 100].map { String(localized: "in \($0) years", bundle: arabic, locale: Locale(identifier: "ar")) }, ["z", "o", "t", "f", "m", "x"], "six forms in Arabic")
+    same([1, 2, 11].map { simulatorFormat(simulatorLocalizedString("in %lld years", nil, arabic, ""), nil, [$0]) }, ["o", "t", "m"], "the same through a format")
+    // The app itself in another language, as with -AppleLanguages "(ar)"
+    UserDefaults.standard.set("(ar)", forKey: "AppleLanguages"); same(simulatorLanguages(from: ["en", "ar"], for: nil), ["ar"], "asked for at the start"); UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+    let mixed = Bundle(path: folder.path)!
+    same(simulatorLocalizedString("Hi", "Words", mixed, ""), "Hi in English", "a table in the phone's language"); same(simulatorLocalizedString("Ho", "Words", mixed, ""), "Ho", "the key when there is no text")
     let elsewhere: Bundle? = nil
     same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
     same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
@@ -82,6 +105,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let scanned = Scanner(string: "12ab"); var digits: NSString?; check(scanned.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!scanned.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
@@ -202,11 +226,18 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
     same(NSError().code, 0, "NSError()"); same(NSError(domain: "a", code: 3).code, 3, "NSError with a domain")
+    let missing = NSError(domain: NSCocoaErrorDomain, code: 260, userInfo: [NSFilePathErrorKey: "/a/b.txt"]), refused = NSError(domain: NSURLErrorDomain, code: -1004, userInfo: [NSLocalizedDescriptionKey: "curl", "NSErrorFailingURLStringKey": "http://a.b"])
+    same([missing.localizedDescription, refused.localizedDescription, NSError(domain: "a.b", code: 3).localizedDescription, URLError(.timedOut).localizedDescription],
+         ["The file “b.txt” couldn’t be opened because there is no such file.", "Could not connect to the server.", "The operation couldn’t be completed. (a.b error 3.)", "The operation couldn’t be completed. (NSURLErrorDomain error -1001.)"], "texts of errors")
+    same("\(NSError(domain: "a.b", code: 3, userInfo: [NSLocalizedDescriptionKey: "Own"]))", "Error Domain=a.b Code=3 \"Own\" UserInfo={NSLocalizedDescription=Own}", "an error's description")
+    let copied = NSError(domain: NSCocoaErrorDomain, code: 516, userInfo: [NSFilePathErrorKey: "/a/b.txt", "NSDestinationFilePath": "/c/d.txt", "NSUserStringVariant": ["Copy"]])
+    same([copied.localizedDescription, copied.localizedFailureReason, copied.localizedRecoverySuggestion], ["“b.txt” couldn’t be copied to “c” because an item with the same name already exists.", "A file with the name “b.txt” already exists.",
+         "To save the file, either provide a different name, or move aside or delete the existing file, and try again."], "an error of a copy")
     let progress = Progress(totalUnitCount: 10), seen = Seen()
     var observation: NSKeyValueObservation? = progress.observe(\.fractionCompleted, options: [.initial, .new]) { _, change in seen.add(change.newValue ?? -1) }
     progress.completedUnitCount = 5; try await Task.sleep(nanoseconds: 400_000_000)
@@ -250,7 +281,7 @@ same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an a
 let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
 let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
-same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel()  // the server doesn't answer at the same moment, which can end the app in Linux's Foundation
 same(URL(filePath: "/tmp/x")!.path, "/tmp/x", "a path that System reads")
 #if !SIM_OBJC_RUNTIME
 check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
@@ -273,6 +304,10 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
       let gone = autoreleasepool { use() }; check(gone(), "let go of")
     }
     var anchor = AttributedString("a link"); anchor.link = URL(string: "https://example.com")
+    same(try AttributedString(markdown: "*a*", including: \.foundation), try AttributedString(markdown: "*a*"), "Markdown with a scope")
+    let empty = NSMutableAttributedString()
+    empty.append(NSAttributedString(string: "a"))
+    same([empty.length, NSAttributedString().length], [1, 0], "attributed strings start empty")
     let objc = NSAttributedString(anchor)
     check(objc.string == "a link" && AttributedString(objc).runs.first?.link == anchor.link, "attributed strings both ways, without UIKit")
     let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
@@ -295,6 +330,7 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")
   }
 }
@@ -320,7 +356,7 @@ final class Slow: @unchecked Sendable {
     port = UInt16(bigEndian: address.sin_port)
     Thread.detachNewThread { [gate] in
       let client = accept(listener, nil, nil); var request = [UInt8](repeating: 0, count: 4096); _ = read(client, &request, 4096)
-      func say(_ text: String) { let bytes = Array(text.utf8); _ = write(client, bytes, bytes.count) }
+      func say(_ text: String) { let bytes = Array(text.utf8); _ = send(client, bytes, bytes.count, Int32(MSG_NOSIGNAL)) }  // the other side may be gone
       say("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\none\ntv"); gate.wait(); say("å\nthree"); close(client); close(listener)
     }
   }

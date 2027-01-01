@@ -115,13 +115,14 @@ struct Maker {
 /// Lives as long as the view is in the tree.
 @MainActor private final class Holder {
     var made: Made?
+    private var writtenTraits: [UITrait] = []
     weak var host: HostView?
     func update(_ maker: Maker, _ env: EnvironmentValues) -> Made {
         let before = HostView.current
         HostView.current = env
         let m = made ?? maker.make(env)
         m.environment = env
-        env._writeTraits(to: m.view)
+        writtenTraits = env._writeTraits(to: m.view, before: writtenTraits)
         maker.update(m, env)
         HostView.current = before
         host?.environments[m.id] = env

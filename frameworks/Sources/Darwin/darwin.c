@@ -82,7 +82,7 @@ kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info
   uint64_t virtual_size = kilobytes(status, "VmSize"), resident = kilobytes(status, "VmRSS"), peak = kilobytes(status, "VmHWM");
   time_value_t user = { (integer_t)usage.ru_utime.tv_sec, (integer_t)usage.ru_utime.tv_usec };
   time_value_t system = { (integer_t)usage.ru_stime.tv_sec, (integer_t)usage.ru_stime.tv_usec };
-  union { struct task_basic_info_64 basic; struct mach_task_basic_info mach; struct task_vm_info vm; } result;
+  union { struct task_basic_info_64 basic; struct mach_task_basic_info mach; struct task_vm_info vm; struct task_thread_times_info times; } result;
   memset(&result, 0, sizeof result);
   mach_msg_type_number_t full, least;
   switch (flavor) {
@@ -94,6 +94,10 @@ kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info
       full = least = MACH_TASK_BASIC_INFO_COUNT;
       result.mach = (struct mach_task_basic_info){ .virtual_size = virtual_size, .resident_size = resident, .resident_size_max = peak,
                                                    .user_time = user, .system_time = system };
+      break;
+    case TASK_THREAD_TIMES_INFO:
+      full = least = TASK_THREAD_TIMES_INFO_COUNT;
+      result.times = (struct task_thread_times_info){ .user_time = user, .system_time = system };
       break;
     case TASK_VM_INFO: {
       full = TASK_VM_INFO_COUNT;

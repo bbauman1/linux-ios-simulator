@@ -71,10 +71,12 @@ public struct GraphicsContext {
         public static let shadowAbove = Self(rawValue: 1), shadowOnly = Self(rawValue: 2), invertsAlpha = Self(rawValue: 4), disablesGroup = Self(rawValue: 8)
     }
     public struct Filter: Sendable {
+        /// Set if the filter is only a blur.
+        var blur: CGFloat?
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
         public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
-        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init { node, _ in node.blurRadius = radius } }
+        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.
         public static func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, blendMode: GraphicsContext.BlendMode = .normal, options: ShadowOptions = .init()) -> Filter {
             .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
@@ -153,7 +155,15 @@ public struct GraphicsContext {
     private func add(_ drawing: [RenderNode]) {
         var nodes = drawing
         // The filter that was added last gets the drawing first.
-        for filter in filters.reversed() { nodes = [wrap(nodes) { filter.apply(&$0, environment) }] }
+        // Blurs in a row are one wider blur. Apps that add another one for each shape would otherwise get thousands.
+        var blur: CGFloat = 0
+        func addBlur() { if blur > 0 { nodes = [wrap(nodes) { $0.blurRadius = blur.squareRoot() }] }; blur = 0 }
+        for filter in filters.reversed() {
+            if let radius = filter.blur { blur += radius * radius; continue }
+            addBlur()
+            nodes = [wrap(nodes) { filter.apply(&$0, environment) }]
+        }
+        addBlur()
         if opacity < 1 { nodes = [wrap(nodes) { $0.opacity = max(opacity, 0) }] }
         for case .mask(let mask) in clips { nodes = [wrap(nodes) { $0.mask = mask }] }
         if blendMode != .normal {
@@ -214,10 +224,29 @@ public struct GraphicsContext {
 
     // MARK: Shapes
 
-    /// The paint, and the box that its unit points count in.
-    private func paint(_ shading: Shading, for shape: CGRect) -> (Paint, CGRect)? {
+    /// Whether the transform keeps circles round. One that also mirrors turns angles around.
+    private func keepsShape(turning: Bool) -> Bool {
+        let m = matrix, small = 1e-4 * (abs(m.a) + abs(m.b) + abs(m.c) + abs(m.d))
+        return abs(m.a - m.d) <= small && abs(m.b + m.c) <= small || !turning && abs(m.a + m.d) <= small && abs(m.b - m.c) <= small
+    }
+    /// The paint for a gradient that the transform stretches or slants, in the context's own coordinates.
+    /// For everything else there is `paint(_:for:)`, whose result needs no transform.
+    private func stretched(_ shading: Shading, for shape: CGRect) -> Paint? {
+        switch shading.kind {
+        case .linear, .radial: if keepsShape(turning: false) { return nil }
+        case .conic: if keepsShape(turning: true) { return nil }
+        case .foreground, .style:
+            if (matrix.a, matrix.b, matrix.c, matrix.d) == (1, 0, 0, 1) { return nil }
+            switch paint(shading, for: shape)?.0 { case .linear, .radial, .elliptical, .angular: break; default: return nil }
+        case .tiled, .backdrop: return nil
+        }
+        return paint(shading, within: shape)
+    }
+    /// The paint, and the box that its unit points count in. Repeated gradients cover `area`.
+    private func paint(_ shading: Shading, for shape: CGRect, over area: CGRect? = nil) -> (Paint, CGRect)? {
+        let area = area ?? CGRect(origin: .zero, size: bounds.size)
         func unit(_ p: CGPoint) -> UnitPoint { UnitPoint(x: p.x / max(bounds.width, 0.001), y: p.y / max(bounds.height, 0.001)) }
-        let corners = [CGPoint(x: 0, y: 0), CGPoint(x: bounds.width, y: 0), CGPoint(x: 0, y: bounds.height), CGPoint(x: bounds.width, y: bounds.height)]
+        let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY), CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)]
         switch shading.kind {
         case .foreground: return (ForegroundStyle().paint(in: environment), shape)
         case .style(let style): return (style.paint(in: environment), shape)
@@ -235,8 +264,23 @@ public struct GraphicsContext {
         case .tiled, .backdrop: return nil
         }
     }
-    private func draw(_ path: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
+    /// The path is in the context's own coordinates, and the pen in those of the canvas.
+    private func draw(_ own: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
+        let path = mapped(own)
         if let color = shading.color(in: environment) { add(.shape(path, .color(color), drawing), frame: bounds); return }
+        let pen = drawing.stroke.map { $0.lineWidth / max(scale, 1e-6) / 2 } ?? 0, shape = own.boundingRect.insetBy(dx: -pen, dy: -pen)
+        if shape.width > 0, shape.height > 0, shape.width.isFinite, shape.height.isFinite, let paint = stretched(shading, for: shape) {
+            if drawing.stroke == nil {
+                addMapped([RenderNode(id: 0, frame: shape, content: .shape(own.mapPoints { CGPoint(x: $0.x - shape.minX, y: $0.y - shape.minY) }, paint, drawing))])
+            } else {
+                // The pen keeps its form, so the line is cut out of the stretched colors.
+                let room = drawing.stroke!.lineWidth * max(drawing.stroke!.miterLimit, 1.5), reach = unmap(path.boundingRect.insetBy(dx: -room, dy: -room).intersection(bounds.insetBy(dx: -1, dy: -1)))
+                var colors = self
+                colors.clips.append(.mask([RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, drawing))]))
+                colors.addMapped([RenderNode(id: 0, frame: reach, content: .shape(Path(CGRect(origin: .zero, size: reach.size)), paint.moved(from: shape, to: reach), .init()))])
+            }
+            return
+        }
         let box = path.boundingRect.insetBy(dx: -(drawing.stroke?.lineWidth ?? 0) / 2, dy: -(drawing.stroke?.lineWidth ?? 0) / 2)
         if let (paint, frame) = paint(shading, for: box) {
             if case .color = paint { add(.shape(path, paint, drawing), frame: bounds); return }
@@ -255,14 +299,14 @@ public struct GraphicsContext {
             add([wrap(tiles) { $0.mask = [shape] }])
         }
     }
-    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) { draw(mapped(path), shading, .init(evenOdd: style.isEOFilled)) }
+    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) { draw(path, shading, .init(evenOdd: style.isEOFilled)) }
     /// A pen is as wide in every direction, also where the scale is not.
     public func stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         var style = style
         style.lineWidth *= scale
         style.dash = style.dash.map { $0 * scale }
         style.dashPhase *= scale
-        draw(mapped(path), shading, .init(stroke: style))
+        draw(path, shading, .init(stroke: style))
     }
     public func stroke(_ path: Path, with shading: Shading, lineWidth: CGFloat = 1) { stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth)) }
 
@@ -300,7 +344,7 @@ public struct GraphicsContext {
     private func paint(_ shading: Shading, within frame: CGRect) -> Paint? {
         var plain = self
         plain.matrix = (1, 0, 0, 1, 0, 0)
-        return plain.paint(shading, for: frame).map { $0.moved(from: $1, to: frame) }
+        return plain.paint(shading, for: frame, over: unmap(bounds)).map { $0.moved(from: $1, to: frame) }
     }
     private func frame(_ size: CGSize, _ point: CGPoint, _ anchor: UnitPoint) -> CGRect { CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height) }
     public func draw(_ text: ResolvedText, in rect: CGRect) {
@@ -365,7 +409,8 @@ extension Canvas where Symbols == EmptyView {
         self.init(opaque: opaque, colorMode: colorMode, rendersAsynchronously: rendersAsynchronously, renderer: renderer) { EmptyView() }
     }
 }
-private final class CanvasNode<Symbols: View>: Node {
+/// What the drawing code reads belongs to this node: a change draws again, without looking at the view around the canvas.
+private final class CanvasNode<Symbols: View>: EvaluatingNode {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -377,13 +422,17 @@ private final class CanvasNode<Symbols: View>: Node {
         let canvas = view as! Canvas<Symbols>
         var symbols: [AnyHashable: LayoutItem] = [:]
         for item in super.makeItems() { if let tag = item.traits.tag, symbols[tag] == nil { symbols[tag] = item } }
-        return [CanvasItem(id: host.itemID(id, 0), env: env, renderer: canvas.renderer, symbols: symbols, isOpaque: canvas.isOpaque)]
+        return [CanvasItem(id: host.itemID(id, 0), env: env, renderer: canvas.renderer, symbols: symbols, isOpaque: canvas.isOpaque, node: self)]
     }
+    // The new item draws.
+    override func reevaluate() {}
 }
 final class CanvasItem: LayoutItem {
     let env: EnvironmentValues, renderer: (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool
-    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool) {
+    private weak var node: EvaluatingNode?
+    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool, node: EvaluatingNode? = nil) {
         (self.env, self.renderer, self.symbols, self.isOpaque) = (env, renderer, symbols, isOpaque)
+        self.node = node
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
@@ -391,14 +440,20 @@ final class CanvasItem: LayoutItem {
         var node = RenderNode(id: id, frame: rect)
         let recording = GraphicsContext.Recording()
         var graphics = GraphicsContext(bounds: node.bounds, recording: recording, environment: env, symbols: symbols, place: context.moved(by: rect.origin))
-        renderer(&graphics, rect.size)
+        if let owner = self.node {
+            owner.evaluate { renderer(&graphics, rect.size) }
+            owner.leaveForNextFrame()
+        } else { renderer(&graphics, rect.size) }
         node.children = recording.nodes
+        // Drawings end at the canvas's edges.
+        node.clip = Path(node.bounds)
         if isOpaque { node.children.insert(RenderNode(id: 0, frame: node.bounds, content: .shape(Path(node.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: 1)), .init())), at: 0) }
         // Drawings change at once. Symbols can have animations of their own, for which each needs its own place among the others.
         if symbols.isEmpty { node.isDrawing = true } else {
             var count = 0
             GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
         }
+        node.contentShape = Path(node.bounds)  // takes touches where nothing is drawn too
         node.animation = .use(nil)
         // Blend modes see only what the canvas has drawn itself.
         if recording.blends { node.compositing = .group }

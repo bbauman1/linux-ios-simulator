@@ -1,6 +1,7 @@
 // The names of Apple's FinanceKitUI, as its public documentation lists them. Nothing here does anything by itself:
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
+import FinanceKit
 @_exported import SwiftUI
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("FinanceKitUI: \(what) is not available on Linux") }
@@ -38,7 +39,10 @@ public struct FinancialConnectionExtensionAuthorizationResult: @unchecked Sendab
 public struct FinancialConnectionUIExtensionAuthorizationScene: @unchecked Sendable {
   init() {}
 }
-public struct TransactionPicker: @unchecked Sendable {
-  init() {}
+/// The button that opens Apple's list of transactions. There are none here, so it does nothing.
+public struct TransactionPicker<Label: View>: View {
+  let label: Label
+  public init(selection: Binding<[FinanceKit.Transaction]>, @ViewBuilder label: () -> Label) { self.label = label() }
+  public var body: some View { Button {} label: { label } }
 }
 // typealias FinancialConnectionExtensionAuthorizationParams

@@ -51,7 +51,7 @@ extension Schema { open class CompositeAttribute: NSObject, @unchecked Sendable 
   open var properties: [Schema.Attribute] = []
   public convenience init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) { self.init() }
 } }
-public protocol SchemaProperty {
+public protocol SchemaProperty: Decodable, Encodable, Hashable {
   var isAttribute: Bool { get }
   var isOptional: Bool { get }
   var isRelationship: Bool { get }
@@ -85,10 +85,6 @@ extension Schema { open class Unique: NSObject, @unchecked Sendable {
 extension Schema.Unique { public enum CodingKeys: Sendable {
   case constraints
 } }
-public struct HistoryDescriptor: @unchecked Sendable {
-  public var fetchLimit: UInt64 = 0
-  init() {}
-}
 open class DefaultStore: NSObject, @unchecked Sendable {
   open var name: String = ""
 }
@@ -113,7 +109,7 @@ extension DataStore {
   public func cachedSnapshots(for a: [PersistentIdentifier], editingState: EditingState) throws -> [PersistentIdentifier : Self.Snapshot] { throw _unavailable() }
   public func invalidateState(for a: EditingState) {  }
 }
-public protocol DataStoreConfiguration {
+public protocol DataStoreConfiguration: Hashable {
   associatedtype Store
   var name: String { get }
   var schema: Schema? { get }
@@ -131,7 +127,7 @@ public struct DataStoreFetchRequest: @unchecked Sendable {
 public struct DataStoreFetchResult: @unchecked Sendable {
   init() {}
 }
-public protocol DataStoreSnapshot {
+public protocol DataStoreSnapshot: Decodable, Encodable, Sendable {
   var persistentIdentifier: PersistentIdentifier { get }
   func copy(persistentIdentifier: PersistentIdentifier, remappedIdentifiers: [PersistentIdentifier : PersistentIdentifier]?) -> Self
 }
@@ -148,7 +144,7 @@ public struct EditingState: @unchecked Sendable {
   public var author: String? = nil
   init() {}
 }
-public protocol DataStoreBatching {
+public protocol DataStoreBatching: DataStore {
 }
 public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   private var _editingState: EditingState?; public var editingState: EditingState { get { _editingState ?? EditingState() } set { _editingState = newValue } }
@@ -160,86 +156,6 @@ public protocol HistoryProviding {
   static var historyType: Self.HistoryType.Type { get }
 }
 public struct ModelDocument: @unchecked Sendable {
-  init() {}
-}
-public enum HistoryChange: Sendable {
-  case delete(any HistoryDelete)
-  case insert(any HistoryInsert)
-  case update(any HistoryUpdate)
-  public var changedPersistentIdentifier: PersistentIdentifier { _missing() }
-}
-public protocol HistoryDelete {
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-}
-public protocol HistoryInsert {
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-}
-public protocol HistoryToken {
-  associatedtype TokenType
-  var storeIdentifier: String { get }
-  var tokenValue: Self.TokenType? { get }
-}
-extension HistoryToken {
-  public var storeIdentifier: String { "" }
-  public var tokenValue: Self.TokenType? { nil }
-}
-public protocol HistoryTransaction {
-  associatedtype TokenType
-  associatedtype TransactionIdentifier
-  var author: String? { get }
-  var changes: [HistoryChange] { get }
-  var storeIdentifier: String { get }
-  var timestamp: Date { get }
-  var token: Self.TokenType { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-}
-extension HistoryTransaction {
-  public var author: String? { nil }
-  public var changes: [HistoryChange] { [] }
-  public var storeIdentifier: String { "" }
-  public var timestamp: Date { Date(timeIntervalSince1970: 0) }
-}
-public protocol HistoryUpdate {
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-  var updatedAttributes: [any PartialKeyPath<Self.Model> & Sendable] { get }
-}
-extension HistoryUpdate {
-  public var updatedAttributes: [any PartialKeyPath<Self.Model> & Sendable] { [] }
-}
-public struct HistoryTombstone: @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryInsert: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryUpdate: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryDelete: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryToken: @unchecked Sendable {
-  public var storeIdentifier: String = ""
-  init() {}
-}
-public struct DefaultHistoryTransaction: @unchecked Sendable {
-  public var bundleIdentifier: String = ""
-  public var processIdentifier: String = ""
   init() {}
 }
 open class ResultsObserver: NSObject, @unchecked Sendable {
@@ -254,13 +170,13 @@ public enum DataStoreSnapshotCodingKey: Sendable {
   case modeledProperty(String)
 }
 extension SwiftDataError {
-  public static var sortingPendingChangesWithIdentifiers: SwiftDataError { _missing() }
-  public static var unsupportedKeyPath: SwiftDataError { _missing() }
-  public static var historyTokenExpired: SwiftDataError { _missing() }
-  public static var invalidTransactionFetchRequest: SwiftDataError { _missing() }
-  public static var configurationFileNameTooLong: SwiftDataError { _missing() }
-  public static var configurationSchemaNotFoundInContainerSchema: SwiftDataError { _missing() }
-  public static var unknownDataStoreSchema: SwiftDataError { _missing() }
+  public static let sortingPendingChangesWithIdentifiers = SwiftDataError(name: "sortingPendingChangesWithIdentifiers")
+  public static let unsupportedKeyPath = SwiftDataError(name: "unsupportedKeyPath")
+  public static let historyTokenExpired = SwiftDataError(name: "historyTokenExpired")
+  public static let invalidTransactionFetchRequest = SwiftDataError(name: "invalidTransactionFetchRequest")
+  public static let configurationFileNameTooLong = SwiftDataError(name: "configurationFileNameTooLong")
+  public static let configurationSchemaNotFoundInContainerSchema = SwiftDataError(name: "configurationSchemaNotFoundInContainerSchema")
+  public static let unknownDataStoreSchema = SwiftDataError(name: "unknownDataStoreSchema")
 }
 public enum DataStoreError: Swift.Error, Sendable {
   case invalidPredicate

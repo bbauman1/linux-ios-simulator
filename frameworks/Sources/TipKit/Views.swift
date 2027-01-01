@@ -145,18 +145,22 @@ private struct TipShape: Shape {
   }
 }
 
+private struct Turn: Equatable { let tip: String?, wanted: Bool }
 private struct TipPopover: ViewModifier {
   let tip: AnyTip?, wanted: Binding<Bool>, anchor: PopoverAttachmentAnchor, edge: Edge?, action: (Tips.Action) -> Void
   @State private var shown = false
+  @State private var own = UUID()
   func body(content: Content) -> some View {
     content
-      .popover(isPresented: Binding { shown && wanted.wrappedValue && tip != nil } set: { if !$0 { shown = false; wanted.wrappedValue = false } }, attachmentAnchor: anchor, arrowEdge: edge) {
+      .popover(isPresented: Binding { shown && wanted.wrappedValue && tip != nil } set: { if !$0 { shown = false; wanted.wrappedValue = false; Store.shared.leavesPopover(own, forGood: false) } }, attachmentAnchor: anchor, arrowEdge: edge) {
         if let tip { TipContent(tip: tip, action: action).frame(idealWidth: 320, maxWidth: 360).presentationCompactAdaptation(.popover) }
       }
-      .task(id: tip?.id) {
+      .task(id: Turn(tip: tip?.id, wanted: wanted.wrappedValue)) {
         shown = false
         guard let tip else { return }
-        for await now in tip.shouldDisplayUpdates { shown = now }
+        let own = own, isWanted = wanted.wrappedValue
+        for await now in Store.shared.updates({ Store.shared.takesPopover(own, ready: tip.shouldDisplay && isWanted) }) { shown = now }
+        Store.shared.leavesPopover(own, forGood: true)
       }
   }
 }
@@ -186,6 +190,7 @@ private struct TipPopover: ViewModifier {
   open var viewStyle: any TipViewStyle { get { host.style ?? MiniTipViewStyle() } set { host.style = newValue; changed() } }
   open var imageSize: CGSize? { get { host.look.imageSize } set { host.look.imageSize = newValue; changed() } }
   open var cornerRadius: CGFloat { get { host.look.corner } set { host.look.corner = newValue; changed() } }
+  open var imageStyle: (any ShapeStyle)? { get { host.look.imageStyle } set { host.look.imageStyle = newValue.map { AnyShapeStyle($0) }; changed() } }
   open override var backgroundColor: UIColor? { get { nil } set { host.look.background = newValue.map { AnyShapeStyle(Color(uiColor: $0)) }; changed() } }
   private func changed() { host.refresh(); invalidateIntrinsicContentSize() }
   open override func didMoveToWindow() { super.didMoveToWindow(); host.moved(on: window != nil) }

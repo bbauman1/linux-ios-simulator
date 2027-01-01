@@ -42,6 +42,12 @@ public struct WindowGroup<Content: View>: Scene, WindowScene {
     public init(_ title: Text, id: String, @ViewBuilder content: () -> Content) { self.content = content() }
     /// Windows for values, which open on systems with several windows. Opened first, it has no value.
     public init<D: Codable & Hashable, Shown: View>(for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    @_disfavoredOverload public init<S: StringProtocol, D: Codable & Hashable, Shown: View>(_ title: S, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    @_disfavoredOverload public init<S: StringProtocol, D: Codable & Hashable, Shown: View>(_ title: S, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public var body: Never { fatalError() }
     var rootView: AnyView { AnyView(content) }
@@ -56,6 +62,10 @@ struct EnvironmentScene<Base: Scene>: Scene, WindowScene {
     let wrap: (AnyView) -> AnyView
     var body: Never { fatalError() }
     var rootView: AnyView { wrap(windowView(of: base)) }
+}
+extension EnvironmentScene: DocumentScene {
+    /// The document groups inside, whose documents get what this scene sets.
+    var parts: [DocumentPart] { documentParts(of: base).map { $0.wrapped(wrap) } }
 }
 extension Scene {
     public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(keyPath, value)) } }

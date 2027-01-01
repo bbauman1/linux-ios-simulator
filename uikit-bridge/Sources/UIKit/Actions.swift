@@ -21,8 +21,8 @@ func _action(_ type: AnyClass, _ name: String) -> ((AnyObject, [Any?]) -> Any?)?
     return nil
 }
 /// For the empty version of an optional delegate method, see `late` in scripts/generate.py.
-func _added(_ o: Any, _ selector: Int) -> ((Any, [Any?]) -> Any?)? {
-    guard type(of: o) is AnyClass, let f = _action(o as AnyObject, String(cString: so_sel_name(_S[selector]!))) else { return nil }
+func _added(_ o: Any, _ selector: Int, _ name: String) -> ((Any, [Any?]) -> Any?)? {
+    guard type(of: o) is AnyClass, let f = _action(o as AnyObject, String(cString: so_sel_name(_S[selector]!))) ?? _action(o as AnyObject, "?" + name) else { return nil }
     return { f($0 as AnyObject, $1) }
 }
 func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action(o, name)?(o, arguments) }
@@ -58,8 +58,11 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
         m.actions[name] = { o, a in f(o as! T, _SIMArguments(a: a)) }
     }
     if _classes.members.updateValue(m, forKey: ObjectIdentifier(c)) == nil { _classes.registered.append(c) }
-    if !actions.isEmpty { _classes.extend(c, actions.keys.map { $0 }) }
+    let sent = actions.keys.filter { !$0.hasPrefix("?") }  // The others are methods of protocols, for `_action` alone
+    if !sent.isEmpty { _classes.extend(c, sent) }
 }
+/// The class's `@objc init()`, which isn't an override in Swift when the parent has other initializers. Objective-C's `init` reaches it all the same.
+public func _simInit(_ type: AnyClass, _ make: @escaping @MainActor @Sendable () -> AnyObject) { _classes.inits[ObjectIdentifier(type)] = unsafeBitCast(make, to: (() -> AnyObject).self) }
 public struct _SIMArguments {
     var a: [Any?]
     public func callAsFunction<T>(_ i: Int) -> T {
@@ -102,6 +105,8 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 extension NSObjectProtocol {
     /// For objects that are known only by a protocol.
     @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
+    @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
+    @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
@@ -201,6 +206,10 @@ extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
         self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+    }
+    public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
+        let target = target as AnyObject
+        self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
     }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {

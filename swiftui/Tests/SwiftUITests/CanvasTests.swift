@@ -20,9 +20,64 @@ import Testing
         guard case .shape(let path, .linear(_, let start, let end), _) = node.content else { Issue.record("no gradient"); return }
         #expect(path.boundingRect == CGRect(x: 30, y: 40, width: 60, height: 80) && abs(start.x - 0.2) < 0.001 && abs(end.x - 0.5) < 0.001)
     }
+    @Test func gradientsStretchWithTheirShape() {
+        let ramp = Gradient(colors: [.red, .blue]), from = CGPoint(x: 5, y: 0), to = CGPoint(x: 20, y: 0)
+        let shadings: [GraphicsContext.Shading] = [.linearGradient(ramp, startPoint: from, endPoint: to), .radialGradient(ramp, center: from, startRadius: 0, endRadius: 40), .conicGradient(ramp, center: from), .style(.radialGradient(ramp, center: .center, startRadius: 0, endRadius: 40))]
+        func matrix(_ change: @escaping (inout GraphicsContext) -> Void, stroked: Bool = false) -> [Bool] {
+            shadings.map { shading in
+                let node = drawn(Canvas { c, _ in change(&c); if stroked { c.stroke(box, with: shading, lineWidth: 4) } else { c.fill(box, with: shading) } })
+                return all(node).contains { !$0.transforms.isEmpty }
+            }
+        }
+        #expect(matrix { $0.scaleBy(x: 1.5, y: 1) } == [true, true, true, true])
+        #expect(matrix({ $0.scaleBy(x: 1.5, y: 1) }, stroked: true) == [true, true, true, true])
+        // Turned or grown evenly, circles stay round and need no transform; mirrored, only the angles change their way.
+        #expect(matrix { $0.rotate(by: .degrees(30)); $0.scaleBy(x: 2, y: 2) } == [false, false, false, true])
+        #expect(matrix { $0.scaleBy(x: -1, y: 1) } == [false, false, true, true])
+        #expect(matrix { $0.translateBy(x: 3, y: 4) } == [false, false, false, false])
+        // The radii stay in the coordinates of the context, and the shape too.
+        let node = drawn(Canvas { c, _ in c.scaleBy(x: 1.5, y: 1); c.fill(box, with: shadings[1]) }).children[0]
+        guard let inner = node.children.first, case .shape(_, .radial(_, let center, let start, let end), _) = inner.content else { Issue.record("no gradient"); return }
+        #expect(inner.frame == CGRect(x: 10, y: 20, width: 30, height: 40) && start == 0 && end == 40 && abs(center.x + 5.0 / 30) < 0.001 && abs(center.y + 0.5) < 0.001)
+    }
     @Test func stylesCountWithinTheShape() {
         let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
         #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
+    }
+    /// The view around it reads nothing, so only the drawing code depends on the state.
+    @Test func drawsAgainWhenWhatItReadsChanges() {
+        struct Dots: View {
+            @State private var count = 0
+            let bodies: Log
+            var body: some View {
+                bodies.count += 1
+                return VStack {
+                    Canvas { c, _ in for i in 0..<count { c.fill(Path(CGRect(x: i * 10, y: 0, width: 5, height: 5)), with: .color(.red)) } }
+                    Button("More") { count += 2 }
+                }
+            }
+        }
+        final class Log { var count = 0 }
+        func shapes(_ node: RenderNode) -> Int { (node.isDrawing ? node.children.count : 0) + node.children.map(shapes).reduce(0, +) }
+        let log = Log(), h = phone(Dots(bodies: log))
+        #expect(shapes(h.render()) == 0)
+        if let more = h.element(label: "More") { h.tap(more); h.tap(more) }
+        #expect(shapes(h.render()) == 4 && log.count == 1)
+    }
+    @Test func emptyCanvasTakesTouches() {
+        var touches = 0
+        let h = phone(Canvas { _, _ in }.gesture(DragGesture(minimumDistance: 0).onChanged { _ in touches += 1 }))
+        h.touchBegan(at: CGPoint(x: 200, y: 400), time: 1); h.touchEnded(at: CGPoint(x: 200, y: 400), time: 1.1)
+        #expect(touches == 1)
+    }
+    @Test func drawingCodeMayChangeWhatItReads() {
+        struct Counter: View {
+            @State private var frames = 0
+            var body: some View { Canvas { c, _ in frames += 1; c.fill(Path(CGRect(x: 0, y: 0, width: frames, height: 5)), with: .color(.red)) } }
+        }
+        let h = phone(Counter())
+        _ = h.render()
+        #expect(h.unsettledUpdates == 0)
     }
     @Test func shadingOfTextCountsInTheCanvas() {
         let node = drawn(Canvas { c, _ in
@@ -58,6 +113,11 @@ import Testing
         #expect(clips.clip != nil && clips.children[0].clip != nil)
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
+    }
+    @Test func blursInARowAreOne() {
+        let node = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 6)); c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.addFilter(.blur(radius: 4)); c.fill(box, with: .foreground) }).children[0]
+        #expect(node.blurRadius == 6 && node.children[0].colors != nil && node.children[0].children[0].blurRadius == 5)
+        #expect(node.children[0].children[0].children[0].blurRadius == 0)
     }
     @Test func colorsCanBeMixedByAMatrix() {
         var matrix = ColorMatrix()

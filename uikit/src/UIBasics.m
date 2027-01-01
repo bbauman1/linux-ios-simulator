@@ -1,6 +1,8 @@
 #import "UIKitPrivate.h"
+#import <objc/message.h>
 
 const UIEdgeInsets UIEdgeInsetsZero = {0, 0, 0, 0};
+const NSDirectionalEdgeInsets NSDirectionalEdgeInsetsZero = {0, 0, 0, 0};
 NSString *NSStringFromCGPoint(CGPoint p) { return [NSString stringWithFormat:@"{%g, %g}", p.x, p.y]; }
 NSString *NSStringFromCGSize(CGSize s) { return [NSString stringWithFormat:@"{%g, %g}", s.width, s.height]; }
 NSString *NSStringFromCGRect(CGRect r) {
@@ -26,6 +28,7 @@ const UIFontWeight UIFontWeightUltraLight = -0.8, UIFontWeightThin = -0.6, UIFon
 UIFontTextStyle const UIFontTextStyleLargeTitle = @"UICTFontTextStyleTitle0", UIFontTextStyleSubheadline = @"UICTFontTextStyleSubhead";
 STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline)
 STYLE(Body) STYLE(Callout) STYLE(Footnote) STYLE(Caption1) STYLE(Caption2)
+STYLE(ExtraLargeTitle) STYLE(ExtraLargeTitle2)
 
 // UIKit weights are -1...1; the renderer takes 100...900.
 static double RendererWeight(UIFontWeight w) {
@@ -363,8 +366,8 @@ CGFloat SIMCeilToPixel(CGFloat v) {
 }
 void SIMPerform(id target, SEL action, id sender, UIEvent *event) {
   // The callee may declare fewer arguments; both our ABIs ignore the extra ones.
-  IMP imp = [target methodForSelector:action];
-  ((void (*)(id, SEL, id, id))imp)(target, action, sender, event);
+  // A target can also be a proxy that passes the message on, so nobody asks for its method here.
+  ((void (*)(id, SEL, id, id))objc_msgSend)(target, action, sender, event);
 }
 
 static NSMutableArray *gClients;

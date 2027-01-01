@@ -179,6 +179,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
+  NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -259,12 +260,28 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
     sr_layer_set(_sr, prop, v, n);
     return;
   }
-  char key[16];
+  char key[24];
   snprintf(key, sizeof key, "p%d", (int)prop);
   double now = SIMNow();
+  int later = _later[@(prop)].intValue;
   bool live = sr_layer_has_animation(_sr, key);
+  for (int i = 0; i < later && !live; i++) { char k[24]; snprintf(k, sizeof k, "p%d+%d", (int)prop, i); live = sr_layer_has_animation(_sr, k); }
+  // A change that comes later leaves alone what moves now: a message slides in, stays and slides out again.
+  SrAnimation *until = live && state.delay > 0 ? [self simUntil:state.delay property:prop from:old now:now to:shown count:n] : NULL;
   // Start from what is on screen, so an interrupted animation doesn't jump.
-  if (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n) memcpy(shown, old, sizeof shown);
+  if (!until && (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n)) memcpy(shown, old, sizeof shown);
+  if (until) {
+    snprintf(key, sizeof key, "p%d+%d", (int)prop, later);
+    if (!_later) _later = [NSMutableDictionary new];
+    _later[@(prop)] = @(later + 1);
+  } else if (later) {
+    for (int i = 0; i < later; i++) {
+      char k[24];
+      snprintf(k, sizeof k, "p%d+%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+      snprintf(k, sizeof k, "p%d-%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+    }
+    [_later removeObjectForKey:@(prop)];
+  }
   sr_layer_set(_sr, prop, v, n);
   SrAnimation *a = sr_animation_create(prop, state.duration);
   sr_animation_add_keyframe(a, 0, shown, n);
@@ -277,6 +294,25 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   NSArray *states = [@[ state ] arrayByAddingObjectsFromArray:SIMTransactionStates() ?: @[]];
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
+  if (until) {  // added last, so it covers the start value that the new one holds until then
+    snprintf(key, sizeof key, "p%d-%d", (int)prop, later);
+    [self simRun:until key:key begin:sr_layer_convert_time(_sr, now) finite:YES states:@[] done:nil];
+    sr_release(until);
+  }
+}
+// What a property does in the next `d` seconds, as an animation of its own, and the value that it has then. NULL when that never comes to rest.
+- (SrAnimation *)simUntil:(double)d property:(SrLayerProperty)prop from:(const double *)model now:(double)now to:(double *)end count:(int32_t)n {
+  const double step = 1 / 60.0;
+  SrAnimation *a = sr_animation_create(prop, d);
+  for (int i = 0; ; i++) {
+    double t = i * step;
+    if (i > 600) { sr_release(a); return NULL; }
+    if (t > d) t = d;
+    if (sr_layer_get_presentation(_sr, prop, now + t, end, 64) != n) { sr_release(a); return NULL; }
+    sr_animation_add_keyframe(a, t / d, end, n);
+    if (t >= d) return a;
+    if (i && memcmp(end, model, sizeof(double) * (size_t)n) == 0) { sr_animation_add_keyframe(a, 1, end, n); return a; }
+  }
 }
 // An animation starts with the frame that shows it first, as in Core Animation. What the app does between adding it and that frame can
 // take longer than the whole animation.
@@ -366,7 +402,16 @@ void SIMStartFreshAnimations(void) {
 - (CGRect)frame {
   CGRect b = self.bounds; CGPoint p = self.position, a = self.anchorPoint;
   CGRect local = CGRectMake(-a.x * b.size.width, -a.y * b.size.height, b.size.width, b.size.height);
-  return CGRectOffset(CGRectApplyAffineTransform(local, self.affineTransform), p.x, p.y);
+  CATransform3D t = self.transform;
+  if (t.m14 == 0 && t.m24 == 0 && t.m44 == 1) return CGRectOffset(CGRectApplyAffineTransform(local, self.affineTransform), p.x, p.y);
+  // Seen in perspective: the outline of the four corners
+  CGFloat x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+  for (int i = 0; i < 4; i++) {
+    CGFloat x = i & 1 ? CGRectGetMaxX(local) : CGRectGetMinX(local), y = i & 2 ? CGRectGetMaxY(local) : CGRectGetMinY(local);
+    CGFloat w = MAX(t.m14 * x + t.m24 * y + t.m44, 1e-3), a = (t.m11 * x + t.m21 * y + t.m41) / w, b = (t.m12 * x + t.m22 * y + t.m42) / w;
+    x0 = MIN(x0, a); x1 = MAX(x1, a); y0 = MIN(y0, b); y1 = MAX(y1, b);
+  }
+  return CGRectMake(p.x + x0, p.y + y0, x1 - x0, y1 - y0);
 }
 - (void)setFrame:(CGRect)f {
   f = CGRectStandardize(f);
@@ -566,16 +611,20 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 }
 
 #pragma mark Geometry
-- (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l {
+// A presentation layer has no superlayer of its own: its model's place at this moment says where it is.
+static CGPoint Convert(CGPoint p, CALayer *from, CALayer *to) {
+  CALayer *a = from ? from->_model ?: from : nil, *b = to ? to->_model ?: to : nil;
+  double then = from && from->_model ? SIMNow() : NAN, now = to && to->_model ? SIMNow() : NAN;
   SrPoint out = {p.x, p.y};
-  sr_layer_convert_point(l ? l->_sr : NULL, _sr, SIMPoint(p), NAN, &out);
+  if (!isnan(then) == !isnan(now)) sr_layer_convert_point(a ? a->_sr : NULL, b ? b->_sr : NULL, out, then, &out);
+  else {
+    if (a) sr_layer_convert_point(a->_sr, NULL, out, then, &out);
+    if (b) sr_layer_convert_point(NULL, b->_sr, out, now, &out);
+  }
   return CGPointMake(out.x, out.y);
 }
-- (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l {
-  SrPoint out = {p.x, p.y};
-  sr_layer_convert_point(_sr, l ? l->_sr : NULL, SIMPoint(p), NAN, &out);
-  return CGPointMake(out.x, out.y);
-}
+- (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l { return Convert(p, l, self); }
+- (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l { return Convert(p, self, l); }
 static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
   CGFloat x0 = CGRectGetMinX(r), y0 = CGRectGetMinY(r), x1 = CGRectGetMaxX(r), y1 = CGRectGetMaxY(r);
   CGPoint q[4] = {f(CGPointMake(x0, y0)), f(CGPointMake(x1, y0)), f(CGPointMake(x0, y1)), f(CGPointMake(x1, y1))};
@@ -616,9 +665,9 @@ static id OwnInit(CALayer *l) {
   typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
   return ((Init)init)(l, @selector(init));
 }
-// Layers aren't stored in archives, so there is nothing to read.
-- (instancetype)initWithCoder:(NSCoder *)c { return OwnInit(self); }
-- (void)encodeWithCoder:(NSCoder *)c {}
+- (instancetype)initWithCoder:(NSCoder *)coder { return OwnInit(self); }
+- (void)encodeWithCoder:(NSCoder *)coder {}
++ (BOOL)supportsSecureCoding { return YES; }
 - (instancetype)initWithLayer:(id)other {
   if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;
@@ -736,6 +785,7 @@ NSUInteger SIMLayoutStamp;
 - (void)renderInContext:(CGContextRef)c {
   [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
+  if (sr_context_is_page(SIMContext(c))) { SIMDrawLayer(self, SIMContext(c)); return; }  // a PDF keeps the text
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;
   sr_context_draw_image(SIMContext(c), i, SIMRect(self.bounds));

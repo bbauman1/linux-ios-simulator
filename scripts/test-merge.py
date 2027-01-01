@@ -34,7 +34,7 @@ def machine(home, number, few):
                 n = path.split("/")[1]
                 if method == "PATCH": pulls[n]["state"] = fields["state"]; file.write_text(json.dumps(pulls))
             return show(n)
-    def test(parts):
+    def test(parts, **more):
         for _ in range(random.randint(8, 14)):
             time.sleep(0.25)
             if getattr(m, "stopped", False): break
@@ -68,7 +68,7 @@ def last_suspect():
     """A short train landed before the longer one reported its failure: the one that is left gets tested alone."""
     spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     now = time.time()
-    entry = lambda pr: {"pr": pr, "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
+    entry = lambda pr: {"pr": pr, "branch": f"b{pr}", "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
     run = lambda by, *prs: {"by": by, "kind": "train", "prs": list(prs), "shas": [f"s{pr}" for pr in prs], "since": now, "beat": now}
     queue = {"waiting": [entry(9), entry(10)], "landed": [6, 7, 8], "runs": [], "failed": [{"prs": [6, 7, 8, 9], "shas": ["s6", "s7", "s8", "s9"], "onto": "x", "error": "e"}]}
     kind, chosen = m.choose(queue, 10)
@@ -131,7 +131,7 @@ def at_odds():
     """The first in line gets its own train if a later one, with which it clashes, is in the others."""
     spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     now = time.time()
-    entry = lambda pr: {"pr": pr, "sha": str(pr), "ok": str(pr)}
+    entry = lambda pr: {"pr": pr, "branch": f"b{pr}", "sha": str(pr), "ok": str(pr)}
     run = lambda *prs, **more: {"by": str(prs), "kind": "train", "prs": list(prs), "shas": [str(pr) for pr in prs], "since": now, "beat": now, **more}
     queue = {"waiting": [entry(pr) for pr in (1, 2, 3)], "runs": [run(2, 3, clashing=[1]), run(2, clashing=[1])]}
     def next_one():
@@ -140,6 +140,12 @@ def at_odds():
     assert next_one() == [1]
     queue["runs"].append(run(1))
     assert next_one() != [1]
+    # One that is moved to the front doesn't wait for the trains without it.
+    queue.update(runs=[run(1), run(1, 2)])
+    assert next_one() == [1, 2, 3]
+    m.hurry(queue, "3"); assert [e["pr"] for e in queue["waiting"]] == [3, 1, 2] and next_one() == [3]
+    queue["runs"].append(run(3)); assert next_one() == [1, 2, 3]
+    queue["waiting"] = [entry(pr) for pr in (1, 2, 3)]
     # 3 lets 1 go first, but only as long as that is the same version, waits, and is earlier in line.
     queue.update(runs=[], behind=[[3, "3", 1, "1"]])
     assert next_one() == [1, 2]

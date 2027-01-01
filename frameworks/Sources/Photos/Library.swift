@@ -13,13 +13,14 @@ public struct PHPhotosError: CustomNSError, Hashable, Sendable {
   public enum Code: Int, Sendable {
     case internalError = -1, userCancelled = 3072, libraryVolumeOffline = 3114, relinquishingLibraryBundleToWriter = 3142, switchingSystemPhotoLibrary = 3143, networkAccessRequired = 3164, networkError = 3169
     case identifierNotFound = 3201, multipleIdentifiersFound = 3202, changeNotSupported = 3300, operationInterrupted = 3301, invalidResource = 3302, missingResource = 3303, notEnoughSpace = 3305, requestNotSupportedForAsset = 3306
-    case accessRestricted = 3310, accessUserDenied = 3311
+    case persistentChangeTokenExpired = 3105, persistentChangeDetailsUnavailable = 3210, accessRestricted = 3310, accessUserDenied = 3311
     public static func ~= (code: Code, error: any Error) -> Bool { (error as? PHPhotosError)?.code == code }
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { PHPhotosErrorDomain }
   public var errorCode: Int { code.rawValue }
+  public static let persistentChangeTokenExpired = Code.persistentChangeTokenExpired, persistentChangeDetailsUnavailable = Code.persistentChangeDetailsUnavailable
   public static let userCancelled = Code.userCancelled, accessUserDenied = Code.accessUserDenied, changeNotSupported = Code.changeNotSupported, invalidResource = Code.invalidResource, identifierNotFound = Code.identifierNotFound
 }
 
@@ -43,6 +44,7 @@ private final class State: @unchecked Sendable {
       lock.lock(); isTelling = false; let all = observers.compactMap { $0() }; lock.unlock()
       let change = PHChange()
       for o in all { o.photoLibraryDidChange(change) }
+      PHPhotoLibrary.tellPersistentObservers()
     }
   }
 }
@@ -53,7 +55,7 @@ extension PHPhotoLibrary {
     switch setting { case "deny": .denied; case "limited": accessLevel == .addOnly ? .authorized : .limited; case "allow" where State.shared.asked: .authorized; default: kept(accessLevel) }
   }
   public class func authorizationStatus() -> PHAuthorizationStatus { let s = authorizationStatus(for: .readWrite); return s == .limited ? .authorized : s }
-  public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
+  @preconcurrency public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
     let finish: @Sendable () -> Void = { State.shared.asked = true; State.shared.queue.async { handler(authorizationStatus(for: accessLevel)) } }
     guard setting.isEmpty, authorizationStatus(for: accessLevel) == .notDetermined else { return finish() }
     let isAdding = accessLevel == .addOnly
@@ -67,7 +69,7 @@ extension PHPhotoLibrary {
     return (UserDefaults.standard.object(forKey: key(level)) as? Bool).map { $0 ? .authorized : .denied } ?? .notDetermined
   }
   public class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus { await withCheckedContinuation { c in requestAuthorization(for: accessLevel) { c.resume(returning: $0) } } }
-  public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
+  @preconcurrency public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
 
   public var unavailabilityReason: (any Error)? { nil }
   public func register(_ observer: any PHPhotoLibraryChangeObserver) { let s = State.shared; s.lock.lock(); s.observers.removeAll { $0() == nil }; s.observers.append { [weak observer] in observer }; s.lock.unlock() }
@@ -195,13 +197,49 @@ open class PHAssetCollectionChangeRequest: PHChangeRequest, @unchecked Sendable 
     later { $0.albums[id] = .init(title: title, assets: []) }
     return unsafeDowncast(r, to: Self.self)
   }
-  open class func deleteAssetCollections(_ collections: any NSFastEnumeration) { let ids = ids(collections); later { n in ids.forEach { n.albums[$0] = nil } } }
-  private static func ids(_ list: any NSFastEnumeration) -> [String] { list._items.compactMap { ($0 as? PHObject)?.localIdentifier } }
+  open class func deleteAssetCollections(_ collections: any NSFastEnumeration) { let ids = ids(collections); later { n in ids.forEach { n.albums[$0] = nil }; n.leave(ids) } }
+  fileprivate static func ids(_ list: any NSFastEnumeration) -> [String] { list._items.compactMap { ($0 as? PHObject)?.localIdentifier } }
   private func add(_ ids: [String], at place: Int? = nil) { let id = id; Self.later { n in guard var a = n.albums[id]?.assets else { return }; a.removeAll(where: ids.contains); a.insert(contentsOf: ids, at: min(place ?? a.count, a.count)); n.albums[id]!.assets = a } }
   private func remove(_ ids: [String]) { let id = id; Self.later { $0.albums[id]?.assets.removeAll(where: ids.contains) } }
   open func addAssets(_ assets: any NSFastEnumeration) { add(Self.ids(assets)) }
   open func insertAssets(_ assets: any NSFastEnumeration, at indexes: IndexSet) { add(Self.ids(assets), at: indexes.first) }
   open func removeAssets(_ assets: any NSFastEnumeration) { remove(Self.ids(assets)) }
+}
+
+extension Notes {
+  /// Takes albums and folders out of the folders they are in.
+  mutating func leave(_ ids: [String]) { for k in (folders ?? [:]).keys { folders![k]!.children.removeAll(where: ids.contains) } }
+}
+open class PHCollectionListChangeRequest: PHChangeRequest, @unchecked Sendable {
+  private let id: String
+  /// What the folder holds after the steps so far, for places given as numbers. nil without a fetch result, as then only whole collections are named.
+  private var shown: [String]?
+  private init(id: String, shown: [String]?) { self.id = id; self.shown = shown }
+  public convenience init?(for collectionList: PHCollectionList) { self.init(for: collectionList, childCollections: PHCollection.fetchCollections(in: collectionList, options: nil)) }
+  public convenience init?(for collectionList: PHCollectionList, childCollections: PHFetchResult<PHCollection>) {
+    guard collectionList.canPerform(.addContent) else { return nil }
+    self.init(id: collectionList.localIdentifier, shown: childCollections.list.map(\.localIdentifier))
+  }
+  open var placeholderForCreatedCollectionList: PHObjectPlaceholder { PHObjectPlaceholder(id) }
+  open var title = "" { didSet { let t = title, id = id; Self.later { $0.folders?[id]?.title = t } } }
+  open class func creationRequestForCollectionList(withTitle title: String) -> Self {
+    let id = UUID().uuidString
+    later { if $0.folders == nil { $0.folders = [:] }; $0.folders![id] = .init(title: title, children: []) }
+    return unsafeDowncast(PHCollectionListChangeRequest(id: id, shown: []), to: Self.self)
+  }
+  /// The albums and folders in them stay, one level higher in the list.
+  open class func deleteCollectionLists(_ collectionLists: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collectionLists); later { n in ids.forEach { n.folders?[$0] = nil }; n.leave(ids) } }
+  private func change(_ step: (inout [String]) -> Void) {
+    var list = shown ?? []; step(&list); shown = list
+    let id = id; Self.later { n in guard n.folders?[id] != nil else { return }; n.leave(list); n.folders![id]!.children = list }
+  }
+  private func add(_ ids: [String], at place: Int?) { change { l in l.removeAll(where: ids.contains); l.insert(contentsOf: ids, at: min(place ?? l.count, l.count)) } }
+  open func addChildCollections(_ collections: any NSFastEnumeration) { add(PHAssetCollectionChangeRequest.ids(collections), at: nil) }
+  open func insertChildCollections(_ collections: any NSFastEnumeration, at indexes: IndexSet) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { l in l.removeAll(where: ids.contains); for (i, id) in zip(indexes, ids) { l.insert(id, at: min(i, l.count)) } } }
+  open func removeChildCollections(_ collections: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { $0.removeAll(where: ids.contains) } }
+  open func removeChildCollections(at indexes: IndexSet) { change { l in for i in indexes.reversed() where i < l.count { l.remove(at: i) } } }
+  open func replaceChildCollections(at indexes: IndexSet, withChildCollections collections: any NSFastEnumeration) { let ids = PHAssetCollectionChangeRequest.ids(collections); change { l in for (i, id) in zip(indexes, ids) where i < l.count { l[i] = id } } }
+  open func moveChildCollections(at indexes: IndexSet, to toIndex: Int) { change { l in let moved = indexes.filter { $0 < l.count }.map { l[$0] }; l.removeAll(where: moved.contains); l.insert(contentsOf: moved, at: min(toIndex, l.count)) } }
 }
 
 /// Fetches again, and says what is different.

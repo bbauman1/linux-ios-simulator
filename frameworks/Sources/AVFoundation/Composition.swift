@@ -168,7 +168,7 @@ open class AVMutableCompositionTrack: AVCompositionTrack, @unchecked Sendable {
   open override var isEnabled: Bool { get { enabled } set { enabled = newValue } }
   open override var languageCode: String? { get { language } set { language = newValue } }
   open override var preferredTransform: CGAffineTransform { get { turn } set { turn = newValue } }
-  open var preferredVolume: Float { get { loudness } set { loudness = newValue } }
+  open override var preferredVolume: Float { get { loudness } set { loudness = newValue } }
   open override var naturalTimeScale: CMTimeScale { get { scale } set { scale = newValue } }
   public var segments: [AVCompositionTrackSegment]! { get { parts } set { parts = newValue ?? [] } }
   /// A time that isn't valid means the end of the track.
@@ -200,7 +200,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
   public override init() { super.init() }
   override var _tracks: [AVAssetTrack] { list }
   open override var duration: CMTime { list.map(\.timeRange.duration).max() ?? .zero }
-  open var naturalSize: CGSize { size ?? list.first { $0.kind == .video && !$0.parts.isEmpty }?.naturalSize ?? .zero }
+  open override var naturalSize: CGSize { size ?? list.first { $0.kind == .video && !$0.parts.isEmpty }?.naturalSize ?? .zero }
   override var probe: Probe? {
     let all = list.filter { !$0.parts.isEmpty }.map(\.probed)
     guard !all.isEmpty else { return nil }
@@ -261,7 +261,7 @@ open class AVMutableComposition: AVComposition, @unchecked Sendable {
     let made = AVMutableCompositionTrack(p != kCMPersistentTrackID_Invalid && !list.contains { $0.id == p } ? p : unusedTrackID(), t, self)
     list.append(made); return made
   }
-  open func unusedTrackID() -> CMPersistentTrackID { (list.map(\.id).max() ?? 0) + 1 }
+  open override func unusedTrackID() -> CMPersistentTrackID { (list.map(\.id).max() ?? 0) + 1 }
   open func removeTrack(_ t: AVCompositionTrack) { list.removeAll { $0 === t } }
   /// A track that could take media like that of another one
   open func mutableTrack(compatibleWith t: AVAssetTrack) -> AVMutableCompositionTrack? { list.first { $0.kind == t.mediaType && ($0.parts.isEmpty || $0.naturalSize == t.naturalSize && $0.turn == t.preferredTransform) } as? AVMutableCompositionTrack }
@@ -286,7 +286,7 @@ open class AVMutableComposition: AVComposition, @unchecked Sendable {
   }
   open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, isolation: isolated (any Actor)? = #isolation) async throws { try await a._ready(); try _insert(r, a, t) }
   private func _insert(_ r: CMTimeRange, _ a: AVAsset, _ t: CMTime) throws { try insertTimeRange(r, of: a, at: t) }
-  open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, completionHandler h: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func insertTimeRange(_ r: CMTimeRange, of a: AVAsset, at t: CMTime, completionHandler h: @escaping @Sendable ((any Error)?) -> Void) {
     DispatchQueue.global().async { do { try self._insert(r, a, t); h(nil) } catch { h(error) } }
   }
   open func insertEmptyTimeRange(_ r: CMTimeRange) { for t in list where t.timeRange.end > r.start { t.insert(AVCompositionTrackSegment(timeRange: r), at: r.start) } }

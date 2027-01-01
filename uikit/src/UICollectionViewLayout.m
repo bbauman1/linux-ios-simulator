@@ -25,7 +25,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
   UICollectionViewLayoutAttributes *a = [[self class] new];
   a->_representedElementCategory = _representedElementCategory; a->_representedElementKind = _representedElementKind; a->_indexPath = _indexPath;
   a->_center = _center; a->_size = _size; a->_transform3D = _transform3D; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
-  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simPinned = _simPinned; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator;
+  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simPinned = _simPinned; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator; a->_simColor = _simColor;
   return a;
 }
 - (BOOL)isEqual:(id)o {
@@ -152,6 +152,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o { return NO; }
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)p withScrollingVelocity:(CGPoint)v { return p; }
 - (void)registerClass:(Class)c forDecorationViewOfKind:(NSString *)k { _simDecorations[k] = c; }
+- (void)registerNib:(UINib *)n forDecorationViewOfKind:(NSString *)k { _simDecorations[k] = n; }
 - (NSDictionary *)simSideways { return nil; }
 - (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
   if (![self shouldInvalidateLayoutForPreferredLayoutAttributes:p withOriginalAttributes:o]) return NO;

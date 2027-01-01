@@ -3,15 +3,38 @@ import Testing
 @testable import SimBuildCore
 
 @Suite struct ResourceTests {
-    @Test(arguments: [("logo", "logo"), ("Logo", "logo"), ("URLIcon", "urlIcon"), ("arrow-left_2", "arrowLeft2"),
-                      ("HWS", "HWS"), ("IMG_7587", "IMG_7587"), ("2fa", "_2fa"), ("default", "`default`"), ("---", "")])
-    func assetIdentifiers(asset: String, expected: String) {
-        #expect(AssetSymbols.identifier(asset, upper: false) == expected)
+    /// Asset, its name in Swift, and the name of a folder that is called so: from Xcode's own tool
+    static let names = [
+        ("HWS", "HWS", "HWS"), ("LOGO", "LOGO", "LOGO"), ("X", "X", "X"), ("x", "x", "X"), ("IMG_7587", "IMG_7587", "IMG_7587"),
+        ("IMG-7587", "IMG_7587", "IMG_7587"), ("IMG 7587", "IMG_7587", "IMG_7587"), ("IMG_7587_2", "IMG_7587_2", "IMG_7587_2"), ("IMG7587", "IMG_7587", "IMG_7587"), ("A1", "A_1", "A_1"),
+        ("a1", "a1", "A1"), ("ICON_HOME", "ICON_HOME", "ICON_HOME"), ("ICON-HOME", "ICON_HOME", "ICON_HOME"), ("ICON HOME", "ICON_HOME", "ICON_HOME"), ("_ICON", "ICON", "ICON"),
+        ("__icon", "icon", "Icon"), ("_Icon", "icon", "Icon"), ("HOMEIcon", "homeIcon", "HOMEIcon"), ("HOME_icon", "homeIcon", "HOMEIcon"), ("HOME_Icon", "homeIcon", "HOMEIcon"),
+        ("HOME-icon", "homeIcon", "HOMEIcon"), ("iconHOME", "iconHOME", "IconHOME"), ("icon_HOME", "iconHOME", "IconHOME"), ("icon-HOME", "iconHOME", "IconHOME"), ("URLIcon", "urlIcon", "URLIcon"),
+        ("URL_2x", "url2X", "URL2X"), ("URL2Icon", "url2Icon", "URL2Icon"), ("Url2icon", "url2Icon", "Url2Icon"), ("2FA", "_2_FA", "_2_FA"), ("2fa", "_2Fa", "_2Fa"),
+        ("3D", "_3_D", "_3_D"), ("3d_ICON", "_3DICON", "_3DICON"), ("iOSLogo", "iOSLogo", "IOSLogo"), ("iOS_LOGO", "iOSLOGO", "IOSLOGO"), ("snake_case_name", "snakeCaseName", "SnakeCaseName"),
+        ("Snake_Case_Name", "snakeCaseName", "SnakeCaseName"), ("kebab-case-name", "kebabCaseName", "KebabCaseName"), ("with space", "withSpace", "WithSpace"), ("With Space", "withSpace", "WithSpace"), ("dot.name", "dotName", "DotName"),
+        ("DOT.NAME", "DOT_NAME", "DOT_NAME"), ("ios14.2", "ios142", "Ios142"), ("Color", "color", "Color"), ("color", "color", "Color"), ("LogoColor", "logo", "Logo"),
+        ("LOGOCOLOR", "LOGOCOLOR", "LOGOCOLOR"), ("LOGO_COLOR", "LOGO", "LOGO"), ("ACCENT_Color", "ACCENT", "ACCENT"), ("Image", "image", "Image"), ("LogoImage", "logo", "Logo"),
+        ("logo_image", "logo", "Logo"), ("LOGO_IMAGE", "LOGO", "LOGO"), ("default", "`default`", "Default"), ("DEFAULT", "DEFAULT", "DEFAULT"), ("Default", "`default`", "Default"),
+        ("self", "`self`", "`Self`"), ("Self", "`self`", "`Self`"), ("Type", "type", "`Type`"), ("init", "`init`", "Init"), ("INIT", "INIT", "INIT"),
+        ("café", "café", "Café"), ("CAFÉ", "CAFÉ", "CAFÉ"), ("图", "图", "图"), ("a+b", "aB", "AB"), ("A+B", "A_B", "A_B"),
+        ("(1)", "_1", "_1"), ("IMG(1)", "IMG_1", "IMG_1"), ("IMG_1 (1)", "IMG_1_1", "IMG_1_1"), ("img_1 (1)", "img11", "Img11"), ("a__b", "aB", "AB"),
+        ("A__B", "A_B", "A_B"), ("a-_b", "aB", "AB"), ("trailing_", "trailing", "Trailing"), ("TRAILING_", "TRAILING", "TRAILING"), ("1234", "_1234", "_1234"),
+        ("12_34", "_12_34", "_12_34"), ("12-34", "_12_34", "_12_34"), ("Mixed_CASE_Name", "mixedCASEName", "MixedCASEName"), ("mixed_CASE_2X", "mixedCASE2X", "MixedCASE2X"), ("I", "I", "I"),
+        ("ID", "ID", "ID"), ("IDCard", "idCard", "IDCard"), ("idCard", "idCard", "IdCard"), ("ID_card", "idCard", "IDCard"), ("eBay", "eBay", "EBay"),
+        ("E", "E", "E"), ("E1", "E_1", "E_1"), ("E_1", "E_1", "E_1"), ("EAsset", "eAsset", "EAsset")
+    ]
+    @Test func assetIdentifiers() {
+        for (asset, name, folder) in Self.names {
+            #expect(AssetSymbols.identifier(asset, upper: false) == name, "\(asset)")
+            #expect(AssetSymbols.identifier(asset, upper: true) == folder, "\(asset) as a folder")
+        }
+        #expect(AssetSymbols.identifier("---", upper: false) == "")
     }
 
-    @Test func assetNamesThatClashAreLeftOut() {
-        let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor", "sky-48-color"], dropping: ["Image", "Color"])
-        #expect(names.map { $0.path.joined(separator: ".") } == ["brand", "Icons.star", "sky48"])
+    @Test func theFirstOfClashingAssetsKeepsItsName() {
+        let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor"])
+        #expect(names.map { $0.path.joined(separator: ".") + " " + $0.asset } == ["accent Accent", "brand BrandColor", "Icons.star Icons/star"])
     }
 
     /// The generated names have to compile against frameworks shaped like Apple's.
@@ -141,6 +164,14 @@ import Testing
         #expect(ImportReport.clangImport("#include <sys/types.h>") == nil)
     }
 
+    @Test func anEmptyStringCatalogStillMakesItsBundle() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try #"{ "sourceLanguage" : "en", "strings" : {}, "version" : "1.0" }"#.write(toFile: folder + "/Localizable.xcstrings", atomically: true, encoding: .utf8)
+        try ToolSteps.strings(folder + "/Localizable.xcstrings", output: folder + "/Kit_Kit.bundle", stamp: folder + "/stamp")
+        #expect(FileManager.default.fileExists(atPath: folder + "/Kit_Kit.bundle"))
+    }
     @Test func stringCatalogSubstitutions() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xcstrings").path
         defer { try? FileManager.default.removeItem(atPath: path) }
@@ -187,6 +218,10 @@ import Testing
         #expect(source.contains("static func birds(_ arg1: Int)") && !source.contains("sameKey") && !source.contains("fromCode"))
         let texts = try StringCatalog.compile(file.path)["en.lproj/Discover.strings"].map { try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
         #expect(texts??["SUBTITLE"] == "%2$lld of 100%% by %1$@")
+        // Keys of Info.plist aren't texts
+        let info = folder.appending(path: "InfoPlist.xcstrings")
+        try Data(#"{"sourceLanguage": "en", "strings": {"CFBundleName": {"localizations": {"fr": {"stringUnit": {"value": "Trajet"}}}}}}"#.utf8).write(to: info)
+        #expect(try StringCatalog.compile(info.path).keys.sorted() == ["fr.lproj/InfoPlist.strings"])
     }
 
     @Test func requiredModules() {
@@ -202,6 +237,7 @@ import Testing
         #expect(requires("#if !os(watchOS) && canImport(UIKit) // phones\nimport Darwin\n#endif"))
         #expect(!requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
+        #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
     }
 }

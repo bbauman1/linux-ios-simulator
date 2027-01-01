@@ -21,7 +21,7 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
 # The files that overlay/build.sh reads
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
   uikit/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC} swiftui/Sources/{Combine,_CombineNames} rendering/include
-  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,simd,CoreData,SQLiteFile})
+  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile})
 now=$( (cd "$root" && find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 sha256sum; cat "$S/.archive") | sha256sum)
 if [ "$(cat "$out/passed" 2> /dev/null)" = "$now" ]; then echo "Builds with the compiler for Objective-C (unchanged since the last check)"; exit 0; fi
 
@@ -50,7 +50,7 @@ if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && both; t
 fi
 echo "$part no longer builds with the compiler for Objective-C, which apps with Objective-C code need."
 # Some sources are copied before they are compiled. Name the file that somebody can edit.
-errors=$(cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal )?error:' | sort -u | while IFS= read -r line; do
+errors=$({ cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal )?error:' | sort -u || true; } | while IFS= read -r line; do
   file=${line%%:*}; name=$(basename "$file")
   case $file in
     "$out"/overlay/tmp/types/CFOnlyTypes.swift) file="a part of frameworks/Sources/CoreFoundation/{Objects,Collections,Sources}.swift";;

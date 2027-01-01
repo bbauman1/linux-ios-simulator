@@ -104,5 +104,49 @@ extension NSKeyedUnarchiver {
     guard let data = decodeObject(of: NSData.self, forKey: key) else { return nil }
     return try PropertyListDecoder().decode([T].self, from: data as Data).first
   }
-  public func decodeDecodable<T: Decodable>(_ type: T.Type, forKey key: String) -> T? { try? decodeTopLevelDecodable(type, forKey: key) }
+  /// A value that can't be read counts as an error of the whole archive.
+  public func decodeDecodable<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
+    do { return try decodeTopLevelDecodable(type, forKey: key) } catch { failWithError(error); return nil }
+  }
+  public static func unarchivedArrayOfObjects<T: NSObject & NSCoding>(ofClass kind: T.Type, from data: Data) throws -> [T]? { try unarchivedObject(ofClasses: [NSArray.self, kind], from: data) as? [T] }
+  public static func unarchivedArrayOfObjects(ofClasses classes: [AnyClass], from data: Data) throws -> [Any]? { try unarchivedObject(ofClasses: [NSArray.self] + classes, from: data) as? [Any] }
+  public static func unarchivedDictionary<K: NSObject & NSCopying & NSCoding, V: NSObject & NSCoding>(ofKeyClass key: K.Type, objectClass kind: V.Type, from data: Data) throws -> [K: V]? {
+    try unarchivedObject(ofClasses: [NSDictionary.self, key, kind], from: data) as? [K: V]
+  }
+  public static func unarchivedDictionary(keysOfClasses keys: [AnyClass], objectsOfClasses objects: [AnyClass], from data: Data) throws -> [AnyHashable: Any]? {
+    try unarchivedObject(ofClasses: [NSDictionary.self] + keys + objects, from: data) as? [AnyHashable: Any]
+  }
+}
+private let policyKey = AssociatedKey(), errorKey = AssociatedKey()
+extension NSCoder {
+  public enum DecodingFailurePolicy: Int, Sendable { case raiseException, setErrorAndReturn }
+  public var decodingFailurePolicy: DecodingFailurePolicy {
+    get { (objc_getAssociatedObject(self, policyKey.address) as? Int).flatMap(DecodingFailurePolicy.init) ?? .raiseException }
+    set { objc_setAssociatedObject(self, policyKey.address, newValue.rawValue, .OBJC_ASSOCIATION_RETAIN) }
+  }
+  /// The first error, after which nothing more is read.
+  public var error: (any Error)? { objc_getAssociatedObject(self, errorKey.address) as? any Error }
+  public func failWithError(_ error: any Error) {
+    guard decodingFailurePolicy == .setErrorAndReturn else { NSException(name: .invalidUnarchiveOperationException, reason: "\(error)", userInfo: nil).raise(); return }
+    if self.error == nil { objc_setAssociatedObject(self, errorKey.address, error as NSError, .OBJC_ASSOCIATION_RETAIN) }
+  }
+  public func decodeArrayOfObjects<T: NSObject & NSSecureCoding>(ofClass kind: T.Type, forKey key: String) -> [T]? { decodeObject(of: [NSArray.self, kind], forKey: key) as? [T] }
+  public func decodeArrayOfObjects(ofClasses classes: [AnyClass], forKey key: String) -> [Any]? { decodeObject(of: [NSArray.self] + classes, forKey: key) as? [Any] }
+  public func decodeDictionary<K: NSObject & NSCopying & NSSecureCoding, V: NSObject & NSSecureCoding>(withKeyClass keyKind: K.Type, objectClass kind: V.Type, forKey key: String) -> [K: V]? {
+    decodeObject(of: [NSDictionary.self, keyKind, kind], forKey: key) as? [K: V]
+  }
+  public func decodeDictionary(withKeysOfClasses keys: [AnyClass], objectsOfClasses objects: [AnyClass], forKey key: String) -> [AnyHashable: Any]? {
+    decodeObject(of: [NSDictionary.self] + keys + objects, forKey: key) as? [AnyHashable: Any]
+  }
+  /// UIKit has these for Objective-C too.
+  @_disfavoredOverload public func decodeCGPoint(forKey key: String) -> CGPoint { (self as? NSKeyedUnarchiver)?.decodePoint(forKey: key) ?? .zero }
+  @_disfavoredOverload public func decodeCGSize(forKey key: String) -> CGSize { (self as? NSKeyedUnarchiver)?.decodeSize(forKey: key) ?? .zero }
+  @_disfavoredOverload public func decodeCGRect(forKey key: String) -> CGRect { (self as? NSKeyedUnarchiver)?.decodeRect(forKey: key) ?? .zero }
+  public func decodeTopLevelObject<T: NSObject & NSCoding>(of kind: T.Type, forKey key: String) throws -> T? { let value = decodeObject(of: kind, forKey: key); if let error { throw error }; return value }
+  public func decodeTopLevelObject(of classes: [AnyClass], forKey key: String) throws -> Any? { let value = decodeObject(of: classes, forKey: key); if let error { throw error }; return value }
+}
+extension NSExceptionName {
+  public static let invalidArchiveOperationException = Self(rawValue: "NSInvalidArchiveOperationException"), invalidUnarchiveOperationException = Self(rawValue: "NSInvalidUnarchiveOperationException")
+  public static let decimalNumberExactnessException = Self(rawValue: "NSDecimalNumberExactnessException"), decimalNumberOverflowException = Self(rawValue: "NSDecimalNumberOverflowException")
+  public static let decimalNumberUnderflowException = Self(rawValue: "NSDecimalNumberUnderflowException"), decimalNumberDivideByZeroException = Self(rawValue: "NSDecimalNumberDivideByZeroException")
 }

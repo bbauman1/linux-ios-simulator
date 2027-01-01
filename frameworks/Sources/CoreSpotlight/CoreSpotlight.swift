@@ -121,18 +121,18 @@ open class CSSearchableIndex: NSObject, @unchecked Sendable {
       done?(nil)
     }
   }
-  open func indexSearchableItems(_ items: [CSSearchableItem], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func indexSearchableItems(_ items: [CSSearchableItem], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     let new = items.map { Entry(id: $0.uniqueIdentifier, domain: $0.domainIdentifier, type: $0.attributeSet.contentType, title: $0.attributeSet.title ?? $0.attributeSet.displayName, description: $0.attributeSet.contentDescription, words: $0.attributeSet.words, expires: $0.expirationDate ?? .distantFuture) }
     change(completionHandler) { entries in for entry in new { entries[entry.id] = entry } }
   }
-  open func deleteSearchableItems(withIdentifiers identifiers: [String], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func deleteSearchableItems(withIdentifiers identifiers: [String], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     change(completionHandler) { entries in for id in identifiers { entries[id] = nil } }
   }
   /// Also the domains inside: "a" stands for "a.b" too.
-  open func deleteSearchableItems(withDomainIdentifiers domains: [String], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func deleteSearchableItems(withDomainIdentifiers domains: [String], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     change(completionHandler) { entries in entries = entries.filter { item in !domains.contains { item.value.domain == $0 || item.value.domain?.hasPrefix($0 + ".") == true } } }
   }
-  open func deleteAllSearchableItems(completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { change(completionHandler) { $0 = [:] } }
+  @preconcurrency open func deleteAllSearchableItems(completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { change(completionHandler) { $0 = [:] } }
   open func indexSearchableItems(_ items: [CSSearchableItem]) async throws { await withCheckedContinuation { c in indexSearchableItems(items) { _ in c.resume() } } }
   open func deleteSearchableItems(withIdentifiers identifiers: [String]) async throws { await withCheckedContinuation { c in deleteSearchableItems(withIdentifiers: identifiers) { _ in c.resume() } } }
   open func deleteSearchableItems(withDomainIdentifiers domains: [String]) async throws { await withCheckedContinuation { c in deleteSearchableItems(withDomainIdentifiers: domains) { _ in c.resume() } } }
@@ -195,7 +195,7 @@ open class CSSearchQuery: NSObject, @unchecked Sendable {
 
 extension NSUserActivity {
   nonisolated(unsafe) private static let attributesKey = UnsafeRawPointer(UnsafeMutablePointer<UInt8>.allocate(capacity: 1))
-  public var contentAttributeSet: CSSearchableItemAttributeSet? {
+  /*@objc*/ public var contentAttributeSet: CSSearchableItemAttributeSet? {
     get { objc_getAssociatedObject(self, Self.attributesKey) as? CSSearchableItemAttributeSet }
     set { objc_setAssociatedObject(self, Self.attributesKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
   }

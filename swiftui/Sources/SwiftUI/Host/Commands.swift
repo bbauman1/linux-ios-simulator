@@ -8,13 +8,15 @@ import Foundation
 }
 extension Never: Commands {}
 extension Optional: Commands where Wrapped: Commands { public var body: Never { fatalError() } }
+extension Optional: CommandContent where Wrapped: Commands { var view: AnyView { map { commandView($0) } ?? AnyView(EmptyView()) } }
 public struct EmptyCommands: Commands { nonisolated public init() {}; public var body: Never { fatalError() } }
 @resultBuilder public struct CommandsBuilder {
     public static func buildExpression<C: Commands>(_ content: C) -> C { content }
     public static func buildBlock() -> EmptyCommands { EmptyCommands() }
     public static func buildPartialBlock<C: Commands>(first: C) -> C { first }
     @MainActor public static func buildPartialBlock<A: Commands, B: Commands>(accumulated: A, next: B) -> _CommandList { _CommandList(views: [commandView(accumulated), commandView(next)]) }
-    @MainActor public static func buildOptional<C: Commands>(_ content: C?) -> _CommandList { _CommandList(views: content.map { [commandView($0)] } ?? []) }
+    // The result has to name C, or an `if` without `else` has no way to tell it.
+    public static func buildOptional<C: Commands>(_ content: C?) -> C? { content }
     @MainActor public static func buildEither<C: Commands>(first: C) -> _CommandList { _CommandList(views: [commandView(first)]) }
     @MainActor public static func buildEither<C: Commands>(second: C) -> _CommandList { _CommandList(views: [commandView(second)]) }
 }
@@ -40,12 +42,13 @@ final class KeyExtras {
     var value: ((inout FocusedValues) -> Void)?, isForScene = false
     init(menu: (@MainActor (ViewHost, FocusedValues) -> [RenderNode])? = nil) { self.menu = menu }
     /// The buttons of a menu that is closed.
-    static func closed(_ content: some View, _ env: EnvironmentValues) -> KeyExtras {
+    /// With `keptAs` they keep their state from one key press to the next, as an app's commands do.
+    static func closed(_ content: some View, _ env: EnvironmentValues, keptAs id: Int? = nil) -> KeyExtras {
         nonisolated(unsafe) let content = content
         return KeyExtras { host, values in
             var env = env
             env.focusedValues = values
-            return host.draw(VStack { content }, in: env)
+            return host.draw(VStack { content }, in: env, keptAs: id)
         }
     }
 }
@@ -74,7 +77,7 @@ private struct CommandsScene<Base: Scene>: Scene, WindowScene, DocumentScene {
     var body: Never { fatalError() }
     var parts: [DocumentPart] { documentParts(of: base) }
     var rootView: AnyView {
-        AnyView(windowView(of: base).modifyItems { [commands] base, id, env in EffectItem(base, id: id, env: env) { $0.keyExtras = KeyExtras.closed(commands, env) } })
+        AnyView(windowView(of: base).modifyItems { [commands] base, id, env in EffectItem(base, id: id, env: env) { $0.keyExtras = KeyExtras.closed(commands, env, keptAs: id) } })
     }
 }
 public struct CommandGroupPlacement: Hashable, Sendable {

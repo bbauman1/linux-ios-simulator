@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 import FoundationNetworking
 
 // Apple's own model isn't here. Without SIM_LANGUAGE_MODEL, SystemLanguageModel says so, as on a device without Apple Intelligence. With it, something else answers:
@@ -9,7 +10,7 @@ import FoundationNetworking
 @Observable public final class SystemLanguageModel: LanguageModel, @unchecked Sendable {
   public struct UseCase: Equatable, Sendable { let name: String; public static let general = Self(name: "general"), contentTagging = Self(name: "contentTagging") }
   public struct Guardrails: Sendable { let name: String; public static let `default` = Self(name: "default"), permissiveContentTransformations = Self(name: "permissiveContentTransformations") }
-  public struct Adapter: Sendable { public init(name: String) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "There are no adapters")) } }
+  public struct Adapter: Sendable { public init(name: String) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "There are no adapters")) }; public init(fileURL: URL) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "Adapters can't be loaded")) } }
   public struct Variant: Equatable, Sendable { public let displayName: String; public static var core3: Self { Self(displayName: "Core 3") }; public static var coreAdvanced3: Self { Self(displayName: "Core Advanced 3") } }
   @frozen public enum Availability: Equatable, Sendable {
     public enum UnavailableReason: Equatable, Sendable { case deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady }
@@ -50,7 +51,7 @@ enum Source: Sendable {
   case none, sample, script(URL), server(URL)
   var exists: Bool { if case .none = self { false } else { true } }
   static var current: Source {
-    guard let setting = ProcessInfo.processInfo.environment["SIM_LANGUAGE_MODEL"], !setting.isEmpty else { return .none }; if setting == "sample" { return .sample }
+    guard let setting = ProcessInfo.processInfo.environment["SIM_LANGUAGE_MODEL"], !setting.isEmpty else { simulatorHint("SIM_LANGUAGE_MODEL", "The language model is not available. Start the app with SIM_LANGUAGE_MODEL=sample for made-up answers, or with a file or the address of a server."); return .none }; if setting == "sample" { return .sample }
     if setting.hasPrefix("http://") || setting.hasPrefix("https://"), let url = URL(string: setting) { return .server(url) }; return .script(URL(fileURLWithPath: setting))
   }
   nonisolated(nonsending) func respond(_ request: LanguageModelExecutorGenerationRequest, _ channel: LanguageModelExecutorGenerationChannel) async throws {

@@ -3,7 +3,7 @@ import CoreLocation
 import UIKit
 
 /// Pictures of a map without a view.
-open class MKMapSnapshotter: NSObject, @unchecked Sendable {
+/*@objc(MKMapSnapshotter)*/ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
   open class Options: NSObject, @unchecked Sendable {
     open var camera = MKMapCamera(), mapRect = MKMapRect.null
     open var region: MKCoordinateRegion { get { .init(mapRect) } set { mapRect = Projection.rect(around: newValue) } }

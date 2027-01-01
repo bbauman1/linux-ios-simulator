@@ -49,12 +49,11 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private var end = 0.0, loops = false
     private var statusBar: StatusBar!
 
-    /// The finger that is down, and what to add to its times to get ours.
-    private var finger: (id: Int64, clockOffset: Double)?
-    private var place = CGPoint.zero
-    /// The second finger of a pinch, and where both were when it came down.
-    private var second: (id: Int64, place: CGPoint, start: CGSize, middle: CGPoint)?
-    private var turn = 0.0  // of the second finger around the first, in radians
+    /// The fingers that are down, and what to add to their times to get ours.
+    private var clockOffsets: [Int: Double] = [:]
+    /// Where fingers have moved to since the last frame. As on iOS, the app hears of a finger once for each frame, however many
+    /// events came. Otherwise an app that needs longer for a move than the time to the next one would never get to draw.
+    private var moves: [simlink_event] = []
     private var lastFrame = 0.0
     private var frameTimes = FrameTimes(), startedAt = 0.0, lastDraw = 0.0
 
@@ -96,7 +95,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
                 }
                 guest()
             }
-            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
+            let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : quietPasses > 2 ? 0.02 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
     }
@@ -123,7 +122,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || needsSettling || started != nil || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
+    private var isBusy: Bool { needsRender || needsSettling || started != nil || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating || !moves.isEmpty }
 
     private func pass() {
         var event = simlink_event()
@@ -132,12 +131,18 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             if result < 0 { sr_drawing_wait(); exit(0) }
             if result == 0 { break }
             quietPasses = 0
+            if event.type == SIMLINK_TOUCH, event.phase == SIMLINK_MOVED {
+                if let index = moves.firstIndex(where: { $0.touch_id == event.touch_id }) { moves[index] = event } else { moves.append(event) }
+                continue
+            }
+            takeMoves()
             if event.request_id != 0 { sr_drawing_wait() }  // an answer comes after the frames before it
             handle(event)
         }
         guard host != nil else { return }
         let time = now()
         guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty && !isBusy else { return }
+        takeMoves()
         host.advance(to: time)
         var tree: RenderNode?
         if needsRender || host.needsUpdate || animator.isAnimating {
@@ -168,7 +173,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         // Animations without an end draw in every pass.
         let hasDrawn = started == nil || animator.isAnimating && time >= end
         if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
-        if quietPasses > 2 {
+        // Asked only while someone waits, since a map can take a while.
+        if quietPasses > 2, waitingForIdle.isEmpty || simlink_app_waits_for() == nil {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
         }
@@ -190,6 +196,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         needsSettling = false
         let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
+        sr_pixels_stay(pixels, simlink_frame_life(link))
         started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
         startedAt = now()
         drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
@@ -231,8 +238,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             size = CGSize(width: event.width, height: event.height)
             host.size = size
             host.safeAreaInsets = insets(event)
-            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event)) }
-            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark)
+            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event), screen: event.screen_width) }
+            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark, hasWindowButtons: host.environment.hasWindowButtons)
             needsRender = true
             simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
@@ -256,9 +263,9 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
-        Self.setSizeClasses(&values, size, onPad: Self.isPad(event))
+        Self.setSizeClasses(&values, size, onPad: Self.isPad(event), screen: event.screen_width)
         values.scenePhase = .inactive
-        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
+        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark, hasWindowButtons: values.hasWindowButtons)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
@@ -273,7 +280,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private static func isPad(_ event: simlink_event) -> Bool { min(event.screen_width, event.screen_height) >= 700 }
     /// A window that is only a part of an iPad's screen is compact up to 639 points and regular from 678 on, by the table of
     /// sizes in Apple's Human Interface Guidelines.
-    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool) {
+    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool, screen: CGFloat = 0) {
+        values.hasWindowButtons = isPad && values.systemVersion >= 26 && size.width < screen - 0.5
         let isWide = size.width > size.height
         values.horizontalSizeClass = isPad ? size.width >= 660 ? .regular : .compact : isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
         values.verticalSizeClass = isWide && !isPad ? .compact : .regular
@@ -290,6 +298,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     }
     private func setAppearance(isDark: Bool) {
         self.isDark = isDark
+        statusBar?.isDark = isDark
         loadAssets(drawing.text)
         host.updateEnvironment { $0.colorScheme = isDark ? .dark : .light }
         needsRender = true
@@ -304,6 +313,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         result["identifier"] = element.identifier
         result["value"] = element.value
         result["enabled"] = element.enabled
+        result["covered"] = element.covered
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
         if let details = element.details {
             result["type"] = details.type
@@ -315,50 +325,27 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         return result
     }
 
+    private func takeMoves() {
+        let taken = moves
+        moves = []
+        for event in taken where host != nil { touch(event) }
+    }
+
     /// Touch times come from the viewer's clock. They are what velocity is worked out from, so the
     /// distance between them must stay as it is: one offset serves the whole touch.
     private func touch(_ event: simlink_event) {
-        let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
+        let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000, id = Int(event.touch_id)
         if event.phase == SIMLINK_BEGAN {
-            if finger != nil, second == nil {
-                turn = 0
-                let middle = CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2)
-                second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y), middle)
-                host.pinchBegan(at: middle, time: now())
-                return
-            }
-            guard finger == nil else { return }
-            place = point
-            finger = (event.touch_id, now() - sent)
-            host.touchBegan(at: point, time: now())
-            return
+            guard clockOffsets[id] == nil else { return }
+            clockOffsets[id] = now() - sent
+            return host.fingerBegan(id, at: point, time: now())
         }
-        guard let finger else { return }
-        let time = sent + finger.clockOffset
-        if let pinch = second {
-            guard event.touch_id == finger.id || event.touch_id == pinch.id else { return }
-            if event.touch_id == finger.id { place = point } else { second!.place = point }
-            if event.phase == SIMLINK_MOVED {
-                let start = pinch.start, line = CGSize(width: second!.place.x - place.x, height: second!.place.y - place.y)
-                // atan2 starts again after half a turn, so the angle goes on from the last one.
-                let angle = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
-                turn += (angle - turn).remainder(dividingBy: 2 * .pi)
-                host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn),
-                                  moved: CGSize(width: (second!.place.x + place.x) / 2 - pinch.middle.x, height: (second!.place.y + place.y) / 2 - pinch.middle.y), time: time)
-            } else {  // the other finger does nothing more, until it comes down again
-                host.pinchEnded(time: time)
-                self.finger = nil
-                second = nil
-            }
-            return
-        }
-        guard finger.id == event.touch_id else { return }
-        place = point
+        guard let offset = clockOffsets[id] else { return }
         switch event.phase {
-        case SIMLINK_MOVED: host.touchMoved(at: point, time: time)
-        case SIMLINK_ENDED: host.touchEnded(at: point, time: time)
-        default: host.touchCancelled()
+        case SIMLINK_MOVED: host.fingerMoved(id, to: point, time: sent + offset)
+        case SIMLINK_ENDED: host.fingerEnded(id, at: point, time: sent + offset)
+        default: host.fingerCancelled(id, time: sent + offset)
         }
-        if event.phase != SIMLINK_MOVED { self.finger = nil }
+        if event.phase != SIMLINK_MOVED { clockOffsets[id] = nil }
     }
 }

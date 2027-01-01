@@ -52,8 +52,8 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
         (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
     [ "$(cat "$work/objc/VERSION")" = "$release" ] || { say "This package is for tapsim $(cat "$work/objc/VERSION"), and this is $release"; exit 1; }
     # VERSION goes last, so that nothing half done counts when this is stopped.
-    rm -rf "$to/VERSION" "$to/sim-swift" "$to"/{frameworks,licenses,changes,THIRD_PARTY.md,toolchain.json}
-    mv "$work"/objc/{sim-swift,frameworks,licenses,changes,THIRD_PARTY.md} "$to/"; mv "$work/objc/VERSION" "$to/VERSION"
+    rm -rf "$to/VERSION" "$to/sim-swift" "$to"/{frameworks,licenses,changes,THIRD_PARTY.md,toolchain.json,ProtocolReferences.o}
+    mv "$work/objc/VERSION" "$work/version"; mv "$work"/objc/* "$to/"; mv "$work/version" "$to/VERSION"
   fi
 else
   want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)
@@ -72,14 +72,17 @@ S=$to/sim-swift
 
 if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   say "Installing Ubuntu packages"
-  sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-  { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends clang lld libicu74 libxml2 \
-      libxslt1.1 libgnutls30t64 libcurl4t64 libavahi-client3 libffi8 libzstd1 libuuid1 libgmp10 libsqlite3-dev; } > "$logs/objc-packages.log" 2>&1 ||
+  "$root/scripts/install-packages.sh" clang lld libicu74 libxml2 \
+      libxslt1.1 libgnutls30t64 libcurl4t64 libavahi-client3 libffi8 libzstd1 libuuid1 libgmp10 libsqlite3-dev > "$logs/objc-packages.log" 2>&1 ||
     { tail -20 "$logs/objc-packages.log" >&2; exit 1; }
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
 
 [ -z "$only" ] || exit 0
+
+# What writes the report when an app crashes. The compiler has none, and stock Swift's works without its libraries.
+report=$sim/swift/usr/libexec/swift/linux/swift-backtrace-static
+[ ! -e "$report" ] || { mkdir -p "$S/usr/libexec/swift/linux"; ln -sfnr "$report" "$S/usr/libexec/swift/linux/swift-backtrace"; }
 
 # The folder with UIKit also holds stock Swift's libraries, some under names that are used here too. So it isn't searched itself.
 [ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit
@@ -97,8 +100,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
     export ICU_INCLUDE=$sim/swift/usr/lib/swift
     headers=(libegl-dev libgles-dev libicu-dev libssl-dev)
     dpkg -s "${headers[@]}" > /dev/null 2>&1 || {
-      sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
-      { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${headers[@]}"; } > "$logs/objc-packages.log" 2>&1 ||
+      "$root/scripts/install-packages.sh" "${headers[@]}" > "$logs/objc-packages.log" 2>&1 ||
         { tail -20 "$logs/objc-packages.log" >&2; exit 1; }; }
     build() {
       case $1 in
@@ -143,9 +145,9 @@ platform = [f'-DTARGET_OS_{n}={v}' for v, names in ((1, 'IPHONE IOS SIMULATOR'),
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
-    'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
+    'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-sil-verify-none', '-Xfrontend', '-disable-round-trip-debug-types', '-Xfrontend', '-simulate-ios',
-                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
+                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],

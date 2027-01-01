@@ -144,7 +144,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 @end
 @implementation _UIDatePickerDismiss
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return @"dismiss popup"; }
 - (NSString *)accessibilityIdentifier { return @"PopoverDismissRegion"; }
 @end
@@ -208,7 +208,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   _label.frame = CGRectMake(12, round((b.height - t.height) / 2 * k) / k, b.width - 24, t.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _label.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
@@ -219,7 +219,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 @end
 @implementation _UIDatePickerCompact
 - (NSString *)simAccessibilityRole { return _day.open || _time.open ? @"group" : @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return _time.hidden ? @"Date Picker" : _day.hidden ? @"Time Picker" : @"Date and Time Picker"; }
 - (NSString *)accessibilityValue { return _value(); }
 - (NSArray *)simAccessibilityChildren { return @[ _day, _time ]; }
@@ -231,6 +231,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   if ((self = [super initWithFrame:f])) {
     _datePickerMode = UIDatePickerModeDateAndTime;
     _minuteInterval = 1;
+    _roundsToMinuteInterval = YES;
     _countDownDuration = 60;
     _date = [NSDate date];
     [self setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];  // labels beside it hug first

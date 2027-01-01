@@ -95,6 +95,8 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 - (NSArray *)viewControllers {
   if (_shown && !_nav) return @[ _shown ];
   if (_wide) { NSMutableArray *a = [NSMutableArray new]; for (int c = 0; c < 3; c++) if ([_wide simIn:c]) [a addObject:[_wide simIn:c]]; return a; }
+  // Collapsed, the classic style answers only with its first one.
+  if (_style == UISplitViewControllerStyleUnspecified && self.simCarriesPages && _columns[@(UISplitViewControllerColumnPrimary)]) return @[ _columns[@(UISplitViewControllerColumnPrimary)] ];
   NSMutableArray *a = [NSMutableArray new];
   for (int c = 0; c < 3; c++) if (_columns[@(c)]) [a addObject:_columns[@(c)]];
   return a;
@@ -276,6 +278,8 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnPrimary]; return; }
   if (_nav) [_nav pushViewController:[self simDetach:vc] animated:YES]; else [_shown showViewController:vc sender:sender];
 }
+// Narrow, one navigation controller carries the pages of all columns.
+- (BOOL)simCarriesPages { return !_wide && _nav; }
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   if ([_delegate respondsToSelector:@selector(splitViewController:showDetailViewController:sender:)] && [_delegate splitViewController:self showDetailViewController:vc sender:sender]) return;
   if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnSecondary]; return; }

@@ -71,7 +71,7 @@ private struct ColorPanel: View {
         VStack(spacing: 16) {
             ZStack {
                 Text("Colors").font(.headline)
-                HStack { Spacer(); Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.accessibilityLabel("Close") }
+                HStack { Spacer(); Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.buttonStyle(.plain).accessibilityLabel("Close") }
             }
             Picker("Colors", selection: $page) { Text("Grid").tag(0); Text("Spectrum").tag(1); Text("Sliders").tag(2) }.pickerStyle(.segmented)
             Group {
@@ -123,6 +123,7 @@ private struct ColorPanel: View {
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .environment(\.layoutDirection, .leftToRight)  // the finger's place counts from the left
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 var new = Self.shades[min(max(Int(drag.location.y / size.height), 0), 9)][min(max(Int(drag.location.x / size.width), 0), 11)]
@@ -133,6 +134,8 @@ private struct ColorPanel: View {
                 RoundedRectangle(cornerRadius: 2).strokeBorder(.white, lineWidth: 3).shadow(radius: 1).frame(width: size.width, height: size.height).offset(x: CGFloat(column) * size.width, y: CGFloat(row) * size.height).allowsHitTesting(false)
             }
         }
+        // The colors keep their order in right-to-left languages, and so do the touches.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore).accessibilityLabel("Color grid")
     }
     /// Hues from left to right, white at the top and black at the bottom.

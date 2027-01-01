@@ -1,3 +1,5 @@
+@_implementationOnly import CBullet
+import Metal
 func corners(_ b: (min: SIMD3<Float>, max: SIMD3<Float>)) -> [SIMD3<Float>] {
   var out: [SIMD3<Float>] = []
   for x in [b.min.x, b.max.x] { for y in [b.min.y, b.max.y] { for z in [b.min.z, b.max.z] { out.append(SIMD3(x, y, z)) } } }
@@ -13,180 +15,57 @@ func outside(_ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4) 
 // Draws a scene on the CPU. Every row band of the picture is drawn by itself, so all cores can work.
 
 struct Shot {
-  var width: Int, height: Int, samples: Int, background: SIMD4<Float>, defaultLight: Bool, pointOfView: SCNNode?, time: Double, scale: Float
+  var width: Int, height: Int, samples: Int, background: SIMD4<Float>, defaultLight: Bool, pointOfView: SCNNode?, time: Double, sceneTime: Double, scale: Float
 }
 
-/// What a pixel needs to know about a property.
-private struct Paint {
-  // The scene keeps the texture while it is drawn. Counting its users for every pixel would keep the cores waiting for each other.
-  var color: SIMD4<Float>, levels: UnsafeMutableBufferPointer<Texture.Level>?, opaque: Bool, matrix: (SIMD2<Float>, SIMD2<Float>, SIMD2<Float>)?, wrap: (SCNWrapMode, SCNWrapMode), nearest: Bool, mips: Bool, strength: Float
-  init(_ p: SCNMaterialProperty) {
-    let texture = p.texture; levels = texture?.levels; opaque = texture?.opaque ?? true; strength = Float(p.intensity); color = p.seen; wrap = (p.wrapS, p.wrapT); nearest = p.magnificationFilter == .nearest; mips = p.mipFilter != .none
-    let m = simd_float4x4(p.contentsTransform); matrix = m == .same ? nil : (SIMD2(m.columns.0.x, m.columns.0.y), SIMD2(m.columns.1.x, m.columns.1.y), SIMD2(m.columns.3.x, m.columns.3.y))
-  }
-  /// `spread` is how far the place moves from one pixel to the next.
-  func at(_ place: SIMD2<Float>, _ spread: Float) -> SIMD4<Float> {
-    guard let levels else { return color }
-    var p = place; if let (a, b, c) = matrix { p = a * p.x + b * p.y + c }
-    let first = levels[0], wide = spread * Float(max(first.width, first.height))
-    let index = mips && wide > 1 ? min(levels.count - 1, Int(log2(wide) + 0.5)) : 0, level = levels[index]
-    let x = p.x * Float(level.width), y = p.y * Float(level.height)
-    guard x.isFinite, y.isFinite, Swift.abs(x) < 1e8, Swift.abs(y) < 1e8 else { return color }
-    func wrapped(_ i: Int, _ n: Int, _ mode: SCNWrapMode) -> Int {
-      switch mode {
-      case .repeat: let r = i % n; return r < 0 ? r + n : r
-      case .mirror: let r = ((i % (2 * n)) + 2 * n) % (2 * n); return r < n ? r : 2 * n - 1 - r
-      default: return max(0, min(n - 1, i))
-      }
+
+/// A material as the shaders want it.
+private struct Finish {
+  var look = Look(), values = MaterialValues(), textures: [(Int, any MTLTexture, (any MTLSamplerState)?)] = [], modifiers: Modifiers?
+  var bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int
+  init(_ m: SCNMaterial, _ g: SCNGeometry?, opacity o: Float) {
+    bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front; blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
+    let model: Look.Model = switch m.lightingModel { case .constant: .constant; case .lambert: .lambert; case .phong: .phong; case .physicallyBased: .physical; case .shadowOnly: .shadow; default: .blinn }
+    look.model = model.rawValue
+    func put(_ p: SCNMaterialProperty, _ slot: Int, _ path: WritableKeyPath<MaterialValues, PropertyValues>) {
+      let c = simd_float4x4(p.contentsTransform), strength = p.seenIntensity
+      if let t = p.texture { textures.append((slot, t.picture, Drawing.sampler(p))); look.pictures |= 1 << Int32(slot) } else { values[keyPath: path].color = p.seen }
+      values[keyPath: path].x = SIMD4(c.columns.0.x, c.columns.1.x, c.columns.3.x, strength); values[keyPath: path].y = SIMD4(c.columns.0.y, c.columns.1.y, c.columns.3.y, 0)
     }
-    func pixel(_ x: Int, _ y: Int) -> SIMD4<Float> { level.pixels[wrapped(y, level.height, wrap.1) * level.width + wrapped(x, level.width, wrap.0)] }
-    var c: SIMD4<Float>
-    if nearest, wide <= 1 { c = pixel(Int(x.rounded(.down)), Int(y.rounded(.down))) } else {
-      let u = x - 0.5, v = y - 0.5, i = Int(u.rounded(.down)), j = Int(v.rounded(.down)), s = u - Float(i), t = v - Float(j)
-      let top = pixel(i, j) * (1 - s) + pixel(i + 1, j) * s, bottom = pixel(i, j + 1) * (1 - s) + pixel(i + 1, j + 1) * s
-      c = top * (1 - t) + bottom * t
+    func has(_ p: SCNMaterialProperty) -> Bool { !(p.contents == nil || p.contents is NSNull) }
+    put(m.diffuse, 0, \.diffuse); put(m.emission, 3, \.emission)
+    if !m.locksAmbientWithDiffuse, has(m.ambient) { put(m.ambient, 1, \.ambient); look.flags |= Look.Flag.ambient }
+    if has(m.specular) { put(m.specular, 2, \.specular); if m.specular.texture != nil || simd_length_squared(values.specular.color.xyz) > 0 { look.flags |= Look.Flag.specular } }
+    if has(m.transparent) { put(m.transparent, 4, \.transparent); look.flags |= Look.Flag.transparent } else { values.transparent.color = .one }
+    if has(m.multiply), m.multiply.color != .one || m.multiply.intensity != 1 { put(m.multiply, 6, \.multiply); look.flags |= Look.Flag.multiply } else { values.multiply.color = .one }
+    if m.normal.texture != nil { put(m.normal, 7, \.normal) }
+    if model == .physical { put(m.metalness, 8, \.metalness); put(m.roughness, 9, \.roughness) }
+    if has(m.ambientOcclusion) { put(m.ambientOcclusion, 10, \.occlusion); look.flags |= Look.Flag.occlusion }
+    if has(m.selfIllumination), m.selfIllumination.color != SIMD4(0, 0, 0, 1) { put(m.selfIllumination, 11, \.glow); look.flags |= Look.Flag.glow }
+    if m.transparencyMode == .rgbZero { look.flags |= Look.Flag.rgbZero }
+    if m.reflective.color == nil, let around = Around(m.reflective, ball: true), let picture = around.picture { look.mirror = around.kind; textures.append((13, picture, nil)); values.reflective.x.w = m.reflective.seenIntensity }
+    else if has(m.reflective) { values.reflective.color = m.reflective.seen; if values.reflective.color.xyz != .zero { look.mirror = 4 } }
+    let opacity = o * (blend == .alpha ? m.seenTransparency : 1); values.numbers = SIMD4(Float(m.shininess) * 128, opacity, Float(m.fresnelExponent), bothSides ? 1 : 0)   // the other ways to mix ignore the transparency
+    let seeThrough = m.diffuse.texture.map { !$0.opaque } ?? (values.diffuse.color.w < 0.999)
+    clear = opacity < 0.999 || look.flags & Look.Flag.transparent != 0 || blend != .alpha || model == .shadow || seeThrough
+    if m.shaderModifiers?.isEmpty == false || g?.shaderModifiers?.isEmpty == false {
+      modifiers = Modifiers(g?.shaderModifiers ?? [:], m.shaderModifiers ?? [:])
+      if let said = modifiers?.parsed.transparent { clear = said || blend != .alpha }
     }
-    c.x *= strength; c.y *= strength; c.z *= strength; return c
+    if !clear { look.flags |= Look.Flag.solid }
   }
 }
-
-private struct Look {
-  enum Model { case constant, lambert, blinn, phong, physical, shadow }
-  var model: Model, diffuse: Paint, ambient: Paint?, specular: Paint, emission: Paint, multiply: Paint?, transparent: Paint?, glow: Paint?, normal: Paint?, metal: Paint, rough: Paint, occlusion: Paint?
-  var shine: Float, opacity: Float, rgbZero: Bool, bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, hasSpecular = false, around: Surround?, shimmer = SIMD3<Float>.zero, edge: Float = 0, reflecting = false
-  init(_ m: SCNMaterial, opacity o: Float, view: simd_float4x4) {
-    func maybe(_ p: SCNMaterialProperty) -> Paint? { p.contents == nil ? nil : Paint(p) }
-    switch m.lightingModel { case .constant: model = .constant; case .lambert: model = .lambert; case .phong: model = .phong; case .physicallyBased: model = .physical; case .shadowOnly: model = .shadow; default: model = .blinn }
-    diffuse = Paint(m.diffuse); ambient = m.locksAmbientWithDiffuse ? nil : maybe(m.ambient); specular = Paint(m.specular); emission = Paint(m.emission)
-    multiply = m.multiply.color == SIMD4(1, 1, 1, 1) && m.multiply.intensity == 1 ? nil : maybe(m.multiply)
-    transparent = maybe(m.transparent); normal = m.normal.texture == nil ? nil : Paint(m.normal); metal = Paint(m.metalness); rough = Paint(m.roughness); occlusion = maybe(m.ambientOcclusion)
-    glow = m.selfIllumination.color == SIMD4(0, 0, 0, 1) ? nil : maybe(m.selfIllumination)
-    shine = Float(m.shininess) * 128; opacity = o * m.seenTransparency; rgbZero = m.transparencyMode == .rgbZero; bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front
-    blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
-    around = m.reflective.color == nil ? Surround(m.reflective, ball: true, view: view) : nil; if around == nil, m.reflective.contents != nil { shimmer = m.reflective.seen.xyz }; edge = Float(m.fresnelExponent); reflecting = around != nil || shimmer != .zero
-    hasSpecular = specular.levels != nil || simd_length_squared(specular.color.xyz) > 0
-    let seeThrough = diffuse.levels != nil ? !diffuse.opaque : (diffuse.color.w < 0.999), faint = opacity < 0.999, special = blend != .alpha || model == .shadow
-    clear = faint || transparent != nil || special || seeThrough
-  }
-}
-
-private struct Lamp {
-  enum Kind { case omni, directional, spot }
-  var kind: Kind, light: SIMD3<Float>, place: SIMD3<Float>, way: SIMD3<Float>, start: Float, end: Float, falloff: Float, inner: Float, outer: Float, mask: Int, shadow: Shadow.Map?
-}
-/// How far a light sees in every direction.
-private final class Shadow {
-  struct Map {
-    let size: Int, matrix: simd_float4x4, tint: SIMD4<Float>, radius: Float, depth: UnsafeMutablePointer<Float>, wide: Float, narrow: Float
-    @inline(__always) private func seen(_ p: SIMD3<Float>) -> SIMD4<Float> { let a = matrix.columns.0 * p.x, b = matrix.columns.1 * p.y; return a + b + matrix.columns.2 * p.z + matrix.columns.3 }
-    /// From 0 in full light to 1. Looks from a little above the surface, or it would be in its own shadow.
-    func cover(_ place: SIMD3<Float>, _ n: SIMD3<Float>, slope: Float) -> Float {
-      var c = seen(place); guard c.w > 0 else { return 0 }
-      c = seen(place + n * ((wide + narrow * c.w) * (0.5 + slope) * (2 + radius))); guard c.w > 0 else { return 0 }
-      let x = (c.x / c.w * 0.5 + 0.5) * Float(size) - 0.5, y = (c.y / c.w * 0.5 + 0.5) * Float(size) - 0.5, z = c.z / c.w - 0.0005
-      guard x > 0, y > 0, x < Float(size), y < Float(size), z < 1 else { return 0 }
-      let step = max(radius / 2, 0.5); var hit: Float = 0
-      for j in -2...2 { for i in -2...2 {
-        let u = Int(x + 0.5 + Float(i) * step), v = Int(y + 0.5 + Float(j) * step)
-        if u >= 0, v >= 0, u < size, v < size, depth[v * size + u] < z { hit += 1 }
-      } }
-      return hit / 25
-    }
-  }
-  let map: Map
-  init(_ map: Map) { self.map = map; map.depth.initialize(repeating: .infinity, count: map.size * map.size) }
-  deinit { map.depth.deallocate() }
-}
-
-private struct Vertex { var clip: SIMD4<Float>, world: SIMD3<Float>, normal: SIMD3<Float>, place: SIMD2<Float>, color: SIMD4<Float> }
-private struct Corner { var world: SIMD3<Float>, normal: SIMD3<Float>, place: SIMD2<Float>, color: SIMD4<Float> }   // each divided by w
-private struct Triangle {
-  var x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Float>, w: SIMD3<Float>, area: Double, a: Corner, b: Corner, c: Corner, item: Int32, front: Bool, top: Int32, bottom: Int32
-}
-private struct Item { var node: SCNNode, geometry: SCNGeometry, world: simd_float4x4, part: Int, look: Look, order: Int, distance: Float, mask: Int, casts: Bool }
-
-/// The light in a scene, as plain values.
-private struct Stage {
-  var lamps: UnsafeBufferPointer<Lamp>, ambient: SIMD3<Float>, eye: SIMD3<Float>, fogStart: Float, fogEnd: Float, fogPower: Float, fog: SIMD3<Float>, around: Surround?
-
-  func shade(_ look: borrowing Look, _ mask: Int, _ p: SIMD3<Float>, _ given: SIMD3<Float>, _ place: SIMD2<Float>, _ tint: SIMD4<Float>, _ spread: Float, _ t: borrowing Triangle) -> SIMD4<Float> {
-    var base = look.diffuse.at(place, spread) * tint, alpha = look.opacity * base.w
-    if let clear = look.transparent { let c = clear.at(place, spread); alpha *= look.rgbZero ? 1 - (0.212671 * c.x + 0.71516 * c.y + 0.072169 * c.z) : c.w }
-    if alpha <= 0 { return .zero }
-    var out: SIMD3<Float>
-    if look.model == .constant { out = base.xyz + look.emission.at(place, spread).xyz } else {
-      var n = simd_length_squared(given) > 0 ? simd_normalize(given) : given; if !t.front { n = -n }
-      if let map = look.normal { n = bend(n, map.at(place, spread), t) }
-      let v = simd_normalize(eye - p)
-      let physical = look.model == .physical, metal = physical ? max(0, min(1, look.metal.at(place, spread).x)) : 0, rough = physical ? max(0.045, min(1, look.rough.at(place, spread).x)) : 1
-      let f0 = SIMD3<Float>(repeating: 0.04) * (1 - metal) + base.xyz * metal, a2 = rough * rough * rough * rough
-      var light = SIMD3<Float>.zero, shine = SIMD3<Float>.zero, dark: Float = 0, darkTint = SIMD3<Float>.zero
-      for i in 0..<lamps.count where lamps[i].mask & mask != 0 {
-        let lamp = lamps[i]
-        var l = -lamp.way, power: Float = 1
-        if lamp.kind != .directional {
-          let d = lamp.place - p, far = simd_length(d); l = far > 0 ? d / far : n
-          if lamp.end > 0 { power = far >= lamp.end ? 0 : far <= lamp.start ? 1 : pow((lamp.end - far) / (lamp.end - lamp.start), lamp.falloff) }
-          if lamp.kind == .spot { let c = -simd_dot(l, lamp.way), s = max(0, min(1, (c - lamp.outer) / (lamp.inner - lamp.outer))); power *= s * s * (3 - 2 * s) }
-        }
-        let facing = simd_dot(n, l); if facing <= 0 || power <= 0 { continue }
-        var color = lamp.light * (power * facing)
-        if let shadow = lamp.shadow {
-          let c = shadow.cover(p, n, slope: 1 - facing) * shadow.tint.w
-          if c > 0 { dark = max(dark, c); darkTint = shadow.tint.xyz; color = color * (1 - c) + shadow.tint.xyz * color * c }
-        }
-        if physical {
-          let h = simd_normalize(l + v), nh = max(simd_dot(n, h), 0), nv = max(simd_dot(n, v), 1e-3), k = rough * rough / 2, e = nh * nh * (a2 - 1) + 1
-          let f = f0 + (1 - f0) * pow(1 - max(simd_dot(h, v), 0), 5), g = 1 / ((facing * (1 - k) + k) * (nv * (1 - k) + k)), d = a2 / (e * e)
-          light += color * (1 - f) * (1 - metal); shine += color * f * (d * g / 4)
-        } else {
-          light += color
-          if look.hasSpecular {
-            var s: Float = 0
-            if look.model == .blinn { s = pow(max(simd_dot(n, simd_normalize(l + v)), 0), look.shine) } else if look.model == .phong { s = pow(max(simd_dot(2 * simd_dot(n, l) * n - l, v), 0), look.shine) }
-            shine += color / facing * s
-          }
-        }
-      }
-      if look.model == .shadow { return SIMD4(darkTint * dark, dark) * look.opacity }
-      let open = look.occlusion?.at(place, spread).x ?? 1
-      out = base.xyz * light
-      out += (look.ambient?.at(place, spread).xyz ?? base.xyz * (1 - metal)) * ambient * open
-      if physical, let around {
-        let nv = max(simd_dot(n, v), 1e-3), mirrored = 2 * simd_dot(n, v) * n - v
-        out += base.xyz * around.falling(on: n) * ((1 - metal) * open)
-        out += around.at(mirrored, blur: rough) * reflects(f0, rough, nv) * open
-      }
-      if look.reflecting {
-        let facing = max(0, simd_dot(n, v)), mirrored = 2 * simd_dot(n, v) * n - v, part = look.edge > 0 ? pow(1 - facing, look.edge) : 1
-        if let around = look.around { out += around.at(mirrored, blur: 0) * part } else { out += look.shimmer * part }
-      }
-      if physical { out += shine + ambient * f0 * open } else if look.hasSpecular { out += shine * look.specular.at(place, spread).xyz }
-      if let glow = look.glow { out += base.xyz * glow.at(place, spread).xyz }
-      out += look.emission.at(place, spread).xyz
-    }
-    if let m = look.multiply { out *= m.at(place, spread).xyz }
-    if fogEnd > 0 { let f = pow(max(0, min(1, (simd_length(eye - p) - fogStart) / max(fogEnd - fogStart, 1e-6))), fogPower); out = out * (1 - f) + fog * f }
-    base = SIMD4(out, 1); return base * alpha
-  }
-  @inline(never) private func bend(_ n: SIMD3<Float>, _ c: SIMD4<Float>, _ t: borrowing Triangle) -> SIMD3<Float> {
-    let p0 = t.a.world / t.w.x, e1 = t.b.world / t.w.y - p0, e2 = t.c.world / t.w.z - p0, u0 = t.a.place / t.w.x, d1 = t.b.place / t.w.y - u0, d2 = t.c.place / t.w.z - u0, det = d1.x * d2.y - d2.x * d1.y
-    guard det != 0 else { return n }
-    var x = (e1 * d2.y - e2 * d1.y) / det; let y0 = (e1 * d2.x - e2 * d1.x) / det   // y0 points to smaller v, which is up in the picture
-    x = x - n * simd_dot(n, x); guard simd_length_squared(x) > 0 else { return n }; x = simd_normalize(x)
-    var y = simd_cross(n, x); if simd_dot(y, y0) < 0 { y = -y }
-    let v = c.xyz * 2 - 1; return simd_normalize(x * v.x + y * v.y + n * v.z)
-  }
-}
+private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, finish: Finish, order: Int, distance: Float, mask: Int, casts: Bool, thin: Bool }
 
 final class Painter {
   private let shot: Shot, scene: SCNScene
-  private var items: [Item] = [], lamps: [Lamp] = [], shadows: [Shadow] = [], ambient = SIMD3<Float>.zero, eye = simd_float4x4.same, camera: SCNCamera?, view = simd_float4x4.same
+  private var items: [Item] = [], lamps: [LampValues] = [], masks: [Int] = [], shadows: [Int: any MTLTexture] = [:], ambient = SIMD3<Float>.zero, eye = simd_float4x4.same, camera: SCNCamera?, plainLight = false, view = simd_float4x4.same
   private(set) var project = simd_float4x4.same
-  private var triangles: [Triangle] = []
+  private var lens = simd_float4x4.same
   static var drawnFaces = 0, drawnNodes = 0
 
-  init(_ scene: SCNScene, _ shot: Shot) { (self.scene, self.shot) = (scene, shot); prepare() }
+  private let canvas: Canvas, buffer: any MTLCommandBuffer
+  init(_ scene: SCNScene, _ shot: Shot, _ canvas: Canvas = Canvas()) { (self.scene, self.shot, self.canvas) = (scene, shot, canvas); buffer = Drawing.queue.makeCommandBuffer()!; prepare() }
 
   /// The camera's place and lens, also when the scene has none.
   static func eye(_ scene: SCNScene, _ pointOfView: SCNNode?, _ time: Double) -> (simd_float4x4, SCNCamera) {
@@ -198,6 +77,7 @@ final class Painter {
   }
 
   private func prepare() {
+    SCNIKConstraint.solve(scene.rootNode, shot.time)
     let (world, lens) = Painter.eye(scene, shot.pointOfView, shot.time)
     let p = world.parts; eye = simd_float4x4(position: p.position, p.turn, scale: .one); camera = lens; view = eye.inverse; SCNBillboardConstraint.camera = eye
     var lights: [(SCNLight, simd_float4x4)] = [], reach: (Float, Float) = (.infinity, 0), casters: (min: SIMD3<Float>, max: SIMD3<Float>)?
@@ -209,37 +89,56 @@ final class Painter {
       if var g = n.geometry, n.categoryBitMask & lens.categoryBitMask != 0 {
         let first = g.mesh.box, center = m.point((first.min + first.max) / 2), distance = simd_length(center - eye.columns.3.xyz)
         if let levels = g.levelsOfDetail, let level = levels.filter({ $0.worldSpaceDistance > 0 && Float($0.worldSpaceDistance) <= distance }).max(by: { $0.worldSpaceDistance < $1.worldSpaceDistance }) { if let other = level.geometry { g = other } else { return n.childNodes.forEach { visit($0, m, alpha) } } }
-        for corner in corners(g.mesh.box) {
+        let (mesh, m) = n.shape(g, m, at: shot.time)
+        for corner in corners(mesh.box) {
           let p = m.point(corner), z = -view.point(p).z
           reach = (min(reach.0, z), max(reach.1, z)); if n.castsShadow, !(g is SCNFloor) { casters = casters.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
         }
-        for part in g.mesh.parts.indices {
-          items.append(Item(node: n, geometry: g, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha, view: view), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
+        for part in mesh.parts.indices {
+          let material = g.material(for: part) ?? SCNMaterial()
+          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, finish: Finish(material, g, opacity: alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow, thin: material.fillMode == .lines))
+        }
+      }
+      for cloud in n.clouds {
+        cloud.draw(cloud.frame ?? m, eye, shot.time) { mesh, one in
+          var finish = Finish(one.system.material, nil, opacity: alpha); finish.clear = true; finish.look.flags &= ~Look.Flag.solid; one.shape.materials = []
+          for corner in corners(mesh.box) { let z = -view.point(corner).z; reach = (min(reach.0, z), max(reach.1, z)) }
+          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, finish: finish, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false, thin: false))
         }
       }
       for c in n.childNodes { visit(c, m, alpha) }
     }
     visit(scene.rootNode, .same, 1)
-    project = lens.projection(Float(shot.width) / Float(max(shot.height, 1)), reach: reach) * view
+    self.lens = lens.projection(Float(shot.width) / Float(max(shot.height, 1)), reach: reach); project = self.lens * view
     // First what covers, from the front; then what lets light through, from the back.
-    items.sort { ($0.order, $0.look.clear ? 1 : 0, $0.look.clear ? -$0.distance : $0.distance) < ($1.order, $1.look.clear ? 1 : 0, $1.look.clear ? -$1.distance : $1.distance) }
+    items.sort { ($0.order, $0.finish.clear ? 1 : 0, $0.finish.clear ? -$0.distance : $0.distance) < ($1.order, $1.finish.clear ? 1 : 0, $1.finish.clear ? -$1.distance : $1.distance) }
 
-    if shot.defaultLight, !lights.contains(where: { $0.0.type != .ambient && $0.0.type != .probe }) { lights.append((SCNLight(), eye)) }
+    // What is around a scene lights it too, so such a scene gets no light of its own.
+    if shot.defaultLight, scene.lightingEnvironment.contents == nil, !lights.contains(where: { $0.0.type != .ambient && $0.0.type != .probe }) { let ahead = SCNLight(); ahead.type = .directional; lights.append((ahead, eye)); plainLight = true }
     for (light, m) in lights {
-      let color = light.light, way = simd_length(m.columns.2.xyz) > 0 ? -simd_normalize(m.columns.2.xyz) : SIMD3(0, 0, -1), place = m.columns.3.xyz, kind: Lamp.Kind
-      switch light.type { case .ambient: ambient += color; continue; case .probe: continue; case .directional: kind = .directional; case .spot: kind = .spot; default: kind = .omni }
+      let color = light.light, way = simd_length(m.columns.2.xyz) > 0 ? -simd_normalize(m.columns.2.xyz) : SIMD3(0, 0, -1), place = m.columns.3.xyz, kind: Float
+      switch light.type { case .ambient: ambient += color; continue; case .probe: continue; case .directional: kind = 1; case .spot: kind = 2; default: kind = 0 }
+      guard lamps.count < 32 else { Missing.tell("a scene with more than 32 lights is drawn with the first 32."); break }
       let inner = Float(light.spotInnerAngle) * .pi / 360, outer = max(Float(light.spotOuterAngle) * .pi / 360, inner + 0.001)
-      var lamp = Lamp(kind: kind, light: color, place: place, way: way, start: Float(light.attenuationStartDistance), end: Float(light.attenuationEndDistance), falloff: Float(light.attenuationFalloffExponent), inner: cos(inner), outer: cos(outer), mask: light.categoryBitMask, shadow: nil)
-      if light.castsShadow, kind != .omni, let casters { lamp.shadow = cast(light, m, casters, outer) }
-      lamps.append(lamp)
+      var lamp = LampValues(light: SIMD4(color, kind), place: view * SIMD4(place, 1), way: view * SIMD4(way, 0), reach: SIMD4(Float(light.attenuationStartDistance), Float(light.attenuationEndDistance), Float(light.attenuationFalloffExponent), 0), cone: SIMD4(cos(inner), cos(outer), Float(light.shadowSampleCount), light.shadowMode == .deferred ? 1 : 0))
+      if light.castsShadow, kind != 0, let casters, shadows.count < 4 { cast(light, m, casters, outer, &lamp); }
+      if lamp.map.x > 0, lamps.count > 3 {   // the shaders look for shadows at the first four
+        let free = (0..<4).first { shadows[$0] == nil }!; shadows[free] = shadows[lamps.count]; shadows[lamps.count] = nil
+        lamps.append(lamps[free]); masks.append(masks[free]); lamps[free] = lamp; masks[free] = light.categoryBitMask; continue
+      }
+      lamps.append(lamp); masks.append(light.categoryBitMask)
     }
-    if let c = scene.lightingEnvironment.contents, !(c is NSNull), scene.lightingEnvironment.color != nil { ambient += scene.lightingEnvironment.seen.xyz }
-    collect()
   }
 
-  private func cast(_ light: SCNLight, _ m: simd_float4x4, _ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ outer: Float) -> Shadow.Map {
+  private func cast(_ light: SCNLight, _ m: simd_float4x4, _ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ outer: Float, _ lamp: inout LampValues) {
     let p = m.parts, back: simd_float4x4, lens: simd_float4x4, middle = (box.min + box.max) / 2, r = max(simd_length(box.max - box.min) / 2, 1e-3)
-    if light.type == .directional {
+    var wideness = r
+    if light.type == .directional, !light.automaticallyAdjustsShadowProjection {
+      // The app says itself which box in front of the light the map covers.
+      let near = Float(light.zNear), far = max(Float(light.zFar), near + 1e-3); wideness = max(Float(light.orthographicScale), 1e-3)
+      back = simd_float4x4(position: p.position, p.turn, scale: .one).inverse
+      lens = simd_float4x4(columns: (SIMD4(1 / wideness, 0, 0, 0), SIMD4(0, 1 / wideness, 0, 0), SIMD4(0, 0, -2 / (far - near), 0), SIMD4(0, 0, -(far + near) / (far - near), 1)))
+    } else if light.type == .directional {
       back = simd_float4x4(position: middle, p.turn, scale: .one).inverse
       lens = simd_float4x4(columns: (SIMD4(1 / r, 0, 0, 0), SIMD4(0, 1 / r, 0, 0), SIMD4(0, 0, -1 / r, 0), SIMD4(0, 0, 0, 1)))
     } else {
@@ -247,215 +146,167 @@ final class Painter {
       let far = simd_length(middle - p.position) + r, near = max(far / 200, min(Float(light.zNear), far / 2)), f = 1 / tan(min(outer, 1.5))
       lens = simd_float4x4(columns: (SIMD4(f, 0, 0, 0), SIMD4(0, f, 0, 0), SIMD4(0, 0, -(far + near) / (far - near), -1), SIMD4(0, 0, -2 * far * near / (far - near), 0)))
     }
-    let size = light.shadowMapSize.width > 0 ? min(4096, Int(light.shadowMapSize.width)) : 1024, tint = (light.shadowColor as? UIColor).map { linear($0.cgColor) } ?? SIMD4(0, 0, 0, 0.5)
+    let size = light.shadowMapSize.width > 0 ? min(4096, Int(light.shadowMapSize.width)) : 1024, tint = (light.shadowColor as? UIColor).map { linear($0.cgColor) } ?? SIMD4(0, 0, 0, 1)
     // How wide one place of the map is: everywhere the same, or growing with the distance
-    let even = light.type == .directional, wide = even ? 2 * r / Float(size) : 0, narrow = even ? 0 : 2 * tan(min(outer, 1.5)) / Float(size)
-    let made = Shadow(.init(size: size, matrix: lens * back, tint: tint, radius: Float(light.shadowRadius), depth: .allocate(capacity: size * size), wide: wide, narrow: narrow)), shadow = made.map; shadows.append(made)
-    for item in items where item.casts && item.look.model != .shadow && item.mask & light.categoryBitMask != 0 && !(item.geometry is SCNFloor) {
-      let mesh = item.geometry.mesh, part = mesh.parts[item.part], all = shadow.matrix * item.world; guard part.type != .line, part.type != .point else { continue }
-      let clip = mesh.points.map { all * SIMD4($0, 1) }
-      for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
-        let (a, b, c) = (clip[Int(part.faces[i])], clip[Int(part.faces[i + 1])], clip[Int(part.faces[i + 2])]); guard a.w > 1e-4, b.w > 1e-4, c.w > 1e-4 else { continue }
-        let half = Float(size) / 2, x = (SIMD3(a.x / a.w, b.x / b.w, c.x / c.w) + 1) * half - 0.5, y = (SIMD3(a.y / a.w, b.y / b.w, c.y / c.w) + 1) * half - 0.5, z = SIMD3(a.z / a.w, b.z / b.w, c.z / c.w)
-        let area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); guard area != 0, x.max() > 0, y.max() > 0, x.min() < Float(size), y.min() < Float(size) else { continue }
-        let x0 = max(0, Int(x.min().rounded(.up))), x1 = min(size - 1, Int(min(x.max(), Float(size)))), y0 = max(0, Int(y.min().rounded(.up))), y1 = min(size - 1, Int(min(y.max(), Float(size))))
-        guard x0 <= x1, y0 <= y1 else { continue }
-        for j in y0...y1 { for k in x0...x1 {
-          let u = ((x[1] - Float(k)) * (y[2] - Float(j)) - (x[2] - Float(k)) * (y[1] - Float(j))) / area, v = ((x[2] - Float(k)) * (y[0] - Float(j)) - (x[0] - Float(k)) * (y[2] - Float(j))) / area, w = 1 - u - v
-          if u >= 0, v >= 0, w >= 0 { let d = u * z[0] + v * z[1] + w * z[2]; if d < shadow.depth[j * size + k] { shadow.depth[j * size + k] = d } }
-        } }
-      }
+    let even = light.type == .directional, wide = even ? 2 * wideness / Float(size) : 0, narrow = even ? 0 : 2 * tan(min(outer, 1.5)) / Float(size), all = Painter.halves * lens * back
+    lamp.tint = tint; lamp.map = SIMD4(Float(size), Float(light.shadowRadius), wide, narrow); lamp.shadow = all * eye
+    let pass = MTLRenderPassDescriptor(), index = lamps.count; pass.depthAttachment.texture = canvas.texture("shadow \(index)", .depth32Float, size, size); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .store; pass.depthAttachment.clearDepth = 1
+    guard let map = pass.depthAttachment.texture, let way = Drawing.pipeline(Way(vertex: "scn_depth", fragment: nil, blend: nil, modifiers: nil)), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+    e.setRenderPipelineState(way); e.setDepthStencilState(Drawing.depth(reads: true, writes: true, equal: false)); shadows[index] = map
+    for item in items where item.casts && item.finish.look.model != Look.Model.shadow.rawValue && item.mask & light.categoryBitMask != 0 && !(item.geometry is SCNFloor) {
+      let part = item.mesh.parts[item.part]; guard part.type != .line, part.type != .point, let points = item.mesh.buffers.points, let faces = item.mesh.buffers.faces[item.part] else { continue }
+      var place = all * item.world; e.setVertexBytes(&place, length: 64, index: 0); e.setVertexBuffer(points, offset: 0, index: 2)
+      e.drawIndexedPrimitives(type: .triangle, indexCount: part.faces.count / 3 * 3, indexType: .uint32, indexBuffer: faces, indexBufferOffset: 0)
     }
-    return shadow
+    e.endEncoding()
   }
-
-  /// All faces as triangles on the screen.
-  private func collect() {
-    let half = SIMD2(Float(shot.width) / 2, Float(shot.height) / 2); var done = Set<ObjectIdentifier>()
-    func add(_ a: Vertex, _ b: Vertex, _ c: Vertex, _ item: Int, always: Bool = false) {
-      func screen(_ v: Vertex) -> (Double, Double) { (Double(half.x) * (1 + Double(v.clip.x) / Double(v.clip.w)), Double(half.y) * (1 - Double(v.clip.y) / Double(v.clip.w))) }
-      let p = screen(a), q = screen(b), r = screen(c), area = (q.0 - p.0) * (r.1 - p.1) - (r.0 - p.0) * (q.1 - p.1), front = area < 0, look = items[item].look
-      if area == 0 || !area.isFinite { return }
-      if !always, !look.bothSides, front == look.frontCulled { return }
-      let top = min(p.1, q.1, r.1), bottom = max(p.1, q.1, r.1), left = min(p.0, q.0, r.0), right = max(p.0, q.0, r.0)
-      if bottom < 0 || right < 0 || top > Double(shot.height) || left > Double(shot.width) { return }
-      func corner(_ v: Vertex) -> Corner { let o = 1 / v.clip.w; return Corner(world: v.world * o, normal: v.normal * o, place: v.place * o, color: v.color * o) }
-      triangles.append(Triangle(x: SIMD3(p.0, q.0, r.0), y: SIMD3(p.1, q.1, r.1), z: SIMD3(a.clip.z / a.clip.w, b.clip.z / b.clip.w, c.clip.z / c.clip.w), w: SIMD3(1 / a.clip.w, 1 / b.clip.w, 1 / c.clip.w), area: area,
-        a: corner(a), b: corner(b), c: corner(c), item: Int32(item), front: always || front, top: Int32(max(0, top)), bottom: Int32(min(Double(shot.height - 1), bottom))))
-    }
-    func between(_ a: Vertex, _ b: Vertex, _ t: Float) -> Vertex {
-      Vertex(clip: a.clip + (b.clip - a.clip) * t, world: a.world + (b.world - a.world) * t, normal: a.normal + (b.normal - a.normal) * t, place: a.place + (b.place - a.place) * t, color: a.color + (b.color - a.color) * t)
-    }
-    func behind(_ v: Vertex) -> Float { v.clip.z + v.clip.w }   // below 0 it is nearer than the near plane
-    func face(_ a: Vertex, _ b: Vertex, _ c: Vertex, _ item: Int) {
-      let d = (behind(a), behind(b), behind(c)); if d.0 > 0, d.1 > 0, d.2 > 0 { return add(a, b, c, item) }
-      if d.0 <= 0, d.1 <= 0, d.2 <= 0 { return }
-      let all = [a, b, c]; var kept: [Vertex] = []
-      for i in 0..<3 { let u = all[i], v = all[(i + 1) % 3], p = behind(u), q = behind(v); if p > 0 { kept.append(u) }; if (p > 0) != (q > 0) { var n = between(u, v, p / (p - q)); n.clip.w = max(n.clip.w, 1e-6); kept.append(n) } }
-      for i in 1..<max(kept.count - 1, 1) { add(kept[0], kept[i], kept[i + 1], item) }
-    }
-    /// A line or a point as a flat piece of the screen.
-    func line(_ a: Vertex, _ b: Vertex, _ item: Int) {
-      var a = a, b = b; let p = behind(a), q = behind(b); if p <= 0, q <= 0 { return }
-      if p <= 0 { a = between(b, a, q / (q - p) * 0.999) } else if q <= 0 { b = between(a, b, p / (p - q) * 0.999) }
-      let from = SIMD2(a.clip.x, a.clip.y) / a.clip.w * half, to = SIMD2(b.clip.x, b.clip.y) / b.clip.w * half; var d = to - from; d = simd_length(d) > 0 ? simd_normalize(d) : SIMD2(1, 0)
-      let side = SIMD2(-d.y, d.x) * max(shot.scale / 2, 0.5) / half
-      func moved(_ v: Vertex, _ by: SIMD2<Float>) -> Vertex { var v = v; v.clip.x += by.x * v.clip.w; v.clip.y += by.y * v.clip.w; return v }
-      let (s, t, u, v) = (moved(a, side), moved(a, -side), moved(b, -side), moved(b, side)); add(s, t, u, item, always: true); add(s, u, v, item, always: true)
-    }
-    for (index, item) in items.enumerated() {
-      let mesh = item.geometry.mesh, part = mesh.parts[item.part], turned = item.world.inverse.transpose, all = project * item.world
-      if outside(mesh.box, all) { continue }
-      done.insert(ObjectIdentifier(item.node))
-      var made = [Vertex?](repeating: nil, count: mesh.points.count)
-      func vertex(_ i: Int32) -> Vertex {
-        let i = Int(i); if let v = made[i] { return v }
-        let w = item.world * SIMD4(mesh.points[i], 1), n = turned.vector(mesh.normals[i]), long = simd_length(n)
-        let v = Vertex(clip: project * w, world: w.xyz, normal: long > 0 ? n / long : n, place: mesh.places[i], color: mesh.colors.isEmpty ? .one : mesh.colors[i]); made[i] = v; return v
-      }
-      let f = part.faces, thin = item.geometry.materials.isEmpty ? false : item.geometry.material(for: item.part)?.fillMode == .lines
-      switch part.type {
-      case .line: for i in stride(from: 0, to: f.count - 1, by: 2) { line(vertex(f[i]), vertex(f[i + 1]), index) }
-      case .point:
-        for i in f {
-          let v = vertex(i); guard behind(v) > 0 else { continue }
-          let s = SIMD2(repeating: max(part.pointSize * shot.scale, 1) / 2) / half * v.clip.w
-          func at(_ x: Float, _ y: Float) -> Vertex { var c = v; c.clip.x += x * s.x; c.clip.y += y * s.y; return c }
-          add(at(-1, -1), at(1, -1), at(1, 1), index, always: true); add(at(-1, -1), at(1, 1), at(-1, 1), index, always: true)
-        }
-      default:
-        for i in stride(from: 0, to: f.count - 2, by: 3) {
-          let (a, b, c) = (vertex(f[i]), vertex(f[i + 1]), vertex(f[i + 2]))
-          if thin { line(a, b, index); line(b, c, index); line(c, a, index) } else { face(a, b, c, index) }
-        }
-      }
-    }
-    Painter.drawnFaces = triangles.count; Painter.drawnNodes = done.count
-  }
+  /// From depths between -1 and 1 to ones between 0 and 1.
+  private static let halves = simd_float4x4(columns: (SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, 0.5, 0), SIMD4(0, 0, 0.5, 1)))
 
   // MARK: The picture
 
-  private static let spots: [Int: [(Double, Double)]] = [1: [(0.5, 0.5)], 2: [(0.25, 0.25), (0.75, 0.75)], 4: [(0.375, 0.125), (0.875, 0.375), (0.125, 0.625), (0.625, 0.875)]]
-  private static let bytes: [UInt8] = (0...4096).map { let c = Float($0) / 4096; return UInt8(((c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055) * 255).rounded()) }
-
   func picture() -> CGImage? {
-    let width = shot.width, height = shot.height, rows = 16, bands = (height + rows - 1) / rows, count = width * height * 4
-    guard width > 0, height > 0 else { return nil }
-    let out = UnsafeMutablePointer<UInt8>.allocate(capacity: count)
-    var lists = [[Int32]](repeating: [], count: bands)
-    for (i, t) in triangles.enumerated() where t.bottom >= t.top { for b in Int(t.top) / rows...Int(t.bottom) / rows { lists[b].append(Int32(i)) } }
-    let back = backdrop(), sky = Surround(scene.background, ball: false, view: view), fog = (scene.fogColor as? UIColor).map { linear($0.cgColor).xyz } ?? .one
-    nonisolated(unsafe) let me = self, target = out, all = lists
-    lamps.withUnsafeBufferPointer { lamps in
-      nonisolated(unsafe) let stage = Stage(lamps: lamps, ambient: ambient, eye: eye.columns.3.xyz, fogStart: Float(scene.fogStartDistance), fogEnd: Float(scene.fogEndDistance), fogPower: Float(max(scene.fogDensityExponent, 0.001)), fog: fog, around: scene.lightingEnvironment.color == nil ? Surround(scene.lightingEnvironment, ball: true, view: view, soft: true) : nil)
-      DispatchQueue.concurrentPerform(iterations: bands) { b in me.band(b * rows, min(height, (b + 1) * rows), all[b], back, sky, stage, target) }
-    }
-    let data = Data(bytesNoCopy: out, count: count, deallocator: .custom { p, _ in p.assumingMemoryBound(to: UInt8.self).deallocate() })
-    guard let provider = CGDataProvider(data: data as CFData) else { return nil }
-    return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    guard let t = draw() else { return nil }
+    return _simPixels(t, opaque: false, linear: false) { CGImage._sim(rgba: $0, width: t.width, height: t.height, bytesPerRow: $1, opaque: isOpaque) }
   }
-  /// The scene's background, stretched over the view.
-  private func backdrop() -> (Paint?, SIMD4<Float>) {
-    guard scene.background.contents != nil else { return (nil, shot.background) }
-    if scene.background.texture != nil { return (Paint(scene.background), shot.background) }
-    guard scene.background.color != nil else { return (nil, shot.background) }
-    let c = scene.background.seen; return (nil, SIMD4(c.xyz * c.w, c.w))
+  private var isOpaque: Bool { shot.background.w >= 0.999 }
+
+  /// Draws everything, and returns what it drew into.
+  private func draw() -> (any MTLTexture)? {
+    let width = shot.width, height = shot.height; guard width > 0, height > 0 else { return nil }
+    let projection = Painter.halves * lens, effects = shot.pointOfView?.camera.flatMap { Effects($0, width, height, projection: projection, canvas) }
+    let format = effects == nil ? MTLPixelFormat.rgba8Unorm_srgb : .rgba16Float, samples = shot.samples
+    let pass = MTLRenderPassDescriptor(), first = pass.colorAttachments[0]!, end = canvas.texture("end", .rgba8Unorm_srgb, width, height), whole = effects == nil ? end : canvas.texture("whole", format, width, height)
+    if samples > 1 { first.texture = canvas.texture("samples", format, width, height, samples: samples, .renderTarget); first.resolveTexture = whole; first.storeAction = .multisampleResolve } else { first.texture = whole; first.storeAction = .store }
+    var ground = shot.background; let plain = scene.background.contents == nil || scene.background.contents is NSNull ? nil : scene.background.color
+    if plain != nil { let c = scene.background.seen; ground = SIMD4(c.xyz * c.w, c.w) }
+    first.loadAction = .clear; first.clearColor = MTLClearColor(red: Double(ground.x), green: Double(ground.y), blue: Double(ground.z), alpha: Double(ground.w))
+    pass.depthAttachment.texture = canvas.texture("depth", .depth32Float, width, height, samples: samples); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .dontCare; pass.depthAttachment.clearDepth = 1
+    var sky = plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull)
+    if sky, let target = first.texture, fillSky(target) { sky = false; first.loadAction = .load }
+    var depths: (any MTLTexture)?   // for what is out of focus
+    if effects?.focused == true { depths = samples > 1 ? canvas.texture("depths", .depth32Float, width, height) : pass.depthAttachment.texture; if samples > 1 { pass.depthAttachment.resolveTexture = depths; pass.depthAttachment.storeAction = .multisampleResolve } else { pass.depthAttachment.storeAction = .store } }
+    guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+
+    var frame = FrameValues()
+    frame.view = view; frame.inverseView = eye; frame.projection = projection; frame.viewProjection = projection * view; frame.ambient = SIMD4(ambient, 1)
+    frame.viewToCube = simd_float4x4(columns: (SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, -1, 0), SIMD4(0, 0, 0, 1))) * simd_float4x4(columns: (eye.columns.0, eye.columns.1, eye.columns.2, SIMD4(0, 0, 0, 1)))
+    let start = Float(scene.fogStartDistance), stop = Float(scene.fogEndDistance), k = 1 / max(stop - start, 1e-6), fogged = stop > 0
+    frame.fog = SIMD3(-k, 1 + start * k, Float(max(scene.fogDensityExponent, 0.001))); frame.fogColor = (scene.fogColor as? UIColor).map { linear($0.cgColor) } ?? .one
+    let time = Float(shot.sceneTime); frame.time = time; frame.sinTime = sin(time); frame.cosTime = cos(time); frame.random = Float.random(in: 0..<1); frame.size = SIMD4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
+    e.setVertexBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0); e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0)
+
+    let around = scene.lightingEnvironment.color == nil ? Around(scene.lightingEnvironment, ball: false) : nil, sides = items.contains { $0.finish.look.model == Look.Model.physical.rawValue } ? around?.reflected() : nil, usual = around == nil && plainLight
+    var stage = StageValues(count: SIMD4(Int32(lamps.count), 0, 0, 0), around: SIMD4(scene.lightingEnvironment.seenIntensity, Float(Around.levels - 1), 0, 0)), soft = (usual ? Around.usual : sides == nil ? nil : around?.soft().map { $0 * stage.around.x }) ?? Array(repeating: .zero, count: 9)
+    e.setFragmentBytes(&stage, length: MemoryLayout<StageValues>.stride, index: 3); e.setFragmentBytes(&soft, length: 144, index: 5)
+    if lamps.isEmpty { e.setFragmentBytes([LampValues(light: .zero, place: .zero, way: .zero, reach: .zero, cone: .zero)], length: MemoryLayout<LampValues>.stride, index: 4) }
+    else { e.setFragmentBuffer(Drawing.device.makeBuffer(bytes: lamps, length: MemoryLayout<LampValues>.stride * lamps.count, options: []), offset: 0, index: 4) }
+    if let sides { e.setFragmentTexture(sides, index: 12) }
+    if let any = shadows.values.first { for i in 0..<4 { e.setFragmentTexture(shadows[i] ?? any, index: 14 + i) } }
+
+    let way = { (item: Item) in self.way(item, fogged: fogged, around: sides != nil ? 1 : usual ? 4 : 0, samples: samples, format: format, opaque: ground.w >= 0.999) }
+    Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
+    var faces = 0, nodes = Set<ObjectIdentifier>()
+    // The background comes after what covers it, unless that leaves no trace in the depths.
+    let late = items.allSatisfy { $0.finish.clear || $0.finish.writes && $0.order == 0 }
+    func drawSky() { self.sky(e, format); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
+    if sky, !late { drawSky() }
+    for item in items {
+      if sky, item.finish.clear || item.order > 0 { drawSky() }
+      let mesh = item.mesh, part = mesh.parts[item.part], all = project * item.world; if part.faces.isEmpty || outside(mesh.box, all) { continue }
+      var values = item.finish.values
+      for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
+      let quads = drawsQuads(item); var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
+      if made == nil, modified != nil {   // As Apple's, what can't be built is drawn in magenta.
+        modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
+      }
+      guard let made else { continue }
+      nodes.insert(ObjectIdentifier(item.node))
+      e.setRenderPipelineState(made); e.setDepthStencilState(Drawing.depth(reads: item.finish.reads, writes: item.finish.writes, equal: item.finish.clear))
+      e.setCullMode(quads || item.finish.bothSides ? .none : item.finish.frontCulled ? .front : .back); e.setFrontFacing(.counterClockwise)
+      e.setFragmentBytes(&values, length: MemoryLayout<MaterialValues>.stride, index: 2)
+      for (slot, picture, sampler) in item.finish.textures { e.setFragmentTexture(picture, index: slot); if let sampler { e.setFragmentSamplerState(sampler, index: slot) } }
+      let modelView = view * item.world, inverse = item.world.inverse, box = mesh.box
+      var node = NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: modified == nil ? .same : (projection * modelView).inverse, box: box, worldBox: box)
+      if modified != nil { let all = corners(box).map(item.world.point); node.worldBox = all.dropFirst().reduce((all[0], all[0])) { (simd_min($0.0, $1), simd_max($0.1, $1)) } }
+      e.setVertexBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1); e.setFragmentBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1)
+      if let modified { modified.bind(e, item.node, item.geometry, item.geometry.material(for: item.part)) }
+      if quads {
+        let list = self.quads(item, part); faces += list.count / 3; guard let b = list.withUnsafeBytes({ $0.count == 0 ? nil : Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }) else { continue }
+        e.setVertexBuffer(b, offset: 0, index: 2); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: list.count); continue
+      }
+      let b = mesh.buffers; guard let indices = b.faces[item.part] else { continue }
+      e.setVertexBuffer(b.points, offset: 0, index: 2); e.setVertexBuffer(b.normals, offset: 0, index: 3); e.setVertexBuffer(b.places, offset: 0, index: 4); if b.colors != nil { e.setVertexBuffer(b.colors, offset: 0, index: 5) }
+      if modified != nil { e.setVertexBuffer(mesh.tangents, offset: 0, index: 6); e.setVertexBuffer(b.places, offset: 0, index: 7) }
+      e.drawIndexedPrimitives(type: .triangle, indexCount: part.faces.count / 3 * 3, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0); faces += part.faces.count / 3
+    }
+    if sky { drawSky() }
+    e.endEncoding(); if let effects, let whole, let end { effects.run(buffer, canvas, whole, depths, to: end) }
+    buffer.commit(); buffer.waitUntilCompleted(); effects?.adapt(canvas)
+    Painter.drawnFaces = faces; Painter.drawnNodes = nodes.count
+    return end
   }
 
-  private func band(_ from: Int, _ to: Int, _ list: [Int32], _ back: (Paint?, SIMD4<Float>), _ sky: Surround?, _ stage: Stage, _ out: UnsafeMutablePointer<UInt8>) {
-    let width = shot.width, spots = Painter.spots[shot.samples]!, n = spots.count, size = width * (to - from) * n
-    let colors = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: size), depths = UnsafeMutablePointer<Float>.allocate(capacity: size); defer { colors.deallocate(); depths.deallocate() }
-    depths.initialize(repeating: 1, count: size); colors.initialize(repeating: back.1, count: size)
-    if let sky {
-      // Two places on the way to a pixel give its direction, whatever the lens.
-      let back = project.inverse
-      func ahead(_ x: Float, _ y: Float) -> SIMD3<Float> { let a = back * SIMD4(x, y, 0, 1), b = back * SIMD4(x, y, 0.9, 1); return simd_normalize(b.xyz / b.w - a.xyz / a.w) }
-      for y in from..<to { for x in 0..<width {
-        let c = SIMD4(sky.at(ahead((Float(x) + 0.5) / Float(width) * 2 - 1, 1 - (Float(y) + 0.5) / Float(shot.height) * 2), blur: 0), 1)
-        for s in 0..<n { colors[((y - from) * width + x) * n + s] = c }
-      } }
-    } else if let paint = back.0 {
-      for y in from..<to { for x in 0..<width {
-        let c = paint.at(SIMD2((Float(x) + 0.5) / Float(width), (Float(y) + 0.5) / Float(shot.height)), 1 / Float(width)), p = SIMD4(c.xyz * c.w, c.w)
-        for s in 0..<n { colors[((y - from) * width + x) * n + s] = p }
-      } }
+  private func drawsQuads(_ item: Item) -> Bool { let type = item.mesh.parts[item.part].type; return item.thin || type == .line || type == .point }
+  private func way(_ item: Item, fogged: Bool, around: Int32, samples: Int, format: MTLPixelFormat, opaque: Bool) -> Way {
+    var look = item.finish.look; let quads = drawsQuads(item)
+    if fogged { look.flags |= Look.Flag.fog }; if !shadows.isEmpty { look.flags |= Look.Flag.shadows }; if !item.mesh.colors.isEmpty { look.flags |= Look.Flag.colors }
+    if look.model == Look.Model.physical.rawValue { look.around = around }; if quads { look.flags |= Look.Flag.corners }
+    return Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: item.finish.clear ? item.finish.blend : nil, mask: opaque ? item.finish.mask & 14 : item.finish.mask, samples: samples, color: format, modifiers: item.finish.modifiers)
+  }
+
+  /// A cube around everything, straight into the memory that the rest is drawn over. It needs no shader, and no question for each pixel.
+  private func fillSky(_ target: any MTLTexture) -> Bool {
+    let p = scene.background; guard let around = Around(p, ball: false), around.kind == 1, let sides = around.texture.sides, let to = _simMemory(target) else { return false }
+    var all = ScnSky(); let back = (Painter.halves * self.project).inverse
+    withUnsafeMutableBytes(of: &all.back) { out in withUnsafeBytes(of: back) { out.copyMemory(from: $0) } }
+    all.intensity = p.seenIntensity; all.sides = UnsafePointer(sides.pixels); all.side = Int32(sides.side); all.width = Int32(target.width); all.height = Int32(target.height); all.samples = Int32(target.sampleCount)
+    all.out = to.bytes.assumingMemoryBound(to: UInt8.self); all.stride = Int64(to.stride); all.slice = Int64(to.slice); all.half = target.pixelFormat == .rgba16Float
+    nonisolated(unsafe) let sky = all, texture = around.texture
+    _simRun(buffer) { Effects.rows(target.height) { a, b in withUnsafePointer(to: sky) { scn_sky_rows($0, a, b) } }; _ = texture }
+    return true
+  }
+  /// The scene's background: a picture stretched over the view, or what is around the camera
+  private func sky(_ e: any MTLRenderCommandEncoder, _ format: MTLPixelFormat) {
+    let p = scene.background; guard let texture = p.texture else { return }
+    var look = Look(), numbers = SIMD4<Float>(p.seenIntensity, 0, 0, 0), back = (Painter.halves * project).inverse, moved = PropertyValues()
+    if let around = Around(p, ball: false), let picture = around.picture { look.around = around.kind; e.setFragmentTexture(picture, index: 12) } else {
+      look.pictures = 1; e.setFragmentTexture(texture.picture, index: 0); e.setFragmentSamplerState(Drawing.sampler(p), index: 0)
+      let c = simd_float4x4(p.contentsTransform); moved.x = SIMD4(c.columns.0.x, c.columns.1.x, c.columns.3.x, 1); moved.y = SIMD4(c.columns.0.y, c.columns.1.y, c.columns.3.y, 0)
     }
-    triangles.withUnsafeBufferPointer { triangles in items.withUnsafeBufferPointer { items in for index in list {
-      let t = triangles[Int(index)], x0 = max(0, Int(t.x.min())), x1 = min(width - 1, Int(min(t.x.max(), Double(width)))); guard x0 <= x1 else { continue }
-      let look = items[Int(t.item)].look, mask = items[Int(t.item)].mask, over = 1 / t.area
-      // How much of each corner is in a point: u for the first, v for the second.
-      let ux = (t.y[1] - t.y[2]) * over, uy = (t.x[2] - t.x[1]) * over, u0 = (t.x[1] * t.y[2] - t.x[2] * t.y[1]) * over
-      let vx = (t.y[2] - t.y[0]) * over, vy = (t.x[0] - t.x[2]) * over, v0 = (t.x[2] * t.y[0] - t.x[0] * t.y[2]) * over
-      let textured = look.diffuse.levels != nil || look.normal != nil || look.emission.levels != nil || look.transparent?.levels != nil || look.specular.levels != nil || look.metal.levels != nil || look.rough.levels != nil || look.multiply?.levels != nil
-      // An edge between two triangles belongs to one of them only.
-      func owns(_ a: Double, _ b: Double) -> Bool { a > 0 || (a == 0 && b > 0) }
-      let eu = owns(ux, uy) ? 0 : 1e-12, ev = owns(vx, vy) ? 0 : 1e-12, ew = owns(-ux - vx, -uy - vy) ? 0 : 1e-12
-      for y in max(from, Int(t.top))..<min(to, Int(t.bottom) + 1) {
-        // Only the part of the row that can be inside
-        var low = Double(x0), high = Double(x1) + 1
-        for (a, b, c) in [(ux, uy, u0), (vx, vy, v0), (-ux - vx, -uy - vy, 1 - u0 - v0)] {
-          let most = c + max(b * Double(y), b * Double(y + 1))
-          if a > 0 { low = max(low, -most / a - 1) } else if a < 0 { high = min(high, -most / a + 1) } else if most < 0 { high = -1 }
-        }
-        guard high >= low else { continue }
-        for x in Int(low)..<min(width, Int(high.rounded(.up)) + 1) {
-          let at = ((y - from) * width + x) * n; var hits = 0
-          for s in 0..<n {
-            let px = Double(x) + spots[s].0, py = Double(y) + spots[s].1, u = ux * px + uy * py + u0, v = vx * px + vy * py + v0, w = 1 - u - v
-            if u < eu || v < ev || w < ew { continue }
-            let z = Float(u) * t.z.x + Float(v) * t.z.y + Float(w) * t.z.z
-            if z > 1 || (look.reads && z >= depths[at + s] && !(look.clear && z == depths[at + s])) { continue }
-            hits |= 1 << s; if look.writes { depths[at + s] = z }
-          }
-          if hits == 0 { continue }
-          // The color is that of the middle, or of a point inside when the middle is outside.
-          func inside(_ px: Double, _ py: Double) -> SIMD3<Float> { let u = Float(ux * px + uy * py + u0), v = Float(vx * px + vy * py + v0); return SIMD3(u, v, 1 - u - v) }
-          var c = inside(Double(x) + 0.5, Double(y) + 0.5)
-          if c.min() < 0 { let s = hits.trailingZeroBitCount; c = inside(Double(x) + spots[s].0, Double(y) + spots[s].1) }
-          let one = 1 / (c.x * t.w.x + c.y * t.w.y + c.z * t.w.z)
-          let world = (t.a.world * c.x + t.b.world * c.y + t.c.world * c.z) * one, normal = t.a.normal * c.x + t.b.normal * c.y + t.c.normal * c.z
-          let tint = (t.a.color * c.x + t.b.color * c.y + t.c.color * c.z) * one
-          var place = SIMD2<Float>.zero, spread: Float = 0
-          if textured {
-            place = (t.a.place * c.x + t.b.place * c.y + t.c.place * c.z) * one
-            func next(_ dx: Double, _ dy: Double) -> Float {
-              let d = SIMD3(c.x + Float(ux * dx + uy * dy), c.y + Float(vx * dx + vy * dy), c.z - Float((ux + vx) * dx + (uy + vy) * dy)), k = 1 / (d.x * t.w.x + d.y * t.w.y + d.z * t.w.z)
-              let p = (t.a.place * d.x + t.b.place * d.y + t.c.place * d.z) * k - place; return simd_length(p)
-            }
-            // Between the two ways, so that a slanted floor stays sharp
-            let a = next(1, 0), b = next(0, 1); spread = (a * b).squareRoot()
-            if !spread.isFinite { spread = 1 }
-          }
-          let color = stage.shade(look, mask, world, normal, place, tint, spread, t)
-          if color.w <= 0, look.blend == .alpha { continue }
-          for s in 0..<n where hits & (1 << s) != 0 {
-            let old = colors[at + s]; var new: SIMD4<Float>
-            switch look.blend {
-            case .alpha: new = look.clear ? color + old * (1 - color.w) : color
-            case .add: new = old + color; new.w = min(1, new.w)
-            case .subtract: new = SIMD4(simd_max(old.xyz - color.xyz, .zero), old.w)
-            case .multiply: new = SIMD4(old.xyz * color.xyz, old.w)
-            case .screen: new = SIMD4(color.xyz + old.xyz * (1 - color.xyz), max(old.w, color.w))
-            case .replace: new = color
-            case .max: new = simd_max(old, color)
-            }
-            if look.mask != 15 { for (i, bit) in [8, 4, 2, 1].enumerated() where look.mask & bit == 0 { new[i] = old[i] } }
-            colors[at + s] = new
-          }
-        }
-      }
-    } } }
-    let share = 4096 / Float(n)
-    Painter.bytes.withUnsafeBufferPointer { bytes in
-      for i in 0..<width * (to - from) {
-        // What is brighter than white is white before the samples come together, as on a screen's own buffer.
-        var c = simd_min(colors[i * n], .one); for s in 1..<max(n, 1) where s < n { c += simd_min(colors[i * n + s], .one) }
-        let p = out + (from * width + i) * 4, a = c.w / Float(n)
-        if a >= 0.999 { for k in 0..<3 { p[k] = bytes[Int(max(0, min(4096, c[k] * share)))] }; p[3] = 255 } else if a <= 0 { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0 } else {
-          for k in 0..<3 { p[k] = UInt8(Float(bytes[Int(max(0, min(4096, c[k] * share / a)))]) * a) }; p[3] = UInt8(a * 255)
-        }
-      }
+    guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_sky", look: look, blend: nil, samples: shot.samples, color: format, modifiers: nil)) else { return }
+    e.setRenderPipelineState(way); e.setDepthStencilState(Drawing.depth(reads: true, writes: false, equal: true)); e.setCullMode(.none)
+    e.setFragmentBytes(&back, length: 64, index: 0); e.setFragmentBytes(&numbers, length: 16, index: 1); e.setFragmentBytes(&moved, length: MemoryLayout<PropertyValues>.stride, index: 2)
+    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+  }
+
+  /// Lines and points as triangles that are as wide on the screen as they should be.
+  private func quads(_ item: Item, _ part: Mesh.Part) -> [CornerValues] {
+    let mesh = item.mesh, turned = (item.world.inverse * eye).transpose, modelView = view * item.world, projection = Painter.halves * lens, half = SIMD2(Float(shot.width) / 2, Float(shot.height) / 2)
+    var out: [CornerValues] = []
+    func vertex(_ i: Int32) -> CornerValues {
+      let i = Int(i), p = modelView * SIMD4(mesh.points[i], 1)
+      return CornerValues(clip: projection * p, place: p, normal: turned * SIMD4(mesh.normals[i], 0), picture: SIMD4(mesh.places[i].x, mesh.places[i].y, 0, 0), color: mesh.colors.isEmpty ? .one : mesh.colors[i])
     }
+    func moved(_ v: CornerValues, _ by: SIMD2<Float>) -> CornerValues { var v = v; v.clip.x += by.x * v.clip.w; v.clip.y += by.y * v.clip.w; return v }
+    func between(_ a: CornerValues, _ b: CornerValues, _ t: Float) -> CornerValues {
+      CornerValues(clip: a.clip + (b.clip - a.clip) * t, place: a.place + (b.place - a.place) * t, normal: a.normal + (b.normal - a.normal) * t, picture: a.picture + (b.picture - a.picture) * t, color: a.color + (b.color - a.color) * t)
+    }
+    func line(_ a: CornerValues, _ b: CornerValues) {
+      var a = a, b = b; let p = a.clip.z, q = b.clip.z; if p <= 0, q <= 0 { return }   // below 0 it is nearer than the near plane
+      if p <= 0 { a = between(b, a, q / (q - p) * 0.999) } else if q <= 0 { b = between(a, b, p / (p - q) * 0.999) }
+      let from = SIMD2(a.clip.x, a.clip.y) / a.clip.w * half, to = SIMD2(b.clip.x, b.clip.y) / b.clip.w * half; var d = to - from; d = simd_length(d) > 0 ? simd_normalize(d) : SIMD2(1, 0)
+      let side = SIMD2(-d.y, d.x) * max(shot.scale / 2, 0.5) / half, (s, t, u, v) = (moved(a, side), moved(a, -side), moved(b, -side), moved(b, side)); out += [s, t, u, s, u, v]
+    }
+    let f = part.faces
+    switch part.type {
+    case .line: for i in stride(from: 0, to: f.count - 1, by: 2) { line(vertex(f[i]), vertex(f[i + 1])) }
+    case .point:
+      let s = SIMD2(repeating: max(part.pointSize * shot.scale, 1) / 2) / half
+      for i in f { let v = vertex(i); if v.clip.z > 0 { let (a, b, c, d) = (moved(v, -s), moved(v, SIMD2(s.x, -s.y)), moved(v, s), moved(v, SIMD2(-s.x, s.y))); out += [a, b, c, a, c, d] } }
+    default: for i in stride(from: 0, to: f.count - 2, by: 3) { let (a, b, c) = (vertex(f[i]), vertex(f[i + 1]), vertex(f[i + 2])); line(a, b); line(b, c); line(c, a) }
+    }
+    return out
   }
 }
 extension SCNNode { func camera(below n: SCNNode) -> SCNCamera? { var out: SCNCamera?; n.walk { out = $0.camera; return out != nil }; return out } }

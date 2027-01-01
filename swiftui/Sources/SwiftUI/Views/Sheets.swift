@@ -120,8 +120,12 @@ private struct PresentationBackground<Content: View>: View {
 // MARK: - Sheet
 
 /// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
+/// Whether what is behind a sheet can still be used.
+struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
 struct SheetView: View {
     let item: Presentation
+    /// Of two full sheets, the lower one is narrower and darker, and the upper one begins 10 points further down.
+    var isBehind = false, isOver = false
     /// Tells the screen behind whether it should sink back, which it does only under a sheet of full height.
     let setFull: @MainActor (Bool) -> Void
     @State private var settings = PresentationSettings()
@@ -134,7 +138,7 @@ struct SheetView: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         GeometryReader { proxy in
-            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (usesGlass ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
         }
     }
     private var resting: PresentationDetent? {
@@ -155,20 +159,27 @@ struct SheetView: View {
         // On glass, below its full height, all of it is drawn smaller and 8 points from the edges. `float` is 1 there.
         let before = heights.last { $0.height < large - 1 }?.height
         let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
-        let scale = 1 - 16 * float / max(width, 17), dimming = usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
+        let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
             Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
-                .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
+                .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
+                    // A tap goes on to the next height, and from the last one to the first.
+                    if heights.count > 1 {
+                        SheetGrabber().onTapGesture { [next = heights.first { $0.height > rest } ?? heights[0]] in withAnimation(.present) { chosen = next.detent; settings.selection?.wrappedValue = next.detent } }
+                    } else { SheetGrabber() }
+                } }
                 .modifyItems { SheetTopItem($0, id: $1, env: $2) }
+                .overlay { if usesGlass { Color.black.opacity(isBehind ? (scheme == .dark ? 0.3 : 0.12) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
                 .clipShape(shape)
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)
+                .scaleEffect(isBehind ? 1 - 30 / max(width, 60) : 1, anchor: .top)
                 .offset(y: usesGlass ? 0 : below)
                 // Moved only after its layout, so that its content still reaches the lower edge.
                 .effect { [move = usesGlass ? below * scale + safe * (1 - scale) - 8 * float : 0] in $0.frame.origin.y += move }
@@ -188,6 +199,7 @@ struct SheetView: View {
                 .animation(.present, value: resting)
                 .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         }
+        .preference(key: OpenBehindKey.self, value: letsTouchesThrough(heights, rest))
         .onChange(of: isFull, initial: true) { setFull($1) }
     }
     private func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
@@ -225,8 +237,11 @@ struct SheetShape: Shape {
         UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, topTrailingRadius: radius).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + extra))
     }
 }
+private struct PartialSheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SheetFloatKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
 extension EnvironmentValues {
+    /// Whether what the sheet presents goes over the whole window: below its full height, and always on iOS 27.
+    var isInPartialSheet: Bool { get { self[PartialSheetKey.self] } set { self[PartialSheetKey.self] = newValue } }
     /// 1 on a sheet of glass, where the system background gives way to it.
     var sheetFloat: CGFloat { get { self[SheetFloatKey.self] } set { self[SheetFloatKey.self] = newValue } }
 }

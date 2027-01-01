@@ -45,6 +45,10 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 + (instancetype)capsuleConfiguration;
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)radius;
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)radius;
+/// The same radius for all corners. For corners that follow their container Apple takes the largest one everywhere; here each has its own.
++ (instancetype)uniformCornersWithRadius:(UICornerRadius *)radius;
++ (instancetype)uniformEdgesWithTopRadius:(nullable UICornerRadius *)top bottomRadius:(nullable UICornerRadius *)bottom;
++ (instancetype)uniformEdgesWithLeftRadius:(nullable UICornerRadius *)left rightRadius:(nullable UICornerRadius *)right;
 /// A layer has one radius here: corners get the largest of the four or none.
 + (instancetype)configurationWithTopLeftRadius:(nullable UICornerRadius *)topLeft topRightRadius:(nullable UICornerRadius *)topRight bottomLeftRadius:(nullable UICornerRadius *)bottomLeft bottomRightRadius:(nullable UICornerRadius *)bottomRight NS_SWIFT_NAME(corners(topLeftRadius:topRightRadius:bottomLeftRadius:bottomRightRadius:));
 @end
@@ -56,6 +60,9 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 
 @interface UIVisualEffectView : UIView
 - (instancetype)initWithEffect:(nullable UIVisualEffect *)effect NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly) UIView *contentView;
 @property(nonatomic, copy, nullable) UIVisualEffect *effect;

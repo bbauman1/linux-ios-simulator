@@ -27,7 +27,7 @@ extension CLLocationManagerDelegate {
   public func locationManager(_ a: CLLocationManager, didRangeBeacons: [CLBeacon], in c: CLBeaconRegion) {  }
   public func locationManager(_ a: CLLocationManager, rangingBeaconsDidFailFor: CLBeaconRegion, withError: any Error) {  }
 }
-public protocol CLBodyIdentifiable {
+public protocol CLBodyIdentifiable: NSObjectProtocol {
 }
 extension CLLocationUpdate.Updates { public struct Iterator: @unchecked Sendable {
   init() {}
@@ -39,7 +39,7 @@ extension CLGeocoder {
   public func geocodeAddressString(_ a: String, in b: CLRegion? = nil) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressString(a, in: b, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func geocodeAddressDictionary(_ a: [AnyHashable : Any]) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressDictionary(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-public protocol CLLocationPushServiceExtension {
+public protocol CLLocationPushServiceExtension: NSObjectProtocol {
   func didReceiveLocationPushPayload(_ a: [String : Any], completion: @escaping () -> Void)
   func serviceExtensionWillTerminate()
 }
@@ -62,11 +62,11 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
 extension CLLocationPushServiceError { public enum Code: Int, Sendable {
   /// `catch CLLocationPushServiceError.name`
   public static func ~= (code: Code, error: any Error) -> Bool { (error as? CLLocationPushServiceError)?.code == code }
-  case unknown
-  case missingPushExtension
-  case missingPushServerEnvironment
-  case missingEntitlement
-  case unsupportedPlatform
+  case unknown = 0
+  case missingPushExtension = 1
+  case missingPushServerEnvironment = 2
+  case missingEntitlement = 3
+  case unsupportedPlatform = 4
 } }
 extension CLError {
   public static var rangingUnavailable: CLError.Code { .rangingUnavailable }
@@ -82,7 +82,13 @@ extension CLError {
   public static var historicalLocationError: CLError.Code { .historicalLocationError }
 }
 extension CLBeaconRegion {
-  public func peripheralData(withMeasuredPower: NSNumber? = nil) -> NSMutableDictionary { _missing("peripheralData") }
+  /// What a device that is a beacon itself advertises: the region's three numbers and how strong its signal is at one metre
+  public func peripheralData(withMeasuredPower power: NSNumber? = nil) -> NSMutableDictionary {
+    var data = withUnsafeBytes(of: uuid.uuid) { Data($0) }
+    for part in [major, minor] { let n = part?.uint16Value ?? 0; data.append(contentsOf: [UInt8(n >> 8), UInt8(n & 255)]) }
+    data.append(UInt8(bitPattern: power?.int8Value ?? -59))
+    return NSMutableDictionary(dictionary: ["kCBAdvDataAppleBeaconKey": data])
+  }
 }
 // let CLLocationDistanceMax: CLLocationDistance
 // let kCLDistanceFilterNone: CLLocationDistance

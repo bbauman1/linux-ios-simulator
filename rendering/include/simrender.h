@@ -114,7 +114,7 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
-SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF; pixels as stored
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
@@ -136,16 +136,19 @@ SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter w
 // Turns pixels that are stored in one of Exif's orientations (1 to 8) upright.
 SR_API SrImage *sr_image_copy_upright(const SrImage *, int32_t orientation);
 
-// An image file that may have several frames: PNG and HEIC (first frame only), JPEG, WebP, AVIF or GIF. Reads as much as there is of a file
+// An image file that may have several frames, or pages: PNG, HEIC and AVIF (first picture only), JPEG, WebP, GIF, TIFF, BMP or ICO. Reads as much as there is of a file
 // that is still loading; NULL until the size is known. Frames are complete pictures, with earlier frames already drawn under them.
 typedef struct SrImageFile SrImageFile;
-typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF } SrImageFormat;
+typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF,
+               SR_IMAGE_TIFF, SR_IMAGE_BMP, SR_IMAGE_ICO } SrImageFormat;
 SR_API SrImageFile *sr_image_file_open(const void *data, size_t length);  // copies the data; free with sr_release
 SR_API SrImageFormat sr_image_file_format(const SrImageFile *);
 SR_API bool sr_image_file_is_complete(const SrImageFile *);
 SR_API int32_t sr_image_file_frame_count(const SrImageFile *);
 SR_API int32_t sr_image_file_width(const SrImageFile *);   // pixels, as stored
 SR_API int32_t sr_image_file_height(const SrImageFile *);
+SR_API int32_t sr_image_file_frame_width(const SrImageFile *, int32_t frame);  // the pages of a TIFF and the pictures of an icon differ in size
+SR_API int32_t sr_image_file_frame_height(const SrImageFile *, int32_t frame);
 SR_API int32_t sr_image_file_orientation(const SrImageFile *);  // Exif, 1 to 8
 SR_API bool sr_image_file_has_alpha(const SrImageFile *);
 SR_API double sr_image_file_frame_duration(const SrImageFile *, int32_t frame);  // seconds, as written in the file
@@ -155,6 +158,13 @@ SR_API SrImage *sr_image_file_copy_frame(SrImageFile *, int32_t frame, int32_t m
 // Writes an animation at the size of the first image. `seconds` holds each frame's duration. `loops` as above. At most 255
 // colours a frame, without dithering.
 SR_API bool sr_gif_encode(const SrImage *const *images, const double *seconds, int32_t count, int32_t loops, SrDataWriter write, void *user);
+// The same as an animated PNG, with all colours.
+SR_API bool sr_apng_encode(const SrImage *const *images, const double *seconds, int32_t count, int32_t loops, SrDataWriter write, void *user);
+// One page for each image. `orientation` as in Exif: how the pixels lie.
+SR_API bool sr_tiff_encode(const SrImage *const *images, int32_t count, int32_t orientation, SrDataWriter write, void *user);
+// HEIC, or AVIF. False if libheif or its encoder isn't installed. quality is 0 to 1.
+// An AVIF is turned upright, a HEIC keeps the orientation beside the pixels.
+SR_API bool sr_heif_encode(const SrImage *, bool avif, double quality, int32_t orientation, SrDataWriter write, void *user);
 
 // ---------------------------------------------------------------- drawing
 typedef enum {  // same numbering as CGBlendMode
@@ -193,6 +203,21 @@ SR_API SrContext *sr_context_create_recording(SrSize size);
 // scrolled view. Drawing outside `rect` may be dropped.
 SR_API SrContext *sr_context_create_recording_rect(SrRect rect);
 SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context is then inert
+
+// PDF files. A recording becomes a page with real text, shapes and pictures. Only what a PDF can't describe, such as a blur,
+// becomes a picture, at 216 dots per inch. Links and destinations have their origin at the top left, like the
+// recording, and belong to the page that is added next.
+typedef struct SrPdf SrPdf;
+SR_API SrPdf *sr_pdf_create(const char *title, const char *author, const char *subject, const char *keywords, const char *creator);  // each can be null
+SR_API void sr_pdf_link(SrPdf *, SrRect, const char *url);
+SR_API void sr_pdf_link_to_destination(SrPdf *, SrRect, const char *name);
+SR_API void sr_pdf_destination(SrPdf *, SrPoint, const char *name);
+// A recording for a page. It differs from others only in what this answers, so that layers are drawn into it as shapes and text.
+SR_API SrContext *sr_context_create_page(SrSize);
+SR_API bool sr_context_is_page(const SrContext *);
+SR_API void sr_pdf_add_page(SrPdf *, const SrPicture *, SrSize);  // a null picture makes an empty page
+// Hands out the file and frees the SrPdf. False if it has no page.
+SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, size_t count), void *user);
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
@@ -232,6 +257,7 @@ SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *)
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);
+SR_API SrColor sr_context_fill_color(const SrContext *);  // the one in force; black in a new context
 SR_API void sr_context_set_stroke_color(SrContext *, SrColor);
 SR_API void sr_context_set_line_width(SrContext *, double);
 SR_API void sr_context_set_line_cap(SrContext *, SrLineCap);
@@ -244,6 +270,8 @@ SR_API void sr_context_set_antialias(SrContext *, bool);
 SR_API void sr_context_set_image_filter(SrContext *, SrImageFilter);
 // `blur` as in CGContextSetShadow (twice the Gaussian sigma). Alpha 0 turns it off.
 SR_API void sr_context_set_shadow(SrContext *, SrSize offset, double blur, SrColor);
+// The same, but it turns and scales with what is drawn, as the shadow of a view does.
+SR_API void sr_context_set_view_shadow(SrContext *, SrSize offset, double blur, SrColor);
 
 SR_API void sr_context_fill_rect(SrContext *, SrRect);
 // CGContextStrokeRect. Dashes start at the top right corner and run along the top edge first.
@@ -278,6 +306,9 @@ SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const
 // belongs into the layer too. Nothing shows outside the area, and a shadow in force is left out. End it with sr_context_end_layer.
 SR_API void sr_context_begin_edge_layer(SrContext *, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows,
                                         double glow_radius, int32_t count);
+// Like begin_layer, for content that gets blurrier sideways: sharp at one side of `area`, `radius` wide `fade` points away from it
+// and after that. What lies up to three times the radius around the area belongs into the layer too. Clip to the area yourself.
+SR_API void sr_context_begin_side_blur_layer(SrContext *, SrRect area, bool towards_right, double fade, double radius);
 
 // Remembers the page as it is now beside the start of an edge layer that comes later with the same area. Call it before drawing
 // what continues into the edge. Glass in the edge then sees the page there without that. Otherwise it sees a mirror image of the
@@ -786,6 +817,11 @@ SR_API uint64_t sr_moved_picture_count(void);
 // sr_surface_render returns false, the last frame stays where it is, so a screen with several buffers gives the next one
 // before each frame, and shows it if that returned true. NULL: memory of its own again. False: too few bytes_per_row.
 SR_API bool sr_surface_set_pixels(SrSurface *, void *pixels, int64_t bytes_per_row);
+// Promises that this memory keeps what was last drawn into it until the next drawing, except for alpha, and that it stays there
+// until another frame has been drawn. Frames that are started, by sr_surface_render_start or sr_context_draw_start, then draw
+// only the rows that changed. Say it before each frame. `life` is any number but 0 that is another one once the memory is new or has
+// been used for something else. 0 takes the promise back.
+SR_API void sr_pixels_stay(const void *pixels, uint64_t life);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

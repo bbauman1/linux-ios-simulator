@@ -34,16 +34,26 @@ import Testing
     @Test func swiftAndCDoNot() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        for (name, text) in [("a.swift", "@objc class A {}"), ("b.c", "int b;"), ("empty.m", "// Makes Xcode link this\nint c;\n")] {
+        for (name, text) in [("a.swift", "@objc class A {}"), ("b.c", "int b;"), ("empty.m", "// Makes Xcode link this\nint c;\n"),
+                             ("mesh.mm", "#include <vector>\n#import \"Mesh.h\"\nstd::vector<int> d;\n")] {
             try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8)
         }
         let (loaded, roots) = try self.graph("HelloObjC")
         let target = try #require(loaded.targets[roots[0]])
-        target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
+        target.sources = ["a.swift", "b.c", "empty.m", "mesh.mm"].map { SourceFile(path: folder + "/" + $0) }
         target.dependencies = []
         #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        // Swift that needs Objective-C's messages
+        try "let rows = form.mutableArrayValue(forKey: \"rows\")".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
+        try "let rows = 1".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        // Functions that only send messages, as in SQLite.swift
+        try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)
+        target.sources.append(SourceFile(path: folder + "/c.m"))
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/c.m")
         // A file with only functions, which send messages
-        try "#import <Foundation/Foundation.h>\nint d(NSString *s) { return [s intValue]; }".write(toFile: folder + "/d.m", atomically: true, encoding: .utf8)
+        target.sources.removeLast()
+        try "#import <Foundation/Foundation.h>\nint d(void) { return 1; }".write(toFile: folder + "/d.m", atomically: true, encoding: .utf8)
         target.sources.append(SourceFile(path: folder + "/d.m"))
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/d.m")
     }

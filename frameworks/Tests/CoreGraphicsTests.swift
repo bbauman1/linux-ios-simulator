@@ -117,6 +117,19 @@ extension CGContext {
         let delays = (0..<3).map { ((CGImageSourceCopyPropertiesAtIndex(gif, $0, nil)! as NSDictionary)[kCGImagePropertyGIFDictionary] as! [String: Any])[kCGImagePropertyGIFDelayTime as String] as! Double }
         same(delays, [0.1, 0.2, 0.4], "delays; none at all counts as 0.1")
         let second = context(1, 1); second.draw(CGImageSourceCreateImageAtIndex(gif, 1, nil)!, in: CGRect(x: 0, y: 0, width: 1, height: 1)); same(second.pixel(0, 0), [0, 0, 255, 255], "second frame")
+        // The same frames as an animated PNG and as the pages of a TIFF
+        for type in ["public.png", "public.tiff"] {
+            let out = NSMutableData(), other = CGImageDestinationCreateWithData(out, type as CFString, 3, nil)!
+            CGImageDestinationSetProperties(other, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGLoopCount: 2]] as CFDictionary)
+            for i in 0..<3 { CGImageDestinationAddImage(other, CGImageSourceCreateImageAtIndex(gif, i, nil)!, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 0.5]] as CFDictionary) }
+            check(CGImageDestinationFinalize(other), "write \(type)")
+            let back = CGImageSourceCreateWithData(out, nil)!
+            same(CGImageSourceGetType(back) as String?, type, "type"); same(CGImageSourceGetCount(back), 3, "count in \(type)")
+            let two = context(1, 1); two.draw(CGImageSourceCreateImageAtIndex(back, 1, nil)!, in: CGRect(x: 0, y: 0, width: 1, height: 1)); same(two.pixel(0, 0), [0, 0, 255, 255], "second in \(type)")
+            let png = (CGImageSourceCopyPropertiesAtIndex(back, 1, nil)! as NSDictionary)[kCGImagePropertyPNGDictionary] as? [String: Any]
+            same(png?[kCGImagePropertyAPNGDelayTime as String] as? Double, type == "public.png" ? 0.5 : nil, "delay in \(type)")
+            same(((CGImageSourceCopyProperties(back, nil)! as NSDictionary)[kCGImagePropertyPNGDictionary] as? [String: Any])?["LoopCount"] as? Int, type == "public.png" ? 2 : nil, "loops in \(type)")
+        }
         let loading = CGImageSourceCreateIncremental(nil)
         same(CGImageSourceGetStatus(loading), .statusReadingHeader, "nothing yet")
         CGImageSourceUpdateData(loading, film.subdata(with: NSRange(location: 0, length: film.length - 20)) as CFData, false); same(CGImageSourceGetStatus(loading), .statusIncomplete, "half")
@@ -184,6 +197,22 @@ extension CGContext {
         let green = CGContext(data: nil, width: 20, height: 4, bitsPerComponent: 8, bytesPerRow: 80, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         green.setFillColor(red: 0, green: 1, blue: 0, alpha: 1); green.fill(CGRect(x: 0, y: 0, width: 10, height: 4)); green.setFillColor(red: 1, green: 0, blue: 0, alpha: 1); green.fill(CGRect(x: 10, y: 0, width: 10, height: 4))
         let holed = board(); holed.draw(green.makeImage()!.copy(maskingColorComponents: [0, 40, 200, 255, 0, 40])!, in: CGRect(x: 0, y: 0, width: 20, height: 4)); check(at(holed, 3)[3] == 0 && at(holed, 15) == [255, 0, 0, 255], "a color taken out of a picture")
+        // Gradients stretch, turn and slant with the transform. Each pixel is compared with its own place in the gradient.
+        let ramp = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [CGColor(red: 0, green: 0, blue: 0, alpha: 1), CGColor(red: 1, green: 1, blue: 1, alpha: 1)] as CFArray, locations: [0, 1])!
+        for (name, m) in [("uneven", CGAffineTransform(scaleX: 1.5, y: 0.7)), ("turned", CGAffineTransform(rotationAngle: 0.5).scaledBy(x: 1.6, y: 0.6)), ("slanted", CGAffineTransform(scaleX: 1.5, y: 0.8).rotated(by: 0.6)), ("mirrored", CGAffineTransform(scaleX: -1.3, y: 0.8))] {
+            let back = m.inverted(), boards = (0..<3).map { _ in context(100, 100, space: CGColorSpace(name: CGColorSpace.sRGB)!) }
+            for c in boards { c.translateBy(x: 50, y: 50); c.concatenate(m) }
+            boards[0].drawLinearGradient(ramp, start: CGPoint(x: -20, y: -10), end: CGPoint(x: 20, y: 10), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            boards[1].drawRadialGradient(ramp, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 30, options: .drawsAfterEndLocation)
+            CGContextDrawConicGradient(boards[2], ramp, .zero, 0.3)
+            var most = [0.0, 0, 0]
+            for y in stride(from: 1, to: 100, by: 7) { for x in stride(from: 1, to: 100, by: 7) {
+                let p = CGPoint(x: Double(x) - 49.5, y: 49.5 - Double(y)).applying(back), far = Double(hypot(p.x, p.y)), angle = (atan2(Double(p.y), Double(p.x)) - 0.3) / (2 * .pi), turn = angle - angle.rounded(.down)
+                let along = Double((p.x + 20) * 40 + (p.y + 10) * 20) / 2000
+                for (i, t) in [along, far / 30, turn].enumerated() where i < 2 || far > 8 && t > 0.03 && t < 0.97 { most[i] = max(most[i], abs(min(max(t, 0), 1) * 255 - Double(boards[i].pixel(x, y)[0]))) }
+            } }
+            check(most.allSatisfy { $0 < 1.5 }, "gradients under a transform, \(name): \(most)")
+        }
         finish("CoreGraphics, ImageIO")
     }
 }

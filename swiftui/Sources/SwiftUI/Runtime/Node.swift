@@ -41,12 +41,18 @@ class Node {
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
     final var currentAnimation: Animation? {
-        var node: Node? = self
-        while let current = node {
-            if case .use(let animation) = current.scopedAnimation { return animation }
+        var node: Node? = self, changes: [(Animation?) -> Animation?] = [], animation = host.currentAnimation
+        search: while let current = node {
+            switch current.scopedAnimation {
+            case .use(let own): animation = own; break search
+            case .transform(let change): changes.append(change)
+            case .inherited: break
+            }
             node = current.parent
         }
-        return host.currentAnimation
+        // From the outside in, as when it is drawn.
+        for change in changes.reversed() { animation = change(animation) }
+        return animation
     }
 
     /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.
@@ -72,6 +78,8 @@ class Node {
         for child in children { child.unmount() }
         willUnmount()
         isMounted = false
+        // The items often hold their node, so neither would ever be freed.
+        itemCache = nil
     }
 
     /// Reuses `node` if it already shows this type of view, otherwise replaces it.
@@ -125,11 +133,17 @@ class Node {
 
     /// The keys that this node or one below it sets, as bits.
     private var preferencesBelow: UInt64 = 0
+    /// While only one of a node's children counts, by the node. See `ShownScreens`.
+    static var onlyChild: [ObjectIdentifier: Node] = [:]
+    private func counts(_ child: Node, _ bit: UInt64) -> Bool {
+        guard child.preferencesBelow & bit != 0 else { return false }
+        return Node.onlyChild.isEmpty || Node.onlyChild[ObjectIdentifier(self)].map { $0 === child } ?? true
+    }
 
     func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
         var result: K.Value?
         let bit = preferenceBit(key)
-        for child in children where child.preferencesBelow & bit != 0 {
+        for child in children where counts(child, bit) {
             guard let next = child.preference(key) else { continue }
             if var value = result {
                 K.reduce(value: &value) { next }
@@ -144,7 +158,7 @@ class Node {
     func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
         let bit = preferenceBit(key)
         var result: [Int] = []
-        for child in children where child.preferencesBelow & bit != 0 { result += child.preferenceRevisions(key) }
+        for child in children where counts(child, bit) { result += child.preferenceRevisions(key) }
         return result
     }
     /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
@@ -189,6 +203,14 @@ class EvaluatingNode: Node {
         host.enqueue(self)
     }
 
+    /// For drawing code that changes what it reads: the change counts from the next frame on, or this one would never end.
+    final func leaveForNextFrame() {
+        guard needsEvaluation else { return }
+        needsEvaluation = false
+        let reference = WeakNode(node: self)
+        DispatchQueue.main.async { MainActor.assumeIsolated { reference.node?.invalidate() } }
+    }
+
     /// Runs `work`, recording the state and observable properties it reads.
     final func evaluate<T>(_ work: () -> T) -> T {
         needsEvaluation = false
@@ -199,10 +221,23 @@ class EvaluatingNode: Node {
         let previous = StateTracking.current
         StateTracking.current = self
         defer { StateTracking.current = previous }
-        let reference = WeakNode(node: self)
-        return withObservationTracking(work) {
-            onMain { reference.node?.invalidate() }
+        endObservation()
+        let reference = WeakNode(node: self), kind = ObjectIdentifier(type(of: self))
+        guard host.readsModels.contains(kind) else {
+            // Whether it reads a model shows only now. This closure is made just then.
+            return withObservationTracking(work, onChange: { host.readsModels.insert(kind); return { onMain { reference.node?.invalidate() } } }())
         }
+        let end = ObservationEnd()
+        observationEnd = end
+        return withObservationTracking({ end.read(); return work() }) {
+            if !end.isOver { onMain { reference.node?.invalidate() } }
+        }
+    }
+
+    private var observationEnd: ObservationEnd?
+    private func endObservation() {
+        observationEnd?.end()
+        observationEnd = nil
     }
 
     final func addDependency(_ location: StateLocationBase) {
@@ -220,6 +255,22 @@ class EvaluatingNode: Node {
         super.willUnmount()
         for location in dependencies.values { location.removeDependent(self) }
         dependencies = [:]
+        endObservation()
+    }
+}
+
+/// Ends what `withObservationTracking` started. A tracking lasts until something that was read changes, so a view that is worked out
+/// for every frame of an animation left one behind each time, and the next change called them all. Reading this too and then
+/// changing it ends the tracking for everything it covers.
+private final class ObservationEnd: Observable, @unchecked Sendable {
+    private let registrar = ObservationRegistrar()
+    private let mark = 0
+    // Written on the main actor. A model that changes on another thread at that moment only asks for one more evaluation.
+    private(set) var isOver = false
+    func read() { registrar.access(self, keyPath: \.mark) }
+    func end() {
+        isOver = true
+        registrar.withMutation(of: self, keyPath: \.mark) {}
     }
 }
 

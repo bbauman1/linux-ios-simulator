@@ -60,9 +60,9 @@ open class ASAuthorizationWebBrowserPublicKeyCredentialManager: NSObject, @unche
   open func platformCredentials(forRelyingParty: String) async -> [ASAuthorizationWebBrowserPlatformPublicKeyCredential] { [] }
 }
 extension ASAuthorizationWebBrowserPublicKeyCredentialManager { public enum AuthorizationState: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
+  case authorized = 0
+  case denied = 1
+  case notDetermined = 2
 } }
 public struct ASAuthorizationWebBrowserPlatformPublicKeyCredential: @unchecked Sendable {
   public var customTitle: String = ""
@@ -128,13 +128,13 @@ open class ASAuthorizationPublicKeyCredentialParameters: NSObject, @unchecked Se
 public struct ASCOSEAlgorithmIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
-  public static let ES256 = ASCOSEAlgorithmIdentifier(rawValue: 0)
+  public static let ES256 = ASCOSEAlgorithmIdentifier(rawValue: -7)
   public init(_ rawValue: Int) { self.rawValue = rawValue }
 }
 public struct ASCOSEEllipticCurveIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
-  public static let P256 = ASCOSEEllipticCurveIdentifier(rawValue: 0)
+  public static let P256 = ASCOSEEllipticCurveIdentifier(rawValue: 1)
   public init(_ rawValue: Int) { self.rawValue = rawValue }
 }
 public struct ASAuthorizationPublicKeyCredentialResidentKeyPreference: RawRepresentable, Hashable, @unchecked Sendable {
@@ -148,7 +148,7 @@ public struct ASAuthorizationPublicKeyCredentialResidentKeyPreference: RawRepres
 extension ASAuthorizationPublicKeyCredentialDescriptor {
   public var credentialID: Data { Data() }
 }
-public protocol ASAuthorizationWebBrowserExternallyAuthenticatableRequest {
+public protocol ASAuthorizationWebBrowserExternallyAuthenticatableRequest: NSObjectProtocol {
   var authenticatedContext: LAContext? { get }
 }
 extension ASAuthorizationWebBrowserExternallyAuthenticatableRequest {
@@ -312,7 +312,7 @@ open class ASPasskeyCredentialIdentity: NSObject, @unchecked Sendable {
 extension ASCredentialIdentityStore { public struct IdentityTypes: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let passkey = IdentityTypes(rawValue: 0)
+  public static let passkey = IdentityTypes(rawValue: 2)
   public static let password = IdentityTypes(rawValue: 1)
   public static let oneTimeCode = IdentityTypes(rawValue: 2)
 } }
@@ -329,11 +329,11 @@ public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable 
 extension ASCredentialIdentityStoreError { public enum Code: Int, Sendable {
   /// `catch ASCredentialIdentityStoreError.name`
   public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASCredentialIdentityStoreError)?.code == code }
-  case internalError
-  case storeBusy
-  case storeDisabled
+  case internalError = 0
+  case storeBusy = 2
+  case storeDisabled = 1
 } }
-public protocol ASCredentialRequest {
+public protocol ASCredentialRequest: NSCopying, NSSecureCoding, NSObjectProtocol {
   var type: ASCredentialRequestType { get }
   var credentialIdentity: any ASCredentialIdentity { get }
 }
@@ -341,10 +341,10 @@ extension ASCredentialRequest {
   public var type: ASCredentialRequestType { .passkeyAssertion }
 }
 public enum ASCredentialRequestType: Int, Sendable {
-  case passkeyAssertion
-  case passkeyRegistration
-  case password
-  case oneTimeCode
+  case passkeyAssertion = 1
+  case passkeyRegistration = 2
+  case password = 0
+  case oneTimeCode = 3
 }
 open class ASPasswordCredentialRequest: NSObject, @unchecked Sendable {
   public convenience init(credentialIdentity: ASPasswordCredentialIdentity) { self.init() }
@@ -659,13 +659,13 @@ extension ASExportedCredentialData { public enum FormatVersion: Sendable {
 open class ASCredentialImportManager: NSObject, @unchecked Sendable {
   open func importCredentials(token: UUID) async throws -> ASExportedCredentialData { throw _unavailable() }
 }
-open class ASAuthorizationSingleSignOnProvider: NSObject, @unchecked Sendable {
+open class ASAuthorizationSingleSignOnProvider: NSObject, ASAuthorizationProvider, @unchecked Sendable {
   open var canPerformAuthorization: Bool = false
   open var url: URL = URL(fileURLWithPath: "/")
-  public convenience init(identityProvider: URL) { self.init() }
-  open func createRequest() -> ASAuthorizationSingleSignOnRequest { ASAuthorizationSingleSignOnRequest() }
+  public convenience init(identityProvider: URL) { self.init(); url = identityProvider }
+  open func createRequest() -> ASAuthorizationSingleSignOnRequest { ASAuthorizationSingleSignOnRequest(provider: self) }
 }
-open class ASAuthorizationSingleSignOnRequest: NSObject, @unchecked Sendable {
+open class ASAuthorizationSingleSignOnRequest: ASAuthorizationOpenIDRequest, @unchecked Sendable {
   open var isUserInterfaceEnabled: Bool = false
   open var authorizationOptions: [URLQueryItem] = []
 }
@@ -676,7 +676,7 @@ open class ASAuthorizationSingleSignOnCredential: NSObject, @unchecked Sendable 
   open var authorizedScopes: [ASAuthorization.Scope] = []
   open var authenticatedResponse: HTTPURLResponse? = nil
 }
-public protocol ASAuthorizationProviderExtensionAuthorizationRequestHandler {
+public protocol ASAuthorizationProviderExtensionAuthorizationRequestHandler: NSObjectProtocol {
   func beginAuthorization(with: ASAuthorizationProviderExtensionAuthorizationRequest)
   func cancelAuthorization(with: ASAuthorizationProviderExtensionAuthorizationRequest)
 }
@@ -712,8 +712,8 @@ open class ASAuthorizationProviderExtensionAuthorizationRequest: NSObject, @unch
 public struct ASAuthorizationProviderAuthorizationOperation: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let configurationRemoved = ASAuthorizationProviderAuthorizationOperation(rawValue: "configurationRemoved")
-  public static let directRequest = ASAuthorizationProviderAuthorizationOperation(rawValue: "directRequest")
+  public static let configurationRemoved = ASAuthorizationProviderAuthorizationOperation(rawValue: "configuration_removed")
+  public static let directRequest = ASAuthorizationProviderAuthorizationOperation(rawValue: "direct_request")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 open class ASAuthorizationProviderExtensionAuthorizationResult: NSObject, @unchecked Sendable {
@@ -725,7 +725,7 @@ open class ASAuthorizationProviderExtensionAuthorizationResult: NSObject, @unche
   public convenience init(HTTPAuthorizationHeaders: [String : String]) { self.init() }
   public convenience init(HTTPResponse: HTTPURLResponse, httpBody: Data? = nil) { self.init(); self.httpBody = httpBody }
 }
-public protocol ASAuthorizationProviderExtensionRegistrationHandler {
+public protocol ASAuthorizationProviderExtensionRegistrationHandler: NSObjectProtocol {
   func beginDeviceRegistration(loginManager: ASAuthorizationProviderExtensionLoginManager, options: ASAuthorizationProviderExtensionRequestOptions, completion: @escaping (ASAuthorizationProviderExtensionRegistrationResult) -> Void)
   func beginUserRegistration(loginManager: ASAuthorizationProviderExtensionLoginManager, userName: String?, method: ASAuthorizationProviderExtensionAuthenticationMethod, options: ASAuthorizationProviderExtensionRequestOptions, completion: @escaping (ASAuthorizationProviderExtensionRegistrationResult) -> Void)
   func registrationDidComplete()
@@ -916,13 +916,13 @@ open class ASAccountAuthenticationModificationController: NSObject, @unchecked S
   open weak var delegate: (any ASAccountAuthenticationModificationControllerDelegate)? = nil
   open func perform(_ a: ASAccountAuthenticationModificationRequest) {  }
 }
-open class ASAccountAuthenticationModificationReplacePasswordWithSignInWithAppleRequest: NSObject, @unchecked Sendable {
+open class ASAccountAuthenticationModificationReplacePasswordWithSignInWithAppleRequest: ASAccountAuthenticationModificationRequest, @unchecked Sendable {
   open var user: String = ""
   private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil
   public convenience init(user: String, serviceIdentifier: ASCredentialServiceIdentifier, userInfo: [AnyHashable : Any]? = nil) { self.init(); self.user = user; self.serviceIdentifier = serviceIdentifier; self.userInfo = userInfo }
 }
-open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordRequest: NSObject, @unchecked Sendable {
+open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordRequest: ASAccountAuthenticationModificationRequest, @unchecked Sendable {
   open var user: String = ""
   private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil
@@ -945,7 +945,7 @@ extension ASAccountAuthenticationModificationControllerDelegate {
   public func accountAuthenticationModificationController(_ a: ASAccountAuthenticationModificationController, didSuccessfullyComplete: ASAccountAuthenticationModificationRequest, userInfo: [AnyHashable : Any]?) {  }
   public func accountAuthenticationModificationController(_ a: ASAccountAuthenticationModificationController, didFail: ASAccountAuthenticationModificationRequest, error: any Error) {  }
 }
-public protocol ASAccountAuthenticationModificationControllerPresentationContextProviding {
+public protocol ASAccountAuthenticationModificationControllerPresentationContextProviding: NSObjectProtocol {
 }
 open class ASAccountAuthenticationModificationExtensionContext: NSObject, @unchecked Sendable {
   open func completeUpgradeToSignInWithApple(userInfo: [AnyHashable : Any]? = nil) {  }
@@ -974,9 +974,9 @@ public struct ASAuthorizationProviderExtensionSupportedGrantTypes: OptionSet, @u
   public static let tokenExchange = ASAuthorizationProviderExtensionSupportedGrantTypes(rawValue: 1 << 4)
 }
 public enum ASPublicKeyCredentialClientDataCrossOriginValue: Int, Sendable {
-  case crossOrigin
-  case notSet
-  case sameOriginWithAncestors
+  case crossOrigin = 1
+  case notSet = 0
+  case sameOriginWithAncestors = 2
 }
 open class ASAuthorizationProviderExtensionUserLoginConfiguration: NSObject, @unchecked Sendable {
   open var loginUserName: String = ""
@@ -1041,9 +1041,9 @@ open class ASGeneratedPassword: NSObject, @unchecked Sendable {
 extension ASGeneratedPassword { public struct Kind: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let alphanumeric = Kind(rawValue: "alphanumeric")
-  public static let passphrase = Kind(rawValue: "passphrase")
-  public static let strong = Kind(rawValue: "strong")
+  public static let alphanumeric = Kind(rawValue: "ALPHANUMERIC")
+  public static let passphrase = Kind(rawValue: "PASSPHRASE")
+  public static let strong = Kind(rawValue: "STRONG")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 } }
 open class ASOneTimeCodeCredentialIdentity: NSObject, @unchecked Sendable {
@@ -1063,9 +1063,9 @@ open class ASSavePasswordRequest: NSObject, @unchecked Sendable {
   public convenience init(serviceIdentifier: ASCredentialServiceIdentifier, credential: ASPasswordCredential, title: String? = nil, sessionID: String, event: ASSavePasswordRequest.Event, passwordKind: ASGeneratedPassword.Kind? = nil) { self.init(); self.serviceIdentifier = serviceIdentifier; self.credential = credential; self.title = title; self.sessionID = sessionID; self.event = event; self.passwordKind = passwordKind }
 }
 extension ASSavePasswordRequest { public enum Event: Int, Sendable {
-  case formDidDisappear
-  case generatedPasswordFilled
-  case userInitiated
+  case formDidDisappear = 1
+  case generatedPasswordFilled = 2
+  case userInitiated = 0
 } }
 public struct ASAuthorizationProviderExtensionEncryptionAlgorithm: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: NSNumber

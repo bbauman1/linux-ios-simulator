@@ -59,6 +59,7 @@ import FoundationNetworking
   private let scroller = Scroller(), picture = PageView(), note = UILabel()
   private var edges: [UIScreenEdgePanGestureRecognizer] = []
   private var page: String?, target: String?, mainFrame = "", waiting: [() -> Void] = []
+  private var elements: PageElements?
   private var hasFrame = false, obscured = UIEdgeInsets.zero
 
   /*@objc(initWithFrame:configuration:)*/ public init(frame: CGRect, configuration: WKWebViewConfiguration) {
@@ -86,6 +87,11 @@ import FoundationNetworking
       addGestureRecognizer(g); edges.append(g)
     }
     configuration.userContentController.attach(self)
+    elements = PageElements(in: picture) { [weak self] in
+      guard let self, let page, !mainFrame.isEmpty else { return nil }
+      let r = Browser.shared.ask("Runtime.evaluate", ["expression": PageElements.script, "returnByValue": true], page: page, seconds: 0.5)
+      return (r?["result"] as? [String: Any])?["value"] as? [[String: Any]]
+    }
     if Browser.shared.isRunning { connect() } else { say("Web pages need Chromium.\n\nInstall it, or set SIM_BROWSER to the path of a Chromium or Chrome.") }
   }
   private func say(_ text: String) {
@@ -101,7 +107,8 @@ import FoundationNetworking
   public static var _canShowPages: Bool { Browser.shared.isRunning }
   private static var unavailable: NSError { NSError(domain: NSURLErrorDomain, code: NSURLErrorResourceUnavailable, userInfo: [NSLocalizedDescriptionKey: "There is no Chromium to show web pages with."]) }
   private func connect() {
-    configuration.websiteDataStore.send("Target.createTarget", ["url": "about:blank"]) { [weak self] r, _ in
+    // A window each: of the tabs in one window, only the one in front draws.
+    configuration.websiteDataStore.send("Target.createTarget", ["url": "about:blank", "newWindow": true]) { [weak self] r, _ in
       guard let id = r["targetId"] as? String else {
         guard let self else { return }
         say("Chromium didn't start.\n\nSet SIM_WEB_LOG=1 to see what it says.")
@@ -129,7 +136,7 @@ import FoundationNetworking
         send("Page.getFrameTree") { [weak self] r, _ in
           guard let self else { return }
           mainFrame = ((r["frameTree"] as? [String: Any])?["frame"] as? [String: Any])?["id"] as? String ?? ""
-          send("Page.startScreencast", ["format": "jpeg", "quality": 92, "everyNthFrame": 1])
+          stream()
           let all = waiting; waiting = []
           for w in all { w() }
         }
@@ -154,12 +161,30 @@ import FoundationNetworking
     var r = bounds.inset(by: UIEdgeInsets(top: i.top, left: i.left, bottom: max(i.bottom, keyboard), right: i.right))
     if r.width < 1 || r.height < 1 { r = CGRect(x: 0, y: 0, width: 320, height: 480) }
     picture.frame = CGRect(origin: CGPoint(x: scroller.contentOffset.x + i.left, y: scroller.contentOffset.y + i.top), size: r.size)
+    sendInsets()
     guard page != nil, r.size != viewport.size else { viewport.origin = r.origin; return }
     viewport = r
     let desktop = configuration.defaultWebpagePreferences?.preferredContentMode == .desktop
     send("Emulation.setDeviceMetricsOverride", ["width": Int(r.width.rounded()), "height": Int(r.height.rounded()), "deviceScaleFactor": UIScreen.main.scale, "mobile": !desktop,
                                                 "screenWidth": Int(UIScreen.main.bounds.width), "screenHeight": Int(UIScreen.main.bounds.height)])
   }
+  /// The browser sends pictures only while the view is in a window. Apps load pages ahead of time, and every picture costs time.
+  private var isStreaming = false
+  private func stream() {
+    guard !mainFrame.isEmpty, isStreaming != (window != nil) else { return }
+    isStreaming.toggle()
+    if isStreaming { send("Page.startScreencast", ["format": "jpeg", "quality": 92, "everyNthFrame": 1]) } else { send("Page.stopScreencast") }
+  }
+  /// What a page reads with env(safe-area-inset-top): the part of the safe area that the page isn't already kept out of.
+  private var pageInsets = UIEdgeInsets.zero
+  private func sendInsets() {
+    let s = safeAreaInsets, i = scroller.adjustedContentInset
+    let new = UIEdgeInsets(top: max(0, s.top - i.top), left: max(0, s.left - i.left), bottom: keyboard > 0 ? 0 : max(0, s.bottom - i.bottom), right: max(0, s.right - i.right))
+    guard page != nil, new != pageInsets else { return }
+    pageInsets = new
+    send("Emulation.setSafeAreaInsetsOverride", ["insets": ["top": Int(new.top.rounded()), "left": Int(new.left.rounded()), "bottom": Int(new.bottom.rounded()), "right": Int(new.right.rounded())]])
+  }
+  open override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); resize() }
   private func sendUserAgent() {
     let system = UIDevice.current.systemVersion
     let own = "Mozilla/5.0 (iPhone; CPU iPhone OS \(system.replacingOccurrences(of: ".", with: "_")) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) \(configuration.applicationNameForUserAgent ?? "")"
@@ -568,8 +593,8 @@ import FoundationNetworking
       }
     }
   }
-  /*@objc(evaluateJavaScript:completionHandler:)*/ open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
-  open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
+  /*@objc(evaluateJavaScript:completionHandler:)*/ @preconcurrency open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
+  @preconcurrency open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(javaScript, waits: false) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
   @discardableResult open func evaluateJavaScript(_ javaScriptString: String) async throws -> Any? {
@@ -581,7 +606,7 @@ import FoundationNetworking
     let all = arguments.sorted { $0.key < $1.key }
     return "(async function(\(all.map(\.key).joined(separator: ", "))) {\n\(body)\n})(\(all.map { Self.json($0.value) ?? "null" }.joined(separator: ", ")))"
   }
-  open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
+  @preconcurrency open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(function(functionBody, arguments), waits: true) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
   @discardableResult open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
@@ -592,7 +617,7 @@ import FoundationNetworking
 
   // MARK: Pictures and finding
 
-  /*@objc(takeSnapshotWithConfiguration:completionHandler:)*/ open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
+  /*@objc(takeSnapshotWithConfiguration:completionHandler:)*/ @preconcurrency open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
     ready { [self] in
       let r = (configuration?.rect).flatMap { $0.isNull ? nil : $0 } ?? CGRect(origin: .zero, size: viewport.size), scale = (configuration?.snapshotWidth).map { $0.doubleValue / r.width } ?? 1
       let at = scroller.pageOffset
@@ -606,7 +631,7 @@ import FoundationNetworking
     let r: Result<UIImage, any Error> = await withCheckedContinuation { c in takeSnapshot(with: configuration) { i, e in nonisolated(unsafe) let r: Result<UIImage, any Error> = i.map { .success($0) } ?? .failure(e!); c.resume(returning: r) } }
     return try r.get()
   }
-  open func createPDF(configuration: WKPDFConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (Result<Data, any Error>) -> Void) {
+  @preconcurrency open func createPDF(configuration: WKPDFConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (Result<Data, any Error>) -> Void) {
     ready { [self] in
       send("Page.printToPDF", ["printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0, "paperWidth": viewport.width / 96, "paperHeight": max(pageSize.height, viewport.height) / 96]) { r, error in
         completionHandler((r["data"] as? String).flatMap { Data(base64Encoded: $0) }.map { .success($0) } ?? .failure(WKError(.unknown, error ?? "No PDF")))
@@ -614,18 +639,18 @@ import FoundationNetworking
     }
   }
   open func pdf(configuration: WKPDFConfiguration = .init()) async throws -> Data { try await withCheckedContinuation { c in createPDF(configuration: configuration) { c.resume(returning: $0) } }.get() }
-  open func find(_ string: String, configuration: WKFindConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (WKFindResult) -> Void) {
+  @preconcurrency open func find(_ string: String, configuration: WKFindConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (WKFindResult) -> Void) {
     evaluate("window.find(\(Self.json(string) ?? "''"), \(configuration.caseSensitive), \(configuration.backwards), \(configuration.wraps))", waits: false) { v, _ in completionHandler(WKFindResult(v as? Bool ?? false)) }
   }
-  open func closeAllMediaPresentations(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
+  @preconcurrency open func closeAllMediaPresentations(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
   /// Pauses what plays now, or lets it go on. A page can still start something new while suspended.
-  open func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
+  @preconcurrency open func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
     evaluate(suspended ? "document.querySelectorAll('video,audio').forEach(e => { if (!e.paused) { e.pause(); e.simSuspended = true } })"
       : "document.querySelectorAll('video,audio').forEach(e => { if (e.simSuspended) { e.simSuspended = false; e.play() } })", waits: false) { _, _ in completionHandler?() }
   }
   /// Parts of the page under the app's own bars. Kept for the app to read: the page isn't told.
   open var obscuredContentInsets: UIEdgeInsets { get { obscured } set { obscured = newValue } }
-  open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }
+  @preconcurrency open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }
 
   // MARK: Touches and typing
 
@@ -662,6 +687,7 @@ import FoundationNetworking
   }
   open override func didMoveToWindow() {
     super.didMoveToWindow()
+    stream()
     guard window != nil, tokens.isEmpty else { return }
     for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification] {
       tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
@@ -722,5 +748,8 @@ private final class SchemeTask: NSObject, WKURLSchemeTask {
   func didReceive(_ response: URLResponse) { self.response = response }
   func didReceive(_ data: Data) { self.data += data }
   func didFinish() { done?(response, data); done = nil }
-  func didFailWithError(_ error: any Error) { done?(nil, nil); done = nil }
+  func didFailWithError(_ error: any Error) {
+    if Browser.logs { Browser.log("the app has no answer for \(request.url?.absoluteString ?? ""): \(error)", []) }
+    done?(nil, nil); done = nil
+  }
 }

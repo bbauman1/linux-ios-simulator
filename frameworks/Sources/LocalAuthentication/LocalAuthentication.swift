@@ -16,7 +16,7 @@ public struct LAError: CustomNSError, Error, Sendable {
   public var errorCode: Int { code.rawValue }
   public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: "\(code)"] }
   public static let authenticationFailed = Code.authenticationFailed, userCancel = Code.userCancel, userFallback = Code.userFallback, systemCancel = Code.systemCancel, passcodeNotSet = Code.passcodeNotSet
-  public static let biometryNotAvailable = Code.biometryNotAvailable, biometryNotEnrolled = Code.biometryNotEnrolled, biometryLockout = Code.biometryLockout, appCancel = Code.appCancel, invalidContext = Code.invalidContext
+  public static let biometryNotAvailable = Code.biometryNotAvailable, biometryNotEnrolled = Code.biometryNotEnrolled, biometryLockout = Code.biometryLockout, appCancel = Code.appCancel, invalidContext = Code.invalidContext, companionNotAvailable = Code.companionNotAvailable
 }
 
 /// Answers at once, without a prompt. `SIM_BIOMETRY` is the hardware: `face` (the default), `touch`, `none` or `unenrolled`.
@@ -39,7 +39,7 @@ open class LAContext: NSObject, @unchecked Sendable {
     if let problem { error?.pointee = problem as NSError }
     return problem == nil
   }
-  open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     precondition(!localizedReason.isEmpty, "a reason is required")
     var error = problem(policy)
     if error == nil { error = switch setting("SIM_AUTHENTICATION") { case "fail": LAError(.authenticationFailed); case "cancel": LAError(.userCancel); case "fallback": LAError(.userFallback); default: nil } }

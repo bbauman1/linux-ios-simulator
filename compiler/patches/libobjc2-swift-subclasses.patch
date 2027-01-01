@@ -78,10 +78,149 @@ index fbba14c..2d45094 100644
  		*addr = nil;
  		return nil;
 diff --git a/associate.m b/associate.m
-index 2b987f9..7bcdf3f 100644
+index 2b987f9..e11169b 100644
 --- a/associate.m
 +++ b/associate.m
-@@ -199,10 +199,13 @@ static inline Class findHiddenClass(id obj)
+@@ -63,16 +63,6 @@ struct reference_list
+ 	 */
+ 	struct reference list[REFERENCE_LIST_SIZE];
+ };
+-enum
+-{
+-	OBJC_ASSOCIATION_ATOMIC = 0x300,
+-};
+-
+-static BOOL isAtomic(uintptr_t policy)
+-{
+-	return (policy & OBJC_ASSOCIATION_ATOMIC) == OBJC_ASSOCIATION_ATOMIC;
+-}
+-
+ static struct reference* findReference(struct reference_list *list, const void *key)
+ {
+ 	while (list)
+@@ -88,31 +78,34 @@ static struct reference* findReference(struct reference_list *list, const void *
+ 	}
+ 	return NULL;
+ }
+-static void cleanupReferenceList(struct reference_list *list)
++static void cleanupReferences(struct reference_list *list, volatile int *lock)
+ {
+ 	if (NULL == list) { return; }
+ 
+-	cleanupReferenceList(list->next);
++	cleanupReferences(list->next, lock);
+ 
+ 	for (int i=0 ; i<REFERENCE_LIST_SIZE ; i++)
+ 	{
+ 		struct reference *r = &list->list[i];
+-		if (0 != r->key)
++		lock_spinlock(lock);
++		void *object = r->object;
++		uintptr_t policy = r->policy;
++		r->key = 0;
++		r->object = 0;
++		r->policy = 0;
++		unlock_spinlock(lock);
++		if (OBJC_ASSOCIATION_ASSIGN != policy)
+ 		{
+-			r->key = 0;
+-			if (OBJC_ASSOCIATION_ASSIGN != r->policy)
+-			{
+-				// Full barrier - ensure that we've zero'd the key before doing
+-				// this!
+-				__sync_synchronize();
+-				objc_release(r->object);
+-			}
+-			r->object = 0;
+-			r->policy = 0;
++			objc_release(object);
+ 		}
+ 	}
+ }
+ 
++static void cleanupReferenceList(struct reference_list *list)
++{
++	cleanupReferences(list, lock_for_pointer(list));
++}
++
+ static void freeReferenceList(struct reference_list *l)
+ {
+ 	if (NULL == l) { return; }
+@@ -139,7 +132,8 @@ static void setReference(struct reference_list *list,
+ 		case OBJC_ASSOCIATION_ASSIGN:
+ 			break;
+ 	}
+-	// While inserting into the list, we need to lock it temporarily.
++	// One lock for the whole list, whatever the policy is: a reader has to get
++	// the object, its policy and a reference to it in one piece.
+ 	volatile int *lock = lock_for_pointer(list);
+ 	lock_spinlock(lock);
+ 	struct reference *r = findReference(list, key);
+@@ -160,30 +154,48 @@ static void setReference(struct reference_list *list,
+ 		}
+ 		r->key = key;
+ 	}
++	void *oldObject = r->object;
++	uintptr_t oldPolicy = r->policy;
++	r->policy = policy;
++	r->object = obj;
+ 	unlock_spinlock(lock);
+-	// Now we only need to lock if the old or new property is atomic
+-	BOOL needLock = isAtomic(r->policy) || isAtomic(policy);
+-	if (needLock)
++	// Only now, because this can run any code, also code that comes back here.
++	if (OBJC_ASSOCIATION_ASSIGN != oldPolicy)
+ 	{
+-		lock = lock_for_pointer(r);
+-		lock_spinlock(lock);
++		objc_release(oldObject);
+ 	}
+-	@try
++}
++
++/**
++ * Looks up a reference.  Returns whether there is one, and stores its object,
++ * which stays valid until the autorelease pool is drained unless the policy is
++ * to only assign it.
++ */
++static BOOL getReference(struct reference_list *list, const void *key, id *object)
++{
++	volatile int *lock = lock_for_pointer(list);
++	lock_spinlock(lock);
++	struct reference *r = findReference(list, key);
++	if (NULL == r)
+ 	{
+-		if (OBJC_ASSOCIATION_ASSIGN != r->policy)
+-		{
+-			objc_release(r->object);
+-		}
++		unlock_spinlock(lock);
++		return NO;
+ 	}
+-	@finally
++	id obj = r->object;
++	// Check if the policy is OBJC_ASSOCIATION_{RETAIN, COPY} or OBJC_ASSOCIATION_{RETAIN, COPY}_NONATOMIC (LSB set)
++	// Apple's objc4 retains and autoreleases the object under these policies
++	BOOL retained = (r->policy & OBJC_ASSOCIATION_RETAIN_NONATOMIC) != 0;
++	if (retained)
+ 	{
+-		r->policy = policy;
+-		r->object = obj;
++		objc_retain(obj);
+ 	}
+-	if (needLock)
++	unlock_spinlock(lock);
++	if (retained)
+ 	{
+-		unlock_spinlock(lock);
++		objc_autorelease(obj);
+ 	}
++	*object = obj;
++	return YES;
+ }
+ 
+ static void deallocHiddenClass(id obj, SEL _cmd);
+@@ -199,10 +211,13 @@ static inline Class findHiddenClass(id obj)
  	return cls;
  }
  
@@ -96,7 +235,7 @@ index 2b987f9..7bcdf3f 100644
  
  	if (Nil == newClass) { return Nil; }
  
-@@ -214,7 +217,8 @@ static Class allocateHiddenClass(Class superclass)
+@@ -214,7 +229,8 @@ static Class allocateHiddenClass(Class superclass)
  	// static int count;
  	//asprintf(&newClass->name, "%s%d", superclass->name, count++);
  	newClass->info = objc_class_flag_resolved | objc_class_flag_user_created |
@@ -106,7 +245,35 @@ index 2b987f9..7bcdf3f 100644
  	newClass->super_class = superclass;
  	newClass->dtable = uninstalled_dtable;
  	newClass->instance_size = superclass->instance_size;
-@@ -279,7 +283,7 @@ static void deallocHiddenClass(id obj, SEL _cmd)
+@@ -238,19 +254,24 @@ static inline Class initHiddenClassForObject(id obj)
+ 	const char *types = sizeof(void*) == 4 ? "v8@0:4" : "v16@0:8";
+ 	class_addMethod(hiddenClass, cxx_destruct,
+ 		(IMP)deallocHiddenClass, types);
+-	obj->isa = hiddenClass;
++	// Other threads can use the class as soon as the object has it, so
++	// everything in it has to be ready before.
++	struct reference_list *list = object_getIndexedIvars(hiddenClass);
++	INIT_LOCK(list->lock);
++	__atomic_store_n((void**)&obj->isa, (void*)hiddenClass, __ATOMIC_RELEASE);
+ 	return hiddenClass;
+ }
+ 
+ static void deallocHiddenClass(id obj, SEL _cmd)
+ {
+-	LOCK_RUNTIME_FOR_SCOPE();
+ 	Class hiddenClass = findHiddenClass(obj);
+ 	// After calling [super dealloc], the object will no longer exist.
+ 	// Free the hidden class.
+ 	struct reference_list *list = object_getIndexedIvars(hiddenClass);
+-	DESTROY_LOCK(&list->lock);
++	// Without the runtime's lock, because this can run any code.
+ 	cleanupReferenceList(list);
++	LOCK_RUNTIME_FOR_SCOPE();
++	DESTROY_LOCK(&list->lock);
+ 	freeReferenceList(list->next);
+ 	//fprintf(stderr, "Deallocating dtable %p\n", hiddenClass->dtable);
+ 	free_dtable(hiddenClass->dtable);
+@@ -279,7 +300,7 @@ static void deallocHiddenClass(id obj, SEL _cmd)
  	freeMethodLists(hiddenClass);
  	freeIvarLists(hiddenClass);
  	// Free the class
@@ -115,7 +282,21 @@ index 2b987f9..7bcdf3f 100644
  }
  
  static struct reference_list* referenceListForObject(id object, BOOL create)
-@@ -314,6 +318,9 @@ static struct reference_list* referenceListForObject(id object, BOOL create)
+@@ -291,11 +312,11 @@ static struct reference_list* referenceListForObject(id object, BOOL create)
+ 		{
+ 			volatile int *lock = lock_for_pointer(cls);
+ 			struct reference_list *list = gc->malloc(sizeof(struct reference_list));
++			INIT_LOCK(list->lock);
+ 			lock_spinlock(lock);
+ 			if (NULL == cls->extra_data)
+ 			{
+-				INIT_LOCK(list->lock);
+-				cls->extra_data = list;
++				__atomic_store_n(&cls->extra_data, list, __ATOMIC_RELEASE);
+ 				unlock_spinlock(lock);
+ 			}
+ 			else
+@@ -314,9 +335,10 @@ static struct reference_list* referenceListForObject(id object, BOOL create)
  		hiddenClass = findHiddenClass(object);
  		if (NULL == hiddenClass)
  		{
@@ -123,8 +304,94 @@ index 2b987f9..7bcdf3f 100644
 +			if (NULL == associated) { associated = sel_registerName("_noteAssociatedObjects"); }
 +			objc_tell_object_np(object, associated);
  			hiddenClass = initHiddenClassForObject(object);
- 			struct reference_list *list = object_getIndexedIvars(hiddenClass);
- 			INIT_LOCK(list->lock);
+-			struct reference_list *list = object_getIndexedIvars(hiddenClass);
+-			INIT_LOCK(list->lock);
+ 		}
+ 		unlock_spinlock(lock);
+ 	}
+@@ -338,17 +360,8 @@ id objc_getAssociatedObject(id object, const void *key)
+ 	if (isSmallObject(object)) { return nil; }
+ 	struct reference_list *list = referenceListForObject(object, NO);
+ 	if (NULL == list) { return nil; }
+-	struct reference *r = findReference(list, key);
+-	if (NULL != r)
+-	{
+-		// Check if the policy is OBJC_ASSOCIATION_{RETAIN, COPY} or OBJC_ASSOCIATION_{RETAIN, COPY}_NONATOMIC (LSB set)
+-		// Apple's objc4 retains and autoreleases the object under these policies
+-		if (r->policy & OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+-		{
+-			objc_retainAutorelease(r->object);
+-		}
+-		return r->object;
+-	}
++	id value = nil;
++	if (getReference(list, key, &value)) { return value; }
+ 	if (class_isMetaClass(object->isa))
+ 	{
+ 		return nil;
+@@ -367,15 +380,7 @@ id objc_getAssociatedObject(id object, const void *key)
+ 			if (list != next_list)
+ 			{
+ 				list = next_list;
+-				struct reference *r = findReference(list, key);
+-				if (NULL != r)
+-				{
+-					if (r->policy & OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+-					{
+-						objc_retainAutorelease(r->object);
+-					}
+-					return r->object;
+-				}
++				if (getReference(list, key, &value)) { return value; }
+ 			}
+ 			cls = class_getSuperclass(cls);
+ 		}
+@@ -387,7 +392,8 @@ id objc_getAssociatedObject(id object, const void *key)
+ void objc_removeAssociatedObjects(id object)
+ {
+ 	if (isSmallObject(object)) { return; }
+-	cleanupReferenceList(referenceListForObject(object, NO));
++	struct reference_list *list = referenceListForObject(object, NO);
++	if (NULL != list) { cleanupReferenceList(list); }
+ }
+ 
+ PRIVATE void *gc_typeForClass(Class cls)
+@@ -439,8 +445,6 @@ static Class hiddenClassForObject(id object)
+ 		if (NULL == hiddenClass)
+ 		{
+ 			hiddenClass = initHiddenClassForObject(object);
+-			struct reference_list *list = object_getIndexedIvars(hiddenClass);
+-			INIT_LOCK(list->lock);
+ 		}
+ 		unlock_spinlock(lock);
+ 	}
+@@ -465,9 +469,7 @@ id object_clone_np(id object)
+ 	// to it will appear in the clone.
+ 	referenceListForObject(object, YES);
+ 	id new = class_createInstance(object->isa, 0);
+-	Class hiddenClass = initHiddenClassForObject(new);
+-	struct reference_list *list = object_getIndexedIvars(hiddenClass);
+-	INIT_LOCK(list->lock);
++	initHiddenClassForObject(new);
+ 	objc_setAssociatedObject(new, &prototypeKey, object,
+ 			OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ 	return new;
+diff --git a/block_to_imp.c b/block_to_imp.c
+index 7bba146..cbaa1ac 100644
+--- a/block_to_imp.c
++++ b/block_to_imp.c
+@@ -324,6 +324,11 @@ IMP imp_implementationWithBlock(id block)
+ 	}
+ 	for (struct trampoline_set *set=*setptr ; set!=NULL ; set=set->next)
+ 	{
++		// All pages are full: add one.
++		if (set->first_free == -1 && set->next == NULL)
++		{
++			set->next = alloc_trampolines(start, end);
++		}
+ 		if (set->first_free != -1)
+ 		{
+ 			int i = set->first_free;
 diff --git a/builtin_classes.c b/builtin_classes.c
 index 56879ef..eab6a0d 100644
 --- a/builtin_classes.c
@@ -227,6 +494,59 @@ index 081feab..cbc67e3 100644
 +}
 +
  #endif //__OBJC_CLASS_H_INCLUDED
+diff --git a/class_table.c b/class_table.c
+index 3b3d871..8fe6269 100644
+--- a/class_table.c
++++ b/class_table.c
+@@ -42,8 +42,48 @@ PRIVATE void objc_init_load_messages_table(void)
+ 	loadSel = sel_registerName("load");
+ }
+ 
++/*
++ * Swift registers its own classes after the Objective-C classes of the same
++ * image, and a +load method may use them. So these messages wait here.
++ */
++static struct objc_init *waiting_image;
++static Class *waiting;
++static size_t waiting_count, waiting_space;
++
++PRIVATE void objc_hold_load_messages(struct objc_init *image)
++{
++	waiting_image = image;
++}
++
++PRIVATE void objc_send_load_message(Class class);
++
++PRIVATE void objc_send_held_load_messages(struct objc_init *image)
++{
++	if (waiting_image != image) { return; }
++	Class *classes = waiting;
++	size_t count = waiting_count;
++	waiting_image = NULL;
++	waiting = NULL;
++	waiting_count = waiting_space = 0;
++	for (size_t i=0 ; i<count ; i++)
++	{
++		objc_send_load_message(classes[i]);
++	}
++	free(classes);
++}
++
+ PRIVATE void objc_send_load_message(Class class)
+ {
++	if (waiting_image != NULL)
++	{
++		if (waiting_count == waiting_space)
++		{
++			waiting_space = waiting_space * 2 + 64;
++			waiting = realloc(waiting, waiting_space * sizeof(Class));
++		}
++		waiting[waiting_count++] = class;
++		return;
++	}
+ 	Class meta = class->isa;
+ 	for (struct objc_method_list *l=meta->methods ; NULL!=l ; l=l->next)
+ 	{
 diff --git a/dtable.c b/dtable.c
 index a6f1641..8a3f57a 100644
 --- a/dtable.c
@@ -318,11 +638,196 @@ index f263f37..1433b22 100644
  #endif
  }
  
+diff --git a/ivar.c b/ivar.c
+index 5391a92..d233627 100644
+--- a/ivar.c
++++ b/ivar.c
+@@ -66,7 +66,6 @@ PRIVATE void objc_compute_ivar_offsets(Class class)
+ 			long last_offset = LONG_MIN;
+ 			long last_size = 0;
+ 			long last_computed_offset = -1;
+-			size_t refcount_size = sizeof(uintptr_t);
+ 			for (i = 0 ; i < class->ivars->count ; i++)
+ 			{
+ 				struct objc_ivar *ivar = ivar_at_index(class->ivars, i);
+@@ -76,10 +75,8 @@ PRIVATE void objc_compute_ivar_offsets(Class class)
+ 				{
+ 					ivar->size = 1;
+ 				}
+-				// We are going to be allocating an extra word for the reference count
+-				// in front of the object.  This doesn't matter for aligment most of
+-				// the time, but if we have an instance variable that is a vector type
+-				// then we will need to ensure that we are properly aligned again.
++				// Objects start on a 16-byte boundary (see gc_none.c), so an offset
++				// that is a multiple of the alignment is all that a vector needs.
+ 				long ivar_size = ivar->size;
+ 				// Bitfields have the same offset - the base of the variable
+ 				// that contains them.  If we are in a bitfield, then we need
+@@ -93,18 +90,19 @@ PRIVATE void objc_compute_ivar_offsets(Class class)
+ 				}
+ 				last_offset = *ivar->offset;
+ 				*ivar->offset = next_ivar;
+-				last_computed_offset = *ivar->offset;
+ 				next_ivar += ivar_size;
+ 				last_size = ivar->size;
+ 				size_t align = ivarGetAlign(ivar);
+-				if ((*ivar->offset + refcount_size) % align != 0)
++				if (*ivar->offset % align != 0)
+ 				{
+-					long padding = align - ((*ivar->offset + refcount_size) % align); 
++					long padding = align - (*ivar->offset % align);
+ 					*ivar->offset += padding;
+ 					class->instance_size += padding;
+ 					next_ivar += padding;
+ 				}
+-				assert((*ivar->offset + sizeof(uintptr_t)) % ivarGetAlign(ivar) == 0);
++				// After the padding, because the bitfields that follow start here too.
++				last_computed_offset = *ivar->offset;
++				assert(*ivar->offset % ivarGetAlign(ivar) == 0);
+ 				class->instance_size += ivar_size;
+ 			}
+ #ifdef OLDABI_COMPAT
+diff --git a/loader.c b/loader.c
+index 449d7a7..cfd90b5 100644
+--- a/loader.c
++++ b/loader.c
+@@ -1,3 +1,7 @@
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE // dladdr
++#endif
++#include <dlfcn.h>
+ #include <stdlib.h>
+ #include <assert.h>
+ #include "objc/runtime.h"
+@@ -133,6 +137,10 @@ struct nsstr
+ };
+ 
+ // begin: objc_init
++struct objc_init;
++void objc_hold_load_messages(struct objc_init *image);
++void objc_send_held_load_messages(struct objc_init *image);
++
+ struct objc_init
+ {
+ 	uint64_t version;
+@@ -167,6 +175,15 @@ static enum {
+ 
+ void registerProtocol(Protocol *proto);
+ 
++/**
++ * Swift registers its own classes with a record on the stack, which isn't loaded a second time.
++ */
++static BOOL isTemporary(struct objc_init *init, void *runtime)
++{
++	Dl_info image;
++	return !dladdr(init, &image) || (image.dli_fbase == runtime);
++}
++
+ OBJC_PUBLIC void __objc_load(struct objc_init *init)
+ {
+ 	init_runtime();
+@@ -199,9 +216,24 @@ OBJC_PUBLIC void __objc_load(struct objc_init *init)
+ 	// If we've already loaded this module, don't load it again.
+ 	if (init->version == ULONG_MAX)
+ 	{
++		objc_send_held_load_messages(init);
+ 		return;
+ 	}
+ 
++	// Swift's runtime loads the image's classes before the image does it itself.
++	// The second call comes when Swift's classes are there too.
++	static void *swift;
++	Dl_info caller, runtime;
++	if (swift == NULL)
++	{
++		swift = dlsym(RTLD_DEFAULT, "swift_gnustep_registerImage");
++	}
++	if ((swift != NULL) && dladdr(swift, &runtime) && dladdr(__builtin_return_address(0), &caller) &&
++	    (caller.dli_fbase == runtime.dli_fbase) && !isTemporary(init, runtime.dli_fbase))
++	{
++		objc_hold_load_messages(init);
++	}
++
+ 	assert(init->version == 0);
+ 	assert((((uintptr_t)init->sel_end-(uintptr_t)init->sel_begin) % sizeof(*init->sel_begin)) == 0);
+ 	assert((((uintptr_t)init->cls_end-(uintptr_t)init->cls_begin) % sizeof(*init->cls_begin)) == 0);
 diff --git a/runtime.c b/runtime.c
-index be03c3f..dff5ea1 100644
+index be03c3f..7710ad3 100644
 --- a/runtime.c
 +++ b/runtime.c
-@@ -730,7 +730,7 @@ void objc_disposeClassPair(Class cls)
+@@ -157,14 +157,19 @@ BOOL class_addMethod(Class cls, SEL name, IMP imp, const char *types)
+ 	CHECK_ARG(name);
+ 	CHECK_ARG(imp);
+ 	CHECK_ARG(types);
+-	const char *methodName = sel_getName(name);
++	// Registered before taking the lock, because the table of selectors has one
++	// of its own.
++	SEL sel = sel_registerTypedName_np(sel_getName(name), types);
++	LOCK_RUNTIME_FOR_SCOPE();
+ 	struct objc_method_list *methods;
+ 	for (methods=cls->methods; methods!=NULL ; methods=methods->next)
+ 	{
+ 		for (int i=0 ; i<methods->count ; i++)
+ 		{
+ 			Method method = method_at_index(methods, i);
+-			if (strcmp(sel_getName(method->selector), methodName) == 0)
++			// Selectors of the same name have the same number, whatever their
++			// types are.
++			if (method->selector->index == sel->index)
+ 			{
+ 				return NO;
+ 			}
+@@ -174,13 +179,14 @@ BOOL class_addMethod(Class cls, SEL name, IMP imp, const char *types)
+ 	methods = malloc(sizeof(struct objc_method_list) + sizeof(struct objc_method));
+ 	methods->next = cls->methods;
+ 	methods->size = sizeof(struct objc_method);
+-	cls->methods = methods;
+ 
+ 	methods->count = 1;
+ 	struct objc_method *m0 = method_at_index(methods, 0);
+-	m0->selector = sel_registerTypedName_np(methodName, types);
++	m0->selector = sel;
+ 	m0->types = strdup(types);
+ 	m0->imp = imp;
++	// Only now, because others read the list without a lock.
++	__atomic_store_n(&cls->methods, methods, __ATOMIC_RELEASE);
+ 
+ 	if (classHasDtable(cls))
+ 	{
+@@ -194,6 +200,7 @@ BOOL class_addProtocol(Class cls, Protocol *protocol)
+ {
+ 	CHECK_ARG(cls);
+ 	CHECK_ARG(protocol);
++	LOCK_RUNTIME_FOR_SCOPE();
+ 	if (class_conformsToProtocol(cls, protocol)) { return NO; }
+ 	struct objc_protocol_list *protocols =
+ 		malloc(sizeof(struct objc_protocol_list) + sizeof(Protocol*));
+@@ -201,7 +208,7 @@ BOOL class_addProtocol(Class cls, Protocol *protocol)
+ 	protocols->next = cls->protocols;
+ 	protocols->count = 1;
+ 	protocols->list[0] = protocol;
+-	cls->protocols = protocols;
++	__atomic_store_n(&cls->protocols, protocols, __ATOMIC_RELEASE);
+ 
+ 	return YES;
+ }
+@@ -490,8 +497,13 @@ IMP class_replaceMethod(Class cls, SEL name, IMP imp, const char *types)
+ 	Method method = class_getInstanceMethodNonrecursive(cls, sel);
+ 	if (method == NULL)
+ 	{
+-		class_addMethod(cls, sel, imp, types);
+-		return NULL;
++		if (class_addMethod(cls, sel, imp, types))
++		{
++			return NULL;
++		}
++		// Another thread was faster.
++		method = class_getInstanceMethodNonrecursive(cls, sel);
++		if (method == NULL) { return NULL; }
+ 	}
+ 	IMP old = (IMP)method->imp;
+ 	method->imp = imp;
+@@ -730,7 +742,7 @@ void objc_disposeClassPair(Class cls)
  
  	// Free the class and metaclass
  	gc->free(meta);
@@ -331,7 +836,7 @@ index be03c3f..dff5ea1 100644
  }
  
  Class objc_allocateClassPair(Class superclass, const char *name, size_t extraBytes)
-@@ -738,8 +738,8 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
+@@ -738,8 +750,8 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
  	// Check the class doesn't already exist.
  	if (nil != objc_lookUpClass(name)) { return Nil; }
  
@@ -342,7 +847,7 @@ index be03c3f..dff5ea1 100644
  	if (Nil == newClass) { return Nil; }
  
  	// Create the metaclass
-@@ -767,7 +767,7 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
+@@ -767,7 +779,7 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
  	metaClass->name = strdup(name);
  	metaClass->info = objc_class_flag_meta | objc_class_flag_user_created;
  	metaClass->dtable = uninstalled_dtable;
@@ -351,7 +856,7 @@ index be03c3f..dff5ea1 100644
  
  	// Set up the new class
  	newClass->isa = metaClass;
-@@ -775,6 +775,7 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
+@@ -775,6 +787,7 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
  
  	newClass->name = strdup(name);
  	newClass->info = objc_class_flag_user_created;
@@ -360,9 +865,74 @@ index be03c3f..dff5ea1 100644
  
  	newClass->abi_version = 2;
 diff --git a/selector_table.cc b/selector_table.cc
-index 3723ad5..e1d51ee 100644
+index 3723ad5..1416a5d 100644
 --- a/selector_table.cc
 +++ b/selector_table.cc
+@@ -8,6 +8,7 @@
+ #include <stdio.h>
+ #include <assert.h>
+ #include <ctype.h>
++#include <deque>
+ #include <vector>
+ #include <mutex>
+ #include <forward_list>
+@@ -93,7 +94,9 @@ struct TypeList : public std::forward_list<const char*>
+  *
+  * Note: This must be a pointer so that we do not hit issues with 
+  */
+-std::vector<TypeList> *selector_list;
++// A deque, because pointers to its elements are used without the lock, and they
++// have to stay valid when it grows.
++std::deque<TypeList> *selector_list;
+ 
+ /**
+  * Lock protecting the selector table.
+@@ -120,6 +123,7 @@ inline TypeList *selLookup(uint32_t idx)
+ 
+ BOOL isSelRegistered(SEL sel)
+ {
++	LockGuard g{selector_table_lock};
+ 	if (sel->index < selector_list->size())
+ 	{
+ 		return YES;
+@@ -131,7 +135,7 @@ BOOL isSelRegistered(SEL sel)
+ const char *sel_getNameRegistered(SEL sel)
+ {
+ 	const char *name = sel->name;
+-	return selLookup_locked(sel->index)->name();
++	return selLookup(sel->index)->name();
+ }
+ 
+ /**
+@@ -143,7 +147,7 @@ const char *sel_getNameNonUnique(SEL sel)
+ 	const char *name = sel->name;
+ 	if (isSelRegistered(sel))
+ 	{
+-		auto* list = selLookup_locked(sel->index);
++		auto* list = selLookup(sel->index);
+ 		name = (list == nullptr) ? nullptr : list->name();
+ 	}
+ 	if (nullptr == name)
+@@ -362,7 +366,7 @@ extern "C" void objc_resize_dtables(uint32_t);
+  */
+ extern "C" PRIVATE void init_selector_tables()
+ {
+-	selector_list = new std::vector<TypeList>(1<<16);
++	selector_list = new std::deque<TypeList>(1<<16);
+ 	selector_table = new SelectorTable(1024);
+ 	selector_table_lock.init();
+ }
+@@ -378,10 +382,6 @@ static SEL selector_lookup(const char *name, const char *types)
+ static inline void add_selector_to_table(SEL aSel)
+ {
+ 	// Store the name at the head of the list.
+-	if (selector_list->capacity() == selector_list->size())
+-	{
+-		selector_list->reserve(selector_list->capacity() * 2);
+-	}
+ 	selector_list->push_back({aSel->name});
+ 	// Set the selector's name to the uid.
+ 	aSel->index = selector_list->size() - 1;
 @@ -418,14 +418,13 @@ static inline void register_selector_locked(SEL aSel)
  		// Make sure we only store one copy of the name
  		aSel->name = sel_getNameNonUnique(untyped);

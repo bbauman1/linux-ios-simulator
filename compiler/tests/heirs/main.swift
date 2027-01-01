@@ -9,4 +9,5 @@ do {
   let type: Elder.Type = Kid.self
   check(NSStringFromClass(type) == "Kid" && (kid as Elder) is Kid, "its class")
 }
+check(Kid.origin() == "from Kid", "a class method of the superclass knows the subclass: \(Kid.origin())")
 check(NSClassFromString("Kid") as? Elder.Type != nil, "found by name")

@@ -45,7 +45,7 @@ export function saveSession(name: string, session: Session): () => void {
   return () => rmSync(file, { force: true });
 }
 
-export async function call(session: Session, action: string, input: unknown): Promise<{ image?: Buffer; video?: Buffer; json?: any; settled: boolean }> {
+export async function call(session: Session, action: string, input: unknown): Promise<{ image?: Buffer; video?: Buffer; audio?: Buffer; json?: any; settled: boolean }> {
   const response = await fetch(`${session.url}/api/${action}`, {
     method: "POST",
     headers: { authorization: `Bearer ${session.token}`, "content-type": "application/json" },
@@ -58,5 +58,6 @@ export async function call(session: Session, action: string, input: unknown): Pr
   }
   const json = await response.json() as any;
   if (!response.ok) throw new Error(json.error);
-  return { json, settled: json.settled !== false };
+  const { image, audio, ...rest } = json;
+  return { ...(image && { image: Buffer.from(image, "base64") }), ...(audio && { audio: Buffer.from(audio, "base64") }), json: rest, settled: json.settled !== false };
 }

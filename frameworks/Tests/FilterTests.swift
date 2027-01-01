@@ -11,6 +11,11 @@ func pixels(_ image: CIImage?, _ w: Int, _ h: Int, x: Int = 0, y: Int = 0) -> [S
   return out  // the top row first
 }
 func close(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ by: Float = 0.01) -> Bool { let d = a - b; return max(d.max(), -d.min()) <= by }
+extension [SIMD4<Float>] {
+  func chunk(_ wide: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int) -> [SIMD4<Float>] {
+    var out: [SIMD4<Float>] = []; for row in y..<(y + h) { let from = row * wide + x; out += self[from..<(from + w)] }; return out
+  }
+}
 @main struct FilterTests {
   /// Every filter draws something with the values it comes with, or close to them. PICTURES=<folder> saves them all on one sheet.
   static func everyOne() {
@@ -28,7 +33,18 @@ func close(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ by: Float = 0.01) -> Bool { l
       let to = CGImageDestinationCreateWithURL(URL(fileURLWithPath: folder + "/filters.png") as CFURL, "public.png" as CFString, 1, nil)!; CGImageDestinationAddImage(to, c.makeImage()!, nil); CGImageDestinationFinalize(to); try? sheet.enumerated().map { "\($0.offset / columns + 1),\($0.offset % columns + 1) \($0.element.0)" }.joined(separator: "\n").write(toFile: folder + "/filters.txt", atomically: true, encoding: .utf8)
     }
   }
+  /// The edge of a white half, blurred: a wide blur is worked out in cells, which must not show.
+  static func blurs() {
+    let half = CIImage(color: .white).cropped(to: CGRect(x: -1000, y: -1000, width: 1000, height: 2000)).composited(over: CIImage(color: .black))
+    for sigma in [2, 5, 8, 10, 16, 25, 32, 50] as [Double] {
+      let soft = half.applyingGaussianBlur(sigma: sigma), line = pixels(soft, 400, 1, x: -200, y: 3).map { Double($0.x) }
+      var off = 0.0; for (i, v) in line.enumerated() { let far = (Double(i) - 199.5) / (sigma * 2.0.squareRoot()); off = max(off, abs(v - erfc(far) / 2)) }
+      check(off < 0.0035, "a blur of \(sigma) is a bell curve, \(off) off")
+      check(zip(pixels(soft, 37, 5, x: -13, y: -7), pixels(soft, 60, 20, x: -20, y: -10).chunk(60, 7, 12, 37, 5)).allSatisfy { close($0, $1, 1e-5) }, "a part of a blur of \(sigma) drawn alone")
+    }
+  }
   static func main() {
+    blurs()
     let grey = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: CGRect(x: 0, y: 0, width: 20, height: 20)), light = pixels(grey, 1, 1)[0].x
     // Values that follow from what a filter is
     let curve = CIFilter.toneCurve(); curve.inputImage = photo; same(curve.point2, CGPoint(x: 0.5, y: 0.5), "a straight line"); check(zip(pixels(curve.outputImage, 100, 100), pixels(photo, 100, 100)).allSatisfy { close($0, $1) }, "changes nothing")

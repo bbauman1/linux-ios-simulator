@@ -27,10 +27,18 @@ extension View {
 }
 extension ToolbarItem {
     /// An item that people could move in a bar they can customize. Bars here can't be customized, so the name isn't used.
-    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) { self.init(placement: placement, content: content) }
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) where ID == String {
+        (self.id, self.placement, self.content) = (id, placement, content())
+    }
 }
+extension ToolbarItem: Identifiable where ID: Hashable {}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
+extension Group: ToolbarContent where Content: ToolbarContent {
+    public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
+    public var _entries: _ToolbarEntries { _content._entries }
+}
+extension Group: CustomizableToolbarContent where Content: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}
 
 /// A menu that opens from the small title of a screen.
@@ -117,7 +125,7 @@ extension View {
             }
             .transformPreference(KeyboardBarKey.self) { $0 += keyboard }
             .background {
-                ForEach(Array((hasCustom ? entries : []).enumerated()), id: \.offset) { _, entry in
+                ForEach(Array((hasCustom ? entries : []).enumerated()), id: \.element.place) { _, entry in
                     if entry.isCustom { entry.content } else { AnyView(Color.clear.allowsHitTesting(false).toolbarEntries([entry])) }
                 }
             }

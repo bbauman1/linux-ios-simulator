@@ -36,6 +36,9 @@ public struct BuildPlan: Codable, Sendable {
     /// The targets that were asked for. The products are also of the ones that those need.
     public var roots: [String]? = nil
     public var diagnostics: [Diagnostic] = []
+    /// What the scheme starts the app with. Not in plan.json, because people keep keys there.
+    public var launch = LaunchSettings()
+    private enum CodingKeys: CodingKey { case version, configuration, productsDirectory, tasks, products, diagnostics }
 
     public init(configuration: String, productsDirectory: String) {
         self.configuration = configuration

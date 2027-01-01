@@ -15,7 +15,11 @@ import Foundation
     public init(content: Content) { self.content = content }
 
     @_spi(Host) public func pixels() -> PixelImage? {
-        guard let host = OffscreenDrawing.host, let draw = OffscreenDrawing.draw else { return nil }
+        guard let (size, tree) = drawing() else { return nil }
+        return OffscreenDrawing.draw?(tree, size, scale, isOpaque)
+    }
+    private func drawing() -> (CGSize, RenderNode)? {
+        guard let host = OffscreenDrawing.host else { return nil }
         var environment = EnvironmentValues()
         environment.systemVersion = host.environment.systemVersion
         environment.displayScale = scale
@@ -24,11 +28,23 @@ import Foundation
         }
         let size = make(CGSize(width: 1, height: 1)).sizeThatFits(width: proposedSize.width, height: proposedSize.height)
         guard size.width > 0, size.height > 0 else { return nil }
-        return draw(make(size).render(), size, scale, isOpaque)
+        return (size, make(size).render())
     }
     #if canImport(CoreGraphics)
+    /// Hands the view's size, and a function that draws the view into a context, such as a page of a PDF. The context's origin is at the bottom left.
+    /// The view is drawn as one picture. A page of a PDF is one as well, at three pixels for each point, so there it gets as many.
+    public func render(rasterizationScale: CGFloat = 1, renderer: (CGSize, (CGContext) -> Void) -> Void) {
+        guard let (size, tree) = drawing() else { return renderer(.zero) { _ in } }
+        renderer(size) { context in
+            guard let pixels = OffscreenDrawing.draw?(tree, size, max(rasterizationScale, 3), isOpaque), let image = Self.image(pixels) else { return }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(pixels.width) / max(rasterizationScale, 3), height: CGFloat(pixels.height) / max(rasterizationScale, 3)))
+        }
+    }
     public var cgImage: CGImage? {
-        guard let pixels = pixels(), let provider = CGDataProvider(data: pixels.rgba as CFData) else { return nil }
+        pixels().flatMap(Self.image)
+    }
+    private static func image(_ pixels: PixelImage) -> CGImage? {
+        guard let provider = CGDataProvider(data: pixels.rgba as CFData) else { return nil }
         return CGImage(width: pixels.width, height: pixels.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }

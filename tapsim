@@ -15,6 +15,7 @@ usage() {
     echo "  test [test-apps/name ...]  Play our own test apps' scripts and compare them with Apple's simulator"
   fi
   cat <<TEXT
+  new <name> [--uikit]       Make a new app with an Xcode project, in a folder of that name
   run [app folder] [options] [-- args]
                              Build an app from its Xcode project and open it in the viewer
   stop                       Stop the running app
@@ -22,16 +23,20 @@ usage() {
   test <app folder> [--filter <text>] [--target <name>]
                              Run an app's own unit tests and UI tests (XCTest, XCUITest and Swift Testing)
   mcp                        MCP server for coding agents, for the running app
-  <action> [name=value ...]  Use the running app. $SIMVIEW_NAME help lists the actions
+  <action> [name=value ...]  Use the running app. The actions are listed below
+  help <action>              What an action takes
+  help settings              Settings for what a phone has and this computer hasn't: camera, photos, location, permissions
+  version                    Which version this is
 
 Options of run:
   --scheme <name>            Which app to build if the project has several. --target, --configuration and --set NAME=VALUE work too
   --background               Return once the app is on screen, and keep it running until $SIMVIEW_NAME stop.
-                             After a change, the same command shows the new version
+                             After a change, the same command shows the new version.
+                             With other arguments after -- it starts the app again with those
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11,
                              ipad-pro-11
   --dark                     Start in dark mode
-  --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
+  --ios <18 | 27>            Whose look to use. 27 has Liquid Glass, and is the default for apps that need iOS 26 or newer
   --session <name>           Run several apps side by side. Pass it to the other commands too
   --port <n>, --host <address>
 TEXT
@@ -40,48 +45,78 @@ need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"
 # The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
 app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
 simbuild() {  # command, app folder, options of simbuild
-  local action=$1 app=$2; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8); mkdir -p "$sim/apps/$id"
+  local action=$1 app=$2; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8)
+  # Tests are built with another main function for the app, so they can't share its files.
+  [ "$action" != test ] || id=$id-tests
+  mkdir -p "$sim/apps/$id"
   command=("$sim/build/simbuild/release/simbuild" "$action" "$app" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id" "$@")
   [ "$action" != build ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
 }
 has_project() { compgen -G "$1/*.xcodeproj" > /dev/null || compgen -G "$1/*.xcworkspace" > /dev/null || [ -f "$1/Package.swift" ] || [ -f "$1/project.yml" ] || [[ $1 =~ \.(xcodeproj|xcworkspace)/?$ ]]; }
 # Whether `test` got an app of the user's. Our own test apps, which have a script to play, can be named with or without their folder.
 tests_app() {
-  case ${1:-} in ''|-*) has_project . && return; [ "$packaged" ] ;; *) [ ! -f "$here/test-apps/$(basename "$1")/flow.json" ] && [ -e "$1" ] ;; esac
+  case ${1:-} in '') has_project . && return; [ "$packaged" ] ;; *) [ ! -f "$here/test-apps/$(basename "$1")/flow.json" ] && [ -e "$1" ] ;; esac
 }
-# Splits the arguments of build and run into: app, building (for simbuild), options (for the viewer), arguments (for the app).
+# Splits the arguments of build, run and test into: app, building (for simbuild), options (for the viewer), arguments (for the app).
+# The app's folder may stand anywhere before the --.
 read_arguments() {
-  app=. building=() options=() arguments=() filter=()
-  case ${1:-} in ''|-*) ;; *) app=$1; shift ;; esac
-  app=$(app_folder "$app") || { echo "$app"; exit 1; }
+  app= building=() options=() arguments=() filter=()
   while [ $# -gt 0 ]; do
     case $1 in
-      --) shift; arguments=("$@"); return ;;
+      --) shift; arguments=("$@"); break ;;
       --filter) filter=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --scheme|--target|--configuration|--set) building+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --keep-toolchain) building+=("$1"); shift ;;
-      *) options+=("$1"); shift ;;
+      --session|--device|--ios|--port|--host) options+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
+      -*) options+=("$1"); shift ;;
+      *) [ ! "$app" ] || { echo "Two app folders are named: $app and $1. Put arguments for the app after --"; exit 1; }
+        app=$1; shift ;;
+    esac
+  done
+  app=$(app_folder "${app:-.}") || { echo "$app"; exit 1; }
+}
+# The app folder among the arguments of test, if there is one.
+named_folder() {
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --) return ;;
+      --filter|--scheme|--target|--configuration|--set|--session|--device|--ios|--port|--host) shift; [ $# = 0 ] || shift ;;
+      -*) shift ;;
+      *) printf %s "$1"; return ;;
     esac
   done
 }
+asks_for_help() { for word; do case $word in --) return 1 ;; -h|--help) return 0 ;; esac; done; return 1; }
 
+case ${1:-} in setup|new|run|build|test) if asks_for_help "${@:2}"; then usage; exit; fi ;; esac
 case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
+  version|--version|-v)
+    if [ "$packaged" ]; then echo "tapsim $(cat "$here/VERSION")"
+    else echo "tapsim from source, $(git -C "$here" log -1 --format='%h of %cs' 2>/dev/null || echo "unknown commit")"; fi ;;
   help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
   setup) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
   setup) exec "$here/scripts/setup.sh" ;;
+  new) shift; exec "$here/scripts/new-app.sh" "$@" ;;
   build) need_setup; shift; read_arguments "$@"; simbuild build "$app" "${building[@]}"; exec "${command[@]}" ;;
   run)
     need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
-    simbuild build "$app" "${building[@]}"; "${command[@]}"
+    simbuild build "$app" "${building[@]}"
+    # Not with tee: it would open a log file again and write over its start.
+    { built=$("${command[@]}" | while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line" >&3; case $line in 'application '*) echo "${line#application }";; esac; done); } 3>&1
+    # An app for iOS 26 or newer can't run on 18.
+    if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
+      needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)
+      [ "${needs:-0}" -lt 26 ] || options+=(--ios 27)
+    fi
     simbuild run "$app" "${building[@]}"
     [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")
-    exec "$simview" run "${options[@]}" -- "${command[@]}" ;;
+    exec "$simview" run --id "$sim/apps/$id" "${options[@]}" -- "${command[@]}" ;;
   test)
     need_setup; shift
-    if tests_app "$@"; then
+    if tests_app "$(named_folder "$@")"; then
       read_arguments "$@"; simbuild test "$app" "${building[@]}"
       # In a session of its own, beside an app that may be running and the tests of other apps.
       [[ " ${options[*]} " = *" --session "* ]] || options+=(--session "tests-${id//[^A-Za-z0-9_-]/-}")

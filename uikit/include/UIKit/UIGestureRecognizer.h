@@ -1,7 +1,7 @@
 #pragma once
 #import <UIKit/UITouch.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIView, UIGestureRecognizer;
+@class UIView, UIGestureRecognizer, UIPress;
 typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
   UIGestureRecognizerStatePossible, UIGestureRecognizerStateBegan, UIGestureRecognizerStateChanged,
   UIGestureRecognizerStateEnded, UIGestureRecognizerStateCancelled, UIGestureRecognizerStateFailed,
@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @optional
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch;
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceivePress:(UIPress *)press;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveEvent:(UIEvent *)event NS_SWIFT_NAME(gestureRecognizer(_:shouldReceive:));
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other;
 /// Asked each time a gesture would begin: whether it waits until the other one has failed.

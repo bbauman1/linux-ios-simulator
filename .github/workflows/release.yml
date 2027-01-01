@@ -1,7 +1,8 @@
 # Builds the ready-made package from main, tries it on a clean Ubuntu, and publishes it for install.sh.
 name: Release
 on:
-  schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
+  # Off for now, so that only a release that somebody started is published. It was:
+  # schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
   workflow_dispatch:
 concurrency: { group: release }
 permissions: { contents: write }
@@ -45,9 +46,21 @@ jobs:
             .sim/stamps/swift
             .sim/stamps/objc-runtime
           key: base-${{ hashFiles('rendering/scripts/build-skia.sh', 'scripts/fetch-swift.py', 'scripts/setup.sh', 'uikit/scripts/setup-runtime.sh') }}
-      - run: ./tapsim setup
+      # Takes 15 to 35 minutes, depending on the machine. A second try carries on with the parts that are ready.
+      - name: Build everything
+        id: setup
         if: steps.new.outputs.yes
-      - run: sudo apt-get install -y -q patchelf zstd
+        run: |
+          set -o pipefail
+          for try in 1 2; do timeout -k 30 60m ./tapsim setup 2>&1 | tee -a setup.log && exit; echo "Try $try ended after $SECONDS s" | tee -a setup.log; done
+          exit 1
+      - name: Say what went wrong
+        if: failure() && steps.setup.outcome == 'failure'
+        run: |
+          # Cloud sessions can read this note, but not the log. The parts that wrote last are the ones that were still at it.
+          { tail -n 30 setup.log; for log in $(ls -t .sim/logs/*.log | head -n 3); do echo "== $log"; tail -n 8 "$log"; done; } | cut -c1-250 | tail -c 3500 > end.txt
+          echo "::warning::Setup failed:%0A$(sed 's/%/%25/g' end.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+      - run: scripts/install-packages.sh patchelf zstd
         if: steps.new.outputs.yes
       - run: scripts/package.sh dist "$(date -u +%Y.%m.%d)-$(git rev-parse --short=7 HEAD)"
         if: steps.new.outputs.yes
@@ -55,19 +68,28 @@ jobs:
       - run: curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz
         if: steps.new.outputs.yes
       - name: Try it on a clean Ubuntu, with test apps and open source apps
+        id: trial
         if: steps.new.outputs.yes
         run: |
+          set -o pipefail; exec > >(tee trial.log) 2>&1
           node=$(dirname "$(dirname "$(which node)")")
           docker run -d --name clean -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst -e OUTSIDE_APPS=/tmp/apps ubuntu:24.04 sleep infinity
           clean() { docker exec clean bash -ec "export PATH=/node/bin:\$PATH; $1"; }
           clean 'bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh --build'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
+          # Last, because an update drops the packages that were downloaded for the apps, and they can't be opened after that without a network.
+          clean '/repo/scripts/try-update.sh'
+      - name: Say what did not work
+        if: failure() && steps.trial.outcome == 'failure'
+        run: |
+          { grep -E '^Broken:|no longer does|error: ' trial.log | sort -u | head -n 12; tail -n 25 trial.log; } | cut -c1-250 | tail -c 3500 > end.txt
+          echo "::warning::Not published, because it failed on a clean Ubuntu:%0A$(sed 's/%/%25/g' end.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
       # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.
       - name: Compile everything for apps with Objective-C
         id: objc
         if: steps.new.outputs.yes
-        timeout-minutes: 40
+        timeout-minutes: 70
         continue-on-error: true
         run: |
           set -o pipefail; exec > >(tee objc.log) 2>&1

@@ -1,6 +1,7 @@
 // Functions of Apple's libSystem that glibc lacks. Everything is written from public documentation.
 #pragma once
 #include <errno.h>
+#include <execinfo.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -46,6 +47,9 @@ typedef struct time_value { integer_t seconds; integer_t microseconds; } time_va
 #define MACH_PORT_NULL 0
 char *mach_error_string(kern_return_t error);
 
+#if __has_attribute(swift_attr)
+__attribute__((swift_attr("nonisolated(unsafe)")))
+#endif
 extern mach_port_t mach_task_self_;
 mach_port_t mach_task_self(void);
 mach_port_t mach_host_self(void);
@@ -74,6 +78,7 @@ kern_return_t host_page_size(host_t host, vm_size_t *size);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
 
+#define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5
 #define MACH_TASK_BASIC_INFO 20
 #define TASK_VM_INFO 22
@@ -83,6 +88,9 @@ struct task_basic_info_64 {
   mach_vm_size_t virtual_size, resident_size;
   time_value_t user_time, system_time;
   policy_t policy;
+};
+struct task_thread_times_info {
+  time_value_t user_time, system_time;
 };
 struct mach_task_basic_info {
   mach_vm_size_t virtual_size, resident_size, resident_size_max;
@@ -108,11 +116,13 @@ struct task_vm_info {
 #pragma pack(pop)
 typedef struct task_basic_info_64 task_basic_info_64_data_t;
 typedef struct mach_task_basic_info mach_task_basic_info_data_t;
+typedef struct task_thread_times_info task_thread_times_info_data_t;
 typedef struct task_vm_info task_vm_info_data_t;
 #define TASK_BASIC_INFO_64_COUNT ((mach_msg_type_number_t)(sizeof(task_basic_info_64_data_t) / sizeof(natural_t)))
 #define MACH_TASK_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(mach_task_basic_info_data_t) / sizeof(natural_t)))
+#define TASK_THREAD_TIMES_INFO_COUNT ((mach_msg_type_number_t)(sizeof(task_thread_times_info_data_t) / sizeof(natural_t)))
 #define TASK_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(task_vm_info_data_t) / sizeof(natural_t)))
-// Only the three kinds above, and only for this process.
+// Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
 
 #define HOST_VM_INFO64 4

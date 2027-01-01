@@ -7,7 +7,7 @@ fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/fram
 build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
-import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
+import concurrent.futures as cf, glob, os, re, shlex, shutil, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
 out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/include'; tmp = out + '/tmp/frameworks'; E = os.environ
 flags = open(out + '/flags').read().split('\n')[:-1]
@@ -49,12 +49,22 @@ def pdf(): return cmap('CPDF')   # build-uikit.sh makes the library.
 def simd():
     os.makedirs(tmp + '/simd-float', exist_ok=True); s = open(f'{fw}/Sources/simd/Double.swift').read()
     for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
-    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd'); return ['-import-underlying-module', tmp + '/simd-float/Float.swift']
+    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd')
+    with open(tmp + '/simd-float/Make.swift', 'w') as made: subprocess.run(['python3', '-I', f'{fw}/scripts/simd-make.py'], stdout=made, check=True)
+    return ['-import-underlying-module', tmp + '/simd-float/Float.swift', tmp + '/simd-float/Make.swift']
+def coreimage():
+    d = f'{fw}/Sources/CoreImage/faces'   # Core Image opens this library when an app looks for faces.
+    subprocess.run(['clang++', '-std=c++17', '-O3', '-fPIC', '-shared', '-fvisibility=hidden', '-w', '-I', d, f'{d}/faces.cpp', *glob.glob(d + '/libfacedetection/*.cpp'), '-o', f'{out}/lib/libTapsimFaces.so'], check=True)
+    return sameas('CoreImage')()
 def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2D', '-Xlinker', '--exclude-libs=ALL']
 def bullet():
     b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
                                           f'{fw}/Sources/CBullet/bridge.cpp', '-o', f'{tmp}/bullet.o'], check=True)
-    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
+    subprocess.run(['clang++', '-std=c++17', '-O3', '-ffast-math', '-fPIC', '-fvisibility=hidden', '-c', f'{fw}/Sources/CBullet/pictures.cpp', '-o', f'{tmp}/pictures.o'], check=True)
+    scene = f'{fw}/Sources/SceneKit/Shaders/Scene.metal'   # its shaders become part of the library
+    subprocess.run([sys.executable, f'{fw}/../objc-frameworks/metal/metalc', scene, '-o', f'{tmp}/scene.metallib'], check=True)
+    subprocess.run(['clang', '-O2', '-fPIC', '-fvisibility=hidden', f'-DSCN_SOURCE="{scene}"', f'-DSCN_LIBRARY="{tmp}/scene.metallib"', '-c', f'{fw}/Sources/CBullet/shaders.c', '-o', f'{tmp}/scene.o'], check=True)
+    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', f'{tmp}/pictures.o', f'{tmp}/scene.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
 def system():   # Apple's own package, with a script that builds it. It puts everything in one folder.
     d = tmp + '/System-out'; os.makedirs(d, exist_ok=True); w = tmp + '/swiftc'
     with open(w, 'w') as f: f.write('#!/bin/bash\nexec ' + ' '.join(map(shlex.quote, [E['SWIFTC'], *flags])) + ' "$@"\n')
@@ -85,7 +95,7 @@ def coremidi(): modules('CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'Contacts', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'Contacts', 'MapKit', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
@@ -155,7 +165,7 @@ def subclassed(n, text):
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 
@@ -166,14 +176,15 @@ def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
     return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
 needs = {n: imports(n) for n in names}
-with_uikit = {'CoreImage', 'CoreText', 'UserNotifications'}
+with_uikit = {'Accessibility', 'CoreImage', 'CoreText', 'UserNotifications'}
 while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
 if only == {'uikit'}: only = with_uikit
 elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
-if not only:   # C libraries that Swift code imports by name
-    modules('SQLite3', 'zlib'); simsound()
+if not only or 'UserNotifications' in only: modules('SQLite3', 'zlib')   # C libraries that Swift code imports by name. Notifications know places, which know maps.
+if not only:
+    simsound()
     if os.path.isdir('/usr/include/libxml2/libxml'):
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 

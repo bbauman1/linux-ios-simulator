@@ -1,5 +1,7 @@
+#define _GNU_SOURCE 1
 // Appearance proxies, and names that apps use but that do nothing on a simulated device.
 #import "UIKitPrivate.h"
+#import <dlfcn.h>
 #import <objc/runtime.h>
 
 @interface SIMAppearanceProxy : NSProxy { @public Class _class; NSArray<Class> *_containers; NSMutableArray<NSInvocation *> *_calls; }
@@ -37,6 +39,47 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
   return YES;
 }
 @end
+static const void *Home(Class c) { Dl_info i; return dladdr((__bridge const void *)c, &i) ? i.dli_fbase : NULL; }  // the library that a class is from
+static id Value(id v, SEL getter) {
+  NSMethodSignature *m = [v methodSignatureForSelector:getter];
+  if (m.numberOfArguments != 2 || !m.methodReturnLength || m.methodReturnLength > 256) return nil;
+  NSInvocation *i = [NSInvocation invocationWithMethodSignature:m];
+  i.selector = getter;
+  [i invokeWithTarget:v];
+  const char *t = m.methodReturnType;
+  if (t[0] == '@' || t[0] == '#') { __unsafe_unretained id o = nil; [i getReturnValue:&o]; return o ?: NSNull.null; }
+  char b[256] = {0};
+  [i getReturnValue:b];
+  return [NSData dataWithBytes:b length:m.methodReturnLength];
+}
+// What an app set on a view itself counts more than the appearance. It shows as a difference from a new view of the same class of UIKit.
+static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
+  if (i.methodSignature.numberOfArguments != 3 || ![v isKindOfClass:[UIView class]]) return NO;
+  // Cells, and what lies in controls, get values from UIKit too.
+  if ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionReusableView class]] || [v isKindOfClass:[UITableViewHeaderFooterView class]] || [v.superview isKindOfClass:[UIControl class]]) return NO;
+  if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) return NO;
+  while (c && Home(c) != Home([UIView class])) c = class_getSuperclass(c);
+  NSString *set = NSStringFromSelector(i.selector);
+  if (!c || ![set hasPrefix:@"set"] || set.length < 5) return NO;
+  NSString *name = [set substringWithRange:NSMakeRange(3, set.length - 4)];
+  SEL get = NSSelectorFromString([[name substringToIndex:1].lowercaseString stringByAppendingString:[name substringFromIndex:1]]);
+  if (![c instancesRespondToSelector:get]) get = NSSelectorFromString([@"is" stringByAppendingString:name]);
+  if (![c instancesRespondToSelector:get]) return NO;
+  // A tint comes from the views around, so only a view's own counts.
+  if (sel_isEqual(get, @selector(tintColor))) return v.simSetTint != nil;
+  // A new window would come to the screen, and take on its own appearance, which would make another window, without an end.
+  if ([c isSubclassOfClass:[UIWindow class]]) return NO;
+  static NSMutableDictionary<NSString *, UIView *> *fresh; if (!fresh) fresh = [NSMutableDictionary new];
+  NSString *key = NSStringFromClass(c);
+  UIView *new = fresh[key];
+  if (!new) {
+    if ([c isSubclassOfClass:[UICollectionView class]]) new = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:[UICollectionViewFlowLayout new]];
+    else new = [[c alloc] initWithFrame:CGRectZero];
+    if (!new) return NO;
+    fresh[key] = new;
+  }
+  return ![Value(v, get) isEqual:Value(new, get)];
+}
 void SIMApplyAppearance(id v, UIResponder *container) {
   if (!gProxies.count || objc_getAssociatedObject(v, @selector(appearance))) return;
   objc_setAssociatedObject(v, @selector(appearance), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -45,7 +88,13 @@ void SIMApplyAppearance(id v, UIResponder *container) {
     if (a->_class != b->_class) return [(id)a->_class isSubclassOfClass:b->_class] ? NSOrderedDescending : [(id)b->_class isSubclassOfClass:a->_class] ? NSOrderedAscending : NSOrderedSame;
     return a->_containers.count < b->_containers.count ? NSOrderedAscending : a->_containers.count > b->_containers.count ? NSOrderedDescending : NSOrderedSame;
   }];
-  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) for (NSInvocation *i in p->_calls) [i invokeWithTarget:v];
+  NSMutableSet *given = [NSMutableSet new];
+  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) for (NSInvocation *i in p->_calls) {
+    NSString *name = NSStringFromSelector(i.selector);
+    if (![given containsObject:name] && SetByApp(v, i, p->_class)) continue;
+    [given addObject:name];  // a more particular proxy may change it again
+    [i invokeWithTarget:v];
+  }
 }
 static id Proxy(Class cls, NSArray *containers) {
   if (!gProxies) gProxies = [NSMutableArray new];

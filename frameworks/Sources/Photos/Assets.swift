@@ -165,12 +165,48 @@ open class PHCollection: PHObject, @unchecked Sendable {
   open var canContainCollections: Bool { false }
   open func canPerform(_ anOperation: PHCollectionEditOperation) -> Bool { false }
   public override func value(forKey key: String) -> Any? { key == "localizedTitle" || key == "title" ? localizedTitle : super.value(forKey: key) }
-  open class func fetchTopLevelUserCollections(with options: PHFetchOptions?) -> PHFetchResult<PHCollection> { PHFetchResult(PHAssetCollection.albums(options)) }
+  open class func fetchTopLevelUserCollections(with options: PHFetchOptions?) -> PHFetchResult<PHCollection> {
+    let fetch = { () -> PHFetchResult<PHCollection> in
+      let inside = Set((Notes.read().folders ?? [:]).values.flatMap(\.children))
+      let all: [PHCollection] = PHAssetCollection.albums(nil) + PHCollectionList.all()
+      return PHFetchResult(PHFetchOptions.apply(options, to: all.filter { !inside.contains($0.localIdentifier) }))
+    }
+    let r = fetch(); r.again = fetch; return r
+  }
+  /// The albums and folders in a folder, in the order the app gave them
+  open class func fetchCollections(in collectionList: PHCollectionList, options: PHFetchOptions?) -> PHFetchResult<PHCollection> {
+    let id = collectionList.localIdentifier
+    let fetch = { () -> PHFetchResult<PHCollection> in
+      let all: [PHCollection] = PHAssetCollection.albums(nil) + PHCollectionList.all(), named = Dictionary(all.map { ($0.localIdentifier, $0) }) { a, _ in a }
+      return PHFetchResult(PHFetchOptions.apply(options, to: (Notes.read().folders?[id]?.children ?? []).compactMap { named[$0] }))
+    }
+    let r = fetch(); r.again = fetch; return r
+  }
 }
-/// Folders that hold albums. There are none.
+/// Folders that hold albums and other folders. Apps make them, and they are noted like albums.
 open class PHCollectionList: PHCollection, @unchecked Sendable {
-  open class func fetchCollectionLists(with collectionListType: PHCollectionListType, subtype: PHCollectionListSubtype, options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> { PHFetchResult([]) }
-  open class func fetchCollections(in collectionList: PHCollectionList, options: PHFetchOptions?) -> PHFetchResult<PHCollection> { PHFetchResult([]) }
+  public let collectionListType: PHCollectionListType, collectionListSubtype: PHCollectionListSubtype
+  override init(_ id: String, _ title: String?) { collectionListType = .folder; collectionListSubtype = .regularFolder; super.init(id, title) }
+  open var startDate: Date? { nil }
+  open var endDate: Date? { nil }
+  open var localizedLocationNames: [String] { [] }
+  open override var canContainAssets: Bool { false }
+  open override var canContainCollections: Bool { true }
+  open override func canPerform(_ o: PHCollectionEditOperation) -> Bool { Notes.read().folders?[localIdentifier] != nil }
+  static func all() -> [PHCollectionList] {
+    guard PHPhotoLibrary.isReadable else { return [] }
+    return (Notes.read().folders ?? [:]).sorted { $0.value.title < $1.value.title }.map { PHCollectionList($0.key, $0.value.title) }
+  }
+  private static func some(_ options: PHFetchOptions?, _ fits: @escaping (PHCollectionList) -> Bool) -> PHFetchResult<PHCollectionList> {
+    let fetch = { PHFetchResult(PHFetchOptions.apply(options, to: all().filter(fits))) }
+    let r = fetch(); r.again = fetch; return r
+  }
+  open class func fetchCollectionLists(with collectionListType: PHCollectionListType, subtype: PHCollectionListSubtype, options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> { some(options) { $0.collectionListType == collectionListType && (subtype == .any || $0.collectionListSubtype == subtype) } }
+  open class func fetchCollectionLists(withLocalIdentifiers identifiers: [String], options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> { some(options) { identifiers.contains($0.localIdentifier) } }
+  open class func fetchCollectionListsContaining(_ collection: PHCollection, options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> {
+    let id = collection.localIdentifier
+    return some(options) { Notes.read().folders?[$0.localIdentifier]?.children.contains(id) == true }
+  }
 }
 open class PHAssetCollection: PHCollection, @unchecked Sendable {
   /// One without anything in it, for apps that need a placeholder
@@ -220,7 +256,10 @@ open class PHAssetCollection: PHCollection, @unchecked Sendable {
 /// What a folder of pictures cannot say by itself.
 struct Notes: Codable {
   struct Album: Codable { var title: String, assets: [String] }
+  struct Folder: Codable { var title: String, children: [String] }
   var favorites: Set<String> = [], albums: [String: Album] = [:]
+  /// nil in files from before there were folders
+  var folders: [String: Folder]?
   private static var file: URL { _PhotoLibrary.shared.folder.appendingPathComponent(".tapsim-photos.json") }
   static func read() -> Notes { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Notes.self, from: $0) } ?? Notes() }
   func write() throws { try JSONEncoder().encode(self).write(to: Self.file, options: .atomic) }

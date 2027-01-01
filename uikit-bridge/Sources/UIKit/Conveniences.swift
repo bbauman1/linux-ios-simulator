@@ -25,9 +25,6 @@ extension UIBarButtonItem {
         if let image { self.image = image }
     }
 }
-// `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
-extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
-extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
 extension UIGraphicsPDFRenderer {
     public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
         try pdfData(actions: actions).write(to: url, options: .atomic)
@@ -54,6 +51,7 @@ extension UIImage {
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
+    public func heicData() -> Data? { UIImageHEICRepresentation(self) }
 }
 extension CIImage {
     public convenience init?(image: UIImage, options: [CIImageOption: Any]? = nil) {
@@ -91,6 +89,20 @@ extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
 
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+/// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
+public func _optional<T>(_ value: T) -> T? { value }
+public func _optional<T>(_ value: T?) -> T? { value }
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}
 extension UndoManager {
     /// The method is found by name, so the app marks it @objc.
     public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {

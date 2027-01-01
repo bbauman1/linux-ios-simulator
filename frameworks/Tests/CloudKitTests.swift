@@ -147,6 +147,23 @@ import FoundationAdditions
         let all: [CKRecord]? = await withCheckedContinuation { go in shared.perform(CKQuery(recordType: "Sound", predicate: NSPredicate(value: true)), inZoneWith: nil) { found, _ in go.resume(returning: found) } }
         same(all?.count, 1, "perform"); same(try await database.records(matching: CKQuery(recordType: "Sound", predicate: NSPredicate(value: true))).matchResults.count, 0, "databases are apart")
 
+        // Several zones at once
+        let odd = CKRecordZone.ID(zoneName: "Nowhere")
+        let zones = try await database.recordZones(for: [zone.zoneID, odd])
+        check(zones[zone.zoneID]?.value?.zoneID == zone.zoneID && (zones[odd]?.error as? CKError)?.code == .zoneNotFound, "zones by identifier")
+        for operation in [CKFetchRecordZonesOperation(recordZoneIDs: [zone.zoneID, odd]), .fetchAllRecordZonesOperation()] {
+            nonisolated(unsafe) var each: [String: Bool] = [:], end: Result<Void, any Error>?
+            operation.perRecordZoneResultBlock = { each[$0.zoneName] = $1.value != nil }; operation.fetchRecordZonesResultBlock = { end = $0 }
+            await withCheckedContinuation { done in operation.completionBlock = { done.resume() }; database.add(operation) }
+            check(each[zone.zoneID.zoneName] == true && (each["Nowhere"] == false) == (end?.error != nil), "zones by operation")
+        }
+        let more = try await database.modifyRecordZones(saving: [CKRecordZone(zoneName: "Brief")], deleting: [])
+        check(more.saveResults.count == 1, "saving zones")
+        _ = try await database.modifyRecordZones(saving: [], deleting: [CKRecordZone.ID(zoneName: "Brief")])
+        let me = try await container.userRecordID()
+        let mine = try? await database.record(for: me)
+        check(mine?.recordType == "Users", "the user's own record")
+
         // Archives
         let coder = NSKeyedArchiver(requiringSecureCoding: true); read.encodeSystemFields(with: coder); coder.finishEncoding()
         let open = try NSKeyedUnarchiver(forReadingFrom: coder.encodedData), system = CKRecord(coder: open)
@@ -155,7 +172,15 @@ import FoundationAdditions
         // Subscriptions and notifications
         let news = CKQuerySubscription(recordType: "Person", predicate: NSPredicate(format: "age > 10"), subscriptionID: "q", options: .firesOnRecordCreation); news.notificationInfo = .init(alertBody: "New", soundName: "default")
         try await database.save(news); try await database.save(CKRecordZoneSubscription(zoneID: zone.zoneID, subscriptionID: "people")); try await database.save(CKDatabaseSubscription(subscriptionID: "all"))
-        try await database.deleteSubscription(withID: "all")
+        let gone = try await database.modifySubscriptions(saving: [], deleting: ["all"])
+        check(gone.deleteResults.count == 1, "deleting subscriptions")
+        for operation in [CKFetchSubscriptionsOperation(subscriptionIDs: ["people", "none"]), .fetchAllSubscriptionsOperation()] {
+            nonisolated(unsafe) var each: [String: Bool] = [:]
+            operation.perSubscriptionResultBlock = { id, result in each[id] = result.value != nil; if let e = result.error { check((e as? CKError)?.code == .unknownItem, "which error") } }
+            let end: Result<Void, any Error> = await withCheckedContinuation { c in operation.fetchSubscriptionsResultBlock = { c.resume(returning: $0) }; database.add(operation) }
+            if operation.subscriptionIDs != nil { same(each, ["people": true, "none": false], "subscriptions by name"); check((end.error as? CKError)?.code == .partialFailure, "one is missing") }
+            else { same(each, ["people": true, "q": true], "all subscriptions"); check(end.error == nil, "without an error") }
+        }
         let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
         same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
         check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")

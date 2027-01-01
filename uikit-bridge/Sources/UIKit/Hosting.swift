@@ -41,7 +41,9 @@ private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -
 /// It also says which keyboard it wants. (The names are not UITextInputTraits', whose optional members only rewritten classes can add.)
 public protocol _SIMTypedText: UIView {
     var _textBeforeCaret: String { get }
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool) { get }
+    /// No for a view that only follows the keys of a keyboard that is plugged in.
+    var _wantsKeyboard: Bool { get }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
     let text: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMTypedText).map { v in _ns(MainActor.assumeIsolated { v._textBeforeCaret }) } }
@@ -50,13 +52,29 @@ public protocol _SIMTypedText: UIView {
     add("keyboardType") { o, _ in wanted(o)?.type.rawValue ?? 0 }
     add("returnKeyType") { o, _ in wanted(o)?.returnKey.rawValue ?? 0 }
     add("autocapitalizationType") { o, _ in wanted(o)?.capitalization.rawValue ?? UITextAutocapitalizationType.sentences.rawValue }
+    add("keyboardAppearance") { o, _ in (wanted(o)?.isDark == true ? UIKeyboardAppearance.dark : .default).rawValue }
     add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
+    let wants: @convention(c) (_P, _P) -> UInt8 = { o, _ in (_live(o) as? any _SIMTypedText).map { v in MainActor.assumeIsolated { v._wantsKeyboard } } == false ? 0 : 1 }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("simWantsKeyboard"), unsafeBitCast(wants, to: _P.self), "C@:", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
 }
-private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool)? {
+private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool)? {
     guard let v = _live(o) as? any _SIMTypedText else { return nil }
     return MainActor.assumeIsolated { v._keyboardWanted }
+}
+/// A view whose height depends on its width, as that of a label does. Auto Layout tells it the width that it found.
+public protocol _SIMFitsWidth: UIView {
+    /// Whether that changes the height
+    func _setLayoutWidth(_ width: Double) -> Bool
+    var _layoutSize: CGSize { get }
+}
+nonisolated(unsafe) private var _fitting: Set<_P> = []
+@MainActor public func _simUseWidth(_ v: any _SIMFitsWidth) {
+    let c = _classes.objc(for: type(of: v))
+    guard _fitting.insert(c).inserted else { return }
+    so_fits_width(c, { o, w in MainActor.assumeIsolated { (_live(o) as? any _SIMFitsWidth)?._setLayoutWidth(w) ?? false } },
+                  { o, out in MainActor.assumeIsolated { if let s = (_live(o) as? any _SIMFitsWidth)?._layoutSize { out[0] = s.width; out[1] = s.height } } })
 }
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
     let c = _classes.objc(for: type(of: v))

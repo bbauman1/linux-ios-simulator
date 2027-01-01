@@ -147,7 +147,7 @@ import Foundation
                 record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
                 let goesInside = isInPlace && isAllNew && Self.transition(of: node)?.goesInside == true
-                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
+                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation(leaving: false, in: current), !transition.insertion.isEmpty {
                     record.presence.parts = transition.insertion
                     // A view that comes back while it is leaving starts where it is.
                     let from = removeGhost(node.id, time) ?? 1
@@ -190,7 +190,8 @@ import Foundation
         }
         func leave(_ child: RenderNode, from node: RenderNode, after previous: Int?, movedBy shift: CGPoint) {
                 let presence = records[child.id]?.presence ?? Presence()
-                var look = present(child, time, applyingPresence: false)
+                // A spinner's spokes keep their own strength in the picture, because they go on turning.
+                var look = spun(present(child, time, applyingPresence: false), time, back: true)
                 look.frame.origin = CGPoint(x: look.frame.minX + shift.x, y: look.frame.minY + shift.y)
                 var transition = Self.transition(of: child)!
                 if transition.goesInside {
@@ -208,7 +209,7 @@ import Foundation
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
         for (parent, ghost, transition) in leaving {
-            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
+            guard let inherited = childAnimations[parent], let animation = transition.animation(leaving: true, in: inherited), !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
             var ghost = ghost
             ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
             ghost.presence.parts = transition.removal
@@ -310,7 +311,12 @@ import Foundation
             for index in record.motions.indices where record.motions[index].isForever {
                 for n in delta.indices where abs(delta[n]) > 1e-9 && n < record.motions[index].delta.count { record.motions[index].delta[n] = 0 }
             }
-            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) }
+            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) } else {
+                // Changed with an animation and set back without one, all at this moment: nothing has moved.
+                for index in record.motions.indices where record.motions[index].start == time {
+                    for n in delta.indices where n < record.motions[index].delta.count && abs(delta[n]) > 1e-9 && abs(delta[n] + record.motions[index].delta[n]) < 1e-9 { record.motions[index].delta[n] = 0 }
+                }
+            }
         }
         record.numbers = numbers
         record.shape = shape
@@ -323,6 +329,10 @@ import Foundation
         for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
             records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
             records[id]!.presence.motions.removeAll { $0.isOver(time) }
+            // A transition's body that runs on the way also hears that the view has arrived, through its onChange.
+            if !record.presence.motions.isEmpty, records[id]!.presence.motions.isEmpty, record.presence.target == 0 {
+                for case .blend(let blend) in record.presence.parts { _ = blend.onTheWay?.node(at: 0) }
+            }
             if records[id]!.presence.motions.isEmpty { records[id]!.snapshot = nil }
         }
         for (id, list) in ghosts {
@@ -436,12 +446,12 @@ import Foundation
         return result
     }
     /// A spinner goes on turning while it fades away.
-    private func spun(_ node: RenderNode, _ time: Double) -> RenderNode {
+    private func spun(_ node: RenderNode, _ time: Double, back: Bool = false) -> RenderNode {
         func hasSpoke(_ node: RenderNode) -> Bool { node.spoke != nil || node.children.contains(where: hasSpoke) }
         guard hasSpoke(node) else { return node }
         var node = node
-        if let spoke = node.spoke { node.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
-        node.children = node.children.map { spun($0, time) }
+        if let spoke = node.spoke { let change = Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke); node.opacity *= back ? 1 / change : change }
+        node.children = node.children.map { spun($0, time, back: back) }
         return node
     }
     private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {
@@ -504,7 +514,8 @@ import Foundation
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
                 node.children.append(dim)
-            case .blend(let blend): Self.blend(&node, from: blend.identity, to: blend.active, away)
+            case .blend(let blend):
+                if let now = blend.onTheWay?.node(at: away) { Self.follow(&node, from: blend.identity, to: now) } else { Self.blend(&node, from: blend.identity, to: blend.active, away) }
             case .custom: break
             }
         }
@@ -519,11 +530,33 @@ extension Animator {
         let (a, aShape) = NodeNumbers.read(identity), (b, bShape) = NodeNumbers.read(active)
         if shape == aShape, shape == bShape, numbers.count == a.count, a.count == b.count {
             var changed = false
-            for i in numbers.indices where a[i] != b[i] { numbers[i] += (b[i] - a[i]) * part; changed = true }
+            for i in numbers.indices where a[i] != b[i] { let way = (b[i] - a[i]) * part; numbers[i] = (numbers[i] + way).isNaN ? b[i] : numbers[i] + way; changed = true }
             if changed { NodeNumbers.write(numbers, to: &node); node.opacity = min(max(node.opacity, 0), 1) }
         }
         guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }
         for i in node.children.indices { blend(&node.children[i], from: identity.children[i], to: active.children[i], part) }
+        guard var mask = node.mask, let from = identity.mask, let to = active.mask, mask.count == from.count, mask.count == to.count else { return }
+        for i in mask.indices { blend(&mask[i], from: from[i], to: to[i], part) }
+        node.mask = mask
+    }
+    /// Adds what makes `now` different from `identity`. Where they are built in different ways, that of `now` takes the place.
+    static func follow(_ node: inout RenderNode, from identity: RenderNode, to now: RenderNode) {
+        func bare(_ node: RenderNode) -> RenderNode { var node = node; (node.children, node.mask) = ([], nil); return node }
+        let (children, mask) = (node.children, node.mask)
+        if NodeNumbers.read(identity).1 == NodeNumbers.read(now).1 {
+            node = bare(node)
+            blend(&node, from: bare(identity), to: bare(now), 1)
+            // A shape without numbers of its own still has another outline each time.
+            if case .shape = now.content, let morph = now.morph, morph.numbers.isEmpty { node.content = now.content }
+        } else { node = now }
+        func followAll(_ nodes: [RenderNode], _ from: [RenderNode], _ to: [RenderNode]) -> [RenderNode] {
+            guard nodes.count == from.count, nodes.count == to.count else { return from.isEmpty && to.isEmpty ? nodes : to }
+            var nodes = nodes
+            for i in nodes.indices { follow(&nodes[i], from: from[i], to: to[i]) }
+            return nodes
+        }
+        node.children = followAll(children, identity.children, now.children)
+        node.mask = now.mask.map { followAll(mask ?? [], identity.mask ?? [], $0) }
     }
 }
 
@@ -573,10 +606,17 @@ extension Animator {
     private mutating func code(_ value: inout CGFloat) { var v = Double(value); code(&v); value = CGFloat(v) }
     private mutating func code(_ value: inout Float) { var v = Double(value); code(&v); value = Float(v) }
     private mutating func code(_ value: inout CGPoint) { code(&value.x); code(&value.y) }
+    /// Colors blend in Oklab with the opacity multiplied in, as measured on iOS 18.0 and 27.2, so one that fades in from clear keeps its own.
     private mutating func code(_ value: inout Color.Resolved) {
-        code(&value.red); code(&value.green); code(&value.blue); code(&value.opacity)
-        if !isReading { value.opacity = min(max(value.opacity, 0), 1) }
+        var parts = isReading ? ColorVector(value, .perceptual).v : .zero
+        code(&parts.x); code(&parts.y); code(&parts.z); code(&parts.w)
+        if !isReading {
+            let mixed = ColorVector(parts).resolved(.perceptual, isClamped: false)
+            (value.red, value.green, value.blue, value.opacity) = (mixed.red, mixed.green, mixed.blue, mixed.opacity)
+        }
     }
+    private static func light(_ v: Float) -> Double { let v = Double(v), s = abs(v); return (v < 0 ? -1 : 1) * (s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)) }
+    private static func stored(_ v: Double) -> Float { let s = abs(v); return Float((v < 0 ? -1 : 1) * (s <= 0.0031308 ? s * 12.92 : 1.055 * pow(s, 1 / 2.4) - 0.055)) }
     private mutating func mark(_ kind: Int) { if isReading { shape.append(kind) } }
 
     private mutating func code(_ node: inout RenderNode) {
@@ -614,6 +654,29 @@ extension Animator {
         }
         mark(node.clip == nil ? 0 : 1)
         if var clip = node.clip { code(&clip); node.clip = clip }
+        // The numbers and colors that a shader gets move too, even when another shader takes over: measured on iOS 18.0.
+        // Arrays jump, and colors mix in linear light.
+        mark(node.shaders.count)
+        for i in node.shaders.indices {
+            var shader = node.shaders[i].shader
+            mark(shader.values.count)
+            for k in shader.values.indices {
+                switch shader.values[k] {
+                case .floats(var v): mark(v.count); for j in v.indices { code(&v[j]) }; shader.values[k] = .floats(v)
+                case .colors(let c) where c.count == 1:
+                    var color = c[0]
+                    for part in [\Color.Resolved.red, \.green, \.blue] {
+                        var light = Self.light(color[keyPath: part])
+                        code(&light)
+                        color[keyPath: part] = Self.stored(light)
+                    }
+                    code(&color.opacity)
+                    mark(-2); shader.values[k] = .colors([color])
+                case .boundingRect, .array, .colors, .image, .data: mark(-1)
+                }
+            }
+            if !isReading { node.shaders[i].shader = shader }
+        }
         switch node.content {
         case .group: mark(0)
         case .text: mark(1)
@@ -626,12 +689,10 @@ extension Animator {
             node.content = .image(source, drawing)
         case .glass(var glass):
             mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.shapes.count)
-            // No tint is a clear one. The parts count by opacity, so that a tint fades in with its own colour.
+            // No tint is a clear one.
             var tint = glass.tint ?? .init(red: 0, green: 0, blue: 0, opacity: 0)
-            (tint.red, tint.green, tint.blue) = (tint.red * tint.opacity, tint.green * tint.opacity, tint.blue * tint.opacity)
             code(&tint)
-            let part = tint.opacity
-            glass.tint = part > 0.001 ? .init(red: tint.red / part, green: tint.green / part, blue: tint.blue / part, opacity: min(part, 1)) : nil
+            glass.tint = tint.opacity > 0.001 ? tint : nil
             code(&glass.spacing); code(&glass.opacity)
             for i in glass.shapes.indices {
                 var rect = glass.shapes[i].rect, w = rect.width, h = rect.height

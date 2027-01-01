@@ -29,7 +29,7 @@ extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.si
 extension View {
     func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
 
-    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity; $0.spreadsEffects = true } }
+    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity.isNaN ? 0 : opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
     nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
     nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
@@ -133,18 +133,12 @@ extension View {
 
     // MARK: Animation
 
-    nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
+    nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: .use(animation), value: value) }
     @available(*, deprecated, message: "Use animation(_:value:) instead.")
-    nonisolated public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
-    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
-        effect {
-            $0.animation = .transform { animation in
-                var transaction = Transaction(animation: animation)
-                transform(&transaction)
-                return transaction.disablesAnimations ? nil : transaction.animation
-            }
-        }
-    }
+    nonisolated public func animation(_ animation: Animation?) -> some View { ScopedAnimationView(content: self, scope: .use(animation)) }
+    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { ScopedAnimationView(content: self, scope: .transaction(transform)) }
+    /// Only for the changes that come with a new value.
+    nonisolated public func transaction(value: some Equatable, _ transform: @escaping (inout Transaction) -> Void) -> some View { AnimatedView(content: self, animation: .transaction(transform), value: value) }
     /// Animates only what `body` adds to this view.
     nonisolated public func animation<V: View>(_ animation: Animation?, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
         scoped({ _ in animation }, body)
@@ -159,8 +153,8 @@ extension View {
     /// The animation around the body is kept, and the view inside goes on with it.
     nonisolated private func scoped<V: View>(_ change: @escaping (Animation?) -> Animation?, _ body: (PlaceholderContentView<Self>) -> V) -> some View {
         let outer = OuterAnimation()
-        let inside = effect { $0.animation = .transform { _ in outer.value } }
-        return body(PlaceholderContentView(view: AnyView(inside))).effect { $0.animation = .transform { outer.value = $0; return change($0) } }
+        let inside = ScopedAnimationView(content: self, scope: .transform { _ in outer.value })
+        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) })
     }
 }
 private final class OuterAnimation { var value: Animation? }
@@ -174,19 +168,48 @@ public struct AccessibilityTraits: OptionSet, Sendable {
     public static let isButton = Self(rawValue: 1), isHeader = Self(rawValue: 2), isSelected = Self(rawValue: 4), isImage = Self(rawValue: 8), isLink = Self(rawValue: 16), isStaticText = Self(rawValue: 32)
 }
 
+/// Says which animation the changes inside use, both for the drawing and for views with animatable data.
+struct ScopedAnimationView<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, scope: AnimationScope
+    func makeNode(_ context: NodeContext) -> Node { ScopedAnimationNode<Content>(context) }
+}
+final class ScopedAnimationNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override var scopedAnimation: AnimationScope { (view as? ScopedAnimationView<Content>)?.scope ?? .inherited }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, apart { (view as! ScopedAnimationView<Content>).content as any View }, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] {
+        super.makeItems().map { EffectItem($0, id: host.itemID(id, $0.id), env: env) { [scope = scopedAnimation] in $0.animation = scope } }
+    }
+}
+
 /// Tags the drawing with an animation on the updates in which `value` changes.
+extension AnimationScope {
+    static func transaction(_ transform: @escaping (inout Transaction) -> Void) -> Self {
+        .transform { animation in
+            var transaction = Transaction(animation: animation)
+            transform(&transaction)
+            return transaction.disablesAnimations ? nil : transaction.animation
+        }
+    }
+}
 struct AnimatedView<Content: View, V: Equatable>: View, PrimitiveView {
     typealias Body = Never
-    let content: Content, animation: Animation?, value: V
+    let content: Content, animation: AnimationScope, value: V
     func makeNode(_ context: NodeContext) -> Node { AnimatedNode<Content, V>(context) }
 }
 final class AnimatedNode<Content: View, V: Equatable>: Node {
     private var child: Node?
     /// The animation of the last change of the value, and the drawing it belongs to.
-    private var active: (animation: Animation?, drawing: Int)?
+    private var active: (animation: AnimationScope, drawing: Int)?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override var scopedAnimation: AnimationScope {
-        if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
+        if let active, active.drawing == host.drawingCount { active.animation } else { .inherited }
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let content: any View = apart {
@@ -294,9 +317,10 @@ final class GeometryNode<Content: View>: EvaluatingNode {
 extension RenderContext {
     func proxy(for rect: CGRect) -> GeometryProxy {
         let origin = origin + rect.origin, safe = safeArea
-        let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - container.minX : 0,
-                                bottom: origin.y + rect.height >= safe.maxY ? container.maxY - safe.maxY : 0,
-                                trailing: origin.x + rect.width >= safe.maxX ? container.maxX - safe.maxX : 0)
+        let near = 0.01  // sums of thirds of a point are a little off
+        let insets = EdgeInsets(top: origin.y <= safe.minY + near ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX + near ? safe.minX - container.minX : 0,
+                                bottom: origin.y + rect.height >= safe.maxY - near ? container.maxY - safe.maxY : 0,
+                                trailing: origin.x + rect.width >= safe.maxX - near ? container.maxX - safe.maxX : 0)
         return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
     }
 }

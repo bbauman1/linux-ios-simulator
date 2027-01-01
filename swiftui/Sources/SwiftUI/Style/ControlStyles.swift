@@ -337,6 +337,7 @@ public struct GroupBoxStyleConfiguration {
     public typealias Label = StyleContent
     public typealias Content = StyleContent
     public let label: Label, content: Content
+    var hasLabel = true
 }
 @MainActor @preconcurrency public protocol GroupBoxStyle {
     associatedtype Body: View
@@ -344,15 +345,25 @@ public struct GroupBoxStyleConfiguration {
     @ViewBuilder func makeBody(configuration: Configuration) -> Body
 }
 public struct DefaultGroupBoxStyle: GroupBoxStyle {
+    @Environment(\.boxLevel) private var level
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading) {
             configuration.label.font(.headline)
-            configuration.content.frame(maxWidth: .infinity)
+            // Without a title the box is only as wide as what is in it.
+            configuration.content.environment(\.boxLevel, level + 1).frame(maxWidth: configuration.hasLabel ? .infinity : nil)
         }
         .padding(16)
-        .background(Color.adaptive(0xF2F2F7, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .modifier(BoxBackground())
     }
+}
+/// How many boxes are around a view. They take turns in being gray and white.
+private struct BoxLevelKey: EnvironmentKey { static var defaultValue: Int { 0 } }
+extension EnvironmentValues { fileprivate var boxLevel: Int { get { self[BoxLevelKey.self] } set { self[BoxLevelKey.self] = newValue } } }
+private struct BoxBackground: ViewModifier {
+    @Environment(\.boxLevel) private var level
+    @Environment(\.backgroundStyle) private var style
+    func body(content: Content) -> some View { content.background(style ?? AnyShapeStyle(level % 2 == 0 ? Color.adaptive(0xF2F2F7, 0x1C1C1E) : .adaptive(0xFFFFFF, 0x2C2C2E)), in: RoundedRectangle(cornerRadius: 8, style: .continuous)) }
 }
 extension GroupBoxStyle where Self == DefaultGroupBoxStyle { public static var automatic: Self { .init() } }
 private struct GroupBoxStyleBody<S: GroupBoxStyle>: View {
@@ -372,7 +383,7 @@ public struct GroupBox<Label: View, Content: View>: View {
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label) = (content(), label()) }
     public init(label: Label, @ViewBuilder content: () -> Content) { (self.content, self.label) = (content(), label) }
     public var body: some View {
-        let configuration = GroupBoxStyleConfiguration(label: StyleContent(view: AnyView(label)), content: StyleContent(view: AnyView(content)))
+        let configuration = GroupBoxStyleConfiguration(label: StyleContent(view: AnyView(label)), content: StyleContent(view: AnyView(content)), hasLabel: Label.self != EmptyView.self)
         style?.make(configuration) ?? AnyView(DefaultGroupBoxStyle().makeBody(configuration: configuration))
     }
 }

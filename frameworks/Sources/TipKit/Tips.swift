@@ -110,7 +110,7 @@ public enum Tips {
     }
     public var _value: Value { wrappedValue }
   }
-  public struct EmptyDonationInfo: Codable, Hashable, Sendable { public init() {} }
+  public struct EmptyDonation: Codable, Hashable, Sendable { public init() {} }
   @dynamicMemberLookup public struct Donation<Info: Codable & Sendable>: Codable, Sendable {
     public let date: Date, info: Info
     public subscript<T>(dynamicMember path: KeyPath<Info, T>) -> T { info[keyPath: path] }
@@ -118,15 +118,15 @@ public enum Tips {
   /// Something that happens in the app, and is counted.
   public struct Event<DonationInfo: Codable & Sendable>: Identifiable, RuleInput {
     public let id: String
-    public init(id: String) where DonationInfo == EmptyDonationInfo { self.id = id }
+    public init(id: String) where DonationInfo == EmptyDonation { self.id = id }
     public init(id: String, _ type: DonationInfo.Type = DonationInfo.self) { self.id = id }
     /// The last 1,000.
     public var donations: [Donation<DonationInfo>] { Store.shared.donations(id) }
     public var _value: Self { self }
     public func donate(_ info: DonationInfo) async { Store.shared.donate(id, info) }
-    public func donate() async where DonationInfo == EmptyDonationInfo { Store.shared.donate(id, EmptyDonationInfo()) }
+    public func donate() async where DonationInfo == EmptyDonation { Store.shared.donate(id, EmptyDonation()) }
     public func sendDonation(_ info: DonationInfo, _ completion: (@Sendable () -> Void)? = nil) { Store.shared.donate(id, info); completion?() }
-    public func sendDonation(_ completion: (@Sendable () -> Void)? = nil) where DonationInfo == EmptyDonationInfo { Store.shared.donate(id, EmptyDonationInfo()); completion?() }
+    public func sendDonation(_ completion: (@Sendable () -> Void)? = nil) where DonationInfo == EmptyDonation { Store.shared.donate(id, EmptyDonation()); completion?() }
   }
   public struct DonationTimeRange: Sendable {
     let seconds: TimeInterval

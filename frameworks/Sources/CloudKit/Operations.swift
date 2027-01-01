@@ -27,7 +27,7 @@ open class CKDatabaseOperation: CKOperation, @unchecked Sendable {
 }
 
 /// One error for all the parts that failed.
-private func partial<K: Hashable>(_ errors: [K: any Error]) -> CKError? {
+func partial<K: Hashable>(_ errors: [K: any Error]) -> CKError? {
     errors.isEmpty ? nil : CKError(.partialFailure, "Failed to modify some records", [CKPartialErrorsByItemIDKey: Dictionary(uniqueKeysWithValues: errors.map { (AnyHashable($0.key), $0.value) })])
 }
 
@@ -211,5 +211,30 @@ open class CKModifySubscriptionsOperation: CKDatabaseOperation, @unchecked Senda
             subscriptionsToSave?.forEach { perSubscriptionSaveBlock?($0.subscriptionID, .success($0)) }; subscriptionIDsToDelete?.forEach { perSubscriptionDeleteBlock?($0, .success(())) }
             modifySubscriptionsResultBlock?(.success(())); modifySubscriptionsCompletionBlock?(subscriptionsToSave ?? [], subscriptionIDsToDelete ?? [], nil)
         } catch { modifySubscriptionsResultBlock?(.failure(error)); modifySubscriptionsCompletionBlock?(nil, nil, error) }
+    }
+}
+open class CKFetchSubscriptionsOperation: CKDatabaseOperation, @unchecked Sendable {
+    public var subscriptionIDs: [CKSubscription.ID]?
+    public var perSubscriptionResultBlock: ((CKSubscription.ID, Result<CKSubscription, any Error>) -> Void)?
+    public var fetchSubscriptionsResultBlock: ((Result<Void, any Error>) -> Void)?, fetchSubscriptionCompletionBlock: (([CKSubscription.ID: CKSubscription]?, (any Error)?) -> Void)?
+    private var isForAll = false
+    public override init() { super.init() }
+    public convenience init(subscriptionIDs: [CKSubscription.ID]) { self.init(); self.subscriptionIDs = subscriptionIDs }
+    open class func fetchAllSubscriptionsOperation() -> Self {
+        let all = CKFetchSubscriptionsOperation(); all.isForAll = true
+        return unsafeDowncast(all, to: Self.self)
+    }
+    override func finish(with error: CKError?) {
+        do {
+            if let error { throw error }
+            let kept = Dictionary(try store.subscriptions().map { ($0.subscriptionID, $0) }) { a, _ in a }
+            var found: [CKSubscription.ID: CKSubscription] = [:], errors: [CKSubscription.ID: any Error] = [:]
+            for id in isForAll ? kept.keys.sorted() : subscriptionIDs ?? [] {
+                if let it = kept[id] { found[id] = it; perSubscriptionResultBlock?(id, .success(it)) }
+                else { let e = CKError(.unknownItem, "Subscription not found: \(id)"); errors[id] = e; perSubscriptionResultBlock?(id, .failure(e)) }
+            }
+            let error = partial(errors)
+            fetchSubscriptionsResultBlock?(error.map { .failure($0) } ?? .success(())); fetchSubscriptionCompletionBlock?(found, error)
+        } catch { fetchSubscriptionsResultBlock?(.failure(error)); fetchSubscriptionCompletionBlock?(nil, error) }
     }
 }

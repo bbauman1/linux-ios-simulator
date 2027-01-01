@@ -131,4 +131,40 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(assets.colors["Accent"]?.last?.system == "systemBlueColor")
         #expect(assets.accentColor == (configuration == "Debug" ? "Accent" : nil))
     }
+
+    @Test func startsWithWhatTheSchemeSays() throws {
+        let folder = NSTemporaryDirectory() + "scheme-" + UUID().uuidString
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.copyItem(atPath: fixture, toPath: folder)
+        let schemes = folder + "/Sampler.xcodeproj/xcshareddata/xcschemes/"
+        let own = try String(contentsOfFile: schemes + "Sampler.xcscheme", encoding: .utf8)
+        try "{}".write(toFile: folder + "/Shop.storekit", atomically: true, encoding: .utf8)
+        let more = """
+            <StoreKitConfigurationFileReference identifier = "../../../Shop.storekit"></StoreKitConfigurationFileReference>
+            <CommandLineArguments>
+               <CommandLineArgument argument = "-page $(PRODUCT_NAME)" isEnabled = "YES"></CommandLineArgument>
+               <CommandLineArgument argument = "-off" isEnabled = "NO"></CommandLineArgument>
+            </CommandLineArguments>
+            <EnvironmentVariables>
+               <EnvironmentVariable key = "SERVER" value = "local &amp; near" isEnabled = "YES"></EnvironmentVariable>
+               <EnvironmentVariable key = "OFF" value = "1" isEnabled = "NO"></EnvironmentVariable>
+            </EnvironmentVariables>
+         </LaunchAction>
+         """
+        try own.replacingOccurrences(of: "</LaunchAction>", with: more).write(toFile: schemes + "Shop.xcscheme", atomically: true, encoding: .utf8)
+        let graph = try Workspace.load(folder, options: LoadOptions(locations: BuildLocations(root: folder + "/out"), toolchain: Toolchain(), readPackages: false))
+        let app = try graph.target(named: "Sampler").id
+        // Without a name it is the target's own scheme, which says nothing here.
+        let nothing = graph.launchSettings(scheme: nil, target: app)
+        #expect(nothing.arguments.isEmpty && nothing.environment.isEmpty && nothing.storeKitFile == nil)
+        let shop = graph.launchSettings(scheme: "Shop", target: app)
+        #expect(shop.arguments == ["-page", "Sampler"])
+        #expect(shop.environment == ["SERVER": "local & near"])
+        #expect(shop.storeKitFile?.hasSuffix("/Shop.storekit") == true)
+        let product = BuiltProduct(target: app, kind: .application, path: folder, executable: folder + "/App", infoPlist: nil, bundleIdentifier: "dev.simulator.app", moduleName: "App")
+        let launcher = try AppLauncher(product: product, dataFolder: folder + "/data", toolchain: Toolchain())
+        let started = launcher.environment(["SERVER": "mine"], scheme: shop)
+        #expect(started["SERVER"] == "mine")
+        #expect(started["SIMULATOR_STOREKIT_CONFIG"] == shop.storeKitFile)
+    }
 }

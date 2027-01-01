@@ -8,6 +8,7 @@ if [ -d "$sim/render/lib" ]; then
   gnustep=${GNUSTEP:-$sim/gnustep}; export SIMSYMBOLS_DIR=$sim/symbols SWIFTUI_HOST=$sim/modules/swiftui/libSimRenderHost.so SIMRENDER_FONT_PATH=/usr/share/fonts:$sim/build/rendering/fonts
   export LD_LIBRARY_PATH=$sim/foundation:$sim/render/lib:$sim/symbols/lib:$gnustep/lib
 fi
+export TAPSIM_METALC=$PWD/../objc-frameworks/metal/metalc TAPSIM_CLANG=${TAPSIM_CLANG:-$(dirname "$(command -v swiftc)")/clang}   # for shaders that are built while a program runs
 one() {
   local file=$PWD/Tests/OnUIKit/$1.swift dir=$work/$1; mkdir -p "$dir/home"
   "$build/simrewrite" --selectors "$build/selectors.json" --module Tests --output "$dir" "$file" || return 1
@@ -16,6 +17,7 @@ one() {
     -Xlinker -rpath-link -Xlinker "$gnustep/lib" -Xlinker -rpath -Xlinker "$gnustep/lib" Tests/Support/{Check,Ear}.swift "$file" -o "$dir/test" || return 1
   [[ " SpriteKitTests GameSceneTests " != *" $1 "* ]] || python3 Tests/OnUIKit/make-scene.py "$dir/Small.sks" || return 1
   [ "$1" != SceneKitTests ] || python3 Tests/OnUIKit/make-3d-scene.py "$dir/Small.scn" || return 1
+  [ "$1" != SceneKitParticleTests ] || python3 Tests/OnUIKit/make-particles.py "$dir/Fire.scnp" || return 1
   export HOME=$dir/home CFFIXED_USER_HOME=$dir/home; "$dir/test" || return 1
   [ "$1" != SignInAndMediaTests ] || SIM_APPLE_ID=001.test SIM_MUSIC=authorized "$dir/test" || return 1
   [ "$1" != NFCTests ] || SIM_NFC=https://example.com/tag "$dir/test" || return 1

@@ -288,7 +288,7 @@ open class SCNPhysicsWorld: NSObject {
     for b in bodies.values {
       guard let body = b.body, body.type == .dynamic, let h = body.handle, let place = body.place else { continue }
       let v = SIMD3<Float>(body.velocity); var sum = SIMD3<Float>.zero, only: SIMD3<Float>?
-      for (f, m) in fields where f.categoryBitMask & body.categoryBitMask != 0 { if let force = f.force(on: body, at: place.columns.3.xyz, moving: v, from: m, time) { if f.isExclusive { only = force } else { sum += force } } }
+      for (f, m) in fields where f.categoryBitMask & body.categoryBitMask != 0 { if let force = f.force(mass: Float(body.mass), charge: Float(body.charge), at: place.columns.3.xyz, moving: v, from: m, time) { if f.isExclusive { only = force } else { sum += force } } }
       if let only { sum = only }
       if sum != .zero { bulletBodyPush(h, floats(sum), nil, false) }
     }
@@ -463,24 +463,24 @@ open class SCNPhysicsField: NSObject, NSCopying {
     let c = SCNPhysicsField(kind); (c.strength, c.falloffExponent, c.minimumDistance, c.isActive, c.isExclusive, c.halfExtent) = (strength, falloffExponent, minimumDistance, isActive, isExclusive, halfExtent)
     (c.usesEllipsoidalExtent, c.scope, c.offset, c.direction, c.categoryBitMask) = (usesEllipsoidalExtent, scope, offset, direction, categoryBitMask); return c
   }
-  fileprivate func force(on body: SCNPhysicsBody, at place: SIMD3<Float>, moving v: SIMD3<Float>, from m: simd_float4x4, _ time: Double) -> SIMD3<Float>? {
+  func force(mass: Float, charge: Float, at place: SIMD3<Float>, moving v: SIMD3<Float>, from m: simd_float4x4, _ time: Double) -> SIMD3<Float>? {
     let p = m.inverse.point(place) - SIMD3(offset), extent = SIMD3<Float>(halfExtent)
     let inside = usesEllipsoidalExtent ? simd_length(p / extent) <= 1 : simd_reduce_max(simd_abs(p) / extent) <= 1
     guard inside == (scope == .insideExtent) else { return nil }
-    let far = max(simd_length(p), Float(minimumDistance)), mass = Float(body.mass), power = Float(strength) * (falloffExponent == 0 ? 1 : pow(far, -Float(falloffExponent))), way = simd_length(p) > 0 ? p / simd_length(p) : .zero, turn = m.parts.turn, axis = simd_normalize(SIMD3<Float>(direction))
+    let far = max(simd_length(p), Float(minimumDistance)), power = Float(strength) * (falloffExponent == 0 ? 1 : pow(far, -Float(falloffExponent))), way = simd_length(p) > 0 ? p / simd_length(p) : .zero, turn = m.parts.turn, axis = simd_normalize(SIMD3<Float>(direction))
     switch kind {
     case .drag: return -v * power
     case .linear: return turn.act(axis) * (power * mass)
     case .radial: return turn.act(-way) * (power * mass)
     case .spring: return turn.act(-p) * (power * mass)
     case .vortex: return turn.act(simd_cross(axis, p)) * (power * mass)
-    case .electric: return turn.act(way) * (power * Float(body.charge))
-    case .magnetic: return simd_cross(v, turn.act(simd_cross(axis, way))) * (power * Float(body.charge))
+    case .electric: return turn.act(way) * (power * charge)
+    case .magnetic: return simd_cross(v, turn.act(simd_cross(axis, way))) * (power * charge)
     case .noise(let smooth, let speed), .turbulence(let smooth, let speed):
       let t = Float(time * speed), s = 6 * (1.05 - Float(max(0, min(1, smooth)))), a = p * s
       let push = SIMD3(sin(a.y * 1.7 + t * 1.3) + sin(a.z * 2.3 - t), sin(a.z * 1.9 + t * 1.1) + sin(a.x * 2.1 - t * 1.4), sin(a.x * 1.6 + t * 0.9) + sin(a.y * 2.6 - t * 1.2)) / 2
       if case .turbulence = kind { return push * (power * simd_length(v)) }; return push * power
-    case .custom(let block): return turn.act(SIMD3(block(SCNVector3(p), SCNVector3(turn.inverse.act(v)), Float(body.mass), Float(body.charge), time))) * Float(strength)
+    case .custom(let block): return turn.act(SIMD3(block(SCNVector3(p), SCNVector3(turn.inverse.act(v)), mass, charge, time))) * Float(strength)
     }
   }
 }

@@ -549,9 +549,9 @@ public func CFReadStreamCopyError(_ a: CFReadStream!) -> CFError! { taken(_CFRea
 @_silgen_name("CFReadStreamCopyProperty") private func _CFReadStreamCopyProperty(_ a: UnsafeMutableRawPointer?, _ b: CFString?) -> UnsafeRawPointer?
 public func CFReadStreamCopyProperty(_ a: CFReadStream!, _ b: CFStreamPropertyKey!) -> CFTypeRef! { taken(_CFReadStreamCopyProperty(a?.raw, b?.rawValue)) }
 @_silgen_name("CFReadStreamCreateWithBytesNoCopy") private func _CFReadStreamCreateWithBytesNoCopy(_ a: UnsafeRawPointer?, _ b: UnsafePointer<UInt8>?, _ c: CFIndex, _ d: UnsafeRawPointer?) -> UnsafeMutableRawPointer?
-public func CFReadStreamCreateWithBytesNoCopy(_ a: CFAllocator!, _ b: UnsafePointer<UInt8>!, _ c: CFIndex, _ d: CFAllocator!) -> CFReadStream! { _CFReadStreamCreateWithBytesNoCopy(plain(a), b, c, plain(d)).map { CFReadStream($0, owned: true) } }
+public func CFReadStreamCreateWithBytesNoCopy(_ a: CFAllocator!, _ b: UnsafePointer<UInt8>!, _ c: CFIndex, _ d: CFAllocator!) -> CFReadStream! { _CFReadStreamCreateWithBytesNoCopy(plain(a), b, c, plain(d)).map { _ReadStream($0, owned: true) } }
 @_silgen_name("CFReadStreamCreateWithFile") private func _CFReadStreamCreateWithFile(_ a: UnsafeRawPointer?, _ b: CFURL?) -> UnsafeMutableRawPointer?
-public func CFReadStreamCreateWithFile(_ a: CFAllocator!, _ b: CFURL!) -> CFReadStream! { _CFReadStreamCreateWithFile(plain(a), b).map { CFReadStream($0, owned: true) } }
+public func CFReadStreamCreateWithFile(_ a: CFAllocator!, _ b: CFURL!) -> CFReadStream! { _CFReadStreamCreateWithFile(plain(a), b).map { _ReadStream($0, owned: true) } }
 @_silgen_name("CFReadStreamGetBuffer") private func _CFReadStreamGetBuffer(_ a: UnsafeMutableRawPointer?, _ b: CFIndex, _ c: UnsafeMutablePointer<CFIndex>?) -> UnsafePointer<UInt8>?
 public func CFReadStreamGetBuffer(_ a: CFReadStream!, _ b: CFIndex, _ c: UnsafeMutablePointer<CFIndex>!) -> UnsafePointer<UInt8>! { _CFReadStreamGetBuffer(a?.raw, b, c) }
 @_silgen_name("CFReadStreamGetError") private func _CFReadStreamGetError(_ a: UnsafeMutableRawPointer?) -> CFStreamError
@@ -1015,11 +1015,11 @@ public func CFWriteStreamCopyError(_ a: CFWriteStream!) -> CFError! { taken(_CFW
 @_silgen_name("CFWriteStreamCopyProperty") private func _CFWriteStreamCopyProperty(_ a: UnsafeMutableRawPointer?, _ b: CFString?) -> UnsafeRawPointer?
 public func CFWriteStreamCopyProperty(_ a: CFWriteStream!, _ b: CFStreamPropertyKey!) -> CFTypeRef! { taken(_CFWriteStreamCopyProperty(a?.raw, b?.rawValue)) }
 @_silgen_name("CFWriteStreamCreateWithAllocatedBuffers") private func _CFWriteStreamCreateWithAllocatedBuffers(_ a: UnsafeRawPointer?, _ b: UnsafeRawPointer?) -> UnsafeMutableRawPointer?
-public func CFWriteStreamCreateWithAllocatedBuffers(_ a: CFAllocator!, _ b: CFAllocator!) -> CFWriteStream! { _CFWriteStreamCreateWithAllocatedBuffers(plain(a), plain(b)).map { CFWriteStream($0, owned: true) } }
+public func CFWriteStreamCreateWithAllocatedBuffers(_ a: CFAllocator!, _ b: CFAllocator!) -> CFWriteStream! { _CFWriteStreamCreateWithAllocatedBuffers(plain(a), plain(b)).map { _WriteStream($0, owned: true) } }
 @_silgen_name("CFWriteStreamCreateWithBuffer") private func _CFWriteStreamCreateWithBuffer(_ a: UnsafeRawPointer?, _ b: UnsafeMutablePointer<UInt8>?, _ c: CFIndex) -> UnsafeMutableRawPointer?
-public func CFWriteStreamCreateWithBuffer(_ a: CFAllocator!, _ b: UnsafeMutablePointer<UInt8>!, _ c: CFIndex) -> CFWriteStream! { _CFWriteStreamCreateWithBuffer(plain(a), b, c).map { CFWriteStream($0, owned: true) } }
+public func CFWriteStreamCreateWithBuffer(_ a: CFAllocator!, _ b: UnsafeMutablePointer<UInt8>!, _ c: CFIndex) -> CFWriteStream! { _CFWriteStreamCreateWithBuffer(plain(a), b, c).map { _WriteStream($0, owned: true) } }
 @_silgen_name("CFWriteStreamCreateWithFile") private func _CFWriteStreamCreateWithFile(_ a: UnsafeRawPointer?, _ b: CFURL?) -> UnsafeMutableRawPointer?
-public func CFWriteStreamCreateWithFile(_ a: CFAllocator!, _ b: CFURL!) -> CFWriteStream! { _CFWriteStreamCreateWithFile(plain(a), b).map { CFWriteStream($0, owned: true) } }
+public func CFWriteStreamCreateWithFile(_ a: CFAllocator!, _ b: CFURL!) -> CFWriteStream! { _CFWriteStreamCreateWithFile(plain(a), b).map { _WriteStream($0, owned: true) } }
 @_silgen_name("CFWriteStreamGetError") private func _CFWriteStreamGetError(_ a: UnsafeMutableRawPointer?) -> CFStreamError
 public func CFWriteStreamGetError(_ a: CFWriteStream!) -> CFStreamError { _CFWriteStreamGetError(a?.raw) }
 @_silgen_name("CFWriteStreamGetStatus") private func _CFWriteStreamGetStatus(_ a: UnsafeMutableRawPointer?) -> Int

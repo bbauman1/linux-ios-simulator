@@ -97,32 +97,47 @@ public protocol ReturnsValue<Value>: IntentResult {}
 public protocol ProvidesDialog: IntentResult { var dialog: IntentDialog? { get } }
 public protocol ShowsSnippetView: IntentResult {}
 public protocol ShowsSnippetIntent: IntentResult {}
+/// Opens a link when it is what another intent's result opens.
+public struct OpenURLIntent: AppIntent {
+  public static var title: LocalizedStringResource { "Open URL" }
+  public static var isDiscoverable: Bool { false }
+  public static var openAppWhenRun: Bool { true }
+  public var url: URL
+  public init() { url = URL(string: "about:blank")! }
+  public init(_ url: URL) { self.url = url }
+  public init(urlRepresentable: some URLRepresentableEnum) throws { self.init() }
+  public init(urlRepresentable: some URLRepresentableEntity) async throws { self.init() }
+  public func perform() async throws -> some IntentResult { await Self._open?(url); return .result() }
+  /// Set by what knows how to open links.
+  nonisolated(unsafe) public static var _open: (@MainActor @Sendable (URL) -> Void)?
+}
+public protocol _ResultThatOpens { var opensIntent: (any AppIntent)? { get } }
+extension IntentResultContainer: _ResultThatOpens {}
 public protocol OpensIntent: IntentResult {}
-public struct IntentResultContainer<Value>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
-  public let value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?, snippetIntent: (any AppIntent)?, actionButtonIntent: (any AppIntent)?, activityIdentifier: String?
+/// Its other types say what the result opens, shows and says: `Never` for nothing.
+public struct IntentResultContainer<Value, Opened, Snippet, Dialog>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
+  public var value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?, snippetIntent: (any AppIntent)?, actionButtonIntent: (any AppIntent)?, activityIdentifier: String?
   /// A SwiftUI view, or nil.
   public let _view: Any?
   public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil, snippet: (any AppIntent)? = nil, action: (any AppIntent)? = nil, activity: String? = nil) {
     self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view; snippetIntent = snippet; actionButtonIntent = action; activityIdentifier = activity
   }
 }
-extension IntentResult where Self == IntentResultContainer<Never> {
-  public static func result() -> Self { Self(_value: nil) }
-  public static func result(dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog) }
-  public static func result(opensIntent: some AppIntent) -> Self { Self(_value: nil, opensIntent: opensIntent) }
-  public static func result(opensIntent: some AppIntent, dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent) }
-  public static func result(opensIntent: some AppIntent, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
-  public static func result(dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self { Self(_value: nil, dialog: dialog, snippet: snippetIntent) }
-  public static func result(actionButtonIntent: some AppIntent, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self { Self(_value: nil, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
-}
 extension IntentResult {
-  public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V> { Self(_value: value) }
-  public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog) }
-  public static func result<V>(value: V, opensIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, opensIntent: opensIntent) }
-  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
-  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
-  public static func result<V>(value: V, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
-  public static func result<V>(value: V, actionButtonIntent: some AppIntent, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
+  public static func result() -> Self where Self == IntentResultContainer<Never, Never, Never, Never> { Self(_value: nil) }
+  public static func result(dialog: IntentDialog) -> Self where Self == IntentResultContainer<Never, Never, Never, IntentDialog> { Self(_value: nil, dialog: dialog) }
+  public static func result<O: AppIntent>(opensIntent: O) -> Self where Self == IntentResultContainer<Never, O, Never, Never> { Self(_value: nil, opensIntent: opensIntent) }
+  public static func result<O: AppIntent>(opensIntent: O, dialog: IntentDialog) -> Self where Self == IntentResultContainer<Never, O, Never, IntentDialog> { Self(_value: nil, dialog: dialog, opensIntent: opensIntent) }
+  public static func result<O: AppIntent, S: AppIntent>(opensIntent: O, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<Never, O, S, IntentDialog> { Self(_value: nil, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
+  public static func result<S: AppIntent>(dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, snippet: snippetIntent) }
+  public static func result<B: AppIntent>(actionButtonIntent: B, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<Never, B, Never, IntentDialog> { Self(_value: nil, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
+  public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, Never, Never> { Self(_value: value) }
+  public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog) }
+  public static func result<V, O: AppIntent>(value: V, opensIntent: O) -> Self where Self == IntentResultContainer<V, O, Never, Never> { Self(_value: value, opensIntent: opensIntent) }
+  public static func result<V, O: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, O, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  public static func result<V, O: AppIntent, S: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, O, S, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
+  public static func result<V, S: AppIntent>(value: V, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
+  public static func result<V, B: AppIntent>(value: V, actionButtonIntent: B, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V, B, Never, IntentDialog> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
 }
 
 public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConvertible {

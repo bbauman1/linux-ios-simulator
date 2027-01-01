@@ -127,6 +127,9 @@ final class SideInsetItem: UnaryItem {
 private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 private struct SoftEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
 extension EnvironmentValues { var softEdgeEffects: Edge.Set { get { self[SoftEdgeEffectKey.self] } set { self[SoftEdgeEffectKey.self] = newValue } } }
+/// Whether the page that scrolls has the gray background of grouped lists, which bars then show too.
+private struct IsGroupedPageKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isGroupedPage: Bool { get { self[IsGroupedPageKey.self] } set { self[IsGroupedPageKey.self] = newValue } } }
 extension EnvironmentValues { var hiddenEdgeEffects: Edge.Set { get { self[HidesEdgeEffectKey.self] } set { self[HidesEdgeEffectKey.self] = newValue } } }
 extension View {
     nonisolated public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View {
@@ -187,8 +190,11 @@ enum EdgeFade {
     static let strengths = (top: start + [0.17, 0.14, 0.1, 0.07, 0.05], bottom: start + [0.17, 0.15, 0.13, 0.12, 0.12])
     static let glows = (top: startGlows + [0.365, 0.365, 0.385, 0.41, 0.43], bottom: startGlows + [0.36, 0.36, 0.345, 0.34, 0.34])
     private static let start = [1, 0.95, 0.81, 0.64, 0.47, 0.305, 0.205], startGlows = [0, 0.035, 0.12, 0.2, 0.265, 0.34, 0.38]
+    /// Behind the status bar of an iPad with tabs at the top the content doesn't fade. It is a little blurred, and mixed with a very wide
+    /// blur of itself. How much of that, evenly spaced from the end of the status bar to the edge of the screen, measured on iOS 27.2.
+    static let mix = [0, 0.03, 0.135, 0.29, 0.48, 0.6, 0.63, 0.63, 0.63]
     /// How far a fade reaches from the end of the scroll view, and how much it is compressed.
-    struct Reach { var length: CGFloat, scale: CGFloat = 1 }
+    struct Reach { var length: CGFloat, scale: CGFloat = 1, isMix = false }
     /// The fade keeps its place at the edge of the screen under bars of any height. Only low bars compress it, and what is in a
     /// bar pushes it further in.
     static func reach(under bar: CGFloat, safeArea: CGFloat, push: CGFloat) -> Reach? {
@@ -237,7 +243,9 @@ enum EdgeFade {
             }
             strip.clip = Path(CGRect(x: 0, y: from, width: area.width, height: to - from))
             var faded = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame)
-            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(towardsEnd ? strengths.bottom : strengths.top), glows: values(towardsEnd ? glows.bottom : glows.top), glowRadius: glowRadius)
+            if !towardsEnd, top?.isMix == true {
+                faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: false, fade: to - from, blurs: mix.map { min($0 * 9, 2.5) }, strengths: mix.map { 1 - $0 }, glows: mix, glowRadius: glowRadius)
+            } else { faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(towardsEnd ? strengths.bottom : strengths.top), glows: values(towardsEnd ? glows.bottom : glows.top), glowRadius: glowRadius) }
             faded.children = children.compactMap { $0.echo(step + 1, from: towardsEnd ? from - 2 * glowRadius : from, to: towardsEnd ? to : to + 2 * glowRadius) }
             strip.children = [faded]
             return strip

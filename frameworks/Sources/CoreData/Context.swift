@@ -273,6 +273,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
       object.values = object.committed; object.isInserted = false; object.isUpdated = false; object.isDeleted = false; object.changedKeys = []; object.eventKeys = []
     }
     inserted = [:]; updated = [:]; deleted = [:]; news.updated = []; news.unpropagated = []; schedule()
+    for object in all where object.managedObjectContext != nil { object.tellWatchers() }
   }
   open func reset() {
     for object in registry.values.compactMap(\.object) { object.isLoaded = false; object.isFetched = false; object.values = [:]; object.changedKeys = []; object.isInserted = false; object.isUpdated = false; object.managedObjectContext = nil }
@@ -292,7 +293,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
       if object.isUpdated { object.isUpdated = false; updated[object.objectID] = nil; news.updated.remove(object) }
       object.empty()
     }
-    news.refreshed.insert(object); schedule()
+    news.refreshed.insert(object); schedule(); object.tellWatchers()
   }
   open func refreshAllObjects() { for object in registry.values.compactMap(\.object) { refresh(object, mergeChanges: true) } }
 

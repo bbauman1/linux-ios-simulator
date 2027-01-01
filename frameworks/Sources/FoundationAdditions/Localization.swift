@@ -108,28 +108,30 @@ public protocol CustomLocalizedStringResourceConvertible { var localizedStringRe
 enum Translations {
   static func text(_ key: String, _ value: String.LocalizationValue, _ table: String?, _ bundle: Bundle, _ locale: Locale) -> String {
     if let entry = pluralTable(table, bundle)?[key] {
-      if let variants = entry as? [String: Any] { return PluralFormat(variants, value.arguments, locale).text }
+      if let variants = entry as? [String: Any] { var plural = PluralFormat(variants, value.arguments, locale); plural.language = Languages.spoken(bundle); return plural.text }
       if let text = entry as? String { return fill(text, value.arguments, locale) }
     }
-    return fill(bundle.localizedString(forKey: key, value: value.format, table: table), value.arguments, locale)
+    return fill(lookUp(key, value.format, table, bundle), value.arguments, locale)
   }
   // MARK: For FoundationShadow.swift
-  private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: [String: Any]] = [:] }
+  private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: (entry: [String: Any], language: String?)] = [:] }
   private static let plurals = Plurals()
   /// The text for a key. For a plural it is the "other" form, which is remembered so that `format` can choose another one later.
   static func plain(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String {
     switch pluralTable(table, bundle)?[key] {
     case let entry as [String: Any]:
       let text = PluralFormat(entry, [], .current).otherForm
-      plurals.lock.withLock { plurals.byText[text] = entry }
+      plurals.lock.withLock { plurals.byText[text] = (entry, Languages.spoken(bundle)) }
       return text
     case let text as String: return text
-    default: return bundle.localizedString(forKey: key, value: value, table: table)
+    default: return lookUp(key, value, table, bundle)
     }
   }
+  /// The entry that a format from `plain` came from.
+  static func plural(_ format: String) -> (entry: [String: Any], language: String?)? { plurals.lock.withLock { plurals.byText[format] } }
   static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
-    guard !arguments.isEmpty, let entry = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
-    return PluralFormat(entry, arguments.map { argument in
+    guard !arguments.isEmpty, let (entry, language) = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
+    var plural = PluralFormat(entry, arguments.map { argument in
       switch argument {
       case let value as any BinaryInteger: value is any SignedInteger ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value))
       case let value as Double: .double(value)
@@ -138,7 +140,9 @@ enum Translations {
       case let value as NSNumber: .double(value.doubleValue)
       default: .text("\(argument)")
       }
-    }, locale ?? Locale(identifier: "en_US_POSIX")).text
+    }, locale ?? Locale(identifier: "en_US_POSIX"))
+    plural.language = language
+    return plural.text
   }
 
   static func fill(_ format: String, _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) -> String {
@@ -148,19 +152,93 @@ enum Translations {
     })
   }
 
-  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
+  private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [String: [String: Any]?] = [:] }
   private static let cache = Cache()
-  static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
-    // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
-    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
-    guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
+  static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? { read(table, bundle, ["plurals", "stringsdict"]) }
+  /// The texts of a table in the language that the app runs in, or nil if the bundle isn't divided into languages.
+  private static func strings(_ table: String?, _ bundle: Bundle) -> [String: Any]? { bundle.localizations.isEmpty ? nil : read(table, bundle, ["strings"]) }
+  /// What InfoPlist.strings says in the language that the app runs in. Foundation reads the file of the app's own language.
+  static func info(_ bundle: Bundle) -> [String: Any]? { strings("InfoPlist", bundle) }
+  static func lookUp(_ key: String, _ value: String, _ table: String?, _ bundle: Bundle) -> String {
+    guard let strings = strings(table, bundle) else { return bundle.localizedString(forKey: key, value: value, table: table) }
+    return strings[key] as? String ?? (value.isEmpty ? key : value)
+  }
+  // simbuild names the files with plurals .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
+  private static func read(_ table: String?, _ bundle: Bundle, _ endings: [String]) -> [String: Any]? {
+    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable", place = bundle.bundlePath + "|" + name + "|" + endings[0]
     return cache.lock.withLock {
-      if let known = cache.tables[url] { return known }
-      let read = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
-      cache.tables[url] = read ?? [:]
+      if let known = cache.tables[place] { return known }
+      var url: URL?
+      if let folder = bundle.resourceURL {
+        let languages = Languages.chosen(bundle) + [Languages.own(bundle), "Base"].compactMap { $0 }
+        url = languages.lazy.flatMap { language in endings.lazy.map { folder.appendingPathComponent("\(language).lproj/\(name).\($0)") } }.first { FileManager.default.fileExists(atPath: $0.path) }
+      }
+      url = url ?? endings.lazy.compactMap { bundle.url(forResource: name, withExtension: $0) }.first
+      let read = url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
+      cache.tables[place] = .some(read)
       return read
     }
   }
+}
+
+/// Which of its languages an app runs in. Linux's Foundation always takes the first one that it finds.
+enum Languages {
+  static var wanted: [String] {
+    let defaults = UserDefaults.standard
+    if let list = defaults.stringArray(forKey: "AppleLanguages"), !list.isEmpty { return list }
+    // As a scheme passes it: -AppleLanguages "(fr, en)"
+    if let text = defaults.string(forKey: "AppleLanguages") {
+      let list = text.split(whereSeparator: { "(), \"\n".contains($0) }).map(String.init)
+      if !list.isEmpty { return list }
+    }
+    return Locale.preferredLanguages
+  }
+  private static let names = ["english": "en", "french": "fr", "german": "de", "italian": "it", "japanese": "ja", "spanish": "es", "dutch": "nl"]
+  /// Language, script and region in one spelling. Chinese has two scripts, which the region implies.
+  private static func parts(_ code: String) -> [String] {
+    var parts = (names[code.lowercased()] ?? code).lowercased().split(whereSeparator: { "-_".contains($0) }).map(String.init)
+    if parts.first == "zh", !parts.contains("hans"), !parts.contains("hant") {
+      parts.insert(parts.contains(where: ["tw", "hk", "mo"].contains) ? "hant" : "hans", at: 1)
+    }
+    if parts.first == "nb" { parts[0] = "no" }
+    if parts.first == "iw" { parts[0] = "he" }
+    if parts.first == "in" { parts[0] = "id" }
+    return parts
+  }
+  /// The first wanted language that there is, in its closest form, or none.
+  static func match(_ available: [String], _ wanted: [String]) -> String? {
+    let known = available.filter { $0 != "Base" }.map { ($0, parts($0)) }
+    for language in wanted {
+      let all = parts(language)
+      guard let first = all.first else { continue }
+      for count in stride(from: all.count, to: 0, by: -1) {
+        if count == 1, first == "zh" { break }
+        if let found = known.first(where: { $0.1 == Array(all.prefix(count)) }) { return found.0 }
+      }
+      if let found = known.first(where: { first == "zh" ? $0.1.starts(with: all.prefix(2)) : $0.1.first == first }) { return found.0 }
+    }
+    return nil
+  }
+  /// The language that the app was made in. Foundation's developmentLocalization crashes when the bundle doesn't say.
+  static func own(_ bundle: Bundle) -> String? { bundle.infoDictionary?["CFBundleDevelopmentRegion"] as? String }
+  static func chosen(_ bundle: Bundle) -> [String] {
+    let available = bundle.localizations
+    if let found = match(available, wanted) { return [found] }
+    return [own(bundle).flatMap { available.contains($0) ? $0 : nil } ?? available.first].compactMap { $0 }
+  }
+}
+extension Languages {
+  /// The language of a bundle's texts. An app can open the folder of one language, such as ar.lproj, as a bundle of its own.
+  static func spoken(_ bundle: Bundle) -> String? {
+    let folder = URL(fileURLWithPath: bundle.bundlePath)
+    if folder.pathExtension == "lproj", folder.deletingPathExtension().lastPathComponent != "Base" { return folder.deletingPathExtension().lastPathComponent }
+    return chosen(bundle).first
+  }
+}
+/// For FoundationShadow.swift.
+public func simulatorLanguages(of bundle: Bundle) -> [String] { Languages.chosen(bundle) }
+public func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] {
+  [Languages.match(available, wanted ?? Languages.wanted) ?? available.first].compactMap { $0 }
 }
 
 /// One entry of a .stringsdict: a format with variables such as `%#@items@`, each with a text for every plural category.
@@ -168,6 +246,8 @@ struct PluralFormat {
   let entry: [String: Any], arguments: [String.LocalizationValue.Argument], locale: Locale
   /// Leaves the placeholders in, each with its position, so that the caller can fill them.
   var keepsPlaceholders = false
+  /// The language of the translation, which chooses among the forms
+  var language: String?
   init(_ entry: [String: Any], _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) { self.entry = entry; self.arguments = arguments; self.locale = locale }
 
   var text: String {
@@ -215,7 +295,7 @@ struct PluralFormat {
     }
     if number == 0, let zero = rule["zero"] as? String { return zero }
     // The language of the translation decides, not the region the user is in.
-    let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+    let language = Locale(identifier: language ?? Languages.chosen(.main).first ?? "en")
     return rule[language.plural(number)] as? String ?? rule["other"] as? String ?? ""
   }
 }
@@ -236,11 +316,11 @@ public func simulatorTemplate(_ key: String, _ table: String?, _ bundle: Bundle,
   switch Translations.pluralTable(table, bundle)?[key] {
   case let entry as [String: Any]:
     var plural = PluralFormat(entry, numbers.map { $0.map { .double($0) } ?? .text("") }, .current)
-    plural.keepsPlaceholders = true
+    plural.keepsPlaceholders = true; plural.language = Languages.spoken(bundle)
     return plural.text
   case let text as String: return text
   default:
-    let missing = "\u{F0000}", text = bundle.localizedString(forKey: key, value: missing, table: table)
+    let missing = "\u{F0000}", text = Translations.lookUp(key, missing, table, bundle)
     return text == missing ? nil : text
   }
 }

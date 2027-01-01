@@ -93,6 +93,7 @@ typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionI
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)preferred withOriginalAttributes:(UICollectionViewLayoutAttributes *)original;
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity;
 - (void)registerClass:(nullable Class)viewClass forDecorationViewOfKind:(NSString *)kind;
+- (void)registerNib:(nullable UINib *)nib forDecorationViewOfKind:(NSString *)kind;
 - (nullable UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 - (nullable UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 /// Around a change of the view's size, with the old bounds; the second runs inside the animation if there is one.
@@ -270,8 +271,15 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 @optional
 - (void)collectionView:(UICollectionView *)collectionView cancelPrefetchingForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 @end
+@class UIFocusAnimationCoordinator, UICollectionViewFocusUpdateContext;
 @protocol UICollectionViewDelegate <UIScrollViewDelegate>
 @optional
+/// Focus is moved with a keyboard or a remote control. Nothing here moves it, so these aren't called.
+- (BOOL)collectionView:(UICollectionView *)collectionView canFocusItemAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:canFocusItemAt:));
+- (BOOL)collectionView:(UICollectionView *)collectionView selectionFollowsFocusForItemAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:selectionFollowsFocusForItemAt:));
+- (BOOL)collectionView:(UICollectionView *)collectionView shouldUpdateFocusInContext:(UICollectionViewFocusUpdateContext *)context NS_SWIFT_NAME(collectionView(_:shouldUpdateFocusIn:));
+- (void)collectionView:(UICollectionView *)collectionView didUpdateFocusInContext:(UICollectionViewFocusUpdateContext *)context withAnimationCoordinator:(UIFocusAnimationCoordinator *)coordinator NS_SWIFT_NAME(collectionView(_:didUpdateFocusIn:with:));
+- (nullable NSIndexPath *)indexPathForPreferredFocusedViewInCollectionView:(UICollectionView *)collectionView NS_SWIFT_NAME(indexPathForPreferredFocusedView(in:));
 - (UICollectionViewTransitionLayout *)collectionView:(UICollectionView *)collectionView transitionLayoutForOldLayout:(UICollectionViewLayout *)fromLayout newLayout:(UICollectionViewLayout *)toLayout;
 /// The menu before context menus. Nothing opens it, as on newer versions of iOS.
 - (BOOL)collectionView:(UICollectionView *)collectionView shouldShowMenuForItemAtIndexPath:(NSIndexPath *)indexPath;
@@ -322,6 +330,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 typedef NS_ENUM(NSInteger, UICollectionViewSelfSizingInvalidation) { UICollectionViewSelfSizingInvalidationDisabled, UICollectionViewSelfSizingInvalidationEnabled, UICollectionViewSelfSizingInvalidationEnabledIncludingConstraints };
 @interface UICollectionView : UIScrollView
 - (instancetype)initWithFrame:(CGRect)frame collectionViewLayout:(UICollectionViewLayout *)layout NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 @property(nonatomic, strong) UICollectionViewLayout *collectionViewLayout;
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UICollectionViewDelegate> delegate;

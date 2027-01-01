@@ -124,7 +124,11 @@ async function handle(
 
   const result = await perform(sim, pathname.slice("/api/".length), await readBody(request));
   const media = result.image ?? result.video;
-  if (media) {
+  if (result.image && result.text !== undefined) {
+    sendJson(response, 200, { ...result, image: result.image.toString("base64") });
+  } else if (result.audio) {
+    sendJson(response, 200, { ...result, audio: result.audio.toString("base64") });
+  } else if (media) {
     response.writeHead(200, {
       "content-type": result.image ? "image/png" : "video/mp4",
       "cache-control": "no-store",

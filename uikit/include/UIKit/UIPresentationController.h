@@ -61,6 +61,13 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nonatomic, readonly, getter=isCancelled) BOOL cancelled;
 @property(nonatomic, readonly) NSTimeInterval transitionDuration;
 @property(nonatomic, readonly) UIView *containerView;
+/// How far a finger has brought the transition, 0 to 1.
+@property(nonatomic, readonly) CGFloat percentComplete;
+@property(nonatomic, readonly) CGFloat completionVelocity;
+@property(nonatomic, readonly) UIViewAnimationCurve completionCurve;
+@property(nonatomic, readonly) BOOL isInterruptible;
+/// How the interface turns while the device does, else nothing.
+@property(nonatomic, readonly) CGAffineTransform targetTransform;
 - (nullable __kindof UIViewController *)viewControllerForKey:(UITransitionContextViewControllerKey)key;
 - (nullable __kindof UIView *)viewForKey:(UITransitionContextViewKey)key;
 @end
@@ -154,7 +161,7 @@ typedef NS_ENUM(NSInteger, UISheetPresentationControllerPlacement) { UISheetPres
 @property(nonatomic) BOOL widthFollowsPreferredContentSizeWhenEdgeAttached;
 @property(nonatomic) BOOL prefersGrabberVisible;
 /// UISheetPresentationControllerAutomaticDimension keeps the system's radius.
-@property(nonatomic) CGFloat preferredCornerRadius;
+@property(nonatomic) CGFloat preferredCornerRadius NS_SWIFT_NAME(_cornerRadius);  // Swift apps see one that may be nil
 @property(nonatomic, copy) NSArray<UISheetPresentationControllerDetent *> *detents;
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier selectedDetentIdentifier;
 /// The screen behind stays bright and usable up to this height.

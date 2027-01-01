@@ -16,13 +16,15 @@ enum StringCatalog {
         for (key, value) in json["strings"] as? [String: [String: Any]] ?? [:] {
             let localizations = value["localizations"] as? [String: [String: Any]] ?? [:]
             // The key is the text in the source language until someone writes something else.
-            if localizations[source] == nil { plain[source, default: [:]][key] = key }
+            // Not in InfoPlist, whose keys are names: without a translation the value in Info.plist counts.
+            if localizations[source] == nil, table != "InfoPlist" { plain[source, default: [:]][key] = key }
             for (language, entry) in localizations {
                 if let dictionary = pluralEntry(key, entry) {
                     plural[language, default: [:]][key] = dictionary
                     if !plurals { plain[language, default: [:]][key] = otherForm(dictionary) }
                 }
-                else if let text = text(entry) { plain[language, default: [:]][key] = text }
+                // Left empty, the source language's text is the key too.
+                else if let text = text(entry) { plain[language, default: [:]][key] = text.isEmpty && language == source ? key : text }
             }
         }
         var result: [String: Data] = [:]

@@ -150,7 +150,9 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
+        // The installed tools don't know the names of systems newer than themselves, such as `.iOS(.v27)`.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
+            .replacing(#/\.v(?:2[7-9]|[3-9][0-9])(?:_[0-9]+)?\b/#, with: ".v26")
     }
 
     /// Asked for only once, and only when there are packages to read.
@@ -557,12 +559,13 @@ final class PackageLoader {
     private func targetDirectory(_ name: String, type: String, _ json: [String: Any], _ package: String) -> String? {
         if type == "binary" { return package }
         if let path = json["path"] as? String {
-            let root = absolute(path, relativeTo: package)
+            // Folder names in the wrong case work on a Mac.
+            let root = Files.onDisk(absolute(path, relativeTo: package))
             return Files.isDirectory(root) ? root : nil
         }
         let parents = type == "test" ? ["Tests", "Sources", "Source", "src", "srcs"] : ["Sources", "Source", "src", "srcs"]
         for parent in parents {
-            let root = package.appending(path: parent).appending(path: name)
+            let root = Files.onDisk(package.appending(path: parent).appending(path: name))
             if Files.isDirectory(root) { return root }
         }
         // From 5.9 a package with a single target can keep its files directly in Sources.

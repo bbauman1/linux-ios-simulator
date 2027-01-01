@@ -131,6 +131,14 @@ static const char *Types(Class super, SEL s, const char *protocol, BOOL instance
 void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
   class_addMethod((Class)c, (SEL)s, (IMP)imp, Types(class_getSuperclass((Class)c), (SEL)s, protocol, YES, types));
 }
+void so_fits_width(void *c, bool (*set)(void *, double), void (*size)(void *, double *)) {
+  class_addMethod((Class)c, @selector(simSetLayoutWidth:), imp_implementationWithBlock([^BOOL(id v, CGFloat w) { return set((void *)v, w); } copy]), "C@:d");
+  class_addMethod((Class)c, @selector(simLayoutIntrinsicSize), imp_implementationWithBlock([^CGSize(id v) {
+    double s[2] = {UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric};
+    size((void *)v, s);
+    return CGSizeMake(s[0], s[1]);
+  } copy]), "{CGSize=dd}@:");
+}
 // The app's own version of a method, in place of the framework's. While it runs, the same method of the same object is the framework's,
 // so that it can call `super`. Only the main thread calls these, with arguments and results that fit in general registers.
 typedef struct Running { void *object; const void *key; struct Running *outer; } Running;

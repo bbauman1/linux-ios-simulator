@@ -1,6 +1,8 @@
 import Foundation
 #if canImport(FoundationAdditions)
 import FoundationAdditions
+#else
+private func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] { Bundle.preferredLocalizations(from: available, forPreferences: wanted) }
 #endif
 
 /// Text to look up in the app's translations. `"\(count) posts"` has the key "%lld posts".
@@ -167,10 +169,35 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
     @MainActor private static func marked(_ text: String, _ env: EnvironmentValues) -> [(String, [Text.Modifier])] {
         #if canImport(FoundationAdditions)
         if text.contains(where: { "*_`~[<\\".contains($0) }), let read = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
-            return read.runs.map { (String(read[$0.range].characters), Text.modifiers($0.attributes, env)) }
+            return read.runs.flatMap { run -> [(String, [Text.Modifier])] in
+                let part = String(read[run.range].characters), marks = Text.modifiers(run.attributes, env)
+                let isDone = run.attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] != nil || run.attributes[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self]?.contains(.code) == true
+                return isDone ? [(part, marks)] : linked(part, marks, env)
+            }
         }
         #endif
-        return [(text, [])]
+        return linked(text, [], env)
+    }
+    /// Web addresses in the text become links by themselves, but not in the placeholder of a field. Where one ends follows GitHub's Markdown.
+    @MainActor private static func linked(_ text: String, _ marks: [Text.Modifier], _ env: EnvironmentValues) -> [(String, [Text.Modifier])] {
+        guard !env.isPlaceholder, text.contains("://") || text.contains("www.") else { return [(text, marks)] }
+        var result: [(String, [Text.Modifier])] = [], plain = "", rest = text[...]
+        while let first = rest.first {
+            let isStart = plain.last.map { $0.isWhitespace || "*_~(".contains($0) } ?? true
+            if isStart, let start = ["https://", "http://", "www."].first(where: { rest.lowercased().hasPrefix($0) }) {
+                var address = rest.prefix { !$0.isWhitespace && $0 != "<" && !$0.unicodeScalars.contains { 0xF0000...0xFFFFD ~= $0.value } }
+                while let last = address.last, "?!.,:*_~'\"".contains(last) || last == ")" && address.count(where: { $0 == ")" }) > address.count(where: { $0 == "(" }) { address.removeLast() }
+                if address.count > start.count, let url = URL(string: (start == "www." ? "http://" : "") + address), url.host?.contains(".") == true {
+                    if !plain.isEmpty { result.append((plain, marks)); plain = "" }
+                    result.append((String(address), marks + [.color(.init(style: AnyShapeStyle(TintShapeStyle()))), .link(url)]))
+                    rest = rest[address.endIndex...]
+                    continue
+                }
+            }
+            plain.append(first); rest = rest.dropFirst()
+        }
+        if !plain.isEmpty { result.append((plain, marks)) }
+        return result
     }
 }
 
@@ -190,7 +217,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         guard locale.identifier != start else { return bundle }
         let key = bundle.bundlePath + "|" + locale.identifier
         if let known = bundles[key] { return known }
-        let name = Bundle.preferredLocalizations(from: bundle.localizations.filter { $0 != "Base" }, forPreferences: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
+        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
         var found = bundle
         if let name, name.prefix(2) == locale.identifier.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
         bundles[key] = found

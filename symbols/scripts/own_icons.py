@@ -300,6 +300,10 @@ def cells_3x2(w, solid):
     return cells(3, 2, 68, 14, w * 0.9, solid)
 
 
+def cells_4x3(w, solid):
+    return cells(4, 3, 50, 12, w * 0.85, solid)
+
+
 def split_3x1(w, solid):
     bars = union(*(round_rect(x, 30, w * 0.9, 196, 1) for x in (88 - w * 0.45, 168 - w * 0.45)))
     return cut_or_add(rectangle(w, solid), pathops.op(bars, round_rect(20, 44, 216, 168, 4), PathOp.INTERSECTION), solid)
@@ -1123,6 +1127,10 @@ def trend_up(w, solid):
     return union(stroke(polyline((60, 168), (108, 116), (140, 144), (208, 72)), w), stroke(polyline((160, 68), (212, 68), (212, 120)), w))
 
 
+def trend_flat(w, solid):
+    return stroke(polyline((20, 128), (236, 128)), w)
+
+
 def trend_down(w, solid):
     return trend_up(w, solid).transform(1, 0, 0, -1, 0, 236)
 
@@ -1148,3 +1156,266 @@ def menu_choice(w, solid):
 
 def motion_lines(w, solid):
     return union(*(stroke(polyline((x, y), (end, y)), w) for x, end, y in ((36, 72, 84), (20, 80, 128), (44, 92, 172))))
+
+
+def curved_route(w, solid):
+    """A line that leaves one point downwards and reaches the other from below."""
+    path = Path()
+    path.moveTo(56, 84)
+    path.cubicTo(56, 230, 200, 26, 200, 172)
+    return union(ring(56, 56, 28, w, False), ring(200, 200, 28, w, False), stroke(path, w))
+
+
+def curved_route_end(w, solid):
+    return union(curved_route(w, solid), disc(200, 200, 28))
+
+
+def back_route(w, solid):
+    """A winding way from the top right to the bottom left, with an arrowhead on it that points backwards."""
+    path = Path()
+    path.moveTo(166, 52)
+    path.lineTo(84, 52)
+    path.cubicTo(28, 52, 28, 128, 84, 128)
+    path.lineTo(172, 128)
+    path.cubicTo(228, 128, 228, 204, 172, 204)
+    path.lineTo(90, 204)
+    head = Path()
+    for x, y in ((92, 128), (148, 92), (148, 164)):
+        head.lineTo(x, y) if len(list(head.segments)) else head.moveTo(x, y)
+    head.close()
+    return union(ring(194, 52, 28, w, solid), ring(62, 204, 28, w, solid), stroke(path, w), head)
+
+
+def back_route_start(w, solid):
+    return union(back_route(w, False), disc(194, 52, 28))
+
+
+def moon_phase(w, lit):
+    """A thin circle around the lit part, which is on the right. lit: its width at the middle, from 0 to 1."""
+    r = 104 - 2 * w
+    bright = Path()
+    bright.moveTo(128, 128 - r)
+    arc(bright, 128, 128, r, r, -90, 90, move=False)
+    across = r * (1 - 2 * lit)  # where the shadow's edge crosses the middle
+    arc(bright, 128, 128, abs(across), r, 90, -90 if across > 0 else 270, move=False)
+    bright.close()
+    return union(ring(128, 128, 104, w, False), bright)
+
+
+def moon_full(w, solid):
+    return union(ring(128, 128, 104, w, False), disc(128, 128, 104 - 2 * w))
+
+
+def moon_crescent(w, solid):
+    return moon_phase(w, 0.22)
+
+
+def moon_gibbous(w, solid):
+    return moon_phase(w, 0.78)
+
+
+def dotted_underline(w, solid):
+    return union(*(disc(x, 206, w * 0.62) for x in range(40, 217, 29)))
+
+
+def grid_circle(w, solid):
+    """A disc with a grid cut out of it, or a circle around the grid."""
+    bars = [polyline((d, 72), (d, 184)) for d in (104, 152)] + [polyline((72, d), (184, d)) for d in (104, 152)]
+    return cut_or_add(circle_of(w, solid), union(*(stroke(bar, w * 0.8) for bar in bars)), solid)
+
+
+def two_dots_across(w, solid):
+    return union(ring(72, 128, 40, w, solid), ring(184, 128, 40, w, solid))
+
+
+def rows3(w, solid):
+    return union(*(outlined(box(36, y, 184, 48, 12), w, solid) for y in (36, 104, 172)))
+
+
+def hexagon_path(w, solid):
+    """Six circles in a ring, joined to each other."""
+    spots = [(128 + 78 * math.cos(math.radians(a)), 128 + 78 * math.sin(math.radians(a))) for a in range(-90, 270, 60)]
+    discs = union(*(disc(x, y, 27) for x, y in spots))
+    links = subtract(stroke(polyline(*spots, closed=True), w), discs)
+    return union(links, discs if solid else subtract(discs, union(*(disc(x, y, 27 - w) for x, y in spots))))
+
+
+def circle_in_hexagon_path(w, solid):
+    return union(hexagon_path(w, solid), ring(128, 128, 27, w, solid))
+
+
+def wire_plugs(w, solid):
+    """Two plugs, one up and one down, joined by a bent cable."""
+    def plug(x, y, way):
+        prongs = [polyline((x + d, y - 32 * way), (x + d, y - 58 * way)) for d in (-14, 14)]
+        return union(outlined(box(x - 32, y - 32, 64, 64, 14), w, False), *(stroke(prong, w) for prong in prongs))
+    cable = Path()
+    cable.moveTo(68, 122)
+    cable.lineTo(68, 180)
+    arc(cable, 98, 180, 30, 30, 180, 0, move=False)
+    cable.lineTo(128, 76)
+    arc(cable, 158, 76, 30, 30, 180, 360, move=False)
+    cable.lineTo(188, 134)
+    return union(plug(68, 90, 1), plug(188, 166, -1), stroke(cable, w))
+
+
+def wire_across(w, solid):
+    body = outlined(box(84, 92, 88, 72, 16), w, solid)
+    ends = [polyline((20, 128), (84, 128)), polyline((172, 112), (204, 112)), polyline((172, 144), (204, 144))]
+    return union(body, *(stroke(end, w) for end in ends))
+
+
+def button_pressed(w, solid):
+    """A wide button seen from the front, with an arrow that presses it."""
+    arrow = union(stroke(polyline((128, 28), (128, 108)), w), stroke(polyline((96, 78), (128, 110), (160, 78)), w))
+    return union(arrow, outlined(box(24, 144, 208, 80, 30), w, solid))
+
+
+def dots_sensor(w, solid):
+    """A small round part that sends waves to all sides."""
+    waves = [stroke(arc(Path(), 128, 128, r, r, a - 38, a + 38), w) for r in (62, 98) for a in (0, 180)]
+    return union(disc(128, 128, 24), *waves)
+
+
+def cast_shadow(w, solid):
+    """Half of the disc is dark, with lines for the fading side."""
+    half = Path()
+    arc(half, 128, 128, 104, 104, 90, 270)
+    half.close()
+    stripes = []
+    for y in range(56, 201, 36):
+        reach = math.sqrt(104 ** 2 - (y - 128) ** 2) - w
+        stripes.append(stroke(polyline((128, y), (128 + reach, y)), w * 0.7))
+    return union(ring(128, 128, 104, w, False), half, *stripes)
+
+
+def two_heads_shared(w, solid):
+    """Two people beside each other in a bubble."""
+    people = [union(disc(x, 104, 20), subtract(disc(x, 172, 38), round_rect(x - 60, 160, 120, 80, 1))) for x in (92, 164)]
+    return cut_or_add(outlined(box(20, 36, 216, 160, 56), w, solid), union(*people), solid)
+
+
+def text_insert_line(w, solid):
+    """Lines of text, and an arrow to a place between them."""
+    head = polyline((24, 100), (52, 128), (24, 156))
+    return union(lines(w, (24, 232, 56), (100, 232, 128), (24, 232, 200)), stroke(head, w))
+
+
+def text_first_line(w, solid):
+    mark = polyline((180, 40), (228, 68), (180, 96), closed=True)
+    return union(lines(w, (24, 148, 68), (24, 232, 128), (24, 232, 188)), union(mark, stroke(mark, 10)))
+
+
+def text_last_line(w, solid):
+    mark = polyline((180, 160), (228, 188), (180, 216), closed=True)
+    return union(lines(w, (24, 232, 68), (24, 232, 128), (24, 148, 188)), union(mark, stroke(mark, 10)))
+
+
+def word_gap(w, solid):
+    """Two words, and a double arrow for the room between them."""
+    words = union(stroke(polyline((20, 72), (92, 72)), w * 1.6), stroke(polyline((164, 72), (236, 72)), w * 1.6))
+    arrow = [polyline((60, 172), (196, 172)), polyline((88, 144), (60, 172), (88, 200)), polyline((168, 144), (196, 172), (168, 200))]
+    return union(words, *(stroke(part, w) for part in arrow))
+
+
+def text_between_arrows(w, solid):
+    arrow = [polyline((128, 28), (128, 228)), polyline((100, 56), (128, 28), (156, 56)), polyline((100, 200), (128, 228), (156, 200))]
+    return union(lines(w, (20, 84, 88), (20, 84, 128), (20, 84, 168), (172, 236, 88), (172, 236, 128), (172, 236, 168)),
+                 *(stroke(part, w) for part in arrow))
+
+
+def wide_widget(w, solid):
+    """A home screen with a widget as wide as the screen."""
+    return cut_or_add(outlined(box(20, 20, 216, 216, 58), w, solid), round_rect(58, 62, 140, 66, 20), solid)
+
+
+def film_pile(w, solid):
+    """A film frame with the edges of two more behind it."""
+    frame = outlined(box(28, 84, 200, 140, 24), w, solid)
+    holes = union(*(round_rect(x, y, 16, 18, 5) for x in (46, 194) for y in (102, 145, 188)))
+    return union(cut_or_add(frame, holes, solid), stroke(polyline((52, 56), (204, 56)), w), stroke(polyline((76, 28), (180, 28)), w))
+
+
+def most_light(w, solid):
+    return union(ring(128, 128, 44, w, solid), *(stroke(polyline(
+        (128 + 70 * math.cos(math.radians(a)), 128 + 70 * math.sin(math.radians(a))),
+        (128 + 108 * math.cos(math.radians(a)), 128 + 108 * math.sin(math.radians(a)))), w) for a in range(0, 360, 30)))
+
+
+def needle_from_below(w, solid):
+    """A gauge open at the bottom, its needle straight up from there."""
+    marks = union(*(disc(128 + 72 * math.cos(t), 144 + 72 * math.sin(t), w * 0.6) for t in (math.radians(a) for a in (180, 216, 324, 360))))
+    hand = stroke(polyline((128, 160), (128, 84)), w)
+    return cut_or_add(circle_of(w, solid), union(marks, hand, disc(128, 168, w * 1.1)), solid)
+
+
+def variable_mark(w, solid):
+    """A plus over a minus, for a value that goes up and down."""
+    return union(stroke(polyline((24, 88), (88, 88)), w), stroke(polyline((56, 56), (56, 120)), w), stroke(polyline((24, 176), (88, 176)), w))
+
+
+def figure_kick(w, solid):
+    """A player with one leg stretched forward."""
+    limbs = [polyline((116, 88), (112, 148)), polyline((112, 148), (92, 188), (60, 220)), polyline((112, 148), (156, 176), (196, 168)),
+             polyline((116, 92), (72, 104), (48, 84)), polyline((116, 92), (156, 112), (188, 92))]
+    return union(disc(128, 44, 22), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
+def figure_boxing(w, solid):
+    """A boxer: one fist forward, the other at the chin."""
+    limbs = [polyline((100, 88), (100, 152)), polyline((100, 152), (132, 188), (124, 232)), polyline((100, 152), (76, 192), (44, 228)),
+             polyline((104, 92), (148, 104), (204, 92)), polyline((100, 92), (100, 128), (140, 72))]
+    return union(disc(104, 40, 22), disc(212, 90, 18), disc(144, 66, 16), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
+def figure_golf(w, solid):
+    """A player at the end of a swing, the club over the shoulder."""
+    limbs = [polyline((120, 92), (128, 152)), polyline((128, 152), (112, 192), (108, 232)), polyline((128, 152), (156, 188), (164, 232)),
+             polyline((120, 94), (156, 88), (172, 52)), polyline((120, 94), (148, 72), (172, 52))]
+    return union(disc(112, 44, 22), stroke(polyline((172, 52), (104, 12), (72, 16)), w), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
+def kicked_ball(w, solid):
+    return disc(214, 212, 20)
+
+
+def short_rays(w, solid):
+    ends = [(a, 128 + 100 * math.cos(math.radians(a)), 128 + 100 * math.sin(math.radians(a))) for a in (-150, -120, -90, -60, -30)]
+    return union(*(stroke(polyline((x, y), (x + 20 * math.cos(math.radians(a)), y + 20 * math.sin(math.radians(a)))), w) for a, x, y in ends))
+
+
+def low_haze(w, solid):
+    return lines(w, (32, 224, 200), (72, 184, 236))
+
+
+def two_sliders(w, solid):
+    return union(*(union(lines(w, (28, 228, y)), disc(x, y, 30)) for x, y in ((88, 84), (168, 172))))
+
+
+def zero_one(w, solid):
+    return union(stroke(DIGITS[0](), w).transform(1, 0, 0, 1, -62, 0), stroke(DIGITS[1](), w).transform(1, 0, 0, 1, 62, 0))
+
+
+def short_bar(w, solid):
+    return stroke(polyline((128, 114), (128, 142)), w)
+
+
+def line_below(w, solid):
+    """A stand and a line under a device."""
+    return union(stroke(polyline((128, 156), (128, 208)), w), stroke(polyline((24, 208), (232, 208)), w))
+
+
+def metering_frame(w, solid):
+    frame = rectangle(w, False)
+    for x, y, bw, bh in ((114, 0, 28, 256), (0, 116, 256, 24)):
+        frame = subtract(frame, round_rect(x, y, bw, bh, 1))
+    return layered(stroke(polyline((104, 128), (152, 128)), w), frame)
+
+
+def burst(w, solid):
+    """Nine long points around a small middle, as on a price tag that shouts."""
+    def star(i):
+        # Moves the outline inwards by i, which takes more from a point than from a notch.
+        return polyline(*((128 + r * math.cos(math.radians(20 * k - 90)), 128 + r * math.sin(math.radians(20 * k - 90)))
+                          for k in range(18) for r in [(108 - 2.6 * i) if k % 2 == 0 else (62 - 1.05 * i)]), closed=True)
+    return outlined(star, w, solid)

@@ -2,6 +2,10 @@ import FoundationAdditions
 import Foundation
 import UniformTypeIdentifiers
 
+#if _runtime(_ObjC)  // Foundation knows the kinds of files there, so nothing is rewritten.
+func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues { try url.resourceValues(forKeys: keys) }
+#endif
+
 @main struct Main {
     static func main() throws {
         same(UTType(filenameExtension: "png"), .png, "png"); same(UTType(filenameExtension: "JPG"), .jpeg, "JPG")

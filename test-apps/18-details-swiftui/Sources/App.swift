@@ -58,6 +58,22 @@ import SwiftUI
             case "layout-guides": LayoutGuidesPage()
             case "layout-grids": LayoutGridsPage()
             case "layout-fits": LayoutFitsPage()
+            case "layout-safe": LayoutSafePage()
+            case "layout-scrolls": LayoutScrollsPage()
+            case "layout-texts": LayoutTextsPage()
+            case "layout-forms": LayoutFormsPage()
+            case "bar-edit": BarEditPage()
+            case "bar-toggles": BarTogglesPage()
+            case "split-set": SplitSetPage()
+            case "split-column": SplitColumnPage()
+            case "group-boxes": GroupBoxesPage()
+            case "big-text": BigTextPage()
+            case "named": NamedPage()
+            case "status-text": StatusPage(kind: 0)
+            case "status-pair": StatusPage(kind: 1)
+            case "status-between": StatusPage(kind: 2)
+            case "status-button": StatusPage(kind: 3)
+            case "renderer-cuts": RendererCutsPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -1365,5 +1381,275 @@ private struct LayoutFitsPage: View {
             Text("Three words here").frame(minWidth: 0, maxWidth: 70).measured("m")
             Text("No more room").frame(maxWidth: .infinity, alignment: .trailing).measured("n")
         }.padding(.horizontal)
+    }
+}
+
+private struct LayoutSafePage: View {
+    var body: some View {
+        ZStack {
+            Box("whole", .yellow).ignoresSafeArea()
+            Box("top only", .orange).frame(width: 60).ignoresSafeArea(edges: .top).frame(maxWidth: .infinity, alignment: .leading)
+            Box("bottom only", .orange).frame(width: 60).ignoresSafeArea(edges: .bottom).frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(spacing: 6) {
+                Box("inside", .green)
+                    .safeAreaInset(edge: .top, spacing: 4) { Box("inset top", .red).frame(height: 30) }
+                    .safeAreaInset(edge: .bottom) { Box("inset bottom", .blue).frame(height: 24) }
+                    .safeAreaInset(edge: .leading, spacing: 0) { Box("inset leading", .purple).frame(width: 20) }
+                    .frame(width: 220, height: 150)
+                Box("reaches out", .green).ignoresSafeArea()
+                    .safeAreaInset(edge: .top) { Box("over it", .red).frame(height: 30) }
+                    .frame(width: 220, height: 100)
+                Box("padded", .green).safeAreaPadding(12).frame(width: 220, height: 60)
+                ZStack { Box("padded, out", .gray).ignoresSafeArea(); Box("padded, in", .green) }.safeAreaPadding(.horizontal, 30).frame(width: 220, height: 60)
+                ScrollView { Box("in a scroll view", .green).frame(height: 300) }.safeAreaPadding(.vertical, 20).frame(width: 220, height: 80)
+                ScrollView { Box("with an inset", .green).frame(height: 300) }.safeAreaInset(edge: .bottom) { Box("its inset", .red).frame(height: 20) }.frame(width: 220, height: 80)
+                GeometryReader { space in
+                    Box("insets \(Int(space.safeAreaInsets.top.rounded())) \(Int(space.safeAreaInsets.bottom.rounded()))", .blue)
+                }.frame(width: 220, height: 20)
+            }
+        }
+        .safeAreaInset(edge: .bottom) { GeometryReader { Box("bar \(Int($0.safeAreaInsets.bottom.rounded()))", .red) }.frame(height: 40) }
+    }
+}
+
+private struct LayoutScrollsPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) { HStack { ForEach(0..<8) { Box("a \($0)", .red).frame(width: 60, height: 24) } } }.measured("a")
+            ScrollView(.horizontal) { LazyHStack { ForEach(0..<8) { Box("b \($0)", .green).frame(width: 60, height: 24) } } }.frame(height: 40).measured("b")
+            ScrollView(.horizontal) { HStack { Box("c short", .blue).frame(width: 60, height: 24) } }.measured("c")
+            ScrollView { Box("d short", .blue).frame(width: 60, height: 14) }.frame(height: 40).measured("d")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("e \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.trailing).measured("e")
+            ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<6) { Box("f \($0)", $0 % 2 == 0 ? .red : .blue).frame(width: 100, height: 20) } } }.defaultScrollAnchor(.center).measured("f")
+            ScrollView { VStack { ForEach(0..<9) { Box("g \($0)", $0 % 2 == 0 ? .green : .orange).frame(width: 100, height: 20) } } }.contentMargins(.top, 16, for: .scrollContent).frame(width: 160, height: 70).measured("g")
+            ScrollView { VStack(alignment: .leading) { Text("Texts in a scroll view wrap at its width").border(.red); Box("h free", .blue).frame(height: 10) } }.frame(width: 150, height: 60).measured("h")
+            ScrollView([.horizontal, .vertical]) { Text("Along both axes a text has all the room that it wants").border(.red) }.frame(width: 150, height: 40).measured("i")
+            ScrollView([.horizontal, .vertical]) { Box("j small", .blue).frame(width: 40, height: 10) }.frame(width: 150, height: 40).measured("j")
+            HStack {
+                LazyVStack(alignment: .leading) { Text("k lazy").border(.red); Text("k").border(.red) }.measured("k")
+                VStack(alignment: .leading) { Text("l not lazy").border(.red); Text("l").border(.red) }.measured("l")
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(maximum: 60)), GridItem(.adaptive(minimum: 50), spacing: 4)], spacing: 4) {
+                ForEach(0..<7) { Box("m \($0)", .purple).frame(width: $0 == 0 ? 20 : nil, height: 14) }
+            }.measured("m")
+            LazyHGrid(rows: [GridItem(.fixed(14)), GridItem(.flexible(minimum: 10, maximum: 20))], spacing: 6) { ForEach(0..<5) { Box("n \($0)", .orange).frame(width: 30) } }.frame(height: 60).measured("n")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutTextsPage: View {
+    private let long = "The quick brown fox jumps over the lazy dog"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(long).lineLimit(1).truncationMode(.head).frame(width: 200).measured("a")
+            Text(long).lineLimit(1).truncationMode(.middle).frame(width: 200).measured("b")
+            Text(long).lineLimit(1).minimumScaleFactor(0.5).frame(width: 260).measured("c")
+            Text(long).lineLimit(1).minimumScaleFactor(0.9).frame(width: 260).measured("d")
+            Text("Short").lineLimit(3, reservesSpace: true).measured("e")
+            Text(long).lineLimit(2...3).frame(width: 120).measured("f")
+            Text("Short").lineLimit(2...3).measured("g")
+            Text(long).multilineTextAlignment(.trailing).lineSpacing(6).frame(width: 200).measured("h")
+            HStack(alignment: .firstTextBaseline) { Text("Kerned").kerning(3).border(.red); Text("Tracked").tracking(3).border(.red); Text("Raised").baselineOffset(6).border(.red); Text("Low").baselineOffset(-6).border(.red) }.measured("i")
+            (Text("One ").font(.caption) + Text("text ").font(.title).bold() + Text("of three").italic()).measured("j")
+            Text("With \(Image(systemName: "star.fill")) a star").measured("k")
+            HStack { Text("AV").allowsTightening(true).border(.red); Text("Upper").textCase(.uppercase).border(.red); Text("small Caps").font(.body.smallCaps()).border(.red); Text("1:11").monospacedDigit().border(.red) }.measured("l")
+            HStack { Text("Rounded").fontDesign(.rounded).border(.red); Text("Serif").fontDesign(.serif).border(.red); Text("Mono").fontDesign(.monospaced).border(.red) }.measured("m")
+            HStack { Text("Tight").font(.body.leading(.tight)).border(.red); Text("Loose\nleading").font(.body.leading(.loose)).border(.red); Text("Tight\nleading").font(.body.leading(.tight)).border(.red) }.measured("n")
+            Text("**Bold**, *slanted*, `code` and [a link](https://example.com)").measured("o")
+            Text("Trailing space   ").measured("p")
+            Text(verbatim: "").measured("q")
+            Text(" ").measured("r")
+        }.padding(.horizontal)
+    }
+}
+
+private struct LayoutFormsPage: View {
+    @State private var name = ""
+    @State private var isOn = true
+    @State private var amount = 3
+    @State private var level = 0.4
+    @State private var choice = 1
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Labeled", value: "Value")
+                LabeledContent("A label that is so long that it has to wrap", value: "And a long value too")
+                LabeledContent { Text("Own value") } label: { Text("Title"); Text("Subtitle") }
+                TextField("Placeholder", text: $name)
+                Toggle(isOn: $isOn) { Text("Toggle"); Text("With a second line") }
+                Stepper("Amount \(amount)", value: $amount)
+            } header: { Text("Header") } footer: { Text("A footer that is long enough to need a second line on a phone's screen.") }
+            Section("Second") {
+                Picker("Picker", selection: $choice) { Text("One").tag(1); Text("Two").tag(2) }
+                Slider(value: $level) { Text("Level") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("1") }
+                Button("Button") {}
+                Label("Label", systemImage: "star")
+                HStack { Text("Left"); Spacer(); Text("Right").foregroundStyle(.secondary) }
+                ProgressView(value: 0.3)
+            }
+        }
+    }
+}
+
+// MARK: - From apps that others made
+
+/// A page with a way back, a title and two buttons, one of which gets longer.
+private struct BarEditPage: View {
+    @State private var path = [1]
+    @State private var rows = ["One", "Two", "Three"]
+    var body: some View {
+        NavigationStack(path: $path) {
+            Text("Root").navigationTitle("Notebooks")
+                .navigationDestination(for: Int.self) { _ in
+                    List { ForEach(rows, id: \.self) { Text($0) }.onDelete { rows.remove(atOffsets: $0) } }
+                        .navigationTitle("Observations of the day").navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                            ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") {} }
+                        }
+                }
+        }
+    }
+}
+/// Switches in bars.
+private struct BarTogglesPage: View {
+    @State private var isOn = true
+    @State private var isOff = false
+    var body: some View {
+        NavigationStack {
+            Text("Switches in bars")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Toggle("Words", isOn: $isOn) }
+                    ToolbarItem(placement: .topBarTrailing) { Toggle(isOn: $isOn) { Label("Star", systemImage: "star") } }
+                    ToolbarItem(placement: .topBarTrailing) { Toggle(isOn: $isOff) { Label("Bell", systemImage: "bell") } }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Toggle(isOn: $isOn) { Label("Bold", systemImage: "bold") }
+                        Spacer()
+                        Toggle(isOn: $isOff) { Label("Italic", systemImage: "italic") }
+                        Spacer()
+                        Toggle("Words below", isOn: $isOn)
+                    }
+                }
+        }
+    }
+}
+/// Does a row that is chosen into a set open the next column on a phone?
+private struct SplitSetPage: View {
+    @State private var many: Set<Int> = []
+    var body: some View {
+        NavigationSplitView {
+            List(0..<5, id: \.self, selection: $many) { Text("Row \($0)") }
+        } detail: {
+            Text("Chosen \(many.sorted().map(String.init).joined(separator: ","))")
+        }
+    }
+}
+/// A column that is asked for while a choice opens another one.
+private struct SplitColumnPage: View {
+    @State private var column = NavigationSplitViewColumn.sidebar
+    @State private var one: Int?
+    var body: some View {
+        NavigationSplitView(preferredCompactColumn: $column) {
+            List(0..<3, id: \.self, selection: $one) { Text("Row \($0)") }
+                .onChange(of: one) { _, new in if new == 2 { column = .detail } }
+        } content: {
+            Text("Content \(one ?? -1)")
+        } detail: {
+            Text("Detail \(one ?? -1)")
+        }
+    }
+}
+private struct GroupBoxesPage: View {
+    var body: some View {
+        VStack(spacing: 20) {
+            GroupBox("Plain") { Text("Default") }
+            GroupBox("Styled") { Text("Red box") }.backgroundStyle(.red)
+            GroupBox { Text("Without a title") }
+            GroupBox("Outer") { GroupBox("Inner") { Text("In two boxes") } }
+            VStack { GroupBox("Grouped") { Text("On a gray page") } }
+                .padding().background(Color(white: 0.95))
+            List(0..<0, id: \.self) { Text("Row \($0)") }.frame(height: 60).border(.red)
+        }
+        .padding()
+    }
+}
+/// Started with a very large text size.
+private struct BigTextPage: View {
+    @State private var isOn = true
+    var body: some View {
+        NavigationStack {
+            Form {
+                LabeledContent("Scare level", value: "High")
+                LabeledContent("Scare level", value: "A value that is rather long")
+                LabeledContent { Text("Own value") } label: { Text("Title"); Text("Subtitle") }
+                Toggle("Notifications", isOn: $isOn)
+            }
+            .navigationTitle("The Lantern Walk").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Close") {} }
+                ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") {} }
+                ToolbarItem(placement: .bottomBar) { Button("Start walking") {} }
+            }
+        }
+    }
+}
+/// Where items with the placement `status` go in the bar at the bottom, beside others.
+private struct StatusPage: View {
+    let kind: Int
+    var body: some View {
+        NavigationStack {
+            List(0..<4) { Text("Row \($0)") }.navigationTitle("Status").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
+                    ToolbarItem(placement: .status) { Text("Updated now") }
+                    if kind == 1 { ToolbarItem(placement: .status) { Button("Stop", systemImage: "stop") {} } }
+                    if kind == 2 { ToolbarItem(placement: .bottomBar) { Button("Right", systemImage: "square.and.pencil") {} } }
+                    if kind == 3 { ToolbarItem(placement: .bottomBar) { Button("Left") {} } }
+                }
+        }
+    }
+}
+/// What a screen reader gets for pictures, colors and shapes.
+private struct NamedPage: View {
+    private var picture: Image {
+        let drawn = ImageRenderer(content: Color.teal.frame(width: 40, height: 40))
+        #if canImport(UIKit)
+        return Image(uiImage: drawn.uiImage!)
+        #else
+        return Image(decorative: drawn.cgImage!, scale: 1)
+        #endif
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            picture
+            picture.accessibilityLabel("Named picture")
+            picture.accessibilityIdentifier("picture-id")
+            Image(decorative: "none").accessibilityLabel("Named decoration")
+            Color.orange.frame(width: 40, height: 20)
+            Color.orange.frame(width: 40, height: 20).accessibilityLabel("Named color")
+            Circle().fill(.green).frame(width: 40, height: 20).accessibilityLabel("Named circle")
+            Rectangle().fill(.green).frame(width: 40, height: 20).accessibilityIdentifier("shape-id")
+            Button {} label: { picture }
+            Button {} label: { Color.purple.frame(width: 40, height: 20) }
+            Button {} label: { Color.purple.frame(width: 40, height: 20) }.accessibilityLabel("Named button")
+            HStack { ForEach(["flame.fill", "bell.fill", "star", "wand.and.stars", "figure.walk"], id: \.self) { Image(systemName: $0) } }
+        }
+    }
+}
+/// Shortened texts, plain and through a renderer that only passes them on. Each pair looks the same.
+private struct RendererCutsPage: View {
+    private struct PassOn: TextRenderer { func draw(layout: Text.Layout, in context: inout GraphicsContext) { for line in layout { for run in line { for slice in run { context.draw(slice) } } } } }
+    private let words = "The quick brown fox jumps over the lazy dog again"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach([Text.TruncationMode.head, .middle, .tail], id: \.self) { mode in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(words).lineLimit(1).truncationMode(mode)
+                    Text(words).lineLimit(1).truncationMode(mode).textRenderer(PassOn())
+                    Text(words).lineLimit(2).truncationMode(mode).frame(width: 160)
+                    Text(words).lineLimit(2).truncationMode(mode).textRenderer(PassOn()).frame(width: 160)
+                }
+            }
+        }.frame(width: 240)
     }
 }

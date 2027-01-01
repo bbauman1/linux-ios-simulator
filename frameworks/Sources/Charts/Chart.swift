@@ -39,7 +39,7 @@ private struct ChartBodyView: View {
     guard model.hasPlane, scale.isVertical ? model.hasY : model.hasX else { return [] }
     var result: [AxisPart] = []
     for (number, set) in sets.enumerated() {
-      let (values, unit) = scale.ticks(set.values), isNames = { if case .names = scale.domain { true } else { false } }()
+      let (values, unit) = scale.ticks(set.values, shown: scale.isVertical ? nil : visiblePart), isNames = { if case .names = scale.domain { true } else { false } }()
       let withYear = Self.years(scale) > 1, isLeading = scale.isVertical ? set.position == .leading : set.position == .top
       for (index, value) in values.enumerated() {
         guard let part = scale.part(value), part > -1e-6, part < 1 + 1e-6 else { continue }
@@ -346,13 +346,14 @@ private struct ScrollingPlot<Plot: View, AxisLabels: View>: View {
 
 private struct PlotView: View {
   let model: ChartModel, xParts: [AxisPart], yParts: [AxisPart]
+  @Environment(\.self) private var environment
   var body: some View { GeometryReader { space in content(space.size) } }
 
   /// One thing to draw, in a frame of its own.
   private struct Item: Identifiable { let id: AnyHashable, zIndex: Double, rect: CGRect, mark: _ChartMark, view: AnyView }
 
   private func content(_ size: CGSize) -> some View {
-    let items = items(size)
+    let items = items(size, environment)
     return ZStack(alignment: .topLeading) {
       ForEach(xParts) { line($0, model.x, size) }
       ForEach(yParts) { line($0, model.y, size) }
@@ -425,14 +426,44 @@ private struct PlotView: View {
   }
 
   private struct SeriesKey: Hashable { let isArea: Bool, names: [_ChartValue?] }
-  private func items(_ size: CGSize) -> [Item] {
+  /// Runs of many dots that lie on each other and have one opaque color are drawn as one, so that they look the same.
+  private func dots(_ size: CGSize, _ environment: EnvironmentValues) -> [Int: (Item, end: Int)] {
+    let least = 100, marks = model.marks
+    guard marks.count >= least else { return [:] }
+    var result: [Int: (Item, end: Int)] = [:], known: [Color: Bool] = [:], start = 0
+    func color(_ index: Int) -> Color? {
+      guard marks[index].mark.isPlainDot, let color = model.style(of: marks[index].mark)._color else { return nil }
+      if known[color] == nil { known[color] = color.resolve(in: environment).opacity == 1 }
+      return known[color]! ? color : nil
+    }
+    while start < marks.count {
+      guard let first = color(start) else { start += 1; continue }
+      var end = start + 1
+      while end < marks.count, marks[end].mark.zIndex == marks[start].mark.zIndex, color(end) == first { end += 1 }
+      if end - start >= least {
+        var list = DotList.zero
+        for placed in marks[start..<end] {
+          guard let middle = model.point(placed, in: size) else { continue }
+          list.ids.append(placed.mark.id); list.places.append([middle.x, middle.y, (model.symbolArea(of: placed.mark) / .pi).squareRoot()])
+        }
+        let view = AnyView(DotsView(dots: list, color: first).accessibilityHidden(true))
+        result[start] = (Item(id: AnyHashable([AnyHashable("dots"), AnyHashable(result.count)]), zIndex: marks[start].mark.zIndex, rect: CGRect(origin: .zero, size: size), mark: marks[start].mark, view: view), end)
+      }
+      start = end
+    }
+    return result
+  }
+  private func items(_ size: CGSize, _ environment: EnvironmentValues? = nil) -> [Item] {
+    let dots = environment.map { self.dots(size, $0) } ?? [:]
+    var isDrawnTo = 0
     var result: [Item] = [], series: [SeriesKey: [ChartModel.Placed]] = [:]
     for placed in model.marks where placed.mark.kind == .line || placed.mark.kind == .area {
       let mark = placed.mark, key = SeriesKey(isArea: mark.kind == .area, names: [mark.series?.value, mark.styleBy?.value, mark.symbolBy?.value, mark.strokeBy?.value])
       series[key, default: []].append(placed)
     }
     var done = Set<SeriesKey>()
-    for placed in model.marks {
+    for (index, placed) in model.marks.enumerated() where index >= isDrawnTo {
+      if let (item, end) = dots[index] { result.append(item); isDrawnTo = end; continue }
       let mark = placed.mark
       switch mark.kind {
       case .line, .area:

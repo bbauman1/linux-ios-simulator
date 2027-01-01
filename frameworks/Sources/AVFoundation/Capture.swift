@@ -13,6 +13,7 @@ open class AVFrameRateRange: NSObject, @unchecked Sendable {
 }
 open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public struct DeviceType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let continuityCamera = Self(rawValue: "AVCaptureDeviceTypeContinuityCamera")
     public static let builtInWideAngleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInWideAngleCamera"), builtInUltraWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInUltraWideCamera"), builtInTelephotoCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTelephotoCamera"), builtInDualCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualCamera"), builtInDualWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualWideCamera"), builtInTripleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTripleCamera"), builtInTrueDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTrueDepthCamera"), builtInLiDARDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInLiDARDepthCamera"), microphone = Self(rawValue: "AVCaptureDeviceTypeMicrophone"), builtInMicrophone = Self(rawValue: "AVCaptureDeviceTypeMicrophone"), external = Self(rawValue: "AVCaptureDeviceTypeExternal") }
   /// The camera that the person chose in the app, which iOS remembers.
   nonisolated(unsafe) public static var userPreferredCamera: AVCaptureDevice?
@@ -65,7 +66,7 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   }
   /// Whoever starts to listen asks too, if the app hasn't. Until the answer there is silence.
   class func listens() { if authorizationStatus(for: .audio) == .notDetermined { requestAccess(for: .audio) { _ in } } }
-  open class func requestAccess(for t: AVMediaType, completionHandler h: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open class func requestAccess(for t: AVMediaType, completionHandler h: @escaping @Sendable (Bool) -> Void) {
     if let names = names(t), authorizationStatus(for: t) == .notDetermined {
       let finish: @Sendable (Bool, Bool) -> Void = { yes, keep in
         let new: AVAuthorizationStatus = yes ? .authorized : .denied; if keep { UserDefaults.standard.set(new.rawValue, forKey: names.key) }
@@ -131,6 +132,10 @@ open class AVCaptureInput: NSObject, @unchecked Sendable {
     public let mediaType: AVMediaType
     open var isEnabled = true
     init(_ i: AVCaptureInput, _ t: AVMediaType) { input = i; mediaType = t }
+    /// What the device sends, once its format is known
+    open var formatDescription: CMFormatDescription? { mediaType == .video ? (input as? AVCaptureDeviceInput)?.device.activeFormat.formatDescription : nil }
+    open var sourceDeviceType: AVCaptureDevice.DeviceType? { (input as? AVCaptureDeviceInput)?.device.deviceType }
+    open var sourceDevicePosition: AVCaptureDevice.Position { (input as? AVCaptureDeviceInput)?.device.position ?? .unspecified }
   }
   open var ports: [Port] { [] }
 }
@@ -145,6 +150,9 @@ open class AVCaptureDeviceInput: AVCaptureInput, @unchecked Sendable {
   }
   private lazy var own = [AVMediaType.video, .audio].filter(device.hasMediaType).map { Port(self, $0) }
   open override var ports: [Port] { own }
+  open func ports(for mediaType: AVMediaType?, sourceDeviceType: AVCaptureDevice.DeviceType?, sourceDevicePosition: AVCaptureDevice.Position) -> [Port] {
+    own.filter { (mediaType == nil || $0.mediaType == mediaType) && (sourceDeviceType == nil || $0.sourceDeviceType == sourceDeviceType) && (sourceDevicePosition == .unspecified || $0.sourceDevicePosition == sourceDevicePosition) }
+  }
 }
 open class AVCaptureOutput: NSObject, @unchecked Sendable {
   /// The connection to the running session's camera or microphone, if there is one
@@ -172,6 +180,8 @@ open class AVCaptureConnection: NSObject, @unchecked Sendable {
   /// Clockwise, from the sensor that lies on its side
   private(set) var angle: Int
   init(_ o: AVCaptureOutput?, _ l: AVCaptureVideoPreviewLayer?, _ a: Int, _ t: AVMediaType = .video) { output = o; videoPreviewLayer = l; angle = a; type = t }
+  public convenience init(inputPorts ports: [AVCaptureInput.Port], output: AVCaptureOutput) { self.init(output, nil, 0, ports.first?.mediaType ?? .video); inputPorts = ports }
+  public convenience init(inputPort port: AVCaptureInput.Port, videoPreviewLayer layer: AVCaptureVideoPreviewLayer) { self.init(nil, layer, 0, port.mediaType); inputPorts = [port] }
   private var isVideo: Bool { type == .video }
   /// The front camera's sensor lies on its other side.
   private var isFront: Bool { (output?.session ?? videoPreviewLayer?.session)?.camera?.position == .front }
@@ -191,7 +201,7 @@ open class AVCaptureConnection: NSObject, @unchecked Sendable {
 }
 open class AVCaptureSession: _AVObject, @unchecked Sendable {
   public struct Preset: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-    public static let photo = Self(rawValue: "AVCaptureSessionPresetPhoto"), high = Self(rawValue: "AVCaptureSessionPresetHigh"), medium = Self(rawValue: "AVCaptureSessionPresetMedium"), low = Self(rawValue: "AVCaptureSessionPresetLow"), vga640x480 = Self(rawValue: "AVCaptureSessionPreset640x480"), hd1280x720 = Self(rawValue: "AVCaptureSessionPreset1280x720"), hd1920x1080 = Self(rawValue: "AVCaptureSessionPreset1920x1080"), hd4K3840x2160 = Self(rawValue: "AVCaptureSessionPreset3840x2160"), inputPriority = Self(rawValue: "AVCaptureSessionPresetInputPriority") }
+    public static let photo = Self(rawValue: "AVCaptureSessionPresetPhoto"), cif352x288 = Self(rawValue: "AVCaptureSessionPreset352x288"), high = Self(rawValue: "AVCaptureSessionPresetHigh"), medium = Self(rawValue: "AVCaptureSessionPresetMedium"), low = Self(rawValue: "AVCaptureSessionPresetLow"), vga640x480 = Self(rawValue: "AVCaptureSessionPreset640x480"), hd1280x720 = Self(rawValue: "AVCaptureSessionPreset1280x720"), hd1920x1080 = Self(rawValue: "AVCaptureSessionPreset1920x1080"), hd4K3840x2160 = Self(rawValue: "AVCaptureSessionPreset3840x2160"), inputPriority = Self(rawValue: "AVCaptureSessionPresetInputPriority") }
   public static let runtimeErrorNotification = Notification.Name("AVCaptureSessionRuntimeErrorNotification"), didStartRunningNotification = Notification.Name("AVCaptureSessionDidStartRunningNotification"), didStopRunningNotification = Notification.Name("AVCaptureSessionDidStopRunningNotification"), wasInterruptedNotification = Notification.Name("AVCaptureSessionWasInterruptedNotification"), interruptionEndedNotification = Notification.Name("AVCaptureSessionInterruptionEndedNotification")
   let more = SessionSettings()
   open var hardwareCost: Float { 0 }
@@ -342,7 +352,10 @@ open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureVideoDataOutputSampleBufferDelegate)?
   open var availableVideoPixelFormatTypes: [OSType] { [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_32BGRA] }
   /// Its Objective-C name, which apps in Swift can only ask for like this.
-  /*override*/ open func value(forKey key: String) -> Any? {
+  open /*override*/ func value(forKey key: String) -> Any? {
+    #if SIM_OBJC_RUNTIME
+    if key != "availableVideoCVPixelFormatTypes" { return super.value(forKey: key) }
+    #endif
     precondition(key == "availableVideoCVPixelFormatTypes", "AVCaptureVideoDataOutput can't read the property \"\(key)\" by its name here")
     return availableVideoPixelFormatTypes.map { NSNumber(value: $0) }
   }

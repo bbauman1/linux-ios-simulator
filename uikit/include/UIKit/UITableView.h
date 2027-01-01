@@ -147,8 +147,15 @@ typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyl
 @optional
 - (void)tableView:(UITableView *)tableView cancelPrefetchingForRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 @end
+@class UIFocusAnimationCoordinator, UITableViewFocusUpdateContext;
 @protocol UITableViewDelegate <UIScrollViewDelegate>
 @optional
+/// Focus is moved with a keyboard or a remote control. Nothing here moves it, so these aren't called.
+- (BOOL)tableView:(UITableView *)tableView canFocusRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:canFocusRowAt:));
+- (BOOL)tableView:(UITableView *)tableView selectionFollowsFocusForRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:selectionFollowsFocusForRowAt:));
+- (BOOL)tableView:(UITableView *)tableView shouldUpdateFocusInContext:(UITableViewFocusUpdateContext *)context NS_SWIFT_NAME(tableView(_:shouldUpdateFocusIn:));
+- (void)tableView:(UITableView *)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext *)context withAnimationCoordinator:(UIFocusAnimationCoordinator *)coordinator NS_SWIFT_NAME(tableView(_:didUpdateFocusIn:with:));
+- (nullable NSIndexPath *)indexPathForPreferredFocusedViewInTableView:(UITableView *)tableView NS_SWIFT_NAME(indexPathForPreferredFocusedView(in:));
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath;
@@ -210,6 +217,9 @@ UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
 /// Nil while the delegate has no menus.
 @property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
+#ifdef __swift__
+- (instancetype)initWithFrame:(CGRect)frame;  // a convenience here, so that a subclass writes its own without `override`
+#endif
 @property(nonatomic, readonly) UITableViewStyle style;
 @property(nullable, nonatomic, weak) id<UITableViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UITableViewDelegate> delegate;

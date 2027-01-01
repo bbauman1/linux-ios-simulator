@@ -292,6 +292,19 @@ CF_EXPORT const double kCFCoreFoundationVersionNumber;
 
 typedef const struct SIM_CF(NSLocale) __CFLocale *CFLocaleRef;
 CF_EXPORT CFLocaleRef CFLocaleCopyCurrent(void) CF_RETURNS_RETAINED;
+// The keys are those of NSLocale.
+#define kCFLocaleIdentifier ((__bridge CFStringRef)NSLocaleIdentifier)
+#define kCFLocaleLanguageCode ((__bridge CFStringRef)NSLocaleLanguageCode)
+#define kCFLocaleCountryCode ((__bridge CFStringRef)NSLocaleCountryCode)
+#define kCFLocaleScriptCode ((__bridge CFStringRef)NSLocaleScriptCode)
+#define kCFLocaleVariantCode ((__bridge CFStringRef)NSLocaleVariantCode)
+#define kCFLocaleCalendar ((__bridge CFStringRef)NSLocaleCalendar)
+#define kCFLocaleUsesMetricSystem ((__bridge CFStringRef)NSLocaleUsesMetricSystem)
+#define kCFLocaleMeasurementSystem ((__bridge CFStringRef)NSLocaleMeasurementSystem)
+#define kCFLocaleDecimalSeparator ((__bridge CFStringRef)NSLocaleDecimalSeparator)
+#define kCFLocaleGroupingSeparator ((__bridge CFStringRef)NSLocaleGroupingSeparator)
+#define kCFLocaleCurrencySymbol ((__bridge CFStringRef)NSLocaleCurrencySymbol)
+#define kCFLocaleCurrencyCode ((__bridge CFStringRef)NSLocaleCurrencyCode)
 CF_EXPORT CFLocaleRef CFLocaleCreate(CFAllocatorRef a, CFStringRef identifier) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFLocaleGetIdentifier(CFLocaleRef locale);
 

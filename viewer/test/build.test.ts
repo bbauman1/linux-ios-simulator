@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { lastWords, report, text } from "../src/build.ts";
 
 // The places are relative to where the command runs.
@@ -87,4 +90,16 @@ test("many missing files are cut in the short form only", () => {
   assert.doesNotMatch(short, /File59/);
   assert.match(short, / and more\.\n[\s\S]*Every place: \/problems\.txt/);
   assert.match(text(found, "/log", "", true), /File59\.swift\./);
+});
+
+test("mistakes in the app stand apart from names that are missing, each with its line of code", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tapsim-report-"));
+  try {
+    writeFileSync(join(folder, "Rows.swift"), "struct Row {}\n  Table(rows, selection: $chosen) {\nrow.titel\nFancy()\ntotel += 1\n");
+    const found = report([[2, "no exact matches in call to initializer"], [3, "value of type 'Row' has no member 'titel'"], [4, "cannot find 'Fancy' in scope"], [5, "cannot find 'totel' in scope"]]
+      .map(([line, message]) => `${folder}/Rows.swift:${line}:1: error: ${message}`).join("\n"), folder, new Set(["Row"]));
+    assert.deepEqual(found.names.map((p) => p.message), ["cannot find 'Fancy' in scope"]);
+    assert.equal(found.other.length, 3);
+    assert.match(text(found, "/log", "", false, folder), /no exact matches in call to initializer   Rows\.swift:2\n      Table\(rows, selection: \$chosen\) \{\n/);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });

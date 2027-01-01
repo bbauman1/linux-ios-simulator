@@ -10,16 +10,39 @@ struct LabeledRow<Title: View, Control: View>: View {
     let control: Control
     /// On iOS 27, and in the accessibility text sizes, whether the row makes room for the control.
     var isRoomy = false
-    /// On iOS 27, whether the value goes below its title in the accessibility text sizes.
+    /// On iOS 27, whether the value goes below its title in the accessibility text sizes. A wide window has room for both.
     var stacksLargeText = false
+    @Environment(\.isWideWindow) private var isWideWindow
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isInList) private var isInList
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
-        else if stacksLargeText && usesGlass && typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
-        } else { HStack { title; Spacer(); control.compactInList(isRoomy: isRoomy) } }
+        else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else if stacksLargeText && usesGlass && !isWideWindow && isInList {
+            // On iOS 27, a value that doesn't fit beside its label goes below it.
+            ViewThatFits(in: .horizontal) {
+                HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) }
+                VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
+    }
+}
+/// The label of a control. Further views in it, usually texts that explain the first, go below it.
+struct LabelLines<Label: View>: View {
+    let label: Label
+    @Environment(\.usesGlass) private var usesGlass
+    var body: some View {
+        ChildrenReader(label) { views in
+            if views.count > 1 {
+                VStack(alignment: .leading, spacing: usesGlass ? 4 : 2 + 1 / 3) {
+                    views[0]
+                    ChildrenReader(label.font(.subheadline).foregroundStyle(.secondary)) { ForEach($0.dropFirst()) { $0 } }
+                }
+            } else { ForEach(views) { $0 } }
+        }
     }
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
@@ -36,7 +59,11 @@ private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool
 /// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
 extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
-extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
+extension EnvironmentValues {
+    var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } }
+    /// What `labelsVisibility(_:)` asked for around this view
+    public var labelsVisibility: Visibility { labelsAreHidden ? .hidden : .automatic }
+}
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
 public struct Toggle<Label: View>: View {
@@ -44,16 +71,43 @@ public struct Toggle<Label: View>: View {
     let label: Label
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
+    @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
             let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
-            if let style { style.make(configuration) } else { SwitchToggle(configuration: configuration) }
+            if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
 extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+/// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
+private struct BarToggle: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.barButtonSize) private var size
+    @Environment(\.tintColor) private var tint
+    @Environment(\.prominentTint) private var prominent
+    var body: some View {
+        let isOn = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+                let isText = children.first?.traits.textLeading != nil, room = room(isText)
+                ForEach(children) { $0 }
+                    .background {
+                        if isOn { RoundedRectangle(cornerRadius: usesGlass ? 100 : isText ? 6 : 5).fill(Color(prominent ?? tint)).padding(.horizontal, -room.side).frame(height: room.height) }
+                    }
+            }
+        }
+        .accessible { $0.value = isOn ? "1" : "0"; $0.role = "switch" }
+    }
+    private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
+        let isBelow = size > 44
+        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
+    }
+}
 struct SwitchToggle: View {
     let configuration: ToggleStyleConfiguration
     @State private var isPressed = false
@@ -112,6 +166,9 @@ public struct Slider<Label: View>: View {
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
+    /// The part of the track that the handle can go to.
+    var enabled = 0.0...1.0
+    private var reachable: [Double] { ticks.filter { enabled.contains($0) } }
     /// Ticks without a step are the only places for the handle.
     var snapsToTicks = false
     @State private var edit = SliderEdit()
@@ -119,7 +176,7 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.label = label()
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
@@ -131,7 +188,7 @@ public struct Slider<Label: View>: View {
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: onEditingChanged)
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
         ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
     }
     @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
@@ -142,7 +199,7 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? ticks.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
+        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? reachable.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
@@ -177,7 +234,7 @@ public struct Slider<Label: View>: View {
                 // A quick touch may move the handle without a press.
                 let isAlone = !edit.isOn
                 if isAlone { editing(true) }
-                fraction.wrappedValue = snapsToTicks ? ticks.min { abs($0 - new) < abs($1 - new) } ?? new : new
+                fraction.wrappedValue = snapsToTicks ? reachable.min { abs($0 - new) < abs($1 - new) } ?? new : new
                 if isAlone { editing(false) }
             }
         }
@@ -203,7 +260,7 @@ extension Slider {
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }
 }
@@ -390,9 +447,12 @@ public struct SubmitTriggers: OptionSet, Sendable {
 }
 /// Without a color the placeholder blends with the glass below it.
 private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
+private struct IsPlaceholderKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
     var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
+    /// Whether the text is what an empty field shows.
+    var isPlaceholder: Bool { get { self[IsPlaceholderKey.self] } set { self[IsPlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
@@ -474,7 +534,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -505,7 +565,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil).environment(\.isPlaceholder, true)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
@@ -678,18 +738,18 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
+    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
     private func choose(_ child: ChildView) {
-        if let value = child.traits.tag?.base as? SelectionValue { selection = value }
+        if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
     public var body: some View {
-        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
     fileprivate var options: some View {
         let selection = selection
-        return ChildrenReader(content) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -708,8 +768,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
-                HStack(spacing: 1) {
+                let current = children.firstIndex { $0.traits.isTagged(selection) }
+                SegmentRow() {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
@@ -751,7 +811,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
-                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
+                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? usesGlass ? 7 : 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
                         .opacity(isOpen && standsBare ? 0.5 : 1)
                     }
                     .environment(\.showsMenu, isOpen && !standsBare)
@@ -771,8 +831,8 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
         List {
             ChildrenReader(content) { children in
                 ForEach(children) { child in
-                    let isChosen = child.traits.tag == AnyHashable(selected) || child.traits.tag == AnyHashable(Optional(selected))
-                    Button { if let value = child.traits.tag?.base as? Selection { selection = value }; dismiss() } label: {
+                    let isChosen = child.traits.isTagged(selected)
+                    Button { if let value = child.traits.choice(as: Selection.self) { selection = value }; dismiss() } label: {
                         HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -791,4 +851,19 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
 extension Picker where Label == Text {
     public init(_ title: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+}
+/// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
+struct SegmentRow: Layout {
+    var spacing: CGFloat = 1
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
+        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + spacing * max(count - 1, 0)
+        return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - spacing * (count - 1)) / count, 0)
+        for (i, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + spacing), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+        }
+    }
 }

@@ -42,10 +42,14 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     @ViewBuilder private var pages: some View {
         let first = hasContent ? NavigationSplitViewColumn.content : .detail, openFirst = opens(first), openDetail = opens(.detail), clears = clears
         let last = detail.environment(\.splitColumn, SplitColumn(back: { openDetail.wrappedValue = false }, open: { _ in }))
-        let next: AnyView = hasContent ? AnyView(content.environment(\.splitColumn, SplitColumn(back: { openFirst.wrappedValue = false }, open: { clears.add(.detail, $0); openDetail.wrappedValue = true }))
+        let next: AnyView = hasContent ? AnyView(content.environment(\.splitColumn, SplitColumn(back: { openFirst.wrappedValue = false }, open: { clears.add(.detail, $0); openDetail.wrappedValue = true }, isStacked: true))
             .navigationDestination(isPresented: openDetail) { last }) : AnyView(last)
         NavigationStack {
-            sidebar.environment(\.splitColumn, SplitColumn(back: nil, open: { clears.add(first, $0); openFirst.wrappedValue = true }))
+            sidebar.environment(\.splitColumn, SplitColumn(back: nil, open: {
+                clears.add(first, $0)
+                // The app may have asked for the last column at the same time.
+                if first == .detail || top?.wrappedValue != .detail { openFirst.wrappedValue = true }
+            }, isStacked: true))
                 .navigationDestination(isPresented: openFirst) { next }
         }
         .onChange(of: top?.wrappedValue, initial: true) { _, column in
@@ -67,6 +71,8 @@ struct SplitColumn {
     let back: (@MainActor () -> Void)?
     /// Opens the next column. Takes a way to clear the selection, for when it is closed again.
     let open: @MainActor (_ clear: @escaping @MainActor () -> Void) -> Void
+    /// On a phone, where a tap also opens the next column for a list whose selection is a set.
+    var isStacked = false
     /// Whether a stack in this column shows the bar for it, with the button that goes back.
     var holdsStack = true
     var inside: Self { var copy = self; copy.holdsStack = false; return copy }
@@ -112,9 +118,7 @@ extension View {
     nonisolated public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: width, ideal: width, max: width)) }
     nonisolated public func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: min, ideal: ideal, max: max)) }
     /// A panel beside the content. In a narrow window it is a sheet.
-    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { InspectorView(content: self, isPresented: isPresented, panel: content) }
+    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: () -> V) -> some View { let panel = content(); return InspectorView(content: self, isPresented: isPresented, panel: { panel }) }
     nonisolated public func inspectorColumnWidth(_ width: CGFloat) -> some View { navigationSplitViewColumnWidth(width) }
     nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { navigationSplitViewColumnWidth(min: min, ideal: ideal, max: max) }
-    /// Leaves out a button that the system adds by itself.
-    nonisolated public func toolbar(removing kind: ToolbarDefaultItemKind?) -> some View { transformPreference(BarKey.self) { if kind == .sidebarToggle { $0.hidesSplitToggle = true } } }
 }

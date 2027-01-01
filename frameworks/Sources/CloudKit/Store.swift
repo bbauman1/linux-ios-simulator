@@ -6,7 +6,10 @@ import FoundationAdditions
 /// SIM_ICLOUD=1 signs in to it, and the files go to the app's Library/Caches/CloudKit. SIM_ICLOUD=<folder> keeps them there, so that
 /// they outlive the app. Without it nobody is signed in, as in a new simulator: only the public database can be read.
 final class Store: @unchecked Sendable {
-    static let setting = ProcessInfo.processInfo.environment["SIM_ICLOUD"].flatMap { $0.isEmpty || $0 == "0" ? nil : $0 }
+    static let setting: String? = {
+        if let text = ProcessInfo.processInfo.environment["SIM_ICLOUD"], !text.isEmpty { return text == "0" ? nil : text }
+        simulatorHint("SIM_ICLOUD", "No iCloud account is signed in. Start the app with SIM_ICLOUD=1 to sign in to a stand-in for CloudKit."); return nil
+    }()
     static let folder = setting.flatMap { $0 == "1" ? nil : URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/CloudKit")
     static let user = CKRecord.ID(recordName: "_simulated-user")
 
@@ -60,7 +63,10 @@ final class Store: @unchecked Sendable {
         try read { contents in
             ids.map { id in
                 guard let zone = contents.zones[id.zoneID.zoneName] else { return (id, .failure(Store.missing(id.zoneID))) }
-                guard let item = zone.items[id.recordName] else { return (id, .failure(Store.missing(id))) }
+                guard let item = zone.items[id.recordName] else {
+                    // The account's own record is always there.
+                    return (id, id.recordName == Store.user.recordName ? .success(CKRecord(recordType: CKRecord.SystemType.userRecord, recordID: id)) : .failure(Store.missing(id)))
+                }
                 return (id, .success(item.record.record.copy(keys: keys)))
             }
         }
@@ -73,8 +79,9 @@ final class Store: @unchecked Sendable {
             var next = contents, results: Changes = ([], []), failed = false
             let now = Date()
             for record in records {
-                let id = record.recordID
+                let id = record.recordID; record.settle()
                 do {
+                    if record is CKShare, id.zoneID == .default { throw CKError(.invalidArguments, "The default zone and its records can't be shared") }
                     guard let old = next.zones[id.zoneID.zoneName] else { throw Store.missing(id.zoneID) }
                     let server = old.items[id.recordName]?.record.record
                     if policy == .ifServerRecordUnchanged, let server, server.recordChangeTag != record.recordChangeTag {
@@ -84,9 +91,11 @@ final class Store: @unchecked Sendable {
                     if server == nil, record.recordChangeTag != nil, policy == .ifServerRecordUnchanged { throw Store.missing(id) }
                     if let server, server.recordType != record.recordType { throw CKError(.invalidArguments, "The type of a record can't change") }
                     next.change += 1
-                    let new = server ?? CKRecord(recordType: record.recordType, recordID: id)
-                    for key in policy == .allKeys ? Array(Set(record.allKeys() + record.changedKeys())) : record.changedKeys() { new.fields[key] = try record.fields[key].map { try keep($0) } }
+                    let new = server ?? CKRecord.make(record.recordType, id)
+                    for key in policy == .allKeys ? Set(record.fields.keys).union(record.changed) : record.changed where !["___parent", "___share", "___url"].contains(key) { new.fields[key] = try record.fields[key].map { try keep($0) } }
                     if record.changed.contains("___parent") || policy == .allKeys { new.parent = record.parent }
+                    if record.changed.contains("___share") || policy == .allKeys { new.share = record.share }
+                    if server == nil, new is CKShare { new.fields["___url"] = "https://www.icloud.com/share/0" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(21) }
                     new.changed = []; new.recordChangeTag = String(next.change, radix: 36)
                     new.creationDate = new.creationDate ?? now; new.modificationDate = now
                     new.creatorUserRecordID = new.creatorUserRecordID ?? Store.user; new.lastModifiedUserRecordID = Store.user
@@ -119,6 +128,9 @@ final class Store: @unchecked Sendable {
         contents.change += 1
         contents.zones[zone]!.deleted.append(Deleted(name: name, type: item.record.type, change: contents.change))
         contents.zoneChanges[zone] = contents.change
+        if item.record.type == CKRecord.SystemType.share {
+            for (root, var other) in contents.zones[zone]!.items { if case .reference(name, _, _, _)? = other.record.share { other.record.share = nil; contents.zones[zone]!.items[root] = other } }
+        }
         func belongs(_ value: Stored) -> Bool {
             switch value {
             case .reference(let other, let otherZone, _, let action): action == .deleteSelf && other == name && otherZone == zone
@@ -139,6 +151,19 @@ final class Store: @unchecked Sendable {
         let copy = assets.appendingPathComponent(UUID().uuidString)
         try FileManager.default.copyItem(at: url, to: copy)
         return CKAsset(fileURL: copy)
+    }
+
+    /// The share that a link belongs to, with its root.
+    func share(at url: URL) throws -> (share: CKShare, root: CKRecord?)? {
+        try read { contents in
+            for zone in contents.zones.values {
+                for item in zone.items.values where item.record.type == CKRecord.SystemType.share {
+                    guard let share = item.record.record as? CKShare, share.url == url else { continue }
+                    return (share, zone.items.values.first { if case .reference(item.record.name, _, _, _)? = $0.record.share { true } else { false } }?.record.record)
+                }
+            }
+            return nil
+        }
     }
 
     // MARK: Queries

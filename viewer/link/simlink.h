@@ -27,13 +27,18 @@ typedef enum {
     SIMLINK_TREE,          /* answer with simlink_reply_tree */
     SIMLINK_IDLE,          /* answer with simlink_reply_ok once settled */
     SIMLINK_APPEARANCE,    /* dark */
-    SIMLINK_LOCATION,      /* latitude, longitude */
+    SIMLINK_LOCATION,      /* latitude, longitude, altitude, speed, course, heading */
+    SIMLINK_ROUTE,         /* text: points and times */
+    SIMLINK_BUSY,          /* what the app waits for */
     SIMLINK_PUSH,          /* text: the APNs payload as JSON */
     SIMLINK_OPEN_URL,      /* text: the URL */
     SIMLINK_TURN,          /* the device was turned, or the app gets another part of an iPad's screen: width, height, safe_*, by_app. Answer with simlink_reply_ok
                               if the app turned too, else with simlink_reply_error and why not */
     SIMLINK_SHORTCUTS,     /* which shortcuts the app has: leave it to simlink_serve */
     SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
+    SIMLINK_NOTIFICATIONS, /* text: what to do with one, as JSON: leave it to simlink_serve */
+    SIMLINK_SOUND,         /* text: "call_start", "call_end", "headphones_in" or "headphones_out": leave it to simlink_serve */
+    SIMLINK_ACCESSIBILITY, /* text: the name of a text size, a space, and the accessibility settings that are on, with commas. Both can be empty */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 
@@ -50,7 +55,8 @@ typedef struct {
     int64_t touch_id;
     double x, y;
     double time_ms; /* use this, not arrival time, to work out velocity */
-    double latitude, longitude;
+    double latitude, longitude, altitude;
+    double speed, course, heading; /* NaN if not given */
     double screen_width, screen_height; /* the whole screen. On an iPad, width can be less: the app has part of it */
     int by_app;       /* the turn is an answer to simlink_ask_to_turn */
     const char *text; /* UTF-8, valid until the next simlink_next call */
@@ -78,7 +84,11 @@ int simlink_ask_to_turn(simlink *link, int landscape);
  * Call it until it returns 0, because one read can bring several events. */
 int simlink_next(simlink *link, simlink_event *event);
 
-/* Hands SIMLINK_LOCATION, SIMLINK_PUSH and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
+/* What the app still waits for although nothing moves, such as the streets of a map, or NULL. Ask on the main thread before
+ * answering SIMLINK_IDLE, and don't answer while there is something. The viewer gives up on its own. */
+const char *simlink_app_waits_for(void);
+
+/* Hands SIMLINK_LOCATION, SIMLINK_ROUTE, SIMLINK_BUSY, SIMLINK_PUSH, SIMLINK_NOTIFICATIONS and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
  * that the app has loaded, and replies. 0 for other events, which it leaves alone. */
 int simlink_serve(simlink *link, const simlink_event *event);
 
@@ -91,6 +101,9 @@ int simlink_reply_tree(simlink *link, int64_t request_id, const char *tree_json)
  * none, so draw all of it. Then present it with simlink_end_frame. It stays readable until the simlink_begin_frame
  * after that. NULL without memory or once the link is closed. Asking again before simlink_end_frame gives the same. */
 void *simlink_begin_frame(simlink *link, int width, int height);
+/* After simlink_begin_frame: a number for this memory. As long as it gives the same number, what the app last drew there is still
+ * there, with an alpha of 255. See sr_pixels_stay. */
+uint64_t simlink_frame_life(simlink *link);
 /* Presents that frame. A thread of the link compares it with the last one and sends what changed, so the app can draw
  * the next frame meanwhile. Blocks while two frames are on their way, which paces the app. A reply arrives after the
  * frames presented before it. */

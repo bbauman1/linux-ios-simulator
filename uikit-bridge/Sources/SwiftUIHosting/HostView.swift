@@ -34,7 +34,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
 }
 
-@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText {
+@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText, _SIMFitsWidth {
     /// Made when it is first needed. By then the view is usually in its place, so it knows the SwiftUI views around it.
     private(set) lazy var host: ViewHost = makeHost()
     private var isMade = false, root: AnyView
@@ -43,6 +43,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     let probe = SizeProbe()
     private let animator = Animator(), reference = HostReference()
     private var shown: RenderNode?
+    private(set) lazy var glass: KeptGlass = {
+        let kept = KeptGlass()
+        kept.others = { [weak self] in self.map { [$0.glass] + $0.layerViews.map(\.glass) } ?? [] }
+        return kept
+    }()
     private var isDark = false, needsRender = true, isRendering = false
     private var elements: [ElementView] = []
     var sizesContent = false
@@ -68,10 +73,16 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
+        _simUseWidth(self)
         _SIMFrames.add(self)
         _ = takesLinks
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
+        }
+        for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
+                     UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                     UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.boldTextStatusDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
         }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
@@ -94,6 +105,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let i = safeAreaInsets
         let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
+        host.outerUndoManager = { [weak self] in self?.undoManager }
         host.playsAnimatedValues = true
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
@@ -102,6 +114,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
     func setRoot(_ root: AnyView) {
         self.root = root
+        fitted = nil
         if isMade { host.setRootView(wrapped(root)) }
         needsRender = true
         setNeedsLayout()
@@ -174,14 +187,28 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             // An iPad's columns, bubbles and cards
             values.horizontalSizeClass = traitCollection.horizontalSizeClass == .regular ? .regular : .compact
             values.verticalSizeClass = traitCollection.verticalSizeClass == .compact ? .compact : .regular
-            if UIDevice.current.userInterfaceIdiom == .pad { values.isWideWindow = (window?.bounds.width ?? UIScreen.main.bounds.width) >= 660 }
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                let width = window?.bounds.width ?? UIScreen.main.bounds.width
+                values.isWideWindow = width >= 660
+                values.hasWindowButtons = (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 0) >= 26 && width < UIScreen.main.bounds.width - 0.5
+            }
+            let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+            let own = traitCollection.preferredContentSizeCategory
+            let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
+            if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
-        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
-        let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
-        if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+        var settings: _AccessibilitySettings = []
+        if UIAccessibility.isReduceMotionEnabled { settings.insert(.reduceMotion) }
+        if UIAccessibility.isReduceTransparencyEnabled { settings.insert(.reduceTransparency) }
+        if UIAccessibility.shouldDifferentiateWithoutColor { settings.insert(.differentiateWithoutColor) }
+        if UIAccessibility.buttonShapesEnabled { settings.insert(.buttonShapes) }
+        if UIAccessibility.isVoiceOverRunning { settings.insert(.voiceOver) }
+        if UIAccessibility.isDarkerSystemColorsEnabled { settings.insert(.increaseContrast) }
+        if UIAccessibility.isBoldTextEnabled { settings.insert(.boldText) }
+        if values._accessibilitySettings != settings { values._accessibilitySettings = settings }
         // What the app set with UINavigationBar.appearance()
         let bar = UINavigationBar.appearance()
         func style(_ a: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style {
@@ -216,6 +243,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Frames
 
+    /// What the views want of the status bar and the bar for swiping home
+    private(set) var statusBar = StatusBarWish()
+    var onStatusBar: (() -> Void)?
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -230,9 +260,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if needsRender || host.needsUpdate {
             needsRender = false
             let before = intrinsicContentSize, tree = host.render(at: time)
+            fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             showElements()
+            if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -245,7 +277,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
@@ -255,6 +287,20 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         let width = bounds.width
         return width > 0 && probe.ideal.width > width ? CGSize(width: probe.ideal.width, height: probe.fitted.height) : probe.ideal
+    }
+    /// The width that Auto Layout found last, and the height that the content needs at a width
+    private var layoutWidth: CGFloat = 0, fitted: (width: CGFloat, height: CGFloat)?
+    var _layoutSize: CGSize {
+        let free = intrinsicContentSize
+        guard layoutWidth > 0, layoutWidth < free.width else { return layoutWidth > 0 ? probe.ideal : free }
+        if fitted.map({ abs($0.width - layoutWidth) > 0.01 }) ?? true { fitted = (layoutWidth, sizeThatFits(CGSize(width: layoutWidth, height: 0)).height) }
+        return CGSize(width: free.width, height: fitted!.height)
+    }
+    func _setLayoutWidth(_ width: Double) -> Bool {
+        guard abs(width - layoutWidth) > 0.01 else { return false }
+        let before = _layoutSize.height
+        layoutWidth = width
+        return _layoutSize.height != before
     }
     override func sizeThatFits(_ size: CGSize) -> CGSize {
         let old = host.size, insets = host.safeAreaInsets
@@ -270,43 +316,26 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Input
 
-    private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
-    /// The fingers on the view, first ones first. Two of them pinch and turn; from then on until all are up, none of them taps or drags.
-    private var fingers: [UITouch] = [], pinch: (center: CGPoint, distance: Double, angle: Double)?, hasPinched = false
-    private func spread() -> (center: CGPoint, distance: Double, angle: Double) {
-        let a = fingers[0].location(in: self), b = fingers[1].location(in: self)
-        return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), max(hypot(b.x - a.x, b.y - a.y), 1), atan2(b.y - a.y, b.x - a.x))
-    }
+    /// The fingers on the view, and the numbers that the host knows them by.
+    private var fingers: [(touch: UITouch, id: Int)] = [], lastFinger = 0
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        fingers += touches.filter { !fingers.contains($0) }
-        if fingers.count == 2 {
-            let s = spread()
-            pinch = s; hasPinched = true
-            host.pinchBegan(at: s.center, time: now())
-        } else if fingers.count == 1 {
-            hasPinched = false
-            host.touchBegan(at: point(touches), time: now())
+        for touch in touches where !fingers.contains(where: { $0.touch === touch }) {
+            lastFinger += 1
+            fingers.append((touch, lastFinger))
+            host.fingerBegan(lastFinger, at: touch.location(in: self), time: now())
         }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let pinch {
-            guard touches.contains(fingers[0]) || touches.contains(fingers[1]) else { return }
-            let s = spread()
-            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))),
-                              moved: CGSize(width: s.center.x - pinch.center.x, height: s.center.y - pinch.center.y), time: now())
-        } else if !hasPinched { host.touchMoved(at: point(touches), time: now()) }
+        for finger in fingers where touches.contains(finger.touch) { host.fingerMoved(finger.id, to: finger.touch.location(in: self), time: now()) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let wasPinching = lift(touches)
-        if wasPinching { host.pinchEnded(time: now()) } else if !hasPinched { host.touchEnded(at: point(touches), time: now()) }
+        lift(touches) { host.fingerEnded($0.id, at: $0.touch.location(in: self), time: now()) }
         followFocus()
     }
-    /// Whether that ended a pinch.
-    private func lift(_ touches: Set<UITouch>) -> Bool {
-        let ends = pinch != nil && fingers.prefix(2).contains(where: touches.contains)
-        fingers.removeAll(where: touches.contains)
-        if ends { pinch = nil }
-        return ends
+    private func lift(_ touches: Set<UITouch>, _ end: ((touch: UITouch, id: Int)) -> Void) {
+        let lifted = fingers.filter { touches.contains($0.touch) }
+        fingers.removeAll { touches.contains($0.touch) }
+        lifted.forEach(end)
     }
     /// The keyboard is up while a SwiftUI text field has the focus, and only then.
     private func followFocus() {
@@ -317,12 +346,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true) }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
@@ -330,12 +359,18 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
         setNeedsLayout()
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if lift(touches) { host.pinchEnded(time: now()) } else { host.touchCancelled() } }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }
+    var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
+    // UIKit sends Command and a letter as these.
+    override func selectAll(_ sender: Any?) { _ = host.pressKey("command+a") }
+    override func cut(_ sender: Any?) { _ = host.pressKey("command+x") }
+    override func copy(_ sender: Any?) { _ = host.pressKey("command+c") }
+    override func paste(_ sender: Any?) { _ = host.pressKey("command+v") }
 
     // MARK: Accessibility
 
@@ -356,11 +391,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.shadowViews.forEach { $0.removeFromSuperview() }; view.removeFromSuperview(); placeViews[id] = nil }
         above = Array(parts.dropFirst())
         while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
-        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
+        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)); layerViews.last!.glass.others = glass.others }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
+            let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
+            if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral
@@ -393,7 +431,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _role = e.role
         isAccessibilityElement = e.children.isEmpty
         accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
-        _testDetails = e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
+        accessibilityTraits = e.enabled == false ? .notEnabled : []
+        _testDetails = e.covered == true ? "{\"covered\":true}" : e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
         _activation = e.activationPoint.map { CGPoint(x: $0.x - e.frame[0], y: $0.y - e.frame[1]) }
         let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
         if frame != new { frame = new }

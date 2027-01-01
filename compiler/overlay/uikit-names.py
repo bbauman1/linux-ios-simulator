@@ -50,10 +50,12 @@ LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouc
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.
-DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
+DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:", "UIActivityViewController": "initWithActivityItems:applicationActivities:"}
 CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
 NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
-ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER}
+ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
+        **dict.fromkeys(["UIBarAppearance", "UIBarButtonItemAppearance", "UITabBarItemAppearance"], "- (instancetype)copy;\n"),
+        "UIActivityViewController": (NIB + CODER).replace("NS_DESIGNATED_INITIALIZER", "NS_UNAVAILABLE")}  # so a subclass needs no init(coder:)
 also = set()
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
@@ -124,7 +126,7 @@ def rename(m):
 for path in (inc / "UIKit").glob("*.h"):
     text = path.read_text()
     text = re.sub(r"^@(interface|protocol) (\w+)(?! *\()(?! *;)", rename, text, flags=re.M)
-    text = re.sub(r"(id<UIContentConfiguration> contentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
+    text = re.sub(r"(id<UIContentConfiguration> (?:c|headerC|footerC)ontentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
     for cls, start in DESIGNATED.items():
         first = start.split(":")[0]
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)
@@ -136,7 +138,6 @@ for path in (inc / "UIKit").glob("*.h"):
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)
     text = re.sub(r"^- \((\w+)\)((?:CG|UI|directional)\w+Value);", r"@property(nonatomic, readonly) \1 \2;", text, flags=re.M)
-    text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
     text = re.sub(r"^(typedef Class<UITraitDefinition> UITrait);", r'\1 __attribute__((swift_name("_UITrait")));', text, flags=re.M)
     path.write_text(text)
     text = TRAITS.sub(r"\1 __attribute__((swift_private));", text)

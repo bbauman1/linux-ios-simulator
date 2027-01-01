@@ -365,7 +365,8 @@ public struct ViewThatFits<Content: View>: View {
         let axes: Axis.Set
         func pick(_ proposal: ProposedViewSize, _ subviews: Subviews) -> LayoutSubview? {
             subviews.first {
-                let ideal = $0.sizeThatFits(.unspecified)
+                // Along the other axis there is as much room as there will be.
+                let ideal = $0.sizeThatFits(ProposedViewSize(width: axes.contains(.horizontal) ? nil : proposal.width, height: axes.contains(.vertical) ? nil : proposal.height))
                 return (!axes.contains(.horizontal) || ideal.width <= proposal.width ?? .infinity)
                     && (!axes.contains(.vertical) || ideal.height <= proposal.height ?? .infinity)
             } ?? subviews.last
@@ -457,6 +458,10 @@ final class ContentItem: LayoutItem {
         let rect = reach == 0 ? rect : rect.insetBy(dx: 0, dy: -reach)
         let drawn = ContainerArea.drawing(context.containerShape, at: context.origin + rect.origin) { content(CGRect(origin: .zero, size: rect.size)) }
         var node = RenderNode(id: id, frame: rect, content: drawn, morph: morph)
+        // The states in between follow the same container.
+        if let morph, let area = context.containerShape {
+            node.morph = ShapeMorph(type: morph.type, numbers: morph.numbers) { [origin = context.origin + rect.origin] rect, numbers in MainActor.assumeIsolated { ContainerArea.drawing(area, at: origin) { morph.path(rect, numbers) } } }
+        }
         node.opacity = opacity
         return [node]
     }

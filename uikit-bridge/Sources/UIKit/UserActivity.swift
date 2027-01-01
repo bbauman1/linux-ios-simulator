@@ -5,6 +5,14 @@ import FoundationAdditions
     func restoreUserActivityState(_ userActivity: NSUserActivity)
 }
 
+nonisolated(unsafe) private var restorationKey: UInt8 = 0
+extension UISceneSession {
+    /// What the app wants to go on with when the scene opens again. It lasts as long as the app runs.
+    public var stateRestorationActivity: NSUserActivity? {
+        get { objc_getAssociatedObject(self, &restorationKey) as? NSUserActivity }
+        set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
+    }
+}
 @_silgen_name("SIMIgnoreLink") func SIMIgnoreLink()
 @_silgen_name("SIMLinkWasIgnored") private func linkWasIgnored() -> Bool
 @_silgen_name("SIMAppIsSwiftUI") private func appIsSwiftUI() -> Bool

@@ -27,6 +27,17 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(scope([layer], configuration: "Release").string("Y") == "release")
     }
 
+    @Test func compilerSettingsBecomeFlags() {
+        func flags(_ settings: [(String, String)]) -> [String] { Array(SwiftFeatures.flags(scope([settings])).dropLast(2)) }  // without what every module gets
+        #expect(flags([("SWIFT_VERSION", "6.0")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0")]) == ["-enable-bare-slash-regex"], "as in Xcode's own settings")
+        let plain = ("SWIFT_ENABLE_BARE_SLASH_REGEX", "NO")
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objc")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objcxx"), ("SWIFT_STRICT_CONCURRENCY", "complete")])
+            == ["-strict-concurrency=complete", "-cxx-interoperability-mode=default"])
+    }
+
     @Test func referencesCanBeNested() {
         let settings = scope([[("ID_Debug", "dev.app"), ("CONFIGURATION", "Debug"), ("ID", "$(ID_$(CONFIGURATION))")]])
         #expect(settings.string("ID") == "dev.app")
@@ -92,7 +103,12 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
+        #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
+        #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
+        #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
+        #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
         #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
@@ -100,10 +116,16 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop("public import UIKit\nlet a = NSFileProviderError.noSuchItem") == "import FileProvider; public import UIKit\nlet a = NSFileProviderError.noSuchItem")
         #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
+        #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
+        #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
+        #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)
         #expect(ToolSteps.publishCombine("public import Dispatch\n  import Combine\nimport CombineX") == "public import Dispatch\n  public import Combine\nimport CombineX")
         #expect(ToolSteps.publishCombine("import Dispatch\nimport Combine") == nil)
     }
@@ -111,6 +133,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func versionChecksFollowTheSimulator() throws {
         let source = """
         if #available(iOS 26.0, macOS 26, *), isOn { }
+        if #available(anyAppleOS 27.0, *) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *) else { return }
@@ -119,6 +142,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         """
         #expect(ToolSteps.rewriteVersionChecks(source) == """
         if #available(iOS 26.0, macOS 26, *), _SimIOS.runs(26, 0), isOn { }
+        if #available(anyAppleOS 27.0, *), _SimIOS.runs(27, 0) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *), _SimIOS.runs(18, 1) else { return }
@@ -126,6 +150,10 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         if #available(macOS 26, *) { }
         """)
         #expect(ToolSteps.rewriteVersionChecks("if #available(iOS 16, *) { }") == nil)
+        #expect(ToolSteps.rewriteVersionChecks(##"let message = "#available(iOS 26, *)""##) == nil)
+        #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: true) == "let a = text(bundle: Foundation.Bundle.module)")
+        #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: false) == "let a = text(bundle: Foundation.Bundle._simOwn(#dsohandle))")
+        #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
     }
 
     @Test func platformConditionsKeepTheirLength() {

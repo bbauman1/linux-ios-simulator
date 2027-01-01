@@ -68,7 +68,7 @@ private final class Watcher {
   deinit { NotificationCenter.default.removeObserver(token) }
 }
 
-@preconcurrency @MainActor open class MKUserTrackingButton: UIButton {
+/*@objc(MKUserTrackingButton)*/ @preconcurrency @MainActor open class MKUserTrackingButton: UIButton {
   open weak var mapView: MKMapView? { didSet { setUp() } }
   private var isReady = false
   public convenience init(mapView: MKMapView?) { self.init(type: .system); frame.size = CGSize(width: 44, height: 44); self.mapView = mapView; setUp() }
@@ -76,17 +76,24 @@ private final class Watcher {
     if !isReady { isReady = true; addTarget(self, action: #selector(pressed), for: .touchUpInside); accessibilityLabel = "Tracking"; }
     update()
   }
-  @objc private func pressed() { if let mapView { mapView.setUserTrackingMode(mapView.userTrackingMode == .none ? .follow : .none, animated: true); update() } }
-  func update() { setImage(UIImage(systemName: (mapView?.userTrackingMode ?? MKUserTrackingMode.none) == MKUserTrackingMode.none ? "location" : "location.fill"), for: .normal) }
+  @objc private func pressed() { 
+    guard let mapView else { return }
+    let next: MKUserTrackingMode = switch mapView.userTrackingMode { case .none: .follow; case .follow: CLLocationManager.headingAvailable() ? .followWithHeading : .none; case .followWithHeading: .none }
+    mapView.setUserTrackingMode(next, animated: true); update()
+  }
+  func update() { 
+    let mode = mapView?.userTrackingMode ?? MKUserTrackingMode.none
+    setImage(UIImage(systemName: mode == MKUserTrackingMode.none ? "location" : mode == .follow ? "location.fill" : "location.north.line.fill"), for: .normal)
+  }
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
 }
-@preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {
+/*@objc(MKUserTrackingBarButtonItem)*/ @preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {
   open weak var mapView: MKMapView?
   public convenience init(mapView: MKMapView?) { self.init(customView: MKUserTrackingButton(mapView: mapView)); self.mapView = mapView }
 }
 
 /// Shows where north is once the map is turned, and turns it back.
-@preconcurrency @MainActor open class MKCompassButton: UIView {
+/*@objc(MKCompassButton)*/ @preconcurrency @MainActor open class MKCompassButton: UIView {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var compassVisibility = MKFeatureVisibility.adaptive { didSet { update() } }
   private var watcher: Watcher?
@@ -138,7 +145,7 @@ final class MKCompassView: MKCompassButton {}
   let value = longest / unit, power = pow(10, log10(max(value, 1e-6)).rounded(.down)), round = name == "mi" && value < 1 ? [0.5, 0.25].first { $0 <= value } ?? 0.125 : [5.0, 2.5, 2, 1].map { $0 * power }.first { $0 <= value } ?? power
   return (round * unit / point, round.formatted(.number.precision(.fractionLength(0...3))) + " " + name)
 }
-@preconcurrency @MainActor open class MKScaleView: UIView {
+/*@objc(MKScaleView)*/ @preconcurrency @MainActor open class MKScaleView: UIView {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var scaleVisibility = MKFeatureVisibility.adaptive { didSet { isHidden = scaleVisibility == .hidden } }
   public enum Alignment: Int, Sendable { case leading, trailing }

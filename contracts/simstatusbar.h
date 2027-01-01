@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <simrender.h>
@@ -231,6 +232,28 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
     sr_context_restore(c);
 }
 
+/// iOS 27.2: in place of the status bar, a window that is narrower than the iPad's screen has three dots on a piece of glass, before
+/// the buttons of its first bar. Measured in a window 504 points wide.
+static inline SrRect sim_window_buttons_place(void) { return sr_rect(20.5, 42.625, 42, 22.75); }
+static inline SrRect sim_window_button(int i, SrColor *color) {
+    static const double all[3][3] = {{224, 115, 102}, {238, 194, 97}, {122, 195, 97}};
+    *color = sr_rgba(all[i][0] / 255, all[i][1] / 255, all[i][2] / 255, 1);
+    return sr_rect(28.15 + 10.25 * i, 50.9, 6.2, 6.2);
+}
+static inline void sim_window_buttons_draw(SrContext *c, bool dark) {
+    SrGlassShape shape = {sim_window_buttons_place(), 11.375, 11.375, 0, 0, 0, SR_CORNER_CIRCULAR};
+    SrGlassStyle style = {SR_GLASS_REGULAR, dark, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT};
+    sr_context_fill_glass(c, &shape, 1, &style, 1, NULL);
+    sr_context_save(c);
+    for (int i = 0; i < 3; i++) {
+        SrColor color;
+        SrRect r = sim_window_button(i, &color);
+        sr_context_set_fill_color(c, color);
+        sim__fill(c, sim__box(r.origin.x, r.origin.y, r.size.width, r.size.height, r.size.width / 2));
+    }
+    sr_context_restore(c);
+}
+
 /// The curved handle in the lower right corner of an iPad with iOS 27, for the window's size.
 static inline void sim_pad_handle_draw(SrContext *c, double width, double height, bool light) {
     SrPath *line = sr_path_create();
@@ -248,24 +271,29 @@ static inline void sim_pad_handle_draw(SrContext *c, double width, double height
 /// The bar at the bottom for swiping home, on iOS 18 as it rests: it is fainter than right after a new page comes up, when
 /// Apple's is black or white. iOS 27.2 shows none on iPhones in the captures, and on an iPad also a handle for the window's size. Draw it above everything, like the status bar.
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
+/// The Dynamic Island, black over everything. Apple's simulator leaves it out of screenshots and shows it in recordings, so
+/// hosts draw it only with SIM_ISLAND=1. Measured on iOS 27.2 (iPhone 17); on other phones it is a guess.
+static inline bool sim_island_shows(double width, double height, double safe_top) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("SIM_ISLAND"); on = e && atoi(e) != 0; }
+    return on && safe_top >= 59 && height > width;
+}
+static inline SrRect sim_island_place(double width, double safe_top) { return sr_rect((width - 376 / 3.0) / 2, safe_top - 48, 376 / 3.0, 110 / 3.0); }
+static inline void sim_island_draw(SrContext *c, double width, double height, double safe_top) {
+    if (!sim_island_shows(width, height, safe_top)) return;
+    SrRect r = sim_island_place(width, safe_top);
+    SrPath *p = sr_path_create();
+    sr_path_add_corner_rect(p, r, r.size.height / 2, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
+    sr_context_save(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+    sim__fill(c, p);
+    sr_context_restore(c);
+}
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
     bool pad = height >= 700 && safe_bottom < 30;  // also in a narrow window; phones have 34 upright, and are lower on their side
     if ((ios >= 27 && !pad) || safe_bottom <= 0) return;
-    if (pad && ios >= 26) {
-        double long_side = floor(width * 0.3275), x = (width - long_side) / 2, top = height - 13;
-        const double ends[2] = {0, 1};
-        const SrColor dark[2] = {sr_rgba(0, 0, 0, 0.71), sr_rgba(0, 0, 0, 0.51)}, pale[2] = {sr_rgba(0.324, 0.324, 0.324, 0.63), sr_rgba(0.245, 0.245, 0.245, 0.63)};
-        SrPath *bar = sr_path_create();
-        sr_path_add_corner_rect(bar, sr_rect(x, top, long_side, 5.5), 2.75, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
-        sr_context_save(c);
-        sr_context_clip_path(c, bar, false);
-        // On its side Apple's has faded out in the captures, and only the handle is left.
-        if (width < height) sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, light ? pale : dark, ends, 2, sr_point(0, top), 0, sr_point(0, top + 5.5), 0, 3);
-        sr_context_restore(c);
-        sr_release(bar);
-        sim_pad_handle_draw(c, width, height, light);
-        return;
-    }
+    // Apple's bar fades out some seconds after the app opens. Nearly all captures show only the handle beside it.
+    if (pad && ios >= 26) { sim_pad_handle_draw(c, width, height, light); return; }
     if (pad) {  // Measured on an 11-inch iPad Pro, where it stays black.
         double v = light ? 1 : 0, long_side = floor(width * (width > height ? 0.26 : 0.3275));
         SrPath *bar = sr_path_create();

@@ -25,6 +25,7 @@ UIColor *SIMAccentColor(void) {
   CGColorRef _c;
   UIColor * (^_provider)(UITraitCollection *);
   UIImage *_pattern;
+  id _named;  // what the asset catalog says about a named color
   BOOL _followsGlass;
   UIColor *_resolved[6];  // last result for each style and level, which also keeps its CGColor alive
 }
@@ -69,10 +70,11 @@ UIColor *SIMAccentColor(void) {
   if (o == self) return YES;
   if (![o isKindOfClass:[UIColor class]]) return NO;
   UIColor *c = o;
+  if (_named || c->_named) return _named == c->_named;
   return !_provider && !c->_provider && _pattern == c->_pattern && CGColorEqualToColor(_c, c->_c);
 }
 - (NSUInteger)hash {
-  if (_provider) return (NSUInteger)(__bridge void *)self >> 4;
+  if (_provider) return (NSUInteger)(__bridge void *)(_named ?: self) >> 4;
   const CGFloat *k = CGColorGetComponents(_c);
   return (NSUInteger)(k[0] * 255) << 24 ^ (NSUInteger)(k[1] * 255) << 16 ^ (NSUInteger)(k[2] * 255) << 8 ^ (NSUInteger)(k[3] * 255);
 }
@@ -165,6 +167,7 @@ UIColor *SIMAccentColor(void) {
     else if ([space hasSuffix:@"linear-srgb"]) for (int i = 0; i < 3; i++) p[i] = Encode(p[i]);
     return [UIColor colorWithRed:p[0] green:p[1] blue:p[2] alpha:p[3]];
   }];
+  c->_named = variants;
   return t ? [c resolvedColorWithTraitCollection:t] : c;
 }
 #define COLOR(name, r, g, b, a) + (UIColor *)name { \

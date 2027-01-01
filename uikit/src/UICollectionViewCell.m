@@ -30,6 +30,20 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (NSString *)simAccessibilityRole { return [_simKind isEqual:UICollectionElementKindSectionHeader] ? @"heading" : [super simAccessibilityRole]; }
 @end
 
+// Grows with its cell. Apps can see that it has no autoresizing mask on iOS, and some check that.
+@interface UIView (SIMAutoresizing)
+- (void)simAutoresizeFrom:(CGSize)old to:(CGSize)now;
+@end
+@interface SIMCellContent : UIView @property(nonatomic) BOOL simStays; @end
+@implementation SIMCellContent
+- (void)simAutoresizeFrom:(CGSize)old to:(CGSize)now {
+  if (_simStays || self.autoresizingMask) { [super simAutoresizeFrom:old to:now]; return; }
+  CGRect f = self.frame;
+  f.size = CGSizeMake(MAX(0, f.size.width + now.width - old.width), MAX(0, f.size.height + now.height - old.height));
+  self.frame = f;
+}
+@end
+
 @implementation UICollectionViewCell {
  @protected
   UIView<UIContentView> *_content;
@@ -38,15 +52,14 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (void)simSetUp {
   _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
-  _contentView = [[UIView alloc] initWithFrame:self.bounds];
-  _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _contentView = [[SIMCellContent alloc] initWithFrame:self.bounds];
   [self addSubview:_contentView];
 }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp]; return self; }
 - (void)prepareForReuse { [super prepareForReuse]; self.highlighted = NO; self.selected = NO; _stale = YES; }
 - (UIView *)simFitted { [self simUpdateConfiguration]; return _content ?: _contentView; }
-- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
-- (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self setNeedsLayout]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self.layer setNeedsLayout]; }
+- (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self.layer setNeedsLayout]; }
 // The list rounds its cells of every class, not only its own.
 - (void)setSimRow:(SIMListRow)r {
   BOOL look = r.look != self.simRow.look || r.on != self.simRow.on;
@@ -68,7 +81,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
   if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
   _content = SIMInstallContent(_content, c, _contentView);
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listPlainCellConfiguration]; }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
@@ -77,7 +90,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
   _backgroundConfiguration = c = [c copy];
   _plate = SIMInstallBackground(_plate, c, self);
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (UICellConfigurationState *)configurationState {
   UICellConfigurationState *s = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
@@ -85,11 +98,12 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UICollectionViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
-- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self.layer setNeedsLayout]; }
 - (void)simUpdateConfiguration {
   if (!_stale) return;
   _stale = NO;
-  [self updateConfigurationUsingState:self.configurationState];
+  __weak typeof(self) weak = self;
+  SIMTrackModelAlways(self, @selector(updateConfigurationUsingState:), ^{ [self updateConfigurationUsingState:self.configurationState]; }, ^{ [weak setNeedsUpdateConfiguration]; });
 }
 - (void)updateConfigurationUsingState:(UICellConfigurationState *)s {
   if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
@@ -102,9 +116,11 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   [super layoutSubviews];
   // A storyboard's content view has no autoresizing, and fills the cell all the same.
   if (![self isKindOfClass:UICollectionViewListCell.class]) _contentView.frame = self.bounds;
-  _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
-  SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
+  _backgroundView.frame = _selectedBackgroundView.frame = CGRectOffset(self.bounds, self.simShift, 0);
+  SIMPlaceBackground(_plate, _backgroundConfiguration, CGRectOffset(self.bounds, self.simShift, 0));
 }
+/// How far a swipe has moved what the cell shows.
+- (CGFloat)simShift { return 0; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:UITouchPhaseBegan]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:[self pointInside:[[t anyObject] locationInView:self] withEvent:e] ? UITouchPhaseEnded : UITouchPhaseCancelled]; }
@@ -176,10 +192,10 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   }
   return self;
 }
-- (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self setNeedsLayout]; }
+- (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self.layer setNeedsLayout]; }
 - (void)tap { if (_tapped) _tapped(); }
 - (void)layoutSubviews { [super layoutSubviews]; _image.center = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2); }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (UIAccessibilityTraits)accessibilityTraits { return UIAccessibilityTraitButton; }
 #define PASS(name) - (void)name:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved([t anyObject]); else [super name:t withEvent:e]; }
 PASS(touchesBegan)
@@ -208,7 +224,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   _back.userInteractionEnabled = NO;
   [self addSubview:_back];
   [super simSetUp];
-  self.contentView.autoresizingMask = UIViewAutoresizingNone;
+  ((SIMCellContent *)self.contentView).simStays = YES;
   CGFloat v = Now() ? 15 : 11;
   self.contentView.layoutMargins = UIEdgeInsetsMake(v, 16, v, 16);
   _line = [UIView new];
@@ -224,11 +240,10 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 - (UIListContentConfiguration *)defaultContentConfiguration {
   SIMListRow r = self.simRow;
   UIListContentConfiguration *c = !r.header && !r.footer ? [UIListContentConfiguration cellConfiguration]
-      : r.footer ? [UIListContentConfiguration groupedFooterConfiguration]
+      : r.footer ? r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainFooterConfiguration] : [UIListContentConfiguration groupedFooterConfiguration]
       : r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainHeaderConfiguration] : [UIListContentConfiguration groupedHeaderConfiguration];
   NSDirectionalEdgeInsets m = c.directionalLayoutMargins;
-  m.leading = m.trailing = r.on && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now() ? 20 : 16;
-  if ((r.header || r.footer) && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now()) m.leading = m.trailing = 36;
+  m.leading = m.trailing = r.on && r.look < UICollectionLayoutListAppearanceSidebar && !Now() ? 20 : 16;
   c.directionalLayoutMargins = m;
   return c;
 }
@@ -247,7 +262,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   _arrow.arrow.transform = Turn(open);
 }
 - (UIAccessibilityTraits)accessibilityTraits { return super.accessibilityTraits | (self.simTapToggles ? UIAccessibilityTraitButton : 0); }
-- (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self setNeedsLayout]; }
+- (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self.layer setNeedsLayout]; }
 - (void)setAccessories:(NSArray *)a animated:(BOOL)animated { self.accessories = a; }
 - (void)setAccessories:(NSArray<UICellAccessory *> *)a {
   _accessories = [a copy];
@@ -312,7 +327,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
     [lead ? _leads : _extras addObject:v];
     [self addSubview:v];
   }
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)simShowPick {
   if (!_pick) return;
@@ -401,11 +416,11 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   UIListSeparatorConfiguration *q = self.simSeparator;
   _line.hidden = q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic ? !r.separator : q.bottomSeparatorVisibility == UIListSeparatorVisibilityHidden;
   _line.backgroundColor = q ? q.color : SIMListLine();
-  BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible;
+  BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible || (r.topSeparator && q.topSeparatorVisibility != UIListSeparatorVisibilityHidden);
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
   [self simShowState];
-  [self setNeedsLayout];
+  [self.layer setNeedsLayout];
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewListCell]; }]; }
 - (void)simPlaceUICollectionViewListCell {
@@ -439,9 +454,11 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
     if (g.size.width > 0) { left = self.simRTL ? b.size.width - CGRectGetMaxX(g) : g.origin.x; right = MAX(0, b.size.width - left - g.size.width); }
   }
   UIListSeparatorConfiguration *q = self.simSeparator;
-#define LINE(v, i, y) { BOOL own = q && i.leading != CGFLOAT_MAX; CGFloat a = own ? i.leading : left, e = own ? i.trailing : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
-  LINE(_line, q.bottomSeparatorInsets, b.size.height - t)
-  if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0)
+  // Measured on iOS 18.0: insets of which only one side is set count for nothing. The outer lines of a grouped list have none.
+  const BOOL ends = self.simRow.look == UICollectionLayoutListAppearanceGrouped && !Now();
+#define LINE(v, i, y, end) { BOOL own = q && i.leading != CGFLOAT_MAX && i.trailing != CGFLOAT_MAX; CGFloat a = own ? i.leading : end ? 0 : left, e = own ? i.trailing : end ? 0 : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
+  LINE(_line, q.bottomSeparatorInsets, b.size.height - t, (ends && self.simRow.last))
+  if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0, (ends && self.simRow.first))
 #undef LINE
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
@@ -467,7 +484,8 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   _pull = [[UISwipeActionPullView alloc] initWithActions:a perform:^(UIContextualAction *x, UIView *source) { [me.simCollection simPerform:x from:source]; }];
   [self insertSubview:_pull atIndex:0];
 }
-- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self setNeedsLayout]; [self layoutIfNeeded]; }
+- (CGFloat)simShift { return -_simSwipe; }
+- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self.layer setNeedsLayout]; [self layoutIfNeeded]; }
 
 // Read as one element that says all of its text.
 - (NSString *)joined {
@@ -480,7 +498,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   if (s.length) [a addObject:s];
   return a.count ? [a componentsJoinedByString:@", "] : nil;
 }
-- (BOOL)isAccessibilityElement { return [self joined] != nil; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, [self joined] != nil); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: [self joined]; }
 - (NSString *)accessibilityValue {
   if (super.accessibilityValue) return super.accessibilityValue;

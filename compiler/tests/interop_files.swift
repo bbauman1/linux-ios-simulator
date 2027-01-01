@@ -95,4 +95,17 @@ do { // Folder listings give full paths, and identifiers tell files apart
 } catch { check(false, "listing: \(error)") }
 check(["a" as NSString, 1 as NSNumber, NSArray(), NSDictionary(), NSDate(), NSData()].allSatisfy { ($0 as Any) is any NSSecureCoding }, "Foundation's classes support secure coding")
 check("\(NSProtocolFromString("NSCopying")!)".contains("Protocol"), "print a protocol")
+do {  // An app is flat, and may have a folder of its own named Resources.
+  let files = FileManager.default, app = files.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).app"), own = app.appendingPathComponent("Resources"), en = app.appendingPathComponent("en.lproj")
+  for folder in [own, en, app.appendingPathComponent("ja.lproj")] { try files.createDirectory(at: folder, withIntermediateDirectories: true) }
+  try Data("<plist version=\"1.0\"><dict/></plist>".utf8).write(to: app.appendingPathComponent("Info.plist"))
+  try Data("\"Hi\" = \"Hello\";".utf8).write(to: en.appendingPathComponent("Words.strings"))
+  let bundle = Bundle(path: app.path)!
+  check(bundle.resourcePath == app.path && bundle.resourceURL?.path == app.path, "resources lie beside Info.plist")
+  check(bundle.path(forResource: "Words", ofType: "strings", inDirectory: nil, forLocalization: "en") == en.appendingPathComponent("Words.strings").path, "a table of one language")
+  let table = try PropertyListSerialization.propertyList(from: Data("/* A greeting */\n\"Hi\" = \"Hello\";\nplain = \"100%\";\n".utf8), format: nil) as? [String: String]
+  check(table == ["Hi": "Hello", "plain": "100%"], "a file of texts is a property list")
+  check((try? PropertyListSerialization.propertyList(from: Data("\"Hi\" = ".utf8), format: nil)) == nil && (try? PropertyListSerialization.propertyList(from: Data([1, 2, 3]), format: nil)) == nil, "half a file isn't")
+  try? files.removeItem(at: app)
+}
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)

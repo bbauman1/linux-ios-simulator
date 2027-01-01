@@ -11,6 +11,8 @@ public enum CGInterpolationQuality: Int32, Sendable { case `default` = 0, none =
 /// What the renderer's own state has no place for
 private struct Paint {
     var fill: PatternPaint?, stroke: PatternPaint?, fillSpace: CGColorSpace?, strokeSpace: CGColorSpace?, fillColor = CGColor.black, alpha: CGFloat = 1, phase = CGSize.zero
+    /// For contexts with more than 8 bits, which draw pictures themselves
+    var blend = CGBlendMode.normal, isClipped = false, hasShadow = false
 }
 
 /// A bitmap context, with its origin at the bottom left. The renderer draws in its own RGBA pixels; `data` is a copy in the
@@ -32,13 +34,29 @@ public final class CGContext {
 
     public let width, height, bytesPerRow: Int
     public let colorSpace: CGColorSpace?
-    public let bitsPerComponent = 8
-    public var bitsPerPixel: Int { format.bytes * 8 }
-    public var bitmapInfo: CGBitmapInfo { format.info }
-    public var alphaInfo: CGImageAlphaInfo { format.alpha }
+    public var bitsPerComponent: Int { deep.map { $0.layout.numberSize * 8 } ?? 8 }
+    public var bitsPerPixel: Int { (deep?.layout.size ?? format.bytes) * 8 }
+    public var bitmapInfo: CGBitmapInfo { deep?.layout.info ?? format.info }
+    public var alphaInfo: CGImageAlphaInfo { deep?.layout.alpha ?? format.alpha }
 
-    /// Needs 8 bits per component. As on iOS, RGB needs 32 bits per pixel with premultiplied or no alpha.
+    /// Takes 8 or 16 bits per component, and 16 or 32 as floating point numbers. As on iOS, RGB needs four components with premultiplied or no alpha.
     public init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: UInt32) {
+        if bitsPerComponent > 8 {
+            guard (1...32767).contains(width), (1...32767).contains(height), let layout = DeepLayout(space: space, info: CGBitmapInfo(rawValue: bitmapInfo), bits: bitsPerComponent, bitsPerPixel: nil),
+                  layout.isMultiplied, layout.isGray ? layout.count == 1 : layout.count == 4 else { return nil }
+            let row = bytesPerRow == 0 ? (width * layout.size + 15) / 16 * 16 : bytesPerRow
+            guard row >= width * layout.size, let ref = sr_context_create_bitmap(Int32(width), Int32(height), 1) else { return nil }
+            pixels = data ?? .allocate(byteCount: row * height, alignment: 16)
+            if data == nil { pixels.initializeMemory(as: UInt8.self, repeating: 0, count: row * height) }
+            self.ref = ref; self.width = width; self.height = height; self.bytesPerRow = row; colorSpace = space
+            format = PixelFormat(space: nil, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!
+            ownsPixels = data == nil; isDirect = true; isShared = false; lastSeen = Data()
+            flip = CGAffineTransform(1, 0, 0, -1, 0, CGFloat(height))
+            deep = DeepCanvas(layout: layout, pixels: pixels, width: width, height: height, bytesPerRow: row, space: space)
+            sr_context_concat(ref, sr(flip))
+            setFillColor(.black); setStrokeColor(.black)
+            return
+        }
         guard (1...32767).contains(width), (1...32767).contains(height), bitsPerComponent == 8,
               let format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: bitmapInfo), bitsPerPixel: nil) else { return nil }
         guard format.bytes == 4 || format.bytes == 1, format.alpha != .first, format.alpha != .last else { return nil }
@@ -113,7 +131,50 @@ public final class CGContext {
         format.fromRGBA(readRGBA(image), to: pixels, width: width, height: height, bytesPerRow: bytesPerRow)
         lastSeen = Data(bytes: pixels, count: lastSeen.count)
     }
+    /// Replaces all that the renderer has, whatever is set. A clip limits it, and does so softly at its edges, hence the repeats.
+    private func fillSheet(_ image: OpaquePointer?) {
+        sr_context_save(ref)
+        sr_context_concat(ref, sr(cg(sr_context_get_ctm(ref)).inverted()))
+        sr_context_set_alpha(ref, 1)
+        sr_context_set_shadow(ref, SrSize(), 0, SrColor())
+        sr_context_set_image_filter(ref, SR_FILTER_NONE)
+        sr_context_set_blend_mode(ref, SR_BLEND_COPY)
+        let all = SrRect(origin: SrPoint(), size: SrSize(width: Double(width), height: Double(height)))
+        for _ in 0..<(paint.isClipped ? 6 : 1) { if let image { sr_context_draw_image(ref, image, all) } else { sr_context_clear_rect(ref, all) } }
+        sr_context_restore(ref)
+    }
+    private func sheet() -> [UInt8] {
+        guard let image = sr_context_copy_image(ref) else { return [UInt8](repeating: 0, count: width * height * 4) }
+        defer { release(image) }
+        return readRGBA(image)
+    }
+    /// Normal drawing is laid over the pixels. Other ways of mixing need to see them, with 8 bits.
+    private func drawDeep(_ deep: DeepCanvas, clears: Bool = false, _ body: () -> Void) {
+        if paint.blend == .normal && !clears { body(); deep.lay(over: sheet()) } else {
+            guard let image = CoreGraphics.makeImage(deep.shown(), width, height) else { return }
+            fillSheet(image); release(image)
+            let before = sheet(); body(); deep.take(sheet(), was: before)
+        }
+        fillSheet(nil)
+    }
+    /// Pictures keep all their bits, unless they are part of a layer or cast a shadow.
+    private func drawDeep(_ image: CGImage, _ rect: CGRect) -> Bool {
+        guard let deep, layers == 0, !image.isMask, !paint.hasShadow, paint.blend == .normal || paint.blend == .copy else { return false }
+        var cover: [UInt8]?
+        if paint.isClipped {
+            sr_context_save(ref)
+            sr_context_set_alpha(ref, 1); sr_context_set_blend_mode(ref, SR_BLEND_NORMAL); sr_context_set_fill_color(ref, SrColor(r: 1, g: 1, b: 1, a: 1))
+            sr_context_concat(ref, sr(cg(sr_context_get_ctm(ref)).inverted()))
+            sr_context_fill_rect(ref, SrRect(origin: SrPoint(), size: SrSize(width: Double(width), height: Double(height))))
+            sr_context_restore(ref)
+            cover = sheet(); fillSheet(nil)
+        }
+        let place = CGAffineTransform(rect.width, 0, 0, -rect.height, rect.minX, rect.maxY).concatenating(cg(sr_context_get_ctm(ref)))
+        deep.draw(image, place, alpha: Float(paint.alpha), copies: paint.blend == .copy, smooth: quality != .none && image.shouldInterpolate, cover: cover)
+        return true
+    }
     func draw(_ body: () -> Void) {
+        if let deep { if layers == 0 { drawDeep(deep, body) } else { body() }; return }
         readSharedPixels()
         body()
         if isShared && layers == 0 { writePixels() }
@@ -124,6 +185,9 @@ public final class CGContext {
         return pixels
     }
     public func makeImage() -> CGImage? {
+        if let deep, let colorSpace {
+            return CGImage(DeepPixels(layout: deep.layout, width: width, height: height, bytesPerRow: bytesPerRow, data: Data(bytes: pixels, count: bytesPerRow * height)), space: colorSpace)
+        }
         readSharedPixels()
         guard let copy = sr_context_copy_image(ref) else { return nil }
         guard format.isOpaque else { return CGImage(taking: copy, format: format, space: colorSpace, bytesPerRow: bytesPerRow) }
@@ -197,11 +261,12 @@ public final class CGContext {
     public func setMiterLimit(_ limit: CGFloat) { sr_context_set_miter_limit(ref, Double(limit)) }
     public func setLineDash(phase: CGFloat, lengths: [CGFloat]) { sr_context_set_line_dash(ref, Double(phase), lengths.map(Double.init), Int32(lengths.count)) }
     public func setAlpha(_ alpha: CGFloat) { paint.alpha = min(max(alpha, 0), 1); sr_context_set_alpha(ref, Double(alpha)) }
-    public func setBlendMode(_ mode: CGBlendMode) { sr_context_set_blend_mode(ref, SrBlendMode(UInt32(mode.rawValue))) }
+    public func setBlendMode(_ mode: CGBlendMode) { paint.blend = mode; sr_context_set_blend_mode(ref, SrBlendMode(UInt32(mode.rawValue))) }
     public func setShouldAntialias(_ on: Bool) { sr_context_set_antialias(ref, on) }
     public func setAllowsAntialiasing(_ on: Bool) { if !on { sr_context_set_antialias(ref, false) } }
     /// The offset is in base space, where y points up, and down in the contexts of UIKit.
     public func setShadow(offset: CGSize, blur: CGFloat, color shadow: CGColor?) {
+        paint.hasShadow = shadow != nil
         sr_context_set_shadow(ref, SrSize(width: Double(offset.width), height: Double(_simOwner == nil ? -offset.height : offset.height)), Double(blur), shadow.map(color) ?? SrColor())
     }
     public func setShadow(offset: CGSize, blur: CGFloat) { setShadow(offset: offset, blur: blur, color: CGColor(gray: 0, alpha: 1.0 / 3)) }
@@ -245,12 +310,13 @@ public final class CGContext {
     // MARK: Clip
 
     public func clip(using rule: CGPathFillRule = .winding) {
-        if let path { sr_context_clip_path(ref, path.ref, rule == .evenOdd) }
+        paint.isClipped = true; if let path { sr_context_clip_path(ref, path.ref, rule == .evenOdd) }
         beginPath()
     }
-    public func clip(to rect: CGRect) { sr_context_clip_rect(ref, sr(rect)); beginPath() }
+    public func clip(to rect: CGRect) { paint.isClipped = true; sr_context_clip_rect(ref, sr(rect)); beginPath() }
     /// An ordinary image lets through what is bright. An image mask lets through what is black.
     public func clip(to rect: CGRect, mask: CGImage) {
+        paint.isClipped = true
         mask.withAlphaOnly { sr_context_clip_image(ref, $0, sr(rect.standardized), true) }
         beginPath()
     }
@@ -287,7 +353,10 @@ public final class CGContext {
     public func stroke(_ rect: CGRect, width: CGFloat) {
         saveGState(); setLineWidth(width); stroke(rect); restoreGState()
     }
-    public func clear(_ rect: CGRect) { draw { sr_context_clear_rect(ref, sr(rect)) } }
+    public func clear(_ rect: CGRect) {
+        if let deep, layers == 0 { drawDeep(deep, clears: true) { sr_context_clear_rect(ref, sr(rect)) }; return }
+        draw { sr_context_clear_rect(ref, sr(rect)) }
+    }
     public func fillEllipse(in rect: CGRect) { beginPath(); addEllipse(in: rect); fillPath() }
     public func strokeEllipse(in rect: CGRect) { beginPath(); addEllipse(in: rect); strokePath() }
     public func strokeLineSegments(between points: [CGPoint]) {
@@ -298,6 +367,7 @@ public final class CGContext {
     /// The image is upright when y points up, which is why it is turned over again for the renderer.
     public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool = false) {
         let rect = rect.standardized
+        if !byTiling, drawDeep(image, rect) { return }
         draw {
             sr_context_save(ref)
             let clip = boundingBoxOfClipPath
@@ -330,16 +400,31 @@ public final class CGContext {
     public func drawRadialGradient(_ gradient: CGGradient, startCenter: CGPoint, startRadius: CGFloat, endCenter: CGPoint, endRadius: CGFloat, options: CGGradientDrawingOptions) {
         draw(gradient, SR_GRADIENT_RADIAL, startCenter, startRadius, endCenter, endRadius, options)
     }
+    /// Colors around a point, from an angle on and all the way round
+    fileprivate func drawConic(_ gradient: CGGradient, _ center: CGPoint, _ angle: CGFloat) { draw(gradient, SR_GRADIENT_CONIC, center, angle, center, 0, []) }
     private var layers = 0
-    public func beginTransparencyLayer(auxiliaryInfo: CFDictionary?) { readSharedPixels(); saveGState(); sr_context_begin_layer(ref); layers += 1 }
+    private var beforeLayer: [UInt8]?
+    /// The memory of a context with more than 8 bits for each component. The renderer then draws on an empty sheet, which is laid over it.
+    private var deep: DeepCanvas?
+    public func beginTransparencyLayer(auxiliaryInfo: CFDictionary?) {
+        readSharedPixels()
+        if let deep, layers == 0, paint.blend != .normal, let image = CoreGraphics.makeImage(deep.shown(), width, height) { fillSheet(image); release(image); beforeLayer = sheet() }
+        saveGState(); sr_context_begin_layer(ref); layers += 1
+    }
     public func beginTransparencyLayer(in rect: CGRect, auxiliaryInfo: CFDictionary?) { beginTransparencyLayer(auxiliaryInfo: auxiliaryInfo); clip(to: rect) }
     public func endTransparencyLayer() {
         guard layers > 0 else { return }
         layers -= 1
         sr_context_end_layer(ref); restoreGState()
         if isShared && layers == 0 { writePixels() }
+        if let deep, layers == 0 {
+            if let before = beforeLayer { deep.take(sheet(), was: before) } else { deep.lay(over: sheet()) }
+            beforeLayer = nil; fillSheet(nil)
+        }
     }
 }
+
+public func CGContextDrawConicGradient(_ context: CGContext, _ gradient: CGGradient?, _ center: CGPoint, _ angle: CGFloat) { if let gradient { context.drawConic(gradient, center, angle) } }
 
 extension CGContext: CustomStringConvertible {
     public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }

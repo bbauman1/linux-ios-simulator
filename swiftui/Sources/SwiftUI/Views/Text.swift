@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Text: View, Equatable, Sendable {
+public struct Text: Equatable, Sendable {
     public typealias Body = Never
     public enum TruncationMode: Hashable, Sendable { case head, tail, middle }
     public enum Case: Hashable, Sendable { case uppercase, lowercase }
@@ -74,12 +74,12 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public static func + (a: Text, b: Text) -> Text { Text(storage: .concat(a, b)) }
 
     /// Modifiers closest to the string win, as they were applied first.
-    private func runs(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
+    @MainActor @preconcurrency private func runs(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
         var runs = shownRuns(env, outer: outer)
         for case .spoken(let label) in modifiers { for index in runs.indices { runs[index].spoken = index == 0 ? label.runs(env, outer: []).map(\.string).joined() : "" } }
         return runs
     }
-    private func shownRuns(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
+    @MainActor @preconcurrency private func shownRuns(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
         let all = outer + modifiers.reversed()
         switch storage {
         case .concat(let a, let b): return a.runs(env, outer: all) + b.runs(env, outer: all)
@@ -159,6 +159,8 @@ public struct Text: View, Equatable, Sendable {
                 wasSmall = isSmall
             }
             result[result.count - 1].string += isSmall ? character.uppercased() : String(character)
+            // It is read as it was written.
+            if isSmall { result[result.count - 1].spoken = (result[result.count - 1].spoken ?? "") + String(character) }
         }
         return result.isEmpty ? [run] : result
     }
@@ -178,12 +180,12 @@ public struct Text: View, Equatable, Sendable {
         for case .color(let value) in modifiers { if let style = value.style { return style.effects(in: env) } }
         return ForegroundStyle().effects(in: env)
     }
-    func resolve(in env: EnvironmentValues) -> ResolvedText {
+    @MainActor @preconcurrency func resolve(in env: EnvironmentValues) -> ResolvedText {
         let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty && ($0.string != "\u{FFFC}" || $0.image != nil) }, emptyFont = (env.font ?? .body).resolve(in: env)
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
-                     alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
-                     lineSpacing: max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
+                     alignment: env.alignmentStrategy.alignment(env, runs), truncation: env.truncationMode, lineLimit: env.lineLimit,
+                     lineSpacing: env.lineHeight?.spacing(for: largest.size) ?? max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
         text.minimumLines = env.minimumLines
         return text
     }
@@ -207,7 +209,8 @@ extension View {
 /// Whether a word is kept from standing alone on the last line.
 private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { true } }
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
-extension Text: PrimitiveView {
+// In an extension, as Apple does it: extensions of Text in apps then don't belong to the main actor.
+extension Text: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         let transition = ContentTransitionState()
         var links: [Interaction] = [], selection: Interaction?
@@ -289,8 +292,8 @@ final class TextItem: LayoutItem {
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
         var result = engine.measure(text, in: proposal)
-        // A text without a character takes no room, on iOS too.
-        if text.runs.isEmpty { result = TextMetrics(size: .zero, firstBaseline: 0, lastBaseline: 0) }
+        // A text without a character has no width, but on iOS it is 14 points high, whatever its font.
+        if text.runs.isEmpty { result = TextMetrics(size: CGSize(width: 0, height: 14), firstBaseline: 11, lastBaseline: 11) }
         if text.minimumLines > 1 {
             var room = text
             room.lineLimit = nil

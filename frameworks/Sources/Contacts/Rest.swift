@@ -18,19 +18,6 @@ extension CNInstantMessageAddress {
 extension CNPhoneNumber {
   public static func new() -> Self! { _idle(); return nil }
 }
-extension CNGroup {
-  public static func predicateForGroups(withIdentifiers: [String]) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForGroupsInContainer(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForSubgroupsInGroup(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-}
-open class CNMutableGroup: NSObject, @unchecked Sendable {
-  open var name: String = ""
-}
-extension CNContainer {
-  public static func predicateForContainerOfContact(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForContainers(withIdentifiers: [String]) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForContainerOfGroup(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-}
 extension CNSocialProfile {
   public static func localizedString(forKey: String) -> String { _idle(); return "" }
   public static func localizedString(forService: String) -> String { _idle(); return "" }
@@ -45,40 +32,34 @@ open class CNContactProperty: NSObject, @unchecked Sendable {
 open class CNFetchResult: NSObject, @unchecked Sendable {
   open var currentHistoryToken: Data = Data()
 }
-extension CNSaveRequest {
-  public func addMember(_ a: CNContact, to: CNGroup) { _idle() }
-  public func removeMember(_ a: CNContact, from: CNGroup) { _idle() }
-  public func addSubgroup(_ a: CNGroup, to: CNGroup) { _idle() }
-  public func removeSubgroup(_ a: CNGroup, from: CNGroup) { _idle() }
-}
-open class CNChangeHistoryAddContactEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryAddContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _contact: CNContact?; open var contact: CNContact { get { if let it = _contact { return it }; let it: CNContact = CNContact(); _contact = it; return it } set { _contact = newValue } }
   open var containerIdentifier: String? = nil
 }
-open class CNChangeHistoryAddGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryAddGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
   open var containerIdentifier: String = ""
 }
-open class CNChangeHistoryAddMemberToGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryAddMemberToGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
   private var _member: CNContact?; open var member: CNContact { get { if let it = _member { return it }; let it: CNContact = CNContact(); _member = it; return it } set { _member = newValue } }
 }
-open class CNChangeHistoryAddSubgroupToGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryAddSubgroupToGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
   private var _subgroup: CNGroup?; open var subgroup: CNGroup { get { if let it = _subgroup { return it }; let it: CNGroup = CNGroup(); _subgroup = it; return it } set { _subgroup = newValue } }
 }
-open class CNChangeHistoryDeleteContactEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryDeleteContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
   open var contactIdentifier: String = ""
 }
-open class CNChangeHistoryDeleteGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryDeleteGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   open var groupIdentifier: String = ""
 }
-open class CNChangeHistoryDropEverythingEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryDropEverythingEvent: CNChangeHistoryEvent, @unchecked Sendable {
 }
 open class CNChangeHistoryEvent: NSObject, @unchecked Sendable {
   open func accept(_ a: any CNChangeHistoryEventVisitor) { _idle() }
 }
-open class CNChangeHistoryFetchRequest: NSObject, @unchecked Sendable {
+open class CNChangeHistoryFetchRequest: CNFetchRequest, @unchecked Sendable {
   open var additionalContactKeyDescriptors: [any CNKeyDescriptor]? = nil
   open var excludedTransactionAuthors: [String]? = nil
   open var includeGroupChanges: Bool = false
@@ -86,21 +67,21 @@ open class CNChangeHistoryFetchRequest: NSObject, @unchecked Sendable {
   open var shouldUnifyResults: Bool = false
   open var startingToken: Data? = nil
 }
-open class CNChangeHistoryRemoveMemberFromGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryRemoveMemberFromGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
   private var _member: CNContact?; open var member: CNContact { get { if let it = _member { return it }; let it: CNContact = CNContact(); _member = it; return it } set { _member = newValue } }
 }
-open class CNChangeHistoryRemoveSubgroupFromGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryRemoveSubgroupFromGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
   private var _subgroup: CNGroup?; open var subgroup: CNGroup { get { if let it = _subgroup { return it }; let it: CNGroup = CNGroup(); _subgroup = it; return it } set { _subgroup = newValue } }
 }
-open class CNChangeHistoryUpdateContactEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryUpdateContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _contact: CNContact?; open var contact: CNContact { get { if let it = _contact { return it }; let it: CNContact = CNContact(); _contact = it; return it } set { _contact = newValue } }
 }
-open class CNChangeHistoryUpdateGroupEvent: NSObject, @unchecked Sendable {
+open class CNChangeHistoryUpdateGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
 }
-public protocol CNChangeHistoryEventVisitor {
+public protocol CNChangeHistoryEventVisitor: NSObjectProtocol {
   func visit(_ a: CNChangeHistoryAddContactEvent)
   func visit(_ a: CNChangeHistoryUpdateContactEvent)
   func visit(_ a: CNChangeHistoryDeleteContactEvent)

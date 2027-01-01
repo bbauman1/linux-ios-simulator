@@ -72,7 +72,8 @@ static void MarkRoot(UIView *r) {
   for (UIView *v = r; v; v = v.superview) { v.simWaits = YES; top = v; }
   top.simLayout->_changes++;
   top.simInsetsMoved = YES;
-  [top setNeedsLayout];
+  [top.layer setNeedsLayout];
+  [r.superview simPartChanged:r];
 }
 
 #pragma mark Per-view state
@@ -131,7 +132,7 @@ static void MarkRoot(UIView *r) {
 }
 // With the superview's margins, a view is also as far in as those, where it reaches into them.
 static UIEdgeInsets MarginsIn(UIView *v, UIEdgeInsets s, BOOL up, CGRect f, CGRect b, UIEdgeInsets o) {
-  UIEdgeInsets m = v.layoutMargins;
+  UIEdgeInsets m = v.simOwnMargins;
   m = UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
   if (!up) return m;
   return UIEdgeInsetsMake(MAX(m.top, o.top - (CGRectGetMinY(f) - CGRectGetMinY(b))), MAX(m.left, o.left - (CGRectGetMinX(f) - CGRectGetMinX(b))),
@@ -270,7 +271,10 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
 - (void)fit:(Expr)e to:(CGFloat)size view:(UIView *)v axis:(UILayoutConstraintAxis)axis {
   if (size < 0) return;  // UIViewNoIntrinsicMetric
   e.c -= size;
-  [self add:e rel:SIM_LE priority:[v contentHuggingPriorityForAxis:axis]];
+  UILayoutPriority hug = [v contentHuggingPriorityForAxis:axis];
+  // A label for several lines that has no text yet takes the width that others ask for just as strongly.
+  if (axis == UILayoutConstraintAxisHorizontal && size == 0 && v.simWrapsText && hug > 1) hug -= 0.5;
+  [self add:e rel:SIM_LE priority:hug];
   UILayoutPriority keep = [v contentCompressionResistancePriorityForAxis:axis];
   // Text that can wrap gives way to required widths, even when its own is required too.
   if (axis == UILayoutConstraintAxisHorizontal && v.simWrapsText) keep = MIN(keep, UILayoutPriorityRequired - 1);
@@ -327,6 +331,44 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
   }
   return Constant(0);
 }
+static BOOL Upright(NSLayoutAttribute a) {
+  switch (a) {
+    case NSLayoutAttributeTop: case NSLayoutAttributeBottom: case NSLayoutAttributeHeight: case NSLayoutAttributeCenterY: case NSLayoutAttributeLastBaseline: case NSLayoutAttributeFirstBaseline:
+    case NSLayoutAttributeTopMargin: case NSLayoutAttributeBottomMargin: case NSLayoutAttributeCenterYWithinMargins: return YES;
+    default: return NO;
+  }
+}
+static int Rivals(NSLayoutConstraint *c, NSArray<NSLayoutConstraint *> *all, NSMutableString *to, int before) {
+  int n = 0;
+  for (NSLayoutConstraint *o in all) {
+    if (o == c || o.priority < 1000 || Upright(o.firstAttribute) != Upright(c.firstAttribute)) continue;
+    if (o.firstItem != c.firstItem && (!c.secondItem || o.firstItem != c.secondItem) && (!o.secondItem || (o.secondItem != c.firstItem && o.secondItem != c.secondItem))) continue;
+    if (before + n >= 8) break;
+    [to appendFormat:@"\n    %@ %@", before + n ? @"   " : @"with", o];
+    n++;
+  }
+  return n;
+}
+// Says once for each constraint that it doesn't fit, with the required ones along the same axis that have to do with its views.
+static void Complain(NSLayoutConstraint *c) {
+  static NSMutableSet *said;
+  if (!said) said = [NSMutableSet new];
+  NSString *what = c.description;
+  if ([said containsObject:what] || said.count > 500) return;
+  [said addObject:what];
+  NSMutableString *s = [NSMutableString stringWithFormat:@"[UIKit] Unable to simultaneously satisfy constraints. Ignoring %@", what];
+  int others = 0;
+  for (UIView *v = c->_holder; v; v = v.superview) {
+    SIMLayoutState *state = v.simLayoutIfLoaded;
+    if (state) others += Rivals(c, state->_constraints, s, others);
+  }
+  for (id item in @[ c.firstItem ?: NSNull.null, c.secondItem ?: NSNull.null ]) {
+    UIView *v = item == NSNull.null ? nil : ViewOf(item);
+    SIMLayoutState *state = v && v != c->_holder && ![c->_holder isDescendantOfView:v] ? v.simLayoutIfLoaded : nil;
+    if (state) others += Rivals(c, state->_constraints, s, others);
+  }
+  fprintf(stderr, "%s\n", s.UTF8String);
+}
 static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLeading || a == NSLayoutAttributeTrailing || a == NSLayoutAttributeLeadingMargin || a == NSLayoutAttributeTrailingMargin; }
 - (void)addConstraint:(NSLayoutConstraint *)c {
   if (!c.firstItem || (c.secondAttribute != NSLayoutAttributeNotAnAttribute && !c.secondItem)) return;
@@ -337,7 +379,7 @@ static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLead
   e.c -= c.constant;
   for (int i = 0; i < e.n; i++) if (e.t[i].coef != 0) [_tied addIndex:(NSUInteger)e.t[i].var];
   if (!SIMSolverAdd(_solver, e.t, e.n, e.c, (SIMRelation)c.relation, c.priority))
-    fprintf(stderr, "[UIKit] Unable to simultaneously satisfy constraints. Ignoring %s\n", c.description.UTF8String);
+    Complain(c);
 }
 - (double)value:(Expr)e {
   double v = e.c;
@@ -402,6 +444,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   if (!self.simLayoutIfLoaded) self.simLayoutIfLoaded = [SIMLayoutState new];
   return self.simLayoutIfLoaded;
 }
+- (void)simPartChanged:(UIView *)part {}
 - (void)simMarkLayoutDirty {
   UIView *r = RootOf(self), *up = self.superview;
   MarkRoot(r);
@@ -417,7 +460,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   UIView *top = self;
   for (UIView *p = self; p; p = p.superview) { if (v.simWaits) p.simWaits = YES; if (v.simReads) p.simReads = YES; top = p; }
   if (v.simReads) top.simInsetsMoved = YES;
-  if (v.simReads || v.simWaits) [top setNeedsLayout];
+  if (v.simReads || v.simWaits) [top.layer setNeedsLayout];
 }
 - (void)simLayoutMaskChanged {
   SIMLayoutState *up = self.superview.simLayoutIfLoaded;
@@ -526,7 +569,7 @@ static CGPoint OffPixel(UIView *root) {
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
         s->_hasSolved = YES;
-        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview setNeedsLayout]; }
+        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview.layer setNeedsLayout]; }
       }
     SIMSolverFree(solver);
     if (!again) break;
@@ -596,7 +639,8 @@ static CGPoint OffPixel(UIView *root) {
 - (NSString *)description {
   static NSString *const names[] = {@"-", @"left", @"right", @"top", @"bottom", @"leading", @"trailing", @"width", @"height", @"centerX", @"centerY", @"lastBaseline", @"firstBaseline"};
   NSString *(^name)(NSLayoutAttribute) = ^(NSLayoutAttribute x) { return x < 13 ? names[x] : @"margin"; };
-  NSString *(^item)(id) = ^(id x) { return [NSString stringWithFormat:@"%@:%p", NSStringFromClass([x class]), x]; };
+  NSString *(^item)(id) = ^(id x) { NSString *said = [x isKindOfClass:[UIView class]] ? ((UIView *)x).accessibilityIdentifier : ((UILayoutGuide *)x).identifier;
+    return [NSString stringWithFormat:@"%@:%p%@", NSStringFromClass([x class]), x, said.length ? [NSString stringWithFormat:@" '%@'", said] : @""]; };
   NSString *rhs = self.secondItem ? [NSString stringWithFormat:@"%g*%@.%@ + ", self.multiplier, item(self.secondItem), name(self.secondAttribute)] : @"";
   return [NSString stringWithFormat:@"<NSLayoutConstraint %@ %@.%@ %@ %@%g @%g>", self.identifier ?: @"", item(self.firstItem), name(self.firstAttribute),
                                     self.relation == 0 ? @"==" : self.relation < 0 ? @"<=" : @">=", rhs, self.constant, self.priority];
@@ -765,7 +809,10 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   if (!s || !s->_needsUpdate) return;
   s->_needsUpdate = NO;
   UIViewController *c = self.simViewController;
-  if (c) [c updateViewConstraints]; else [self updateConstraints];
+  __weak UIView *weak = self;
+  void (^again)(void) = ^{ [weak setNeedsUpdateConstraints]; };
+  if (c) SIMTrackModel(c, @selector(updateViewConstraints), ^{ [c updateViewConstraints]; }, again);
+  else SIMTrackModel(self, @selector(updateConstraints), ^{ [self updateConstraints]; }, again);
 }
 - (NSArray *)layoutGuides {
   return [self.simLayout->_guides filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UILayoutGuide *g, id b) { return g.simKind == GuidePlain; }]];

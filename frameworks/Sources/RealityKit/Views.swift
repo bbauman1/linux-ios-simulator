@@ -1,5 +1,5 @@
 import SceneKit
-@_exported import SwiftUI
+import SwiftUI
 @_exported import Spatial
 import _SwiftUI_UIKit
 
@@ -32,17 +32,26 @@ open class ARView: UIView, SCNSceneRendererDelegate {
   private func start() {
     eye.camera = SCNCamera(); eye.camera!.fieldOfView = 60; eye.camera!.zNear = 0.01; eye.camera!.zFar = 1000; eye.simdPosition = [0, 0, 2]; scene.stage.rootNode.addChildNode(eye)
     canvas.scene = scene.stage; canvas.delegate = self; canvas.autoenablesDefaultLighting = true; canvas.antialiasingMode = .multisampling4X; canvas.isUserInteractionEnabled = false; canvas.frame = bounds; canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]; addSubview(canvas)
-    scene.changed = { [weak self] in self?.look() }; surround(); look()
+    scene.changed = { [weak self] in self?.look() }; scene.ear = { [weak self] in self?.cameraTransform.matrix }; surround(); look()
   }
   open override func layoutSubviews() { super.layoutSubviews(); canvas.frame = bounds }
   private func surround() {
     canvas.backgroundColor = environment.background.color ?? .black; scene.stage.background.contents = environment.background.sky?.image
-    scene.stage.lightingEnvironment.contents = environment.lighting.resource?.image ?? UIColor(white: 0.5, alpha: 1); scene.stage.lightingEnvironment.intensity = CGFloat(exp2(environment.lighting.intensityExponent))
+    lit = nil; light()
+  }
+  private var lit: (EnvironmentResource?, Float)?
+  /// The view's own light, or that of an entity
+  private func light() {
+    let own = scene.imageBasedLight, next = own.map { ($0.source.resource, $0.intensityExponent) } ?? (environment.lighting.resource, environment.lighting.intensityExponent)
+    if let lit, lit.0 === next.0, lit.1 == next.1 { return }
+    lit = next
+    canvas.autoenablesDefaultLighting = own == nil && next.0 == nil  // surroundings are the only light there is
+    scene.stage.lightingEnvironment.contents = next.0?.image ?? (own == nil ? UIColor(white: 0.5, alpha: 1) : UIColor.black); scene.stage.lightingEnvironment.intensity = CGFloat(exp2(next.1))
   }
   /// The first camera that is on, and whether frames have to go on
   func look() {
     var found: Entity?; for one in scene.anchors { one.walk { if found == nil, $0.node.camera != nil, $0.isEnabledInHierarchy { found = $0 } } }
-    let next = found?.node ?? eye; if canvas.pointOfView !== next { canvas.pointOfView = next }; if canvas.rendersContinuously != scene.busy { canvas.rendersContinuously = scene.busy }; if scene.busy, !canvas.isPlaying { canvas.isPlaying = true } else if !scene.busy, canvas.isPlaying { canvas.isPlaying = false }
+    light(); let next = found?.node ?? eye; if canvas.pointOfView !== next { canvas.pointOfView = next }; if canvas.rendersContinuously != scene.busy { canvas.rendersContinuously = scene.busy }; if scene.busy, !canvas.isPlaying { canvas.isPlaying = true } else if !scene.busy, canvas.isPlaying { canvas.isPlaying = false }
   }
   private var last: TimeInterval?
   public func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) { let step = last.map { min(max(time - $0, 0), 0.1) } ?? 0; last = time; follow(); scene.update(step); look() }

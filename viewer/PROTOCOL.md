@@ -81,14 +81,19 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `safeLeft`, `safeRight`, `dark`. Width and height are already swapped for an app that only runs sideways. Follows `hello`; draw nothing before it. |
 | `touch` | no | `phase` (`began`, `moved`, `ended`, `cancelled`), `touchId`, `x`, `y`, `time` in ms |
 | `text` | yes | `text` to insert. Error if nothing has keyboard focus. |
-| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right`. Also `background` and `foreground`, when someone leaves the app or comes back. |
+| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right`. Also `background` and `foreground`, when someone leaves the app or comes back, and `shake`. |
 | `tree` | yes | none |
 | `idle` | yes | none |
 | `appearance` | yes | `dark` |
 | `turn` | yes | `width`, `height`, `scale` and the safe areas of the turned device, and `byApp` if the app asked. On an iPad `screenWidth` and `screenHeight` come too when the app gets only part of the screen; `width` and `height` are then the window's. The app lays itself out for that size and replies, or replies with an error if it does not turn that way. Frames after the reply have the new size. |
-| `location` | yes | `latitude`, `longitude` |
+| `accessibility` | yes | `settings`: the name of a text size such as `UICTContentSizeCategoryXL`, a space, and all accessibility settings that are on, with commas. No name leaves the text size as it is. |
+| `location` | yes | `latitude` and `longitude`, with `speed` (meters a second) and `course` (degrees) if known. `heading` turns the compass, also without a place. |
+| `route` | yes | `points`: `latitude,longitude` for each, with spaces between, and `speed`. Without a speed each point has a third number, its time in seconds. The app replies at once and then moves by itself. |
+| `busy` | yes | none. The reply's `result` says what the app waits for although nothing moves, such as `a map is still loading`, or is empty. |
 | `push` | yes | `payload`: the APNs payload object |
+| `notifications` | yes | `request`: `{}` to list them, `{"deliver": id}` to show a waiting one now, or `{"open": id, "action", "text"}` to answer one that was shown. The reply's `result` has `waiting` and `shown`, or an `error`. |
 | `openURL` | yes | `url` |
+| `sound` | yes | `event`: `call_start`, `call_end`, `headphones_in` or `headphones_out`. A call stops the app's sound until it ends. |
 | `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
 | `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 
@@ -123,9 +128,11 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 `checkBox`. Scrolling containers are `scrollView`.
 
 `role` and `frame` are required, the rest may be left out. Extra fields pass
-through untouched. The server reads two of them: `enabled: false` makes an
-element refuse taps, and `activationPoint` [x, y] says where to tap when that is
-not the middle.
+through untouched. The server reads four of them: `valueText` is
+what people see where `value` is something else, such as "December" for row 11 of a wheel, `enabled: false` makes an
+element refuse taps, `activationPoint` [x, y] says where to tap when that is
+not the middle, and `covered: true` says that it and its children are behind an
+alert, a sheet or a menu, where nothing can be tapped until that is closed.
 
 ### For UI tests
 

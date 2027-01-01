@@ -8,7 +8,7 @@ import Glibc
 /// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
 public let O_EVTONLY: Int32 = O_RDONLY
 
-public protocol DispatchSourceFileSystemObject: DispatchSourceProtocol {
+public protocol DispatchSourceFileSystemObject: DispatchSourceProtocol, Sendable {
   var handle: Int32 { get }
   var data: DispatchSource.FileSystemEvent { get }
   var mask: DispatchSource.FileSystemEvent { get }

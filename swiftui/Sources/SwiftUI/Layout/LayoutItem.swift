@@ -35,7 +35,7 @@ struct RareTraits {
     nonisolated(unsafe) static let none = RareTraits()
     /// Set for the page of a tab: hides and shows it.
     var visibility: VisibilityScope?
-    var tag: AnyHashable?
+    var tag: AnyHashable?, exactTag: ObjectIdentifier?
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
     var container = ContainerValues()
@@ -47,6 +47,8 @@ struct RareTraits {
     var hasNoGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
+    /// In the middle of the bar at the bottom, whatever else is there.
+    var isBarStatus = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
@@ -226,4 +228,12 @@ extension View {
     func modifyItems(_ transform: @escaping ItemModifierView<Self>.Transform) -> ItemModifierView<Self> {
         ItemModifierView(content: self, transform: transform)
     }
+}
+extension ItemTraits {
+    /// Whether the app tagged the view with this choice, or with the same as an optional.
+    func isTagged<S: Hashable>(_ choice: S) -> Bool {
+        guard let tag = self.tag, self.exactTag.map({ $0 == ObjectIdentifier(S.self) }) ?? true else { return false }
+        return tag == AnyHashable(choice) || tag == AnyHashable(Optional(choice))
+    }
+    func choice<S: Hashable>(as type: S.Type) -> S? { self.exactTag.map { $0 == ObjectIdentifier(S.self) } ?? true ? self.tag?.base as? S : nil }
 }

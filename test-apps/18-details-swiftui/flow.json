@@ -49,6 +49,7 @@
     { "args": ["-page", "held-row"], "steps": [{ "wait": 0.5 }, { "shot": "held-row" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-open" }] },
     { "args": ["-page", "held-row-plain"], "steps": [{ "wait": 0.5 }, { "shot": "held-row-plain" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-plain-open" }] },
     { "args": ["-page", "spaces"], "steps": [{ "wait": 0.5 }, { "shot": "spaces" }] },
+    { "args": ["-page", "renderer-cuts"], "steps": [{ "wait": 0.5 }, { "shot": "renderer-cuts" }] },
     { "args": ["-page", "phases"], "steps": [{ "wait": 1 }, { "shot": "phases" }] },
     { "args": ["-page", "underlines"], "steps": [{ "wait": 0.5 }, { "shot": "underlines" }] },
     { "args": ["-page", "bar-places"], "steps": [{ "wait": 0.5 }, { "shot": "bar-places" }] },
@@ -66,6 +67,21 @@
     { "args": ["-page", "layout-stacks"], "steps": [{ "wait": 0.5 }, { "shot": "layout-stacks" }] },
     { "args": ["-page", "layout-guides"], "steps": [{ "wait": 0.5 }, { "shot": "layout-guides" }] },
     { "args": ["-page", "layout-grids"], "steps": [{ "wait": 0.5 }, { "shot": "layout-grids" }] },
-    { "args": ["-page", "layout-fits"], "steps": [{ "wait": 0.5 }, { "shot": "layout-fits" }] }
+    { "args": ["-page", "layout-fits"], "steps": [{ "wait": 0.5 }, { "shot": "layout-fits" }] },
+    { "args": ["-page", "layout-safe"], "steps": [{ "wait": 0.5 }, { "shot": "layout-safe" }] },
+    { "args": ["-page", "layout-scrolls"], "steps": [{ "wait": 0.5 }, { "shot": "layout-scrolls" }] },
+    { "args": ["-page", "layout-texts"], "steps": [{ "wait": 0.5 }, { "shot": "layout-texts" }] },
+    { "args": ["-page", "layout-forms"], "steps": [{ "wait": 0.5 }, { "shot": "layout-forms" }] },
+    { "args": ["-page", "bar-edit"], "steps": [{ "wait": 0.5 }, { "shot": "bar-edit" }, { "tapLabel": "Edit" }, { "wait": 1 }, { "shot": "bar-edit-done" }] },
+    { "args": ["-page", "bar-toggles"], "steps": [{ "wait": 0.5 }, { "shot": "bar-toggles" }] },
+    { "args": ["-page", "split-set"], "steps": [{ "wait": 0.5 }, { "shot": "split-set" }, { "tapLabel": "Row 2" }, { "wait": 1 }, { "shot": "split-set-chosen" }] },
+    { "args": ["-page", "split-column"], "steps": [{ "wait": 0.5 }, { "tapLabel": "Row 2" }, { "wait": 1 }, { "shot": "split-column" }] },
+    { "args": ["-page", "group-boxes"], "steps": [{ "wait": 0.5 }, { "shot": "group-boxes" }] },
+    { "args": ["-page", "big-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "steps": [{ "wait": 0.5 }, { "shot": "big-text" }] },
+    { "args": ["-page", "named"], "steps": [{ "wait": 0.5 }, { "shot": "named" }] },
+    { "args": ["-page", "status-text"], "steps": [{ "wait": 0.5 }, { "shot": "status-text" }] },
+    { "args": ["-page", "status-pair"], "steps": [{ "wait": 0.5 }, { "shot": "status-pair" }] },
+    { "args": ["-page", "status-between"], "steps": [{ "wait": 0.5 }, { "shot": "status-between" }] },
+    { "args": ["-page", "status-button"], "steps": [{ "wait": 0.5 }, { "shot": "status-button" }] }
   ]
 }

@@ -43,6 +43,10 @@ private final class Screen: UIView { override class var layerClass: AnyClass { A
   private var screenLayer: AVPlayerLayer? { screen.layer as? AVPlayerLayer }
   private var shown = true, observer: Any?, watch: NSKeyValueObservation?, hideRun = 0
 
+  /// Covers the screen unless the app asks for something else, as on iOS.
+  public override init(nibName: String?, bundle: Bundle?) { super.init(nibName: nibName, bundle: bundle); modalPresentationStyle = .fullScreen }
+  public required init?(coder: NSCoder) { super.init(coder: coder); if modalPresentationStyle == .automatic { modalPresentationStyle = .fullScreen } }
+
   open override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .black
@@ -147,10 +151,37 @@ extension AVPictureInPictureControllerDelegate {
   public func pictureInPictureController(_ c: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler h: @escaping (Bool) -> Void) { h(true) }
 }
 /// Not supported, which apps have to ask first, as on Apple's iPhone simulator.
+public protocol AVPictureInPictureSampleBufferPlaybackDelegate: NSObjectProtocol {
+  func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool)
+  func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange
+  func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool
+  func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions)
+  func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void)
+  func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ controller: AVPictureInPictureController) -> Bool
+}
+extension AVPictureInPictureSampleBufferPlaybackDelegate {
+  public func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ controller: AVPictureInPictureController) -> Bool { false }
+}
+open class AVPictureInPictureVideoCallViewController: UIViewController {}
 @MainActor @preconcurrency open class AVPictureInPictureController: NSObject {
   nonisolated open class func isPictureInPictureSupported() -> Bool { false }
-  public let playerLayer: AVPlayerLayer
+  /// What the small window shows.
+  public class ContentSource: NSObject {
+    public private(set) var playerLayer: AVPlayerLayer?, sampleBufferDisplayLayer: AVSampleBufferDisplayLayer?
+    public private(set) weak var sampleBufferPlaybackDelegate: (any AVPictureInPictureSampleBufferPlaybackDelegate)?, activeVideoCallSourceView: UIView?
+    public private(set) var activeVideoCallContentViewController: AVPictureInPictureVideoCallViewController?
+    public init(playerLayer: AVPlayerLayer) { super.init(); self.playerLayer = playerLayer }
+    public init(sampleBufferDisplayLayer layer: AVSampleBufferDisplayLayer, playbackDelegate: any AVPictureInPictureSampleBufferPlaybackDelegate) { super.init(); (sampleBufferDisplayLayer, sampleBufferPlaybackDelegate) = (layer, playbackDelegate) }
+    public init(activeVideoCallSourceView view: UIView, contentViewController: AVPictureInPictureVideoCallViewController) { super.init(); (activeVideoCallSourceView, activeVideoCallContentViewController) = (view, contentViewController) }
+  }
+  open var contentSource: ContentSource?
+  public var playerLayer: AVPlayerLayer { contentSource?.playerLayer ?? AVPlayerLayer() }
   public init?(playerLayer: AVPlayerLayer) { return nil }
+  public init(contentSource: ContentSource) { self.contentSource = contentSource; super.init() }
+  open var isPictureInPictureSuspended: Bool { false }
+  open func invalidatePlaybackState() {}
+  nonisolated open class func pictureInPictureButtonStartImage(compatibleWith traits: UITraitCollection?) -> UIImage { UIImage(systemName: "pip.enter") ?? UIImage() }
+  nonisolated open class func pictureInPictureButtonStopImage(compatibleWith traits: UITraitCollection?) -> UIImage { UIImage(systemName: "pip.exit") ?? UIImage() }
   open weak var delegate: (any AVPictureInPictureControllerDelegate)?
   open var canStartPictureInPictureAutomaticallyFromInline = false, requiresLinearPlayback = false
   open var isPictureInPicturePossible: Bool { false }

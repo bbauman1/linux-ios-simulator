@@ -1,3 +1,4 @@
+import Metal
 import CoreText
 
 public enum SCNGeometryPrimitiveType: Int, Sendable { case triangles, triangleStrip, line, point, polygon }
@@ -129,6 +130,24 @@ final class Mesh {
     return (low, high)
   }()
 
+  /// The same for the shaders, made when it is first drawn.
+  private(set) lazy var buffers = Buffers(self)
+
+  /// Which way the pictures run on the surface, for shader modifiers. The last number says on which side the other way is.
+  private(set) lazy var tangents: (any MTLBuffer)? = {
+    var along = [SIMD3<Float>](repeating: .zero, count: points.count), other = along
+    for part in parts where part.type != .line && part.type != .point {
+      for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
+        let (a, b, c) = (Int(part.faces[i]), Int(part.faces[i + 1]), Int(part.faces[i + 2])), e1 = points[b] - points[a], e2 = points[c] - points[a], d1 = places[b] - places[a], d2 = places[c] - places[a], det = d1.x * d2.y - d2.x * d1.y
+        if det == 0 { continue }; let x = (e1 * d2.y - e2 * d1.y) / det, y = (e2 * d1.x - e1 * d2.x) / det; for k in [a, b, c] { along[k] += x; other[k] += y }
+      }
+    }
+    let all = points.indices.map { i -> SIMD4<Float> in
+      let n = normals[i], x = along[i] - n * simd_dot(n, along[i]), l = simd_length(x); return l > 1e-9 ? SIMD4(x / l, simd_dot(simd_cross(n, x), other[i]) < 0 ? -1 : 1) : SIMD4(0, 0, 0, 1)
+    }
+    return all.withUnsafeBytes { $0.count == 0 ? nil : Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }
+  }()
+
   init() {}
   init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement]) {
     func list(_ s: SCNGeometrySource.Semantic) -> [SIMD4<Float>] { sources.first { $0.semantic == s }?.vectors(rest: s == .color ? 1 : 0) ?? [] }
@@ -138,7 +157,7 @@ final class Mesh {
     if colors.count < points.count { colors = [] }
     if normals.count < points.count { flatNormals() }
   }
-  private func flatNormals() {
+  func flatNormals() {
     normals = Array(repeating: .zero, count: points.count)
     for part in parts where part.type != .line && part.type != .point {
       for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
@@ -183,8 +202,9 @@ open class SCNGeometry: NSObject, NSCopying {
   open func removeMaterial(at index: Int) { materials.remove(at: index) }
   open func replaceMaterial(at index: Int, with material: SCNMaterial) { materials[index] = material }
   open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
-  open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, tessellator: Any?
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, edgeCreasesElement: SCNGeometryElement?, edgeCreasesSource: SCNGeometrySource?, tessellator: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
+  open var program: Any?
   private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
   private var made: Mesh?, madeFrom = 0
 
@@ -202,6 +222,7 @@ open class SCNGeometry: NSObject, NSCopying {
     if let given { mesh = Mesh(given.sources, given.elements) } else { mesh = Mesh(); build(mesh) }
     made = mesh; madeFrom = changes; return mesh
   }
+  var hasNormals: Bool { given?.sources.contains { $0.semantic == .normal } ?? true }
   /// Which material a part gets: they are used over and over.
   func material(for part: Int) -> SCNMaterial? { materials.isEmpty ? nil : materials[part % materials.count] }
 
@@ -217,8 +238,8 @@ open class SCNGeometry: NSObject, NSCopying {
   open var boundingSphere: (center: SCNVector3, radius: Float) { let b = mesh.box; return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
   open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
   func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
-  func taking(_ other: SCNGeometry) -> Self { (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
-  /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value }
+  func taking(_ other: SCNGeometry) -> Self { (shaderModifiers, extra) = (other.shaderModifiers, other.extra); (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value; Changes.note() }
   /*override*/ open func value(forKey key: String) -> Any? { extra[key] }
   private var extra: [String: Any] = [:]
 }
@@ -288,9 +309,13 @@ open class SCNBox: SCNGeometry {
       let across = lines([0, 2].contains(i) || i > 3 ? widthSegmentCount : lengthSegmentCount), down = lines(i > 3 ? lengthSegmentCount : heightSegmentCount)
       m.net(across.count - 1, down.count - 1) { u, v in
         let a = across[Int((u * Float(across.count - 1)).rounded())], b = down[down.count - 1 - Int((v * Float(down.count - 1)).rounded())]
-        let flat = x * a.0 * simd_dot(abs(x), inner) + y * b.0 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner)
-        let n = simd_normalize(z + x * tan(a.1 * .pi / 4) + y * tan(b.1 * .pi / 4)), p = flat + n * r
-        return (p, n, SIMD2(simd_dot(p, x) / simd_dot(abs(x), half) / 2 + 0.5, 0.5 - simd_dot(p, y) / simd_dot(abs(y), half) / 2))
+        let ax: SIMD3<Float> = simd_abs(x), ay: SIMD3<Float> = simd_abs(y), az: SIMD3<Float> = simd_abs(z)
+        let right: Float = a.0 * simd_dot(ax, inner), up: Float = b.0 * simd_dot(ay, inner), front: Float = simd_dot(az, inner)
+        let flat: SIMD3<Float> = x * right + y * up + z * front
+        let leanX: Float = tan(a.1 * Float.pi / 4), leanY: Float = tan(b.1 * Float.pi / 4)
+        let n: SIMD3<Float> = simd_normalize(z + x * leanX + y * leanY), p: SIMD3<Float> = flat + n * r
+        let s: Float = simd_dot(p, x) / simd_dot(ax, half), t: Float = simd_dot(p, y) / simd_dot(ay, half)
+        return (p, n, SIMD2<Float>(s / 2 + 0.5, 0.5 - t / 2))
       }
     }
   }

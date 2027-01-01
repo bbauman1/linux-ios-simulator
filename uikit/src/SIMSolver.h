@@ -21,7 +21,7 @@ int32_t SIMSolverNewVariable(SIMSolver *s);
 /// nothing, when a required constraint can't hold with the ones before it.
 bool SIMSolverAdd(SIMSolver *s, const SIMTerm *terms, int count, double constant, SIMRelation rel, double priority);
 void SIMSolverSolve(SIMSolver *s);
-double SIMSolverValue(const SIMSolver *s, int32_t var);
+double SIMSolverValue(SIMSolver *s, int32_t var);
 #ifdef __cplusplus
 }
 #endif

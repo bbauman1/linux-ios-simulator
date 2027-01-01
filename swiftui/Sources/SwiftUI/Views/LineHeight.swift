@@ -1,0 +1,30 @@
+import Foundation
+
+extension AttributedString {
+    /// How far the lines of a text are apart, new in iOS 26. The named ones are guesses until somebody measures them.
+    public struct LineHeight: Hashable, Sendable {
+        enum Rule: Hashable { case normal, factor(CGFloat), points(CGFloat), leading(CGFloat) }
+        let rule: Rule
+        public static let normal = Self(rule: .normal), tight = Self(rule: .factor(1.1)), loose = Self(rule: .factor(1.5)), variable = Self(rule: .normal)
+        /// From one baseline to the next, as a multiple of the font's size
+        public static func multiple(factor: CGFloat) -> Self { Self(rule: .factor(factor)) }
+        public static func exact(points: CGFloat) -> Self { Self(rule: .points(points)) }
+        public static func leading(increase: CGFloat) -> Self { Self(rule: .leading(increase)) }
+
+        /// Lines here can be moved apart, not closer together.
+        func spacing(for size: CGFloat) -> CGFloat? {
+            let usual = size * 1.2
+            switch rule {
+            case .normal: return nil
+            case .factor(let factor): return max(0, size * factor - usual)
+            case .points(let points): return max(0, points - usual)
+            case .leading(let more): return max(0, more)
+            }
+        }
+    }
+}
+private struct LineHeightKey: EnvironmentKey { static var defaultValue: AttributedString.LineHeight? { nil } }
+extension EnvironmentValues { var lineHeight: AttributedString.LineHeight? { get { self[LineHeightKey.self] } set { self[LineHeightKey.self] = newValue } } }
+extension View {
+    nonisolated public func lineHeight(_ lineHeight: AttributedString.LineHeight?) -> some View { environment(\.lineHeight, lineHeight) }
+}

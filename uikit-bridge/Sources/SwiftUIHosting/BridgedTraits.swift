@@ -18,12 +18,15 @@ extension EnvironmentValues {
             self[SetTraits.self][ObjectIdentifier(key)] = { K.write(to: &$0, value: newValue) }
         }
     }
-    /// Hands what was set to the traits of a UIKit view.
-    @MainActor func _writeTraits(to view: UIView) {
-        let writes = self[SetTraits.self]
-        guard !writes.isEmpty else { return }
+    /// Hands what was set to the traits of a UIKit view, and takes back what was set `before` and isn't any more. Returns the traits that it set.
+    @MainActor func _writeTraits(to view: UIView, before: [UITrait]) -> [UITrait] {
+        let writes = self[SetTraits.self].values
+        guard !writes.isEmpty || !before.isEmpty else { return [] }
+        let set = _simTraits { for write in writes { write(&$0) } }
+        for trait in before where !set.contains(where: { $0 == trait }) { view.traitOverrides.remove(trait) }
         var traits: any UIMutableTraits = view.traitOverrides
-        for write in writes.values { write(&traits) }
+        for write in writes { write(&traits) }
+        return set
     }
 }
 private struct SetTrait<K: UITraitBridgedEnvironmentKey>: EnvironmentKey {

@@ -43,12 +43,12 @@ open class QLThumbnailGenerator: NSObject, @unchecked Sendable {
   public static let shared = QLThumbnailGenerator()
   private let queue = DispatchQueue(label: "thumbnails", attributes: .concurrent)
 
-  open func generateBestRepresentation(for request: Request, completion: @escaping @Sendable (QLThumbnailRepresentation?, (any Error)?) -> Void) {
+  @preconcurrency open func generateBestRepresentation(for request: Request, completion: @escaping @Sendable (QLThumbnailRepresentation?, (any Error)?) -> Void) {
     queue.async { do { completion(try self.best(request), nil) } catch { completion(nil, error) } }
   }
   open func generateBestRepresentation(for request: Request) async throws -> QLThumbnailRepresentation { try await withCheckedThrowingContinuation { done in queue.async { done.resume(with: Result { try self.best(request) }) } } }
   /// Calls back for each kind that was asked for, the plainest first
-  open func generateRepresentations(for request: Request, update: (@Sendable (QLThumbnailRepresentation?, QLThumbnailRepresentation.RepresentationType, (any Error)?) -> Void)? = nil) {
+  @preconcurrency open func generateRepresentations(for request: Request, update: (@Sendable (QLThumbnailRepresentation?, QLThumbnailRepresentation.RepresentationType, (any Error)?) -> Void)? = nil) {
     queue.async {
       if request.representationTypes.contains(.icon), !request.cancelled { let icon = Self.icon(request); update?(icon, .icon, icon == nil ? QLThumbnailError(.generationFailed) : nil) }
       guard !request.representationTypes.isDisjoint(with: [.lowQualityThumbnail, .thumbnail]) else { return }
@@ -57,7 +57,7 @@ open class QLThumbnailGenerator: NSObject, @unchecked Sendable {
       if let image = Self.picture(request) { update?(QLThumbnailRepresentation(image, kind, request.scale), kind, nil) } else { update?(nil, kind, QLThumbnailError(.generationFailed)) }
     }
   }
-  open func saveBestRepresentation(for request: Request, to url: URL, as type: UTType, completion: @escaping @Sendable ((any Error)?) -> Void) {
+  @preconcurrency open func saveBestRepresentation(for request: Request, to url: URL, as type: UTType, completion: @escaping @Sendable ((any Error)?) -> Void) {
     queue.async {
       do {
         let best = try self.best(request)
@@ -66,7 +66,7 @@ open class QLThumbnailGenerator: NSObject, @unchecked Sendable {
       } catch { completion(error) }
     }
   }
-  open func saveBestRepresentation(for request: Request, to url: URL, contentType: String, completion: @escaping @Sendable ((any Error)?) -> Void) { saveBestRepresentation(for: request, to: url, as: UTType(contentType) ?? .png, completion: completion) }
+  @preconcurrency open func saveBestRepresentation(for request: Request, to url: URL, contentType: String, completion: @escaping @Sendable ((any Error)?) -> Void) { saveBestRepresentation(for: request, to: url, as: UTType(contentType) ?? .png, completion: completion) }
   open func saveBestRepresentation(for request: Request, to url: URL, as type: UTType) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveBestRepresentation(for: request, to: url, as: type) { error in if let error { done.resume(throwing: error) } else { done.resume() } } } }
   open func cancel(_ request: Request) { request.cancelled = true }
 

@@ -22,6 +22,9 @@ ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resol
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
 QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
+# Only built in a branch's own check, because they take 30 to 100 seconds each. The many packages of Ice Cubes have types with the names of
+# Apple's. In the other two, classes of Foundation and Combine fulfil protocols of a package.
+LARGE_APPS = ("icecubes", "GRDB.swift", "kingfisher")
 POLL, BEAT, DEAD = 20, 90, 300  # seconds
 LONGEST, TRAINS = 12, 4  # branches in a train, trains at the same time
 OWN = 1_000_000  # Numbers from here on are the queue's own. Smaller ones are of pull requests that were open before.
@@ -132,7 +135,8 @@ def prepare_tree():
     """A checkout for tests. The first time, it starts with the downloads of this one, which don't depend on where they are."""
     merge_lists()
     git("worktree", "prune")
-    if (TREE / ".git").exists(): return
+    # Git may have forgotten it, for example when .sim was copied from another checkout.
+    if (TREE / ".git").exists() and git("rev-parse", "HEAD", cwd=TREE, check=False).returncode == 0: return
     shutil.rmtree(TREE, ignore_errors=True)
     git("worktree", "add", "-q", "--detach", TREE, "origin/main")
     (TREE / ".sim/stamps").mkdir(parents=True)
@@ -231,7 +235,7 @@ def check_room(gigabytes, output=""):
     if free < gigabytes or "No space left on device" in output:
         raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The branch stays in the queue. Free some space and run this again")
 
-def test(changed_parts):
+def test(changed_parts, alone=False):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
@@ -242,9 +246,9 @@ def test(changed_parts):
     objc = TREE / "scripts/check-objc-compiler.sh"
     needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge"}
     with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
-        return test_apps(changed_parts) or objc_result()
+        return test_apps(changed_parts, alone) or objc_result()
 
-def test_apps(changed_parts):
+def test_apps(changed_parts, alone):
     error = None
     if changed_parts & {"swiftui", "rendering", "symbols"}:
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
@@ -254,12 +258,12 @@ def test_apps(changed_parts):
     slow = {"web", "video", "movies", "system-pages", "signin"}
     names = sorted(f.stem for f in (TREE / "uikit-bridge/Tests").glob("*.swift") if f.stem not in slow)
     sim = TREE / ".sim"
-    error = error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    error = error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui", "26-saving-swiftui", "26-saving-uikit")
     error = error or run("env", "RETRY=1", f"SWIFT_USR={sim}/swift/usr", f"GNUSTEP={sim}/gnustep", f"RENDERING={sim}/render", f"SYMBOLS={sim}/symbols",
                          "uikit-bridge/scripts/test.sh", ".sim/build/uikit", *names)
     if error or not changed_parts - {"viewer"}: return error
     # Quick open source apps, which use names that the test apps don't. Status 3 means that no app could be downloaded.
-    return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS)
+    return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS, *(LARGE_APPS if alone else ()))
 
 
 # What to test next. These functions only look at the queue, and run inside change().
@@ -314,14 +318,20 @@ def choose(queue, own):
     if length: return "train", [waiting[pr] for pr in length]
     if unchecked: return "check", [waiting[unchecked[0]]]
 
+def hurry(queue, wanted):
+    """Moves a branch to the front. It doesn't wait for the trains that began before it, either."""
+    for entry in queue["waiting"]: entry["hurry"] = wanted in (entry["branch"], str(number(entry)))
+    queue["waiting"].sort(key=lambda e: not e["hurry"])
+
 def next_train(queue, waiting, runs, unchecked):
     trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
     bad = failures(queue)
     behind = held(queue)
     clashing = {pr for run in runs for pr in run.get("clashing", [])} | behind
     # The first in line may be at odds with a later one that is in the trains already. It gets its own, or it would lose every time.
+    # So does one that somebody moved to the front.
     first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
-    if first in clashing and not bad and not any(first in train for train in trains): return [first]
+    if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
     if len(trains) >= TRAINS: return None
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
@@ -527,7 +537,7 @@ def do(kind, entries):
         known = kind == "train" and len(joined) == 1 and joined[0].get("ok") == joined[0]["sha"] and joined[0].get("on") == base
         if mine and not known:
             say(f"{'Checking' if kind == 'check' else 'Testing'} {names(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-            error = test(mine)
+            error = test(mine, alone=kind == "check")
         if lost.is_set(): raise Lost
         minutes = f"{(time.time() - started) / 60:.0f} minutes"
         if error:
@@ -632,7 +642,7 @@ def main():
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
     if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
-        if sys.argv[1] == "--first": return change(lambda queue: queue["waiting"].sort(key=lambda e: sys.argv[2].lstrip("#") not in (e["branch"], str(number(e))))) and None
+        if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()

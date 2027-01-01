@@ -149,7 +149,7 @@ open class HKWorkoutRouteBuilder: HKSeriesBuilder, @unchecked Sendable {
   open func insertRouteData(_ places: [CLLocation]) async throws {
     try add(places.map { [$0.coordinate.latitude, $0.coordinate.longitude, $0.altitude, $0.horizontalAccuracy, $0.verticalAccuracy, $0.course, $0.speed, $0.timestamp.timeIntervalSinceReferenceDate] })
   }
-  open func insertRouteData(_ places: [CLLocation], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { Task { do { try await insertRouteData(places); completion(true, nil) } catch { completion(false, error) } } }
+  @preconcurrency open func insertRouteData(_ places: [CLLocation], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { Task { do { try await insertRouteData(places); completion(true, nil) } catch { completion(false, error) } } }
   open func addMetadata(_ new: [String: Any]) async throws { try add([], new) }
   open func addMetadata(_ new: [String: Any], completion: @escaping (Bool, (any Error)?) -> Void) { report(completion) { try add([], new) } }
   private func make(_ workout: HKWorkout, _ more: [String: Any]?) throws -> HKWorkoutRoute {

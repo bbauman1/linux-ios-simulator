@@ -210,7 +210,11 @@ private struct GlassButtonBody: View {
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : own != nil ? own! : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
+            .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
+                // A symbol alone gets a circle in a bar.
+                let side = isInBar && $0.traits.textLeading == nil ? min(side, 10) : side
+                return PaddingItem($0, id: $1, env: $2, insets: EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
+            }.padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
             .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar, isPressed: configuration.isPressed))
             .trait { $0.drawsOwnGlass = true }
@@ -498,10 +502,20 @@ struct GlassSegments: View {
     let children: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
     @State private var pressed: Int?
     @State private var drag: (from: Int, distance: CGFloat)?
+    @State private var room = Room()
     @Environment(\.colorScheme) private var scheme
+    /// How wide a segment is.
+    private final class Room { nonisolated(unsafe) var step: CGFloat = 1; nonisolated init() {} }
     var body: some View {
-        GeometryReader { space in
-            let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0))
+        SegmentRow(spacing: 0) {
+            ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                    .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
+                    .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
+            }
+        }
+        .background { GeometryReader { space in
+            let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0)), _ = room.step = max(step, 1)
             let x = drag.map { min(max(step * CGFloat($0.from) + $0.distance, 0), last) } ?? (pressed ?? current).map { step * CGFloat($0) }
             ZStack(alignment: .topLeading) {
                 Capsule().fill(Color.tertiaryFill)
@@ -510,22 +524,15 @@ struct GlassSegments: View {
                         .frame(width: step - 4, height: space.size.height - 4).offset(x: x + 2, y: 2)
                         .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
                 }
-                HStack(spacing: 0) {
-                    ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                        child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                            .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
-                            .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
-                    }
-                }
             }
-            .gesture(DragGesture(minimumDistance: 3).onChanged { value in
-                drag = (drag?.from ?? nearest(value.startLocation.x - step / 2, step), value.translation.width)
-            }.onEnded { value in
-                let end = nearest(step * CGFloat(drag?.from ?? current ?? 0) + value.translation.width, step)
-                drag = nil
-                choose(end)
-            })
-        }
+        } }
+        .gesture(DragGesture(minimumDistance: 3).onChanged { value in
+            drag = (drag?.from ?? nearest(value.startLocation.x - room.step / 2, room.step), value.translation.width)
+        }.onEnded { value in
+            let end = nearest(room.step * CGFloat(drag?.from ?? current ?? 0) + value.translation.width, room.step)
+            drag = nil
+            choose(end)
+        })
         .frame(height: 32)
     }
     private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(Int((x / step).rounded()), 0), max(children.count - 1, 0)) }
@@ -543,6 +550,9 @@ struct GlassTabBar: View {
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
     @Environment(\.editing) private var editing
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
+    /// Above the safe area. An iPad's is lower than a phone's, but the bar is as far from the edge as 15 points.
+    private var room: CGFloat { hasWindowButtons ? 57 : 49 }
     /// The tab that was open before the search tab.
     @State private var previous = 0
     /// Neighbouring selection capsules would overlap by this much.
@@ -562,16 +572,17 @@ struct GlassTabBar: View {
         // Measured on iOS 27.2 with test app 14: a search tab that starts a search has its own round button, which turns into the field.
         let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
         let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
-        let isSmall = isMinimized || isField, tabs = Array(labels.enumerated()).filter { $0.offset != searchButton }
+        let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != searchButton }
+        let tabs = shown.filter { !$0.element.isSearch && !$0.element.isMore } + shown.filter(\.element.isSearch) + shown.filter(\.element.isMore)  // the search tab is always last
         let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
             let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap
-            let pitch = min(isWide ? .infinity : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + 14 : 0) - extra) / count), width = pitch * count + extra
+            let pitch = min(isWide ? .infinity : hasWindowButtons ? 78 : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + 14 : 0) - extra) / count), width = pitch * count + extra
             let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? slot ?? 0)
             let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
             let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + overlap, height: Self.height - 2 * Self.inset)
                 .insetBy(dx: isLifted ? -Self.reach : 0, dy: isLifted ? -Self.reach : 0)
-            let middle = space.size.height - 49 + Self.height / 2, start = parts ? 21 : (space.size.width - width) / 2
+            let middle = space.size.height - room + Self.height / 2, start = parts ? 21 : (space.size.width - width) / 2
             ZStack(alignment: .topLeading) {
             // The small button of the search tab splits off from the bar.
             ZStack(alignment: .topLeading) {
@@ -666,7 +677,7 @@ struct GlassTabBar: View {
             }
             .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isSmall)
         }
-        .frame(height: 49 + (accessory == nil ? 0 : isSmall ? 43 : 106))
+        .frame(height: room + (accessory == nil ? 0 : isSmall ? 43 : 106))
         .onChange(of: current, initial: true) { _, new in if new != searchButton { previous = new } }
     }
     /// The search tab, if it has its own button.

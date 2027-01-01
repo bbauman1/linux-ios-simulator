@@ -22,7 +22,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 
-add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/committed.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
+add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/more_images.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/committed.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
 # Ubuntu has Chinese, Japanese and Korean letters in two weights only. This font (SIL Open Font License 1.1) has the rest.
 # Without it, text looks the same but those two weights stand in for the others.
 set(CJK_FONT "${CMAKE_CURRENT_BINARY_DIR}/fonts/NotoSansCJK-VF.otf.ttc")
@@ -66,7 +66,13 @@ target_link_options(simrender PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined 
   -Wl,--wrap=_ZN9SkBlitRow9Factory32Ej -Wl,--wrap=_ZN9SkBlitter12ChooseSpriteERK8SkPixmapRK7SkPaintS2_iiP12SkArenaAlloc5sk_spI8SkShaderE  # see blend_rows.cpp
   -Wl,--wrap=_Z15sk_malloc_flagsmj -Wl,--wrap=_Z7sk_freePv -Wl,--wrap=_Z16sk_realloc_throwPvm)  # see buffers.cpp
 
-target_sources(simrender PRIVATE src/blend_rows.cpp src/gradient_rows.cpp src/draw_rows.cpp src/tilted_rows.cpp src/mesh.cpp)
+target_sources(simrender PRIVATE src/blend_rows.cpp src/gradient_rows.cpp src/draw_rows.cpp src/tilted_rows.cpp src/mesh.cpp src/pdf.cpp)
+# Skia's PDF writer. The Skia build leaves it out, and pdf.cpp has the part that reads fonts.
+file(GLOB SKIA_PDF "${SKIA_DIR}/src/pdf/*.cpp")
+list(FILTER SKIA_PDF EXCLUDE REGEX "SkDocument_PDF_None|SkPDFSubsetFont")
+list(APPEND SKIA_PDF "${SKIA_DIR}/src/utils/SkClipStackUtils.cpp")
+target_sources(simrender PRIVATE ${SKIA_PDF})
+set_source_files_properties(${SKIA_PDF} PROPERTIES COMPILE_OPTIONS "-w;-O1")
 
 enable_testing()
 add_subdirectory(tests)

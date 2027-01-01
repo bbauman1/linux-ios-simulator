@@ -73,12 +73,16 @@ extern CAValueFunctionName const kCAValueFunctionTranslate, kCAValueFunctionTran
 
 typedef NSString *CAAnimationCalculationMode NS_TYPED_ENUM;
 CG_EXTERN CAAnimationCalculationMode const kCAAnimationLinear, kCAAnimationDiscrete, kCAAnimationPaced, kCAAnimationCubic, kCAAnimationCubicPaced;
+typedef NSString *CAAnimationRotationMode NS_TYPED_ENUM;
+CG_EXTERN CAAnimationRotationMode const kCAAnimationRotateAuto, kCAAnimationRotateAutoReverse;
 @interface CAKeyframeAnimation : CAPropertyAnimation
 @property(nullable, nonatomic, copy) NSArray *values;
 @property(nullable, nonatomic) CGPathRef path;
 @property(nullable, nonatomic, copy) NSArray<NSNumber *> *keyTimes;
 @property(nullable, nonatomic, copy) NSArray<CAMediaTimingFunction *> *timingFunctions;
 @property(nonatomic, copy) CAAnimationCalculationMode calculationMode;
+/// Kept, but the layer doesn't turn along its path yet.
+@property(nullable, nonatomic, copy) CAAnimationRotationMode rotationMode;
 @end
 
 @interface CASpringAnimation : CABasicAnimation

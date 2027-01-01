@@ -57,12 +57,25 @@ import Testing
                 }
             }
         }
-        let log = Log(), scene = WindowGroup { V(log: log) }.commands { NoteCommands(log: log) }
+        let log = Log(), scene = WindowGroup { V(log: log) }.commands { if let more = Optional(log) { NoteCommands(log: more) } }
         let h = phone(windowView(of: scene))
         for key in ["command+d", "command+e", "command+n", "command+p"] { #expect(h.pressKey(key)) }
         #expect(!h.pressKey("command+x"))
         #expect(log.events == ["deep", "new after Shopping", "print"])
         #expect(h.labels.contains("Count 1") && !h.labels.contains("Add"))
+    }
+
+    struct CountingCommands: Commands {
+        let log: Log
+        @State private var count = 0
+        var body: some Commands {
+            CommandMenu("Count") { Button("Next") { count += 1; log.events.append("\(count)") }.keyboardShortcut("k") }
+        }
+    }
+    @Test func commandsKeepTheirState() {
+        let log = Log(), h = phone(windowView(of: WindowGroup { Text("Page") }.commands { CountingCommands(log: log) }))
+        for _ in 0..<3 { #expect(h.pressKey("command+k")) }
+        #expect(log.events == ["1", "2", "3"])
     }
 
     @Test func imagesArePaint() {

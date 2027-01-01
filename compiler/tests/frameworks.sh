@@ -15,11 +15,12 @@ one() {
   # Three things that the source rewriter does with stock Swift; the last needs MKAnnotation to be a protocol of Objective-C. Here a protocol's optional methods have defaults, and nothing rewrites calls to them.
   [ "$n" != MapKitAppsTests ] || sed -i -E 's/\.mapView\?\(/.mapView(/; s/\btype\.init\(annotation: /_simMake(type, annotation: /; /\.subtracted\(/d' "$d/$n.swift"
   "$SWIFTC" "${F[@]}" "${more[@]}" -D SIM_OBJC_RUNTIME -swift-version 5 -enable-bare-slash-regex -suppress-warnings -parse-as-library -module-name Tests ${MACROS:+-plugin-path "$MACROS"} -L "$UIKIT_LIB" -lUIKit \
-    -Xlinker -rpath-link -Xlinker "$LIBS" Support/*.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return; }
+    -Xlinker -rpath-link -Xlinker "$LIBS" Support/*.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return 1; }
   [[ " SpriteKitTests GameSceneTests " != *" $n "* ]] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
   [ "$n" != SceneKitTests ] || python3 -I OnUIKit/make-3d-scene.py "$d/Small.scn"
+  [ "$n" != SceneKitParticleTests ] || python3 -I OnUIKit/make-particles.py "$d/Fire.scnp"
   LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 "$d/test" > "$d/log" 2>&1; local status=$?
-  [ $status = 0 ] && echo "ok $n" || echo "FAIL $n: exit $status, see $d/log"
+  [ $status = 0 ] && echo "ok $n" || { echo "FAIL $n: exit $status, see $d/log"; return 1; }
 }
 export -f one
 # swift.sh runs CoreDataTests, which needs a few changes for this compiler

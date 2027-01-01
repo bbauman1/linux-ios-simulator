@@ -8,6 +8,7 @@
 // Nothing has focus, so a view or view controller only says what it would like.
 #define SIM_FOCUS(empty) \
   - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (UIView *)preferredFocusedView { id first = self.preferredFocusEnvironments.firstObject; return [first isKindOfClass:[UIView class]] ? first : nil; } \
   - (void)setNeedsFocusUpdate {} \
   - (void)updateFocusIfNeeded {} \
   - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
@@ -79,6 +80,12 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Does the work of an object's method, and calls `changed` on the main thread when an @Observable model that it read is about to
+/// change, once for each time that it ran. SIMTrackModel skips methods that are UIKit's own. See SIMModels.m.
+extern void SIMTrackModel(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+extern void SIMTrackModelAlways(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
+/// Runs `updateProperties` where it was asked for, without a layout.
+extern void SIMUpdateStaleProperties(void);
 /// Whether a popover knows what it belongs to.
 extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
@@ -102,12 +109,12 @@ extern id SIMFilter(NSString *type);
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
-@class UITabBarItem, UITab;
+@class UITabBarItem, UITab, UITabBarController;
 extern UIColor *SIMListLine(void);  // between rows
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
 @interface SIMTopTabs : UIView
-- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
+- (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons;  // those without their names
 @property(nonatomic) UITabBarItem *selectedItem;
 @property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
 @property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
@@ -116,6 +123,10 @@ extern CGFloat SIMTopRow(void);
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+@property(nonatomic, weak) UITabBarController *owner;
+- (void)simEnds;  // the views above, below and at the bottom changed
+- (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
+- (void)simScrollToTab:(UITab *)tab animated:(BOOL)animated;
 @property(nonatomic, copy) void (^tapped)(UITab *tab);
 @property(nonatomic, copy) dispatch_block_t toggle;
 @end
@@ -259,6 +270,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
+- (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
 @property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
@@ -287,15 +300,20 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simUpdateTraits;
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+// Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
+@property(nonatomic, readonly) BOOL simBlocksBehind;
 /// The frame to report, in own coordinates; the bounds unless a control says otherwise.
 @property(nonatomic, readonly) CGRect simAccessibilityRect;
 @property(nonatomic) UIEdgeInsets simBarInsets;
 - (void)simSafeAreaChanged;
+- (UIEdgeInsets)simOwnMargins;  // without those of the superview
 @end
 
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+/// The constraints in a subview that is solved alone have to be solved again. A view that gives it its size may have to do so again.
+- (void)simPartChanged:(UIView *)part;
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
 - (void)simLayoutMaskChanged;
 - (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
@@ -305,6 +323,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
+@property(nonatomic, readonly) NSDirectionalEdgeInsets simPlateMargins;
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
 @property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
@@ -347,7 +366,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
-@interface UIScrollView () <SIMFrameClient>
+@interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
@@ -381,6 +400,8 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
+/// Ends a transition that is running, at its end.
+- (void)simFinishNow;
 - (CGFloat)simBottomFor:(UIViewController *)c;
 @end
 @interface UIBarItem ()
@@ -527,14 +548,21 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @property(nonatomic, readonly, getter=isAnimated) BOOL animated;
 @property(nonatomic, readonly) NSTimeInterval transitionDuration;
 @property(nonatomic) UIModalPresentationStyle presentationStyle;
+@property(nonatomic) CGFloat percentComplete;
+@property(nonatomic) CGAffineTransform targetTransform;
 @end
 /// The view that shows a bar button item, or nil.
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
+UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 /// Lets touches through where it has no subview.
 @interface SIMPassThrough : UIView
 @end
 @interface UIWindow ()
 - (void)endEditingForPresentation;
+@end
+@interface UITab ()
+/// Its button in the bar, for popovers.
+- (UIView *)simButton;
 @end
 @interface UITextField ()
 @property(nonatomic) BOOL simInAlert;
@@ -655,6 +683,7 @@ extern BOOL SIMAppStatusBarHidden(void), SIMOwnStatusBarHidden(void);
 extern void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden);
 /// The app's icon, from its asset catalog.
 extern UIImage *SIMAppIcon(void);
+BOOL SIMHardwareKeyboard(void);  // connected, so none is on the screen
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;
@@ -752,7 +781,13 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
+- (void)simFindKeyWindow;  // after the key window went away
+@property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
+// The window with the first responder, while another one is key. The field keeps the caret, but the keyboard is away until its window is key.
+@property(nonatomic, weak) UIWindow *simSetAside;
+// The last window that was touched since the key window changed. A field that a finger asks for makes its window key.
+@property(nonatomic, weak) UIWindow *simTouched;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
@@ -773,6 +808,8 @@ extern BOOL SIMOnPad(void);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// iOS 26 and later: whether the app's window is narrower than the iPad's screen. It then has three buttons at its leading end and no status bar.
+extern BOOL SIMHasWindowButtons(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
 extern void SIMAdaptPresentations(UIViewController *_Nullable below);
 extern void SIMUnshrink(UIViewController *_Nullable below);
@@ -814,6 +851,8 @@ extern NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *provider, 
 
 #pragma mark Right to left
 extern BOOL SIMAppIsRightToLeft(void);
+/// What the app set for isAccessibilityElement, or else `usual`.
+extern BOOL SIMSpeaks(id view, BOOL usual);
 @interface UIView (SIMRightToLeft)
 @property(nonatomic, readonly) BOOL simRTL;
 /// For views that place their parts by hand, counting from the left. Runs `layout`, then mirrors the subviews that it placed
@@ -832,3 +871,7 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+@interface UISplitViewController (SIMPages)
+@property(nonatomic, readonly) BOOL simCarriesPages;
+@end
+

@@ -10,7 +10,8 @@ UIKIT_EXTERN const UIFontWidth UIFontWidthCondensed, UIFontWidthStandard, UIFont
 typedef NSString *UIFontTextStyle NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontTextStyle const UIFontTextStyleLargeTitle, UIFontTextStyleTitle1, UIFontTextStyleTitle2,
     UIFontTextStyleTitle3, UIFontTextStyleHeadline, UIFontTextStyleSubheadline, UIFontTextStyleBody,
-    UIFontTextStyleCallout, UIFontTextStyleFootnote, UIFontTextStyleCaption1, UIFontTextStyleCaption2;
+    UIFontTextStyleCallout, UIFontTextStyleFootnote, UIFontTextStyleCaption1, UIFontTextStyleCaption2,
+    UIFontTextStyleExtraLargeTitle, UIFontTextStyleExtraLargeTitle2;
 typedef NSString *UIFontDescriptorSystemDesign NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefault, UIFontDescriptorSystemDesignSerif,
     UIFontDescriptorSystemDesignRounded, UIFontDescriptorSystemDesignMonospaced;

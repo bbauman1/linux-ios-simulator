@@ -1,3 +1,5 @@
+@_implementationOnly import CBullet
+import Metal
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
 public enum SCNFillMode: UInt, Sendable { case fill, lines }
@@ -10,44 +12,81 @@ public struct SCNColorMask: OptionSet, Sendable {
   public static let red = SCNColorMask(rawValue: 8), green = SCNColorMask(rawValue: 4), blue = SCNColorMask(rawValue: 2), alpha = SCNColorMask(rawValue: 1), all = SCNColorMask(rawValue: 15)
 }
 
-/// A picture in linear light, with smaller copies of it.
+/// A picture for the shaders, with smaller copies of it.
 final class Texture: @unchecked Sendable {
   struct Level { var width: Int, height: Int, pixels: UnsafeMutablePointer<SIMD4<Float>> }
-  /// In memory of its own: reading arrays from all cores at once is slow.
-  let levels: UnsafeMutableBufferPointer<Level>
-  deinit { for l in levels { l.pixels.deallocate() }; levels.deallocate() }
-  let opaque: Bool
-  static let linear: [Float] = (0..<256).map { let c = Float($0) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+  let picture: any MTLTexture, opaque: Bool
+  /// In linear light, for what the processor works out itself. Made when it is needed.
+  private(set) lazy var levels: UnsafeMutableBufferPointer<Level> = {
+    let all = UnsafeMutableBufferPointer<Level>.allocate(capacity: picture.mipmapLevelCount)
+    for i in 0..<picture.mipmapLevelCount {
+      let w = max(1, picture.width >> i), h = max(1, picture.height >> i), pixels = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h); pixels.initialize(repeating: .zero, count: w * h)
+      for y in 0..<h { _simRow(picture, level: i, x: 0, y: y, pixels + y * w, w, write: false) }
+      all.initializeElement(at: i, to: Level(width: w, height: h, pixels: pixels))
+    }
+    hasLevels = true; return all
+  }()
+  private var hasLevels = false
+  deinit { hasSides?.deallocate(); if hasLevels { for l in levels { l.pixels.deallocate() }; levels.deallocate() } }
 
+  init(_ picture: any MTLTexture) { self.picture = picture; opaque = false }
   init?(_ image: CGImage, plain: Bool) {
-    let across = max(image.width, image.height) >= min(image.width, image.height) * 5, most = across ? 6144 : 2048, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
-    var bytes = [UInt8](repeating: 0, count: w * h * 4)
+    let across = max(image.width, image.height) >= min(image.width, image.height) * 5, most = across ? 12288 : 4096, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
+    var bytes = [UInt8](repeating: 0, count: w * h * 4), solid = true
     let drawn = bytes.withUnsafeMutableBytes { raw -> Bool in
       guard let c = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-      c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
+      c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+      // Without the opacity in the colors
+      let p = raw.baseAddress!.assumingMemoryBound(to: UInt8.self)
+      for i in 0..<w * h {
+        let a = Int(p[i * 4 + 3]); if a == 255 { continue }; solid = false; if a == 0 { continue }
+        for k in 0..<3 { p[i * 4 + k] = UInt8(min(255, Int(p[i * 4 + k]) * 255 / a)) }
+      }
+      return true
     }
-    guard drawn else { return nil }
-    var solid = true
-    func pixel(_ i: Int) -> SIMD4<Float> {
-      let a = bytes[i * 4 + 3]; if a < 255 { solid = false }; if a == 0 { return .zero }
-      func part(_ c: Int) -> Float { let v = a == 255 ? Int(bytes[i * 4 + c]) : min(255, Int(bytes[i * 4 + c]) * 255 / Int(a)); return plain ? Float(v) / 255 : Texture.linear[v] }
-      return SIMD4(part(0), part(1), part(2), Float(a) / 255)
-    }
-    let first = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h); for i in 0..<w * h { (first + i).initialize(to: pixel(i)) }
-    opaque = solid
-    var levels = [Level(width: w, height: h, pixels: first)]
-    while let last = levels.last, last.width > 1 || last.height > 1 {
-      let w = max(1, last.width / 2), h = max(1, last.height / 2); let next = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: w * h)
-      for y in 0..<h { for x in 0..<w {
-        let a = min(x * 2, last.width - 1), b = min(x * 2 + 1, last.width - 1), c = min(y * 2, last.height - 1) * last.width, d = min(y * 2 + 1, last.height - 1) * last.width
-        let one = last.pixels[c + a] + last.pixels[c + b]; (next + y * w + x).initialize(to: (one + last.pixels[d + a] + last.pixels[d + b]) * 0.25)
-      } }
-      levels.append(Level(width: w, height: h, pixels: next))
-    }
-    self.levels = .allocate(capacity: levels.count); _ = self.levels.initialize(from: levels)
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: plain ? .rgba8Unorm : .rgba8Unorm_srgb, width: w, height: h, mipmapped: true)
+    guard drawn, let t = Drawing.device.makeTexture(descriptor: d) else { return nil }
+    t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
+    Texture.shrink(t); picture = t; opaque = solid
+  }
+  private static func shrink(_ t: any MTLTexture) {
+    guard t.mipmapLevelCount > 1, let b = Drawing.queue.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else { return }
+    e.generateMipmaps(for: t); e.endEncoding(); b.commit(); b.waitUntilCompleted()
   }
   /// The whole picture's average.
-  var average: SIMD4<Float> { levels[levels.count - 1].pixels[0] }
+  private(set) lazy var average: SIMD4<Float> = { var c = SIMD4<Float>.zero; _simRow(picture, level: picture.mipmapLevelCount - 1, x: 0, y: 0, &c, 1, write: false); return c }()
+  /// The light it gives as surroundings, worked out once.
+  /// The cube's sides in linear light with their edges twice, for a background. Nothing where they would take much memory.
+  private(set) lazy var sides: (pixels: UnsafeMutablePointer<UInt16>, side: Int)? = {
+    guard scn_pictures_fit(), let cube, cube.width <= 1536, cube.pixelFormat == .rgba8Unorm_srgb || cube.pixelFormat == .rgba8Unorm, let from = _simMemory(cube) else { return nil }
+    let side = cube.width, pixels = UnsafeMutablePointer<UInt16>.allocate(capacity: 6 * (side + 2) * (side + 2) * 4)
+    scn_sky_sides(from.bytes.assumingMemoryBound(to: UInt8.self), Int64(from.stride), Int64(from.slice), Int32(side), cube.pixelFormat == .rgba8Unorm_srgb, pixels); hasSides = pixels
+    return (pixels, side)
+  }()
+  private var hasSides: UnsafeMutablePointer<UInt16>?
+  var soft: [SIMD4<Float>]?, rough: (any MTLTexture)?
+
+  /// A cube's sides out of a strip or a cross.
+  lazy var cube: (any MTLTexture)? = {
+    let w = picture.width, h = picture.height; guard let layout = Around.layout(w, h) else { return nil }
+    let places: [(Int, Int)], columns: Int, rows: Int
+    switch layout {
+    case .across: (places, columns, rows) = ((0..<6).map { ($0, 0) }, 6, 1)
+    case .down: (places, columns, rows) = ((0..<6).map { (0, $0) }, 1, 6)
+    case .cross: (places, columns, rows) = ([(2, 1), (0, 1), (1, 0), (1, 2), (1, 1), (3, 1)], 4, 3)
+    case .tallCross: (places, columns, rows) = ([(2, 1), (0, 1), (1, 0), (1, 2), (1, 1), (1, 3)], 3, 4)
+    default: return nil
+    }
+    let side = max(1, min(w / columns, h / rows)), d = MTLTextureDescriptor.textureCubeDescriptor(pixelFormat: picture.pixelFormat, size: side, mipmapped: true); d.usage = .shaderRead
+    guard let t = Drawing.device.makeTexture(descriptor: d) else { return nil }
+    var bytes = [UInt32](repeating: 0, count: side * side)
+    for (face, place) in places.enumerated() {
+      picture.getBytes(&bytes, bytesPerRow: side * 4, from: MTLRegionMake2D(place.0 * w / columns, place.1 * h / rows, side, side), mipmapLevel: 0)
+      if layout == .tallCross, face == 5 { bytes.reverse() }
+      t.replace(region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, slice: face, withBytes: bytes, bytesPerRow: side * 4, bytesPerImage: side * side * 4)
+    }
+    Texture.shrink(t); return t
+  }()
 }
 func linear(_ c: CGColor) -> SIMD4<Float> {
   let v = c._simComponents; func part(_ x: Double) -> Float { let x = Float(x); return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
@@ -58,13 +97,18 @@ open class SCNMaterialProperty: NSObject {
   public convenience init(contents: Any) { self.init(); self.contents = contents }
   init(_ first: Any?) { given = first; super.init() }
   public override init() { given = nil; super.init() }
-  private var given: Any?, made: Texture??, tweens = Tweens()
+  private var given: Any?, made: Texture??, tweens = Tweens(), bright: CGFloat = 1
+  public let _moves = _SCNMoves(["contents": "color", "intensity": "intensity"])
   var plain = false   // a normal map or a number, not a color
   open var contents: Any? {
     get { given }
     set { let old = seen; given = newValue; if color != nil { tweens.change("color", from: old) } else { Changes.note() }; made = nil }
   }
-  open var intensity: CGFloat = 1 { didSet { Changes.note() } }
+  open var intensity: CGFloat {
+    get { bright }
+    set { let old = tweens.seen("intensity", SIMD4(repeating: Float(bright))); bright = newValue; tweens.change("intensity", from: old) }
+  }
+  var seenIntensity: Float { _moves.seen("intensity", tweens.seen("intensity", SIMD4(repeating: Float(bright)))).x }
   open var minificationFilter = SCNFilterMode.linear
   open var magnificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
   open var mipFilter = SCNFilterMode.nearest { didSet { Changes.note() } }
@@ -86,15 +130,15 @@ open class SCNMaterialProperty: NSObject {
     default: nil
     }
   }
-  var seen: SIMD4<Float> { let c = tweens.seen("color", color ?? texture?.average ?? SIMD4(0, 0, 0, 1)); return SIMD4(c.xyz * Float(intensity), c.w) }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
+  var seen: SIMD4<Float> { let c = _moves.seen("color", tweens.seen("color", color ?? texture?.average ?? SIMD4(0, 0, 0, 1))); return SIMD4(c.xyz * seenIntensity, c.w) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
   var texture: Texture? {
     if let made { return made }
     guard color == nil else { made = .some(nil); return nil }
     // Materials of one scene often name the same file.
     let name = (given as? URL).map { $0.path + (plain ? " plain" : "") }
     if let name, let t = Self.shared[name]?.texture { made = .some(t); return t }
-    let t = picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
+    let t = (given as? any MTLTexture).map { Texture($0) } ?? picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
     if let name, let t { Self.shared = Self.shared.filter { $0.value.texture != nil }; Self.shared[name] = Shared(texture: t) }
     return t
   }
@@ -132,16 +176,19 @@ open class SCNMaterial: NSObject, NSCopying {
   open var name: String?
   public let diffuse = SCNMaterialProperty(UIColor.white), ambient = SCNMaterialProperty(UIColor.white), specular = SCNMaterialProperty(UIColor.black), emission = SCNMaterialProperty(UIColor.black)
   public let transparent = SCNMaterialProperty(), reflective = SCNMaterialProperty(UIColor.black), multiply = SCNMaterialProperty(UIColor.white), normal = SCNMaterialProperty(), displacement = SCNMaterialProperty()
-  public let ambientOcclusion = SCNMaterialProperty(), selfIllumination = SCNMaterialProperty(UIColor.black), metalness = SCNMaterialProperty(0.0), roughness = SCNMaterialProperty(1.0), clearCoat = SCNMaterialProperty(), clearCoatRoughness = SCNMaterialProperty(), clearCoatNormal = SCNMaterialProperty()
+  public let ambientOcclusion = SCNMaterialProperty(), selfIllumination = SCNMaterialProperty(UIColor.black), metalness = SCNMaterialProperty(0.0), roughness = SCNMaterialProperty(0.2), clearCoat = SCNMaterialProperty(), clearCoatRoughness = SCNMaterialProperty(), clearCoatNormal = SCNMaterialProperty()
   open var lightingModel = LightingModel.blinn { didSet { Changes.note() } }
   open var shininess: CGFloat = 1 { didSet { Changes.note() } }
   open var locksAmbientWithDiffuse = true, fresnelExponent: CGFloat = 0, isLitPerPixel = true
   private var alpha: CGFloat = 1, tweens = Tweens()
+  public let _moves = _SCNMoves(["transparency": "t"], rest: true)
+  func change(argument name: String, from old: SIMD4<Float>) { tweens.change("argument " + name, from: old) }
+  func seen(argument name: String, _ model: SIMD4<Float>) -> SIMD4<Float> { _moves.seen(name, tweens.seen("argument " + name, model)) }
   open var transparency: CGFloat {
     get { alpha }
     set { let old = tweens.seen("t", SIMD4(repeating: Float(alpha))); alpha = newValue; tweens.change("t", from: old) }
   }
-  var seenTransparency: Float { tweens.seen("t", SIMD4(repeating: Float(alpha))).x }
+  var seenTransparency: Float { _moves.seen("t", tweens.seen("t", SIMD4(repeating: Float(alpha)))).x }
   open var transparencyMode = SCNTransparencyMode.aOne { didSet { Changes.note() } }
   open var isDoubleSided = false { didSet { Changes.note() } }
   open var fillMode = SCNFillMode.fill { didSet { Changes.note() } }
@@ -150,17 +197,24 @@ open class SCNMaterial: NSObject, NSCopying {
   open var writesToDepthBuffer = true { didSet { Changes.note() } }
   open var readsFromDepthBuffer = true { didSet { Changes.note() } }
   open var colorBufferWriteMask = SCNColorMask.all { didSet { Changes.note() } }
-  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
+  open var program: Any?
+  /// What the shader modifiers' own arguments are.
+  var arguments: [String: Any] = [:]
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { set(value, key) }
+  /*override*/ open func value(forKey key: String) -> Any? { get(key) }
+  /*override*/ open func setValue(_ value: Any?, forKeyPath path: String) { set(value, path: path) }
   public override init() { super.init(); normal.plain = true; metalness.plain = true; roughness.plain = true; ambientOcclusion.plain = true }
   public required init?(coder: NSCoder) { nil }
-  private var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) || all.contains { $0.moving } }
+  var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
+  var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any }
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNMaterial()
     for (a, b) in zip(all, c.all) {
       b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.magnificationFilter, a.mipFilter)
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
+    (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
     (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
     return c
   }
@@ -177,17 +231,29 @@ open class SCNLight: NSObject, NSCopying {
     public static let IES = Self(rawValue: "ies"), probe = Self(rawValue: "probe"), area = Self(rawValue: "area")
   }
   private var tweens = Tweens(), strength: CGFloat = 1000, tint: Any = UIColor.white
+  public let _moves = _SCNMoves(["color": "color", "intensity": "i"])
   open var name: String?
   open var type = LightType.omni { didSet { Changes.note() } }
   open var color: Any { get { tint } set { let old = seenColor; tint = newValue; tweens.change("color", from: old) } }
   open var intensity: CGFloat { get { strength } set { let old = tweens.seen("i", SIMD4(repeating: Float(strength))); strength = newValue; tweens.change("i", from: old) } }
-  var seenColor: SIMD4<Float> { tweens.seen("color", (tint as? UIColor).map { linear($0.cgColor) } ?? linear(tint as! CGColor)) }
+  var seenColor: SIMD4<Float> { _moves.seen("color", tweens.seen("color", (tint as? UIColor).map { linear($0.cgColor) } ?? linear(tint as! CGColor))) }
   /// Its light, where 1 is the usual 1000 lumens.
-  var light: SIMD3<Float> { seenColor.xyz * (tweens.seen("i", SIMD4(repeating: Float(strength))).x / 1000) }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
-  open var temperature: CGFloat = 6500
+  var light: SIMD3<Float> { warmth * seenColor.xyz * (_moves.seen("i", tweens.seen("i", SIMD4(repeating: Float(strength)))).x / 1000) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
+  open var temperature: CGFloat = 6500 { didSet { Changes.note() } }
+  /// The color of something that glows at this temperature, where 6500 K is white, after Kim and others, "Design of Advanced Color Temperature Control System"
+  private var warmth: SIMD3<Float> {
+    func glow(_ t: Double) -> SIMD3<Double> {
+      let t = max(1667, min(25000, t)), x = t < 4000 ? -0.2661239e9 / (t * t * t) - 0.2343589e6 / (t * t) + 0.8776956e3 / t + 0.179910 : -3.0258469e9 / (t * t * t) + 2.1070379e6 / (t * t) + 0.2226347e3 / t + 0.240390
+      let c = t < 2222 ? (-1.1063814, -1.34811020, 2.18555832, -0.20219683) : t < 4000 ? (-0.9549476, -1.37418593, 2.09137015, -0.16748867) : (3.0817580, -5.87338670, 3.75112997, -0.37001483)
+      let y = ((c.0 * x + c.1) * x + c.2) * x + c.3, a = x / y, b = (1 - x - y) / y
+      return SIMD3(3.2406 * a - 1.5372 - 0.4986 * b, -0.9689 * a + 1.8758 + 0.0415 * b, 0.0557 * a - 0.2040 + 1.0570 * b)
+    }
+    if temperature == 6500 { return .one }
+    let c = simd_max(glow(Double(temperature)) / glow(6500), .zero); return SIMD3<Float>(c / max(c.max(), 1e-6))
+  }
   open var castsShadow = false { didSet { Changes.note() } }
-  open var shadowColor: Any = UIColor(white: 0, alpha: 0.5) { didSet { Changes.note() } }
+  open var shadowColor: Any = UIColor.black { didSet { Changes.note() } }
   open var shadowRadius: CGFloat = 3 { didSet { Changes.note() } }
   open var shadowMapSize = CGSize.zero, shadowSampleCount = 0, shadowMode = SCNShadowMode.forward, shadowBias: CGFloat = 1, automaticallyAdjustsShadowProjection = true, maximumShadowDistance: CGFloat = 100, forcesBackFaceCasters = false, sampleDistributedShadowMaps = false, shadowCascadeCount = 1, shadowCascadeSplittingFactor: CGFloat = 0.15
   open var orthographicScale: CGFloat = 1, zNear: CGFloat = 1, zFar: CGFloat = 100
@@ -210,6 +276,7 @@ open class SCNLight: NSObject, NSCopying {
 public enum SCNCameraProjectionDirection: Int, Sendable { case vertical, horizontal }
 open class SCNCamera: NSObject, NSCopying {
   private var tweens = Tweens(), view: CGFloat = 60, scale = 1.0, fixed: simd_float4x4?
+  public let _moves = _SCNMoves(["fieldOfView": "fov", "yFov": "fov", "xFov": "fov", "orthographicScale": "scale"], rest: true)
   open var name: String?
   open var fieldOfView: CGFloat { get { view } set { let old = tweens.seen("fov", SIMD4(repeating: Float(view))); view = newValue; fixed = nil; tweens.change("fov", from: old) } }
   open var orthographicScale: Double { get { scale } set { let old = tweens.seen("scale", SIMD4(repeating: Float(scale))); scale = newValue; fixed = nil; tweens.change("scale", from: old) } }
@@ -222,13 +289,42 @@ open class SCNCamera: NSObject, NSCopying {
   open var focalLength: CGFloat { get { sensorHeight / 2 / tan(view * .pi / 360) } set { fieldOfView = 360 / .pi * atan(sensorHeight / 2 / newValue) } }
   open var sensorHeight: CGFloat = 24
   open var categoryBitMask = -1 { didSet { Changes.note() } }
-  open var wantsDepthOfField = false, focusDistance: CGFloat = 2.5, fStop: CGFloat = 5.6, apertureBladeCount = 6, motionBlurIntensity: CGFloat = 0, wantsHDR = false, exposureOffset: CGFloat = 0, averageGray: CGFloat = 0.18, whitePoint: CGFloat = 1
-  open var wantsExposureAdaptation = true, minimumExposure: CGFloat = -15, maximumExposure: CGFloat = 15, bloomIntensity: CGFloat = 0, bloomThreshold: CGFloat = 1, bloomBlurRadius: CGFloat = 4, vignettingPower: CGFloat = 0, vignettingIntensity: CGFloat = 0
-  open var colorFringeStrength: CGFloat = 0, colorFringeIntensity: CGFloat = 1, saturation: CGFloat = 1, contrast: CGFloat = 0, screenSpaceAmbientOcclusionIntensity: CGFloat = 0, screenSpaceAmbientOcclusionRadius: CGFloat = 5
-  public let colorGrading = SCNMaterialProperty()
+  open var wantsDepthOfField = false { didSet { Changes.note() } }
+  open var wantsHDR = false { didSet { Changes.note() } }
+  open var exposureAdaptationBrighteningSpeedFactor: CGFloat = 0.4, exposureAdaptationDarkeningSpeedFactor: CGFloat = 0.6
+  open var wantsExposureAdaptation = true { didSet { Changes.note() } }
+  open var focalBlurSampleCount = 25 { didSet { Changes.note() } }
+  open var bloomIterationCount = 1 { didSet { Changes.note() } }
+  open var apertureBladeCount = 6
+  // Numbers of its effects. All of them can be animated.
+  private var effects: [String: CGFloat] = ["focusDistance": 2.5, "fStop": 5.6, "exposureOffset": 0, "averageGray": 0.18, "whitePoint": 1, "minimumExposure": -15, "maximumExposure": 15, "bloomIntensity": 0, "bloomThreshold": 0.5, "bloomBlurRadius": 4, "bloomIterationSpread": 0, "vignettingIntensity": 1, "vignettingPower": 0, "saturation": 1, "contrast": 0, "colorFringeStrength": 0, "colorFringeIntensity": 1]
+  private func set(_ name: String, _ value: CGFloat) { let old = seen(name); effects[name] = value; tweens.change(name, from: SIMD4(repeating: old)) }
+  func seen(_ name: String) -> Float { _moves.seen(name, tweens.seen(name, SIMD4(repeating: Float(effects[name]!)))).x }
+  open var focusDistance: CGFloat { get { effects["focusDistance"]! } set { set("focusDistance", newValue) } }
+  open var fStop: CGFloat { get { effects["fStop"]! } set { set("fStop", newValue) } }
+  open var exposureOffset: CGFloat { get { effects["exposureOffset"]! } set { set("exposureOffset", newValue) } }
+  open var averageGray: CGFloat { get { effects["averageGray"]! } set { set("averageGray", newValue) } }
+  open var whitePoint: CGFloat { get { effects["whitePoint"]! } set { set("whitePoint", newValue) } }
+  open var minimumExposure: CGFloat { get { effects["minimumExposure"]! } set { set("minimumExposure", newValue) } }
+  open var maximumExposure: CGFloat { get { effects["maximumExposure"]! } set { set("maximumExposure", newValue) } }
+  open var bloomIntensity: CGFloat { get { effects["bloomIntensity"]! } set { set("bloomIntensity", newValue) } }
+  open var bloomThreshold: CGFloat { get { effects["bloomThreshold"]! } set { set("bloomThreshold", newValue) } }
+  open var bloomBlurRadius: CGFloat { get { effects["bloomBlurRadius"]! } set { set("bloomBlurRadius", newValue) } }
+  open var bloomIterationSpread: CGFloat { get { effects["bloomIterationSpread"]! } set { set("bloomIterationSpread", newValue) } }
+  open var vignettingIntensity: CGFloat { get { effects["vignettingIntensity"]! } set { set("vignettingIntensity", newValue) } }
+  open var vignettingPower: CGFloat { get { effects["vignettingPower"]! } set { set("vignettingPower", newValue) } }
+  open var saturation: CGFloat { get { effects["saturation"]! } set { set("saturation", newValue) } }
+  open var contrast: CGFloat { get { effects["contrast"]! } set { set("contrast", newValue) } }
+  open var colorFringeStrength: CGFloat { get { effects["colorFringeStrength"]! } set { set("colorFringeStrength", newValue) } }
+  open var colorFringeIntensity: CGFloat { get { effects["colorFringeIntensity"]! } set { set("colorFringeIntensity", newValue) } }
+  open var screenSpaceAmbientOcclusionRadius: CGFloat = 5
+  open var screenSpaceAmbientOcclusionIntensity: CGFloat = 0 { didSet { if screenSpaceAmbientOcclusionIntensity != 0 { lacks("ambient occlusion on the screen") } } }
+  open var motionBlurIntensity: CGFloat = 0 { didSet { if motionBlurIntensity != 0 { lacks("motion blur") } } }
+  private func lacks(_ what: String) { Missing.tell("a camera's \(what) isn't drawn yet.") }
+  public let colorGrading: SCNMaterialProperty = { let p = SCNMaterialProperty(); p.plain = true; return p }()
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
-  var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
   open var projectionTransform: SCNMatrix4 { get { SCNMatrix4(projection(1)) } set { fixed = simd_float4x4(newValue); Changes.note() } }
   open func projectionTransform(withViewportSize size: CGSize) -> SCNMatrix4 { SCNMatrix4(projection(size.height > 0 ? Float(size.width / size.height) : 1)) }
   /// To a cube from -1 to 1. `reach` is how near and far there is something to see.
@@ -237,16 +333,18 @@ open class SCNCamera: NSObject, NSCopying {
     var near = Float(zNear), far = Float(zFar)
     if automaticallyAdjustsZRange, let reach { far = max(reach.1 * 1.01, 0.001); near = usesOrthographicProjection ? reach.0 : max(reach.0 * 0.99, far / 5000) }
     if usesOrthographicProjection {
-      let s = tweens.seen("scale", SIMD4(repeating: Float(scale))).x, (x, y) = projectionDirection == .vertical ? (s * aspect, s) : (s, s / aspect)
+      let s = _moves.seen("scale", tweens.seen("scale", SIMD4(repeating: Float(scale)))).x, (x, y) = projectionDirection == .vertical ? (s * aspect, s) : (s, s / aspect)
       return simd_float4x4(columns: (SIMD4(1 / x, 0, 0, 0), SIMD4(0, 1 / y, 0, 0), SIMD4(0, 0, -2 / (far - near), 0), SIMD4(0, 0, -(far + near) / (far - near), 1)))
     }
-    let f = 1 / tan(tweens.seen("fov", SIMD4(repeating: Float(view))).x * .pi / 360), (x, y) = projectionDirection == .vertical ? (f / aspect, f) : (f, f * aspect)
+    let f = 1 / tan(_moves.seen("fov", tweens.seen("fov", SIMD4(repeating: Float(view)))).x * .pi / 360), (x, y) = projectionDirection == .vertical ? (f / aspect, f) : (f, f * aspect)
     return simd_float4x4(columns: (SIMD4(x, 0, 0, 0), SIMD4(0, y, 0, 0), SIMD4(0, 0, -(far + near) / (far - near), -1), SIMD4(0, 0, -2 * far * near / (far - near), 0)))
   }
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNCamera()
     (c.name, c.view, c.scale, c.fixed, c.projectionDirection, c.zNear, c.zFar, c.automaticallyAdjustsZRange, c.usesOrthographicProjection) = (name, view, scale, fixed, projectionDirection, zNear, zFar, automaticallyAdjustsZRange, usesOrthographicProjection)
-    c.fixed = fixed; c.categoryBitMask = categoryBitMask
+    c.fixed = fixed; c.categoryBitMask = categoryBitMask; c.sensorHeight = sensorHeight; c.effects = effects
+    (c.wantsHDR, c.wantsDepthOfField, c.wantsExposureAdaptation, c.focalBlurSampleCount, c.bloomIterationCount, c.apertureBladeCount) = (wantsHDR, wantsDepthOfField, wantsExposureAdaptation, focalBlurSampleCount, bloomIterationCount, apertureBladeCount)
+    (c.exposureAdaptationBrighteningSpeedFactor, c.exposureAdaptationDarkeningSpeedFactor) = (exposureAdaptationBrighteningSpeedFactor, exposureAdaptationDarkeningSpeedFactor); c.colorGrading.contents = colorGrading.contents
     return c
   }
 }

@@ -1,15 +1,22 @@
 @_exported import AppIntents
 @_exported import SwiftUI
 
-extension IntentResult where Self == IntentResultContainer<Never> {
-  public static func result(view: some View) -> Self { Self(_value: nil, view: view) }
-  public static func result(dialog: IntentDialog, view: some View) -> Self { Self(_value: nil, dialog: dialog, view: view) }
-}
 extension IntentResult {
-  public static func result<V>(value: V, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, view: view) }
-  public static func result<V>(value: V, dialog: IntentDialog, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, view: view) }
+  public static func result<S: View>(view: S) -> Self where Self == IntentResultContainer<Never, Never, S, Never> { Self(_value: nil, view: view) }
+  public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
+  public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: view) }
+  public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
 }
-@MainActor private func run(_ intent: some AppIntent) { Task { do { _ = try await intent.perform() } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) } } }
+@MainActor private func run(_ intent: some AppIntent) {
+  OpenURLIntent._open = { EnvironmentValues().openURL($0) }
+  Task {
+    do {
+      // What the result opens runs next, as when Apple's system runs the intent.
+      var next: (any AppIntent)? = intent
+      while let one = next { next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
+    } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) }
+  }
+}
 extension Button {
   @preconcurrency @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
 }
@@ -42,10 +49,27 @@ private struct SiriTipStyleKey: EnvironmentKey { static let defaultValue = SiriT
 extension EnvironmentValues { public var siriTipViewStyle: SiriTipViewStyle { get { self[SiriTipStyleKey.self] } set { self[SiriTipStyleKey.self] = newValue } } }
 extension View { public func siriTipViewStyle(_ style: SiriTipViewStyle) -> some View { environment(\.siriTipViewStyle, style) } }
 /// Opens the app's page in Shortcuts, which isn't here
-public struct ShortcutsLink: View { let action: () -> Void; public init(action: @escaping () -> Void = {}) { self.action = action }; public var body: some View { Button(action: action) { Label("Shortcuts", systemImage: "square.2.layers.3d") }.buttonStyle(.bordered) } }
-public struct ShortcutsLinkStyle: Hashable, Sendable {
-  let name: String
-  public static let automatic = Self(name: "automatic"), automaticOutline = Self(name: "automaticOutline"), light = Self(name: "light"), lightOutline = Self(name: "lightOutline"), dark = Self(name: "dark"), darkOutline = Self(name: "darkOutline")
+public struct ShortcutsLink: View {
+  let action: () -> Void
+  @Environment(\.shortcutsLinkStyle) private var style
+  @Environment(\.colorScheme) private var scheme
+  public init(action: @escaping () -> Void = {}) { self.action = action }
+  public var body: some View {
+    let isDark = style.look == .dark || style.look == .automatic && scheme == .light
+    let front = isDark ? Color.white : .black, shape = RoundedRectangle(cornerRadius: 10)
+    Button(action: action) {
+      Label("Shortcuts", systemImage: "square.2.layers.3d").font(.body.weight(.medium)).foregroundStyle(front).padding(.horizontal, 16).padding(.vertical, 10)
+        .background(isDark ? Color.black : .white, in: shape)
+        .overlay { if style.hasOutline { shape.strokeBorder(front.opacity(0.4), lineWidth: 1) } }
+    }.buttonStyle(.plain)
+  }
 }
-/// Accepted, but the button keeps its look.
-extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { self } }
+public struct ShortcutsLinkStyle: Hashable, Sendable {
+  enum Look { case automatic, light, dark }
+  let look: Look, hasOutline: Bool
+  public static let automatic = Self(look: .automatic, hasOutline: false), light = Self(look: .light, hasOutline: false), dark = Self(look: .dark, hasOutline: false)
+  public static let automaticOutline = Self(look: .automatic, hasOutline: true), lightOutline = Self(look: .light, hasOutline: true), darkOutline = Self(look: .dark, hasOutline: true)
+}
+private struct ShortcutsLinkStyleKey: EnvironmentKey { static let defaultValue = ShortcutsLinkStyle.automatic }
+extension EnvironmentValues { fileprivate var shortcutsLinkStyle: ShortcutsLinkStyle { get { self[ShortcutsLinkStyleKey.self] } set { self[ShortcutsLinkStyleKey.self] = newValue } } }
+extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { environment(\.shortcutsLinkStyle, style) } }

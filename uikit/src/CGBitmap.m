@@ -458,6 +458,7 @@ void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGP
 void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, CGGradientDrawingOptions o) {
   Fill(c, g, SR_GRADIENT_RADIAL, a, r0, b, r1, o);
 }
+void CGContextDrawConicGradient(CGContextRef c, CGGradientRef g, CGPoint center, CGFloat angle) { Fill(c, g, SR_GRADIENT_CONIC, center, angle, center, 0, 0); }
 
 #pragma mark For compiler/overlay/CoreGraphics, which gives Swift code CGFont, CGPDFDocument and what CoreText and ImageIO need
 

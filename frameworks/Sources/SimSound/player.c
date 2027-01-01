@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -49,6 +50,9 @@ struct simsound_player {
     double jump;
     void (*ended)(void *);
     void *context;
+    simsound_filter filter;
+    void *filtering; // its context
+    int begins; // the filter gets the first samples after a start or a jump
 };
 
 /// Guards everything in this file.
@@ -270,6 +274,16 @@ static clip *open_clip(const char *location, double from, double rate, int again
     return c;
 }
 
+int simsound_memory_file(const void *bytes, size_t count) {
+    int file = memfd_create("sound", MFD_CLOEXEC);
+    for (size_t at = 0; file >= 0 && at < count;) {
+        ssize_t n = write(file, (const char *)bytes + at, count - at);
+        if (n > 0) at += (size_t)n;
+        else if (n == 0 || errno != EINTR) { close(file); file = -1; }
+    }
+    return file;
+}
+
 // ---- Players ----
 
 /// Whether the clip has, or will soon have, this second. Then `place` is where.
@@ -319,7 +333,7 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
         p->volume += p->step;
         if ((p->step >= 0) == (p->volume >= p->target)) p->volume = p->target;
     }
-    int quiet = p->ending || p->jumps;
+    const int was_ending = p->ending, jumped = p->jumps, quiet = was_ending || jumped;
     to[0] = quiet ? 0 : p->volume * fminf(1, 1 - p->pan);
     to[1] = quiet ? 0 : p->volume * fminf(1, 1 + p->pan);
     if (p->fresh) memcpy(p->gain, to, sizeof to);
@@ -330,23 +344,32 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
     for (uint32_t i = 0; i < frames; i++) {
         const int16_t *frame = next(p, &over);
         if (!frame) { if (!over) p->waited += (int)(frames - i); break; }
-        for (int c = 0; c < 2; c++) {
-            // Gains change along the block, so that nothing clicks.
-            float gain = p->gain[c] + (to[c] - p->gain[c]) * (float)(i + 1) / (float)frames, value = (float)frame[c] / 32768 * gain;
-            samples[i * 2 + (uint32_t)c] = value;
-            sum[c] += value * value; peak[c] = fmaxf(peak[c], fabsf(value));
-        }
+        for (int c = 0; c < 2; c++) samples[i * 2 + (uint32_t)c] = (float)frame[c] / 32768;
+    }
+    if (p->filter) {
+        // Without the lock, because this is the app's code. Closing the player waits for it.
+        double at = fmax(0, p->clip->from + (double)(p->place - (over ? 0 : frames)) / RATE * p->clip->rate);
+        int state = (p->begins ? SIMSOUND_BEGINS : 0) | (over ? SIMSOUND_ENDS : 0);
+        p->begins = 0;
+        pthread_mutex_unlock(&lock);
+        p->filter(p->filtering, samples, frames, at, state);
+        pthread_mutex_lock(&lock);
+    }
+    for (uint32_t i = 0; i < frames; i++) for (int c = 0; c < 2; c++) {
+        // Gains change along the block, so that nothing clicks.
+        float *value = &samples[i * 2 + (uint32_t)c];
+        *value *= p->gain[c] + (to[c] - p->gain[c]) * (float)(i + 1) / (float)frames;
+        sum[c] += *value * *value; peak[c] = fmaxf(peak[c], fabsf(*value));
     }
     memcpy(p->gain, to, sizeof to);
     for (int c = 0; c < 2; c++) {
         p->average[c] += (sqrtf(sum[c] / (float)frames) - p->average[c]) * 0.2f;
         p->peak[c] = fmaxf(peak[c], p->peak[c] * 0.95f);
     }
-    if (p->jumps) { p->jumps = 0; if (!over && !p->ending) go(p, p->jump + (double)frames / RATE * p->rate); }
+    if (jumped) { p->jumps = 0; p->begins = 1; if (!over && !p->ending) go(p, p->jump + (double)frames / RATE * p->rate); }
     if (!p->clip->kept) { p->clip->read = p->place; pthread_cond_broadcast(&moved); }
     simsound_voice *done = NULL;
-    int was_ending = p->ending;
-    if (over || p->ending) { done = p->voice; p->voice = NULL; p->ending = 0; }
+    if (over || was_ending) { done = p->voice; p->voice = NULL; p->ending = 0; }
     void (*ended)(void *) = over && !was_ending ? p->ended : NULL;
     void *of = p->context;
     if (ended && done) { telling = p; teller = pthread_self(); }
@@ -400,6 +423,8 @@ void simsound_player_close(simsound_player *p) {
     free(p->location); free(p);
 }
 
+void simsound_player_set_filter(simsound_player *p, simsound_filter filter, void *context) { p->filter = filter; p->filtering = context; p->begins = 1; }
+
 void simsound_player_prepare(simsound_player *p, double seconds) {
     pthread_mutex_lock(&lock);
     if (!p->voice) go(p, seconds);
@@ -418,7 +443,7 @@ void simsound_player_play(simsound_player *p, double seconds, double rate, int l
     pthread_mutex_unlock(&lock);
     if (!start) return;
     const char *slash = strrchr(p->location, '/');
-    simsound_note(slash ? slash + 1 : p->location);
+    simsound_note(!strncmp(p->location, "/proc/", 6) ? "sound without a name" : slash ? slash + 1 : p->location);
     // Two threads that start one player at once would be the app's mistake.
     simsound_voice *voice = simsound_voice_start(render, p);
     pthread_mutex_lock(&lock);

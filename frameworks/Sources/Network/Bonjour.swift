@@ -1,5 +1,5 @@
 import Dispatch
-import dnssd
+@_exported import dnssd
 import Foundation
 import Glibc
 

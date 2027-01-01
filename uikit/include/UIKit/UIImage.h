@@ -127,6 +127,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 UIKIT_EXTERN void UIImageWriteToSavedPhotosAlbum(UIImage *image, id _Nullable completionTarget, SEL _Nullable completionSelector, void *_Nullable contextInfo);
 UIKIT_EXTERN NSData *_Nullable UIImagePNGRepresentation(UIImage *image);
 UIKIT_EXTERN NSData *_Nullable UIImageJPEGRepresentation(UIImage *image, CGFloat quality);
+UIKIT_EXTERN NSData *_Nullable UIImageHEICRepresentation(UIImage *image);
 UIKIT_EXTERN void UIGraphicsBeginImageContext(CGSize size);
 UIKIT_EXTERN void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale);
 UIKIT_EXTERN UIImage *_Nullable UIGraphicsGetImageFromCurrentImageContext(void);

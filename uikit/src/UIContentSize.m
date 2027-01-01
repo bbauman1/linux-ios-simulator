@@ -76,6 +76,12 @@ static Size SizeFor(NSString *style, NSInteger category) {
     styles = @[ UIFontTextStyleLargeTitle, UIFontTextStyleTitle1, UIFontTextStyleTitle2, UIFontTextStyleTitle3, UIFontTextStyleHeadline, UIFontTextStyleBody,
                 UIFontTextStyleCallout, UIFontTextStyleSubheadline, UIFontTextStyleFootnote, UIFontTextStyleCaption1, UIFontTextStyleCaption2 ];
   });
+  // Apple describes these two as larger, bold titles. Their sizes are guesses: 36 and 28 points at the usual text size.
+  BOOL largest = [style isEqualToString:UIFontTextStyleExtraLargeTitle];
+  if (largest || [style isEqualToString:UIFontTextStyleExtraLargeTitle2]) {
+    Size z = kSizes[category < 0 ? kLarge : category][0]; double k = (largest ? 36 : 28) / 34.0;
+    return (Size){round(z.size * k), round(z.line * k)};
+  }
   NSUInteger i = style ? [styles indexOfObject:style] : NSNotFound;
   return kSizes[category < 0 ? kLarge : category][i == NSNotFound ? 5 : i];
 }
@@ -84,7 +90,7 @@ static NSInteger IndexIn(UITraitCollection *t) { NSInteger i = t ? Index(t.prefe
 UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *t) {
   NSInteger now = IndexIn(t);
   Size z = SizeFor(style, now);
-  UIFont *f = [UIFont systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : UIFontWeightRegular];
+  UIFont *f = [UIFont systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : [style hasPrefix:UIFontTextStyleExtraLargeTitle] ? UIFontWeightBold : UIFontWeightRegular];
   f.simLineGap = MAX(0, z.line - f.lineHeight);
   f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : SIMPreferredFont(style, [UITraitCollection simStyle:0 elevated:NO size:i]); };
   return f;

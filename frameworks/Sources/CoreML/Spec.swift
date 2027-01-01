@@ -58,13 +58,13 @@ struct Message {
 /// Create ML makes such models from tables. Neural networks aren't run.
 final class Runner: @unchecked Sendable {
     typealias Values = [String: MLFeatureValue]
-    let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
+    let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], states: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
     private(set) var labels: [Any]?
     private var run: (Values) throws -> Values = { $0 }
 
     init(_ model: Message) throws {
         let about = try model.message(2)
-        inputs = try about.messages(1).map(MLFeatureDescription.init); outputs = try about.messages(10).map(MLFeatureDescription.init)
+        inputs = try about.messages(1).map(MLFeatureDescription.init); outputs = try about.messages(10).map(MLFeatureDescription.init); states = try about.messages(13).map(MLFeatureDescription.init)
         predicted = about.text(11); probabilities = about.text(12); metadata = try about.message(100)
         let result = predicted.isEmpty ? outputs.first?.name ?? "" : predicted
 

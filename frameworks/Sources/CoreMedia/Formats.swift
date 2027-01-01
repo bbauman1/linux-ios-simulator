@@ -25,10 +25,10 @@ public final class CMFormatDescription: Hashable, @unchecked Sendable {
     public static let mpeg4AAC = Self(string: "aac "), linearPCM = Self(string: "lpcm"), appleLossless = Self(string: "alac"), opus = Self(string: "opus"), flac = Self(string: "flac"), ac3 = Self(string: "ac-3"), enhancedAC3 = Self(string: "ec-3"), mpegLayer3 = Self(string: ".mp3"), mpeg4AAC_HE = Self(string: "aach"), uLaw = Self(string: "ulaw"), aLaw = Self(string: "alaw"), webVTT = Self(string: "wvtt"), mobile3GPPText = Self(string: "tx3g")
     public static let pixelFormat_32ARGB = Self(rawValue: 32), pixelFormat_32BGRA = Self(string: "BGRA"), pixelFormat_24RGB = Self(rawValue: 24), pixelFormat_422YpCbCr8 = Self(string: "2vuy") }
   public let mediaType: MediaType, mediaSubType: MediaSubType, dimensions: CMVideoDimensions
-  let sound: UnsafeMutablePointer<AudioStreamBasicDescription>?, cookie: Data?, facts: [String: AnyObject], parameterSets: [Data], lengthSize: Int32, kept: [UnsafePointer<UInt8>]
+  let sound: UnsafeMutablePointer<AudioStreamBasicDescription>?, cookie: Data?, facts: [String: AnyObject], sets: [Data], lengthSize: Int32, kept: [UnsafePointer<UInt8>]
   public init(_mediaType: MediaType, subType: MediaSubType, dimensions: CMVideoDimensions = CMVideoDimensions(), sound: AudioStreamBasicDescription? = nil, cookie: Data? = nil, facts: [String: AnyObject] = [:], parameterSets: [Data] = [], lengthSize: Int32 = 4) {
-    mediaType = _mediaType; mediaSubType = subType; self.dimensions = dimensions; self.cookie = cookie; self.facts = facts; self.parameterSets = parameterSets; self.lengthSize = lengthSize
-    kept = parameterSets.map { d in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: max(1, d.count)); d.copyBytes(to: p, count: d.count); return UnsafePointer(p) }
+    mediaType = _mediaType; mediaSubType = subType; self.dimensions = dimensions; self.cookie = cookie; self.facts = facts; sets = parameterSets; self.lengthSize = lengthSize
+    kept = (parameterSets + (cookie.map { [$0] } ?? [])).map { d in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: max(1, d.count)); d.copyBytes(to: p, count: d.count); return UnsafePointer(p) }
     self.sound = sound.map { let p = UnsafeMutablePointer<AudioStreamBasicDescription>.allocate(capacity: 1); p.initialize(to: $0); return p }
   }
   deinit { sound?.deallocate(); kept.forEach { $0.deallocate() } }
@@ -51,7 +51,7 @@ public final class CMFormatDescription: Hashable, @unchecked Sendable {
   public func presentationDimensions(usePixelAspectRatio: Bool = true, useCleanAperture: Bool = true) -> CGSize { CMVideoFormatDescriptionGetPresentationDimensions(self, usePixelAspectRatio: usePixelAspectRatio, useCleanAperture: useCleanAperture) }
   public func matchesImageBuffer(_ b: CVImageBuffer) -> Bool { CMVideoFormatDescriptionMatchesImageBuffer(self, imageBuffer: b) }
   public static func == (a: CMFormatDescription, b: CMFormatDescription) -> Bool {
-    a === b || (a.mediaType == b.mediaType && a.mediaSubType == b.mediaSubType && a.dimensions == b.dimensions && a.sound?.pointee == b.sound?.pointee && a.cookie == b.cookie && a.parameterSets == b.parameterSets && (a.facts as NSDictionary).isEqual(b.facts as NSDictionary))
+    a === b || (a.mediaType == b.mediaType && a.mediaSubType == b.mediaSubType && a.dimensions == b.dimensions && a.sound?.pointee == b.sound?.pointee && a.cookie == b.cookie && a.sets == b.sets && (a.facts as NSDictionary).isEqual(b.facts as NSDictionary))
   }
   public func hash(into h: inout Hasher) { h.combine(mediaType); h.combine(mediaSubType); h.combine(dimensions.width); h.combine(dimensions.height) }
 }
@@ -68,19 +68,21 @@ private func named(_ d: CFDictionary?) -> [String: AnyObject] { var r: [String: 
 }
 @discardableResult public func CMVideoFormatDescriptionCreateForImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, formatDescriptionOut out: UnsafeMutablePointer<CMVideoFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(imageBuffer); return 0 }
 public func CMAudioFormatDescriptionCreate(allocator: CFAllocator?, asbd: UnsafePointer<AudioStreamBasicDescription>, layoutSize: Int, layout: UnsafeRawPointer?, magicCookieSize: Int, magicCookie: UnsafeRawPointer?, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMAudioFormatDescription?>) -> OSStatus {
-  out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions)); return 0
+  out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions),
+    parameterSets: layout.map { layoutSize > 0 ? [Data(bytes: $0, count: layoutSize)] : [] } ?? []); return 0
 }
+public func CMAudioFormatDescriptionGetMagicCookie(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafeRawPointer? { sizeOut?.pointee = d.cookie?.count ?? 0; return d.cookie == nil ? nil : d.kept.last.map { UnsafeRawPointer($0) } }
 private func sets(_ count: Int, _ p: UnsafePointer<UnsafePointer<UInt8>>, _ sizes: UnsafePointer<Int>) -> [Data] { (0..<count).map { Data(bytes: p[$0], count: sizes[$0]) } }
 @discardableResult public func CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: CFAllocator?, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
   guard let d = try? CMFormatDescription(h264ParameterSets: sets(parameterSetCount, parameterSetPointers, parameterSetSizes), nalUnitHeaderLength: Int(nalUnitHeaderLength)) else { return kCMFormatDescriptionError_InvalidParameter }
   out.pointee = d; return 0
 }
 @discardableResult public func CMVideoFormatDescriptionGetH264ParameterSetAtIndex(_ d: CMFormatDescription, parameterSetIndex i: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>?, parameterSetSizeOut: UnsafeMutablePointer<Int>?, parameterSetCountOut: UnsafeMutablePointer<Int>?, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>?) -> OSStatus {
-  guard d.mediaSubType == .h264, !d.parameterSets.isEmpty else { return kCMFormatDescriptionError_InvalidParameter }
-  parameterSetCountOut?.pointee = d.parameterSets.count; nalUnitHeaderLengthOut?.pointee = d.lengthSize
-  guard d.parameterSets.indices.contains(i) else { return parameterSetPointerOut == nil && parameterSetSizeOut == nil ? 0 : kCMFormatDescriptionError_InvalidParameter }
+  guard d.mediaSubType == .h264, !d.sets.isEmpty else { return kCMFormatDescriptionError_InvalidParameter }
+  parameterSetCountOut?.pointee = d.sets.count; nalUnitHeaderLengthOut?.pointee = d.lengthSize
+  guard d.sets.indices.contains(i) else { return parameterSetPointerOut == nil && parameterSetSizeOut == nil ? 0 : kCMFormatDescriptionError_InvalidParameter }
   // The bytes have to live as long as the description
-  parameterSetPointerOut?.pointee = d.kept[i]; parameterSetSizeOut?.pointee = d.parameterSets[i].count; return 0
+  parameterSetPointerOut?.pointee = d.kept[i]; parameterSetSizeOut?.pointee = d.sets[i].count; return 0
 }
 public func CMFormatDescriptionGetMediaType(_ d: CMFormatDescription) -> CMMediaType { d.mediaType.rawValue }
 public func CMFormatDescriptionGetMediaSubType(_ d: CMFormatDescription) -> FourCharCode { d.mediaSubType.rawValue }
@@ -128,4 +130,10 @@ enum ParameterSet {
     if bit() == 1 { let l = number(), r = number(), t = number(), b = number(), x = chroma == 1 || chroma == 2 ? 2 : 1, y = (chroma == 1 ? 2 : 1) * (2 - whole); w -= (l + r) * x; h -= (t + b) * y }
     return broken || w <= 0 || h <= 0 ? nil : CMVideoDimensions(width: Int32(w), height: Int32(h))
   }
+}
+/// The arrangement of a sound's channels, or nil when the description was made without one. A sound keeps it where a video keeps its parameter sets.
+public func CMAudioFormatDescriptionGetChannelLayout(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafePointer<AudioChannelLayout>? {
+  let kept = d.mediaType == .audio ? d.sets.first : nil
+  sizeOut?.pointee = kept?.count ?? 0
+  return kept == nil ? nil : UnsafeRawPointer(d.kept[0]).assumingMemoryBound(to: AudioChannelLayout.self)
 }

@@ -437,20 +437,20 @@ public struct MXLaunchTaskID: RawRepresentable, Hashable, @unchecked Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-open class MXCellularConditionMetric: NSObject, @unchecked Sendable {
+open class MXCellularConditionMetric: MXMetric, @unchecked Sendable {
 }
 open class MXUnitSignalBars: NSObject, @unchecked Sendable {
   public static let bars: MXUnitSignalBars = MXUnitSignalBars()
 }
-open class MXDisplayMetric: NSObject, @unchecked Sendable {
+open class MXDisplayMetric: MXMetric, @unchecked Sendable {
 }
 open class MXUnitAveragePixelLuminance: NSObject, @unchecked Sendable {
   public static let apl: MXUnitAveragePixelLuminance = MXUnitAveragePixelLuminance()
 }
-open class MXGPUMetric: NSObject, @unchecked Sendable {
+open class MXGPUMetric: MXMetric, @unchecked Sendable {
   private var _cumulativeGPUTime: Measurement<UnitDuration>?; open var cumulativeGPUTime: Measurement<UnitDuration> { get { if let it = _cumulativeGPUTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeGPUTime = it; return it } set { _cumulativeGPUTime = newValue } }
 }
-open class MXLocationActivityMetric: NSObject, @unchecked Sendable {
+open class MXLocationActivityMetric: MXMetric, @unchecked Sendable {
   private var _cumulativeBestAccuracyForNavigationTime: Measurement<UnitDuration>?; open var cumulativeBestAccuracyForNavigationTime: Measurement<UnitDuration> { get { if let it = _cumulativeBestAccuracyForNavigationTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBestAccuracyForNavigationTime = it; return it } set { _cumulativeBestAccuracyForNavigationTime = newValue } }
   private var _cumulativeBestAccuracyTime: Measurement<UnitDuration>?; open var cumulativeBestAccuracyTime: Measurement<UnitDuration> { get { if let it = _cumulativeBestAccuracyTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBestAccuracyTime = it; return it } set { _cumulativeBestAccuracyTime = newValue } }
   private var _cumulativeNearestTenMetersAccuracyTime: Measurement<UnitDuration>?; open var cumulativeNearestTenMetersAccuracyTime: Measurement<UnitDuration> { get { if let it = _cumulativeNearestTenMetersAccuracyTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeNearestTenMetersAccuracyTime = it; return it } set { _cumulativeNearestTenMetersAccuracyTime = newValue } }
@@ -458,15 +458,15 @@ open class MXLocationActivityMetric: NSObject, @unchecked Sendable {
   private var _cumulativeKilometerAccuracyTime: Measurement<UnitDuration>?; open var cumulativeKilometerAccuracyTime: Measurement<UnitDuration> { get { if let it = _cumulativeKilometerAccuracyTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeKilometerAccuracyTime = it; return it } set { _cumulativeKilometerAccuracyTime = newValue } }
   private var _cumulativeThreeKilometersAccuracyTime: Measurement<UnitDuration>?; open var cumulativeThreeKilometersAccuracyTime: Measurement<UnitDuration> { get { if let it = _cumulativeThreeKilometersAccuracyTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeThreeKilometersAccuracyTime = it; return it } set { _cumulativeThreeKilometersAccuracyTime = newValue } }
 }
-open class MXAppRunTimeMetric: NSObject, @unchecked Sendable {
+open class MXAppRunTimeMetric: MXMetric, @unchecked Sendable {
   private var _cumulativeForegroundTime: Measurement<UnitDuration>?; open var cumulativeForegroundTime: Measurement<UnitDuration> { get { if let it = _cumulativeForegroundTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeForegroundTime = it; return it } set { _cumulativeForegroundTime = newValue } }
   private var _cumulativeBackgroundTime: Measurement<UnitDuration>?; open var cumulativeBackgroundTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundTime = it; return it } set { _cumulativeBackgroundTime = newValue } }
   private var _cumulativeBackgroundAudioTime: Measurement<UnitDuration>?; open var cumulativeBackgroundAudioTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundAudioTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundAudioTime = it; return it } set { _cumulativeBackgroundAudioTime = newValue } }
   private var _cumulativeBackgroundLocationTime: Measurement<UnitDuration>?; open var cumulativeBackgroundLocationTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundLocationTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundLocationTime = it; return it } set { _cumulativeBackgroundLocationTime = newValue } }
 }
-open class MXAnimationMetric: NSObject, @unchecked Sendable {
+open class MXAnimationMetric: MXMetric, @unchecked Sendable {
 }
-open class MXDiskSpaceUsageMetric: NSObject, @unchecked Sendable {
+open class MXDiskSpaceUsageMetric: MXMetric, @unchecked Sendable {
   open var totalBinaryFileCount: Int = 0
   open var totalDataFileCount: Int = 0
   private var _totalBinaryFileSize: Measurement<UnitInformationStorage>?; open var totalBinaryFileSize: Measurement<UnitInformationStorage> { get { if let it = _totalBinaryFileSize { return it }; let it: Measurement<UnitInformationStorage> = Measurement(value: 0, unit: .baseUnit()); _totalBinaryFileSize = it; return it } set { _totalBinaryFileSize = newValue } }
@@ -476,7 +476,7 @@ open class MXDiskSpaceUsageMetric: NSObject, @unchecked Sendable {
   private var _totalDiskSpaceCapacity: Measurement<UnitInformationStorage>?; open var totalDiskSpaceCapacity: Measurement<UnitInformationStorage> { get { if let it = _totalDiskSpaceCapacity { return it }; let it: Measurement<UnitInformationStorage> = Measurement(value: 0, unit: .baseUnit()); _totalDiskSpaceCapacity = it; return it } set { _totalDiskSpaceCapacity = newValue } }
   private var _totalDiskSpaceUsedSize: Measurement<UnitInformationStorage>?; open var totalDiskSpaceUsedSize: Measurement<UnitInformationStorage> { get { if let it = _totalDiskSpaceUsedSize { return it }; let it: Measurement<UnitInformationStorage> = Measurement(value: 0, unit: .baseUnit()); _totalDiskSpaceUsedSize = it; return it } set { _totalDiskSpaceUsedSize = newValue } }
 }
-open class MXAppLaunchDiagnostic: NSObject, @unchecked Sendable {
+open class MXAppLaunchDiagnostic: MXDiagnostic, @unchecked Sendable {
   private var _callStackTree: MXCallStackTree?; open var callStackTree: MXCallStackTree { get { if let it = _callStackTree { return it }; let it: MXCallStackTree = MXCallStackTree(); _callStackTree = it; return it } set { _callStackTree = newValue } }
   private var _launchDuration: Measurement<UnitDuration>?; open var launchDuration: Measurement<UnitDuration> { get { if let it = _launchDuration { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _launchDuration = it; return it } set { _launchDuration = newValue } }
 }
@@ -488,17 +488,22 @@ open class MXSignpostIntervalData: NSObject, @unchecked Sendable {
 extension MXMetaData {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }
 }
-open class MXAverage: NSObject, @unchecked Sendable {
+open class MXAverage<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var averageMeasurement: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
   open var sampleCount: Int = 0
   open var standardDeviation: Double = 0
 }
-open class MXHistogram: NSObject, @unchecked Sendable {
-  private var _bucketEnumerator: NSEnumerator?; open var bucketEnumerator: NSEnumerator { get { _bucketEnumerator ?? _missing() } set { _bucketEnumerator = newValue } }
-  open var totalBucketCount: Int = 0
+/// How often a value lay in each range. Reports come from Apple's servers a day later, so here there are none.
+open class MXHistogram<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var bucketEnumerator: NSEnumerator { NSArray().objectEnumerator() }
+  open var totalBucketCount: Int { 0 }
 }
-open class MXHistogramBucket: NSObject, @unchecked Sendable {
-  open var bucketCount: Int = 0
+open class MXHistogramBucket<UnitType: Unit>: NSObject, @unchecked Sendable {
+  open var bucketStart: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
+  open var bucketEnd: Measurement<UnitType> { Measurement(value: 0, unit: _baseUnit()) }
+  open var bucketCount: Int { 0 }
 }
+private func _baseUnit<U: Unit>() -> U { ((U.self as? Dimension.Type)?.baseUnit() as? U) ?? U(symbol: "") }
 extension MXMetric {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }
 }
@@ -518,12 +523,12 @@ public struct MXError: CustomNSError, Hashable, Sendable {
 extension MXError { public enum Code: Int, Sendable {
   /// `catch MXError.name`
   public static func ~= (code: Code, error: any Error) -> Bool { (error as? MXError)?.code == code }
-  case launchTaskDuplicated
-  case launchTaskInternalFailure
-  case launchTaskInvalidID
-  case launchTaskMaxCount
-  case launchTaskPastDeadline
-  case launchTaskUnknown
+  case launchTaskDuplicated = 3
+  case launchTaskInternalFailure = 5
+  case launchTaskInvalidID = 0
+  case launchTaskMaxCount = 1
+  case launchTaskPastDeadline = 2
+  case launchTaskUnknown = 4
 } }
 open class MXCrashDiagnosticObjectiveCExceptionReason: NSObject, @unchecked Sendable {
   open var arguments: [String] = []

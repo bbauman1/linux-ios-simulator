@@ -18,10 +18,14 @@ import Foundation
     }()
     /// The contents as they were drawn first, since working out their shapes takes longer than the layout of most frames.
     private var recorded: (picture: OpaquePointer, look: Int32)?
-    init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
+    /// iOS 27: whether the window has buttons of its own in place of a status bar, because it is narrower than the iPad's screen.
+    private let hasWindowButtons: Bool
+    var isDark: Bool
+    init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool, hasWindowButtons: Bool = false) {
+        (self.isDark, self.hasWindowButtons) = (isDark, hasWindowButtons)
         (width, height, safeTop, safeBottom, self.version, look, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark ? 3 : 0, isDark)
         // A phone on its side has no status bar.
-        fits = safeTop > 0 && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
+        fits = safeTop > 0 && !hasWindowButtons && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
     }
     func update(_ new: StatusBarWish) {
         wish = new
@@ -32,6 +36,8 @@ import Foundation
             if recorded?.look != look { record() }
             if let recorded { sr_context_draw_picture(context, recorded.picture) }
         }
+        sim_island_draw(context, Double(width), Double(height), Double(safeTop))
+        if hasWindowButtons { sim_window_buttons_draw(context, isDark) }
         if !wish.hidesHomeIndicator { sim_home_indicator_draw(context, Double(width), Double(height), Double(safeBottom), Int32(version), isHomeLight) }
     }
     private func record() {

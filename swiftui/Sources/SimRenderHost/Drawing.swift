@@ -4,10 +4,29 @@ import Foundation
 @_spi(Host) import SwiftUI
 
 /// Draws the core's render nodes with the rendering engine.
+/// What each piece of glass keeps between frames, by node. These are pictures as large as the glass.
+final class KeptGlass {
+    private var all: [Int: (cache: OpaquePointer, unused: Int)] = [:]
+    /// Those of the views that draw the other parts of the same content. A piece can move from one to another.
+    var others: () -> [KeptGlass] = { [] }
+    func cache(for id: Int) -> OpaquePointer {
+        let cache = all[id]?.cache ?? others().lazy.compactMap { $0.all[id]?.cache }.first.map { OpaquePointer(sr_retain(UnsafeMutableRawPointer($0))) } ?? sr_glass_cache_create()!
+        all[id] = (cache, 0)
+        return cache
+    }
+    /// Call after each drawing. Lets go of what two in a row didn't ask for: after the first, another view can still take it over.
+    func dropUnused() {
+        for (id, entry) in all {
+            if entry.unused < 2 { all[id]!.unused += 1 } else { sr_release(UnsafeMutableRawPointer(entry.cache)); all[id] = nil }
+        }
+    }
+    var count: Int { all.count }
+    deinit { for entry in all.values { sr_release(UnsafeMutableRawPointer(entry.cache)) } }
+}
+
 @MainActor final class Drawing {
     let text: RenderTextEngine, assets: AssetCatalog
-    /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
-    private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
+    private var glass = KeptGlass()
     init(text: RenderTextEngine, assets: AssetCatalog) {
         (self.text, self.assets) = (text, assets)
         OffscreenDrawing.draw = { Self.pixels($0, $1, $2, isOpaque: $3, text, assets) }
@@ -43,7 +62,6 @@ import Foundation
     }
     deinit {
         for known in meshes { sr_release(UnsafeMutableRawPointer(known.image)) }
-        for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
     /// A picture of one frame, drawn the way a running app draws it.
@@ -72,11 +90,13 @@ import Foundation
         over(context)
         sr_context_draw_start(context, done, user)
     }
-    /// Draws one whole frame.
-    func draw(_ root: RenderNode, in context: OpaquePointer) {
+    /// Draws one whole frame, or the whole of a view that keeps its glass itself.
+    func draw(_ root: RenderNode, in context: OpaquePointer, keeping own: KeptGlass? = nil) {
+        let shared = glass
+        if let own { glass = own }
+        defer { glass = shared }
         draw(root, context)
-        for (id, entry) in glass where !entry.isUsed { sr_release(UnsafeMutableRawPointer(entry.cache)); glass[id] = nil }
-        for id in glass.keys { glass[id]?.isUsed = false }
+        glass.dropUnused()
     }
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) { draw(node, context, Spread()) }
@@ -166,18 +186,26 @@ import Foundation
         }
         if spread.shadows.isEmpty, hasMaterial(node) { node.opacity *= opacity; return nil }
         // A layer with a shadow ignores the opacity, so that gets one of its own.
-        var layers = 0
+        var layers = beginBlend(&node, context)
         if opacity < 1 {
             sr_context_set_alpha(context, opacity)
             sr_context_begin_layer(context)
             layers += 1
         }
         for shadow in spread.shadows.reversed() {
-            sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+            sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             sr_context_begin_layer(context)
             layers += 1
         }
         return layers
+    }
+    /// Mixes with what is behind it outside of all other layers, since inside of one for opacity or a shadow there is nothing to mix with.
+    private func beginBlend(_ node: inout RenderNode, _ context: OpaquePointer) -> Int {
+        guard let mode = node.blendMode, mode != .normal else { return 0 }
+        node.blendMode = nil
+        sr_context_set_blend_mode(context, Self.blend(mode))
+        sr_context_begin_layer(context)
+        return 1
     }
     /// The part of the shadow outside the shape.
     private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer) {
@@ -186,7 +214,7 @@ import Foundation
         outside.addPath(path)
         sr_context_save(context)
         withPath(outside) { sr_context_clip_path(context, $0, true) }
-        sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
         sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
@@ -221,22 +249,17 @@ import Foundation
             if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
         }
-        var layers = 0
+        var layers = beginBlend(&node, context)
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
             if let shadow = node.shadow {
-                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+                sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             }
             sr_context_begin_layer(context)
             layers += 1
         }
         if let blend = node.glassBlend {
             sr_context_set_blend_mode(context, blend.isPanelShadow ? SR_BLEND_MENU_SHADOW : blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isLabel ? (blend.isDark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT) : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
-            sr_context_begin_layer(context)
-            layers += 1
-        }
-        if let mode = node.blendMode, mode != .normal {
-            sr_context_set_blend_mode(context, Self.blend(mode))
             sr_context_begin_layer(context)
             layers += 1
         }
@@ -250,7 +273,7 @@ import Foundation
             layers += 1
         }
         if let edge = node.softEdge {
-            sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count))
+            if edge.isSideways { sr_context_begin_side_blur_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs.last ?? 0) } else { sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count)) }
             layers += 1
         }
         for effect in node.shaders.reversed() {
@@ -339,9 +362,7 @@ import Foundation
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
         var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)))
         func fill(_ id: Int, _ opacity: Double) {
-            let cache = glass[id]?.cache ?? sr_glass_cache_create()!
-            glass[id] = (cache, true)
-            sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, cache)
+            sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, glass.cache(for: id))
         }
         // A tint fades as a layer of its own, over glass that has faded already. Some plain glass below gives the same mix.
         // Measured on iOS 27.2; in UIKit tinted glass fades as a whole.
@@ -554,7 +575,7 @@ import Foundation
         }
         for value in shader.values {
             switch value {
-            case .floats(let v): add(SR_SHADER_FLOATS, v, count: v.count)
+            case .floats(let v), .array(let v): add(SR_SHADER_FLOATS, v, count: v.count)
             case .boundingRect: add(SR_SHADER_FLOATS, [0, 0, Float(size.width), Float(size.height)], count: 4)
             case .colors(let colors): add(SR_SHADER_COLORS, colors.flatMap { [$0.red * $0.opacity, $0.green * $0.opacity, $0.blue * $0.opacity, $0.opacity] }, count: colors.count)
             case .data(let data):

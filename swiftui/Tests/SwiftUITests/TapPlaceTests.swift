@@ -46,6 +46,15 @@ import Testing
         h.scroll(at: CGPoint(x: 100, y: 150), by: CGSize(width: 0, height: -30)); _ = h.render()
         #expect(seen == [0, -20, 0, 20])
     }
+    @Test func webAddressesInTextAreLinks() {
+        func links(_ key: LocalizedStringKey) -> [String] { Text(key).resolve(in: EnvironmentValues()).links.map(\.url.absoluteString) }
+        #expect(links("Such as https://mcp.example.com/mcp. Or (www.example.com/a_(b)), not xhttps://a.example or https://") == ["https://mcp.example.com/mcp", "http://www.example.com/a_(b)"])
+        #expect(Text("At https://a.example.").resolve(in: EnvironmentValues()).string == "At https://a.example.")
+        #expect(links("\("https://a.example")").isEmpty && Text(verbatim: "https://a.example").resolve(in: EnvironmentValues()).links.isEmpty)
+        var placeholder = EnvironmentValues()
+        placeholder.isPlaceholder = true
+        #expect(Text("https://a.example/").resolve(in: placeholder).links.isEmpty)
+    }
     // Markdown is read by the frameworks beside this package.
     #if canImport(FoundationAdditions)
     @Test func linksInTextOpen() {

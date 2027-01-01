@@ -38,10 +38,17 @@ public func simulatorAsk(forAccessTo thing: String, purposes: [String], title: S
   if purpose == nil { FileHandle.standardError.write(Data("tapsim: iOS would stop this app here, because its Info.plist has no \(purposes.first ?? "purpose").\n".utf8)) }
   simulatorAsk(identifier: thing, title: title, message: purpose ?? "", refuse: refuse, allow: allow, answer: answer)
 }
+/// Tells the developer, once for each setting and in the app's output, why something ended without a result and what would change that.
+public func simulatorHint(_ setting: String, _ text: String) {
+  guard hinted.lock.withLock({ hinted.names.insert(setting).inserted }) else { return }
+  FileHandle.standardError.write(Data("tapsim: \(text)\n".utf8))
+}
+private final class Hinted: @unchecked Sendable { let lock = NSLock(); var names: Set<String> = [] }
+private let hinted = Hinted()
 /// The app's name as the system's questions give it.
 public var simulatorAppName: String {
-  let info = Bundle.main.infoDictionary
-  return info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String ?? ProcessInfo.processInfo.processName
+  func name(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
+  return name("CFBundleDisplayName") ?? name("CFBundleName") ?? ProcessInfo.processInfo.processName
 }
 /// Who shows the questions: identifier, title, message, and the names of the refusing and the allowing button. Called on the main thread.
 @_cdecl("tapsim_on_question") public func onQuestion(_ handler: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?) { Questions.shared.listen(handler) }

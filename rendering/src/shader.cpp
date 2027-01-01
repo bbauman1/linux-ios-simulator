@@ -77,6 +77,27 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
     return over;
 }
 
+// Turns places in a picture, x and y of every four floats, into its colors there, mixed from the four pixels around. `red` is the byte
+// that red is in. Leaves the pixels on the picture's edge, and tells where the first of them is: goes on from there next time.
+typedef float Four __attribute__((ext_vector_type(4)));
+SR_CLONES int moved(float *__restrict at, int from, int n, const uint8_t *picture, size_t stride, int w, int h, float scale, float left, float top, int red) {
+    typedef uint8_t Bytes4 __attribute__((ext_vector_type(4)));
+    for (int i = from; i < n; i++) {
+        float *c = at + i * 4;
+        const float x = c[0] * scale + left - .5f, y = c[1] * scale + top - .5f;
+        if (!(x >= 0 && y >= 0 && x < (float)(w - 1) && y < (float)(h - 1))) return i;
+        const int ix = (int)x, iy = (int)y;
+        const float fx = x - (float)ix, fy = y - (float)iy;
+        const uint8_t *p = picture + (size_t)iy * stride + (size_t)ix * 4;
+        const auto color = [](const uint8_t *q) { Bytes4 b; __builtin_memcpy(&b, q, 4); return __builtin_convertvector(b, Four); };
+        const Four a = color(p), b = color(p + stride), up = a + (color(p + 4) - a) * fx, low = b + (color(p + stride + 4) - b) * fx;
+        Four v = (up + (low - up) * fy) * (1 / 255.f);
+        if (red) v = v.zyxw;
+        __builtin_memcpy(c, &v, 16);
+    }
+    return n;
+}
+
 // Whether numbers some rows apart go on in a nearly straight line, so that the rows between are known to a fraction of a level.
 SR_CLONES bool in_line(const float *__restrict a, const float *__restrict b, const float *__restrict c, int n) {
     int off = 0;
@@ -141,8 +162,14 @@ private:
         const SkSize s(map.paramToLayer(skif::ParameterSpace<SkSize>(by)));
         return Box(SkIRect(b).makeOutset((int)std::ceil(std::fabs(s.width())) , (int)std::ceil(std::fabs(s.height()))));
     }
+    // Apps read anywhere in the view, also when they say that they don't read far: Apple passes the whole view too.
+    Box input(const skif::Mapping &map, const Box &wanted) const {
+        Box all = wanted;
+        if (effect_ == SR_SHADER_DISTORTION || effect_ == SR_SHADER_LAYER) all.join(Box(SkRect(map.paramToLayer(skif::ParameterSpace<SkRect>(bounds_))).roundOut()));
+        return outset(map, all, {reach_.width() + 1, reach_.height() + 1});
+    }
     Box onGetInputLayerBounds(const skif::Mapping &map, const Box &wanted, std::optional<Box> content) const override {
-        return this->getChildInputLayerBounds(0, map, outset(map, wanted, {reach_.width() + 1, reach_.height() + 1}), content);
+        return this->getChildInputLayerBounds(0, map, input(map, wanted), content);
     }
     std::optional<Box> onGetOutputLayerBounds(const skif::Mapping &map, std::optional<Box>) const override {
         return outset(map, Box(SkRect(map.paramToLayer(skif::ParameterSpace<SkRect>(bounds_))).roundOut()), reach_);
@@ -156,7 +183,7 @@ private:
         SkIPoint at = {0, 0};
         SkIRect r(ctx.desiredOutput());
         if (effect_ >= 0) {
-            const Box need = outset(map, ctx.desiredOutput(), {reach_.width() + 1, reach_.height() + 1});
+            const Box need = input(map, ctx.desiredOutput());
             const skif::Context wider = ctx.withNewDesiredOutput(need);  // what is asked for also crops the picture
             auto [image, origin] = this->getChildOutput(0, wider).imageAndOffset(wider);
             if (image) {
@@ -225,7 +252,10 @@ private:
         // Large effects often are soft patterns. Then some of the rows are enough, if what they work on is the same in all rows.
         const bool smooth = !f->moves && w >= 256 && r.height() >= 256 && (effect_ < 0 || (effect_ == SR_SHADER_COLOR && same_rows(in, at, r)));
         in_bands(r.height(), w, [&](int from, int to) {
-            std::vector<float> colors(w * 4), results((size_t)w * 4 * (to - from));
+            // Kept by each thread: clearing new memory for every band took as long as a simple shader.
+            static thread_local std::vector<float> colors, results;
+            if (colors.size() < (size_t)w * 4) colors.resize((size_t)w * 4);
+            if (results.size() < (size_t)w * 4 * (to - from)) results.resize((size_t)w * 4 * (to - from));
             TMEffectSpan s = {};
             // Without a color or layer, the function starts with its own values.
             s.values = shader_->values.data() + (effect_ == SR_SHADER_COLOR || effect_ == SR_SHADER_LAYER ? 0 : 1);
@@ -250,7 +280,7 @@ private:
                         const int a = std::clamp(-first, 0, w), b = std::clamp(in.width() - first, a, w);
                         std::fill_n(colors.begin(), a * 4, 0.f);
                         if (a < b) numbers(&colors[a * 4], in.getAddr32(a + first, row), layer.format == 80 ? 16 : 0, b - a);
-                        std::fill(colors.begin() + b * 4, colors.end(), 0.f);
+                        std::fill(colors.begin() + b * 4, colors.begin() + w * 4, 0.f);
                     } else {
                         for (int x = 0; x < w; x++) pixel(x + first, row, &colors[x * 4]);
                     }
@@ -258,7 +288,9 @@ private:
                 }
                 f->effect(&s, result);
                 if (f->moves) {
-                    for (int x = 0; x < w; x++) {
+                    const bool plain = layer.levels && layer.format != 115;
+                    const auto fast = [&](int x) { return plain ? moved(result, x, w, layer.bytes[0], layer.stride[0], in.width(), in.height(), scale, s.layerX, s.layerY, layer.format == 80 ? 2 : 0) : x; };
+                    for (int x = fast(0); x < w; x = fast(x + 1)) {
                         const float px = result[x * 4] * scale + s.layerX - .5f, py = result[x * 4 + 1] * scale + s.layerY - .5f;
                         float c[4][4] = {}, fx = 0, fy = 0;
                         if (std::fabs(px) < 1e6f && std::fabs(py) < 1e6f) {

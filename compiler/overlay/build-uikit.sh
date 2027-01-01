@@ -9,7 +9,7 @@ cp "$root/uikit/include/SIMHost.h" "$inc/"
 python3 -I "$root/uikit-bridge/scripts/make-apinotes.py" "$root/uikit/include" "$inc"
 cp "$root/uikit-bridge/include/QuartzCore.apinotes" "$inc/"
 python3 -I "$here/uikit-names.py" "$inc"
-grep -q "^module UIKit" "$inc/module.modulemap" || cat "$root/uikit/include/module.modulemap" >> "$inc/module.modulemap"
+sed -i -E '/^module (CoreGraphics|QuartzCore) /d; /^module UIKit /,/^}/d' "$inc/module.modulemap"; cat "$root/uikit/include/module.modulemap" >> "$inc/module.modulemap"
 mapfile -t F < "$out/flags"
 build() { # module sources...
   local m=$1; shift
@@ -44,6 +44,6 @@ sed '/ColorLiteral/d; /ImageLiteral/d' "$root/uikit-bridge/Sources/UIKit/Resourc
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
 sed '/^import FoundationAdditions$/d' "$root/uikit-bridge/Sources/UIKit/Commands.swift" > "$out/maps/Commands.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,Previews,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,Previews,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"

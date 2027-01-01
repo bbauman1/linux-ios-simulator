@@ -34,6 +34,9 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 @interface UISlider : UIControl
 @property(nullable, nonatomic, copy) UISliderTrackConfiguration *trackConfiguration;
 @property(nonatomic) UISliderStyle sliderStyle;
+/// As for buttons: the Mac style is only for apps on a Mac.
+@property(nonatomic) UIBehavioralStyle preferredBehavioralStyle;
+@property(nonatomic, readonly) UIBehavioralStyle behavioralStyle;
 @property(nonatomic) float value, minimumValue, maximumValue;
 - (void)setValue:(float)value animated:(BOOL)animated;
 @property(nonatomic, getter=isContinuous) BOOL continuous;
@@ -141,6 +144,8 @@ typedef NS_ENUM(NSInteger, UIDatePickerStyle) { UIDatePickerStyleAutomatic, UIDa
 @property(nonatomic, strong) NSDate *date;
 @property(nullable, nonatomic, strong) NSDate *minimumDate, *maximumDate;
 @property(nonatomic) NSInteger minuteInterval;
+/// Whether dates between two steps are rounded to one. The wheels here only stop at steps either way.
+@property(nonatomic) BOOL roundsToMinuteInterval;
 @property(nonatomic) NSTimeInterval countDownDuration;
 - (void)setDate:(NSDate *)date animated:(BOOL)animated;
 @end

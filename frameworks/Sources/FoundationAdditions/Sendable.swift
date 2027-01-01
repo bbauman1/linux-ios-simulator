@@ -1,6 +1,7 @@
 import Foundation
 
 // Linux says that these are not Sendable. Apple's say that they are, or say nothing, and then apps share them between tasks without an error.
+extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
 extension UserDefaults: @retroactive @unchecked Sendable {}
 extension Thread: @retroactive @unchecked Sendable {}
 extension ISO8601DateFormatter: @retroactive @unchecked Sendable {}

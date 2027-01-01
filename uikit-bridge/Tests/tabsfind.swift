@@ -13,6 +13,24 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   let session = UIFindSession()
   func findInteraction(_ i: UIFindInteraction, sessionFor v: UIView) -> UIFindSession? { session }
 }
+final class Rows: NSObject, UITabBarController.Sidebar.Delegate {
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, itemFor request: UITabSidebarItem.Request) -> UITabSidebarItem {
+    let item = UITabSidebarItem(request: request)
+    if case .tab(let tab) = request.content {
+      var c = item.defaultContentConfiguration()
+      check(c.text == tab.title)
+      c.text = "own"
+      item.contentConfiguration = c
+      item.accessories = [.label(text: "3")]
+      item.backgroundConfiguration = item.defaultBackgroundConfiguration()
+    }
+    return item
+  }
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, update item: UITabSidebarItem) { _ = item.configurationState.isSelected }
+  func tabBarController(_ t: UITabBarController, sidebar: UITabBarController.Sidebar, contextMenuConfigurationFor tab: UITab) -> UIContextMenuConfiguration? { nil }
+  func tabBarController(_ t: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating) { animator.addAnimations {}; animator.addCompletion {} }
+  func tabBarController(_ t: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar) {}
+}
 @main struct Main { @MainActor static func main() {
   let page: (UITab) -> UIViewController = { t in let c = UIViewController(); c.title = t.title; return c }
   let a = UITab(title: "A", image: nil, identifier: "a", viewControllerProvider: page)
@@ -26,6 +44,39 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   t.selectedTab = b
   check(group.selectedChild === b && b.parent === group && t.tab(forIdentifier: "a") === a)
   check(t.moreNavigationController.viewControllers.count == 1)
+  let rows = Rows(), side = UITabBarController(tabs: [a, group])
+  side.sidebar.delegate = rows
+  side.sidebar.preferredLayout = .tile
+  side.sidebar.preferredPlacement = .sidebar
+  var title = UIListContentConfiguration.sidebarHeader()
+  title.text = "Title"
+  side.sidebar.headerContentConfiguration = title
+  side.sidebar.footerContentConfiguration = title
+  check((side.sidebar.headerContentConfiguration as? UIListContentConfiguration)?.text == "Title")
+  side.sidebar.bottomBarView = UILabel()
+  side.sidebar.scroll(to: .tab(a), animated: false)
+  side.sidebar.scroll(to: .header, animated: false)
+  side.sidebar.reconfigureItem(for: a)
+  check(!side.sidebar.isAvailable)
+  group.sidebarActions = [UIAction(title: "Add") { _ in }]
+  group.sidebarAppearance = .inline
+  group.displayOrderIdentifiers = ["b", "a"]
+  check(group.displayOrder.first === b)
+  group.isSidebarDestination = true; group.isCollapsedByDefault = true
+  a.preferredPlacement = .pinned; a.selectedImage = nil
+  side.performBatchUpdates { a.isHiddenByDefault = true }
+  check(a.isHidden && !a.hasVisiblePlacement && a.managingTabGroup == nil)
+  _ = side.contentLayoutGuide
+
+  let two = UITabBarController(), first = UITab(title: "First", image: nil, identifier: "1", viewControllerProvider: page), second = UITab(title: "Second", image: nil, identifier: "2", viewControllerProvider: page)
+  two.tabs = [first, second]
+  check(first.frame(in: two.view) == nil)  // not on the screen
+  let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+  window.rootViewController = two; window.isHidden = false; window.layoutIfNeeded()
+  if let l = first.frame(in: two.view), let r = second.frame(in: two.view) { check(l.minY > 700 && l.midX < r.midX && !l.isEmpty) } else { check(false) }
+  check(two.view.frame(in: window)?.width == 393)
+  window.isHidden = true
+  let round = UIView(); round.cornerConfiguration = .uniformCorners(radius: .fixed(9)); round.cornerConfiguration = .uniformEdges(topRadius: .fixed(4), bottomRadius: nil)
 
   let text = UITextView()
   text.isFindInteractionEnabled = true

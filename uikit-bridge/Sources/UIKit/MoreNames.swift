@@ -84,6 +84,8 @@ extension UIViewLayoutRegion {
     public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
     public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
     public class func readableContent() -> UIViewLayoutRegion { readableContent(cornerAdaptation: .none) }
+    /// Where bars of the app's own go. The margins are a guess, not measured.
+    public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIViewLayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
@@ -202,6 +204,10 @@ extension UIMenu {
         self.preferredElementSize = preferredElementSize
     }
 }
+extension UITextDirection {
+    public static func storage(_ direction: UITextStorageDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+    public static func layout(_ direction: UITextLayoutDirection) -> UITextDirection { UITextDirection(rawValue: direction.rawValue) }
+}
 extension UIFocusSystem {
     public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
 }
@@ -248,26 +254,60 @@ extension UICornerConfiguration {
     public static func uniformRightRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, bottomLeftRadius: UICornerRadius? = nil) -> UICornerConfiguration {
         .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
     }
-    public static func uniformCorners(radius: UICornerRadius) -> UICornerConfiguration { .corners(radius: radius) }
-    public static func uniformEdges(topRadius: UICornerRadius, bottomRadius: UICornerRadius) -> UICornerConfiguration {
-        .corners(topLeftRadius: topRadius, topRightRadius: topRadius, bottomLeftRadius: bottomRadius, bottomRightRadius: bottomRadius)
-    }
     // Apple's radius takes a number too.
     public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
     public static func uniformEdges(topRadius: CGFloat, bottomRadius: CGFloat) -> UICornerConfiguration { uniformEdges(topRadius: .fixed(topRadius), bottomRadius: .fixed(bottomRadius)) }
     public static func uniformEdges(leftRadius: CGFloat, rightRadius: CGFloat) -> UICornerConfiguration { uniformEdges(leftRadius: .fixed(leftRadius), rightRadius: .fixed(rightRadius)) }
-    public static func uniformEdges(leftRadius: UICornerRadius, rightRadius: UICornerRadius) -> UICornerConfiguration {
-        .corners(topLeftRadius: leftRadius, topRightRadius: rightRadius, bottomLeftRadius: leftRadius, bottomRightRadius: rightRadius)
+}
+
+extension UITabBarController.Sidebar {
+    public typealias Delegate = UITabBarControllerSidebarDelegate
+    public typealias Animating = UITabBarControllerSidebarAnimating
+    public enum ScrollTarget { case header, footer, tab(UITab) }
+    @MainActor public func scroll(to target: ScrollTarget, animated: Bool) {
+        switch target {
+        case .header: _scrollToHeader(animated: animated)
+        case .footer: _scrollToFooter(animated: animated)
+        case .tab(let t): _scroll(toTab: t, animated: animated)
+        }
+    }
+}
+extension UITabSidebarItem {
+    /// What a row of the sidebar is for.
+    public enum Content { case tab(UITab), action(UIAction) }
+    @MainActor public var content: Content { tab.map { .tab($0) } ?? .action(action!) }
+}
+extension UITabSidebarItem.Request {
+    @MainActor public var content: UITabSidebarItem.Content { tab.map { .tab($0) } ?? .action(action!) }
+}
+#if !SIM_OBJC_RUNTIME
+/// Saved as text, in the same form as `string(for:)`.
+extension NSCoder {
+    public func encode(_ value: UIEdgeInsets, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeUIEdgeInsets(forKey key: String) -> UIEdgeInsets { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.uiEdgeInsets(for: $0) } ?? .zero }
+    public func encode(_ value: UIOffset, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeUIOffset(forKey key: String) -> UIOffset { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.uiOffset(for: $0) } ?? .zero }
+    public func encode(_ value: NSDirectionalEdgeInsets, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeDirectionalEdgeInsets(forKey key: String) -> NSDirectionalEdgeInsets { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.nsDirectionalEdgeInsets(for: $0) } ?? .zero }
+    public func encode(_ value: CGAffineTransform, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeCGAffineTransform(forKey key: String) -> CGAffineTransform { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.cgAffineTransform(for: $0) } ?? .identity }
+    public func encode(_ value: CGVector, forKey key: String) { encode(NSCoder.string(for: value) as NSString, forKey: key) }
+    public func decodeCGVector(forKey key: String) -> CGVector { (decodeObject(of: NSString.self, forKey: key) as String?).map { NSCoder.cgVector(for: $0) } ?? .zero }
+}
+#endif
+
+extension UISheetPresentationController {
+    /// Nil keeps the system's radius.
+    public var preferredCornerRadius: CGFloat? {
+        get { _cornerRadius == UISheetPresentationControllerAutomaticDimension ? nil : _cornerRadius }
+        set { _cornerRadius = newValue ?? UISheetPresentationControllerAutomaticDimension }
     }
 }
 
-extension UIInterfaceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-}
-extension UIDeviceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-    public var isFlat: Bool { self == .faceUp || self == .faceDown }
-    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+extension UIPopoverPresentationControllerSourceItem {
+    /// Where the view, bar button or tab is in another view. Nil if it isn't on the screen.
+    @MainActor public func frame(in view: UIView) -> CGRect? {
+        let place = (self as? UIView)?._place(in: view) ?? (self as? UITab)?._place(in: view) ?? (self as? UIBarButtonItem)?._place(in: view) ?? .null
+        return place.isNull ? nil : place
+    }
 }

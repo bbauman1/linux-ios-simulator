@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 public let UNNotificationDefaultActionIdentifier = "com.apple.UNNotificationDefaultActionIdentifier"
@@ -113,13 +114,13 @@ extension NSString {
 /*@objc(UNPushNotificationTrigger)*/ /*@objcMembers*/ open class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {}
 /*@objc(UNTimeIntervalNotificationTrigger)*/ /*@objcMembers*/ open class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
   public let timeInterval: TimeInterval
-  private let made = Date()
+  var made = Date(), isKept = false  // kept from the last time the app ran
   public init(timeInterval: TimeInterval, repeats: Bool) {
     precondition(timeInterval > 0, "time interval must be greater than 0")
     precondition(!repeats || timeInterval >= 60, "time interval must be at least 60 if repeating")
     self.timeInterval = timeInterval; super.init(repeats: repeats)
   }
-  override func next(after date: Date) -> Date? { date.addingTimeInterval(timeInterval) }
+  override func next(after date: Date) -> Date? { isKept ? nextTriggerDate() : date.addingTimeInterval(timeInterval) }
   open func nextTriggerDate() -> Date? {
     if !repeats { let date = made.addingTimeInterval(timeInterval); return date > Date() ? date : nil }
     return made.addingTimeInterval((floor(Date().timeIntervalSince(made) / timeInterval) + 1) * timeInterval)
@@ -135,6 +136,18 @@ extension NSString {
     return calendar.nextDate(after: date, matching: wanted, matchingPolicy: .nextTime)
   }
   open func nextTriggerDate() -> Date? { next(after: Date()) }
+}
+/// Fires when the device enters or leaves a place, as the region's `notifyOnEntry` and `notifyOnExit` say. The app needs permission for the place too.
+/*@objc(UNLocationNotificationTrigger)*/ /*@objcMembers*/ open class UNLocationNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+  /*@NSCopying*/ public let region: CLRegion
+  public init(region: CLRegion, repeats: Bool) { self.region = region; super.init(repeats: repeats) }
+}
+/// Watches the place of one request for as long as it exists.
+final class RegionWatch: NSObject, CLLocationManagerDelegate {
+  private let manager = CLLocationManager(), fire: () -> Void
+  init(_ region: CLRegion, _ fire: @escaping () -> Void) { self.fire = fire; super.init(); manager.delegate = self; manager.startMonitoring(for: region) }
+  func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) { fire() }
+  func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) { fire() }
 }
 
 // MARK: Requests, notifications and answers

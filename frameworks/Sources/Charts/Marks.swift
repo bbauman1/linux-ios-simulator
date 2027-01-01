@@ -68,6 +68,8 @@ public struct _ChartMark {
   var stroke: StrokeStyle?, strokeBy: _ChartDatum?, interpolation = InterpolationMethod.linear
   var place: (by: _ChartDatum, axis: Axis?, span: MarkDimension)?
   var opacity = 1.0, blur: CGFloat = 0, corners: RectangleCornerRadii?, offset = CGSize.zero, zIndex = 0.0
+  /// How far the ends of a bar, rectangle or rule are moved, beside `offset`
+  var endOffsets = (xStart: CGFloat(0), xEnd: CGFloat(0), yStart: CGFloat(0), yEnd: CGFloat(0))
   var shadow: (Color, CGFloat, CGFloat, CGFloat)?, clip: ((CGRect) -> Path)?
   /// Each one hides the parts of this mark that its marks don't cover.
   var masks: [[_ChartMark]] = []
@@ -208,7 +210,7 @@ public struct SectorMark: ChartContent {
 
 // MARK: - Symbols
 
-public protocol ChartSymbolShape: Shape { var perceptualUnitRect: CGRect { get } }
+nonisolated public protocol ChartSymbolShape: Shape { var perceptualUnitRect: CGRect { get } }
 public struct BasicChartSymbolShape: ChartSymbolShape, Hashable {
   enum Kind: Int { case circle, square, triangle, diamond, pentagon, plus, cross, asterisk }
   let kind: Kind
@@ -297,6 +299,16 @@ extension ChartContent {
   }
   public func mask<C: ChartContent>(@ChartContentBuilder content: () -> C) -> some ChartContent { let marks = content()._marks; return change { $0.masks.append(marks) } }
   public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { change { $0.offset.width += x; $0.offset.height += y } }
+  @_disfavoredOverload public func offset(x: CGFloat = 0, yStart: CGFloat = 0, yEnd: CGFloat = 0) -> some ChartContent { offset(xStart: x, xEnd: x, yStart: yStart, yEnd: yEnd) }
+  @_disfavoredOverload public func offset(xStart: CGFloat = 0, xEnd: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { offset(xStart: xStart, xEnd: xEnd, yStart: y, yEnd: y) }
+  /// Lines, points and areas have no ends to move apart: they move with the end.
+  public func offset(xStart: CGFloat, xEnd: CGFloat, yStart: CGFloat, yEnd: CGFloat) -> some ChartContent {
+    change {
+      guard [.bar, .rectangle, .rule].contains($0.kind) else { $0.offset.width += xEnd; $0.offset.height += yEnd; return }
+      let now = $0.endOffsets
+      $0.endOffsets = (now.xStart + xStart, now.xEnd + xEnd, now.yStart + yStart, now.yEnd + yEnd)
+    }
+  }
   public func offset(_ offset: CGSize) -> some ChartContent { self.offset(x: offset.width, y: offset.height) }
   public func zIndex(_ value: Double) -> some ChartContent { change { $0.zIndex = value } }
   public func compositingLayer() -> some ChartContent { self }

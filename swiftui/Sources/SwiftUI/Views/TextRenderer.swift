@@ -53,6 +53,12 @@ extension Text {
                 for c in characters { strings[at] = String(c); at += c.utf16.count }
                 var starts: [(ResolvedText.Run, Range<Int>)] = [], place = 0
                 for run in given.text.runs { let end = place + run.string.utf16.count; starts.append((run, place..<end)); place = end }
+                // At the start or in the middle, the last character that was left out has the place of the dots, and those before it have none.
+                if given.isTruncated, given.text.truncation != .tail, let line = given.lines.last {
+                    let places = given.characters.filter { line.range.contains($0.range.lowerBound) }.sorted { $0.range.lowerBound < $1.range.lowerBound }
+                    let shown = Set(places.filter { $0.rect.width > 0.01 }.map(\.range.lowerBound)), all = strings.keys.filter { line.range.contains($0) && strings[$0] != "\n" }.sorted()
+                    if let gap = all.firstIndex(where: { !shown.contains($0) }), let dots = all[gap...].first(where: shown.contains) { strings[dots] = "…"; for index in all[gap...] where index < dots { rects[index] = nil } }
+                }
                 lines = given.lines.map { line in
                     var runs = starts.compactMap { run, range -> Run? in
                         let part = range.clamped(to: line.range)

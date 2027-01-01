@@ -1,0 +1,8 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"tapLabel": "Add"}, {"relaunch": true}, {"tapLabel": "count 1, left 1, file yes"},
+      {"tapLabel": "Add"}, {"wait": 1}, {"relaunch": true}, {"tapLabel": "count 2, left 2, file yes"}
+    ]}
+  ]
+}

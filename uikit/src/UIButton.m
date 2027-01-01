@@ -89,7 +89,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 + (instancetype)buttonWithType:(UIButtonType)t {
   UIButton *b = [[self alloc] initWithFrame:CGRectZero];
-  NSString *symbol = t == UIButtonTypeContactAdd ? @"plus.circle" : t == UIButtonTypeClose ? @"xmark.circle.fill" : t >= UIButtonTypeDetailDisclosure && t <= UIButtonTypeInfoDark ? @"info.circle" : nil;
+  NSString *symbol = t == UIButtonTypeContactAdd ? @"plus.circle" : t == UIButtonTypeClose ? @"xmark" : t >= UIButtonTypeDetailDisclosure && t <= UIButtonTypeInfoDark ? @"info.circle" : nil;
   b->_buttonType = t;
   if (symbol) {
     [b setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
@@ -141,7 +141,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   }
   [super simPrimary:a];
 }
-- (UILabel *)titleLabel { return _label; }
+// Whoever asks for it may tie constraints to it, so it is in the button from then on, also without a title.
+- (UILabel *)titleLabel {
+  if (_label && !_label.superview) [UIView performWithoutAnimation:^{ [self addSubview:self->_label]; }];
+  return _label;
+}
 - (UIImageView *)imageView {
   if (!_icon) { _icon = [UIImageView new]; _icon.isAccessibilityElement = NO; }
   return _icon;
@@ -190,8 +194,10 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (_updating) return;
   if (_configuration || _configurationUpdateHandler) {
     _updating = YES;
-    [self updateConfiguration];
-    if (_configurationUpdateHandler) _configurationUpdateHandler(self);
+    // The model has its new value only after this call, and a button updates at once.
+    __weak UIButton *weak = self;
+    SIMTrackModelAlways(self, @selector(updateConfiguration), ^{ [self updateConfiguration]; if (self->_configurationUpdateHandler) self->_configurationUpdateHandler(self); },
+                   ^{ dispatch_async(dispatch_get_main_queue(), ^{ [weak setNeedsUpdateConfiguration]; }); });
     _updating = NO;
   }
   [self simNew];
@@ -245,6 +251,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   for (int i = 0; i < 3; i++) v[i] += (1 - v[i]) * k;
   return [UIColor colorWithRed:v[0] green:v[1] blue:v[2] alpha:v[3]];
 }
+- (UIBehavioralStyle)behavioralStyle { return UIBehavioralStylePad; }
 - (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; if (_configuration) [self simUpdate]; }
 // One item is always on: the picked one, else the one that was, else the first.
 - (void)simPick:(UIAction *)a {
@@ -427,12 +434,26 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     _icon.alpha = self.highlighted && _adjustsImageWhenHighlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _adjustsImageWhenDisabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
     [self simPut:_icon];
   } else [_icon removeFromSuperview];
+  if (self.simIsClose) {
+    if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; }
+    if (_plate.superview != self) [self insertSubview:_plate atIndex:0];
+    _plate.backgroundColor = UIColor.tertiarySystemFillColor;
+    _plate.layer.cornerRadius = self.simCloseSize / 2;
+    if (!_symbols[@0]) _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightHeavy];
+    _icon.tintColor = self.enabled ? UIColor.secondaryLabelColor : UIColor.tertiaryLabelColor;  // never the app's tint
+  }
   if (back) {
     if (!_backImage) { _backImage = [UIImageView new]; _backImage.isAccessibilityElement = NO; }
     _backImage.image = back;
     if (_backImage.superview != self) [self insertSubview:_backImage atIndex:0];
   } else { [_backImage removeFromSuperview]; _backImage = nil; }
 }
+
+// The gray round button, unless the app gives it another look.
+- (BOOL)simIsClose { return _buttonType == UIButtonTypeClose && !_configuration && !self.currentTitle.length && !self.currentAttributedTitle.length; }
+
+// The circle fills the shorter side. Measured on iOS 18.0.
+- (CGFloat)simCloseSize { return MIN(self.bounds.size.width, self.bounds.size.height); }
 
 #pragma mark Layout
 // Places image and text in `r`; with `apply` off, only measures.
@@ -493,20 +514,21 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     CGSize s = [self simArrange:CGRectMake(0, 0, MAX(0, w - e.leading - e.trailing), 0) apply:NO];
     return CGSizeMake(SIMCeilToPixel(s.width + e.leading + e.trailing), SIMCeilToPixel(s.height + e.top + e.bottom));
   }
-  BOOL text = _label.superview == self;
+  BOOL text = _label.superview == self && _label.attributedText.length;
   CGSize s = [self simArrange:CGRectMake(0, 0, CGFLOAT_MAX, 0) apply:NO], b = self.currentBackgroundImage.size;
   UIEdgeInsets i = _contentEdgeInsets;
   // With no insets of its own, a titled button keeps 6 points above and below.
   if (text || !_icon.superview) { if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6; s.width = MAX(30, s.width); }
   return CGSizeMake(MAX(b.width, s.width + i.left + i.right), MAX(b.height, s.height + i.top + i.bottom));
 }
-- (CGSize)intrinsicContentSize { return [self simSizeFor:CGFLOAT_MAX]; }
-- (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
+- (CGSize)intrinsicContentSize { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:CGFLOAT_MAX]; }
+- (CGSize)sizeThatFits:(CGSize)s { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
 - (void)simPlaceUIButton {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _backImage.frame = [self backgroundRectForBounds:b];
+  if (self.simIsClose) _plate.frame = CGRectMake((b.size.width - self.simCloseSize) / 2, (b.size.height - self.simCloseSize) / 2, self.simCloseSize, self.simCloseSize), _plate.layer.cornerRadius = self.simCloseSize / 2;
   if (_configuration) {
     NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
@@ -534,7 +556,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
 - (CGRect)imageRectForContentRect:(CGRect)r { return _iconAt; }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;

@@ -1,6 +1,7 @@
 import Foundation
+import FoundationAdditions
 
-public enum StoreKitError: Error, Sendable { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported }
+public enum StoreKitError: Error, Sendable { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported, invalidPresentationContext }
 
 public enum VerificationResult<SignedType: Sendable>: Sendable {
   public enum VerificationError: Error, Sendable { case revokedCertificate, invalidCertificateChain, invalidDeviceVerification, invalidEncoding, invalidSignature, missingRequiredProperties }
@@ -47,6 +48,12 @@ public struct Product: Identifiable, Hashable, Sendable {
     public static let weekly = Self(unit: .week, value: 1), monthly = Self(unit: .month, value: 1), yearly = Self(unit: .year, value: 1)
     public static let everyThreeDays = Self(unit: .day, value: 3), everyTwoWeeks = Self(unit: .week, value: 2), everyTwoMonths = Self(unit: .month, value: 2), everyThreeMonths = Self(unit: .month, value: 3), everySixMonths = Self(unit: .month, value: 6)
     init(unit: Unit, value: Int) { self.unit = unit; self.value = value }
+    /// One period from the date on
+    public func dateRange(referenceDate: Date = .now) -> Range<Date> { referenceDate..<(Calendar.current.date(byAdding: components, to: referenceDate) ?? referenceDate) }
+    public func formatted<S: Foundation.FormatStyle>(_ format: S, referenceDate: Date = .now) -> S.FormatOutput where S.FormatInput == Range<Date> { format.format(dateRange(referenceDate: referenceDate)) }
+    public func formatted<S: Foundation.FormatStyle>(_ format: S, referenceDate: Date = .now) -> S.FormatOutput where S.FormatInput == Swift.Duration {
+      let range = dateRange(referenceDate: referenceDate); return format.format(.seconds(range.upperBound.timeIntervalSince(range.lowerBound)))
+    }
     /// From a period such as P1M.
     init?(iso: String) {
       guard iso.first == "P", let last = iso.last, let value = Int(iso.dropFirst().dropLast()), let unit: Unit = ["D": .day, "W": .week, "M": .month, "Y": .year][last] else { return nil }
@@ -156,6 +163,8 @@ public struct Product: Identifiable, Hashable, Sendable {
   public let id: String, type: ProductType, displayName: String, description: String, price: Decimal, isFamilyShareable: Bool, subscription: SubscriptionInfo?
   let locale: Locale
   public var displayPrice: String { price.formatted(priceFormatStyle) }
+  /// "1 week", "3 months", in the language of the store
+  public var subscriptionPeriodFormatStyle: Date._ComponentsFormatStyle { .init(style: .wide, locale: locale) }
   public var subscriptionPeriodUnitFormatStyle: SubscriptionPeriod.Unit.FormatStyle { .init(locale: locale) }
   public var priceFormatStyle: Decimal.FormatStyle.Currency { .currency(code: locale.currency?.identifier ?? "USD").locale(locale) }
   public var jsonRepresentation: Data { json(["id": id, "attributes": ["name": displayName, "description": ["standard": description], "kind": type.rawValue, "isFamilyShareable": isFamilyShareable, "offers": [["price": "\(price)", "currencyCode": locale.currency?.identifier ?? "USD"]]]]) }
@@ -163,7 +172,7 @@ public struct Product: Identifiable, Hashable, Sendable {
   public static func products<Identifiers: Collection>(for identifiers: Identifiers) async throws -> [Product] where Identifiers.Element == String {
     if let error = Store.shared.rules.errors["loadProducts"] { throw error }
     let wanted = Set(identifiers)
-    return Store.shared.products.filter { wanted.contains($0.id) }
+    return Store.shared.products(named: Set(wanted))
   }
   /// Succeeds at once, without a sheet. `SIM_STOREKIT_PURCHASE` can be `cancel`, `pending` or `fail` instead.
   /// iOS shows its sheet in this scene or above this view controller.

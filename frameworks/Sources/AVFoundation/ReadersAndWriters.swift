@@ -264,7 +264,7 @@ open class AVAssetWriter: _AVObject, @unchecked Sendable {
     guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: outputURL); return fail(AVError(.exportFailed)) }
     lock.withLock { if state == .writing { state = .completed } }; changed()
   }
-  open func finishWriting(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { if self.status == .writing { self.finish() }; h() } }
+  @preconcurrency open func finishWriting(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { if self.status == .writing { self.finish() }; h() } }
   @available(*, deprecated) @discardableResult open func finishWriting() -> Bool { if status == .writing { finish() }; return status == .completed }
   open func finishWriting() async { await withCheckedContinuation { c in finishWriting { c.resume() } } }
 }
@@ -404,7 +404,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
     return f
   }
   /// The block is called whenever there is room, until the track is finished.
-  open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { lock.withLock { wants = (queue, block) }; ask() }
+  @preconcurrency open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { lock.withLock { wants = (queue, block) }; ask() }
   fileprivate func ask() {
     changed()
     guard isReadyForMoreMediaData, writer?.start != nil else { return }

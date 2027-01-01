@@ -170,7 +170,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - An app's own symbols (`.symbolset`) have one layer, so palette and hierarchical colors draw them in the first color.
 - Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. How far a swipe
+- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Several fingers at once each belong to the view below them. Two on the same view, or on a view with a magnify or rotate gesture above both, are a pinch; scripts have a `pinch` step too (x, y, scale, degrees). How far a swipe
   back from the edge has to go is a guess.
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
@@ -178,7 +178,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
-- A context menu can show a preview of its own. An index at the side of a list isn't drawn (`sectionIndexLabel` does nothing).
+- A context menu can show a preview of its own. `sectionIndexLabel` puts letters at the side of a list that jump to its sections by tap or drag; their size is that of UIKit on iOS 18, not measured in SwiftUI yet. A lazy container outside of a list has none.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here

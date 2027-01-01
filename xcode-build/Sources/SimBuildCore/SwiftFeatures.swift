@@ -38,9 +38,11 @@ enum SwiftFeatures {
         let concurrency = settings.string("SWIFT_STRICT_CONCURRENCY")
         if !concurrency.isEmpty, !isSwift6 { result.append("-strict-concurrency=" + concurrency) }
         if settings.string("SWIFT_DEFAULT_ACTOR_ISOLATION") == "MainActor" { result += ["-default-isolation", "MainActor"] }
+        if settings.string("SWIFT_OBJC_INTEROP_MODE") == "objcxx" { result.append("-cxx-interoperability-mode=default") }
         if settings.bool("SWIFT_STRICT_MEMORY_SAFETY") { result.append("-strict-memory-safety") }
         // On unless a project turns it off, as in Xcode
         if settings.string("SWIFT_ENABLE_BARE_SLASH_REGEX").isEmpty || settings.bool("SWIFT_ENABLE_BARE_SLASH_REGEX"), !isSwift6 { result.append("-enable-bare-slash-regex") }
+        result += ["-enable-experimental-feature", "AnyAppleOSAvailability"]  // Xcode 27's compiler knows `anyAppleOS` without it
         return result
     }
 }
@@ -112,7 +114,7 @@ enum Templates {
 
         extension Foundation.Bundle {
             /// Resources of this package target.
-            static let module: Bundle = {
+            nonisolated static let module: Bundle = {
                 let name = \(swiftLiteral(name + ".bundle"))
                 let places = [Bundle.main.resourceURL, Bundle(for: BundleFinder.self).resourceURL, Bundle.main.bundleURL,
                               Bundle.main.executableURL?.deletingLastPathComponent()]

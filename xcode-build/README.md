@@ -37,11 +37,17 @@ Each app gets its own home folder, `out/Data/<bundle identifier>`, with `Documen
 runs. `--reset` empties it, and `--data` uses another folder. Two keys of the toolchain file apply here: `runtimeLibraryPaths`,
 for libraries that the simulator's own libraries load, and `environment`. Variables that are already set win over `environment`.
 
+A scheme gives the app its arguments, environment variables and `.storekit` file, as in Xcode. It is the one that `--scheme` names,
+or else the target's own, which has the same name. Variables that are already set win, and arguments after `--` come last.
+
 Fonts that `UIAppFonts` in Info.plist lists are loaded before the app starts. Other fonts in the app are not, as on iOS.
 
 This is not a sandbox. The app can still read and write anything that you can.
 
 ## Running tests
+
+`./tapsim build` and `run` also take a folder that only has a `project.yml`. They write the project with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), which is built once when it is first needed.
 
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
@@ -55,6 +61,9 @@ With `simbuild test` alone, all unit tests run without the app, so there is no r
 
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
 not run.
+
+Builds in one output folder wait for each other. Tests are best given a folder of their own, as `./tapsim test` does: the app in them
+is built with another main function, so switching between the two would compile it again each time.
 
 UI tests (XCUITest) start the app, so they need a simulator. `./tapsim test <project>` gives them one and runs unit tests too. It is
 short for `simview uitest -- simbuild test <project> ...`. The app is the one that `TEST_TARGET_NAME` names. Its home folder is empty
@@ -143,6 +152,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
   and none of the simulator's modules or headers. Use it for packages that support Linux and rely on parts of Apple's systems that the
   simulator lacks, such as `swift-numerics`.
+- `linuxPackageModulePaths`: module folders for single packages of `linuxPackages`, by package name, as in
+  `{ "grdb.swift": ["modules/combine"] }`. GRDB offers publishers when it can import Combine, and is otherwise built for Linux.
 - `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
   the "other" form of each plural. The rules, and a project's own `.stringsdict` files, go into files that end in `.plurals`
   instead. They have the same contents, and `String(localized:)` from `frameworks/` can read them.
@@ -231,6 +242,8 @@ the build. These modules are compiled whole after a change, because one file's r
   Objective-C interop. All 32 model versions in the test apps compile.
 - Core ML models (`.mlmodel`, `.mlpackage`) go into the app as `<name>.mlmodelc`, and the Swift class that Xcode writes for them is
   generated, unless `COREML_CODEGEN_LANGUAGE` is `None`. Inputs and outputs that are pictures have the type `Any`, because there is no `CVPixelBuffer`.
+- Intent definitions (`.intentdefinition`) become the Swift classes, handling protocols, enumerations and resolution results that Xcode
+  writes for them, unless `INTENTS_CODEGEN_LANGUAGE` is `None` or `Objective-C`, or the target says "No Generated Classes".
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - Strings that were typed into a catalog get Swift names, as in Xcode 26 (`STRING_CATALOG_GENERATE_SYMBOLS`): `String(localized: .itemsCount(3))`.
