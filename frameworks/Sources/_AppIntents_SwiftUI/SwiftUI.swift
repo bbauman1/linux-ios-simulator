@@ -7,10 +7,6 @@ extension IntentResult {
   public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: view) }
   public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
 }
-extension View {
-  /// Tells Siri what the view shows. There is no Siri here.
-  public nonisolated func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }
-}
 @MainActor private func run(_ intent: some AppIntent) {
   OpenURLIntent._open = { EnvironmentValues().openURL($0) }
   Task {
