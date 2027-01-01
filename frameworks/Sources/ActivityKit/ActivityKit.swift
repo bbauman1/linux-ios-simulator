@@ -21,11 +21,12 @@ public struct _StoredActivity<Attributes: ActivityAttributes>: Codable {
 }
 
 public protocol ActivityAttributes: Decodable, Encodable { associatedtype ContentState: Decodable, Encodable, Hashable }
-public struct ActivityContent<State: Codable & Hashable>: Sendable where State: Sendable {
+public struct ActivityContent<State: Codable & Hashable> {
   public var state: State, staleDate: Date?, relevanceScore: Double
   public init(state: State, staleDate: Date?, relevanceScore: Double = 0) { self.state = state; self.staleDate = staleDate; self.relevanceScore = relevanceScore }
 }
 extension ActivityContent: Equatable, Hashable {}
+extension ActivityContent: Sendable where State: Sendable {}
 public enum ActivityState: String, Codable, Hashable, Sendable { case active, ended, dismissed, stale, pending }
 public enum ActivityStyle: Hashable, Sendable { case standard, transient }
 public struct PushType: Equatable, Sendable {
@@ -58,7 +59,7 @@ private final class All: @unchecked Sendable {
   let lock = NSLock()
   var activities: [AnyObject] = [], read: Set<String> = []
 }
-public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unchecked Sendable where Attributes.ContentState: Sendable {
+public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unchecked Sendable {
   public typealias ContentState = Attributes.ContentState
   public let id: String, attributes: Attributes
   private let lock = NSLock()

@@ -16,6 +16,7 @@ struct scn_node_t {
   float4x4 modelTransform, inverseModelTransform, modelViewTransform, inverseModelViewTransform, normalTransform, modelViewProjectionTransform, inverseModelViewProjectionTransform;
   float2x3 boundingBox, worldBoundingBox;
 };
+struct scn_place { float4x4 view, normal; };  // of one node, where many are drawn at once
 struct scn_property { float4 color, x, y; };  // x and y: how a place in the picture follows from texture coordinates. x.w is the strength.
 struct scn_material_t {
   scn_property diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, metalness, roughness, occlusion, glow;
@@ -91,7 +92,12 @@ struct scn_fragment_in {
 #endif
 };
 
-vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer &scn_frame [[buffer(0)]], constant scn_node_t &scn_node [[buffer(1)]],
+vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer &scn_frame [[buffer(0)]],
+#ifdef SCN_MODIFIED
+    constant scn_node_t &scn_node [[buffer(1)]],
+#else
+    const device scn_place *places [[buffer(1)]], uint node [[instance_id]],
+#endif
     const device float4 *points [[buffer(2)]], const device float4 *normals [[buffer(3)]], const device float2 *pictures [[buffer(4)]], const device float4 *colors [[buffer(5), function_constant(kColors)]]
 #ifdef SCN_MODIFIED
     , const device float4 *tangents [[buffer(6)]], const device float2 *pictures1 [[buffer(7)]], constant float4 *scn_arguments [[buffer(8)]]
@@ -108,8 +114,8 @@ vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer 
   out.normal = (scn_node.normalTransform * float4(_geometry.normal, 0)).xyz; out.picture = _geometry.texcoords[0]; out.color = _geometry.color;
   out.tangent = float4((scn_node.modelViewTransform * float4(_geometry.tangent.xyz, 0)).xyz, _geometry.tangent.w); out.picture1 = _geometry.texcoords[1];
 #else
-  float4 v = scn_node.modelViewTransform * float4(points[i].xyz, 1);
-  out.normal = (scn_node.normalTransform * float4(normals[i].xyz, 0)).xyz; out.picture = pictures[i]; out.color = kColors ? colors[i] : float4(1);
+  float4 v = places[node].view * float4(points[i].xyz, 1);
+  out.normal = (places[node].normal * float4(normals[i].xyz, 0)).xyz; out.picture = pictures[i]; out.color = kColors ? colors[i] : float4(1);
 #endif
   out.position = scn_frame.projectionTransform * v; out.place = v.xyz;
   return out;
@@ -171,7 +177,11 @@ static float3 scn_softly(constant float4 *s, float3 w) {
 #define SCN_AT(p, name) (scn_picture_##name.sample(scn_sampler_##name, p) * float4(float3(scn_material.name.x.w), 1))
 
 fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[front_facing]],
-    constant SCNSceneBuffer &scn_frame [[buffer(0)]], constant scn_node_t &scn_node [[buffer(1)]], constant scn_material_t &scn_material [[buffer(2)]], constant scn_stage &scn_lights [[buffer(3)]], constant scn_lamp *scn_lamps [[buffer(4)]], constant float4 *scn_soft [[buffer(5)]],
+    constant SCNSceneBuffer &scn_frame [[buffer(0)]],
+#ifdef SCN_MODIFIED
+    constant scn_node_t &scn_node [[buffer(1)]],
+#endif
+    constant scn_material_t &scn_material [[buffer(2)]], constant scn_stage &scn_lights [[buffer(3)]], constant scn_lamp *scn_lamps [[buffer(4)]], constant float4 *scn_soft [[buffer(5)]],
     texture2d<float> scn_picture_diffuse [[texture(0), function_constant(kDiffuse)]], sampler scn_sampler_diffuse [[sampler(0), function_constant(kDiffuse)]],
     texture2d<float> scn_picture_ambient [[texture(1), function_constant(kAmbient)]], sampler scn_sampler_ambient [[sampler(1), function_constant(kAmbient)]],
     texture2d<float> scn_picture_specular [[texture(2), function_constant(kSpecular)]], sampler scn_sampler_specular [[sampler(2), function_constant(kSpecular)]],

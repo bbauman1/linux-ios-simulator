@@ -113,11 +113,36 @@ import Testing
         #expect(clips.clip != nil && clips.children[0].clip != nil)
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
+        // A quarter turn around the place that the context had when it got the filter
+        var turn = ProjectionTransform(); (turn.m11, turn.m12, turn.m21, turn.m22) = (0, 1, -1, 0)
+        let quarter = turn
+        let turned = drawn(Canvas { c, _ in c.translateBy(x: 20, y: 30); c.addFilter(.projectionTransform(quarter)); c.translateBy(x: 5, y: 0); c.fill(box, with: .foreground) }).children[0]
+        #expect(turned.transforms == [.matrix([0, 1, 0, -1, 0, 0, 50, 10, 1])])
+    }
+    // Measured with test-apps/turned-shadow-probe on iOS 18.0 and 27.2
+    @Test func shadowsAndBlursGoByTheTransformAtTheirTime() {
+        func filtered(_ change: @escaping (inout GraphicsContext) -> Void) -> [RenderNode] {
+            all(drawn(Canvas { c, _ in change(&c); c.fill(box, with: .color(.white)) })).filter { $0.shadow != nil || $0.blurRadius > 0 }
+        }
+        let shadow = GraphicsContext.Filter.shadow(color: .blue, radius: 6, x: 0, y: 12)
+        let small = filtered { $0.scaleBy(x: 0.5, y: 0.5); $0.addFilter(shadow) }[0].shadow
+        #expect(small?.radius == 3 && small?.offset == CGSize(width: 0, height: 6))
+        let later = filtered { $0.addFilter(shadow); $0.scaleBy(x: 0.5, y: 0.5); $0.rotate(by: .degrees(90)) }[0].shadow
+        #expect(later?.radius == 6 && later?.offset == CGSize(width: 0, height: 12))
+        let turned = filtered { $0.rotate(by: .degrees(90)); $0.addFilter(shadow) }[0].shadow
+        #expect(turned.map { abs($0.radius - 6) < 0.001 && abs($0.offset.width + 12) < 0.001 && abs($0.offset.height) < 0.001 } == true)
+        #expect(filtered { $0.scaleBy(x: 3, y: 3); $0.addFilter(.blur(radius: 2)) }[0].blurRadius == 6)
+        // Stretched, the filter keeps its numbers, inside the transform.
+        let wide = filtered { $0.scaleBy(x: 1.5, y: 0.5); $0.addFilter(shadow) }[0]
+        #expect(wide.shadow?.radius == 6 && wide.children.count == 1 && !wide.children[0].transforms.isEmpty)
     }
     @Test func blursInARowAreOne() {
         let node = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 6)); c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.addFilter(.blur(radius: 4)); c.fill(box, with: .foreground) }).children[0]
         #expect(node.blurRadius == 6 && node.children[0].colors != nil && node.children[0].children[0].blurRadius == 5)
         #expect(node.children[0].children[0].children[0].blurRadius == 0)
+        // Each in the size of its time
+        let sizes = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 3)); c.scaleBy(x: 2, y: 2); c.addFilter(.blur(radius: 2)); c.fill(box, with: .foreground) }).children[0]
+        #expect(sizes.blurRadius == 5 && sizes.children[0].blurRadius == 0)
     }
     @Test func colorsCanBeMixedByAMatrix() {
         var matrix = ColorMatrix()

@@ -44,6 +44,13 @@ private struct Bookmark: Codable {
   }
 }
 
+#if !SIM_OBJC_RUNTIME
+extension NSURL {
+  public class func fileURL(withPath path: String) -> URL { URL(fileURLWithPath: path) }
+  public class func fileURL(withPath path: String, isDirectory: Bool) -> URL { URL(fileURLWithPath: path, isDirectory: isDirectory) }
+  public class func fileURL(withPath path: String, relativeTo base: URL?) -> URL { URL(fileURLWithPath: path, relativeTo: base) }
+}
+#endif
 extension NSURL {
   public struct BookmarkCreationOptions: OptionSet, Sendable {
     public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }

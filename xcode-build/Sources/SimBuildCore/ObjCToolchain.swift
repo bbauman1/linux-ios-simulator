@@ -14,9 +14,7 @@ extension Toolchain {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             process.arguments = fetchObjcToolchain
             process.standardOutput = FileHandle.standardError
-            try process.run()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0, Files.exists(objcToolchain) else {
+            guard try process.runStoppably() == 0, Files.exists(objcToolchain) else {
                 throw SimBuildError("\(reason), and the compiler for it could not be set up. If the app can do without that code, try --keep-toolchain")
             }
         }
