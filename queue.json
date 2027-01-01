@@ -53,17 +53,6 @@
    "hurry": false
   },
   {
-   "pr": 1000212,
-   "branch": "compiler/interop",
-   "sha": "986828902627455aa9fdf0370c08b2db556687f2",
-   "title": "Decimal numbers, encodings, deep pictures and other gaps in Foundation for the Objective-C compiler",
-   "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.\n\nAlso, from a second set tested together with it:\n\n- C functions take a missing pointer as on Apple's systems: closedir, readdir, strlen, strdup, atoi, strcmp, access, unlink, pthread_key_create.\n- `Stream.getStreamsToHost` has Apple's types, so optional variables can be passed.\n- `NSLinguisticTagger` finds words, punctuation and sentences. GNUstep's returned nothing.\n- Pictures with 16 or 32 bits for each color (16 bit PNG data, light maps) are shown with 8. They were nil before. Contexts of that kind are still missing with this compiler.\n- The framework test runner compiles OwnNamesTests without helpers that use the names it redefines.\n- CloudKit's sorting by distance has a version for this compiler.\n\nThis also starts the build of compiler-3, which has the decimal numbers, URLProtocol, timers and the response of a redirected request. Installs stay on the version that scripts/get-objc-compiler.sh names.\n\n- Streams of files that are scheduled in a run loop tell their end once. They wrote an error to the log without an end before (found by the sound track with Amperfy). In compiler-3.\n- `interop_corefoundation.swift` runs to its end again. It left out 7 checks; they pass.\n- Errors without details share one empty dictionary, and it was released after the first use, so the second such error could crash an app. Patch 0022, in compiler-3.",
-   "since": 1798698478.4846451,
-   "ok": "6d8d2d1f1f0325f631637e730501fa52408b2c29",
-   "on": "bee080460dec7e2165c2370ccb0924563d5378ff",
-   "hurry": false
-  },
-  {
    "pr": 1000214,
    "branch": "xcode-build/objc-apps",
    "sha": "b173343b119438e3ee4b7912d5677106af838b01",
@@ -153,13 +142,14 @@
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000212": "setup or the test apps fail on your branch together with main at 6c0e496. If main alone fails too, tell the thread that owns the part. The end of the output:\nCould not build frameworks. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/frameworks.log:\nSources/Security/Rest.swift:1633:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1631 | nonisolated(unsafe) public let kSecPolicyAppleIPSecServer: CFString = \"kSecPolicyAppleIPSecServer\"\n1632 | nonisolated(unsafe) public let kSecPolicyAppleSSLClient: CFString = \"kSecPolicyAppleSSLClient\"\n1633 | nonisolated(unsafe) public let kSecPolicyAppleSSLServer: CFString = \"kSecPolicyAppleSSLServer\"\n     | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1634 | nonisolated(unsafe) public let kSecTrustQCStatements: CFString = \"kSecTrustQCStatements\"\n1635 | nonisolated(unsafe) public let kSecTrustQWACValidation: CFString = \"kSecTrustQWACValidation\"\n\nSources/Security/Rest.swift:1634:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1632 | nonisolated(unsafe) public let kSecPolicyAppleSSLClient: CFString = \"kSecPolicyAppleSSLClient\"\n1633 | nonisolated(unsafe) public let kSecPolicyAppleSSLServer: CFString = \"kSecPolicyAppleSSLServer\"\n1634 | nonisolated(unsafe) public let kSecTrustQCStatements: CFString = \"kSecTrustQCStatements\"\n     | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1635 | nonisolated(unsafe) public let kSecTrustQWACValidation: CFString = \"kSecTrustQWACValidation\"\n1636 | public func SecIdentityCreate(_ a: CFAllocator?, _ b: SecCertificate, _ c: SecKey) -> SecIdentity? { _idle(); return nil }\n\nSources/Security/Rest.swift:1635:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1633 | nonisolated(unsafe) public let kSecPolicyAppleSSLServer: CFString = \"kSecPolicyAppleSSLServer\"\n1634 | nonisolated(unsafe) public let kSecTrustQCStatements: CFString = \"kSecTrustQCStatements\"\n1635 | nonisolated(unsafe) public let kSecTrustQWACValidation: CFString = \"kSecTrustQWACValidation\"\n     | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n1636 | public func SecIdentityCreate(_ a: CFAllocator?, _ b: SecCertificate, _ c: SecKey) -> SecIdentity? { _idle(); return nil }\n1637 | \n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/xcode-build/runtime/os/Sources/Message.swift:1:8: error: no such module 'Foundation'"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798844881.1330588,
-  "beat": 1798844881.133059
+  "since": 1798844885.4377766,
+  "beat": 1798844885.4377766
  },
  "limit": 8,
  "runs": [
@@ -242,18 +232,6 @@
    ],
    "since": 1798844644.4591444,
    "beat": 1798844865.7452586
-  },
-  {
-   "by": "eacabb51",
-   "kind": "check",
-   "prs": [
-    1000212
-   ],
-   "shas": [
-    "986828902627455aa9fdf0370c08b2db556687f2"
-   ],
-   "since": 1798844771.9772537,
-   "beat": 1798844881.1330562
   },
   {
    "by": "e2ce0a0d",
