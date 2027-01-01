@@ -323,6 +323,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
+@property(nonatomic, readonly) NSDirectionalEdgeInsets simPlateMargins;
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
 @property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
@@ -367,7 +368,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
-@interface UIScrollView () <SIMFrameClient>
+@interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
@@ -684,6 +685,7 @@ extern BOOL SIMAppStatusBarHidden(void), SIMOwnStatusBarHidden(void);
 extern void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden);
 /// The app's icon, from its asset catalog.
 extern UIImage *SIMAppIcon(void);
+BOOL SIMHardwareKeyboard(void);  // connected, so none is on the screen
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;

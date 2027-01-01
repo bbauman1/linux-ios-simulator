@@ -6,6 +6,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <pthread.h>
 #ifdef __SSE2__
@@ -110,6 +111,11 @@ static const char *member(const char *json, const char *key) {
 static double number(const char *json, const char *key) {
     const char *p = member(json, key);
     return p ? strtod(p, NULL) : 0;
+}
+
+static double number_or_nan(const char *json, const char *key) {
+    const char *p = member(json, key);
+    return p && *p != 'n' ? strtod(p, NULL) : NAN;
 }
 
 static int boolean(const char *json, const char *key) {
@@ -317,7 +323,8 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "text", SIMLINK_TEXT, "text" },         { "key", SIMLINK_KEY, "key" },
         { "tree", SIMLINK_TREE, NULL },           { "idle", SIMLINK_IDLE, NULL },
         { "appearance", SIMLINK_APPEARANCE, NULL },
-        { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
+        { "location", SIMLINK_LOCATION, NULL },   { "route", SIMLINK_ROUTE, "points" },
+        { "busy", SIMLINK_BUSY, NULL },           { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
         { "notifications", SIMLINK_NOTIFICATIONS, "request" }, { "nowPlaying", SIMLINK_NOW_PLAYING, "request" },
@@ -354,8 +361,12 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->x = number(json, "x");
     e->y = number(json, "y");
     e->time_ms = number(json, "time");
-    e->latitude = number(json, "latitude");
-    e->longitude = number(json, "longitude");
+    e->latitude = number_or_nan(json, "latitude");
+    e->longitude = number_or_nan(json, "longitude");
+    e->altitude = number_or_nan(json, "altitude");
+    e->speed = number_or_nan(json, "speed");
+    e->course = number_or_nan(json, "course");
+    e->heading = number_or_nan(json, "heading");
 }
 
 /* 1 when a whole message is buffered, 0 when not, -1 when it is invalid. */
@@ -897,6 +908,44 @@ static void reply_result(simlink *l, int64_t id, const char *result) {
     free(json);
 }
 
+const char *simlink_app_waits_for(void) {
+    const char *(*loading)(void);
+    *(void **)&loading = dlsym(RTLD_DEFAULT, "tapsim_is_loading");
+    return loading ? loading() : NULL;
+}
+
+/* "latitude,longitude,altitude ...", with "nan" for an altitude that isn't known, and the seconds as a fourth number of each point if there
+   is no speed. */
+static char *follow_route(const char *text, double speed) {
+    char *(*follow)(const double *, const double *, int32_t, double);
+    *(void **)&follow = dlsym(RTLD_DEFAULT, "tapsim_follow_route");
+    if (!follow) return strdup("the app does not use CoreLocation");
+    const size_t each = isnan(speed) ? 4 : 3;
+    size_t count = 0, cap = strlen(text) / 2 + 1;
+    double *all = malloc(cap * sizeof *all), *points = malloc(cap * sizeof *points), *times = malloc(cap * sizeof *times);
+    char *problem = NULL;
+    if (all && points && times) {
+        for (const char *p = text; count < cap;) {
+            char *end;
+            while (*p == ',' || *p == ' ') p++;
+            all[count] = strtod(p, &end);
+            if (end == p) break;
+            p = end;
+            count++;
+        }
+        const size_t n = count / each;
+        for (size_t i = 0; i < n; i++) {
+            memcpy(points + 3 * i, all + each * i, 3 * sizeof *points);
+            if (each == 4) times[i] = all[4 * i + 3];
+        }
+        problem = follow(points, each == 4 ? times : NULL, (int32_t)n, speed);
+    }
+    free(all);
+    free(points);
+    free(times);
+    return problem;
+}
+
 /* Comes from any thread, whenever the shortcut is done. */
 static void shortcut_done(void *context, const char *result) {
     answer_to to = *(answer_to *)context;
@@ -923,10 +972,27 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         return 1;
     }
     if (e->type == SIMLINK_LOCATION) {
-        void (*set)(double, double);
-        *(void **)&set = dlsym(RTLD_DEFAULT, "tapsim_set_location");
-        if (!set) simlink_reply_error(l, e->request_id, "the app does not use CoreLocation");
-        else { set(e->latitude, e->longitude); simlink_reply_ok(l, e->request_id); }
+        void (*move)(double, double, double, double, double);
+        void (*turn)(double);
+        *(void **)&move = dlsym(RTLD_DEFAULT, "tapsim_move");
+        *(void **)&turn = dlsym(RTLD_DEFAULT, "tapsim_set_heading");
+        if (!move || !turn) { simlink_reply_error(l, e->request_id, "the app does not use CoreLocation"); return 1; }
+        if (!isnan(e->heading)) turn(e->heading);
+        if (!isnan(e->latitude)) move(e->latitude, e->longitude, e->altitude, e->speed, e->course);
+        simlink_reply_ok(l, e->request_id);
+        return 1;
+    }
+    if (e->type == SIMLINK_ROUTE) {
+        char *problem = follow_route(e->text, e->speed);
+        if (problem) simlink_reply_error(l, e->request_id, problem); else simlink_reply_ok(l, e->request_id);
+        free(problem);
+        return 1;
+    }
+    if (e->type == SIMLINK_BUSY) {
+        const char *what = simlink_app_waits_for();
+        char *text = quote(what ? what : "");
+        if (text) reply_with(l, e->request_id, "result", text); else simlink_reply_ok(l, e->request_id);
+        free(text);
         return 1;
     }
     if (e->type == SIMLINK_PUSH || e->type == SIMLINK_SOUND) {
