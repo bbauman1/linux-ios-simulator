@@ -348,8 +348,8 @@ private final class SubmenuItem: UnaryItem {
         node.children = usesGlass ? [panel] : [.panelShadow(id: -id, frame: node.bounds, cornerRadius: FloatingMetrics.cornerRadius), panel]
         node.contentShape = Path(node.bounds)
         // Unrolls from the row that opened it.
-        let parts: [TransitionPart] = usesGlass ? [.grow(from: CGRect(x: 0, y: row.frame.minY - context.origin.y - y, width: size.width, height: FloatingMetrics.glassRow), isCentred: false), .opacity] : [.offset(CGSize(width: 0, height: row.frame.minY - context.origin.y - y)), .unroll(height: FloatingMetrics.rowHeight, cornerRadius: FloatingMetrics.cornerRadius)]
-        node.transition = NodeTransition(insertion: parts, removal: parts)
+        let parts: [TransitionPart] = usesGlass ? [.grow(from: CGRect(x: 0, y: row.frame.minY - context.origin.y - y - FloatingMetrics.glassEnd, width: size.width, height: FloatingMetrics.glassRow + 2 * FloatingMetrics.glassEnd), isCentred: false)] : [.offset(CGSize(width: 0, height: row.frame.minY - context.origin.y - y)), .unroll(height: FloatingMetrics.rowHeight, cornerRadius: FloatingMetrics.cornerRadius)]
+        node.transition = NodeTransition(insertion: parts, removal: usesGlass ? parts + [.opacity] : parts)
         return [node]
     }
 }
@@ -379,15 +379,15 @@ struct MenuPanel<Content: View>: View {
     }
     private var over: some View {
         let show = $submenu, isBehind = submenu != nil
-        return FloatingPanel(width: FloatingMetrics.menuWidth, content: MenuRows(content: content, header: header, close: close).environment(\.showSubmenu) { value in withAnimation(.control) { show.wrappedValue = value } }
-            .opacity(isBehind ? 0.5 : 1).allowsHitTesting(!isBehind).accessibilityHidden(isBehind))
+        return FloatingPanel(width: FloatingMetrics.menuWidth, content: MenuRows(content: content, header: header, close: close).environment(\.showSubmenu) { value in withAnimation(.submenu) { show.wrappedValue = value } }
+            .opacity(isBehind ? 0.5 : 1).animation(isBehind ? .submenuDim : .submenu, value: isBehind).allowsHitTesting(!isBehind).accessibilityHidden(isBehind))
             // The submenu's shadow is the only one while it is open.
             .environment(\.lacksPanelShadow, lacksShadow || isBehind)
-            .overlay { if isBehind { Color.clear.contentShape(Rectangle()).onTapGesture { withAnimation(.control) { show.wrappedValue = nil } }.accessibilityHidden(true) } }
+            .overlay { if isBehind { Color.clear.contentShape(Rectangle()).onTapGesture { withAnimation(.submenu) { show.wrappedValue = nil } }.accessibilityHidden(true) } }
             .scaleEffect(isBehind ? (usesGlass ? 0.97 : 0.967) : 1, anchor: .topLeading)
             .overlay(alignment: .topLeading) {
                 if let submenu {
-                    MenuPanelBox(submenu: submenu) { withAnimation(.control) { show.wrappedValue = nil } }.modifyItems { SubmenuItem($0, id: $1, env: $2, row: submenu.row) }
+                    MenuPanelBox(submenu: submenu) { withAnimation(.submenu) { show.wrappedValue = nil } }.modifyItems { SubmenuItem($0, id: $1, env: $2, row: submenu.row) }
                 }
             }
     }
@@ -395,6 +395,24 @@ struct MenuPanel<Content: View>: View {
 private struct BesideBox: View {
     let submenu: OpenSubmenu
     var body: AnyView { AnyView(MenuPanel(content: submenu.content)) }
+}
+/// The arrow turns down while the submenu opens.
+private struct SubmenuArrow: ViewModifier {
+    let turns: Bool
+    @State private var isDown = false
+    @ViewBuilder func body(content: Content) -> some View {
+        if turns { content.rotationEffect(.degrees(isDown ? 0 : -90)).onAppear { withAnimation(.submenu) { isDown = true } } } else { content }
+    }
+}
+/// The title of the row becomes bold while the submenu opens.
+private struct SubmenuTitle: View {
+    let title: AnyView
+    @State private var isBold = false
+    var body: some View {
+        title.fontWeight(.semibold).opacity(isBold ? 1 : 0)
+            .overlay { title.opacity(isBold ? 0 : 1).accessibilityHidden(true).allowsHitTesting(false) }
+            .onAppear { withAnimation(.submenu) { isBold = true } }
+    }
 }
 /// Ends the recursion of a menu's type in its submenus.
 private struct MenuPanelBox: View {
@@ -462,8 +480,8 @@ struct MenuRows<Content: View>: View {
         return result
     }
     private var line: Color { scheme == .dark ? .white.opacity(0.29) : .black.opacity(0.26) }
-    private func mark(_ name: String, _ isShown: Bool = true) -> some View {
-        Image(systemName: name).font(.system(size: 14, weight: .semibold)).opacity(isShown ? 1 : 0).accessibilityHidden(true).frame(width: 34).padding(.trailing, -18)
+    private func mark(_ name: String, _ isShown: Bool = true, turns: Bool = false) -> some View {
+        Image(systemName: name).font(.system(size: 14, weight: .semibold)).modifier(SubmenuArrow(turns: turns)).opacity(isShown ? 1 : 0).accessibilityHidden(true).frame(width: 34).padding(.trailing, -18)
     }
     private static func startsGroup(_ children: [ChildView], _ index: Int) -> Bool {
         let before = children[index - 1].traits, this = children[index].traits
@@ -481,13 +499,13 @@ struct MenuRows<Content: View>: View {
             let side: CGFloat = isWide ? 20 : 24, end = isWide ? 8 : FloatingMetrics.glassEnd, width = isWide ? FloatingMetrics.padGlassWidth + (children.contains(where: \.traits.menu.opensSubmenu) ? FloatingMetrics.arrowRoom : 0) : nil
             let _ = indent.value = start
             let line = Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, side)
-            let arrow = { (name: String) in Image(systemName: name).font(.system(size: 12.5, weight: isWide ? .bold : .semibold)).accessibilityHidden(true).frame(width: 30).padding(.trailing, isWide ? 8.5 : 16) }
+            let arrow = { (name: String, turns: Bool) in Image(systemName: name).font(.system(size: 12.5, weight: isWide ? .bold : .semibold)).modifier(SubmenuArrow(turns: turns)).accessibilityHidden(true).frame(width: 30).padding(.trailing, isWide ? 8.5 : 16) }
             let rows = VStack(spacing: 0) {
                 if let header, let close {
-                    ChildrenReader(Button(action: close) { header.fontWeight(.semibold) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)) { parts in
+                    ChildrenReader(Button(action: close) { SubmenuTitle(title: header) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)) { parts in
                         ForEach(parts) { part in part.padding(.leading, part.traits.menu.hasIcon ? 64 : 24) }
                     }
-                    .overlay(alignment: .trailing) { arrow("chevron.down") }
+                    .overlay(alignment: .trailing) { arrow("chevron.down", true) }
                     line.padding(EdgeInsets(top: 10, leading: 0, bottom: 9, trailing: 0))
                 }
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
@@ -499,9 +517,12 @@ struct MenuRows<Content: View>: View {
                         child.padding(.vertical, isWide ? 10 : 65 / 6).padding(.leading, hasIcons && !isWide ? 28 + 1 / 3 : start).padding(.trailing, side)
                             .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padGlassRow : FloatingMetrics.glassRow, alignment: .leading)
                     } else {
+                        // The submenu's first row takes this one's place, and glass would let both be seen.
+                        let isCovered = !isWide && openRow != nil && child.traits.menu.submenuRow === openRow
                         child.padding(.leading, start)
                             .overlay(alignment: .leading) { if child.traits.menu.isChecked == true { Image(systemName: "checkmark").font(.system(size: isWide ? 10 : 12, weight: .black)).accessibilityHidden(true).frame(width: 30).padding(.leading, isWide ? 7 : 12 + 2 / 3) } }
-                            .overlay(alignment: .trailing) { if child.traits.menu.opensSubmenu { arrow("chevron.forward") } }
+                            .overlay(alignment: .trailing) { if child.traits.menu.opensSubmenu { arrow("chevron.forward", false) } }
+                            .opacity(isCovered ? 0 : 1).animation(isCovered ? nil : .submenu, value: isCovered)
                             .background { if let openRow, child.traits.menu.submenuRow === openRow { Capsule().fill(Color.adaptive(0x000000, 0xFFFFFF, 0.12, 0.16)).padding(.horizontal, 8) } }
                             .modifyItems { [dismiss] in MenuActionItem($0, id: $1, env: $2, dismiss: child.traits.menu.staysOpen ? nil : dismiss) }
                     }
@@ -520,8 +541,8 @@ struct MenuRows<Content: View>: View {
             let isUp = anchor?.isAbove == true && anchor?.isNearestFirst == true
             let rows = MenuStack(anchor: header == nil ? anchor : nil) {
                 if let header, let close {
-                    Button(action: close) { header.fontWeight(.semibold).padding(.leading, 16) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)
-                        .overlay(alignment: .leading) { mark("chevron.down") }
+                    Button(action: close) { SubmenuTitle(title: header).padding(.leading, 16) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)
+                        .overlay(alignment: .leading) { mark("chevron.down", turns: true) }
                     Rectangle().fill(line).frame(height: 1 / 3)
                 }
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
