@@ -227,7 +227,9 @@ BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
   CGSize size = gBar.superlayer.bounds.size;
   double scale = UIScreen.mainScreen.scale;
   if (!gBar.hidden && gStyle == UIStatusBarStyleDefault) {
-    int look = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), SIMSystemVersion(), gBar->_look);
+    static BOOL looked;
+    int look = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), SIMSystemVersion(), looked ? gBar->_look : -1);
+    looked = YES;
     if (look != gBar->_look) { Show(look); changed = YES; }
   }
   if (!gHome.hidden && (SIMOnPad() || SIMSystemVersion() < 27) && SIMScreenSafeArea().bottom > 0) {

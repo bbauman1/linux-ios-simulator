@@ -675,7 +675,8 @@ final class PinnedItem: UnaryItem {
             let isPushedOut = context.origin.y + frame.maxY <= top + 0.01, sticks = frame.minY > rect.minY + 0.01 && !isPushedOut
             if sticks { extent.stuck?.sections.insert(extent.id) } else if !isPushedOut { extent.stuck?.sections.remove(extent.id) }
             if isPushedOut, extent.stuck?.sections.contains(extent.id) != true { node.children = [] }
-            if rest <= top + 0.01 ? next > top + 0.01 : extent.isFirst && (context.viewport?.position.y ?? 0) > 0.01 {
+            let hasMoved = (context.viewport?.position.y ?? 0) > 0.01  // a list that rests shows nothing behind its bar
+            if rest <= top + 0.01 ? next > top + 0.01 && (hasMoved || !extent.isFirst) : extent.isFirst && hasMoved {
                 let start = -context.origin.y - frame.minY, end = start + top + (sticks ? rect.height : 0)
                 node.children.insert(fill(-id, CGRect(x: left, y: start, width: whole.width, height: end - start), bar), at: 0)
                 node.children.insert(fill(-id - 1, CGRect(x: left, y: end - pixel, width: whole.width, height: pixel), separator), at: 1)
@@ -816,7 +817,7 @@ private final class RowItem: UnaryItem {
         self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
-        separator = .color((env.usesGlass ? Color.adaptive(0x000000, 0x545458, 0.09, 0.5) : Color.separator).resolve(in: env))
+        separator = .color(Color.separator.resolve(in: env))
         topSeparator = separator
         separatorID = -id
         pixel = env.usesGlass ? 1 : 1 / env.displayScale
