@@ -378,7 +378,7 @@ struct Raster {
 
   // ---- Large pictures without sharp edges, such as clouds of color. There, some of the rows are enough, as in SwiftUI's shader
   // effects (rendering/src/shader.cpp). Not for functions that look at a texture: a hairline in it could fall between two rows.
-  enum { Band = 32, Large = 256, Tried = 16 };
+  enum { Band = 32, Large = 256, Sharp = 700, Tried = 16 };
   static bool Outside(const TMField &f, int deep = 0) {  // writes, or has a texture
     if (f.access || f.type == 58) return true;
     for (uint32_t i = 0; i < f.fieldCount; i++) if (deep > 4 || Outside(f.fields[i], deep + 1)) return true;
@@ -434,6 +434,44 @@ struct Raster {
     }
     return true;
   }
+  // For a soft picture with a few sharp things in it, such as a sky with stars: every second row is there. Of the rows between, only
+  // the parts beside something sharp are worked out. As `mend` in rendering/src/shader.cpp.
+  bool mend(const Triangle &t, int32_t x, int32_t y, int32_t w, int32_t h, float *all) const {
+    enum { Cell = 32, Most = 512 };
+    const int32_t cells = (w + Cell - 1) / Cell;
+    auto row = [&](int32_t i) { return all + (size_t)w * 4 * i; };
+    uint8_t rough[Most + 2];
+    alignas(32) float tried[Tried * 4];
+    bool trusted = cells <= Most;
+    for (int32_t i = 1; i + 1 < h; i += 2) {
+      const bool above = i >= 3, below = i + 3 < h;
+      int32_t many = 0;
+      if (trusted) {
+        memset(rough, 0, cells + 2);
+        for (int32_t c = 0; c < cells; c++) {
+          const int32_t from = c * Cell * 4, n = Min((int32_t)Cell * 4, w * 4 - from);
+          if ((above && !InLine(row(i - 3) + from, row(i - 1) + from, row(i + 1) + from, n)) || (below && !InLine(row(i - 1) + from, row(i + 1) + from, row(i + 3) + from, n))) rough[c] = rough[c + 1] = rough[c + 2] = 1;
+        }
+        for (int32_t c = 0; c < cells; c++) many += rough[c + 1];
+      }
+      if (trusted && many * 4 < cells * 3) {
+        Between(row(i), row(i - 1), row(i + 1), .5f, w * 4);
+        const int32_t at = (int32_t)((uint32_t)(y + i) * 2654435761u % (uint32_t)(w - Tried)) & ~7;
+        if (!colors(t, x + at, y + i, Tried, tried)) return false;
+        for (int k = 0; k < Tried * 4; k++) if (!rough[(at + k / 4) / Cell + 1] && !(__builtin_fabsf(tried[k] - row(i)[at * 4 + k]) < 1.f / 255)) trusted = false;
+        if (trusted) {
+          for (int32_t c = 0; c < cells; c++) if (rough[c + 1]) {
+            const int32_t first = c * Cell;
+            while (c < cells && rough[c + 1]) c++;
+            if (!colors(t, x + first, y + i, Min(c * (int32_t)Cell, w) - first, row(i) + first * 4)) return false;
+          }
+          continue;
+        }
+      }
+      if (!colors(t, x, y + i, w, row(i))) return false;
+    }
+    return true;
+  }
   // The part of these rows that is all inside. False if nothing is drawn, because it is small or a pixel was discarded.
   bool block(const Triangle &t, int32_t y0, int32_t y1, int32_t &from, int32_t &to) const {
     int32_t a[2] = {t.x0, t.x0}, b[2] = {t.x1, t.x1};
@@ -449,6 +487,8 @@ struct Raster {
     for (int32_t step = 4, before = 0; step && good; before = step, step /= 2) {
       for (int32_t y = 0; y < h && good; y++) if (!left(y, step) && (!before || left(y, before))) good = colors(t, from, y0 + y, w, all + (size_t)w * 4 * y);
       if (good && step > 1 && between(t, from, y0, w, h, step, all)) break;
+      // On a small picture a star could fall between two rows.
+      if (good && step == 2 && d.width >= Sharp) { good = mend(t, from, y0, w, h, all); break; }
     }
     const TMTexture &p = d.targets[0].planes[0];
     if (good) for (int32_t y = 0; y < h; y++) StoreRow(p.bytes[0] + (size_t)(y0 + y) * p.stride[0] + t.layer * p.slice + (size_t)from * 4, p.format, w, all + (size_t)w * 4 * y);
