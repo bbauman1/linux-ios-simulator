@@ -113,6 +113,11 @@ import Testing
         #expect(clips.clip != nil && clips.children[0].clip != nil)
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
+        // A quarter turn around the place that the context had when it got the filter
+        var turn = ProjectionTransform(); (turn.m11, turn.m12, turn.m21, turn.m22) = (0, 1, -1, 0)
+        let quarter = turn
+        let turned = drawn(Canvas { c, _ in c.translateBy(x: 20, y: 30); c.addFilter(.projectionTransform(quarter)); c.translateBy(x: 5, y: 0); c.fill(box, with: .foreground) }).children[0]
+        #expect(turned.transforms == [.matrix([0, 1, 0, -1, 0, 0, 50, 10, 1])])
     }
     @Test func blursInARowAreOne() {
         let node = drawn(Canvas { c, _ in c.addFilter(.blur(radius: 6)); c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.addFilter(.blur(radius: 4)); c.fill(box, with: .foreground) }).children[0]

@@ -791,6 +791,11 @@ final class Rewriter: SyntaxVisitor {
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if asksUnknownObject(n) {
+            let start = range(n).lowerBound
+            edits.append((start..<start, "_simItem("))
+            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
             let at = range(inner)
@@ -1086,7 +1091,17 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
+    /// On Apple's systems an AnyObject can be asked like a dictionary: `item["Title"] as? String`. Without types, this goes by the name's
+    /// declaration: as an AnyObject, or as what a closure or loop is given in a file that has AnyObject. The function takes dictionaries too.
+    private func asksUnknownObject(_ n: SubscriptCallExprSyntax) -> Bool {
+        guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.arguments.count == 1, let key = n.arguments.first, key.label == nil, key.expression.is(StringLiteralExprSyntax.self),
+              n.trailingClosure == nil, n.nextToken(viewMode: .sourceAccurate)?.text == "as" else { return false }
+        let file = n.root.description
+        guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
+        // What a loop takes from a list of dictionaries is one
+        if let loop = file.range(of: "for \(name) in "), file[loop.upperBound...].prefix(while: { $0 != "\n" }).contains("[[String: ") { return false }
+        return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
+    }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
         let called = n.calledExpression.trimmedDescription
@@ -1098,6 +1113,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // The same for Foundation's classes that apps extend by a constant of type Self
         if called == "Self", let kind = path.last, path.count == 1, n.arguments.isEmpty, n.trailingClosure == nil, Self.isCacheOrFormatter(kind) { edits.append((range(n), "(\(kind)() as! Self)")) }
+        // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
@@ -1116,6 +1132,13 @@ final class Rewriter: SyntaxVisitor {
         if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // On Apple's systems AnyObject has the methods of every class
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "isEqual", let base = m.base, !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
+           n.trailingClosure == nil, n.arguments.count == 1, let argument = n.arguments.first, argument.label?.text == "to", n.root.description.contains("AnyObject") {
+            let start = range(base).lowerBound
+            edits.append((start..<start, "_simEqual("))
+            edits.append((range(base).upperBound..<range(argument.expression).lowerBound, ", "))
+        }
         // Foundation for Linux answers with NSURL
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description
@@ -1177,7 +1200,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
-            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }
@@ -1358,9 +1381,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // One statement for each method: the compiler takes too long over a long list of closures
         // A class can add optional methods of a protocol that its base class adopts. Apple's Swift gives them to Objective-C, unless a class on
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
-        let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter { optionals[swiftName($0.name, $0.labels)] != nil } : []
+        let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter(mayAnswer) : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
-            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
+            // A late method may share its name with one that the class inherits from UIKit, such as display(_:).
+            let clear = a.selector.hasPrefix("?") || whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
@@ -1368,8 +1392,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         let values = isClass && inheritsLayer(name, all) ? t.values : []
         actions += values.map { "m[\"\($0)\"] = { o, a in return o.\($0) }\n" }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
+        // UIKit asks a class for these names, so one that means something else stays out.
+        let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
-        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if t.hasOwnInit, !generic, isClass {
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
@@ -1382,6 +1408,17 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
 }
 
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
+/// The optional methods of the app's own protocols
+var ownOptionals: Set<String> = []
+/// Whether a method can be one of an optional method's. One that takes a type of the app only shares its name with a method of UIKit's protocols.
+func mayAnswer(_ f: Function) -> Bool {
+    let name = swiftName(f.name, f.labels)
+    guard optionals[name] != nil else { return false }
+    return ownOptionals.contains(name) || !f.types.contains { t in
+        let type = t.filter { !"?!() ".contains($0) }.components(separatedBy: ".").last!
+        return declared.contains(type) && aliases[type] == nil
+    }
+}
 /// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
 var internalImports = false
 /// For the compiler that knows Objective-C: only casts between UIFont and CTFont
@@ -1432,6 +1469,7 @@ for (f, text, tree, c) in try spread(files, { f in
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
     optionals.merge(c.optionals) { $1 }
+    ownOptionals.formUnion(c.optionals.keys)
     aliases.merge(c.aliases) { $0 + $1 }
     fontRequirements.formUnion(c.fonts)
     for (name, t) in c.types {
