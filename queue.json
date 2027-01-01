@@ -20,18 +20,6 @@
    "hurry": true
   },
   {
-   "pr": 1000201,
-   "branch": "swiftui/merge",
-   "sha": "e510f2aed259c3120bec6a3cd5674d00d891126e",
-   "title": "Movement and timing from recordings of iOS, held views, and undo in SwiftData",
-   "body": "Timing and movement in SwiftUI now follow recordings of Apple's simulator, frame by frame, and a few gaps are closed.\n\n- Submenus unroll from their row, with the arrow turning, and close into the button.\n- Pages, sheets, covers, the keyboard, alerts, choices and menus use springs fitted to recordings (iOS 18.0, and pushes also on 27.2). Before, these were estimates by eye.\n- The parts of a navigation bar move on their own while a page comes or goes, also with the swipe from the edge. On iOS 18 the large title turns into the back button's label; on iOS 27 the glass buttons stay in place.\n- Menus and calendar pop-ups show their last rows only as they grow, calendars turn their months, and the edit menu (Cut, Copy, Paste) goes back into its arrow.\n- Rows that come, go or move in a list do so at the list's own pace.\n- The screen behind a sheet sinks back with the finger.\n- A view with a context menu grows and gets its shadow while a finger rests on it. A finger that moves away no longer opens the menu.\n- Shadows of growing panels aren't cut at the screen's edge, and colored text and symbols on glass fade with it.\n- Changes in a SwiftData container with `isUndoEnabled` reach the window's undo manager.\n- `LibraryItem`, `LibraryContentProvider` and `_EnvironmentKeyTransformModifier` exist.\n\nTested with 634 unit tests with the frameworks and 599 without. After bringing in main, the pictures of ten test apps are unchanged or closer to Apple's.",
-   "since": 1798694811.4704363,
-   "ok": "e510f2aed259c3120bec6a3cd5674d00d891126e",
-   "on": "4144324855948906a2cb3461d48132b1367a7495",
-   "hurry": false,
-   "pull": 668
-  },
-  {
    "pr": 1000205,
    "branch": "glass/charts-3d",
    "sha": "1ac5142d3bc8c2d825e4445a28e3d355756c2253",
@@ -256,7 +244,6 @@
  ],
  "failed": [],
  "landed": [
-  1000034,
   1000023,
   1000024,
   1000031,
@@ -455,7 +442,8 @@
   1000210,
   1000174,
   1000213,
-  1000215
+  1000215,
+  1000201
  ],
  "last": 1000222,
  "pulls": {
