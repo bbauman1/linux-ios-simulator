@@ -48,11 +48,49 @@ KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSu
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
 @end
 
+@interface NSURLSessionTaskTransactionMetrics ()
+@property(copy, readwrite) NSURLRequest *request;
+@property(copy, readwrite) NSURLResponse *response;
+@property(copy, readwrite) NSDate *fetchStartDate, *responseEndDate;
+@end
 @implementation NSURLSessionTaskTransactionMetrics
 - (instancetype)init { if ((self = [super init])) _request = [NSURLRequest new]; return self; }
 @end
+// GNUstep's sessions never tell their delegate about metrics, and Alamofire takes no request for finished without them.
+@interface NSURLSessionTask (SIMMetrics)
+- (NSURLSession *)_session;
+@end
 @implementation NSURLSessionTaskMetrics
-- (instancetype)init { if ((self = [super init])) _transactionMetrics = @[]; return self; }
+- (instancetype)init { if ((self = [super init])) { _transactionMetrics = @[]; _taskInterval = [NSDateInterval new]; } return self; }
+- (instancetype)initWithTask:(NSURLSessionTask *)task start:(NSDate *)start {
+  if ((self = [super init])) {
+    NSURLSessionTaskTransactionMetrics *one = [NSURLSessionTaskTransactionMetrics new];
+    if (task.currentRequest) one.request = task.currentRequest;
+    one.response = task.response; one.fetchStartDate = start; one.responseEndDate = [NSDate date];
+    _transactionMetrics = @[one]; _taskInterval = [[NSDateInterval alloc] initWithStartDate:start endDate:one.responseEndDate];
+  }
+  return self;
+}
++ (void)load {
+  static char startKey;
+  Method resume = class_getInstanceMethod(NSURLSessionTask.class, @selector(resume)), end = class_getInstanceMethod(NSURLSessionTask.class, NSSelectorFromString(@"_transferFinishedWithCode:"));
+  if (!resume || !end) return;
+  void (*resumeNow)(id, SEL) = (void *)method_getImplementation(resume), (*endNow)(id, SEL, int) = (void *)method_getImplementation(end);
+  SEL resumeName = method_getName(resume), endName = method_getName(end);
+  method_setImplementation(resume, imp_implementationWithBlock(^(NSURLSessionTask *task) {
+    if (!objc_getAssociatedObject(task, &startKey)) objc_setAssociatedObject(task, &startKey, [NSDate date], OBJC_ASSOCIATION_RETAIN);
+    resumeNow(task, resumeName);
+  }));
+  method_setImplementation(end, imp_implementationWithBlock(^(NSURLSessionTask *task, int code) {
+    NSURLSession *session = [task _session];
+    id<NSURLSessionTaskDelegate> to = task.delegate ?: (id)session.delegate;
+    if ([to respondsToSelector:@selector(URLSession:task:didFinishCollectingMetrics:)]) {
+      NSURLSessionTaskMetrics *metrics = [[NSURLSessionTaskMetrics alloc] initWithTask:task start:objc_getAssociatedObject(task, &startKey) ?: [NSDate date]];
+      [session.delegateQueue addOperationWithBlock:^{ [to URLSession:session task:task didFinishCollectingMetrics:metrics]; }];
+    }
+    endNow(task, endName, code);
+  }));
+}
 @end
 
 static NSError *Unreadable(NSString *why) {
