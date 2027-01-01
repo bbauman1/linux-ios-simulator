@@ -39,11 +39,21 @@ final class Store: @unchecked Sendable {
     func write<T>(_ work: (inout Contents) throws -> T) throws -> T {
         if Store.setting == nil { throw CKError(.notAuthenticated, "This request requires an authenticated account") }
         if scope == .shared { throw CKError(.invalidArguments, "The shared database can't be changed here") }
+        let before = lock.withLock { contents.change }
+        defer { if lock.withLock({ contents.change }) != before { for one in lock.withLock({ watchers }) where one.who != nil && one.who !== Store.origin { one.hear() } } }
         return try lock.withLock {
             defer { save() }
             return try work(&contents)
         }
     }
+
+    // MARK: Who hears of changes. Whoever makes one isn't told of it, as with pushes.
+    private struct Watcher { weak var who: AnyObject?; let hear: @Sendable () -> Void }
+    private var watchers: [Watcher] = []
+    @TaskLocal private static var origin: CKSyncEngine?
+    func watch(_ who: AnyObject, _ hear: @escaping @Sendable () -> Void) { lock.withLock { watchers.removeAll { $0.who == nil }; watchers.append(Watcher(who: who, hear: hear)) } }
+    func from<T>(_ origin: CKSyncEngine, _ work: () throws -> T) rethrows -> T { try Store.$origin.withValue(origin, operation: work) }
+
     /// Many changes in a row are written once.
     private func save() {
         guard !isDirty else { return }
