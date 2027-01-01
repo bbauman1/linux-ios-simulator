@@ -432,32 +432,45 @@ private struct PlotView: View {
   }
 
   private struct SeriesKey: Hashable { let isArea: Bool, names: [_ChartValue?] }
-  /// Runs of many dots that lie on each other and have one opaque color are drawn as one, so that they look the same.
+  /// Runs of many plain marks in plain colors are drawn by one view.
   private func dots(_ size: CGSize, _ environment: EnvironmentValues) -> [Int: (Item, end: Int)] {
     let least = 100, marks = model.marks
     guard marks.count >= least else { return [:] }
     var result: [Int: (Item, end: Int)] = [:], known: [Color: Bool] = [:], start = 0
-    func color(_ index: Int) -> Color? {
-      guard marks[index].mark.isPlainDot, let color = model.style(of: marks[index].mark)._color else { return nil }
-      if known[color] == nil { known[color] = color.resolve(in: environment).opacity == 1 }
-      return known[color]! ? color : nil
-    }
+    let styles = marks.map { $0.mark.isPlain ? model.color(of: $0.mark, environment) : nil }
     while start < marks.count {
-      guard let first = color(start) else { start += 1; continue }
+      guard styles[start] != nil else { start += 1; continue }
+      let zIndex = marks[start].mark.zIndex
       var end = start + 1
-      while end < marks.count, marks[end].mark.zIndex == marks[start].mark.zIndex, color(end) == first { end += 1 }
+      while end < marks.count, marks[end].mark.zIndex == zIndex, styles[end] != nil { end += 1 }
       if end - start >= least {
-        var list = DotList.zero
-        for placed in marks[start..<end] {
-          guard let middle = model.point(placed, in: size) else { continue }
-          list.ids.append(placed.mark.id); list.places.append([middle.x, middle.y, (model.symbolArea(of: placed.mark) / .pi).squareRoot()])
+        var list = DotList.zero, looks: [DotsView.Look] = [], colors: [Color] = [], solid: [Bool] = []
+        for index in start..<end {
+          let placed = marks[index], mark = placed.mark, color = styles[index]!
+          if mark.kind == .point {
+            guard let middle = model.point(placed, in: size) else { continue }
+            let radius = (model.symbolArea(of: mark) / .pi).squareRoot()
+            list.places.append([middle.x + mark.offset.width, middle.y + mark.offset.height, radius, radius]); looks.append(.dot)
+          } else {
+            guard let rect = model.rect(placed, in: size) else { continue }
+            list.places.append([rect.midX + mark.offset.width, rect.midY + mark.offset.height, rect.width / 2, rect.height / 2]); looks.append(Self.radii(placed, rect).map { .rounded($0, mark.corners == nil ? .circular : .continuous) } ?? .box)
+          }
+          if known[color] == nil { known[color] = color.resolve(in: environment).opacity == 1 }
+          list.ids.append(mark.id); colors.append(mark.opacity == 1 ? color : color.opacity(mark.opacity)); solid.append(known[color]! && mark.opacity == 1)
         }
-        let view = AnyView(DotsView(dots: list, color: first).accessibilityHidden(true))
-        result[start] = (Item(id: AnyHashable([AnyHashable("dots"), AnyHashable(result.count)]), zIndex: marks[start].mark.zIndex, rect: CGRect(origin: .zero, size: size), mark: marks[start].mark, view: view), end)
+        let view = AnyView(DotsView(list, looks: looks, colors: colors, solid: solid).accessibilityHidden(true))
+        var plain = marks[start].mark
+        plain.offset = .zero
+        result[start] = (Item(id: AnyHashable([AnyHashable("dots"), AnyHashable(result.count)]), zIndex: zIndex, rect: CGRect(origin: .zero, size: size), mark: plain, view: view), end)
       }
       start = end
     }
     return result
+  }
+  /// The corners of a bar or rectangle, unless they are square.
+  private static func radii(_ placed: ChartModel.Placed, _ rect: CGRect) -> RectangleCornerRadii? {
+    let radii = placed.mark.kind == .bar ? corners(placed, rect, isReversed: (placed.isHorizontal ? placed.x : placed.y).map { ($0.1.number ?? 0) < ($0.0.number ?? 0) } ?? false) : placed.mark.corners ?? .init()
+    return radii == .init() ? nil : radii
   }
   private func items(_ size: CGSize, _ environment: EnvironmentValues? = nil) -> [Item] {
     let dots = environment.map { self.dots(size, $0) } ?? [:]
@@ -482,8 +495,7 @@ private struct PlotView: View {
         result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: CGRect(origin: .zero, size: size), mark: mark, view: effects(mark, size, .zero, view.contentShape(shape).overlay(alignment: .topLeading) { spoken })))
       case .bar, .rectangle:
         guard let rect = model.rect(placed, in: size) else { continue }
-        let radii = mark.kind == .bar ? Self.corners(placed, rect, isReversed: (placed.isHorizontal ? placed.x : placed.y).map { ($0.1.number ?? 0) < ($0.0.number ?? 0) } ?? false) : mark.corners ?? .init()
-        let shape = UnevenRoundedRectangle(cornerRadii: radii, style: mark.corners == nil ? .circular : .continuous)
+        let shape = UnevenRoundedRectangle(cornerRadii: Self.radii(placed, rect) ?? .init(), style: mark.corners == nil ? .circular : .continuous)
         result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, size, rect, described(mark, shape.fill(model.style(of: mark))))))
       case .rule:
         guard let rect = model.rect(placed, in: size) else { continue }
