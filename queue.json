@@ -81,16 +81,6 @@
    "on": "b670751a1244731ed103ad3a0e98389a2ef6d19c"
   },
   {
-   "pr": 1000211,
-   "branch": "scenekit/overlay",
-   "sha": "18aa4c4b0adb1a08ea31c79d4cf641919c418173",
-   "title": "SceneKit: SpriteKit scenes over a view, faster large worlds, filters as measured",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nA SceneKit game with a SpriteKit scene over it now builds unmodified, plays, and draws its large world faster.\n\n**New**\n- `overlaySKScene` on `SCNView` and `SCNRenderer`. See-through colors mix as light, as on Apple's simulator: ten squares over five backgrounds are within 2 of 255. The view gets each touch first, then the scene or the node that wants it.\n- `GCMouse`'s scroll handler and GameplayKit's re-exports.\n- `SCNSceneRenderer`: pixel formats, `device`, `workingColorSpace`, `currentRenderPassDescriptor`; `present` now shows the scene.\n\n**Changed**\n- SceneKit shapes have `init()` as their designated initializer, so subclasses in other modules inherit the ones with sizes.\n- Filters as measured: `.none` is sharp, linear filtering with `.nearest` copies uses none, and a new property has no smaller copies.\n- Equal things (same shape, material and opacity) are drawn as instances, and nodes outside the picture are left out early. In an open source block game with tens of thousands of nodes a frame went from about 450 ms to between 100 and 200 (four cores, debug app).\n- A view controller whose `loadView` sets an `SCNView` no longer crashes.\n\n**Not yet**\n- Skies made by Model I/O (`MDLSkyCubeTexture`) draw nothing.\n- See-through 2D nodes that lie over each other still mix in sRGB before the result meets the 3D scene.\n\n**Tests**\nSceneOverlayTests is new (16 checks). All SceneKit, SpriteKit and game scene tests passed before main was merged in; the merge queue tests the result.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798697449.340265,
-   "ok": "18aa4c4b0adb1a08ea31c79d4cf641919c418173",
-   "on": "12c514be823cd5d6b6dcc6a4bfe77f0dc8ae6321"
-  },
-  {
    "pr": 1000212,
    "branch": "compiler/interop",
    "sha": "6d8d2d1f1f0325f631637e730501fa52408b2c29",
@@ -110,13 +100,14 @@
   "1000126": "setup or the test apps fail on your branch together with main at 13d8387. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s",
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
-  "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798841670.9940946,
-  "beat": 1798841670.9940946
+  "since": 1798841679.4569488,
+  "beat": 1798841679.4569488
  },
  "limit": 8,
  "runs": [
@@ -179,18 +170,6 @@
    ],
    "since": 1798841204.5457776,
    "beat": 1798841632.7443957
-  },
-  {
-   "by": "5e847890",
-   "kind": "train",
-   "prs": [
-    1000211
-   ],
-   "shas": [
-    "18aa4c4b0adb1a08ea31c79d4cf641919c418173"
-   ],
-   "since": 1798841670.9940934,
-   "beat": 1798841670.9940934
   }
  ],
  "failed": [],
@@ -543,7 +522,8 @@
  },
  "clashed": [
   "mapkit/shared-names",
-  "uikit-bridge/objc-compiler"
+  "uikit-bridge/objc-compiler",
+  "scenekit/overlay"
  ],
  "behind": [
   [
