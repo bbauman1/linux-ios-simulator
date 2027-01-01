@@ -6,16 +6,6 @@ extension NSKeyedUnarchiver {
   }
   /// GNUstep's own versions of these ignore the classes and give no errors.
   public class func unarchivedObject<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> T? { try unarchivedObject(ofClasses: [type], from: data) as? T }
-  public class func unarchivedArrayOfObjects<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> [T]? { try unarchivedArrayOfObjects(ofClasses: [type], from: data) as? [T] }
-  /// Throws if one of the objects has another class.
-  public class func unarchivedArrayOfObjects(ofClasses classes: [AnyClass], from data: Data) throws -> [Any]? {
-    let list = try unarchivedObject(ofClasses: [NSArray.self] + classes, from: data)
-    guard let list = list as? [Any], list.allSatisfy({ object in classes.contains { (object as AnyObject).isKind(of: $0) } }) else { throw CocoaError(.coderReadCorrupt) }
-    return list
-  }
-  public class func unarchivedDictionary<K: NSObject & NSCopying & NSCoding, V: NSObject & NSCoding>(ofKeyClass keys: K.Type, objectClass values: V.Type, from data: Data) throws -> [K: V]? {
-    try unarchivedObject(ofClasses: [NSDictionary.self, keys, values], from: data) as? [K: V]
-  }
   public class func unarchivedObject(ofClasses classes: [AnyClass], from data: Data) throws -> Any? {
     let reader = try NSKeyedUnarchiver(forReadingFrom: data); defer { reader.finishDecoding() }
     guard let object = reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey) else { return nil }

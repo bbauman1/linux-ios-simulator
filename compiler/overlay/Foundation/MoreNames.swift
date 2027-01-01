@@ -238,9 +238,4 @@ extension NSCoder {
   public func decodeData() -> Data? { decodeDataObject() }
 }
 extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
-extension CGFloat {
-  public init(truncating number: NSNumber) { self.init(number.doubleValue) }
-  /// Nil if the number doesn't fit without a change.
-  public init?(exactly number: NSNumber) { self.init(number.doubleValue); if !NSNumber(value: native).isEqual(number) { return nil } }
-}
 public let MAXFLOAT = Float.greatestFiniteMagnitude

@@ -159,7 +159,7 @@ extension DispatchQueue {
 			attr = autoreleaseFrequency._attr(attr: attr)
 		}
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified {
-			attr = __dispatch_queue_attr_make_with_qos_class(attr, qos.qosClass.rawValue.rawValue, Int32(qos.relativePriority))
+			attr = __dispatch_queue_attr_make_with_qos_class(attr, qos.qosClass.rawValue, Int32(qos.relativePriority))
 		}
 
 		if #available(macOS 10.12, iOS 10.0, tvOS 10.0, watchOS 3.0, *) {
@@ -472,7 +472,7 @@ extension DispatchQueue {
 	@available(macOS 10.10, iOS 8.0, *)
 	public var qos: DispatchQoS {
 		var relPri: Int32 = 0
-		let cls = DispatchQoS.QoSClass(rawValue: _OSQoSClass(qosClass: __dispatch_queue_get_qos_class(self, &relPri))!)!
+		let cls = DispatchQoS.QoSClass(rawValue: __dispatch_queue_get_qos_class(self, &relPri))!
 		return DispatchQoS(qosClass: cls, relativePriority: Int(relPri))
 	}
 
