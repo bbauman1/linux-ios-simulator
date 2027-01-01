@@ -31,16 +31,6 @@
    "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d"
   },
   {
-   "pr": 1000207,
-   "branch": "frameworks/system-modules",
-   "sha": "3e31aa0572ec13fbf69dcf2380be5beb4925571c",
-   "title": "Core Data and SwiftData history, network connections, BNNS, dynamic model profiles and a fuller document browser",
-   "body": "**New**\n- **Core Data**: merge policies of an app's own, persistent history (tokens, authors, tombstones, deleting it, expired tokens, remote change notifications), undo and redo, also past a save, and store metadata that can be written.\n- **SwiftData**: models that inherit from models, history with `fetchHistory`, `deleteHistory`, tokens that fit after a restart, `preserveValueOnDeletion`, `HistoryObserver`. Stores announce saves under Core Data's name too.\n- **RealityKit**: types belong to the main actor as Apple's do, checked in Swift 5 and 6 mode.\n- **Spatial**: scaling and `unapplying` work. Generated names had hidden the ones that were there.\n- **Core ML**: the numbers of an `MLMultiArray` as a buffer.\n- **AVFoundation and Core Media**: details of assets and tracks, cursors through samples, ready sample and block buffers.\n- **Network**: `NetworkConnection`, `NetworkListener` and `NetworkBrowser` with TCP, UDP, TLS, WebSocket, TLV and Coder. QUIC and DTLS fail with an error. Listeners with TLS and on a fixed port are tested.\n- **Foundation Models**: dynamic instructions and profiles, session properties.\n- **Objective-C habits**: `isSubclass(of:)` and `superclass()` on any class, protocols by name, `Foundation.UndoManager` and similar names with their module.\n- **Documents and text**: `UIDocumentBrowserViewController.renameDocument`, dictation placeholders, `NSString.stringEncoding(for:)`, `NSTextStorage.mutableString`, `perform(_:on:with:waitUntilDone:)`.\n\n- **Accelerate**: BNNS with array descriptors, activations, reductions, best matches, matrices, gathering, scattering and the layers for these. Convolutions, pooling, normalization, attention and training are missing.\n- **UIKit's document browser**: files open out of their row, importing, an app's own menu actions, the first types and titles that an app asks for.\n- **App Intents**: long running and cancellable intents with progress. **Foundation**: Apple's words for a `Progress`, sockets with Apple's constants.\n- **Rewriter**: `responds(to:)` and `forwardingTarget(for:)` overridden in an extension, `$0` inside `defer`.\n\n**Changed**\n- SwiftData's history is now kept in the store with authors, tombstones and changed properties. It replaces the version on main that lasted as long as the app ran; that version's tests pass.\n\n**Fixed**\n- A copied node tree with a skin moves with its own bones, `AVAudioFormat` keeps the codec data of a format description, and nothing from before a `flush()` is heard after it.\n- Barcodes in soft and dim pictures are read.\n- `FileManager.replaceItemAt` without a backup name lost both files. That comes from Swift's own Foundation on Linux.\n- A subclass can override delegate methods that its superclass has in an extension.\n- `./tapsim build` finds `getxattr` and its relatives.\n\n**Tests**: 44 for BNNS, 39 for Core Data's history, 33 for undo, 29 for SwiftData's history, 51 for the new Network types, 25 for dynamic profiles, 40 for asset details, 33 for ready buffers, and the older ones of each module.",
-   "since": 1798696274.996143,
-   "ok": "d28c2531495fd23bf8c9be57a2a756f6577c4be0",
-   "on": "b3ccc1b0dd57e9984e6e25422adbb7cf48494d5d"
-  },
-  {
    "pr": 1000209,
    "branch": "ipad/more-tab",
    "sha": "e1f6fcd7849b34be11278ba64acb4142ce19bd15",
@@ -99,13 +89,14 @@
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000207": "setup or the test apps fail on your branch together with main at 4144324. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt simbuild in 240 s\nBuilt frameworks in 302 s\nBuilt swiftui in 111 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\ntypedef NSString *NSAttributedStringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\n/home/claude/linux-ios-simulator/.sim/merge/uikit-bridge/Sources/simrewrite/main.swift:745:9: warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown value\n 743 |         // `let window = delegate?.window`, which the code after it takes as optional twice\n 744 |         if let value = b.initializer?.value { keepOptionalTwice(value, id.text, [\"??\", \"!!\", \"?!\"], n) }\n 745 |         switch b.accessorBlock?.accessors {\n     |         |- warning: switch covers known cases, but 'AccessorBlockSyntax.Accessors?' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 langua\n     |         `- note: add missing case: '.some(_)'\n 746 |         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)\n 747 |         case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == \"get\" }?.body?.statements)\nSources/_AppIntents_SwiftUI/SwiftUI.swift:82:27: error: invalid redeclaration of 'appEntityIdentifier'\n10 | extension View {\n11 |   /// Tells Siri what the view shows. There is no Siri here.\n12 |   public nonisolated func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }\n   |                           `- note: 'appEntityIdentifier' previously declared here\n13 | }\n14 | @MainActor private func run(_ intent: some AppIntent) {\n   :\n80 | extension View {\n81 |   /// Says which of the app's entities a view shows, for the system's assistant. There is none here.\n82 |   nonisolated public func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }\n   |                           `- error: invalid redeclaration of 'appEntityIdentifier'\n83 |   nonisolated public func appEntityIdentifier<ID: Hashable>(forSelectionType type: ID.Type = ID.self, identifier: @escaping (ID) -> EntityIdentifier?) -> some View { self }\n84 | }\nbuild-overlays.sh: _AppIntents_SwiftUI failed\nThe first errors in it:\nSources/_AppIntents_SwiftUI/SwiftUI.swift:82:27: error: invalid redeclaration of 'appEntityIdentifier'"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798843310.0017219,
-  "beat": 1798843310.0017219
+  "since": 1798843321.263395,
+  "beat": 1798843321.263395
  },
  "limit": 8,
  "runs": [
@@ -132,18 +123,6 @@
    ],
    "since": 1798842414.9194064,
    "beat": 1798843310.0017192
-  },
-  {
-   "by": "f349ecb3",
-   "kind": "check",
-   "prs": [
-    1000207
-   ],
-   "shas": [
-    "3e31aa0572ec13fbf69dcf2380be5beb4925571c"
-   ],
-   "since": 1798842767.0752895,
-   "beat": 1798843303.178991
   },
   {
    "by": "8e2aade0",
