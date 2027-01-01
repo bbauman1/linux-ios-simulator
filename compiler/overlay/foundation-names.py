@@ -49,7 +49,7 @@ NSFormattingUnitStyle Formatter.UnitStyle|NSFormattingContext Formatter.Context|
 NSDateComponentsFormatterZeroFormattingBehavior DateComponentsFormatter.ZeroFormattingBehavior|NSDateIntervalFormatterStyle DateIntervalFormatter.Style
 NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModifier NSComparisonPredicate.Modifier
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
-NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
+NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSCalculationError NSDecimalNumber.CalculationError|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options
 NSTextCheckingType NSTextCheckingResult.CheckingType'''
 TYPEDEFS = {'NSExceptionName': 'NSExceptionName', 'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSStreamPropertyKey': 'Stream.PropertyKey', 'NSStreamSocketSecurityLevel': 'StreamSocketSecurityLevel', 'NSStreamSOCKSProxyConfiguration': 'StreamSOCKSProxyConfiguration', 'NSStreamSOCKSProxyVersion': 'StreamSOCKSProxyVersion', 'NSAttributedStringKey': 'NSAttributedString.Key',

@@ -4,6 +4,24 @@ import FoundationNetworking
 import WebKit
 // Safari's page inside an app: a web view between Safari's bars. Without a browser on the computer, the web view says so.
 
+#if SIM_OBJC_RUNTIME  // Stock Swift has no optional methods on Linux, so there each has a default.
+@objc(SFSafariViewControllerDelegate) @MainActor @preconcurrency public protocol SFSafariViewControllerDelegate: NSObjectProtocol {
+  @objc optional func safariViewControllerDidFinish(_ controller: SFSafariViewController)
+  @objc optional func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool)
+  @objc optional func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL)
+  @objc(safariViewController:activityItemsForURL:title:) optional func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity]
+  @objc(safariViewController:excludedActivityTypesForURL:title:) optional func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType]
+  @objc optional func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController)
+}
+extension SFSafariViewControllerDelegate {
+  func _finished(_ page: SFSafariViewController) { safariViewControllerDidFinish?(page) }
+  func _loaded(_ page: SFSafariViewController, _ ok: Bool) { safariViewController?(page, didCompleteInitialLoad: ok) }
+  func _redirected(_ page: SFSafariViewController, _ url: URL) { safariViewController?(page, initialLoadDidRedirectTo: url) }
+  func _activities(_ page: SFSafariViewController, _ url: URL, _ title: String?) -> [UIActivity] { safariViewController?(page, activityItemsFor: url, title: title) ?? [] }
+  func _excluded(_ page: SFSafariViewController, _ url: URL, _ title: String?) -> [UIActivity.ActivityType] { safariViewController?(page, excludedActivityTypesFor: url, title: title) ?? [] }
+  func _opensBrowser(_ page: SFSafariViewController) { safariViewControllerWillOpenInBrowser?(page) }
+}
+#else
 @MainActor @preconcurrency public protocol SFSafariViewControllerDelegate: NSObjectProtocol {
   func safariViewControllerDidFinish(_ controller: SFSafariViewController)
   func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool)
@@ -20,6 +38,15 @@ extension SFSafariViewControllerDelegate {
   public func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType] { [] }
   public func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController) {}
 }
+extension SFSafariViewControllerDelegate {
+  func _finished(_ page: SFSafariViewController) { safariViewControllerDidFinish(page) }
+  func _loaded(_ page: SFSafariViewController, _ ok: Bool) { safariViewController(page, didCompleteInitialLoad: ok) }
+  func _redirected(_ page: SFSafariViewController, _ url: URL) { safariViewController(page, initialLoadDidRedirectTo: url) }
+  func _activities(_ page: SFSafariViewController, _ url: URL, _ title: String?) -> [UIActivity] { safariViewController(page, activityItemsFor: url, title: title) }
+  func _excluded(_ page: SFSafariViewController, _ url: URL, _ title: String?) -> [UIActivity.ActivityType] { safariViewController(page, excludedActivityTypesFor: url, title: title) }
+  func _opensBrowser(_ page: SFSafariViewController) { safariViewControllerWillOpenInBrowser(page) }
+}
+#endif
 
 /*@objc(SFSafariViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class SFSafariViewController: UIViewController {
   /*@objc(SFSafariViewControllerConfiguration)*/ /*@objcMembers*/ public final class Configuration: NSObject, NSCopying, @unchecked Sendable {
@@ -50,7 +77,7 @@ extension SFSafariViewControllerDelegate {
   private var watches: [NSKeyValueObservation] = []
   private final class Listener: NSObject, WKNavigationDelegate, WKUIDelegate {
     weak var page: SFSafariViewController?
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { if let page, !page.hasLoaded, let u = webView.url { page.delegate?.safariViewController(page, initialLoadDidRedirectTo: u) } }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { if let page, !page.hasLoaded, let u = webView.url { page.delegate?._redirected(page, u) } }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { page?.loaded(true) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
@@ -133,20 +160,20 @@ web.topAnchor.constraint(equalTo: bar.bottomAnchor), web.bottomAnchor.constraint
   private func loaded(_ ok: Bool) {
     guard !hasLoaded else { return }
     hasLoaded = true
-    delegate?.safariViewController(self, didCompleteInitialLoad: ok)
+    delegate?._loaded(self, ok)
   }
   @objc private func finish() {
     let delegate = delegate
     if let nav = navigationController, nav.viewControllers.first !== self { nav.popViewController(animated: true) } else { dismiss(animated: true) }
-    delegate?.safariViewControllerDidFinish(self)
+    delegate?._finished(self)
   }
-  @objc private func openInBrowser() { delegate?.safariViewControllerWillOpenInBrowser(self); UIApplication.shared.open(current) }
+  @objc private func openInBrowser() { delegate?._opensBrowser(self); UIApplication.shared.open(current) }
   @objc private func goBack() { web.goBack() }
   @objc private func goForward() { web.goForward() }
   @objc private func reload() { web.reload() }
   @objc private func share() {
-    let sheet = UIActivityViewController(activityItems: [current], applicationActivities: delegate?.safariViewController(self, activityItemsFor: current, title: web.title))
-    sheet.excludedActivityTypes = delegate?.safariViewController(self, excludedActivityTypesFor: current, title: web.title)
+    let sheet = UIActivityViewController(activityItems: [current], applicationActivities: delegate?._activities(self, current, web.title))
+    sheet.excludedActivityTypes = delegate?._excluded(self, current, web.title)
     present(sheet, animated: true)
   }
 }
