@@ -1,7 +1,8 @@
 # Builds the ready-made package from main, tries it on a clean Ubuntu, and publishes it for install.sh.
 name: Release
 on:
-  schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
+  # Off for now, so that only a release that somebody started is published. It was:
+  # schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
   workflow_dispatch:
 concurrency: { group: release }
 permissions: { contents: write }

@@ -174,11 +174,18 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simSafeAreaChanged];
 }
 // A page that came to the screen or moved is laid out, where it hears of its new safe area.
-- (void)simCheckSafeArea { if (_window && self.simViewController && !UIEdgeInsetsEqualToEdgeInsets(self.safeAreaInsets, _simSafeTold)) [_layer setNeedsLayout]; }
+// So does a view of the app's that has something to do then.
+- (BOOL)simHearsOfSafeArea {
+  static IMP safe, margins;
+  if (!safe) { safe = [UIView instanceMethodForSelector:@selector(safeAreaInsetsDidChange)]; margins = [UIView instanceMethodForSelector:@selector(layoutMarginsDidChange)]; }
+  return self.simViewController || [self methodForSelector:@selector(safeAreaInsetsDidChange)] != safe || [self methodForSelector:@selector(layoutMarginsDidChange)] != margins;
+}
+- (void)simCheckSafeArea { if (_window && self.simHearsOfSafeArea && !UIEdgeInsetsEqualToEdgeInsets(self.safeAreaInsets, _simSafeTold)) [_layer setNeedsLayout]; }
 - (void)simSafeAreaChanged {
   _simSafeTold = self.safeAreaInsets;
   [self safeAreaInsetsDidChange];
   [self.simViewController viewSafeAreaInsetsDidChange];
+  if (self.insetsLayoutMarginsFromSafeArea) { [self layoutMarginsDidChange]; [self.simViewController viewLayoutMarginsDidChange]; }
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
   [_layer setNeedsLayout];
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
@@ -189,8 +196,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (self.simViewController && SIMOnPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
   return _layoutMargins;
 }
-// A view that keeps its superview's margins tells of those too, as far as they reach into it.
-- (UIEdgeInsets)layoutMargins { return _preservesSuperviewLayoutMargins && _superview ? self.simEffectiveMargins : self.simOwnMargins; }
+// Tells of the safe area too, and of the margins of a superview that it keeps. What is set gets the safe area added again. Measured on iOS 18.0.
+- (UIEdgeInsets)layoutMargins { return self.simEffectiveMargins; }
+- (NSDirectionalEdgeInsets)simPlateMargins {  // without the safe area, which a row meets on its way under a bar
+  UIEdgeInsets m = _preservesSuperviewLayoutMargins ? self.simEffectiveMargins : self.simOwnMargins;
+  return self.simRTL ? NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left) : NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right);
+}
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
@@ -522,12 +533,13 @@ void SIMUpdateStaleProperties(void) {
   void (^again)(void) = ^{ [weak setNeedsLayout]; };
   [self.traitCollection performAsCurrentTraitCollection:^{
     [self simUpdateProperties];
-    if (vc) {  // A page that came to the screen, or moved, hears of its safe area before it is laid out.
+    if (self.simHearsOfSafeArea) {  // A page that came to the screen, or moved, hears of its safe area before it is laid out.
       UIEdgeInsets now = self.safeAreaInsets;
       if (!UIEdgeInsetsEqualToEdgeInsets(now, self->_simSafeTold)) {
         self->_simSafeTold = now;
         [self safeAreaInsetsDidChange];
         [vc viewSafeAreaInsetsDidChange];
+        if (self.insetsLayoutMarginsFromSafeArea) { [self layoutMarginsDidChange]; [vc viewLayoutMarginsDidChange]; }
       }
     }
     [vc simWillLayout];

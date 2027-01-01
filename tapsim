@@ -107,7 +107,8 @@ case ${1:-} in
     need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
     simbuild build "$app" "${building[@]}"
-    { built=$("${command[@]}" | tee /dev/fd/3 | sed -n 's/^application //p'); } 3>&1
+    # Not with tee: it would open a log file again and write over its start.
+    { built=$("${command[@]}" | while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line" >&3; case $line in 'application '*) echo "${line#application }";; esac; done); } 3>&1
     # An app for iOS 26 or newer can't run on 18.
     if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
       needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)
