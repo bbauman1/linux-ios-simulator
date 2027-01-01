@@ -201,7 +201,7 @@ final class Pass {
   let draw = UnsafeMutablePointer<TMDraw>.allocate(capacity: 1)
   var work: [(Pass) -> Void] = []
   var pipeline: RenderPipeline?  // what `draw` is set to while it runs
-  private var stores: [Int: MTLStoreAction] = [:], depthStore: MTLStoreAction?
+  private var stores: [Int: MTLStoreAction] = [:], depthStore: MTLStoreAction?, stencilStore: MTLStoreAction?
   let width: Int, height: Int
   init(_ descriptor: MTLRenderPassDescriptor, _ b: CommandBuffer) {
     d = descriptor.copy() as! MTLRenderPassDescriptor
@@ -220,11 +220,15 @@ final class Pass {
   deinit { draw.deallocate() }
   func store(_ a: MTLStoreAction, _ i: Int) { stores[i] = a }
   func storeDepth(_ a: MTLStoreAction) { depthStore = a }
+  func storeStencil(_ a: MTLStoreAction) { stencilStore = a }
 
   func run() {
     for (i, a) in d.colorAttachments.all where i < Int(TMTargets) {
       guard let t = a.texture as? Texture else { continue }
       cm_target(draw, UInt32(i), t.shared, UInt32(a.level), UInt32(t.textureType == .type3D ? a.depthPlane : a.slice))
+    }
+    tm_rows_begin(draw)
+    for (i, a) in d.colorAttachments.all where i < Int(TMTargets) && a.texture is Texture {
       if a.loadAction == .clear { let c = a.clearColor; withUnsafeBytes(of: (c.red, c.green, c.blue, c.alpha)) { cm_clear(draw, UInt32(i), $0.bindMemory(to: Double.self).baseAddress!) } }
     }
     if let a = d.depthAttachment, let t = a.texture as? Texture, t.pixelFormat != .stencil8 {
@@ -236,11 +240,18 @@ final class Pass {
       if a.loadAction == .clear { cm_clear_stencil(draw, UInt8(truncatingIfNeeded: a.clearStencil)) }
     }
     for w in work { w(self) }
+    var stays: UInt32 = 0
     for (i, a) in d.colorAttachments.all {
       let action = stores[i] ?? a.storeAction
+      if i < Int(TMTargets), draw.pointee.samples == 1 || (action != .dontCare && action != .multisampleResolve) { stays |= 1 << UInt32(i) }
       guard action == .multisampleResolve || action == .storeAndMultisampleResolve, let t = a.texture as? Texture, let to = a.resolveTexture as? Texture else { continue }
-      for l in 0..<max(1, Int(draw.pointee.layers)) { cm_average(t.shared, UInt32(a.level), UInt32(a.slice + l), UInt32(t.sampleCount), to.shared, UInt32(a.resolveLevel), UInt32((to.textureType == .type3D ? a.resolveDepthPlane : a.resolveSlice) + l)) }
+      let slice = UInt32(to.textureType == .type3D ? a.resolveDepthPlane : a.resolveSlice)
+      if draw.pointee.rows != nil, i < Int(TMTargets) { cm_average_target(draw, UInt32(i), to.shared, UInt32(a.resolveLevel), slice); continue }
+      for l in 0..<max(1, Int(draw.pointee.layers)) { cm_average(t.shared, UInt32(a.level), UInt32(a.slice + l), UInt32(t.sampleCount), to.shared, UInt32(a.resolveLevel), slice + UInt32(l)) }
     }
+    // Depth and stencil of several samples are mostly given up here, and then the rows that nothing was drawn in need no clearing.
+    let gone = draw.pointee.samples > 1 && (depthStore ?? d.depthAttachment?.storeAction ?? .dontCare) == .dontCare && (stencilStore ?? d.stencilAttachment?.storeAction ?? .dontCare) == .dontCare
+    tm_rows_end(draw, stays, gone ? 0 : 1)
     if let a = d.depthAttachment, let t = a.texture as? Texture, let to = a.resolveTexture as? Texture, [.multisampleResolve, .storeAndMultisampleResolve].contains(depthStore ?? a.storeAction), t.pixel == to.pixel {
       // The first sample's depth, as Metal does unless told otherwise
       let n = MTLSize(width: width, height: height, depth: 1)
@@ -269,7 +280,7 @@ final class ParallelEncoder: Encoder, MTLParallelRenderCommandEncoder {
   func makeRenderCommandEncoder() -> (any MTLRenderCommandEncoder)? { let e = RenderEncoder(buffer, pass, part: true); lock.withLock { parts.append(e) }; return e }
   func setColorStoreAction(_ a: MTLStoreAction, index: Int) { pass.store(a, index) }
   func setDepthStoreAction(_ a: MTLStoreAction) { pass.storeDepth(a) }
-  func setStencilStoreAction(_ a: MTLStoreAction) {}
+  func setStencilStoreAction(_ a: MTLStoreAction) { pass.storeStencil(a) }
   override func endEncoding() {
     guard !ended else { return }
     super.endEncoding()
@@ -384,7 +395,7 @@ final class RenderEncoder: Encoder, MTLRenderCommandEncoder {
   }
   func setColorStoreAction(_ a: MTLStoreAction, index: Int) { pass.store(a, index) }
   func setDepthStoreAction(_ a: MTLStoreAction) { pass.storeDepth(a) }
-  func setStencilStoreAction(_ a: MTLStoreAction) {}
+  func setStencilStoreAction(_ a: MTLStoreAction) { pass.storeStencil(a) }
   func setVertexBuffer(_ b: (any MTLBuffer)?, offset: Int, index: Int) { first.set(b, offset, index, keep) }
   func setVertexBuffers(_ b: [(any MTLBuffer)?], offsets: [Int], range: Range<Int>) { for (k, i) in range.enumerated() { first.set(b[k], offsets[k], i, keep) } }
   func setVertexBufferOffset(_ offset: Int, index: Int) { first.set(offset: offset, index) }
