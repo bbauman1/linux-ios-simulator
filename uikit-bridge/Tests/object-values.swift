@@ -1,4 +1,4 @@
-// Values that come as objects: from a storyboard, from a table of objects, and the names of classes.
+// Values that come as objects: from a storyboard, from a table of objects, and the names of classes. Also rectangles that touch.
 import UIKit
 
 extension UIView {
@@ -24,6 +24,12 @@ private let keys: [String: [String]] = [
         precondition(end.height == 300 && time == 0.25 && info["none"]?.cgRectValue == nil)
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
+        // Rectangles that touch don't overlap. As printed on macOS.
+        let box = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let others = [CGRect(x: 10, y: 0, width: 10, height: 10), CGRect(x: 10, y: 10, width: 5, height: 5), CGRect(x: 5, y: 5, width: 0, height: 0),
+                      CGRect(x: 5, y: 0, width: 0, height: 10), CGRect(x: 10, y: 5, width: 0, height: 0), .zero, .null, .infinite, CGRect(x: 9, y: 9, width: 5, height: 5)]
+        let expected = [false, false, true, true, false, true, false, true, true]
+        precondition(others.map { box.intersects($0) } == expected && others.map { $0.intersects(box) } == expected && CGRect.zero.intersects(.zero))
         print("Values that come as objects: ok")
     }
 }
