@@ -23,6 +23,10 @@
       { "record": "wheels" }, { "drag": [90, 240, 90, 176] }, { "wait": 1.5 }, { "stopRecord": true },
       { "shot": "wheels-moved" }
     ] },
+    { "args": ["-page", "wheels"], "steps": [
+      { "record": "wheels-flick" }, { "wait": 0.5 }, { "swipe": [90, 290, 90, 190] }, { "wait": 3 }, { "swipe": [170, 290, 170, 190] }, { "wait": 3 }, { "stopRecord": true },
+      { "shot": "wheels-flicked" }
+    ] },
     { "args": ["-page", "multiple"], "steps": [
       { "shot": "multiple" }, { "tapLabel": "13" }, { "tapLabel": "20" }, { "wait": 1 }, { "shot": "multiple-changed" }
     ] }
