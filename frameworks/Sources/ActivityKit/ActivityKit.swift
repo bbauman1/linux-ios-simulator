@@ -58,7 +58,7 @@ private final class All: @unchecked Sendable {
   let lock = NSLock()
   var activities: [AnyObject] = [], read: Set<String> = []
 }
-public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unchecked Sendable where Attributes.ContentState: Sendable {
+public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unchecked Sendable {
   public typealias ContentState = Attributes.ContentState
   public let id: String, attributes: Attributes
   private let lock = NSLock()

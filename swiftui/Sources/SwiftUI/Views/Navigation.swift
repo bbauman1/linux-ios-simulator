@@ -186,7 +186,7 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     /// Behind the button with three dots.
     public static let secondaryAction = Self(side: .trailing, isSecondary: true)
-    public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom, isStatus: true)
+    public static let title = Self(side: .center), principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom, isStatus: true)
 }
 extension [ToolbarEntry] {
     /// With the secondary actions in one menu, after the other buttons on that side.

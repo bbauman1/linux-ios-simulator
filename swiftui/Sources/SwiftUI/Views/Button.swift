@@ -227,8 +227,8 @@ struct AnyButtonStyle {
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
 extension View {
-    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
-    public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
+    nonisolated public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
+    nonisolated public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
 }
 
 private struct AlertKey: EnvironmentKey { static var defaultValue: Bool { false } }

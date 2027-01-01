@@ -44,6 +44,19 @@ typealias fpos_t = Int64
 @usableFromInline @discardableResult nonisolated func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Foundation.strftime(text, size, format, time) }
 @usableFromInline @discardableResult nonisolated func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Foundation.mktime(time) }
 
+// Apple's Foundation brings the C library along. These are numbers there, and cases of an enumeration on Linux, or only in Darwin.
+@usableFromInline nonisolated var SOCK_STREAM: Int32 { 1 }
+@usableFromInline nonisolated var SOCK_DGRAM: Int32 { 2 }
+@usableFromInline nonisolated var SOCK_RAW: Int32 { 3 }
+@usableFromInline nonisolated var AI_DEFAULT: Int32 { Foundation.AI_V4MAPPED | Foundation.AI_ADDRCONFIG }
+@usableFromInline nonisolated var F_FULLFSYNC: Int32 { 51 }
+@usableFromInline nonisolated var F_NOCACHE: Int32 { 48 }
+@usableFromInline @discardableResult nonisolated func memset_s(_ target: UnsafeMutableRawPointer!, _ size: Int, _ value: Int32, _ count: Int) -> Int32 {
+  guard let target, count <= size else { return 22 }
+  for i in 0..<count { target.storeBytes(of: UInt8(truncatingIfNeeded: value), toByteOffset: i, as: UInt8.self) }
+  return 0
+}
+
 @usableFromInline @discardableResult nonisolated func dlclose(_ library: UnsafeMutableRawPointer!) -> Int32 { Foundation.dlclose(library) }
 
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.

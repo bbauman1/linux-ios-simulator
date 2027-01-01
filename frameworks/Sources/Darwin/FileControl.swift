@@ -1,4 +1,4 @@
-// Paths of open files. The compiler for Objective-C has its own, in compiler/overlay/Darwin/Files.swift.
+// Names for files and sockets. The compiler for Objective-C has its own, in compiler/overlay/Darwin/Files.swift.
 import Glibc
 
 public var MAXPATHLEN: Int32 { 1024 }
@@ -13,3 +13,9 @@ public var F_FULLFSYNC: Int32 { 51 }
   guard length >= 0 else { return -1 }
   value[length] = 0; return 0
 }
+
+// Numbers on Apple, cases of an enumeration on Linux. FoundationShadow.swift has these too, for code that also imports Foundation.
+public var SOCK_STREAM: Int32 { 1 }
+public var SOCK_DGRAM: Int32 { 2 }
+public var SOCK_RAW: Int32 { 3 }
+public var AI_DEFAULT: Int32 { AI_V4MAPPED | AI_ADDRCONFIG }
