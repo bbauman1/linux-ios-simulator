@@ -1,4 +1,4 @@
-import Charts
+@_spi(Tests) import Charts
 import Foundation
 @_spi(Host) import SwiftUI
 
@@ -56,6 +56,27 @@ private struct Sliding: View {
     }
     same(read(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).foregroundStyle(by: .value("City", $0.kind)) }), ["a: 10 to 20, 2 Cities", "b: 30"], "names are read")
     same(read(Chart(0..<20, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0 * 2)) }).first, "0 to 2: 0 to 2, 2 values", "numbers are read in stretches")
+
+    // Charts in space. Seen from the front they are flat, from above the height is gone.
+    func names(_ chart: some View) -> [String] {
+      var found: [String] = []
+      func collect(_ element: AccessibilityElement) { if let label = element.label { found.append(label) }; element.children.forEach(collect) }
+      let host = ViewHost(size: CGSize(width: 300, height: 300), rootView: chart)
+      _ = host.render(); collect(host.accessibilityTree())
+      return found
+    }
+    let space = Chart3D(0..<5, id: \.self) { PointMark(x: .value("Wide", $0), y: .value("High", $0 * 10), z: .value("Deep", $0 * 100)) }
+    func has(_ pose: Chart3DPose) -> [Bool] { let text = names(space.chart3DPose(pose)).joined(separator: " "); return ["X", "Y", "Z"].map(text.contains) }
+    same(has(.default), [true, true, true], "three axes"); same(has(.front), [true, true, false], "no depth from the front"); same(has(.top), [true, false, true], "no height from above")
+    same(names(space.chartXAxisLabel("Wide").chart3DPose(.front)).joined(separator: " ").contains("Wide"), true, "a name of one's own")
+    same([Chart3DPose.default, .left, .top].map { [$0.azimuth.degrees.rounded(), $0.inclination.degrees.rounded()] }, [[-30, 15], [90, 0], [0, 90]], "the angles of iOS 27.2")
+
+    func pixel(_ data: Data, _ x: Int, _ y: Int) -> [UInt8] { Array(data[(y * 8 + x) * 4..<(y * 8 + x) * 4 + 4]) }
+    func triangle(_ depth: Float, _ color: SIMD4<Float>) -> [Raster3D.Vertex] { [(0, 0), (32, 0), (0, 32)].map { .init(x: $0.0, y: $0.1, depth: depth, color: color) } }
+    let red = triangle(1, .init(1, 0, 0, 1)), blue = triangle(0, .init(0, 0, 1, 1)), glass = triangle(2, .init(0, 0.5, 0, 0.5))
+    same(pixel(Raster3D.draw(red + blue, width: 8, height: 8), 1, 1), [255, 0, 0, 255], "the nearer one is seen")
+    same(pixel(Raster3D.draw(glass + blue, width: 8, height: 8), 1, 1), [0, 128, 128, 255], "what is behind shows through")
+    same(pixel(Raster3D.draw(Array(red.map { var v = $0; v.x /= 4; return v }), width: 8, height: 8), 6, 6), [0, 0, 0, 0], "nothing is clear")
 
     func isRound(_ node: RenderNode) -> Bool {
       var isRound = false

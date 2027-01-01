@@ -326,8 +326,8 @@ extension View {
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
     nonisolated func containerForeground<S: ShapeStyle>(_ style: S) -> some View { var style = AnyShapeStyle(style); style.isContainers = true; return environment(\.foregroundStyle, style) }
     nonisolated public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }
-    nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
-    nonisolated public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
+    nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.prominentTint, nil).environment(\.tint, AnyShapeStyle(tint)) }
+    nonisolated public func tint(_ tint: Color?) -> some View { environment(\.prominentTint, nil).environment(\.tint, tint.map { AnyShapeStyle($0) }) }
     nonisolated public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
     nonisolated public func accentColor(_ color: Color?) -> some View { environment(\.tint, color.map { var style = AnyShapeStyle($0); style.isAccent = true; return style }).environment(\.accent, color) }
     nonisolated public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }

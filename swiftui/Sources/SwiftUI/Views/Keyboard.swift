@@ -351,7 +351,8 @@ private struct KeyboardBar: View {
     let editing: TextEditing, traits: KeyboardTraits
     var body: some View {
         let items = Array(editing.bar.get().enumerated())
-        let content = ForEach(items, id: \.offset) { $0.element.content }
+        // As in every other bar, a label shows its icon alone.
+        let content = ForEach(items, id: \.offset) { $0.element.content }.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
         // These children are only drawn on glass.
         ChildrenReader(content.tint(Color.primary).environment(\.fontWeight, .medium)) { children in
             VStack(spacing: 0) {

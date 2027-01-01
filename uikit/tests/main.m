@@ -10321,6 +10321,36 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(alone > shared + 5, "%g %g", shared, alone);
   FreshRoot();
 }
+// A menu on glass falls out of its button as a drop, and goes back. Compared by hand with the recordings of 09-menus-uikit.
+static void TestMenuDrop(void) {
+  UIView *root = FreshRoot();
+  UIButton *b = [UIButton systemButtonWithPrimaryAction:nil];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(16, 176, 84, 34);
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Three" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  b.showsMenuAsPrimaryAction = YES;
+  [root addSubview:b]; SIMHostAdvance(0.1);
+  __block UIView *card;
+  __block __weak void (^again)(UIView *);
+  void (^find)(UIView *) = ^(UIView *v) { if ([NSStringFromClass(v.class) isEqual:@"_UIContextMenuView"]) card = v; for (UIView *s in v.subviews) again(s); };
+  again = find;
+  SIMHostTap(CGPointMake(58, 193)); find(root.window);
+  CHECK(card && card.frame.size.width < 125, "%g", card.frame.size.width);
+  SIMHostAdvance(0.12);
+  CGRect on = card.frame;
+  SIMHostAdvance(1);
+  CGRect open = card.frame;
+  CHECK(on.size.width < open.size.width - 5 && CGRectGetMidY(on) > CGRectGetMidY(open) - 5, "%g %g", CGRectGetMidY(on), CGRectGetMidY(open));
+  NEAR(open.size.width, 250, 1.5);
+  NEAR(open.origin.y, 176, 1);
+  CHECK(b.alpha == 0);
+  // Closing in the middle of opening goes on from there, and leaves only the button.
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !card.superview.superview);
+  SIMHostTap(CGPointMake(58, 193)); SIMHostAdvance(0.1); SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !SIMHostFindElement(@"One"));
+  FreshRoot();
+}
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {
   UIView *root = FreshRoot();
@@ -11567,7 +11597,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);

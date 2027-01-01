@@ -12,9 +12,10 @@ struct ChartOptions {
   struct Legend { var visibility = Visibility.automatic, position = AnnotationPosition.automatic, alignment: Alignment?, spacing: CGFloat?, content: AnyView? }
   /// Gets the two ends of what was chosen, which are the same for a single value.
   struct Selection { enum Kind { case x, y, angle, xRange, yRange }; let kind: Kind, set: @MainActor ((CGPoint, CGPoint)?, ChartProxy) -> Void; var isRange: Bool { kind == .xRange || kind == .yRange } }
-  var x = ScaleOptions(), y = ScaleOptions(), xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
+  var x = ScaleOptions(), y = ScaleOptions(), z = ScaleOptions(), zSets: [_AxisMarkSet]?, hidesZ = false, zTitle: Title?, pose: Binding<Chart3DPose>?, firstPose: Chart3DPose?, projection = Chart3DCameraProjection.automatic, xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
   /// `chartXAxis(.hidden)` hides the axis also when marks for it are given, inside or outside.
   var xAxis: AxisChoice { hidesX ? .hidden : xSets.map { .sets($0) } ?? .automatic }
+  var zAxis: AxisChoice { hidesZ ? .hidden : zSets.map { .sets($0) } ?? .automatic }
   var yAxis: AxisChoice { hidesY ? .hidden : ySets.map { .sets($0) } ?? .automatic }
   var xTitle: Title?, yTitle: Title?, legend = Legend()
   var style = Style(), symbols = Symbols(), strokes = Strokes(), sizes = Sizes()
