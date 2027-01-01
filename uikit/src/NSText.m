@@ -212,7 +212,7 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 #pragma mark Storage
 NSNotificationName const NSTextStorageWillProcessEditingNotification = @"NSTextStorageWillProcessEditingNotification";
 NSNotificationName const NSTextStorageDidProcessEditingNotification = @"NSTextStorageDidProcessEditingNotification";
-@implementation NSTextStorage { NSMutableAttributedString *_text; NSMutableArray<NSLayoutManager *> *_managers; int _nested; }
+@implementation NSTextStorage { NSMutableAttributedString *_text; NSMutableArray<NSLayoutManager *> *_managers; int _nested, _processing; NSRange _edits; }
 // None of these calls another one: a Swift subclass has only those that it writes itself
 static id SIMStorageStart(NSTextStorage *t, NSAttributedString *s) {
   t->_text = [[NSMutableAttributedString alloc] initWithAttributedString:s ?: [NSAttributedString new]];
@@ -251,10 +251,14 @@ static id SIMStorageStart(NSTextStorage *t, NSAttributedString *s) {
 - (void)invalidateAttributesInRange:(NSRange)r {}
 - (void)ensureAttributesAreFixedInRange:(NSRange)r {}
 // What a storage changes in its own processEditing, before super, belongs to the same edit
-- (void)simProcess { _nested++; [self processEditing]; _nested--; }
+- (void)simProcess { _nested++; _processing++; [self processEditing]; _processing--; _nested--; }
+// How often it was edited, and how many of these edits came from a delegate or a subclass while it processed another one.
+// Swift's live text of a storage (TextStorage.swift) sees from this when to copy again.
+- (NSRange)simEdits { return _edits; }
 - (void)edited:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d {
   NSRange now = NSMakeRange(r.location, (NSUInteger)((NSInteger)r.length + d));
   _editedMask |= m; _changeInLength += d;
+  _edits.location++; _edits.length += _processing > 0;
   _editedRange = _editedRange.location == NSNotFound ? now : NSUnionRange(_editedRange, now);
   if (!_nested) [self simProcess];
 }

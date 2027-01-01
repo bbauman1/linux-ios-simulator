@@ -98,7 +98,7 @@ extension View {
     /// With `disabled`, the menu stays open after a choice.
     nonisolated public func menuActionDismissBehavior(_ behavior: MenuActionDismissBehavior) -> some View { trait { $0.menu.staysOpen = behavior == .disabled } }
     /// Holding a button down doesn't repeat its action.
-    nonisolated public func buttonRepeatBehavior(_ behavior: ButtonRepeatBehavior) -> some View { self }
+    nonisolated public func buttonRepeatBehavior(_ behavior: ButtonRepeatBehavior) -> some View { environment(\.buttonRepeatBehavior, behavior) }
     nonisolated public func labelsVisibility(_ visibility: Visibility) -> some View { transformEnvironment(\.labelsAreHidden) { if visibility != .automatic { $0 = visibility == .hidden } } }
     /// With `true`, return keys inside don't reach the `onSubmit` outside.
     nonisolated public func submitScope(_ isBlocking: Bool = true) -> some View { transformEnvironment(\.submit) { if isBlocking { $0 = nil } } }

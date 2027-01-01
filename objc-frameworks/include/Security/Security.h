@@ -9,10 +9,12 @@ CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSec
     kSecAttrCreationDate, kSecAttrModificationDate, kSecAttrProtocol, kSecAttrPort, kSecAttrPath, kSecAttrSecurityDomain, kSecAttrAuthenticationType;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked, kSecAttrAccessibleAfterFirstUnlock, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 CF_EXPORT const CFStringRef kSecValueData, kSecValueRef, kSecReturnData, kSecReturnAttributes, kSecReturnRef, kSecReturnPersistentRef, kSecMatchLimit, kSecMatchLimitOne, kSecMatchLimitAll;
+#pragma clang arc_cf_code_audited begin  // so that ARC takes (CFDictionaryRef)dictionary
 CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef changes);
 CF_EXPORT OSStatus SecItemDelete(CFDictionaryRef query);
+#pragma clang arc_cf_code_audited end
 /// The system's library checks a server before an app is asked, and there is no trust object then. Without one the answer is no.
 CF_EXPORT bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef CF_RETURNS_RETAINED *error);
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };

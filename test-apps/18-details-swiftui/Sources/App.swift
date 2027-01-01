@@ -85,6 +85,15 @@ import SwiftUI
             case "offers": OffersPage()
             case "offers-lazy": OffersPage(kind: "lazy")
             case "offers-list": OffersPage(kind: "list")
+            case "mirrored": MirroredPage()
+            case "corners": CornersPage()
+            case "corners-sheet": Color.clear.sheet(isPresented: .constant(true)) { CornersPage().presentationDetents([.medium]) }
+            case "title-views": TitleViewsPage(mode: .inline)
+            case "title-views-large": TitleViewsPage(mode: .large)
+            case "tab-off": TabOffPage()
+            case "bordered-fields": BorderedFieldsPage()
+            case "text-scale": TextScalePage()
+            case "search-button": SearchButtonPage()
             default: WrapPage()
             }
         }
@@ -1677,4 +1686,104 @@ private struct RendererCutsPage: View {
             }
         }.frame(width: 240)
     }
+}
+
+/// Shapes where text runs from right to left, beside the same ones from left to right. Apple turns a shape's path around, unless the shape says otherwise.
+struct MirroredPage: View {
+    struct Flag: Shape {
+        nonisolated func path(in rect: CGRect) -> Path {
+            Path { $0.move(to: rect.origin); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height / 4)); $0.addLine(to: CGPoint(x: rect.minX, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.minX, y: rect.maxY)) }
+        }
+    }
+    struct Still: Shape {
+        nonisolated var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+        nonisolated func path(in rect: CGRect) -> Path { Flag().path(in: rect) }
+    }
+    private func shape(_ view: some View) -> some View { view.frame(width: 60, height: 40) }
+    private var shapes: some View {
+        VStack(spacing: 14) {
+            shape(Flag().fill(.red)); shape(Flag().stroke(.red, lineWidth: 3)); shape(Still().fill(.blue)); shape(AnyShape(Flag()).fill(.green))
+            shape(Circle().trim(from: 0, to: 0.3).stroke(.purple, lineWidth: 6))
+            shape(Circle().trim(from: 0, to: 0.3).stroke(.purple, lineWidth: 6).rotationEffect(.degrees(-90)))
+            shape(Circle().trim(from: 0, to: 0.3).rotation(.degrees(-90)).stroke(.purple, lineWidth: 6))
+            shape(UnevenRoundedRectangle(topLeadingRadius: 20).fill(.orange)); shape(Color.teal.clipShape(Flag())); shape(Color.teal.mask { Flag() })
+            shape(Path { $0.addRect(CGRect(x: 0, y: 0, width: 20, height: 40)) }.fill(.brown))
+            shape(LinearGradient(colors: [.black, .yellow], startPoint: .leading, endPoint: .trailing))
+        }
+    }
+    var body: some View { HStack(spacing: 60) { shapes.environment(\.layoutDirection, .leftToRight); shapes.environment(\.layoutDirection, .rightToLeft) } }
+}
+/// What the corners of the screen and of a sheet take away, in numbers and as views in them.
+struct CornersPage: View {
+    private func text(_ size: CGSize) -> String { "\(size.width) x \(size.height)" }
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GeometryReader { proxy in
+                let all = proxy.containerCornerInsets, safe = proxy.safeAreaInsets
+                ZStack {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: "top leading \(text(all.topLeading))"); Text(verbatim: "top trailing \(text(all.topTrailing))")
+                        Text(verbatim: "bottom leading \(text(all.bottomLeading))"); Text(verbatim: "bottom trailing \(text(all.bottomTrailing))")
+                        Text(verbatim: "safe \(safe.top) \(safe.leading) \(safe.bottom) \(safe.trailing)")
+                        if #available(iOS 27.1, *) { let m = proxy.contentMargins(for: .container); Text(verbatim: "margins \(m.top) \(m.leading) \(m.bottom) \(m.trailing)") }
+                    }
+                    .font(.system(size: 13).monospaced())
+                    Color.clear.overlay(alignment: .topLeading) { Color.red.frame(width: 40, height: 20).containerCornerOffset(.horizontal) }
+                        .overlay(alignment: .topTrailing) { Color.green.frame(width: 40, height: 20).containerCornerOffset(.top) }
+                        .overlay(alignment: .bottomLeading) { Color.blue.frame(width: 40, height: 20).containerCornerOffset(.all) }
+                        .overlay(alignment: .bottom) { Color.orange.frame(height: 10).containerCornerOffset(.horizontal, sizeToFit: true) }
+                }
+            }
+            .ignoresSafeArea()
+        }
+    }
+}
+/// A view in place of the small title, and the menu that a document on the screen gets.
+struct TitleViewsPage: View {
+    let mode: NavigationBarItem.TitleDisplayMode
+    var body: some View {
+        NavigationStack {
+            List(0..<30) { Text("Row \($0)") }.navigationTitle("Notes").navigationBarTitleDisplayMode(mode)
+                .navigationDocument(URL(fileURLWithPath: NSTemporaryDirectory() + "Notes.txt"))
+                .toolbar { if mode == .large { ToolbarItem(placement: .title) { Text("Own title").foregroundStyle(.red) } } }
+        }
+        .onAppear { try? Data("Some notes.".utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "Notes.txt")) }
+    }
+}
+/// A tab that is turned off.
+struct TabOffPage: View {
+    var body: some View {
+        if #available(iOS 18.4, *) { TabView { Tab("One", systemImage: "star") { Text("one") }; Tab("Two", systemImage: "heart") { Text("two") }.disabled(true); Tab("Three", systemImage: "bolt") { Text("three") } } }
+    }
+}
+/// Borders of text fields in the shapes that iOS 27 has.
+struct BorderedFieldsPage: View {
+    @State private var text = "Some text"
+    var body: some View {
+        if #available(iOS 27.0, *) {
+            VStack(spacing: 20) {
+                TextField("Name", text: $text).textFieldStyle(.bordered); TextField("Name", text: $text).textFieldStyle(.bordered).textInputBorderShape(.capsule)
+                TextField("Name", text: .constant("")).textFieldStyle(.bordered).textInputBorderShape(.capsule); TextField("Name", text: $text, axis: .vertical).textFieldStyle(.bordered).textInputBorderShape(.capsule)
+            }
+            .padding(30)
+        }
+    }
+}
+/// How much smaller a secondary scale makes text.
+struct TextScalePage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach([Font.body, .title, .largeTitle, .caption, .system(size: 40)], id: \.self) { font in
+                HStack(alignment: .firstTextBaseline) { Text("Hxg 123").border(.red); Text("Hxg 123").textScale(.secondary).border(.blue); Text("\(Text("12"))\(Text("PM").textScale(.secondary))").border(.green) }.font(font)
+            }
+        }
+    }
+}
+/// A search field that is only a button until someone searches.
+struct SearchButtonPage: View {
+    @State private var text = ""
+    var body: some View {
+        NavigationStack { search(List(0..<30) { Text("Row \($0)") }.navigationTitle("Recipes").searchable(text: $text, prompt: "Find a recipe")) }
+    }
+    @ViewBuilder private func search(_ view: some View) -> some View { if #available(iOS 26.0, *) { view.searchToolbarBehavior(.minimize) } else { view } }
 }

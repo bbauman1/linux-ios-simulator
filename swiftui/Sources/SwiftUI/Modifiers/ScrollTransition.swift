@@ -14,6 +14,9 @@ public struct ScrollTransitionConfiguration: Sendable {
         let kind: Kind
         /// How much of the way from this one to `other`.
         var other: Kind?, part = 0.0
+        /// How much closer to the middle, in points, the ends of the scroll view count.
+        var closer = 0.0
+        public func inset(by distance: Double) -> Self { var copy = self; copy.closer += distance; return copy }
         init(_ kind: Kind) { self.kind = kind }
         public static let visible = Self(.visible(1)), hidden = Self(.visible(0)), centered = Self(.centered)
         public static func visible(_ amount: Double) -> Self { Self(.visible(amount)) }
@@ -27,6 +30,7 @@ public struct ScrollTransitionConfiguration: Sendable {
 
     /// How far the view is on its way out: 0 past the threshold and 1 when it is just out of sight.
     func distance(from low: CGFloat, _ length: CGFloat, in start: CGFloat, _ room: CGFloat) -> (Double, ScrollTransitionPhase) {
+        let start = start + limit.closer, room = max(room - 2 * limit.closer, 0)
         let middle = low + length / 2 - start - room / 2, phase: ScrollTransitionPhase = middle < 0 ? .topLeading : .bottomTrailing
         let shown = min(low + length, start + room) - max(low, start), fraction = Double(min(max(shown / max(min(length, room), 1), 0), 1))
         let away = Double(min(abs(middle) / max((room + length) / 2, 1), 1))

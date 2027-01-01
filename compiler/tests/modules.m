@@ -29,6 +29,20 @@ static const char *Files(void) {
   for (int i = 0; i < n; i++) root |= !strcmp(all[i].f_mntonname, "/") && all[i].f_bsize > 0;
   return !root || statfs("/", &one) || strcmp(one.f_mntonname, "/") ? "mounted file systems" : NULL;
 }
+/// Names that older apps and libraries use. Returns what is wrong.
+static const char *Names(void) {
+  if (NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_7_1) return "Foundation's version";
+  NSOperationQueue *queue = [NSOperationQueue new]; queue.qualityOfService = NSOperationQualityOfServiceUtility;
+  if (queue.qualityOfService != NSQualityOfServiceUtility) return "quality of service";
+  NSLocale *us = [NSLocale localeWithLocaleIdentifier:@"en_US"];
+  if (![us.currencyCode isEqual:@"USD"]) return "currency";
+  NSKeyedArchiver *writer = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
+  [writer encodeObject:@"tea" forKey:@"drink"];
+  NSError *error; kern_return_t none = 0;
+  NSKeyedUnarchiver *reader = [[NSKeyedUnarchiver alloc] initForReadingFromData:writer.encodedData error:&error];
+  if (!writer.requiresSecureCoding || writer.error || reader.error || ![[reader decodeObjectForKey:@"drink"] isEqual:@"tea"]) return "archive";
+  return none ? "kernel's answer" : NULL;
+}
 typedef float Four __attribute__((vector_size(16)));
 @interface Shape : NSObject { @public char name; Four middle; } @end
 @implementation Shape @end
@@ -68,9 +82,11 @@ int main(void) {
     puts(ok ? "ok module import, subscripts and MacTypes" : "FAIL module import");
     const char *problem = Files();
     printf(problem ? "FAIL files: %s\n" : "ok files\n", problem);
+    const char *wrong = Names();
+    printf(wrong ? "FAIL names: %s\n" : "ok names\n", wrong);
     BOOL vectors = Vectors(), watching = Watching();
     puts(vectors ? "ok vectors and bit fields in objects" : "FAIL vectors in objects");
     puts(watching ? "ok observers that come and go" : "FAIL observers that come and go");
-    return ok && !problem && vectors && watching ? 0 : 1;
+    return ok && !problem && !wrong && vectors && watching ? 0 : 1;
   }
 }

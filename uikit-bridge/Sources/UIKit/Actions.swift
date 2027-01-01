@@ -110,6 +110,8 @@ extension NSObjectProtocol {
     @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a, with: b) }
     @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
+    /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
+    public func conforms<P>(to type: P.Type) -> Bool { self is P }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
@@ -160,24 +162,56 @@ extension _SIMObject {
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
+/// The value behind a name or a path in an object of the app; NSNull where it is nil, and nil if there is no such property.
+func _ownValue(_ object: NSObject, _ path: String) -> Any? {
+    var value: Any = object
+    for part in path.split(separator: ".").map(String.init) {
+        guard let o = value as? NSObject else { return NSNull() }  // like Objective-C, which asks nil and gets nil
+        if o is _SIMObject { value = o.value(forKey: part) ?? NSNull(); continue }
+        if o is NSNull { return o }
+        guard let next = _action(o, part) != nil ? _perform(o, Selector(part), []) ?? NSNull() : _simStored(o, part) else { return nil }
+        let m = Mirror(reflecting: next)
+        value = m.displayStyle == .optional ? m.children.first?.value ?? NSNull() : next
+    }
+    return value
+}
+private func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
+    var o = object, parts = path.split(separator: ".").map(String.init)
+    let last = parts.removeLast()
+    if !parts.isEmpty {
+        guard let next = _ownValue(object, parts.joined(separator: ".")) as? NSObject else { fatalError("\(type(of: object)) can't set the property \"\(path)\" by its name here") }
+        if next is NSNull { return }
+        o = next
+        if o is _SIMObject { return o.setValue(value, forKey: last) }
+    }
+    let name = "set" + last.prefix(1).uppercased() + last.dropFirst() + ":"
+    guard _action(o, name) != nil else { fatalError("\(type(of: o)) can't set the property \"\(last)\" by its name here") }
+    _ = _perform(o, Selector(name), [value])
+}
 extension NSObjectProtocol where Self: NSObject {
-    /// For UIKit's objects, such as layers, which keep any value under any name. The app's own classes can't look up a property by name.
+    /// UIKit's objects, such as layers, keep any value under any name. In the app's own classes this finds stored `@objc` properties.
     public func setValue(_ value: Any?, forKey key: String) {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
+        guard self is _SIMObject else { return _setOwn(self, key, value) }
         _perform(self, Selector("setValue:forKey:"), [value, key])
     }
     /// Layers know paths into their values, such as `transform.scale`.
     public func setValue(_ value: Any?, forKeyPath path: String) {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
+        guard self is _SIMObject else { return _setOwn(self, path, value) }
         _perform(self, Selector("setValue:forKeyPath:"), [value, path])
     }
     public func value(forKeyPath path: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+        guard self is _SIMObject else {
+            guard let v = _ownValue(self, path) else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+            return v is NSNull ? nil : v
+        }
         let s = Selector("valueForKeyPath:"), p = _object(self)
         return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
     }
     public func value(forKey key: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        guard self is _SIMObject else {
+            guard let v = _ownValue(self, key) else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+            return v is NSNull ? nil : v
+        }
         let s = Selector("valueForKey:"), p = _object(self)
         return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
     }

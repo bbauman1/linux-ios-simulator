@@ -50,6 +50,13 @@ public struct SectionConfiguration: Identifiable {
     public internal(set) var header = SubviewsCollection(all: []), footer = SubviewsCollection(all: []), content = SubviewsCollection(all: [])
     public var containerValues: ContainerValues { content.first?.containerValues ?? ContainerValues() }
 
+    /// The buttons that `sectionActions` gave the section, or nothing.
+    public struct Actions: View {
+        let content: AnyView?
+        public var body: some View { content }
+    }
+    public var actions: Actions { Actions(content: (content.first ?? header.first ?? footer.first)?.child.traits.sectionActions) }
+
     static func sections(_ children: [ChildView]) -> [SectionConfiguration] {
         var result: [(section: Int, part: SectionConfiguration)] = []
         for child in children {

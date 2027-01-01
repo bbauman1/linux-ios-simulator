@@ -15,6 +15,7 @@ public struct AnimationTimelineSchedule: TimelineSchedule, Sendable {
     }
 }
 public struct PeriodicTimelineSchedule: TimelineSchedule, Sendable {
+    public typealias Entries = AnySequence<Date>
     let start: Date, interval: Double
     public init(from startDate: Date, by interval: Double) { (start, self.interval) = (startDate, max(interval, 0.001)) }
     public func entries(from date: Date, mode: Mode) -> AnySequence<Date> {
@@ -23,6 +24,7 @@ public struct PeriodicTimelineSchedule: TimelineSchedule, Sendable {
     }
 }
 public struct EveryMinuteTimelineSchedule: TimelineSchedule, Sendable {
+    public typealias Entries = AnySequence<Date>
     public init() {}
     public func entries(from date: Date, mode: Mode) -> AnySequence<Date> {
         AnySequence(sequence(first: Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)) { $0 + 60 })
@@ -47,6 +49,8 @@ public struct TimelineView<Schedule: TimelineSchedule, Content> {
     public struct Context {
         public enum Cadence: Comparable, Hashable, Sendable { case live, seconds, minutes }
         public let date: Date, cadence: Cadence
+        /// For screens that are always on, which show old content until then.
+        public func invalidateTimelineContent() {}
     }
     let schedule: Schedule, content: (TimelineViewDefaultContext) -> Content
     @State private var date = Date()
