@@ -379,10 +379,9 @@ extension ViewHost {
         interaction(first.node)?.onScrollPhase?(.idle)
     }
     private func settle(_ id: Int, _ rest: CGSize) {
-        withAnimation(.smooth) {
-            interaction(id)?.onScroll?(rest, true)
-            interaction(id)?.onStretch?(.zero)
-        }
+        // Cards and pages snap as recorded in test-apps/13-grids-swiftui.
+        withAnimation(interaction(id)?.settlesOnTargets == true ? .snap : .smooth) { interaction(id)?.onScroll?(rest, true) }
+        withAnimation(.smooth) { interaction(id)?.onStretch?(.zero) }
     }
     private func tap(_ touch: TouchTracker, _ time: Double) {
         for (interaction, id) in touch.targets {

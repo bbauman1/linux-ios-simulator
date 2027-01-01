@@ -120,6 +120,7 @@ extension Animation {
     /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
     static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
     /// An estimate by eye.
+    static let snap = Animation.spring(response: 0.39, dampingFraction: 1)
     static let sheetTurnsSolid = Animation.easeInOut(duration: 0.3)
     static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
