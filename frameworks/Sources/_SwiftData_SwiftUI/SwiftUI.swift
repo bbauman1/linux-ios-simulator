@@ -19,7 +19,7 @@ extension EnvironmentValues {
     if let container { return container }
     do {
       let made = try ModelContainer(for: Schema(types), configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory))
-      made.mainContext.autosaveEnabled = autosaves; if undoes { made.mainContext.undoManager = UndoManager() }
+      made.mainContext.autosaveEnabled = autosaves
       container = made; done(.success(made)); return made
     } catch { done(.failure(error)); fatalError("SwiftData could not open its store: \(error)") }
   }
@@ -27,7 +27,19 @@ extension EnvironmentValues {
 private struct ContainerView<Content: View>: View {
   let content: Content, types: [any PersistentModel.Type], inMemory: Bool, autosaves: Bool, undoes: Bool, done: (Result<ModelContainer, any Error>) -> Void
   @State private var holder = Holder()
-  var body: some View { content.environment(\.modelContext, holder.get(types, inMemory, autosaves, undoes, done).mainContext) }
+  var body: some View {
+    let context = holder.get(types, inMemory, autosaves, undoes, done).mainContext
+    content.environment(\.modelContext, context).modifier(Undoing(context: undoes ? context : nil))
+  }
+}
+/// Gives the context the undo manager of the window, so that the app's undo buttons and Command Z reach its changes.
+private struct Undoing: ViewModifier {
+  let context: ModelContext?
+  @Environment(\.undoManager) private var undoManager
+  func body(content: Content) -> some View {
+    if let context, let undoManager, context.undoManager !== undoManager { context.undoManager = undoManager }
+    return content
+  }
 }
 extension View {
   public func modelContext(_ modelContext: ModelContext) -> some View { environment(\.modelContext, modelContext) }
@@ -48,7 +60,8 @@ extension Scene {
   @MainActor public func modelContainer(for modelTypes: [any PersistentModel.Type], inMemory: Bool = false, isAutosaveEnabled: Bool = true, isUndoEnabled: Bool = false, onSetup: @escaping (Result<ModelContainer, any Error>) -> Void = { _ in }) -> some Scene {
     // Scenes are values that may be made again, so the containers stay in a list.
     let key = modelTypes.map { String(reflecting: $0) }.joined(separator: ",") + "\(inMemory)", holder = SceneContainers.all[key] ?? Holder(); SceneContainers.all[key] = holder
-    return environment(\.modelContext, holder.get(modelTypes, inMemory, isAutosaveEnabled, isUndoEnabled, onSetup).mainContext)
+    let context = holder.get(modelTypes, inMemory, isAutosaveEnabled, isUndoEnabled, onSetup).mainContext
+    return environment(\.modelContext, context)._windowModifier(Undoing(context: isUndoEnabled ? context : nil))
   }
 }
 @MainActor private enum SceneContainers { static var all: [String: Holder] = [:] }
