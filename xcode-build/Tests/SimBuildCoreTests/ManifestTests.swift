@@ -151,6 +151,30 @@ import Testing
         #expect(ToolSteps.bringUIKit([("a.swift", "import SwiftUI\nlet c = Color(\"paint\")")]) == nil)
     }
 
+    /// Also where the compiler answers questions about iOS by itself, so files that import only StoreKit see UIKit too.
+    @Test(arguments: [false, true]) func importsUIKitForEveryCompiler(keepsConditions: Bool) throws {
+        let folder = NSTemporaryDirectory() + "imports-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("import StoreKit", to: folder + "/shop.swift")
+        try Files.writeIfChanged(folder + "/shop.swift", to: folder + "/list")
+        try ToolSteps.prepareSources(list: folder + "/list", folder: folder + "/copies", overlay: folder + "/overlay", keepConditions: keepsConditions, hasUIKit: true)
+        let copies = try FileManager.default.contentsOfDirectory(atPath: folder + "/copies").filter { $0.hasSuffix("shop.swift") }
+        #expect(try copies.map { try String(contentsOfFile: folder + "/copies/" + $0, encoding: .utf8) } == ["import StoreKit; import UIKit"])
+    }
+
+    /// SwiftPM gives up when a compiled package can't be downloaded. What it found until then is still used.
+    @Test func packagesBesideOthersAreFoundAfterAFailedDownload() throws {
+        let folder = NSTemporaryDirectory() + "state-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for package in ["scratch/checkouts/Net", "Utils"] { try Files.writeIfChanged("", to: folder + "/\(package)/Package.swift") }
+        try Files.writeIfChanged("""
+        {"object": {"dependencies": [
+            {"packageRef": {"identity": "net", "kind": "remoteSourceControl", "location": "https://example.com/Net"}, "subpath": "Net"},
+            {"packageRef": {"identity": "utils", "kind": "fileSystem", "location": "\(folder)/Utils"}, "subpath": "utils"}]}}
+        """, to: folder + "/scratch/workspace-state.json")
+        #expect(PackageLoader.checkouts(in: folder + "/scratch").map(\.path) == [folder + "/scratch/checkouts/Net", folder + "/Utils"])
+    }
+
     @Test func packageComesBeforeProjectsMadeFromIt() throws {
         let folder = NSTemporaryDirectory() + "made-\(UUID().uuidString)"
         defer { try? FileManager.default.removeItem(atPath: folder) }

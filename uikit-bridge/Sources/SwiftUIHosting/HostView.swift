@@ -277,7 +277,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
+        // Under a sheet most of a page can't be seen. In a smaller view, something may show outside of it.
+        let fills = window.map { $0.bounds.size == bounds.size } ?? false
+        Shared.drawing(isDark: isDark).draw(fills ? tree.withoutHidden(in: bounds) : tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
