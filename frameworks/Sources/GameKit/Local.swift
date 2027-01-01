@@ -69,6 +69,9 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
       if isNew { NotificationCenter.default.post(name: .GKPlayerAuthenticationDidChangeNotificationName, object: self) }; done(nil)
     }
   }
+  open func loadFriendsAuthorizationStatus() async throws -> GKFriendsAuthorizationStatus {
+    try await withCheckedThrowingContinuation { c in loadFriendsAuthorizationStatus { status, error in if let error { c.resume(throwing: error) } else { c.resume(returning: status) } } }
+  }
   open func loadFriendsAuthorizationStatus(_ done: @escaping (GKFriendsAuthorizationStatus, (any Error)?) -> Void) { let error: GKError? = signedIn ? nil : GKError(.notAuthenticated); DispatchQueue.main.async { done(.authorized, error) } }
   open func loadFriends(_ done: @escaping ([GKPlayer]?, (any Error)?) -> Void) { answer(done) { try Box.signedIn(); return [] } }
   open func loadFriends(identifiedBy ids: [String], completionHandler done: @escaping ([GKPlayer]?, (any Error)?) -> Void) { answer(done) { try Box.signedIn(); return [] } }
