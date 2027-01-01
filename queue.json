@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000174,
-   "branch": "xcode-build/libraries",
-   "sha": "3d8fd65669bb0f8f49ca469a8337149666e5fe72",
-   "title": "Swift Playgrounds apps, storyboard fixes, Swift 4 names, and packages for iOS 27",
-   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n- Drag containers (`dragContainer`, `draggable(containerItemID:)`) carry all selected items, `fileMover` moves several files, `WindowGroup` takes a title together with `for:`, and `Angle` is `Codable`.\n- `appEntityIdentifier`, predicted App Intents, and string queries that answer in sections.\n\n**Swift for apps with Objective-C habits**\n- `item[\"Title\"] as? String` and `x.isEqual(to:)` work on an `AnyObject`.\n- Blocks on dispatch queues and button actions follow Apple's concurrency rules.\n\n**simbuild**\n- With \"member import visibility\", an Xcode 26 setting, SwiftUI files see UIKit's colors and fonts, as on Apple's systems.\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Apps made in Swift Playgrounds (`.swiftpm` packages with `.iOSApplication`) build and run.\n- Project files written as XML are read.\n- Compiled libraries of a package are found when its name has capitals, and no Core ML class is generated if the app has its own.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for Swift Playgrounds apps, XML projects, storyboards, baselines, alerts, links, manifests and Bonjour.\n- SharePlay sessions and messages without anybody to share with, App Intents protocols that refine each other, palette control groups, first pages of a storyboard made with a creator, and the padding of the keyboard guide.\n\n**More for apps made in Swift Playgrounds and for packages**\n- `import SwiftUICore` works as `import SwiftUI`; `#colorLiteral` can be a `CGColor`; `NSDictionary(contentsOf:error:)`, `Text(DateInterval)`, `TabView` with an optional selection, `GCMouseInput.mouseMovedHandler`.\n- Files that import GameplayKit see SpriteKit and SceneKit, and files that import Vision see Core ML.\n- A package that describes its demo app only where `AppleProductTypes` can be imported builds that app. Demo apps of its dependencies are left out.\n- A folder's package is opened rather than CocoaPods' `_Pods.xcodeproj` or a project that an old SwiftPM made from it.\n- `#if canImport(CoreML.MLState)` is true for the modules we have, and `os` has what the newest swift-argument-parser asks of a lock.\n\n**Objective-C**\n- `action == @selector(copy:)` compares names. Linux's runtime can hold several records for one name, so it was false for selectors from UIKit.\n\n**Stopping and messages**\n- When simbuild is stopped, by Ctrl-C or a time limit, the build or compiler setup that it started ends too. It used to go on for many minutes and could write into the next setup's files.\n- If a project is built without the workspace that has its packages, the message names that workspace.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798689480.3873715,
-   "hurry": false,
-   "ok": "3d8fd65669bb0f8f49ca469a8337149666e5fe72",
-   "on": "d00b7762123cd4762aff4fb908eee909aff81ed6",
-   "pull": 665
-  },
-  {
    "pr": 1000182,
    "branch": "uikit-bridge/objc-compiler",
    "sha": "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
@@ -120,17 +108,6 @@
    "title": "Decimal numbers, encodings and other gaps in Foundation for the Objective-C compiler",
    "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.",
    "since": 1798698478.4846451
-  },
-  {
-   "pr": 1000213,
-   "branch": "uikit-bridge/use-compiler-2",
-   "sha": "2103e25ca07479c15a331d3a927883836d6bb314",
-   "title": "Fetch the second version of the compiler for Objective-C apps",
-   "body": "Apps with Objective-C code now get the second version of the compiler, the release `compiler-2`. It was built on GitHub from the source in `compiler/`, without the compiler's internal checks, so an app such as Blear no longer stops at one of them.\n\n- Tested with the published download: 464 of 464 checks of the compiler pass, all 250 modules build, and 41 of 43 test apps pass. The other two are the iPad app in UIKit and in SwiftUI, whose same steps also stop elsewhere. NetNewsWire builds from its unmodified project and shows an article.\n- The checksum was compared with the downloaded file.\n- `compiler/overlay/ProtocolReferences.c` stays for now, until an app that needs it has been linked without it.\n- Not tested: arm64, where there is no such compiler yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798699217.8054814,
-   "ok": "2103e25ca07479c15a331d3a927883836d6bb314",
-   "on": "c7d393b74e7936cf10c5b7b2146e100b1471a5bc",
-   "pull": 666
   }
  ],
  "refused": {
@@ -242,8 +219,6 @@
  ],
  "failed": [],
  "landed": [
-  482,
-  1000024,
   1000031,
   1000034,
   1000023,
@@ -441,7 +416,9 @@
   1000203,
   1000203,
   1000208,
-  1000210
+  1000210,
+  1000174,
+  1000213
  ],
  "last": 1000213,
  "pulls": {
