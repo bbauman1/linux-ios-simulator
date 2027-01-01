@@ -303,16 +303,18 @@ public struct SubscriptionStoreView<Content: View>: View {
         }
       }
       if chosen == nil { chosen = products?.first?.id }
-      for product in products ?? [] { if let info = product.subscription { eligible[product.id] = await eligibleOffers(info) } }
+      await lookForOffers()
     }
   }
+  private func lookForOffers() async { for product in products ?? [] { if let info = product.subscription { eligible[product.id] = await eligibleOffers(info) } } }
+  private func purchase(_ product: Product) { Task { await buy(product, handlers); await lookForOffers() } }
   /// The plans and the buttons below them
   private var controls: some View {
     VStack(spacing: 12) {
       if let products {
         if products.isEmpty { Text("Subscription Unavailable").font(.headline); Text("The subscription is unavailable in the current storefront.").font(.subheadline).foregroundStyle(.secondary) }
         ForEach(products) { product in
-          Button { if look.style == .buttons { Task { await buy(product, handlers) } } else { chosen = product.id } } label: {
+          Button { if look.style == .buttons { purchase(product) } else { chosen = product.id } } label: {
             HStack {
               if let icon = look.icon, let info = product.subscription { icon(product, info) }
               VStack(alignment: .leading, spacing: 2) { Text(product.displayName).font(.headline); Text(price(product)).font(.subheadline).foregroundStyle(.secondary) }
@@ -324,7 +326,7 @@ public struct SubscriptionStoreView<Content: View>: View {
           .buttonStyle(.plain)
         }
         if look.style != .buttons, let product = products.first(where: { $0.id == chosen }) {
-          Button { Task { await buy(product, handlers) } } label: { label(product).frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.borderedProminent)
+          Button { purchase(product) } label: { label(product).frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.borderedProminent)
         }
       } else { ProgressView() }
       moreButtons
