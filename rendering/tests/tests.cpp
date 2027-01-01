@@ -2103,11 +2103,12 @@ static void shaders() {
 
 // Of large soft effects, some rows are made from their neighbours. Narrow pieces are always worked out in full.
 static void soft_effects() {
-    for (const char *name : {"clouds", "ruled", "stars"}) for (const bool edge : {false, true}) {
+    for (const char *name : {"clouds", "ruled", "stars", "sky"}) for (const bool edge : {false, true}) {
+        const double scale = name == std::string("sky") ? 3 : 1;
         SrShader *s = sr_shader_create(EFFECTS, name, nullptr, 0);
         Pixels got[2];
         for (int pieces = 0; pieces < 2; pieces++) {
-            SrContext *c = sr_context_create_bitmap(600, 700, 1);
+            SrContext *c = sr_context_create_bitmap(600, 700, scale);
             for (int x = 0; x < 600; x += pieces ? 200 : 600) {
                 sr_context_save(c);
                 sr_context_clip_rect(c, {{(double)x, 0}, {pieces ? 200. : 600., 700}});
