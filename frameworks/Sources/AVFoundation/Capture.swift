@@ -429,6 +429,8 @@ extension AVCapturePhotoCaptureDelegate {
 }
 open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   let more = PhotoOutputSettings()
+  @available(iOS, introduced: 10, deprecated: 11, message: "Use AVCapturePhoto.fileDataRepresentation() instead.")
+  open class func jpegPhotoDataRepresentation(forJPEGSampleBuffer sample: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer?) -> Data? { AVCapturePhoto.file(of: sample) }
   open var isHighResolutionCaptureEnabled = false
   open var supportedFlashModes: [AVCaptureDevice.FlashMode] { session?.camera?.hasFlash == true ? [.off, .on, .auto] : [.off].filter { _ in made != nil } }
   /// The same as numbers, as Objective-C has it.

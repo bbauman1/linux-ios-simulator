@@ -294,7 +294,7 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         } else if target.namesResources, !swift.isEmpty, !key.host {
             // The files are not in git, for example because of their license. The code should build all the same.
-            diagnostics.warn("\(target.id) names resources, but there are none")
+            if target.kind != .application { diagnostics.warn("\(target.id) names resources, but there are none") }
             swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
@@ -323,6 +323,9 @@ public final class Planner {
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
+            // Some apps keep a copy of the class among their own files.
+            let name = path.lastPathComponent.deletingPathExtension + ".swift"
+            if swift.contains(where: { $0.lastPathComponent == name }) { continue }
             let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
@@ -401,8 +404,9 @@ public final class Planner {
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
-            // Other targets find a framework's Swift classes through its module, whose map names this header.
-            if let header = result.header, headers.hasModule, target.kind.isFramework, let wrapper = layout.wrapper {
+            // Other targets find a framework's Swift classes through its module, whose map names this header. Objective-C code reads it
+            // as <App/App-Swift.h>, in the framework and in others.
+            if let header = result.header, headers.hasModule || target.package == nil, target.kind.isFramework, let wrapper = layout.wrapper {
                 let copy = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
                 output.interface.append(copy)
                 swiftHeader = copy
@@ -412,14 +416,9 @@ public final class Planner {
                                     layout.intermediates.appending(path: "swift.modulemap"))
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
-            // Objective-C code reads it as <App/App-Swift.h>, in the framework and in others.
-            if let header = result.header, target.kind.isFramework, target.package == nil, let wrapper = layout.wrapper {
-                let copy = planCopy(header, to: wrapper.appending(path: "Headers/\(header.lastPathComponent)"), layout, inputs: [])
-                swiftHeader = copy; output.interface.append(copy)
-            }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -699,6 +698,8 @@ public final class Planner {
         let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
+        // For #bundle, which is Bundle.module where a package has one.
+        if sources.contains(where: { $0.hasSuffix("/resource_bundle_accessor.swift") }) { arguments += ["-D", "SWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE"] }
         // A method in an extension of the module can't be overridden, so then FoundationShadow.swift leaves it out.
         if simulated, sources.contains(where: { notes.isTrue("overrides addOperation", about: $0, ToolSteps.overridesAddOperation) }) { arguments += ["-D", "OVERRIDES_ADD_OPERATION"] }
         arguments += SwiftFeatures.flags(settings)
@@ -790,7 +791,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
-                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains("MemberImportVisibility") ? ["--checks-members"] : []) : [])
+                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] + (arguments.contains { $0.hasPrefix("MemberImportVisibility") } ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
@@ -801,6 +802,8 @@ public final class Planner {
             }
             var flags = toolchain.swiftFlags
             if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
+            // A package's own lowest version is often below the app's. It may use its own Bindable, say, where the app has SwiftUI's.
+            if simulated, toolchain.simulatesIOSVersion { flags += ["-Xfrontend", "-simulate-ios-version", "-Xfrontend", settings.string("IPHONEOS_DEPLOYMENT_TARGET")] }
             arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
@@ -952,7 +955,7 @@ public final class Planner {
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
-                           flags: [String], inputs: [String]) -> String {
+                           flags: [String], inputs: [String]) throws -> String {
         let settings = target.settings
         let type = source.path.pathExtension
         let isObjC = type == "m" || type == "mm"
@@ -971,6 +974,12 @@ public final class Planner {
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
+            // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
+            if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
+                let copy = try write(changed, base + "." + type)
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
+                arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
+            }
         }
         // As with Apple's compiler, C++ has modules only when it is told so.
         if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
