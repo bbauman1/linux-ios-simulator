@@ -102,7 +102,9 @@
    "sha": "cc4a4171660800e47a8f83d8de246677073dc116",
    "title": "Keychain, sign-in and fonts for Objective-C packages",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth, App Check and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** DeviceCheck, LocalAuthentication and the web sign-in sessions of AuthenticationServices and SafariServices. Sign in with Apple itself stays Swift only.\n- **Fonts:** CGFont from a file or data, and registering it with Core Text.\n- **Smaller:** `@import CoreMedia`, whole-number constants of Swift frameworks (they were declared as double), NSUUID from bytes, descriptions of NSObject in Swift, UIPasteboard's openURL:, CF queries without bridging casts.\n\nThe test compiler/tests/objc_frameworks.m covers the keychain, web sessions, device check, local authentication, fonts and CoreMedia.",
-   "since": 1798844522.19053
+   "since": 1798844522.19053,
+   "ok": "cc4a4171660800e47a8f83d8de246677073dc116",
+   "on": "2b5f0f3acbdefabea47b2bcc6de903684b81ddcf"
   },
   {
    "pr": 1000225,
@@ -131,23 +133,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798845629.581457,
-  "beat": 1798845629.581457
+  "since": 1798845633.708195,
+  "beat": 1798845633.708195
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "5e847890",
-   "kind": "check",
-   "prs": [
-    1000224
-   ],
-   "shas": [
-    "cc4a4171660800e47a8f83d8de246677073dc116"
-   ],
-   "since": 1798844644.4591444,
-   "beat": 1798845629.5814545
-  },
   {
    "by": "e2ce0a0d",
    "kind": "train",
