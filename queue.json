@@ -90,7 +90,9 @@
    "title": "Weak properties in Swift, and measuring during layout",
    "body": "General faults that the example apps of FloatingPanel showed, and two small measurements.\n\n- **Weak properties** of UIKit, such as a gesture's `delegate`, are weak in Swift too, so a subclass may override them with the word `weak`, as on iOS.\n- **Measuring a view while it is being laid out** (`systemLayoutSizeFitting`) no longer asks for another layout. An app that did so in every layout never came to rest.\n- **Lists and menus**: text beside a symbol in a row, and a menu below a short button, sit where they do on iOS 18.\n\nFloatingPanel's Samples, Stocks and Maps now build unedited and open.\n\nChecked with all Objective-C tests of UIKit (4,018 checks). All 79 Swift tests passed before the last merge of main. New tests cover the first two points.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798842092.6845722,
-   "hurry": false
+   "hurry": false,
+   "ok": "62fd9719604993a35228bca539e88bca21a20d11",
+   "on": "4144324855948906a2cb3461d48132b1367a7495"
   },
   {
    "pr": 1000217,
@@ -119,23 +121,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798843592.705631,
-  "beat": 1798843592.705631
+  "since": 1798843608.185181,
+  "beat": 1798843608.1851811
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "88f7b0cd",
-   "kind": "check",
-   "prs": [
-    1000216
-   ],
-   "shas": [
-    "62fd9719604993a35228bca539e88bca21a20d11"
-   ],
-   "since": 1798842103.1975908,
-   "beat": 1798843517.5597758
-  },
   {
    "by": "f6167e76",
    "kind": "check",
