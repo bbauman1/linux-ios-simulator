@@ -380,7 +380,10 @@ FIXES = {
     'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
                      (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
-    'NSLocale.h': [(r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;')],
+    'NSLocale.h': [(r'^typedef NSUInteger NSLocaleLanguageDirection;', r'\g<0>\ntypedef NSString *NSLocaleKey __attribute__((swift_wrapper(enum))) __attribute__((swift_name("NSLocale.Key")));'),
+                   (r'^GS_EXPORT NSString ?\* ?const (?=NSLocale\w+;)', 'GS_EXPORT NSLocaleKey const '), (r'(?<=objectForKey: \()id(?=\)key;)', 'NSLocaleKey'), (r'(?<=displayNameForKey: \()NSString \*', 'NSLocaleKey'),
+                   (r'^\+ \(NSDictionary ?\*\)(?= componentsFromLocaleIdentifier:)', '+ (NSDictionary<NSString *, NSString *> *)'),
+                   (r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;')],
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [

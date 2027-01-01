@@ -15,27 +15,8 @@
 @_alwaysEmitIntoClient public var ICMP_ECHO: Int32 { 8 }
 @_alwaysEmitIntoClient public var ICMP_TIMXCEED: Int32 { 11 }
 
-// Linux has no such setting for a socket. Turning it on makes the app ignore SIGPIPE, unless it handles that itself.
-// The pointers aren't optional, so that Swift prefers these to Linux's functions.
+/// See darwin.c for what it does.
 @_alwaysEmitIntoClient public var SO_NOSIGPIPE: Int32 { 0x1022 }
-@_alwaysEmitIntoClient public func setsockopt(_ socket: Int32, _ level: Int32, _ option: Int32, _ value: UnsafeRawPointer, _ size: socklen_t) -> Int32 {
-  guard level == SOL_SOCKET, option == SO_NOSIGPIPE else { return Glibc.setsockopt(socket, level, option, value, size) }
-  if size >= 4, value.loadUnaligned(as: Int32.self) != 0 {
-    var now = sigaction()
-    if sigaction(SIGPIPE, nil, &now) == 0, now.__sigaction_handler.sa_handler == nil { signal(SIGPIPE, SIG_IGN) }
-  }
-  return 0
-}
-@_alwaysEmitIntoClient public func getsockopt(_ socket: Int32, _ level: Int32, _ option: Int32, _ value: UnsafeMutableRawPointer, _ size: UnsafeMutablePointer<socklen_t>) -> Int32 {
-  guard level == SOL_SOCKET, option == SO_NOSIGPIPE else { return Glibc.getsockopt(socket, level, option, value, size) }
-  if size.pointee >= 4 { value.storeBytes(of: 0, as: Int32.self); size.pointee = 4 }
-  return 0
-}
-
-extension timeval {
-  /// Apple's microseconds are an Int32.
-  @_disfavoredOverload @_alwaysEmitIntoClient public init(tv_sec: Int, tv_usec: Int32) { self.init(tv_sec: tv_sec, tv_usec: Int(tv_usec)) }
-}
 
 // What FD_SET, FD_CLR and FD_ISSET are in Apple's headers
 @_alwaysEmitIntoClient public func __darwin_fd_set(_ file: Int32, _ set: UnsafeMutablePointer<fd_set>) {

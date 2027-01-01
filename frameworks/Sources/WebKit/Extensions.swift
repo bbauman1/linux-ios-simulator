@@ -244,7 +244,7 @@ private struct ExtensionFiles {
   }
 }
 
-/*@objc(WKWebExtension)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtension: NSObject {
+/*@objc(WKWebExtension)*/ @MainActor @preconcurrency open class WKWebExtension: NSObject {
   private let files: ExtensionFiles?
   public let manifest: [String: Any]
   public private(set) var errors: [any Swift.Error] = []
@@ -290,7 +290,7 @@ private struct ExtensionFiles {
   }
 
   public var manifestVersion: Double { (manifest["manifest_version"] as? NSNumber)?.doubleValue ?? 0 }
-  open func supportsManifestVersion(_ version: Double) -> Bool { manifestVersion >= version }
+  /*@objc*/ open func supportsManifestVersion(_ version: Double) -> Bool { manifestVersion >= version }
   public var defaultLocale: Locale? { (manifest["default_locale"] as? String).map { Locale(identifier: $0) } }
   public var displayName: String? { text(manifest["name"]) }
   public var displayShortName: String? { text(manifest["short_name"]) ?? displayName }
@@ -317,21 +317,21 @@ private struct ExtensionFiles {
   private func patterns(_ keys: [String]) -> Set<MatchPattern> { Set(keys.flatMap { names($0) }.compactMap { try? MatchPattern(string: $0) }) }
   private var contentScripts: [[String: Any]] { manifest["content_scripts"] as? [[String: Any]] ?? [] }
   var scriptPatterns: Set<MatchPattern> { Set(contentScripts.flatMap { $0["matches"] as? [String] ?? [] }.compactMap { try? MatchPattern(string: $0) }) }
-  public var requestedPermissions: Set<Permission> { permissions("permissions") }
-  public var optionalPermissions: Set<Permission> { permissions("optional_permissions").subtracting(requestedPermissions) }
+  /*@objc*/ public var requestedPermissions: Set<Permission> { permissions("permissions") }
+  /*@objc*/ public var optionalPermissions: Set<Permission> { permissions("optional_permissions").subtracting(requestedPermissions) }
   public var requestedPermissionMatchPatterns: Set<MatchPattern> { patterns(manifestVersion >= 3 ? ["host_permissions"] : ["permissions"]) }
   public var optionalPermissionMatchPatterns: Set<MatchPattern> { patterns(manifestVersion >= 3 ? ["optional_host_permissions"] : ["optional_permissions"]).subtracting(requestedPermissionMatchPatterns) }
-  public var allRequestedMatchPatterns: Set<MatchPattern> { requestedPermissionMatchPatterns.union(scriptPatterns) }
+  /*@objc*/ public var allRequestedMatchPatterns: Set<MatchPattern> { requestedPermissionMatchPatterns.union(scriptPatterns) }
 
   private var background: [String: Any]? { manifest["background"] as? [String: Any] }
   public var hasBackgroundContent: Bool { background.map { $0["service_worker"] != nil || $0["scripts"] != nil || $0["page"] != nil } ?? false }
   public var hasPersistentBackgroundContent: Bool { hasBackgroundContent && manifestVersion < 3 && background?["persistent"] as? Bool ?? true }
-  public var hasInjectedContent: Bool { !contentScripts.isEmpty }
+  /*@objc*/ public var hasInjectedContent: Bool { !contentScripts.isEmpty }
   var optionsPath: String? { (manifest["options_ui"] as? [String: Any])?["page"] as? String ?? manifest["options_page"] as? String }
   var newTabPath: String? { ((manifest["browser_url_overrides"] ?? manifest["chrome_url_overrides"]) as? [String: Any])?["newtab"] as? String }
   public var hasOptionsPage: Bool { optionsPath != nil }
-  public var hasOverrideNewTabPage: Bool { newTabPath != nil }
-  public var hasCommands: Bool { !commandTitles.isEmpty }
+  /*@objc*/ public var hasOverrideNewTabPage: Bool { newTabPath != nil }
+  /*@objc*/ public var hasCommands: Bool { !commandTitles.isEmpty }
   var commandTitles: [(id: String, title: String)] {
     (manifest["commands"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, text(($0.value as? [String: Any])?["description"]) ?? displayActionLabel ?? $0.key) }
   }
@@ -341,7 +341,7 @@ private struct ExtensionFiles {
 // MARK: Address patterns
 
 /// Such as `*://*.example.com/*`
-/*@objc(WKWebExtensionMatchPattern)*/ /*@objcMembers*/ @preconcurrency open class WKWebExtensionMatchPattern: NSObject, @unchecked Sendable {
+/*@objc(WKWebExtensionMatchPattern)*/ @preconcurrency open class WKWebExtensionMatchPattern: NSObject, @unchecked Sendable {
   public struct Options: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -358,12 +358,12 @@ private struct ExtensionFiles {
 
   private static let lock = NSLock()
   nonisolated(unsafe) private static var schemes: Set<String> = ["*", "http", "https", "file", "ftp", "ws", "wss", "webkit-extension"]
-  open class func registerCustomURLScheme(_ urlScheme: String) { lock.withLock { _ = schemes.insert(urlScheme.lowercased()) } }
+  /*@objc*/ open class func registerCustomURLScheme(_ urlScheme: String) { lock.withLock { _ = schemes.insert(urlScheme.lowercased()) } }
   /*@nonobjc*/ public class func allURLs() -> Self { self.init(nil) }
   /*@nonobjc*/ public class func allHostsAndSchemes() -> Self { self.init(("*", "*", "/*")) }
 
-  public let scheme: String?, host: String?, path: String?
-  public let matchesAllURLs: Bool
+  /*@objc*/ public let scheme: String?, host: String?, path: String?
+  /*@objc*/ public let matchesAllURLs: Bool
   /*@nonobjc*/ required public init(_ parts: (String, String, String)?) { scheme = parts?.0; host = parts?.1; path = parts?.2; matchesAllURLs = parts == nil; super.init() }
   /*@nonobjc*/ public convenience init(string: String) throws {
     if string == "<all_urls>" { self.init(nil); return }
@@ -380,8 +380,8 @@ private struct ExtensionFiles {
     self.init((scheme, host.lowercased(), path))
   }
 
-  public var string: String { matchesAllURLs ? "<all_urls>" : "\(scheme!)://\(host!)\(path!)" }
-  public var matchesAllHosts: Bool { matchesAllURLs || host == "*" }
+  /*@objc*/ public var string: String { matchesAllURLs ? "<all_urls>" : "\(scheme!)://\(host!)\(path!)" }
+  /*@objc*/ public var matchesAllHosts: Bool { matchesAllURLs || host == "*" }
   open override var description: String { string }
   open override var hash: Int { string.hashValue }
   open override func isEqual(_ object: Any?) -> Bool { (object as? WKWebExtensionMatchPattern)?.string == string }
@@ -421,35 +421,35 @@ private struct ExtensionFiles {
 
 // MARK: Parts of an extension
 
-/*@objc(WKWebExtensionAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionAction: NSObject {
-  public private(set) weak var webExtensionContext: WKWebExtensionContext?
-  public private(set) var associatedTab: (any WKWebExtensionTab)?
+/*@objc(WKWebExtensionAction)*/ @MainActor @preconcurrency open class WKWebExtensionAction: NSObject {
+  /*@objc*/ public private(set) weak var webExtensionContext: WKWebExtensionContext?
+  /*@objc*/ public private(set) var associatedTab: (any WKWebExtensionTab)?
   init(_ context: WKWebExtensionContext, _ tab: (any WKWebExtensionTab)?) { webExtensionContext = context; associatedTab = tab }
-  open func icon(for size: CGSize) -> UIImage? { webExtensionContext?.webExtension.actionIcon(for: size) }
-  public var label: String { webExtensionContext?.webExtension.displayActionLabel ?? "" }
-  public var badgeText: String { "" }
-  open var hasUnreadBadgeText = false
-  open var inspectionName: String?
-  public var isEnabled: Bool { true }
+  /*@objc*/ open func icon(for size: CGSize) -> UIImage? { webExtensionContext?.webExtension.actionIcon(for: size) }
+  /*@objc*/ public var label: String { webExtensionContext?.webExtension.displayActionLabel ?? "" }
+  /*@objc*/ public var badgeText: String { "" }
+  /*@objc*/ open var hasUnreadBadgeText = false
+  /*@objc*/ open var inspectionName: String?
+  /*@objc*/ public var isEnabled: Bool { true }
   public var menuItems: [UIMenuElement] { [] }
   /// Its page would need the extension's scripts.
-  public var presentsPopup: Bool { false }
-  public var popupViewController: UIViewController? { nil }
-  public var popupWebView: WKWebView? { nil }
-  open func closePopup() {}
+  /*@objc*/ public var presentsPopup: Bool { false }
+  /*@objc*/ public var popupViewController: UIViewController? { nil }
+  /*@objc*/ public var popupWebView: WKWebView? { nil }
+  /*@objc*/ open func closePopup() {}
 }
 
-/*@objc(WKWebExtensionCommand)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionCommand: NSObject {
-  public private(set) weak var webExtensionContext: WKWebExtensionContext?
-  public let id: String, title: String
-  open var activationKey: String?
+/*@objc(WKWebExtensionCommand)*/ @MainActor @preconcurrency open class WKWebExtensionCommand: NSObject {
+  /*@objc*/ public private(set) weak var webExtensionContext: WKWebExtensionContext?
+  /*@objc*/ public let id: String, title: String
+  /*@objc*/ open var activationKey: String?
   open var modifierFlags: UIKeyModifierFlags = []
   init(_ context: WKWebExtensionContext, _ id: String, _ title: String) { webExtensionContext = context; self.id = id; self.title = title }
   public var menuItem: UIMenuElement { UIAction(title: title) { [weak self] _ in if let self { self.webExtensionContext?.performCommand(self) } } }
-  public var keyCommand: UIKeyCommand? { nil }
+  /*@objc*/ public var keyCommand: UIKeyCommand? { nil }
 }
 
-/*@objc(WKWebExtensionMessagePort)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionMessagePort: NSObject {
+/*@objc(WKWebExtensionMessagePort)*/ @MainActor @preconcurrency open class WKWebExtensionMessagePort: NSObject {
   public nonisolated static let errorDomain = "WKWebExtensionMessagePortErrorDomain"
   public struct Error: CustomNSError, Hashable, Sendable {
     public enum Code: Int, Sendable { case unknown = 1, notConnected, messageInvalid }
@@ -458,14 +458,14 @@ private struct ExtensionFiles {
     public static var errorDomain: String { WKWebExtensionMessagePort.errorDomain }
     public var errorCode: Int { code.rawValue }
   }
-  public let applicationIdentifier: String?
+  /*@objc*/ public let applicationIdentifier: String?
   init(_ identifier: String?) { applicationIdentifier = identifier }
-  open var messageHandler: ((Any?, (any Swift.Error)?) -> Void)?
-  open var disconnectHandler: (((any Swift.Error)?) -> Void)?
-  public private(set) var isDisconnected = false
-  open func sendMessage(_ message: Any?, completionHandler: (((any Swift.Error)?) -> Void)? = nil) { completionHandler?(Error(.notConnected)) }
-  open func disconnect() { disconnect(throwing: nil) }
-  open func disconnect(throwing error: (any Swift.Error)?) {
+  /*@objc*/ open var messageHandler: ((Any?, (any Swift.Error)?) -> Void)?
+  /*@objc*/ open var disconnectHandler: (((any Swift.Error)?) -> Void)?
+  /*@objc*/ public private(set) var isDisconnected = false
+  /*@objc*/ open func sendMessage(_ message: Any?, completionHandler: (((any Swift.Error)?) -> Void)? = nil) { completionHandler?(Error(.notConnected)) }
+  /*@objc*/ open func disconnect() { disconnect(throwing: nil) }
+  /*@objc*/ open func disconnect(throwing error: (any Swift.Error)?) {
     guard !isDisconnected else { return }
     isDisconnected = true
     disconnectHandler?(error)
@@ -487,20 +487,20 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   init(_ name: String, _ identifier: String) { displayName = name; uniqueIdentifier = identifier }
 }
 
-/*@objc(WKWebExtensionTabConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionTabConfiguration: NSObject {
-  public internal(set) var window: (any WKWebExtensionWindow)?, index = 0, parentTab: (any WKWebExtensionTab)?, url: URL?
-  public internal(set) var shouldBeActive = true, shouldAddToSelection = false, shouldBePinned = false, shouldBeMuted = false, shouldReaderModeBeActive = false
+/*@objc(WKWebExtensionTabConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionTabConfiguration: NSObject {
+  /*@objc*/ public internal(set) var window: (any WKWebExtensionWindow)?, index = 0, parentTab: (any WKWebExtensionTab)?, url: URL?
+  /*@objc*/ public internal(set) var shouldBeActive = true, shouldAddToSelection = false, shouldBePinned = false, shouldBeMuted = false, shouldReaderModeBeActive = false
   override init() {}
 }
-/*@objc(WKWebExtensionWindowConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionWindowConfiguration: NSObject {
-  public internal(set) var windowType = WKWebExtensionWindowType.normal, windowState = WKWebExtensionWindowState.normal, frame = CGRect.null
+/*@objc(WKWebExtensionWindowConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionWindowConfiguration: NSObject {
+  /*@objc*/ public internal(set) var windowType = WKWebExtensionWindowType.normal, windowState = WKWebExtensionWindowState.normal, frame = CGRect.null
   public internal(set) var tabURLs: [URL] = [], tabs: [any WKWebExtensionTab] = [], shouldBeFocused = true, shouldBePrivate = false
   override init() {}
 }
 
 // MARK: Contexts
 
-/*@objc(WKWebExtensionContext)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionContext: NSObject {
+/*@objc(WKWebExtensionContext)*/ @MainActor @preconcurrency open class WKWebExtensionContext: NSObject {
   public enum PermissionStatus: Int, Sendable { case deniedExplicitly = -3, deniedImplicitly, requestedImplicitly, unknown, requestedExplicitly, grantedImplicitly, grantedExplicitly }
   public nonisolated static let errorDomain = "WKWebExtensionContextErrorDomain"
   public struct Error: CustomNSError, Hashable, Sendable {
@@ -526,14 +526,14 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
     public static let permissions = Self(rawValue: "permissions"), matchPatterns = Self(rawValue: "matchPatterns")
   }
 
-  public let webExtension: WKWebExtension
-  public internal(set) weak var webExtensionController: WKWebExtensionController?
-  public var isLoaded: Bool { webExtensionController != nil }
+  /*@objc*/ public let webExtension: WKWebExtension
+  /*@objc*/ public internal(set) weak var webExtensionController: WKWebExtensionController?
+  /*@objc*/ public var isLoaded: Bool { webExtensionController != nil }
   private var failures: [any Swift.Error] = []
   public var errors: [any Swift.Error] { webExtension.errors + failures }
-  open var uniqueIdentifier = UUID().uuidString
-  open var baseURL: URL
-  open var isInspectable = false, inspectionName: String?, hasAccessToPrivateData = false, hasRequestedOptionalAccessToAllHosts = false
+  /*@objc*/ open var uniqueIdentifier = UUID().uuidString
+  /*@objc*/ open var baseURL: URL
+  /*@objc*/ open var isInspectable = false, inspectionName: String?, hasAccessToPrivateData = false, hasRequestedOptionalAccessToAllHosts = false
   open var unsupportedAPIs: Set<String>! = []
   public init(for webExtension: WKWebExtension) {
     self.webExtension = webExtension
@@ -542,10 +542,10 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   }
 
   private func page(_ path: String?) -> URL? { isLoaded ? path.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL } : nil }
-  public var optionsPageURL: URL? { page(webExtension.optionsPath) }
-  public var overrideNewTabPageURL: URL? { page(webExtension.newTabPath) }
+  /*@objc*/ public var optionsPageURL: URL? { page(webExtension.optionsPath) }
+  /*@objc*/ public var overrideNewTabPageURL: URL? { page(webExtension.newTabPath) }
   /// For web views that show the extension's own pages
-  public var webViewConfiguration: WKWebViewConfiguration? { webExtensionController.map { $0.configuration.webViewConfiguration.copy() as! WKWebViewConfiguration } }
+  /*@objc*/ public var webViewConfiguration: WKWebViewConfiguration? { webExtensionController.map { $0.configuration.webViewConfiguration.copy() as! WKWebViewConfiguration } }
 
   // MARK: Permissions
 
@@ -572,11 +572,11 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   public var currentPermissionMatchPatterns: Set<WKWebExtension.MatchPattern> { valid(grantedPermissionMatchPatterns).subtracting(valid(deniedPermissionMatchPatterns)) }
   /*@nonobjc*/ public func hasPermission(_ permission: WKWebExtension.Permission, in tab: (any WKWebExtensionTab)? = nil) -> Bool { currentPermissions.contains(permission) }
   /*@nonobjc*/ public func hasAccess(to url: URL, in tab: (any WKWebExtensionTab)? = nil) -> Bool { permissionStatus(for: url, in: tab).rawValue > PermissionStatus.requestedExplicitly.rawValue }
-  public var hasAccessToAllURLs: Bool { currentPermissionMatchPatterns.contains { $0.matchesAllURLs } }
-  public var hasAccessToAllHosts: Bool { currentPermissionMatchPatterns.contains { $0.matchesAllHosts } }
-  public var hasInjectedContent: Bool { webExtension.hasInjectedContent }
+  /*@objc*/ public var hasAccessToAllURLs: Bool { currentPermissionMatchPatterns.contains { $0.matchesAllURLs } }
+  /*@objc*/ public var hasAccessToAllHosts: Bool { currentPermissionMatchPatterns.contains { $0.matchesAllHosts } }
+  /*@objc*/ public var hasInjectedContent: Bool { webExtension.hasInjectedContent }
   /*@nonobjc*/ public func hasInjectedContent(for url: URL) -> Bool { webExtension.scriptPatterns.contains { $0.matches(url) } && hasAccess(to: url) }
-  public var hasContentModificationRules: Bool { webExtension.hasContentModificationRules }
+  /*@objc*/ public var hasContentModificationRules: Bool { webExtension.hasContentModificationRules }
 
   /*@nonobjc*/ public func permissionStatus(for permission: WKWebExtension.Permission, in tab: (any WKWebExtensionTab)? = nil) -> PermissionStatus {
     if valid(deniedPermissions).contains(permission) { return .deniedExplicitly }
@@ -632,8 +632,8 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
       loadBackgroundContent { error in if let error { done.resume(throwing: error) } else { done.resume() } }
     }
   }
-  open func action(for tab: (any WKWebExtensionTab)?) -> WKWebExtension.Action? { isLoaded ? WKWebExtension.Action(self, tab) : nil }
-  open func performAction(for tab: (any WKWebExtensionTab)?) {}
+  /*@objc*/ open func action(for tab: (any WKWebExtensionTab)?) -> WKWebExtension.Action? { isLoaded ? WKWebExtension.Action(self, tab) : nil }
+  /*@objc*/ open func performAction(for tab: (any WKWebExtensionTab)?) {}
   public private(set) lazy var commands: [WKWebExtension.Command] = webExtension.commandTitles.map { WKWebExtension.Command(self, $0.id, $0.title) }
   /*@nonobjc*/ open func performCommand(_ command: WKWebExtension.Command) {}
   /*@nonobjc*/ open func performCommand(for event: UIKeyCommand) -> Bool { false }
@@ -641,39 +641,39 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
 
   /// Tabs that the person has asked the extension to act on
   private var gestures: Set<ObjectIdentifier> = []
-  open func userGesturePerformed(in tab: any WKWebExtensionTab) { gestures.insert(ObjectIdentifier(tab)) }
-  open func hasActiveUserGesture(in tab: any WKWebExtensionTab) -> Bool { gestures.contains(ObjectIdentifier(tab)) }
-  open func clearUserGesture(in tab: any WKWebExtensionTab) { gestures.remove(ObjectIdentifier(tab)) }
+  /*@objc*/ open func userGesturePerformed(in tab: any WKWebExtensionTab) { gestures.insert(ObjectIdentifier(tab)) }
+  /*@objc*/ open func hasActiveUserGesture(in tab: any WKWebExtensionTab) -> Bool { gestures.contains(ObjectIdentifier(tab)) }
+  /*@objc*/ open func clearUserGesture(in tab: any WKWebExtensionTab) { gestures.remove(ObjectIdentifier(tab)) }
 
   // MARK: Windows and tabs
 
   public private(set) var openWindows: [any WKWebExtensionWindow] = []
-  public private(set) var focusedWindow: (any WKWebExtensionWindow)?
+  /*@objc*/ public private(set) var focusedWindow: (any WKWebExtensionWindow)?
   private var tabs: [any WKWebExtensionTab] = []
   /*@nonobjc*/ public var openTabs: Set<AnyHashable> { Set(tabs.compactMap { ($0 as? NSObject).map(AnyHashable.init) }) }
-  open func didOpenWindow(_ newWindow: any WKWebExtensionWindow) { if !openWindows.contains(where: { $0 === newWindow }) { openWindows.insert(newWindow, at: 0) } }
-  open func didCloseWindow(_ closedWindow: any WKWebExtensionWindow) {
+  /*@objc*/ open func didOpenWindow(_ newWindow: any WKWebExtensionWindow) { if !openWindows.contains(where: { $0 === newWindow }) { openWindows.insert(newWindow, at: 0) } }
+  /*@objc*/ open func didCloseWindow(_ closedWindow: any WKWebExtensionWindow) {
     openWindows.removeAll { $0 === closedWindow }
     if focusedWindow === closedWindow { focusedWindow = nil }
   }
-  open func didFocusWindow(_ focusedWindow: (any WKWebExtensionWindow)?) { self.focusedWindow = focusedWindow }
-  open func didOpenTab(_ newTab: any WKWebExtensionTab) { if !tabs.contains(where: { $0 === newTab }) { tabs.append(newTab) } }
-  open func didCloseTab(_ closedTab: any WKWebExtensionTab, windowIsClosing: Bool = false) { tabs.removeAll { $0 === closedTab }; clearUserGesture(in: closedTab) }
-  open func didActivateTab(_ activatedTab: any WKWebExtensionTab, previousActiveTab previousTab: (any WKWebExtensionTab)? = nil) {}
+  /*@objc*/ open func didFocusWindow(_ focusedWindow: (any WKWebExtensionWindow)?) { self.focusedWindow = focusedWindow }
+  /*@objc*/ open func didOpenTab(_ newTab: any WKWebExtensionTab) { if !tabs.contains(where: { $0 === newTab }) { tabs.append(newTab) } }
+  /*@objc*/ open func didCloseTab(_ closedTab: any WKWebExtensionTab, windowIsClosing: Bool = false) { tabs.removeAll { $0 === closedTab }; clearUserGesture(in: closedTab) }
+  /*@objc*/ open func didActivateTab(_ activatedTab: any WKWebExtensionTab, previousActiveTab previousTab: (any WKWebExtensionTab)? = nil) {}
   open func didSelectTabs(_ selectedTabs: [any WKWebExtensionTab]) {}
   open func didDeselectTabs(_ deselectedTabs: [any WKWebExtensionTab]) {}
-  open func didMoveTab(_ movedTab: any WKWebExtensionTab, from index: Int, in oldWindow: (any WKWebExtensionWindow)? = nil) {}
-  open func didReplaceTab(_ oldTab: any WKWebExtensionTab, with newTab: any WKWebExtensionTab) { didCloseTab(oldTab); didOpenTab(newTab) }
-  open func didChangeTabProperties(_ properties: WKWebExtension.TabChangedProperties, for changedTab: any WKWebExtensionTab) {}
+  /*@objc*/ open func didMoveTab(_ movedTab: any WKWebExtensionTab, from index: Int, in oldWindow: (any WKWebExtensionWindow)? = nil) {}
+  /*@objc*/ open func didReplaceTab(_ oldTab: any WKWebExtensionTab, with newTab: any WKWebExtensionTab) { didCloseTab(oldTab); didOpenTab(newTab) }
+  /*@objc*/ open func didChangeTabProperties(_ properties: WKWebExtension.TabChangedProperties, for changedTab: any WKWebExtensionTab) {}
 }
 
 // MARK: Controllers
 
-/*@objc(WKWebExtensionController)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionController: NSObject {
+/*@objc(WKWebExtensionController)*/ @MainActor @preconcurrency open class WKWebExtensionController: NSObject {
   public typealias Configuration = WKWebExtensionControllerConfiguration
-  open weak var delegate: (any WKWebExtensionControllerDelegate)?
+  /*@objc*/ open weak var delegate: (any WKWebExtensionControllerDelegate)?
   private let kept: Configuration
-  public var configuration: Configuration { kept.copy() as! Configuration }
+  /*@objc*/ public var configuration: Configuration { kept.copy() as! Configuration }
   public init(configuration: Configuration) { kept = configuration.copy() as! Configuration; super.init() }
   public override convenience init() { self.init(configuration: .default()) }
 
@@ -706,24 +706,24 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   /*@nonobjc*/ public func dataRecord(ofTypes dataTypes: Set<WKWebExtension.DataType>, for extensionContext: WKWebExtensionContext) async -> WKWebExtension.DataRecord? { nil }
   /*@nonobjc*/ public func removeData(ofTypes dataTypes: Set<WKWebExtension.DataType>, from dataRecords: [WKWebExtension.DataRecord]) async {}
 
-  open func didOpenWindow(_ newWindow: any WKWebExtensionWindow) { extensionContexts.forEach { $0.didOpenWindow(newWindow) } }
-  open func didCloseWindow(_ closedWindow: any WKWebExtensionWindow) { extensionContexts.forEach { $0.didCloseWindow(closedWindow) } }
-  open func didFocusWindow(_ focusedWindow: (any WKWebExtensionWindow)?) { extensionContexts.forEach { $0.didFocusWindow(focusedWindow) } }
-  open func didOpenTab(_ newTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didOpenTab(newTab) } }
-  open func didCloseTab(_ closedTab: any WKWebExtensionTab, windowIsClosing: Bool = false) { extensionContexts.forEach { $0.didCloseTab(closedTab, windowIsClosing: windowIsClosing) } }
-  open func didActivateTab(_ activatedTab: any WKWebExtensionTab, previousActiveTab previousTab: (any WKWebExtensionTab)? = nil) { extensionContexts.forEach { $0.didActivateTab(activatedTab, previousActiveTab: previousTab) } }
+  /*@objc*/ open func didOpenWindow(_ newWindow: any WKWebExtensionWindow) { extensionContexts.forEach { $0.didOpenWindow(newWindow) } }
+  /*@objc*/ open func didCloseWindow(_ closedWindow: any WKWebExtensionWindow) { extensionContexts.forEach { $0.didCloseWindow(closedWindow) } }
+  /*@objc*/ open func didFocusWindow(_ focusedWindow: (any WKWebExtensionWindow)?) { extensionContexts.forEach { $0.didFocusWindow(focusedWindow) } }
+  /*@objc*/ open func didOpenTab(_ newTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didOpenTab(newTab) } }
+  /*@objc*/ open func didCloseTab(_ closedTab: any WKWebExtensionTab, windowIsClosing: Bool = false) { extensionContexts.forEach { $0.didCloseTab(closedTab, windowIsClosing: windowIsClosing) } }
+  /*@objc*/ open func didActivateTab(_ activatedTab: any WKWebExtensionTab, previousActiveTab previousTab: (any WKWebExtensionTab)? = nil) { extensionContexts.forEach { $0.didActivateTab(activatedTab, previousActiveTab: previousTab) } }
   open func didSelectTabs(_ selectedTabs: [any WKWebExtensionTab]) { extensionContexts.forEach { $0.didSelectTabs(selectedTabs) } }
   open func didDeselectTabs(_ deselectedTabs: [any WKWebExtensionTab]) { extensionContexts.forEach { $0.didDeselectTabs(deselectedTabs) } }
-  open func didMoveTab(_ movedTab: any WKWebExtensionTab, from index: Int, in oldWindow: (any WKWebExtensionWindow)? = nil) { extensionContexts.forEach { $0.didMoveTab(movedTab, from: index, in: oldWindow) } }
-  open func didReplaceTab(_ oldTab: any WKWebExtensionTab, with newTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didReplaceTab(oldTab, with: newTab) } }
-  open func didChangeTabProperties(_ properties: WKWebExtension.TabChangedProperties, for changedTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didChangeTabProperties(properties, for: changedTab) } }
+  /*@objc*/ open func didMoveTab(_ movedTab: any WKWebExtensionTab, from index: Int, in oldWindow: (any WKWebExtensionWindow)? = nil) { extensionContexts.forEach { $0.didMoveTab(movedTab, from: index, in: oldWindow) } }
+  /*@objc*/ open func didReplaceTab(_ oldTab: any WKWebExtensionTab, with newTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didReplaceTab(oldTab, with: newTab) } }
+  /*@objc*/ open func didChangeTabProperties(_ properties: WKWebExtension.TabChangedProperties, for changedTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didChangeTabProperties(properties, for: changedTab) } }
 }
 
-/*@objc(WKWebExtensionControllerConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebExtensionControllerConfiguration: NSObject, NSCopying {
-  public private(set) var isPersistent = true
-  public private(set) var identifier: UUID?
-  open var webViewConfiguration: WKWebViewConfiguration! = WKWebViewConfiguration()
-  open var defaultWebsiteDataStore: WKWebsiteDataStore! = .default()
+/*@objc(WKWebExtensionControllerConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionControllerConfiguration: NSObject, NSCopying {
+  /*@objc*/ public private(set) var isPersistent = true
+  /*@objc*/ public private(set) var identifier: UUID?
+  /*@objc*/ open var webViewConfiguration: WKWebViewConfiguration! = WKWebViewConfiguration()
+  /*@objc*/ open var defaultWebsiteDataStore: WKWebsiteDataStore! = .default()
   override init() { super.init() }
   /*@nonobjc*/ public class func `default`() -> WKWebExtensionControllerConfiguration { WKWebExtensionControllerConfiguration() }
   /*@nonobjc*/ public class func nonPersistent() -> WKWebExtensionControllerConfiguration {
