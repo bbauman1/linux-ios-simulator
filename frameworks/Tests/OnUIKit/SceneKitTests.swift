@@ -10,10 +10,25 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
   func renderer(_ renderer: any SCNSceneRenderer, willRenderScene scene: SCNScene, atTime time: TimeInterval) { if steps.count < 999 { steps.append("draw") } }
 }
 
+/// Only init() is its own, so it gets the ones with sizes, as with Apple's shapes.
+final class Letter: SCNPlane {
+  override init() { super.init(); name = "letter" }
+  required init?(coder: NSCoder) { nil }
+}
+final class Block: SCNGeometry {
+  override init() { super.init(); name = "block" }
+  required init?(coder: NSCoder) { nil }
+}
+final class Page: UIViewController { override func loadView() { view = SCNView() } }
+
 @main struct SceneKitTests {
   @MainActor static func main() {
     func near(_ a: Float, _ b: Float, _ what: String, _ by: Float = 0.001) { check(abs(a - b) <= by, "\(what): \(a), not \(b)") }
     func near(_ a: SCNVector3, _ b: SCNVector3, _ what: String, _ by: Float = 0.001) { check(simd_length(SIMD3<Float>(a) - SIMD3<Float>(b)) <= by, "\(what): \(a), not \(b)") }
+    let letter = Letter(width: 2, height: 3), block = Block(sources: [SCNGeometrySource(vertices: [SCNVector3(1, 2, 3)])], elements: [])
+    check(letter.name == "letter" && letter.width == 2 && letter.boundingBox.max.y == 1.5 && block.name == "block" && block.sources.count == 1, "a shape's subclass gets the other initializers")
+    check(SCNCone().height == 1 && SCNCapsule().height == 2 && SCNTorus().pipeRadius == 0.25, "sizes of new shapes")
+    check(Page().view is SCNView, "a page that is a scene view itself")
     func wait(_ seconds: Double) { for _ in 0..<Int((seconds * 60).rounded()) { clock(1.0 / 60) } }
     func pixels(_ image: UIImage) -> (Int, Int) -> [Int] {
       let c = image.cgImage!, w = c.width, h = c.height; var bytes = [UInt8](repeating: 0, count: w * h * 4)
