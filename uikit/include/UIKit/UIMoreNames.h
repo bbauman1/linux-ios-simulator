@@ -197,7 +197,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemV
 @end
 
 #pragma mark Parts of a view to lay out in
-typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical } NS_SWIFT_NAME(UIViewLayoutRegion.AdaptivityAxis);
+typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical };
 /// The safe area, the margins or the readable width. A phone has no window buttons in its corners, so staying clear of corners changes nothing.
 @interface UIViewLayoutRegion : NSObject <NSCopying>
 + (instancetype)safeAreaLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)adaptivityAxis NS_SWIFT_NAME(safeArea(cornerAdaptation:));
@@ -208,6 +208,16 @@ typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegio
 - (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+@end
+
+#pragma mark What text comes from
+@interface UITextInputContext : NSObject
+/// nil while nothing takes text.
++ (nullable instancetype)currentInputContext NS_SWIFT_NAME(current());
+/// A Mac's keyboard types here, but as on a phone without one, the keys on the screen are shown.
+@property(nonatomic, getter=isPencilInputExpected) BOOL pencilInputExpected;
+@property(nonatomic, getter=isDictationInputExpected) BOOL dictationInputExpected;
+@property(nonatomic, getter=isHardwareKeyboardInputExpected) BOOL hardwareKeyboardInputExpected;
 @end
 
 #pragma mark Notification settings before UserNotifications

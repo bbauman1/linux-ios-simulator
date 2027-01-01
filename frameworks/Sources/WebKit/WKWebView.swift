@@ -1,5 +1,6 @@
 import Foundation
 import FoundationNetworking
+import Security
 @_exported import UIKit
 
 /// A web page. Chromium loads, draws and scrolls it, and sends pictures; touches and typed text go the other way.
@@ -56,6 +57,13 @@ import FoundationNetworking
   open var pageZoom: CGFloat = 1 { didSet { run("document.documentElement.style.zoom = \(pageZoom)") } }
   open var mediaType: String?
   open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
+  /// Without one: Chromium checks certificates itself.
+  open var serverTrust: SecTrust? { nil }
+  open private(set) var minimumViewportInset = UIEdgeInsets.zero, maximumViewportInset = UIEdgeInsets.zero
+  /// Kept: pages see one height here, whatever the bars do.
+  open func setMinimumViewportInset(_ minimum: UIEdgeInsets, maximumViewportInset maximum: UIEdgeInsets) { minimumViewportInset = minimum; maximumViewportInset = maximum }
+  @preconcurrency open func startDownload(using request: URLRequest, completionHandler: @escaping @MainActor @Sendable (WKDownload) -> Void) { let file = WKDownload(request, from: self); completionHandler(file); file.start() }
+  @nonobjc open func startDownload(using request: URLRequest) async -> WKDownload { let file = WKDownload(request, from: self); file.start(); return file }
   open var underPageBackgroundColor: UIColor! = .systemBackground
   open var interactionState: Any? { get { url } set { if let u = newValue as? URL { load(URLRequest(url: u)) } } }
   open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
@@ -310,7 +318,7 @@ import FoundationNetworking
     var asked = false
     d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
-      if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request, from: self)) }
+      if policy == .download { let file = WKDownload(action.request, from: self); d.webView(self, navigationAction: action, didBecome: file); file.start() }
       then(policy == .allow)
     }
   }
@@ -454,7 +462,7 @@ import FoundationNetworking
       d.webView(self, decidePolicyFor: response) { [self] policy in
         if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
-        if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request, from: self)) }
+        if policy == .download { let file = WKDownload(request, from: self); d.webView(self, navigationResponse: response, didBecome: file); file.start() }
         fail(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: u]))
       }
       return

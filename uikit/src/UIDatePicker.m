@@ -240,7 +240,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   return self;
 }
 - (UIDatePickerStyle)datePickerStyle {
-  if (_datePickerMode == UIDatePickerModeCountDownTimer) return UIDatePickerStyleWheels;
+  if (_datePickerMode == UIDatePickerModeCountDownTimer || _datePickerMode == UIDatePickerModeYearAndMonth) return UIDatePickerStyleWheels;
   return _preferredDatePickerStyle == UIDatePickerStyleAutomatic ? UIDatePickerStyleCompact : _preferredDatePickerStyle;
 }
 - (NSCalendar *)calendar { return _calendar ?: NSCalendar.currentCalendar; }
@@ -252,7 +252,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   UIDatePickerStyle s = self.datePickerStyle;
   BOOL day = _datePickerMode == UIDatePickerModeDate || _datePickerMode == UIDatePickerModeDateAndTime, time = _datePickerMode == UIDatePickerModeTime || _datePickerMode == UIDatePickerModeDateAndTime;
   if (s == UIDatePickerStyleWheels || (s == UIDatePickerStyleInline && !day)) {
-    _wheels = [self simWheels:_datePickerMode == UIDatePickerModeCountDownTimer ? SIMWheelsCountDown : day && time ? SIMWheelsDateAndTime : day ? SIMWheelsDate : SIMWheelsTime];
+    _wheels = [self simWheels:_datePickerMode == UIDatePickerModeCountDownTimer ? SIMWheelsCountDown : _datePickerMode == UIDatePickerModeYearAndMonth ? SIMWheelsMonth : day && time ? SIMWheelsDateAndTime : day ? SIMWheelsDate : SIMWheelsTime];
     [self addSubview:_wheels];
   } else {
     if (s == UIDatePickerStyleInline) { _month = [self simMonth]; _month.bottomInset = 8; [self addSubview:_month]; }

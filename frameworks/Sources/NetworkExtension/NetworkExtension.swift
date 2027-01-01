@@ -1279,3 +1279,9 @@ public let NEDNSSettingsErrorDomain: String = "NEDNSSettingsErrorDomain"
 public let NEDNSProxyErrorDomain: String = "NEDNSProxyErrorDomain"
 public let NEAppPushErrorDomain: String = "NEAppPushErrorDomain"
 public let NERelayClientErrorDomain: String = "NERelayClientErrorDomain"
+
+// For "catch NEVPNError.configurationDisabled"
+extension NEVPNError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? NEVPNError)?.code == code } }
+extension NETunnelProviderError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? NETunnelProviderError)?.code == code } }
+extension NEAppProxyFlowError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? NEAppProxyFlowError)?.code == code } }
+extension NEAppPushManagerError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? NEAppPushManagerError)?.code == code } }

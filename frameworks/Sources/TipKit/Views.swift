@@ -210,6 +210,8 @@ private struct TipPopover: ViewModifier {
   public required init?(coder: NSCoder) { fatalError("a tip popover is made with its tip") }
   open var viewStyle: any TipViewStyle { get { host.style ?? MiniTipViewStyle() } set { host.style = newValue; changed() } }
   open var imageSize: CGSize? { get { host.look.imageSize } set { host.look.imageSize = newValue; changed() } }
+  open var imageStyle: (any ShapeStyle)? { get { host.look.imageStyle } set { host.look.imageStyle = newValue.map { AnyShapeStyle($0) }; changed() } }
+  open var sourceItem: (any UIPopoverPresentationControllerSourceItem)? { get { popoverPresentationController?.sourceItem } set { popoverPresentationController?.sourceItem = newValue } }
   private func changed() { host.refresh(); let size = host.size(320); preferredContentSize = CGSize(width: min(320, ceil(size.width)), height: ceil(size.height)) }
   open override func viewDidLoad() {
     super.viewDidLoad(); addChild(host.controller); view.addSubview(host.controller.view); host.controller.didMove(toParent: self)

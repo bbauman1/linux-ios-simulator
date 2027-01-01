@@ -260,6 +260,7 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h'}
 FIXES = {
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
+    'NSMapTable.h': [(r'(?<=setObject: \()(?=GS_GENERIC_TYPE\(ValT\)\))', 'nullable ')],
     # Extensions of NSCache name its types.
     'NSCache.h': [(r'\bKeyT\b', 'KeyType'), (r'\bValT\b', 'ObjectType')],
     'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
@@ -343,7 +344,8 @@ FIXES = {
                    (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
     'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
     'NSProcessInfo.h': [(r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) (?=NSArray<NSString \*> \*arguments)', 'nonnull) '), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
-    'NSFileManager.h': [(r'^@property \(assign\) id<NSFileManagerDelegate> delegate;', '@property (nullable, weak) id<NSFileManagerDelegate> delegate;'),
+    'NSFileManager.h': [(r'(?<=isDirectory: \()(?=BOOL ?\*\)isDirectory)', 'nullable '),
+                        (r'^@property \(assign\) id<NSFileManagerDelegate> delegate;', '@property (nullable, weak) id<NSFileManagerDelegate> delegate;'),
                         # Generic for Objective-C, as Apple's. Swift's isn't.
                         (r'^@interface NSDirectoryEnumerator : NSEnumerator$', '#ifdef __swift__\n#define SIM_ELEMENT\n#else\n#define SIM_ELEMENT <ObjectType>\n#endif\n@interface NSDirectoryEnumerator SIM_ELEMENT : NSEnumerator'),
                         (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],

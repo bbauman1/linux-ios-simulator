@@ -58,6 +58,8 @@ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cam
 /*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject {
   public let sourceFrame: WKFrameInfo, targetFrame: WKFrameInfo?, navigationType: WKNavigationType, request: URLRequest
   public let shouldPerformDownload = false, modifierFlags: UIKeyModifierFlags = []
+  /// Every link is followed by a tap.
+  public var buttonNumber: UIEvent.ButtonMask { navigationType == .linkActivated ? .primary : [] }
   init(source: WKFrameInfo, target: WKFrameInfo?, type: WKNavigationType, request: URLRequest) { sourceFrame = source; targetFrame = target; navigationType = type; self.request = request }
 }
 /*@objc(WKNavigationResponse)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationResponse: NSObject {
@@ -132,7 +134,7 @@ extension WKNavigationDelegate {
 #if !SIM_OBJC_RUNTIME
 public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
 #endif
-/// Downloads don't start here: a navigation that becomes one is cancelled.
+/// The file is loaded apart from the page, without the page's cookies.
 /*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject {
   public typealias RedirectPolicy = WKDownloadRedirectPolicy
   public private(set) var originalRequest: URLRequest?
@@ -140,7 +142,29 @@ public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
   /// The page that the download came from
   open private(set) weak var webView: WKWebView?
   init(_ r: URLRequest?, from page: WKWebView) { originalRequest = r; webView = page }
-  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
+  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { isOver = true; task?.cancel(); completionHandler?(nil) }
+  private var task: URLSessionTask?, isOver = false
+  /// Called right after the app got the download, so that its delegate is set.
+  func start() {
+    DispatchQueue.main.async { [self] in
+      guard let request = originalRequest, !isOver else { return }
+      task = URLSession.shared.downloadTask(with: request) { file, response, error in
+        // The session removes its file when this returns.
+        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("WKDownload-" + UUID().uuidString), isKept = file.map { (try? FileManager.default.moveItem(at: $0, to: kept)) != nil } ?? false
+        DispatchQueue.main.async { self.loaded(isKept ? kept : nil, response, error) }
+      }
+      task?.resume()
+    }
+  }
+  private func loaded(_ file: URL?, _ response: URLResponse?, _ error: (any Error)?) {
+    func drop() { if let file { try? FileManager.default.removeItem(at: file) } }
+    guard !isOver, let delegate else { drop(); return }
+    guard let file, let response else { drop(); delegate.download(self, didFailWithError: error ?? URLError(.unknown), resumeData: nil); return }
+    delegate.download(self, decideDestinationUsing: response, suggestedFilename: response.suggestedFilename ?? "Unknown") { place in
+      guard let place, !self.isOver else { drop(); return }
+      do { try FileManager.default.moveItem(at: file, to: place); self.delegate?.downloadDidFinish(self) } catch { drop(); self.delegate?.download(self, didFailWithError: error, resumeData: nil) }
+    }
+  }
 }
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
@@ -326,6 +350,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public let body: Any, name: String, frameInfo: WKFrameInfo
   public private(set) weak var webView: WKWebView?
   public var world: WKContentWorld { .page }
+  /// An empty one, as tests make it.
+  public override init() { body = NSNull(); name = ""; frameInfo = WKFrameInfo(isMainFrame: true, request: URLRequest(url: URL(string: "about:blank")!), webView: nil); super.init() }
   init(body: Any, name: String, webView: WKWebView, frame: WKFrameInfo) { self.body = body; self.name = name; self.webView = webView; frameInfo = frame }
 }
 /*@objc(WKScriptMessageHandler)*/ @MainActor @preconcurrency public protocol WKScriptMessageHandler: NSObjectProtocol { /*@objc(userContentController:didReceiveScriptMessage:)*/ func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) }

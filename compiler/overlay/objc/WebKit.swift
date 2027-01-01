@@ -18,6 +18,10 @@ extension WKNavigationDelegate {
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { webView?(w, navigationAction: a, didBecome: d) }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { webView?(w, navigationResponse: r, didBecome: d) }
 }
+extension WKDownloadDelegate {
+  func downloadDidFinish(_ d: WKDownload) { downloadDidFinish?(d) }
+  func download(_ d: WKDownload, didFailWithError e: any Error, resumeData r: Data?) { download?(d, didFailWithError: e, resumeData: r) }
+}
 extension WKUIDelegate {
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil }
   func webViewDidClose(_ w: WKWebView) { webViewDidClose?(w) }
