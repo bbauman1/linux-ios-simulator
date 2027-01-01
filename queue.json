@@ -8,7 +8,8 @@
    "body": "Less drawing under sheets, for large blurs, soft shadows and shader backgrounds, and a few faults in how things look.\n\n**Faster**\n- Apps that use SwiftUI and UIKit together no longer draw what a sheet hides. Apps with SwiftUI alone already left it out. A view with a shader under a sheet is now worked out only where it shows.\n- Soft shader effects with a few sharp things in them, such as a sky with stars: every second row is worked out, and the rest only around the sharp things. It needs a screen with two or more pixels a point.\n- A large picture with a small blur that changes from frame to frame is blurred a band of rows at a time, when its rows are drawn. The numbers for a whole screen didn't fit in any cache. This works together with the recent change that leaves out what is clear. Blurs also reuse their memory, average small cells many at once, and look at colors on all cores.\n- Pages with large soft shadows only redraw the parts that change. They used to be redrawn whole for as long as anything on the page was animated, such as a scroll indicator that fades.\n- Animations of layers that stay hidden no longer ask for new pictures.\n\n| Four cores, everything else the same | before | now |\n| --- | --- | --- |\n| Covers that turn, fade and blur, iPhone 17, CPU a picture | 47 to 50 ms | 39 to 41 ms |\n| A sheet over a moving shader background, CPU a picture | 71 ms | 12 ms |\n| The same background without a sheet, CPU a picture | 70 to 71 ms | 49 to 51 ms |\n| A page with a growing blur, iPad Pro 11, CPU a picture | 37 ms | 32 ms |\n\n**Fixed**\n- iOS 27 look: while a page was pushed, a dark strip showed at the left edge of the screen, because the blur of its bar counted what lies outside the screen as black.\n- `Canvas`: a shadow or blur goes by the scale and rotation at the time of `addFilter`, not by later ones. Compared with iOS 18.0 and 27.2, see `test-apps/turned-shadow-probe`. Blurs in a row still become one.\n- Words beside a line in a faint layer, such as a menu that fades out, stayed black until the end.\n- Metal: in `a ? f() : g()` with functions that write to memory, both wrote when eight pixels or threads ran at once.\n- A large picture drawn with two kinds of smoothing keeps them apart.\n\nTested with the renderer's checks, the unit tests of the other libraries, the Canvas and sheet tests, and test apps 01 and 03 next to Apple's pictures.",
    "since": 1798843369.8305187,
    "ok": "18a9a07ce2d2f3ebef7a351bda43cf5daa43e191",
-   "on": "b65f3e7d5b74c35765e0c76a39fd4af0b4b06b98"
+   "on": "b65f3e7d5b74c35765e0c76a39fd4af0b4b06b98",
+   "pull": 670
   },
   {
    "pr": 1000218,
@@ -629,7 +630,8 @@
   "1000174": 665,
   "1000213": 666,
   "1000215": 667,
-  "1000201": 668
+  "1000201": 668,
+  "1000219": 670
  },
  "clashed": [
   "mapkit/shared-names",
