@@ -34,7 +34,7 @@ extension FileManager {
   public func isUbiquitousItem(at url: URL) -> Bool { false }
   public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
   public func evictUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
-  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(.ubiquitousFileUnavailable) }
+  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(.fileNoSuchFile) }
 }
 
 public protocol NSFilePresenter: NSObjectProtocol {

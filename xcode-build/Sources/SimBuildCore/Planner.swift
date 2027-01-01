@@ -388,7 +388,7 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } }) {
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
         }
@@ -757,6 +757,8 @@ public final class Planner {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
                     }
                 }
+                // Apple's Foundation brings sysctl and its names along.
+                if extraModules.contains("Darwin"), sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
@@ -916,6 +918,10 @@ public final class Planner {
             Set(text.split(separator: "\n").compactMap { $0.contains("import") ? ImportReport.swiftImport($0) : nil }).sorted().joined(separator: " ")
         }
         return imports?.split(separator: " ").map(String.init) ?? []
+    }
+
+    private func asksTheSystem(_ path: String) -> Bool {
+        notes.isTrue("asks the system", about: path) { text in ["CTL_KERN", "CTL_HW", "kinfo_proc"].contains(where: text.contains) }
     }
 
     private func usesFoundationsStrings(_ path: String) -> Bool {

@@ -98,16 +98,18 @@ import Testing
         // swift-tools-version: 5.9
         import PackageDescription
         let package = Package(name: "P", targets: [
-            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"])])
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks")])
         """, to: folder + "/Package.swift")
         try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
         try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
         try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
+        try Files.writeIfChanged("import Foundation\nvar boot: [Int32] = [CTL_KERN, KERN_BOOTTIME]\n", to: folder + "/Sources/Asks/File.swift")
         try Files.writeIfChanged(#"{ "modulePathsWhenImported": { "Darwin": ["only-darwin"] } }"#, to: folder + "/toolchain.json")
         let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
-        #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
+        // Asks uses the system by the C library's names, which Apple's Foundation brings along.
+        #expect(users.count == 3 && !users.contains { $0.contains("/Low") }, "\(users)")
         #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
