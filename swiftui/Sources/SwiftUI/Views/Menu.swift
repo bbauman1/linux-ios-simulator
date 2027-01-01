@@ -145,7 +145,7 @@ final class FloatingItem: UnaryItem {
         }
         var x: CGFloat
         // On glass a menu lies over its button, with the top in the same place or as low as there is room, and in the
-        // middle. It stays 16 points from the left side of the screen. Nearer than that to the right side, it ends with the button.
+        // middle. Where that is nearer than 16 points to the left side of the screen, it starts with the button. Nearer than that to the right side, it ends with the button.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
@@ -154,7 +154,10 @@ final class FloatingItem: UnaryItem {
         } else if covers, isPad { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         else if covers {
             x = from.midX - size.width / 2
-            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else { x = max(x, area.minX + 8) }
+            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else if x < area.minX + 8 {
+                // A button at 36 points has its menu there, one at 20 has it at 16, and so has a picker in a row. Where between 20 and 36 it changes is a guess.
+                x = anchor.titleEnd == nil && from.minX > area.minX + 20 ? from.minX : area.minX + 8
+            }
         }
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
