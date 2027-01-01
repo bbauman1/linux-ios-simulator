@@ -9,7 +9,8 @@
    "since": 1798689480.3873715,
    "hurry": false,
    "ok": "3d8fd65669bb0f8f49ca469a8337149666e5fe72",
-   "on": "d00b7762123cd4762aff4fb908eee909aff81ed6"
+   "on": "d00b7762123cd4762aff4fb908eee909aff81ed6",
+   "pull": 665
   },
   {
    "pr": 1000182,
@@ -128,7 +129,8 @@
    "body": "Apps with Objective-C code now get the second version of the compiler, the release `compiler-2`. It was built on GitHub from the source in `compiler/`, without the compiler's internal checks, so an app such as Blear no longer stops at one of them.\n\n- Tested with the published download: 464 of 464 checks of the compiler pass, all 250 modules build, and 41 of 43 test apps pass. The other two are the iPad app in UIKit and in SwiftUI, whose same steps also stop elsewhere. NetNewsWire builds from its unmodified project and shows an article.\n- The checksum was compared with the downloaded file.\n- `compiler/overlay/ProtocolReferences.c` stays for now, until an app that needs it has been linked without it.\n- Not tested: arm64, where there is no such compiler yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798699217.8054814,
    "ok": "2103e25ca07479c15a331d3a927883836d6bb314",
-   "on": "c7d393b74e7936cf10c5b7b2146e100b1471a5bc"
+   "on": "c7d393b74e7936cf10c5b7b2146e100b1471a5bc",
+   "pull": 666
   }
  ],
  "refused": {
@@ -582,7 +584,9 @@
   "1000204": 657,
   "1000203": 658,
   "1000208": 659,
-  "1000210": 660
+  "1000210": 660,
+  "1000174": 665,
+  "1000213": 666
  },
  "clashed": [
   "mapkit/shared-names"
