@@ -80,6 +80,8 @@ typedef NS_ENUM(NSInteger, UIDocumentBrowserErrorCode) { UIDocumentBrowserErrorG
 - (instancetype)init NS_UNAVAILABLE;
 /// While it is set and not finished, its progress shows over the row.
 @property(nullable, nonatomic, strong) NSProgress *loadingProgress;
+/// For Swift, whose Progress is another class: 1 takes the bar away.
+@property(nonatomic) double simLoadingFraction;
 /// The part of the document's view that grows out of the row. The whole view if it is nil.
 @property(nullable, nonatomic, weak) UIView *targetView;
 @end

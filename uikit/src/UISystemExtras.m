@@ -107,6 +107,12 @@ NSErrorDomain const UIDocumentBrowserErrorDomain = @"UIDocumentBrowserErrorDomai
   __weak UIDocumentBrowserTransitionController *me = self;
   _timer = [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *t) { [me simShow]; }];
 }
+- (double)simLoadingFraction { return _loadingProgress ? _loadingProgress.fractionCompleted : 1; }
+- (void)setSimLoadingFraction:(double)f {
+  if (!(f < 1)) { self.loadingProgress = nil; return; }
+  if (!_loadingProgress) self.loadingProgress = [NSProgress progressWithTotalUnitCount:1000];
+  _loadingProgress.completedUnitCount = (int64_t)(MAX(f, 0) * 1000);
+}
 - (void)simShow { _bar.progress = (float)_loadingProgress.fractionCompleted; if (_bar.progress >= 1) self.loadingProgress = nil; }
 - (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)c { return 0.4; }
 - (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
