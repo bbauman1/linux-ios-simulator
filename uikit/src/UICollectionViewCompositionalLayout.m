@@ -132,7 +132,7 @@ static CGPoint AnchorPoint(NSCollectionLayoutAnchor *k, CGRect r) {
 const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets = {CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX};
 @implementation UIListSeparatorConfiguration { UICollectionLayoutListAppearance _look; }
 - (instancetype)initWithListAppearance:(UICollectionLayoutListAppearance)a { if ((self = [super init])) { _look = a; _topSeparatorInsets = _bottomSeparatorInsets = UIListSeparatorAutomaticInsets; } return self; }
-- (UIColor *)color { return _color ?: SIMListLine(); }
+- (UIColor *)color { return _color ?: UIColor.separatorColor; }
 - (UIColor *)multipleSelectionColor { return _multipleSelectionColor ?: self.color; }
 - (id)copyWithZone:(NSZone *)z {
   UIListSeparatorConfiguration *c = [[UIListSeparatorConfiguration alloc] initWithListAppearance:_look];

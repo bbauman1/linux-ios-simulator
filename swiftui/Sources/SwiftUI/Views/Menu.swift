@@ -131,7 +131,7 @@ final class FloatingItem: UnaryItem {
         let isMenu = anchor.style != .popover, isPreview = anchor.style == .preview
         var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : isPad && usesGlass ? 20 : 16, dy: 8)
         // A menu on glass may lie over a bar button, right below the safe area.
-        if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
+        if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += isPad || context.withoutKeyboard != nil ? 8 : 16 }
         // A held view grows, as far as the screen has room for it.
         let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? min(1.13, (area.width - 16) / anchor.frame.width) : 1
         var from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? isPad && !usesGlass ? 20.2 : 16 : anchor.gap
@@ -485,7 +485,7 @@ struct MenuRows<Content: View>: View {
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
             // Icons beside check marks are a guess.
-            let hasColumns = children.contains(where: \.traits.menu.isColumns), start: CGFloat = isWide ? (hasIcons ? (hasMarks ? 67 : 55) : hasMarks ? 32 : 20) : hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : hasColumns ? 28 + 1 / 3 : 24
+            let start: CGFloat = isWide ? (hasIcons ? (hasMarks ? 67 : 55) : hasMarks ? 32 : 20) : hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : 28 + 1 / 3
             let side: CGFloat = isWide ? 20 : 24, end = isWide ? 8 : FloatingMetrics.glassEnd, width = isWide ? FloatingMetrics.padGlassWidth + (children.contains(where: \.traits.menu.opensSubmenu) ? FloatingMetrics.arrowRoom : 0) : nil
             let _ = indent.value = start
             let line = Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, side)

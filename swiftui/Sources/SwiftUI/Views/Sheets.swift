@@ -334,6 +334,7 @@ final class BubbleItem: UnaryItem {
         if usesGlass {
             back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
             node.children = [back, content]
+            node.glassBelow = isDark
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)

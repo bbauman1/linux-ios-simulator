@@ -9,6 +9,9 @@ public struct Color: Hashable, Sendable {
         /// glass they lie on. An app's own colors, tints, gradients, and colors with another opacity don't. Measured on iOS 27.2
         /// with page `solid` of test app 14. It doesn't count when colors are compared.
         @_spi(Host) public var followsGlass = false
+        /// Whether this is the style `.secondary`, which on glass is as much darker or lighter than what is behind, whatever color that has.
+        /// Measured on page `sheet-colors`.
+        @_spi(Host) public var isGlassLabel = false
         public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
         public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
@@ -95,7 +98,7 @@ public struct Color: Hashable, Sendable {
     static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)
     /// An estimate.
     static let quinary = adaptive(0x3C3C43, 0xEBEBF5, 0.087, 0.08)
-    static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
+    static let separator = Color(.versioned(adaptive(0x3C3C43, 0x545458, 0.29, 0.6), adaptive(0x3C3C43, 0x545458, 0.12, 0.5)))
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
     fileprivate static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
@@ -145,7 +148,7 @@ public struct Color: Hashable, Sendable {
         case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary, .quinary][min(level, 4)].resolve(in: env)
         case .opacity(let base, let opacity):
             var color = base.resolve(in: env)
-            if opacity != 1 { color.followsGlass = false }
+            if opacity != 1 { (color.followsGlass, color.isGlassLabel) = (false, false) }
             color.opacity *= Float(opacity)
             return color
         case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
@@ -161,7 +164,8 @@ extension EnvironmentValues {
 }
 extension Color: View, PrimitiveView {
     public typealias Body = Never
-    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! Color } }
+    /// As a view, one of the system's colors stays the same on glass. Measured on iOS 27.2, test-apps/14-glass, page sheet-colors.
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { ($1 as! Color).steady } }
 }
 /// A leaf that fills whatever it is offered, and extends under the bars when it touches them.
 @MainActor
@@ -193,8 +197,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     /// Copies of a part of an image, side by side from the leading top corner. The part is in unit points.
     indirect case image(ResolvedText.InlineImage, part: CGRect, scale: CGFloat, opacity: Double)
 
-    /// The same with colors that blend evenly to the eye. Apple does this for gradients on text and symbols,
-    /// and on shapes only where they lie on glass.
+    /// The same with colors that blend evenly to the eye, as Apple does for every gradient but those drawn in a `Canvas`.
     public var perceptual: Paint {
         func more(_ stops: [Stop]) -> [Stop] {
             guard var last = stops.first else { return stops }
@@ -261,8 +264,9 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         }
     }
     /// Without the changes on glass.
-    var steady: Paint { if case .color(var color) = self { color.followsGlass = false; return .color(color) }; return self }
-    public var followsGlass: Bool { if case .color(let color) = self { color.followsGlass } else { false } }
+    var steady: Paint { if case .color(var color) = self { (color.followsGlass, color.isGlassLabel) = (false, false); return .color(color) }; return self }
+    public var followsGlass: Bool { if case .color(let color) = self { color.followsGlass || color.isGlassLabel } else { false } }
+    public var isGlassLabel: Bool { if case .color(let color) = self { color.isGlassLabel } else { false } }
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
         func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }
@@ -350,6 +354,16 @@ extension EnvironmentValues { var areControlsDimmed: Bool { get { self[ControlsD
 struct ControlTintShapeStyle: PaintableStyle {
     func paint(in env: EnvironmentValues) -> Paint { env.usesGlass && env.areControlsDimmed ? .color(Color.adaptive(0x999999, 0x7B7B7B).resolve(in: env)) : TintShapeStyle().paint(in: env) }
 }
+/// What fills a prominent button: the tint, or behind sheets, alerts and popovers on iOS 27 a clearer gray that is as light. Measured with
+/// blue in light and dark on test-apps/14-glass, page sheet-colors.
+struct ProminentTintShapeStyle: PaintableStyle {
+    func paint(in env: EnvironmentValues) -> Paint {
+        let paint = TintShapeStyle().paint(in: env)
+        guard env.usesGlass, env.areControlsDimmed, case .color(let c) = paint else { return paint }
+        let gray = min((0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 0.79, 1)
+        return .color(.init(red: gray, green: gray, blue: gray, opacity: 0.79 * c.opacity))
+    }
+}
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
@@ -373,7 +387,12 @@ public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3), quinary = Self(level: 4)
     /// A level of the style around the view, such as half of its red. Without one, the system's label colors.
-    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint {
+        if let paint = env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) { return paint }
+        var color = Color(.hierarchical(level)).resolve(in: env)
+        color.isGlassLabel = level == 1 && env.usesGlass
+        return .color(color)
+    }
     func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
 }
 /// What `foregroundStyle` with two or three styles sets: a style for everything, and those for `.secondary` and `.tertiary`.
@@ -478,15 +497,16 @@ public struct Gradient: Hashable, Sendable {
         public init(color: Color, location: CGFloat) { (self.color, self.location) = (color, location) }
     }
     public var stops: [Stop]
-    var space = ColorSpace.device
+    /// Nil blends as its place asks for, see `Paint.perceptual`.
+    var space: ColorSpace?
     public init(stops: [Stop]) { self.stops = stops }
     public init(colors: [Color]) {
         stops = colors.enumerated().map { Stop(color: $1, location: colors.count < 2 ? 0 : CGFloat($0) / CGFloat(colors.count - 1)) }
     }
     func resolve(_ env: EnvironmentValues) -> [Paint.Stop] {
         let all = stops.map { Paint.Stop(color: $0.color.resolve(in: env), location: $0.location) }
-        guard space.isPerceptual, let first = all.first else { return all }
-        // The renderer blends in the device's space, so steps in between stand in for the other one.
+        guard let space, let first = all.first else { return all }
+        // Steps in between hold the colors to the asked space, whichever way the gradient is drawn.
         var result = [first]
         for (a, b) in zip(all, all.dropFirst()) {
             for step in 1...12 {

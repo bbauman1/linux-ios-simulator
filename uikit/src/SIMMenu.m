@@ -370,7 +370,7 @@ static double SpringAt(double speed, double damping, double t) {
   const CGFloat room = pad && subs ? kArrowRoom : 0, kWidth = _width = (pad && glass ? 224 : 250) + room;
   CGFloat y = 0, indent = marks ? 32 : 16, side = 16;
   if (pad && glass) { y = 8; side = 20; indent = icons ? (checks ? 67 : 55) : checks ? 32 : 20; }
-  else if (glass) { y = kGlassEnd; side = 24; indent = icons ? (checks ? 82 : 64) : checks ? 43 : 24; }  // icons beside check marks are a guess
+  else if (glass) { y = kGlassEnd; side = 24; indent = icons ? (checks ? 82 : 64) : checks ? 43 : 28 + 1.0 / 3; }  // icons beside check marks are a guess
   const CGFloat hair = 1 / UIScreen.mainScreen.scale;
   UIColor *line = Shade(0.26, 0.29, YES), *gap = Shade(0.08, 0.16, NO);
 #define BAND(h, c) { UIView *l = [UIView new]; l.userInteractionEnabled = NO; l.backgroundColor = c; l.frame = CGRectMake(0, y, kWidth, h); [_list addSubview:l]; y += h; }
