@@ -102,6 +102,14 @@
    "title": "Decimal numbers, encodings, deep pictures and other gaps in Foundation for the Objective-C compiler",
    "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.\n\nAlso, from a second set tested together with it:\n\n- C functions take a missing pointer as on Apple's systems: closedir, readdir, strlen, strdup, atoi, strcmp, access, unlink, pthread_key_create.\n- `Stream.getStreamsToHost` has Apple's types, so optional variables can be passed.\n- `NSLinguisticTagger` finds words, punctuation and sentences. GNUstep's returned nothing.\n- Pictures with 16 or 32 bits for each color (16 bit PNG data, light maps) are shown with 8. They were nil before. Contexts of that kind are still missing with this compiler.\n- The framework test runner compiles OwnNamesTests without helpers that use the names it redefines.\n- CloudKit's sorting by distance has a version for this compiler.\n\nThis also starts the build of compiler-3, which has the decimal numbers, URLProtocol, timers and the response of a redirected request. Installs stay on the version that scripts/get-objc-compiler.sh names.\n\n- Streams of files that are scheduled in a run loop tell their end once. They wrote an error to the log without an end before (found by the sound track with Amperfy). In compiler-3.\n- `interop_corefoundation.swift` runs to its end again. It left out 7 checks; they pass.\n- Errors without details share one empty dictionary, and it was released after the first use, so the second such error could crash an app. Patch 0022, in compiler-3.",
    "since": 1798844921.0155485
+  },
+  {
+   "pr": 1000226,
+   "branch": "xcode-build/schemes",
+   "sha": "aae47e8079c43d5d632a67d8314c0795741de7e8",
+   "title": "Schemes share the build and the app's data, and names for newer apps",
+   "body": "More open source apps build from their unedited code, and schemes share what they can.\n\n- **Schemes, as in Xcode:** schemes that run the same target in the same configuration now use one build folder and the same app data, also together with a plain `tapsim run` when that builds the same app. Before, a second scheme compiled everything again and started with an empty app. `simbuild same-build` says what a scheme comes down to; it takes about 0.1 seconds. An app that was run with `--scheme` before starts once with fresh data.\n- **A scheme's own configuration counts:** a scheme that runs \"Release\" or \"Staging\" is built that way, unless `--configuration` names another.\n- **iPad apps:** an app that is only for iPad starts on an iPad if no device is named.\n- **Build phases:** scripts for `/bin/sh` run in bash, which is what `/bin/sh` is on a Mac.\n- **What two modules offer together** with SwiftUI is seen in every file of a target, as with Apple's compiler.\n- **Source rewriter:** blocks with Swift's own types become closures, and a date formatter's names of months and days can be unwrapped.\n- **Names:** `UITapGestureRecognizer.buttonMaskRequired`, `UIPasteboard.typeAutomatic`, keyboard extensions, `textInputMode` to override, colors of underlines in attributed strings, `requestAgeRange`, `participantID` of CloudKit shares, the keyboard types of an intent's text, encryption entries of Mach-O files, Darwin's order of `addrinfo`, and smaller ones.\n- CloudKit compiles for apps with Objective-C again.\n- **Foundation and Combine:** `collect(.byTime)` and `collect(.byTimeOrCount)`, conditional `NSExpression`s, resource values of `NSURL`, byte counts and addresses in the metrics of a request, `URLFileProtection`, and `Scanner.scanHexInt64`.\n- **Apps with Objective-C:** `@import CoreMedia` works, and `NS_UNAVAILABLE` takes a method away as it does on Apple's systems.\n- **Imports simbuild adds:** `Security` only for code that uses it, `Darwin` for code that writes `Darwin.close` with only Foundation imported.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798845936.4654636
   }
  ],
  "refused": {
@@ -121,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798845911.6157455,
-  "beat": 1798845911.6157458
+  "since": 1798845939.1332736,
+  "beat": 1798845939.1332738
  },
  "limit": 8,
  "runs": [
@@ -386,7 +394,7 @@
   1000221,
   1000214
  ],
- "last": 1000225,
+ "last": 1000226,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
