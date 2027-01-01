@@ -48,7 +48,17 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 @implementation SignIn
 - (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session { return [UIWindow new]; }
 @end
+/// Hears that the person closed Safari's page. The other methods are left out, as most apps do.
+@interface Reader : NSObject <SFSafariViewControllerDelegate>
+@property BOOL done;
+@end
+@implementation Reader
+- (void)safariViewControllerDidFinish:(SFSafariViewController *)controller { self.done = YES; }
+@end
 static void signIn(void) {
+  Reader *reader = [Reader new]; SFSafariViewController *page = [[SFSafariViewController alloc] initWithURL:[NSURL URLWithString:@"https://example.org"]];
+  page.delegate = reader; [page.delegate safariViewControllerDidFinish:page];
+  check(reader.done && page.delegate == reader, @"Safari's delegate");
   SignIn *anchor = [SignIn new];
   ASWebAuthenticationSession *session = [[ASWebAuthenticationSession alloc] initWithURL:[NSURL URLWithString:@"https://example.org"] callbackURLScheme:@"app"
     completionHandler:^(NSURL *_Nullable url, NSError *_Nullable error) { (void)(error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin); }];
