@@ -28,6 +28,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public mutating func appendInterpolation(_ string: String) { add(.string(string)) }
         public mutating func appendInterpolation(_ text: Text) { add(.text(text)) }
         public mutating func appendInterpolation(_ image: Image) { add(.text(Text(image))) }
+        public mutating func appendInterpolation(accessibilityName color: Color) { add(.string(color.spokenName(in: EnvironmentValues()))) }
         public mutating func appendInterpolation(_ text: AttributedString) { add(.text(Text(text))) }
         public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { add(.string(format.format(input))) }
         public mutating func appendInterpolation<T: BinaryInteger>(_ value: T) {
@@ -43,6 +44,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public mutating func appendInterpolation<T: BinaryInteger>(_ value: T, specifier: String) { add(T.isSigned ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value)), specifier) }
         public mutating func appendInterpolation(_ value: String, specifier: String) { add(.string(value), specifier) }
         public mutating func appendInterpolation<T>(_ value: T, formatter: Formatter) { add(.string(formatter.string(for: value) ?? String(describing: value))) }
+        public mutating func appendInterpolation(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) { add(.text(Text(timerInterval: timerInterval, pauseTime: pauseTime, countsDown: countsDown, showsHours: showsHours))) }
         public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) { add(.text(Text(date, style: style))) }
         @_disfavoredOverload
         public mutating func appendInterpolation<T>(_ value: T) { add(.string(String(describing: value))) }

@@ -63,17 +63,29 @@ extension Gesture {
         _GestureStep(base: self) { actions in let next = actions.ended; actions.ended = { action($0); next($0) } }
     }
     /// Changes the state while the gesture lasts. It goes back to its first value afterwards.
-    public func updating<State>(_ state: GestureState<State>, body: @escaping (Value, inout State, inout Transaction) -> Void) -> _GestureStep<Self> {
-        _GestureStep(base: self) { actions in
-            let (changed, finished) = (actions.changed, actions.finished)
-            actions.changed = { value in
-                var current = state.wrappedValue, transaction = Transaction.current
-                body(value, &current, &transaction)
-                withTransaction(transaction) { state.set(current) }
-                changed(value)
-            }
-            actions.finished = { state.goBack(); finished() }
+    public func updating<State>(_ state: GestureState<State>, body: @escaping (Value, inout State, inout Transaction) -> Void) -> GestureStateGesture<Self, State> { GestureStateGesture(base: self, state: state, body: body) }
+}
+public struct GestureStateGesture<Base: Gesture, State>: Gesture {
+    public typealias Value = Base.Value
+    public typealias Body = Never
+    public var base: Base
+    /// Boxed, because the state belongs to the view. An app's own gesture gets storage for each state that it has as a property.
+    private struct Held { var state: GestureState<State> }
+    private var held: [Held]
+    public var state: GestureState<State> { get { held[0].state } set { held[0].state = newValue } }
+    public var body: (Value, inout State, inout Transaction) -> Void
+    nonisolated public init(base: Base, state: GestureState<State>, body: @escaping (Value, inout State, inout Transaction) -> Void) { (self.base, held, self.body) = (base, [Held(state: state)], body) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        var actions = actions
+        let (changed, finished) = (actions.changed, actions.finished), state = state, body = body
+        actions.changed = { value in
+            var current = state.wrappedValue, transaction = Transaction.current
+            body(value, &current, &transaction)
+            withTransaction(transaction) { state.set(current) }
+            changed(value)
         }
+        actions.finished = { state.goBack(); finished() }
+        base._install(target, actions)
     }
 }
 

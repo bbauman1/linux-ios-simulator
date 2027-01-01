@@ -28,6 +28,14 @@ final class Record: NSManagedObject {
     @available(*, unavailable) init() { fatalError() }
     @available(*, unavailable) convenience init(context: NSManagedObjectContext) { fatalError() }
 }
+/// Its extension for another system must not leave anything in the class.
+class Editor: UITextView {}
+#if NEVER
+extension Editor { override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { super.readablePasteboardTypes } }
+#endif
+#if !NEVER
+extension Editor { override var canBecomeFirstResponder: Bool { false } }
+#endif
 struct Page<Content> {
     private struct Part { var line: Line? }
     private final class Line { var text = "" }
@@ -95,7 +103,10 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         check(made(NSObject.self) != nil, "an object of an unknown class")
         let kind: AnyClass = Screen.self
         check(kind.isSubclass(of: NSObject.self) && kind.isSubclass(of: Screen.self) && !NSObject.isSubclass(of: Screen.self), "classes and their superclasses")
+        check(!(Editor() as UIView).canBecomeFirstResponder, "an override in an extension with a condition")
         UIView().watchAll(screen)
+        let number = NSNumber(value: 0.25)
+        check(unsafeBitCast(Unmanaged.passUnretained(number).toOpaque(), to: AnyObject.self).floatValue == 0.25, "a number known only by its address")
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 

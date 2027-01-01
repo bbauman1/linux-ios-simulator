@@ -73,14 +73,6 @@ extension Font.Resolved {
     }
 }
 
-extension Text.LineStyle {
-    /// Nil for a style without a line.
-    public init?(nsUnderlineStyle s: NSUnderlineStyle) {
-        let patterns: [Int: Text.LineStyle.Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
-        if s.rawValue == 0 { return nil }
-        self.init(pattern: patterns[s.rawValue & 0x700] ?? .solid)
-    }
-}
 /// `attributed.foregroundColor = .red` sets UIKit's attribute where both are imported, also in a string for `Text`. SwiftUI's own win.
 enum TextAttributes {
     static let install: Void = {
@@ -91,13 +83,12 @@ enum TextAttributes {
             func fill<A: AttributedStringKey, B: AttributedStringKey>(_ from: A.Type, _ to: B.Type, _ convert: (A.Value) -> B.Value?) {
                 if given[to] == nil, let v = given[from] { c[to] = convert(v) }
             }
-            func line(_ s: NSUnderlineStyle) -> Text.LineStyle? { .init(nsUnderlineStyle: s) }
             fill(From.FontAttribute.self, To.FontAttribute.self) { Font($0) }
             fill(From.ForegroundColorAttribute.self, To.ForegroundColorAttribute.self) { Color(uiColor: $0) }
             fill(From.BackgroundColorAttribute.self, To.BackgroundColorAttribute.self) { Color(uiColor: $0) }
             fill(From.KernAttribute.self, To.KerningAttribute.self) { $0 }
-            fill(From.UnderlineStyleAttribute.self, To.UnderlineStyleAttribute.self, line)
-            fill(From.StrikethroughStyleAttribute.self, To.StrikethroughStyleAttribute.self, line)
+            fill(From.UnderlineStyleAttribute.self, To.UnderlineStyleAttribute.self) { Text.LineStyle(nsUnderlineStyle: $0) }
+            fill(From.StrikethroughStyleAttribute.self, To.StrikethroughStyleAttribute.self) { Text.LineStyle(nsUnderlineStyle: $0) }
             fill(From.BaselineOffsetAttribute.self, To.BaselineOffsetAttribute.self) { $0 }
             return c
         }
@@ -197,5 +188,41 @@ extension ProjectionTransform {
         (m11, m12, m13) = (m.m11, m.m12, m.m14)
         (m21, m22, m23) = (m.m21, m.m22, m.m24)
         (m31, m32, m33) = (m.m41, m.m42, m.m44)
+    }
+}
+extension Text.LineStyle {
+    /// Nil for no line at all.
+    public init?(nsUnderlineStyle style: NSUnderlineStyle) {
+        let patterns: [Int: Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
+        guard style.rawValue != 0 else { return nil }
+        self.init(pattern: patterns[style.rawValue & 0x700] ?? .solid)
+    }
+}
+extension UserInterfaceSizeClass {
+    /// Nil if UIKit doesn't say.
+    public init?(_ uiUserInterfaceSizeClass: UIUserInterfaceSizeClass) {
+        switch uiUserInterfaceSizeClass { case .compact: self = .compact; case .regular: self = .regular; default: return nil }
+    }
+}
+extension UIUserInterfaceSizeClass {
+    public init(_ sizeClass: UserInterfaceSizeClass?) { self = sizeClass.map { $0 == .compact ? .compact : .regular } ?? .unspecified }
+}
+extension LayoutDirection {
+    public init?(_ uiLayoutDirection: UITraitEnvironmentLayoutDirection) {
+        switch uiLayoutDirection { case .leftToRight: self = .leftToRight; case .rightToLeft: self = .rightToLeft; default: return nil }
+    }
+}
+extension UITraitEnvironmentLayoutDirection {
+    public init(_ layoutDirection: LayoutDirection) { self = layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight }
+}
+extension ContentSizeCategory {
+    public init?(_ uiSizeCategory: UIContentSizeCategory) {
+        guard let size = DynamicTypeSize(uiSizeCategory), let place = DynamicTypeSize.allCases.firstIndex(of: size) else { return nil }
+        self = Self.allCases[place]
+    }
+}
+extension UIContentSizeCategory {
+    public init(_ sizeCategory: ContentSizeCategory?) {
+        self = sizeCategory.flatMap { size in ContentSizeCategory.allCases.firstIndex(of: size) }.map { UIContentSizeCategory(DynamicTypeSize.allCases[$0]) } ?? .unspecified
     }
 }

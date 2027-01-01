@@ -90,3 +90,9 @@ extension AnimationContext {
         return other
     }
 }
+
+extension Animation {
+    /// When code that waits for the animation goes on, while its last small moves may still run.
+    public func logicallyComplete(after duration: TimeInterval) -> Animation { var copy = self; copy.logicalEnd = min(logicalEnd ?? .infinity, duration); return copy }
+    func end(_ criteria: AnimationCompletionCriteria) -> TimeInterval { criteria == .logicallyComplete ? min(logicalEnd ?? .infinity, duration) : duration }
+}

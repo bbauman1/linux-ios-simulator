@@ -1,0 +1,16 @@
+{
+  "scenarios": [
+    {"args": ["-page", "0"], "steps": [{"wait": 1}, {"shot": "points-and-poses"}]},
+    {"args": ["-page", "1"], "steps": [{"wait": 1}, {"shot": "surfaces"}]},
+    {"args": ["-page", "2"], "steps": [{"wait": 1}, {"shot": "normals-and-gradient"}]},
+    {"args": ["-page", "3"], "steps": [{"wait": 1}, {"shot": "names-and-cubes"}]},
+    {"args": ["-page", "4"], "steps": [{"wait": 1}, {"shot": "symbols"}]},
+    {"args": ["-page", "5"], "steps": [{"wait": 1}, {"shot": "rules"}]},
+    {"args": ["-page", "0", "-pose", "front"], "steps": [{"wait": 1}, {"shot": "points-front"}]},
+    {"args": ["-page", "0", "-pose", "top"], "steps": [{"wait": 1}, {"shot": "points-top"}]},
+    {"args": ["-page", "1", "-pose", "front"], "steps": [{"wait": 1}, {"shot": "surfaces-front"}]},
+    {"args": ["-page", "1", "-pose", "top"], "steps": [{"wait": 1}, {"shot": "surfaces-top"}]},
+    {"args": ["-page", "1", "-pose", "left"], "steps": [{"wait": 1}, {"shot": "surfaces-left"}]},
+    {"args": ["-page", "1"], "steps": [{"wait": 1}, {"record": "turning"}, {"drag": [120, 250, 280, 250]}, {"wait": 1}, {"shot": "surfaces-turned"}, {"drag": [200, 200, 200, 300]}, {"wait": 1}, {"stopRecord": true}]}
+  ]
+}

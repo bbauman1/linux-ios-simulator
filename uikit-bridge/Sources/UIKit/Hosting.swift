@@ -35,6 +35,8 @@ private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -
 @MainActor public func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
     so_dismiss_outside(c._o, { Unmanaged<_Dismisser>.fromOpaque($0).takeUnretainedValue().run() }, Unmanaged.passRetained(_Dismisser(run)).toOpaque(), { Unmanaged<_Dismisser>.fromOpaque($0).release() })
 }
+/// Touches in `v` go on to the gesture recognizers of `above` and its superviews, instead of those of its own superview.
+@MainActor public func _simTouchesAbove(_ v: UIView, _ above: UIView?) { so_touches_above(v._o, above?._o) }
 /// For views that take typed text, but show a keyboard of their own if any.
 @MainActor public func _simKeepKeyboardAway(_ v: UIView) { so_keep_keyboard_away(v._o) }
 /// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.

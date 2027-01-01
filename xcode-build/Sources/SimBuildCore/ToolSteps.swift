@@ -245,6 +245,8 @@ public enum ToolSteps {
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
+            // Watching a property by its key path
+            || text.contains(#/\b(observe\(|(publisher|ChangeValue)\(for:)\s*\\/#.wordBoundaryKind(.simple))
             || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
@@ -491,7 +493,7 @@ public enum ToolSteps {
         // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
         let crypto = !hasDarwin && linux.contains("CCryptoBoringSSL") ? linux.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : linux
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
-        let files = crypto.contains("mode_t") || crypto.contains("off_t"), found = files && crypto.contains(#/(?m)^\s*(?:\w+ )?import Foundation\b/#)
+        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:\w+ )?import Foundation\b/#)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
         let combine = publishCombine(types) ?? types
         let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine

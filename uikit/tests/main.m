@@ -5585,6 +5585,43 @@ static void TestTableEditing(NSString *root) {
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 - (id)interactionControllerForDismissal:(id)a { return _hand; }
 @end
+// A side menu: the page behind goes into the stage as well, and slides away without being covered.
+@interface PushedMenu : Slider
+@end
+@implementation PushedMenu
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  BOOL back = self.back;
+  UIView *page = [c viewControllerForKey:back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey].view;
+  UIView *menu = [c viewControllerForKey:back ? UITransitionContextFromViewControllerKey : UITransitionContextToViewControllerKey].view;
+  if (!back) { [c.containerView addSubview:page]; [c.containerView addSubview:menu]; menu.frame = CGRectMake(0, 0, 250, c.containerView.bounds.size.height); menu.layer.zPosition = -1; }
+  [UIView animateWithDuration:0.4 animations:^{ page.transform = back ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(250, 0); }
+                   completion:^(BOOL f) { [c completeTransition:!c.transitionWasCancelled]; }];
+}
+@end
+static void TestSideMenuGivenUp(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  UIView *home = a.view.superview;
+  PushedMenu *d = [PushedMenu new];
+  b.modalPresentationStyle = UIModalPresentationOverFullScreen;
+  b.transitioningDelegate = d;
+  [a presentViewController:b animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(d.ended == 1 && a.view.superview == b.view.superview && a.view.superview != home);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  // A swipe that is given up leaves both where they are.
+  d.hand = [UIPercentDrivenInteractiveTransition new];
+  [a dismissViewControllerAnimated:YES completion:nil];
+  [d.hand updateInteractiveTransition:0.3]; SIMHostAdvance(0.1);
+  [d.hand cancelInteractiveTransition]; SIMHostAdvance(1);
+  CHECK(d.ended == -1 && a.presentedViewController == b && a.view.superview == b.view.superview);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  d.hand = nil;
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && a.view.superview == home && !b.view.superview);
+  NEAR(a.view.frame.origin.x, 0, 0.01);
+}
 @interface Page : UIViewController
 @property(nonatomic) NSMutableString *log;
 @end
@@ -6298,6 +6335,7 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -6314,6 +6352,15 @@ static void TestMoreNames(NSString *root) {
   in.backgroundColor = UIColor.greenColor;
   [v addSubview:in];
   [r addSubview:v];
+  // A view that is moved behind its siblings still covers the tiles.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new];
+  plain.scale = 1;
+  for (NSNumber *z in @[ @0, @-1, @-30 ]) {
+    in.layer.zPosition = z.doubleValue;
+    SIMHostAdvance(0.05);
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+    CHECK(PixelAt(drawn, 50, 30, 1) > 0.9 && PixelAt(drawn, 50, 30, 0) < 0.1 && PixelAt(drawn, 25, 5, 0) > 0.9, "z %@: %g %g", z, PixelAt(drawn, 50, 30, 0), PixelAt(drawn, 25, 5, 0));
+  }
   const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
   CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];
@@ -8873,6 +8920,23 @@ static void TestTextExtras(void) {
   CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // An attachment in an archive.
+  NSTextAttachment *full = [[NSTextAttachment alloc] initWithData:[@"abc" dataUsingEncoding:NSUTF8StringEncoding] ofType:@"public.text"];
+  full.bounds = CGRectMake(1, -2, 30, 40);
+  full = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:full]];
+  CHECK(full.contents.length == 3 && [full.fileType isEqual:@"public.text"] && CGRectEqualToRect(full.bounds, CGRectMake(1, -2, 30, 40)));
+  // Styles in an archive: one that can be changed and one that can't.
+  NSMutableParagraphStyle *kept = [NSMutableParagraphStyle new];
+  kept.headIndent = 12; kept.alignment = NSTextAlignmentRight; kept.usesDefaultHyphenation = YES;
+  kept.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentCenter location:50 options:@{}] ];
+  kept.textLists = @[ [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0 startingItemNumber:3] ];
+  for (NSParagraphStyle *p in @[ kept, [kept copy], [NSParagraphStyle defaultParagraphStyle] ]) {
+    NSParagraphStyle *again = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:p]];
+    CHECK([again isEqual:p] && [again class] == [p class]);
+  }
+  NSShadow *drop = [NSShadow new]; drop.shadowOffset = CGSizeMake(2, 3); drop.shadowBlurRadius = 4; drop.shadowColor = UIColor.redColor;
+  drop = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:drop]];
+  CHECK(drop.shadowOffset.height == 3 && drop.shadowBlurRadius == 4 && [drop.shadowColor isEqual:UIColor.redColor]);
   // Undo with a block.
   NSUndoManager *u = [NSUndoManager new];
   NSMutableArray *list = [@[ @"one" ] mutableCopy];
@@ -10337,6 +10401,36 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(alone > shared + 5, "%g %g", shared, alone);
   FreshRoot();
 }
+// A menu on glass falls out of its button as a drop, and goes back. Compared by hand with the recordings of 09-menus-uikit.
+static void TestMenuDrop(void) {
+  UIView *root = FreshRoot();
+  UIButton *b = [UIButton systemButtonWithPrimaryAction:nil];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(16, 176, 84, 34);
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Three" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  b.showsMenuAsPrimaryAction = YES;
+  [root addSubview:b]; SIMHostAdvance(0.1);
+  __block UIView *card;
+  __block __weak void (^again)(UIView *);
+  void (^find)(UIView *) = ^(UIView *v) { if ([NSStringFromClass(v.class) isEqual:@"_UIContextMenuView"]) card = v; for (UIView *s in v.subviews) again(s); };
+  again = find;
+  SIMHostTap(CGPointMake(58, 193)); find(root.window);
+  CHECK(card && card.frame.size.width < 125, "%g", card.frame.size.width);
+  SIMHostAdvance(0.12);
+  CGRect on = card.frame;
+  SIMHostAdvance(1);
+  CGRect open = card.frame;
+  CHECK(on.size.width < open.size.width - 5 && CGRectGetMidY(on) > CGRectGetMidY(open) - 5, "%g %g", CGRectGetMidY(on), CGRectGetMidY(open));
+  NEAR(open.size.width, 250, 1.5);
+  NEAR(open.origin.y, 176, 1);
+  CHECK(b.alpha == 0);
+  // Closing in the middle of opening goes on from there, and leaves only the button.
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !card.superview.superview);
+  SIMHostTap(CGPointMake(58, 193)); SIMHostAdvance(0.1); SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !SIMHostFindElement(@"One"));
+  FreshRoot();
+}
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {
   UIView *root = FreshRoot();
@@ -11490,7 +11584,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
@@ -11583,7 +11677,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
