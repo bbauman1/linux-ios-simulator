@@ -43,7 +43,7 @@ import UIKit
   @MainActor private func draw(_ mine: Int, _ queue: DispatchQueue, _ completionHandler: @escaping CompletionHandler) {
     nonisolated(unsafe) let done = completionHandler
     let traits = options.traitCollection ?? UITraitCollection.current, size = options.size
-    guard size.width > 0, size.height > 0 else { if ends(mine) { queue.async { done(nil, MKError(.unknown)) } }; return }
+    guard size.width > 0, size.height > 0 else { if ends(mine) { letGo(); queue.async { done(nil, MKError(.unknown)) } }; return }
     let camera = options.camera
     let projection = options.mapRect.isNull ? Projection(lookingAt: camera.centerCoordinate, from: camera.centerCoordinateDistance > 0 ? camera.centerCoordinateDistance : 1000, in: size, heading: camera.heading, pitch: camera.pitch)
       : Projection(options.mapRect, in: size)
