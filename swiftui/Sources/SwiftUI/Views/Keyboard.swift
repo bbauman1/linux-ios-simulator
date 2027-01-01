@@ -168,7 +168,7 @@ struct KeyboardHost: View {
         } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
-        if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).transition(.opacity) }
+        if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).modifyItems { EditMenuMotion($0, id: $1, env: $2, editing: editing) } }
     }
 }
 private struct KeyboardView: View {
@@ -440,6 +440,22 @@ private struct EditMenu: View {
         }
     }
 }
+/// The menu grows out of the tip of its arrow and goes back into it. Closing is as recorded on iOS 18.0.
+private final class EditMenuMotion: UnaryItem {
+    let editing: TextEditing
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, editing: TextEditing) { self.editing = editing; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
+        var parts = [TransitionPart.opacity]
+        if let text = editing.selectionFrame, rect.width > 0, rect.height > 0 {
+            let y = editing.menuIsBelow ? text.maxY + 7 : text.minY - 7
+            parts.append(.scale(x: 0.2, y: 0.2, anchor: UnitPoint(x: (text.midX - context.origin.x - rect.minX) / rect.width, y: (y - context.origin.y - rect.minY) / rect.height)))
+        }
+        node.transition = NodeTransition(insertion: parts, removal: parts, animation: .menuOpen, removalAnimation: .menuClose)
+        return [node]
+    }
+}
 /// Places the menu above the selection, with an arrow to its middle, or below where there is no room.
 private final class EditMenuItem: UnaryItem {
     let editing: TextEditing, env: EnvironmentValues, isGlass: Bool
@@ -448,6 +464,7 @@ private final class EditMenuItem: UnaryItem {
         let host = context.host, size = base.size(.unspecified), margin: CGFloat = editing.commands.first == .cut && !isGlass ? 21.83 : 16, gap: CGFloat = isGlass ? 15.83 : 14.8
         guard let text = editing.selectionFrame else { return [] }
         let isBelow = text.minY - 14 - size.height < context.safeArea.minY
+        editing.menuIsBelow = isBelow
         let x = min(max(text.midX - size.width / 2, margin), max(host.size.width - margin - size.width, margin)), y = isBelow ? text.maxY + gap : text.minY - gap - size.height
         let frame = CGRect(x: x - context.origin.x, y: y - context.origin.y, width: size.width, height: size.height)
         var node = RenderNode(id: id, frame: frame)

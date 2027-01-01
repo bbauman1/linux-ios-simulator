@@ -32,6 +32,11 @@ enum Deceleration {
     var pressed: Interaction?
     /// The long press that is over and may turn into a drag.
     var held: Interaction?
+    /// What was told that the finger rests on it.
+    var resting: Interaction?
+    /// The finger went too far for a long press, although nothing else took the touch.
+    var hasStrayed = false
+    func endRest() { resting?.onRest?(false); resting = nil }
     /// The touch stopped a moving scroll view, so it is not a tap.
     let stoppedScrolling: Bool
     init(_ point: CGPoint, _ time: Double, _ targets: [Target], stoppedScrolling: Bool) {
@@ -158,6 +163,7 @@ extension ViewHost {
         guard let touch else { return }
         if point != touch.location { touchMoved(at: point, time: time) } else { advance(to: time) }
         self.touch = nil
+        touch.endRest()
         stopTracking(touch)
         stopWatching(touch)
         let velocity = touch.velocity(at: time), sides = touch.sides
@@ -191,6 +197,7 @@ extension ViewHost {
     public func touchCancelled() {
         guard let touch else { return }
         self.touch = nil
+        touch.endRest()
         stopTracking(touch)
         stopWatching(touch)
         for side in touch.sides { side.cancelled() }
@@ -217,9 +224,12 @@ extension ViewHost {
         if let touch, case .pending = touch.phase {
             let held = time - touch.startTime
             if touch.pressed == nil, held >= Self.pressDelay, !touch.stoppedScrolling { showPress() }
-            if touch.held == nil, let target = touch.targets.first(where: { $0.interaction.isEnabled && $0.interaction.onLongPress != nil })?.interaction, held >= target.longPressDuration {
+            let target = touch.held == nil && !touch.hasStrayed ? touch.targets.first { $0.interaction.isEnabled && $0.interaction.onLongPress != nil }?.interaction : nil
+            if touch.resting == nil, held >= Self.pressDelay, !touch.stoppedScrolling, let target, target.onRest != nil { touch.resting = target; target.onRest?(true) }
+            if let target, held >= target.longPressDuration {
                 if target.endOfPress != nil { touch.held = target } else { touch.phase = .spent }
                 target.onLongPress?()
+                touch.endRest()
                 if touch.held == nil { release(touch, at: time) }
             }
         }
@@ -259,7 +269,7 @@ extension ViewHost {
     private func isWaiting(_ touch: TouchTracker) -> Bool {
         if touch.sides.contains(where: \.waitsForPress) { return true }
         guard case .pending = touch.phase else { return false }
-        return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
+        return touch.pressed == nil || (touch.held == nil && !touch.hasStrayed && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
 
     func closeRow() {
@@ -319,6 +329,7 @@ extension ViewHost {
         let moved = touch.translation, distance = hypot(moved.width, moved.height), isHorizontal = abs(moved.width) > abs(moved.height)
         func choose(_ phase: TouchTracker.Phase) {
             touch.phase = phase
+            touch.endRest()
             if case .scrolling = phase { stopWatching(touch) }
             touch.pressed?.onPress?(false)
             touch.pressed = nil
@@ -348,6 +359,7 @@ extension ViewHost {
             }
             if let swipe = interaction.swipe, isHorizontal, swipe.canMove(moved.width < 0 ? -1 : 1) { return choose(.dragging(swipe.handler, origin: .zero)) }
         }
+        if distance > Self.slop, touch.held == nil { touch.hasStrayed = true; touch.endRest() }
     }
     private func slide(_ id: Int, _ point: CGPoint) {
         guard let (node, origin) = node(where: { $0.id == id }), node.frame.width > 0 else { return }

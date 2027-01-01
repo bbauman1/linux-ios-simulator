@@ -41,6 +41,21 @@ static void fonts(void) {
   UIFont *heavier = (__bridge_transfer UIFont *)CTFontCreateCopyWithAttributes((__bridge CTFontRef)[UIFont systemFontOfSize:15], 0, NULL, (__bridge CTFontDescriptorRef)d);
   NEAR(heavier.pointSize, 15, 0); CHECK(CTFontGetSymbolicTraits((__bridge CTFontRef)heavier) & kCTFontTraitBold);
 }
+static void files(void) {
+  NSString *path = [[@__FILE__ stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"../../rendering/fonts/TapsimRounded-Bold.ttf"];
+  CGDataProviderRef data = CGDataProviderCreateWithFilename(path.fileSystemRepresentation);
+  CGFontRef font = CGFontCreateWithDataProvider(data); CGDataProviderRelease(data);
+  CHECK(font);
+  NSString *name = (__bridge_transfer NSString *)CGFontCopyPostScriptName(font);
+  CHECK([name isEqual:@"TapsimRounded-Bold"]);
+  CFErrorRef error;
+  CHECK(CTFontManagerRegisterGraphicsFont(font, &error) && !error);
+  UIFont *made = (__bridge_transfer UIFont *)CTFontCreateWithGraphicsFont(font, 17, NULL, NULL); CGFontRelease(font);
+  NEAR(made.pointSize, 17, 0); CHECK([made.fontName isEqual:name]); CHECK([[UIFont fontWithName:name size:17].fontName isEqual:name]);
+  CGDataProviderRef wrong = CGDataProviderCreateWithNSData([@"no font" dataUsingEncoding:NSUTF8StringEncoding]);
+  CHECK(!CGFontCreateWithDataProvider(wrong)); CGDataProviderRelease(wrong);
+  CHECK(!CGFontCreateWithFontName((__bridge CFStringRef)@"NoSuchFont"));
+}
 static CGFloat Up(void *r) { return ((CGFloat *)r)[0]; }
 static CGFloat Down(void *r) { return ((CGFloat *)r)[1]; }
 static CGFloat Wide(void *r) { return ((CGFloat *)r)[2]; }
@@ -237,7 +252,7 @@ static void bitmap(void) {
 }
 int main(int argc, char **argv) {
   @autoreleasepool {
-    fonts(); runs(); positions(); breaking(); truncation(); frames(); bitmap(); drawing(@(argc > 1 ? argv[1] : "/tmp"));
+    fonts(); files(); runs(); positions(); breaking(); truncation(); frames(); bitmap(); drawing(@(argc > 1 ? argv[1] : "/tmp"));
     printf("%d checks, %d failed\n", checks, failures);
   }
   return failures != 0;

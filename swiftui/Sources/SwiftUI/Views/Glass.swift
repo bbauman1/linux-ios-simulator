@@ -535,7 +535,7 @@ struct GlassSegments: View {
         })
         .frame(height: 32)
     }
-    private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(Int((x / step).rounded()), 0), max(children.count - 1, 0)) }
+    private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(step > 0 ? Int((x / step).rounded()) : 0, 0), max(children.count - 1, 0)) }
 }
 
 // MARK: - Tab bar

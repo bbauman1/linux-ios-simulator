@@ -74,6 +74,8 @@ struct KeyboardTraits: Hashable {
     /// What the share sheet shows. It belongs to the window, because the button that opened it may be in a menu that closes.
     let shared = StateLocation<SharedItems?>(nil)
     enum Shift { case off, on, locked }
+    /// Whether the menu had no room above the selection when it was last drawn.
+    var menuIsBelow = false
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
     /// A selectable text that a finger rested on, and its place in the window. The menu then offers to copy it.
     let copied = StateLocation<Copied?>(nil)
@@ -304,7 +306,7 @@ final class FieldPlaceItem: UnaryItem {
         return super.render(in: rect, p, context)
     }
 }
-extension Animation { static var keyboard: Animation { .spring(response: 0.4, dampingFraction: 1) } }
+extension Animation { static var keyboard: Animation { .present } }
 private struct EditingKey: EnvironmentKey { static var defaultValue: TextEditing? { nil } }
 extension EnvironmentValues { var editing: TextEditing? { get { self[EditingKey.self] } set { self[EditingKey.self] = newValue } } }
 
