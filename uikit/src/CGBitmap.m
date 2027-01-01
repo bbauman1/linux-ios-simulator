@@ -177,9 +177,50 @@ static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef
 #pragma mark Images
 
 static CGImageRef Image(SrImage *i) { return i ? REF(CGImageRef, [[SIMCGImage alloc] initTaking:i]) : NULL; }
+/// A picture with 16 or 32 bits for each component, shown with 8 bits in sRGB: everything brighter than white is white.
+static CGImageRef Deep(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, uint32_t info, SIMCGDataProvider *p) {
+  uint32_t alpha = info & kCGBitmapAlphaInfoMask, order = info & kCGBitmapByteOrderMask;
+  bool real = info & kCGBitmapFloatInfoMask, first = alpha == kCGImageAlphaPremultipliedFirst || alpha == kCGImageAlphaFirst || alpha == kCGImageAlphaNoneSkipFirst;
+  bool opaque = alpha == kCGImageAlphaNone || alpha == kCGImageAlphaNoneSkipFirst || alpha == kCGImageAlphaNoneSkipLast, straight = alpha == kCGImageAlphaLast || alpha == kCGImageAlphaFirst;
+  size_t colors = CGColorSpaceGetNumberOfComponents(s), count = colors + (alpha != kCGImageAlphaNone), size = bpc / 8;
+  if ((colors != 1 && colors != 3) || alpha == kCGImageAlphaOnly || !(bpc == 16 || (bpc == 32 && real)) || bpp != count * bpc) return NULL;
+  uint32_t little = bpc == 16 ? kCGBitmapByteOrder16Little : kCGBitmapByteOrder32Little, big = bpc == 16 ? kCGBitmapByteOrder16Big : kCGBitmapByteOrder32Big;
+  if (order != kCGBitmapByteOrderDefault && order != little && order != big) return NULL;
+  if (stride < w * count * size || p->_size < stride * (h - 1) + w * count * size) return NULL;
+  void (^toSRGB)(const CGFloat *, CGFloat *) = ((SIMCGColorSpace *)Retain(s))->_toSRGB;
+  bool light = [CGColorSpaceGetName(s) hasSuffix:@"LinearSRGB"];  // what 3D engines use, without a call for each pixel
+  uint8_t *rgba = malloc(w * h * 4), *out = rgba;
+  for (size_t y = 0; y < h; y++) {
+    const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
+    for (size_t x = 0; x < w; x++, in += count * size, out += 4) {
+      CGFloat k[4], c[4], a = 1;
+      for (size_t i = 0; i < count; i++) {
+        if (bpc == 16) {
+          uint16_t v; memcpy(&v, in + i * 2, 2); if (order != little) v = __builtin_bswap16(v);
+          _Float16 half; memcpy(&half, &v, 2); k[i] = real ? (CGFloat)half : v / 65535.0;
+        } else { uint32_t v; memcpy(&v, in + i * 4, 4); if (order != little) v = __builtin_bswap32(v); float f; memcpy(&f, &v, 4); k[i] = f; }
+      }
+      if (!opaque) a = k[first ? 0 : colors];
+      for (size_t i = 0; i < colors; i++) c[i] = !opaque && !straight ? (a > 0 ? k[i + first] / a : 0) : k[i + first];
+      c[colors] = a;
+      if (light) for (size_t i = 0; i < 3; i++) c[i] = c[i] >= 1 ? 1 : c[i] > 0 ? Encoded(c[i]) : 0;
+      else if (toSRGB) { CGFloat from[4]; memcpy(from, c, sizeof from); toSRGB(from, c); } else if (colors == 1) { c[1] = c[2] = c[0]; }
+      // A color that is no number is black.
+      for (int i = 0; i < 3; i++) out[i] = (uint8_t)(fmin(fmax(c[i], 0), 1) * 255 + 0.5);
+      out[3] = (uint8_t)(fmin(fmax(a, 0), 1) * 255 + 0.5);
+    }
+  }
+  SrImage *made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, false, 1);
+  free(rgba);
+  if (IsP3(s)) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
+  CGImageRef i = Image(made);
+  if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = opaque;
+  return i;
+}
 CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
                          const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
   SrPixelFormat f; bool straight, alphaLeads;
+  if (provider && s && w && h && w <= 32767 && h <= 32767 && bpc > 8) return Deep(w, h, bpc, bpp, stride, s, info, Retain(provider));
   if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads)) return NULL;
   SIMCGDataProvider *p = Retain(provider);
   if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
