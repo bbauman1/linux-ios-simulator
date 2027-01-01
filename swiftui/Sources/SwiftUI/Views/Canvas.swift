@@ -129,8 +129,10 @@ public struct GraphicsContext {
     private enum Clip { case path(Path, evenOdd: Bool), mask([RenderNode]) }
 
     /// The transform as a, b, c, d, tx, ty, in Core Graphics' order.
-    var matrix: (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) = (1, 0, 0, 1, 0, 0)
-    private var clips: [Clip] = [], filters: [Filter] = []
+    typealias Matrix = (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat)
+    var matrix: Matrix = (1, 0, 0, 1, 0, 0)
+    /// Blurs and shadows are as large, and point to where, the transform says that was in effect when they were added.
+    private var clips: [Clip] = [], filters: [(filter: Filter, matrix: Matrix)] = []
     /// The box around all clips, in the context's own coordinates. Before any clip it is the canvas.
     public var clipBoundingRect: CGRect { unmap(clipped) }
     private var clipped: CGRect
@@ -174,12 +176,15 @@ public struct GraphicsContext {
         var nodes = drawing
         // The filter that was added last gets the drawing first.
         // Blurs in a row are one wider blur. Apps that add another one for each shape would otherwise get thousands.
-        var blur: CGFloat = 0
-        func addBlur() { if blur > 0 { nodes = [wrap(nodes) { $0.blurRadius = blur.squareRoot() }] }; blur = 0 }
-        for filter in filters.reversed() {
-            if let radius = filter.blur { blur += radius * radius; continue }
-            addBlur()
-            nodes = [wrap(nodes) { filter.apply(&$0, environment) }]
+        var blur: CGFloat = 0, place: Matrix = (1, 0, 0, 1, 0, 0)
+        func addBlur() { if blur > 0 { nodes = [filtered(nodes, .blur(radius: blur.squareRoot()), place)] }; blur = 0 }
+        for (filter, m) in filters.reversed() {
+            guard let radius = filter.blur else { addBlur(); nodes = [filtered(nodes, filter, m)]; continue }
+            // An even one counts in the canvas's points.
+            let even = Self.keepsShape(m, turning: false), scale = even ? abs(m.a * m.d - m.b * m.c).squareRoot() : 1
+            let at: Matrix = even ? (1, 0, 0, 1, 0, 0) : m
+            if (at.a, at.b, at.c, at.d) != (place.a, place.b, place.c, place.d) { addBlur() }
+            blur += radius * scale * radius * scale; place = at
         }
         addBlur()
         if opacity < 1 { nodes = [wrap(nodes) { $0.opacity = max(opacity, 0) }] }
@@ -190,6 +195,23 @@ public struct GraphicsContext {
         }
         for case .path(let path, let evenOdd) in clips.reversed() { nodes = [wrap(nodes) { $0.clip = path; $0.clipsEvenOdd = evenOdd }] }
         recording.nodes += nodes
+    }
+    private func filtered(_ nodes: [RenderNode], _ filter: Filter, _ m: Matrix) -> RenderNode {
+        var node = wrap(nodes) { filter.apply(&$0, environment) }
+        let size = m.a * m.d - m.b * m.c
+        guard node.blurRadius > 0 || node.shadow != nil, (m.a, m.b, m.c, m.d) != (1, 0, 0, 1), size != 0 else { return node }
+        if Self.keepsShape(m, turning: false) {
+            let scale = abs(size).squareRoot()
+            node.blurRadius *= scale
+            if let shadow = node.shadow {
+                let x = shadow.offset.width, y = shadow.offset.height
+                node.shadow = ShadowEffect(color: shadow.color, radius: shadow.radius * scale, offset: CGSize(width: m.a * x + m.c * y, height: m.b * x + m.d * y))
+            }
+            return node
+        }
+        // Stretched: the filter works in the coordinates of that time, and the drawing is brought there and back.
+        node.children = [wrap(nodes) { $0.transforms = [.matrix([m.d, -m.b, 0, -m.c, m.a, 0, 0, 0, size].map { Double($0 / size) })] }]
+        return wrap([node]) { $0.transforms = [.matrix([m.a, m.b, 0, m.c, m.d, 0, 0, 0, 1].map { Double($0) })] }
     }
     /// Adds a drawing in the context's own coordinates.
     func addMapped(_ nodes: [RenderNode]) {
@@ -206,11 +228,11 @@ public struct GraphicsContext {
     }
     /// Filters see each drawing, or each layer, on its own.
     public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) {
-        guard let projection = filter.projection else { filters.append(filter); return }
+        guard let projection = filter.projection else { filters.append((filter, matrix)); return }
         var place = ProjectionTransform()
         (place.m11, place.m12, place.m21, place.m22, place.m31, place.m32) = matrix
         let values = place.inverted().concatenating(projection).concatenating(place).values
-        filters.append(Filter { node, _ in node.transforms.append(.matrix(values)) })
+        filters.append((Filter { node, _ in node.transforms.append(.matrix(values)) }, (1, 0, 0, 1, 0, 0)))
     }
 
     // MARK: Clips and layers
@@ -249,8 +271,9 @@ public struct GraphicsContext {
     // MARK: Shapes
 
     /// Whether the transform keeps circles round. One that also mirrors turns angles around.
-    private func keepsShape(turning: Bool) -> Bool {
-        let m = matrix, small = 1e-4 * (abs(m.a) + abs(m.b) + abs(m.c) + abs(m.d))
+    private func keepsShape(turning: Bool) -> Bool { Self.keepsShape(matrix, turning: turning) }
+    private static func keepsShape(_ m: Matrix, turning: Bool) -> Bool {
+        let small = 1e-4 * (abs(m.a) + abs(m.b) + abs(m.c) + abs(m.d))
         return abs(m.a - m.d) <= small && abs(m.b + m.c) <= small || !turning && abs(m.a + m.d) <= small && abs(m.b - m.c) <= small
     }
     /// The paint for a gradient that the transform stretches or slants, in the context's own coordinates.

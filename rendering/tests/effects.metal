@@ -40,6 +40,14 @@ static half3 soft(float2 p) { return half3(0.5 + 0.4 * sin(p.x * 0.03 + 2 * sin(
     float2 star = float2((a * 7 + b * 3 + a * b) % 5, (a * 2 + b * 11 + a * b) % 6) + 0.5;
     return half4(all(abs(at - star) < 0.6) ? half3(1) : soft(position), 1);
 }
+// Few and small: the sky between them is soft.
+[[ stitchable ]] half4 sky(float2 position, half4 color) {
+    float2 cell = floor(position / 31), at = position - cell * 31;
+    int a = int(cell.x), b = int(cell.y);
+    float2 star = float2((a * 7 + b * 3 + a * b) % 29, (a * 2 + b * 11 + a * b) % 29) + 1.3;
+    float glow = (a + b) % 3 ? 0 : a % 2 ? smoothstep(1.6, 0.0, distance(at, star)) : float(all(abs(at - star) < 0.5));
+    return half4(soft(position) + half3(glow), 1);
+}
 // Turned, larger or smaller, and partly from outside the picture
 [[ stitchable ]] half4 turned(float2 position, SwiftUI::Layer layer, float4 by) { return layer.sample(float2(position.x * by.x - position.y * by.y, position.x * by.y + position.y * by.x) + by.zw); }
 // Reads from the opposite end of the view.

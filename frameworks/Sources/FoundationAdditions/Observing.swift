@@ -47,9 +47,12 @@ extension NSObjectProtocol where Self: OperationQueue {
   }
 }
 extension NSObjectProtocol where Self: NSObject {
-  /// Every other object, such as a Bluetooth manager, whose class has no better way of its own
+  /// Every other object. An app's own classes tell about their changes (PropertyWatching.swift), and those of frameworks, such as a Bluetooth
+  /// manager, are asked again and again.
   @_disfavoredOverload public func observe<Value: Equatable>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
-    nonisolated(unsafe) let changeHandler = changeHandler; return poll(self, keyPath, options, on: .main) { changeHandler($0, $1) }
+    nonisolated(unsafe) let changeHandler = changeHandler
+    if let name = _simName(of: keyPath), tellsItself(self, name) { return watchOwn(self, keyPath, name, options) { changeHandler($0, $1) } }
+    return poll(self, keyPath, options, on: .main) { changeHandler($0, $1) }
   }
 }
 /// Nothing tells us when a Progress or an OperationQueue of Linux Foundation changes, so this looks ten times a second. Changes in between
