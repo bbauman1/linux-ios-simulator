@@ -45,13 +45,13 @@ constexpr float kResponse[2][3][11] = {
      {}}};  // see kLarge
 // Large glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
 // the pages of glass-probe and test-apps/14-glass-swiftui (-page glass-menus and tinted). Dark, light, and light frosted.
-// On frosted glass the colour of the very wide blur F comes on top once more, strongest where it is bright: near a cyan card, a white menu is cyan.
-// out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S, F - luminance of F, b times that
+// On frosted glass the colour of the very wide blur F counts by itself, most where light glass is bright and dark glass dark: near a cyan card, a white menu is cyan.
+// out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S, F - luminance of F, b times that (never less than nothing)
 constexpr float kLarge[4][14] = {
     {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f, 0, 0},
     {0.5299f, 0.4838f, 0.2065f, -0.2478f, 0.9864f, -0.0265f, -0.1668f, 0.0015f, 0.0601f, 0, 0.0028f, -0.0458f, 0, 0},
-    {0.531f, 0.5428f, -0.0623f, -0.0158f, 1.2517f, -0.5577f, 0, 0, 0, 0, 0, 0, -0.3601f, 0.7049f},
-    {0.1299f, 0.8427f, -0.3121f, -0.1939f, 1.161f, -0.257f, 0, 0, 0, 0, 0, 0, 0.204f, -0.638f}};
+    {0.5309f, 0.5437f, -0.0656f, -0.013f, 1.283f, -0.5992f, 0, 0, 0, 0, 0, 0, -0.2865f, 0.7163f},
+    {0.1293f, 0.8388f, -0.2998f, -0.2019f, 1.2716f, -0.516f, 0, 0, 0, 0, 0, 0, 0.2819f, -0.5637f}};
 // The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
 // hardly stronger than that; past it the fit would turn back and make black letters white.
 constexpr float kFarthest = 0.5f;
@@ -802,8 +802,9 @@ SR_CLONES void response(const Shade &f, const float *w, const float *far, float 
             out[c * stride + i] = rest * out[c * stride + i] + t * own;
             out[(3 + c) * stride + i] = rest * out[(3 + c) * stride + i] + t * (k[10] + b * k[11]);
         }
-        for (int c = 0; c < 3; c++) for (int i = 0; i < n; i++)
-            out[c * stride + i] += t * (k[12] + out[6 * stride + i] * k[13]) * (far[c * stride + i] - (0.2126f * far[i] + 0.7152f * far[stride + i] + 0.0722f * far[2 * stride + i]));
+        if (f.frosted) for (int c = 0; c < 3; c++) for (int i = 0; i < n; i++)
+            // W holds some of F already.
+            out[c * stride + i] += t * (std::max(k[12] + out[6 * stride + i] * k[13], 0.f) - kFarFrosted.weight * (k[4] + out[6 * stride + i] * k[5])) * (far[c * stride + i] - (0.2126f * far[i] + 0.7152f * far[stride + i] + 0.0722f * far[2 * stride + i]));
     }
     const float lift = mix(ka, f.large[7], f.deep), lift_b = mix(kab, f.large[8], f.deep);
     for (int i = 0; i < n; i++) {
