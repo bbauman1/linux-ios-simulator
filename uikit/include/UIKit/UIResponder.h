@@ -10,11 +10,13 @@ typedef NS_ENUM(NSInteger, UIEventSubtype) {
   UIEventSubtypeRemoteControlEndSeekingBackward, UIEventSubtypeRemoteControlBeginSeekingForward, UIEventSubtypeRemoteControlEndSeekingForward,
 };
 typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInteractionConfigurationNone, UIEditingInteractionConfigurationDefault };
-@class UIView, UIEvent, UITouch, UIKeyCommand;
+@class UIView, UIEvent, UITouch, UIKeyCommand, UITextInputMode;
 @protocol UIMenuBuilder;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
 @property(nonatomic, readonly) BOOL canBecomeFirstResponder, canResignFirstResponder, isFirstResponder;
+/// The language to type in. A field can name another one, such as emoji, but there is only the app's own.
+@property(nullable, nonatomic, readonly, strong) UITextInputMode *textInputMode;
 - (BOOL)becomeFirstResponder;
 - (BOOL)resignFirstResponder;
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;

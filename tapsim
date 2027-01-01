@@ -34,7 +34,7 @@ Options of run:
                              After a change, the same command shows the new version.
                              With other arguments after -- it starts the app again with those
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11,
-                             ipad-pro-11
+                             ipad-pro-11. Apps that are only for iPad start on ipad-11
   --dark                     Start in dark mode
   --ios <18 | 27>            Whose look to use. 27 has Liquid Glass, and is the default for apps that need iOS 26 or newer
   --session <name>           Run several apps side by side. Pass it to the other commands too
@@ -125,6 +125,11 @@ case ${1:-} in
     if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
       needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)
       [ "${needs:-0}" -lt 26 ] || options+=(--ios 27)
+    fi
+    # An app that is only for iPad doesn't run on an iPhone.
+    if [[ " ${options[*]} " != *" --device"[\ =]* ]]; then
+      families=$(sed -n '/<key>UIDeviceFamily<\/key>/,/<\/array>/s/.*<integer>\([0-9]*\)<.*/\1/p' "${built%%$'\n'*}/Info.plist" 2>/dev/null || true)
+      [ "$families" != 2 ] || options+=(--device ipad-11)
     fi
     simbuild run "$app" "${building[@]}"
     [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")

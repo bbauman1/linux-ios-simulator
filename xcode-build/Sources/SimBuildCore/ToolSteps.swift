@@ -204,7 +204,10 @@ public enum ToolSteps {
         let spec = try JSONDecoder().decode(ScriptSpec.self, from: read(path))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = splitWords(spec.shell) + [spec.script]
+        // On a Mac, sh is bash, and many scripts for /bin/sh use what only bash has.
+        var shell = splitWords(spec.shell)
+        if ["/bin/sh", "sh"].contains(shell.first), ["/bin/bash", "/usr/bin/bash"].contains(where: Files.exists) { shell.replaceSubrange(...0, with: ["bash", "--posix"]) }
+        process.arguments = shell + [spec.script]
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
