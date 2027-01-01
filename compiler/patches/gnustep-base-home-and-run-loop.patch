@@ -9451,10 +9451,27 @@ index 13b5587..981d79e 100644
  GS_DECLARE NSString* const NSURLErrorFailingURLErrorKey = @"NSErrorFailingURLKey";
  GS_DECLARE NSString* const NSURLErrorFailingURLStringErrorKey = @"NSErrorFailingURLStringKey";
 diff --git a/Source/unix/NSStream.m b/Source/unix/NSStream.m
-index 6cd1ff5..dc6b213 100644
+index 6cd1ff5..a2521e1 100644
 --- a/Source/unix/NSStream.m
 +++ b/Source/unix/NSStream.m
-@@ -572,18 +572,24 @@
+@@ -241,6 +241,16 @@
+     {
+       [self _sendEvent: NSStreamEventHasBytesAvailable];
+     }
++  else if ([self streamStatus] == NSStreamStatusAtEnd)
++    {
++      // A file can be read at any time, so the loop would call this for ever.
++      [self _unschedule];
++      [self _sendEvent: NSStreamEventEndEncountered];
++    }
++  else if ([self streamStatus] == NSStreamStatusError)
++    {
++      [self _unschedule];
++    }
+   else
+     {
+       NSLog(@"_dispatch with unexpected status %"PRIuPTR, [self streamStatus]);
+@@ -572,18 +582,24 @@
  
  - (id) initWithData: (NSData *)data
  {
@@ -9479,7 +9496,7 @@ index 6cd1ff5..dc6b213 100644
    DESTROY(self);
    if ([url isFileURL])
      {
-@@ -628,12 +634,16 @@
+@@ -628,12 +644,16 @@
  
  - (id) initToBuffer: (uint8_t *)buffer capacity: (NSUInteger)capacity
  {
@@ -9496,7 +9513,7 @@ index 6cd1ff5..dc6b213 100644
    DESTROY(self);
    return [[GSFileOutputStream alloc] initToFileAtPath: path
  					       append: shouldAppend];  
-@@ -641,6 +651,8 @@
+@@ -641,6 +661,8 @@
  
  - (id) initToMemory
  {

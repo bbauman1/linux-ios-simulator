@@ -85,7 +85,6 @@ do { // Blocks, stopping and text in other scripts
   check("ひらがな".applyingTransform(.hiraganaToKatakana, reverse: false) == "ヒラガナ" && "ヒラ".applyingTransform(.hiraganaToKatakana, reverse: true) == "ひら", "there and back")
   check("a".applyingTransform(StringTransform("No-Such"), reverse: false) == nil, "unknown transform")
 }
-exit(failed == 0 ? 0 : 1)
 do {
   func bytes(_ e: UInt, _ external: Bool, _ size: Int) -> [UInt8] { var room = [UInt8](repeating: 0, count: size), used = 0; _ = CFStringGetBytes("ab" as NSString, CFRangeMake(0, 2), CFStringConvertNSStringEncodingToEncoding(e), 0, external, &room, size, &used); return Array(room[..<used]) }
   check(bytes(10, false, 4) == [97, 0, 98, 0] && bytes(10, true, 6) == [255, 254, 97, 0, 98, 0], "UTF-16 has one mark at most: \(bytes(10, false, 4))")
@@ -108,3 +107,21 @@ do {
   }
   check(wrong == 0, "progress of children that finish at once: \(wrong)")
 }
+do {
+  /// Reads a file in small pieces, as the run loop tells it to
+  final class Reader: NSObject, StreamDelegate {
+    var got: [UInt8] = [], ends = 0, room = [UInt8](repeating: 0, count: 3)
+    func stream(_ stream: Stream, handle event: Stream.Event) {
+      if event == .hasBytesAvailable { let n = (stream as! InputStream).read(&room, maxLength: 3); got += room.prefix(max(n, 0)) }
+      if event == .endEncountered { ends += 1 }
+    }
+  }
+  let path = NSTemporaryDirectory() + "/stream-\(getpid())"; try! Data("ten bytes!".utf8).write(to: URL(fileURLWithPath: path))
+  let reader = Reader(), stream = InputStream(fileAtPath: path)!; stream.delegate = reader
+  stream.schedule(in: .current, forMode: .default); stream.open()
+  let limit = Date(timeIntervalSinceNow: 2); while reader.ends == 0, Date() < limit { RunLoop.current.run(mode: .default, before: limit) }
+  RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
+  check(reader.got == Array("ten bytes!".utf8) && reader.ends == 1, "a file's stream tells its end once: \(reader.got.count), \(reader.ends)")
+  stream.close(); unlink(path)
+}
+exit(failed == 0 ? 0 : 1)
