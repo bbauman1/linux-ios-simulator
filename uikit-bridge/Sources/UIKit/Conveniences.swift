@@ -25,11 +25,6 @@ extension UIBarButtonItem {
         if let image { self.image = image }
     }
 }
-extension UIGraphicsPDFRenderer {
-    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
-        try pdfData(actions: actions).write(to: url, options: .atomic)
-    }
-}
 /// The data gets the file when the context ends.
 public func UIGraphicsBeginPDFContextToData(_ data: NSMutableData, _ bounds: CGRect, _ documentInfo: [AnyHashable: Any]?) {
     let info = documentInfo.map { _dict($0, { _any($0.base)! }, { _any($0) ?? so_null() }) }
@@ -85,24 +80,10 @@ extension UIAppearance where Self: _SIMObject {
     }
 }
 
-extension UIViewController.Transition {
-    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
-}
 
-extension UIInterfaceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-}
 /// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
 public func _optional<T>(_ value: T) -> T? { value }
 public func _optional<T>(_ value: T?) -> T? { value }
-extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
-extension UIDeviceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-    public var isFlat: Bool { self == .faceUp || self == .faceDown }
-    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
-}
 extension UndoManager {
     /// The method is found by name, so the app marks it @objc.
     public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {
@@ -110,22 +91,6 @@ extension UndoManager {
         registerUndo(withTarget: target as AnyObject) { _perform($0, selector, selector.description.hasSuffix(":") ? [object] : []) }
     }
 }
-extension UISlider.TrackConfiguration {
-    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, ticks: [Tick]) {
-        self.init(ticks: ticks)
-        _set(allowsTickValuesOnly, neutralValue, enabledRange)
-    }
-    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, numberOfTicks: Int) {
-        self.init(numberOfTicks: numberOfTicks)
-        _set(allowsTickValuesOnly, neutralValue, enabledRange)
-    }
-    private func _set(_ only: Bool, _ neutral: Float, _ range: ClosedRange<Float>) { allowsTickValuesOnly = only; neutralValue = neutral; enabledRange = range }
-    public var enabledRange: ClosedRange<Float> {
-        get { minimumEnabledValue ... maximumEnabledValue }
-        set { minimumEnabledValue = newValue.lowerBound; maximumEnabledValue = newValue.upperBound }
-    }
-}
-extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
 
 /// In a layer's actions, NSNull stands for "no animation".
 extension NSNull: @retroactive CAAction { public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {} }

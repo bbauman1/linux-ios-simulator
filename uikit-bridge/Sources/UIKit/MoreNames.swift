@@ -315,3 +315,46 @@ extension UIApplication {
 
 /// The name of iOS 15.4, before it moved into UIApplication.
 public var UIApplicationOpenNotificationSettingsURLString: String { UIApplication.openNotificationSettingsURLString }
+
+// Initializers and the like that Apple adds for Swift
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
+
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}
+
+extension UISlider.TrackConfiguration {
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, ticks: [Tick]) {
+        self.init(ticks: ticks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, numberOfTicks: Int) {
+        self.init(numberOfTicks: numberOfTicks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    private func _set(_ only: Bool, _ neutral: Float, _ range: ClosedRange<Float>) { allowsTickValuesOnly = only; neutralValue = neutral; enabledRange = range }
+    public var enabledRange: ClosedRange<Float> {
+        get { minimumEnabledValue ... maximumEnabledValue }
+        set { minimumEnabledValue = newValue.lowerBound; maximumEnabledValue = newValue.upperBound }
+    }
+}
+
+extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
+
+extension UIGraphicsPDFRenderer {
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
+        try pdfData(actions: actions).write(to: url, options: .atomic)
+    }
+}
+
+extension UIViewController.Transition {
+    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
+}

@@ -45,6 +45,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   NSMutableDictionary<NSNumber *, NSArray *> *_rooms;                          // by index: the provider and the attachment that keeps its place
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
+- (BOOL)isWritingToolsActive { return NO; }
 @synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }

@@ -80,6 +80,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic) BOOL supportsAdaptiveImageGlyph;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
+/// Always NO: there are no writing tools here.
+@property(nonatomic, readonly, getter=isWritingToolsActive) BOOL writingToolsActive;
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;
 @property(nonatomic) UITextSmartDashesType smartDashesType;
 @property(nonatomic) UITextSmartInsertDeleteType smartInsertDeleteType;
