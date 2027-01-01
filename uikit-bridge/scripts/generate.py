@@ -989,6 +989,8 @@ class Generator:
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
         table["?overloads"] = self.overloads
+        # For #selector(UIScrollViewDelegate.scrollViewDidScroll(_:))
+        table.update({"@" + n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.protocol_decls})
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v or k in self.class_decls}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")
         print(f"{len(self.w.classes)} classes, {len(self.w.protocols)} protocols, {len(names)} selectors, {len(set(self.skipped))} skipped")

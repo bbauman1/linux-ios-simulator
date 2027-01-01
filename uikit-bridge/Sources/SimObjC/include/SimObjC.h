@@ -66,6 +66,7 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+void so_touches_above(void *view, void *_Nullable above);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);

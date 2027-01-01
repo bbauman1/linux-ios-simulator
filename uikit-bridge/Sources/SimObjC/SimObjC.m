@@ -457,6 +457,7 @@ void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void
   objc_setAssociatedObject((id)controller, &kBox, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   objc_setAssociatedObject((id)controller, sel_registerName("simDismissOutside"), ^BOOL { return f(box->context); }, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
+void so_touches_above(void *view, void *above) { objc_setAssociatedObject((id)view, sel_registerName("simTouchesAbove"), (id)above, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 void so_launch_with(void *d, void (*f)(void)) { SIMHostLaunchWith((__bridge id)d, ^{ f(); }); }
 extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {

@@ -251,6 +251,8 @@ public enum ToolSteps {
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
             || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
+            // Watching a property by its key path
+            || text.contains(#/\b(observe\(|(publisher|ChangeValue)\(for:)\s*\\/#.wordBoundaryKind(.simple))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // A plain constant of a type on the main actor, which code outside of it reads

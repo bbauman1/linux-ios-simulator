@@ -134,3 +134,82 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
+
+// Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
+// at first, and none of its three has a number formatter unless the app sets one, so they answered nil. The texts are those of Swift's
+// Foundation on Linux, in English.
+typedef struct { NSInteger unit; const char *brief, *medium, *one, *many; } SIMUnit;
+static NSString *unitName(const SIMUnit *units, NSInteger unit, NSFormattingUnitStyle style, BOOL one) {
+  for (; units->medium; units++) if (units->unit == unit)
+    return @(style == NSFormattingUnitStyleShort ? units->brief : style == NSFormattingUnitStyleLong ? one ? units->one : units->many : units->medium);
+  return @"";
+}
+static NSString *withUnit(NSNumberFormatter *numbers, const SIMUnit *units, double value, NSInteger unit, NSFormattingUnitStyle style) {
+  NSString *number = [numbers stringFromNumber:@(value)] ?: @"";
+  return [NSString stringWithFormat:style == NSFormattingUnitStyleShort ? @"%@%@" : @"%@ %@", number, unitName(units, unit, style, value == 1)];
+}
+static NSNumberFormatter *unitNumbers(void) {
+  NSNumberFormatter *numbers = [[NSNumberFormatter alloc] init];
+  numbers.numberStyle = NSNumberFormatterDecimalStyle;
+  return numbers;
+}
+static const SIMUnit lengths[] = {
+  {NSLengthFormatterUnitMillimeter, "mm", "mm", "millimeter", "millimeters"}, {NSLengthFormatterUnitCentimeter, "cm", "cm", "centimeter", "centimeters"},
+  {NSLengthFormatterUnitMeter, "m", "m", "meter", "meters"}, {NSLengthFormatterUnitKilometer, "km", "km", "kilometer", "kilometers"},
+  {NSLengthFormatterUnitInch, "\u2033", "in", "inch", "inches"}, {NSLengthFormatterUnitFoot, "\u2032", "ft", "foot", "feet"},
+  {NSLengthFormatterUnitYard, "yd", "yd", "yard", "yards"}, {NSLengthFormatterUnitMile, "mi", "mi", "mile", "miles"}, {0}};
+static const SIMUnit energies[] = {
+  {NSEnergyFormatterUnitJoule, "J", "J", "joule", "joules"}, {NSEnergyFormatterUnitKilojoule, "kJ", "kJ", "kilojoule", "kilojoules"},
+  {NSEnergyFormatterUnitCalorie, "cal", "cal", "calorie", "calories"}, {NSEnergyFormatterUnitKilocalorie, "kcal", "kcal", "kilocalorie", "kilocalories"}, {0}};
+static const SIMUnit masses[] = {
+  {NSMassFormatterUnitGram, "g", "g", "gram", "grams"}, {NSMassFormatterUnitKilogram, "kg", "kg", "kilogram", "kilograms"},
+  {NSMassFormatterUnitOunce, "oz", "oz", "ounce", "ounces"}, {NSMassFormatterUnitPound, "#", "lb", "pound", "pounds"},
+  {NSMassFormatterUnitStone, "st", "st", "stone", "stones"}, {0}};
+
+#define UNITS(Kind, units, fromBase, unitFromBase, choose) \
+- (NSNumberFormatter *)numberFormatter { \
+  if (!_numberFormatter) self.numberFormatter = unitNumbers(); \
+  return _numberFormatter; \
+} \
+- (NSString *)unitStringFromValue:(double)value unit:(Kind##Unit)unit { return unitName(units, unit, self.unitStyle, value == 1); } \
+- (NSString *)fromBase:(double)value { \
+  Kind##Unit unit; \
+  choose \
+  return [self stringFromValue:value unit:unit]; \
+} \
+- (NSString *)unitFromBase:(double)value usedUnit:(Kind##Unit *)used { \
+  Kind##Unit unit; \
+  choose \
+  if (used) *used = unit; \
+  return [self unitStringFromValue:value unit:unit]; \
+} \
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self fromBase:[value doubleValue]] : nil; }
+
+@implementation NSLengthFormatter (AppleNames)
+UNITS(NSLengthFormatter, lengths, stringFromMeters, unitStringFromMeters,
+  if (self.isForPersonHeightUse) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else if (value > 1000 || value < 0) { unit = NSLengthFormatterUnitKilometer; value /= 1000; }
+  else if (value > 1) unit = NSLengthFormatterUnitMeter;
+  else if (value > 0.01) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else { unit = NSLengthFormatterUnitMillimeter; value *= 1000; })
+- (NSString *)stringFromValue:(double)value unit:(NSLengthFormatterUnit)unit { return withUnit(self.numberFormatter, lengths, value, unit, self.unitStyle); }
+@end
+@implementation NSEnergyFormatter (AppleNames)
+UNITS(NSEnergyFormatter, energies, stringFromJoules, unitStringFromJoules,
+  if (value > 1000 || value <= 0) { unit = NSEnergyFormatterUnitKilojoule; value /= 1000; }
+  else unit = NSEnergyFormatterUnitJoule;)
+- (NSString *)stringFromValue:(double)value unit:(NSEnergyFormatterUnit)unit { return withUnit(self.numberFormatter, energies, value, unit, self.unitStyle); }
+@end
+@implementation NSMassFormatter (AppleNames)
++ (void)load { class_setSuperclass(self, [NSFormatter class]); }
+UNITS(NSMassFormatter, masses, stringFromKilograms, unitStringFromKilograms,
+  if (value > 1 || value <= 0) unit = NSMassFormatterUnitKilogram;
+  else { unit = NSMassFormatterUnitGram; value *= 1000; })
+// Stones come with the pounds that are left.
+- (NSString *)stringFromValue:(double)value unit:(NSMassFormatterUnit)unit {
+  double whole = trunc(value), pounds = fabs(value - whole) * 14;
+  if (unit != NSMassFormatterUnitStone || pounds == 0) return withUnit(self.numberFormatter, masses, value, unit, self.unitStyle);
+  return [NSString stringWithFormat:self.unitStyle == NSFormattingUnitStyleShort ? @"%@ %@" : @"%@, %@", withUnit(self.numberFormatter, masses, whole, unit, self.unitStyle),
+                                    withUnit(self.numberFormatter, masses, pounds, NSMassFormatterUnitPound, self.unitStyle)];
+}
+@end

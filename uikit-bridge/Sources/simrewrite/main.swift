@@ -678,6 +678,29 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
+    /// Key-value observing: a stored property that is `dynamic` tells about each change. See PropertyWatching.swift in frameworks/.
+    private func tellWatchers(_ n: VariableDeclSyntax) {
+        guard n.bindingSpecifier.text == "var", n.modifiers.contains(where: { $0.name.text == "dynamic" }), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true,
+              !n.modifiers.contains(where: { ["static", "class", "override", "lazy"].contains($0.name.text) }), argument(of: n.attributes, "NSManaged") == nil else { return }
+        for b in n.bindings {
+            guard let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text.trimmingCharacters(in: ["`"]) else { continue }
+            let given = argument(of: n.attributes, "objc") ?? "", name = given.isEmpty ? id : given
+            // Key paths know the name in Swift, and strings the one in Objective-C.
+            func call(_ old: String) -> String { Set([id, name]).sorted().map { "_simChanged(self, \"\($0)\", \(old))" }.joined(separator: "; ") }
+            if b.accessorBlock == nil {
+                let end = b.endPositionBeforeTrailingTrivia.utf8Offset
+                edits.append((end..<end, " { didSet { \(call("oldValue")) } }"))
+            } else if let observers = observers(b) {
+                if let o = observers.first(where: { $0.accessorSpecifier.text == "didSet" }), let body = o.body {
+                    let start = body.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset  // after the app's own code
+                    edits.append((start..<start, " defer { \(call(o.parameters?.name.text ?? "oldValue")) };"))
+                } else {
+                    let end = b.accessorBlock!.rightBrace.positionAfterSkippingLeadingTrivia.utf8Offset
+                    edits.append((end..<end, " didSet { \(call("oldValue")) } "))
+                }
+            }
+        }
+    }
     /// A stored property for a timer or another source of Dispatch. Apple's are Sendable, so also a `deinit` may cancel one; those of Swift for Linux are not.
     private func isDispatchSource(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
         guard let type = b.typeAnnotation?.type.trimmedDescription, type.contains("DispatchSource"), !type.contains("["), !type.contains("->"), b.accessorBlock == nil, n.bindings.count == 1,
@@ -696,6 +719,7 @@ final class Rewriter: SyntaxVisitor {
         }
     }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        tellWatchers(n)
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
@@ -793,6 +817,15 @@ final class Rewriter: SyntaxVisitor {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
         return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
     }
+    /// An optional member of a protocol, such as a text input's keyboardAppearance, is an optional on Apple's platforms: `case .dark?:`
+    override func visit(_ n: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
+        if let member = n.subject.as(MemberAccessExprSyntax.self), member.base != nil, Self.textTraits.contains(member.declName.baseName.text),
+           n.cases.contains(where: { $0.as(SwitchCaseSyntax.self)?.label.as(SwitchCaseLabelSyntax.self)?.caseItems.contains { $0.pattern.trimmedDescription.hasSuffix("?") } == true }) {
+            let place = range(n.subject); edits.append((place.lowerBound..<place.lowerBound, "_optional(")); edits.append((place.upperBound..<place.upperBound, ")"))
+        }
+        return .visitChildren
+    }
+    private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
         if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
@@ -1107,6 +1140,18 @@ final class Rewriter: SyntaxVisitor {
             let closure = n.trailingClosure ?? n.arguments.first?.expression.as(ClosureExprSyntax.self)
             if closure.map({ $0.signature?.attributes.trimmedDescription.contains("@MainActor") == true }) ?? true { edits.append((range(n.calledExpression), "FoundationAdditions._simObserved")) }
         }
+        // Whoever watches a property has to know its name, which a key path keeps to itself on Linux.
+        if let a = n.arguments.first, let k = a.expression.as(KeyPathExprSyntax.self), let called = n.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+           a.label == nil ? called == "observe" : a.label!.text == "for" && ["publisher", "willChangeValue", "didChangeValue"].contains(called) {
+            var names: [String] = [], isPlain = true
+            for c in k.components {
+                if let p = c.component.as(KeyPathPropertyComponentSyntax.self) { names.append(p.declName.baseName.text) } else if !c.component.is(KeyPathOptionalComponentSyntax.self) { isPlain = false }
+            }
+            if isPlain, !names.isEmpty {
+                let r = range(k)
+                edits.append((r.lowerBound..<r.lowerBound, "_simNamed(")); edits.append((r.upperBound..<r.upperBound, ", \"\(names.joined(separator: "."))\")"))
+            }
+        }
         // Foundation for Linux gives an optional here
         if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
@@ -1218,9 +1263,10 @@ final class Rewriter: SyntaxVisitor {
             if let labels { return t[swiftName(base, labels)] }
             return t[base + "()"] ?? t.filter { $0.key.hasPrefix(base + "(") }.min { $0.key < $1.key }?.value
         }
-        if let owner, let s = known(framework[owner]) { return s }
+        if let owner, let s = known(framework[owner] ?? protocols[owner]) { return s }
         if let s = module.sorted(by: { $0.key < $1.key }).lazy.compactMap({ find($0.value) }).first { return s }
         if let s = framework.sorted(by: { $0.key < $1.key }).lazy.compactMap({ known($0.value) }).first { return s }
+        if let s = protocols.sorted(by: { $0.key < $1.key }).lazy.compactMap({ known($0.value) }).first { return s }
         return objcName(base, labels ?? [])
     }
 }
@@ -1469,6 +1515,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
 /// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
 var internalImports = false
+/// The Objective-C names of the methods in UIKit's protocols
+nonisolated(unsafe) var protocols: [String: [String: String]] = [:]
 /// For the compiler that knows Objective-C: only casts between UIFont and CTFont
 var onlyCasts = false
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
@@ -1485,6 +1533,7 @@ while let a = arguments.next() {
     }
 }
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
+for name in framework.keys where name.hasPrefix("@") { protocols[String(name.dropFirst())] = framework.removeValue(forKey: name) }
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
 for (name, at) in framework.removeValue(forKey: "?overloads") ?? [:] { overloads[name] = Int(at) }
 // MapKit is written in Swift, so these are not in that file.

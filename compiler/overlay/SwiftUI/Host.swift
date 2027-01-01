@@ -74,6 +74,9 @@ protocol _SIMActing: UIView { func _acted() }
 /// For a view that has another safe area now.
 @MainActor func _simSafeAreaChanged(_ v: UIView) { _ = v.perform(Selector("simSafeAreaChanged")) }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
+@MainActor func _simTouchesAbove(_ v: UIView, _ above: UIView?) {
+  objc_setAssociatedObject(v, unsafeBitCast(Selector("simTouchesAbove"), to: UnsafeRawPointer.self), above, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+}
 @MainActor func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
   let block: @convention(block) () -> Bool = run
   objc_setAssociatedObject(c, unsafeBitCast(Selector("simDismissOutside"), to: UnsafeRawPointer.self), block, .OBJC_ASSOCIATION_COPY_NONATOMIC)

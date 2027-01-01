@@ -5573,6 +5573,43 @@ static void TestTableEditing(NSString *root) {
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 - (id)interactionControllerForDismissal:(id)a { return _hand; }
 @end
+// A side menu: the page behind goes into the stage as well, and slides away without being covered.
+@interface SideMenu : Slider
+@end
+@implementation SideMenu
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  BOOL back = self.back;
+  UIView *page = [c viewControllerForKey:back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey].view;
+  UIView *menu = [c viewControllerForKey:back ? UITransitionContextFromViewControllerKey : UITransitionContextToViewControllerKey].view;
+  if (!back) { [c.containerView addSubview:page]; [c.containerView addSubview:menu]; menu.frame = CGRectMake(0, 0, 250, c.containerView.bounds.size.height); menu.layer.zPosition = -1; }
+  [UIView animateWithDuration:0.4 animations:^{ page.transform = back ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(250, 0); }
+                   completion:^(BOOL f) { [c completeTransition:!c.transitionWasCancelled]; }];
+}
+@end
+static void TestSideMenu(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  UIView *home = a.view.superview;
+  SideMenu *d = [SideMenu new];
+  b.modalPresentationStyle = UIModalPresentationOverFullScreen;
+  b.transitioningDelegate = d;
+  [a presentViewController:b animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(d.ended == 1 && a.view.superview == b.view.superview && a.view.superview != home);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  // A swipe that is given up leaves both where they are.
+  d.hand = [UIPercentDrivenInteractiveTransition new];
+  [a dismissViewControllerAnimated:YES completion:nil];
+  [d.hand updateInteractiveTransition:0.3]; SIMHostAdvance(0.1);
+  [d.hand cancelInteractiveTransition]; SIMHostAdvance(1);
+  CHECK(d.ended == -1 && a.presentedViewController == b && a.view.superview == b.view.superview);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  d.hand = nil;
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && a.view.superview == home && !b.view.superview);
+  NEAR(a.view.frame.origin.x, 0, 0.01);
+}
 @interface Page : UIViewController
 @property(nonatomic) NSMutableString *log;
 @end
@@ -5583,9 +5620,9 @@ static void TestTableEditing(NSString *root) {
 @end
 static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentationLayer ?: v.layer; (void)p; return l.affineTransform.ty; }
 // A side menu below the page that it pushes away: the page moves into the container and stays there until the menu closes.
-@interface SideMenu : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
+@interface PushingMenu : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
 @end
-@implementation SideMenu { BOOL _back; __weak UIView *_home; }
+@implementation PushingMenu { BOOL _back; __weak UIView *_home; }
 - (NSTimeInterval)transitionDuration:(id)c { return 0.2; }
 - (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
   UIViewController *page = [c viewControllerForKey:_back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey];
@@ -5606,7 +5643,7 @@ static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentatio
 - (id)animationControllerForPresentedController:(UIViewController *)p presentingController:(UIViewController *)q sourceController:(UIViewController *)s { _back = NO; return self; }
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 @end
-static void TestSideMenu(void) {
+static void TestPushingMenu(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
   UIViewController *page = [UIViewController new], *menu = [UIViewController new];
@@ -5614,7 +5651,7 @@ static void TestSideMenu(void) {
   w.rootViewController = page;
   [w makeKeyAndVisible];
   SIMHostAdvance(0.1);
-  SideMenu *side = [SideMenu new];
+  PushingMenu *side = [PushingMenu new];
   UIView *home = page.view.superview;
   menu.view.backgroundColor = UIColor.redColor;
   menu.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -6286,6 +6323,7 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -6302,6 +6340,15 @@ static void TestMoreNames(NSString *root) {
   in.backgroundColor = UIColor.greenColor;
   [v addSubview:in];
   [r addSubview:v];
+  // A view that is moved behind its siblings still covers the tiles.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new];
+  plain.scale = 1;
+  for (NSNumber *z in @[ @0, @-1, @-30 ]) {
+    in.layer.zPosition = z.doubleValue;
+    SIMHostAdvance(0.05);
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+    CHECK(PixelAt(drawn, 50, 30, 1) > 0.9 && PixelAt(drawn, 50, 30, 0) < 0.1 && PixelAt(drawn, 25, 5, 0) > 0.9, "z %@: %g %g", z, PixelAt(drawn, 50, 30, 0), PixelAt(drawn, 25, 5, 0));
+  }
   const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
   CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];
@@ -11477,8 +11524,8 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+    TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestPushingMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
@@ -11558,7 +11605,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir); TestLiquidLens(dir);
-    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();
