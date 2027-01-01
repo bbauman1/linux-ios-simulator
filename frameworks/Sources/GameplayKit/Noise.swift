@@ -1,5 +1,5 @@
 import Foundation
-import simd
+@_exported import simd
 
 // Procedural noise: sources make a field of numbers in space, noises change and join fields, maps sample a flat part.
 // The numbers for a seed are ours: they look like GameplayKit's but aren't the same.
