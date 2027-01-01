@@ -79,60 +79,10 @@ public func fcntl(_ fd: Int32, _ command: Int32, _ value: Int32) -> Int32 {
 }
 public func fcntl(_ fd: Int32, _ command: Int32, _ value: UnsafeMutableRawPointer) -> Int32 {
   guard command == F_GETPATH else { return Glibc.fcntl(fd, command, value) }
-  let path = value.assumingMemoryBound(to: CChar.self), n = readlink("/proc/self/fd/\(fd)", path, Int(PATH_MAX) - 1)
+  let path = value.assumingMemoryBound(to: CChar.self), n = readlink("/proc/self/fd/\(fd)", path, 1023)  // a buffer has Apple's MAXPATHLEN
   guard n >= 0 else { return -1 }
   path[n] = 0
   return 0
-}
-
-// MARK: Folders. glibc keeps DIR secret, which Swift shows as OpaquePointer.
-public struct DIR { var _unused: Int32 }
-@_disfavoredOverload public func opendir(_ path: UnsafePointer<CChar>!) -> UnsafeMutablePointer<DIR>! { (Glibc.opendir(path) as OpaquePointer?).map { .init($0) } }
-@_disfavoredOverload public func fdopendir(_ fd: Int32) -> UnsafeMutablePointer<DIR>! { (Glibc.fdopendir(fd) as OpaquePointer?).map { .init($0) } }
-public func readdir(_ folder: UnsafeMutablePointer<DIR>!) -> UnsafeMutablePointer<dirent>! { Glibc.readdir(OpaquePointer(folder)) }
-public func rewinddir(_ folder: UnsafeMutablePointer<DIR>!) { Glibc.rewinddir(OpaquePointer(folder)) }
-public func dirfd(_ folder: UnsafeMutablePointer<DIR>!) -> Int32 { Glibc.dirfd(OpaquePointer(folder)) }
-@discardableResult public func closedir(_ folder: UnsafeMutablePointer<DIR>!) -> Int32 { Glibc.closedir(OpaquePointer(folder)) }
-
-// MARK: Copies
-public typealias copyfile_flags_t = UInt32
-public typealias copyfile_state_t = OpaquePointer
-public let COPYFILE_ACL: Int32 = 1, COPYFILE_STAT: Int32 = 2, COPYFILE_XATTR: Int32 = 4, COPYFILE_DATA: Int32 = 8
-public let COPYFILE_SECURITY: Int32 = 3, COPYFILE_METADATA: Int32 = 7, COPYFILE_ALL: Int32 = 15
-public let COPYFILE_EXCL: Int32 = 1 << 17, COPYFILE_CLONE: Int32 = 1 << 24, COPYFILE_CLONE_FORCE: Int32 = 1 << 25
-public let CLONE_NOFOLLOW: Int32 = 1
-/// Copies the contents, and the permissions if asked. Not the extended attributes.
-public func fcopyfile(_ from: Int32, _ to: Int32, _ state: copyfile_state_t?, _ flags: copyfile_flags_t) -> Int32 {
-  var info = Glibc.stat()
-  guard fstat(from, &info) == 0 else { return -1 }
-  if flags & copyfile_flags_t(COPYFILE_DATA) != 0 {
-    var offset: Int = Glibc.lseek(from, 0, SEEK_CUR)
-    while true {
-      let n = sendfile(to, from, &offset, 1 << 30)
-      if n < 0 { if errno == EINTR { continue }; return -1 }
-      if n == 0 { break }
-    }
-  }
-  if flags & copyfile_flags_t(COPYFILE_STAT) != 0, Glibc.fchmod(to, info._mode & 0o7777) != 0 { return -1 }
-  return 0
-}
-public func copyfile(_ from: UnsafePointer<CChar>!, _ to: UnsafePointer<CChar>!, _ state: copyfile_state_t?, _ flags: copyfile_flags_t) -> Int32 {
-  let a = Glibc.open(from, O_RDONLY | O_CLOEXEC)
-  guard a >= 0 else { return -1 }
-  defer { close(a) }
-  let alone = flags & copyfile_flags_t(COPYFILE_EXCL | COPYFILE_CLONE | COPYFILE_CLONE_FORCE) != 0
-  let b = Glibc.open(to, O_WRONLY | O_CREAT | O_CLOEXEC | (alone ? O_EXCL : O_TRUNC), 0o600)
-  guard b >= 0 else { return -1 }
-  defer { close(b) }
-  return fcopyfile(a, b, state, flags & copyfile_flags_t(COPYFILE_CLONE | COPYFILE_CLONE_FORCE) != 0 ? copyfile_flags_t(COPYFILE_ALL) : flags)
-}
-/// A clone is a full copy here, and only of a file.
-public func clonefile(_ from: UnsafePointer<CChar>!, _ to: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 { copyfile(from, to, nil, copyfile_flags_t(COPYFILE_CLONE)) }
-public func fclonefileat(_ from: Int32, _ folder: Int32, _ to: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 {
-  let fd = Glibc.openat(folder, to, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
-  guard fd >= 0 else { return -1 }
-  defer { close(fd) }
-  return fcopyfile(from, fd, nil, copyfile_flags_t(COPYFILE_ALL))
 }
 
 // MARK: Priorities of reading and writing, which Linux decides itself
