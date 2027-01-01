@@ -2,6 +2,9 @@ import UIKit
 import CoreImage
 
 extension UIImage {
+  // UIKit has the forms without async.
+  public func byPreparingForDisplay() async -> UIImage? { self }
+  public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
   /// Drawn right away. `ciImage` is always nil, as for images that have a cgImage on iOS.
   public convenience init(ciImage: CIImage, scale: CGFloat = 1, orientation: UIImage.Orientation = .up) {
     let area = ciImage.extent.isInfinite ? CGRect(x: 0, y: 0, width: 1, height: 1) : ciImage.extent
