@@ -384,7 +384,7 @@ public struct NavigationStack<Data, Root: View>: View {
             BottomBar(bar: bar, title: title).zIndex(1)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
-        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat))
+        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
