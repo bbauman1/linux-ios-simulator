@@ -668,7 +668,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     UIView *still = [w snapshotViewAfterScreenUpdates:YES];
     [self->_backdrop addSubview:still];
     self->_dim = [[UIView alloc] initWithFrame:w.bounds];
-    self->_dim.backgroundColor = plain ? [UIColor colorWithWhite:0 alpha:0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
+    self->_dim.backgroundColor = plain ? [UIColor colorWithWhite:0 alpha:self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
     self->_dim.alpha = 0;
     self->_backdrop.userInteractionEnabled = self->_dim.userInteractionEnabled = self->_held.userInteractionEnabled = NO;
     [self addSubview:self->_backdrop];

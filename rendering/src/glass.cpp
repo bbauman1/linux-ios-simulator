@@ -29,7 +29,10 @@
 namespace {
 constexpr float kWideSigma = 15, kWideCell = 4;  // points
 // Large glass also takes some of its tone from far around: this much of a very wide blur. Its other blur is a little narrower.
-constexpr float kFarWeight = 0.2f, kFarSigma = 50, kFarNear = 12;
+// What lies further out than `margin` in render() counts as more of the same, which is as close to Apple's as reading further.
+constexpr float kFarNear = 12;
+struct Far { float weight, sigma; };
+constexpr Far kFar = {0.2f, 50}, kFarFrosted = {0.1f, 70};
 
 // Colour response of regular glass, for shapes 44, 62 and 160 or more points across.
 // out = 1, a, b, aa, bb, ab, S, W, SS, WW, SW; a and b are the luminance of S and W.
@@ -42,11 +45,13 @@ constexpr float kResponse[2][3][11] = {
      {}}};  // see kLarge
 // Large glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
 // the pages of glass-probe and test-apps/14-glass-swiftui (-page glass-menus and tinted). Dark, light, and light frosted.
-// out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S
-constexpr float kLarge[3][12] = {
-    {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f},
-    {0.5299f, 0.4838f, 0.2065f, -0.2478f, 0.9864f, -0.0265f, -0.1668f, 0.0015f, 0.0601f, 0, 0.0028f, -0.0458f},
-    {0.5339f, 0.4734f, 0.1577f, -0.1718f, 1.0834f, -0.0969f, -0.0486f, 0, 0, 0, 0, 0}};
+// On frosted glass the colour of the very wide blur F comes on top once more, strongest where it is bright: near a cyan card, a white menu is cyan.
+// out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S, F - luminance of F, b times that
+constexpr float kLarge[4][14] = {
+    {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f, 0, 0},
+    {0.5299f, 0.4838f, 0.2065f, -0.2478f, 0.9864f, -0.0265f, -0.1668f, 0.0015f, 0.0601f, 0, 0.0028f, -0.0458f, 0, 0},
+    {0.531f, 0.5428f, -0.0623f, -0.0158f, 1.2517f, -0.5577f, 0, 0, 0, 0, 0, 0, -0.3601f, 0.7049f},
+    {0.1299f, 0.8427f, -0.3121f, -0.1939f, 1.161f, -0.257f, 0, 0, 0, 0, 0, 0, 0.204f, -0.638f}};
 // The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
 // hardly stronger than that; past it the fit would turn back and make black letters white.
 constexpr float kFarthest = 0.5f;
@@ -612,6 +617,7 @@ void halve(const View &in, Bits &out) {
 struct Wide {
     int w = 0, h = 0, cell = 1;
     std::vector<float> v, t;  // rows of w reds, w greens, w blues, 0...1
+    std::vector<float> far;   // the very wide one that is part of it, empty if there is none
 };
 SR_CLONES void add_row(uint16_t *sum, const uint8_t *row, int n) { for (int i = 0; i < n; i++) sum[i] = (uint16_t)(sum[i] + row[i]); }
 SR_CLONES void mix_rows(const float *__restrict a, const float *__restrict b, float t, float *__restrict out, int n) { for (int i = 0; i < n; i++) out[i] = a[i] * (1 - t) + b[i] * t; }
@@ -632,22 +638,24 @@ void add_far(Wide &o, const std::vector<float> &cells, float sigma, float weight
     for (int y = 0; y < h; y++) for (int i = -r; i <= r; i++) add_scaled(&b[(size_t)(y * 3 * w)], &a[(size_t)(std::clamp(y + i, 0, h - 1) * 3 * w)], k[(size_t)std::abs(i)], w * 3);
     std::fill(a.begin(), a.end(), 0.f);
     for (int y = 0; y < h * 3; y++) for (int x = 0; x < w; x++) for (int i = -r; i <= r; i++) a[(size_t)(y * w + x)] += b[(size_t)(y * w + std::clamp(x + i, 0, w - 1))] * k[(size_t)std::abs(i)];
+    o.far.resize(o.v.size());
     for (int y = 0; y < o.h; y++) {
         const float v = std::clamp(((float)y + 0.5f) / 4 - 0.5f, 0.f, (float)(h - 1));
         const int j = std::min((int)v, std::max(0, h - 2)), below = h > 1;
         for (int c = 0; c < 3; c++) {
             const float *p = &a[(size_t)((j * 3 + c) * w)], *q = &a[(size_t)(((j + below) * 3 + c) * w)];
-            float *to = &o.v[(size_t)((y * 3 + c) * o.w)];
+            float *to = &o.v[(size_t)((y * 3 + c) * o.w)], *far = &o.far[(size_t)((y * 3 + c) * o.w)];
             for (int x = 0; x < o.w; x++) {
                 const float u = std::clamp(((float)x + 0.5f) / 4 - 0.5f, 0.f, (float)(w - 1));
                 const int i = std::min((int)u, std::max(0, w - 2)), next = w > 1;
-                to[x] += weight * (mix(mix(p[i], p[i + next], u - (float)i), mix(q[i], q[i + next], u - (float)i), v - (float)j) - to[x]);
+                far[x] = mix(mix(p[i], p[i + next], u - (float)i), mix(q[i], q[i + next], u - (float)i), v - (float)j);
+                to[x] += weight * (far[x] - to[x]);
             }
         }
     }
 }
-// `far`: how much of kFarWeight counts.
-void widen(const View &in, float scale, float far, Wide &o) {
+// `far`: how much of `more` counts.
+void widen(const View &in, float scale, float far, const Far &more, Wide &o) {
     o.cell = std::max(1, (int)std::lround(kWideCell * scale));
     o.w = (in.w + o.cell - 1) / o.cell;
     o.h = (in.h + o.cell - 1) / o.cell;
@@ -688,7 +696,8 @@ void widen(const View &in, float scale, float far, Wide &o) {
         for (int x = 0; x < pw; x++) pad[(size_t)x] = from[std::clamp(x - r, 0, o.w - 1)];
         for (int i = 0; i <= 2 * r; i++) add_scaled(&o.v[(size_t)y * (size_t)o.w], &pad[(size_t)i], k[(size_t)std::abs(i - r)], o.w);
     }
-    if (far > 0) add_far(o, cells, kFarSigma * scale / (float)o.cell, kFarWeight * far);
+    o.far.clear();
+    if (far > 0) add_far(o, cells, more.sigma * scale / (float)o.cell, more.weight * far);
 }
 
 // ---------------------------------------------------------------- shading
@@ -775,7 +784,7 @@ struct Shade {
     float alpha;
 };
 constexpr int kPlanes = 8;  // base, gain, one lift, and the luminance for the tint
-SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int stride) {
+SR_CLONES void response(const Shade &f, const float *w, const float *far, float *out, int n, int stride) {
     const float k0 = f.k[0], ka = f.k[1], kb = f.k[2], kbb = f.k[4], kab = f.k[5], ks = f.k[6], kw = f.k[7], kww = f.k[9], ksw = f.k[10];
     for (int i = 0; i < n; i++) out[6 * stride + i] = 0.2126f * w[i] + 0.7152f * w[stride + i] + 0.0722f * w[2 * stride + i];
     for (int c = 0; c < 3; c++) {
@@ -793,6 +802,8 @@ SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int s
             out[c * stride + i] = rest * out[c * stride + i] + t * own;
             out[(3 + c) * stride + i] = rest * out[(3 + c) * stride + i] + t * (k[10] + b * k[11]);
         }
+        for (int c = 0; c < 3; c++) for (int i = 0; i < n; i++)
+            out[c * stride + i] += t * (k[12] + out[6 * stride + i] * k[13]) * (far[c * stride + i] - (0.2126f * far[i] + 0.7152f * far[stride + i] + 0.0722f * far[2 * stride + i]));
     }
     const float lift = mix(ka, f.large[7], f.deep), lift_b = mix(kab, f.large[8], f.deep);
     for (int i = 0; i < n; i++) {
@@ -1012,6 +1023,7 @@ struct GlassCache::Data {
     int near_w = 0;
     Bits soft, half, half2, out, below;  // `below`: what a lens lies on, without its contents; empty if that is not known
     Wide wide;
+    std::vector<float> far_knots;   // the same of its very wide part, for large glass
     std::vector<float> wide_knots;  // the wide blur at every eighth column of the glass: for each of its rows, `knots` reds, greens and blues
     int knots = 0;
 };
@@ -1082,11 +1094,12 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     } else {
         // The lens only reads inwards.
         if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.soft);
-        widen(back, style.scale, big, d.wide);
+        widen(back, style.scale, big, style.kind == SR_GLASS_FROSTED ? kFarFrosted : kFar, d.wide);
         // Where the knots fall between the cells.
         const int w = d.map.box.width(), n = w / kKnot + 1, next = d.wide.w > 1;
         d.knots = n;
         d.wide_knots.resize((size_t)(n * 3 * d.wide.h));
+        d.far_knots.resize(d.wide.far.empty() ? 0 : d.wide_knots.size());
         for (int j = 0; j < n; j++) {
             float u = std::clamp(((float)(j * kKnot + d.map.box.fLeft - d.source.fLeft) + 0.5f) / (float)d.wide.cell - 0.5f, 0.f, (float)(d.wide.w - 1));
             int i = std::clamp((int)u, 0, std::max(0, d.wide.w - 2));
@@ -1094,6 +1107,9 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
             for (int row = 0; row < 3 * d.wide.h; row++) {
                 const float *from = &d.wide.v[(size_t)(row * d.wide.w + i)];
                 d.wide_knots[(size_t)(row * n + j)] = mix(from[0], from[next], t);
+                if (d.wide.far.empty()) continue;
+                from = &d.wide.far[(size_t)(row * d.wide.w + i)];
+                d.far_knots[(size_t)(row * n + j)] = mix(from[0], from[next], t);
             }
         }
     }
@@ -1120,7 +1136,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     }
     auto &table = kResponse[style.dark ? 1 : 0];
     f.deep = big;
-    f.large = kLarge[style.dark ? 0 : f.frosted ? 2 : 1];
+    f.large = kLarge[f.frosted ? 2 + style.dark : !style.dark];
     for (int i = 0; i < 11; i++)
         f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : table[1][i];
     f.k[3] = mix(f.k[3], f.large[9], f.deep);
@@ -1178,7 +1194,7 @@ static void render_lens_row(const GlassCache::Data &d, int y, int x0, int x1, ui
 
 // Row y of the glass, columns x0 to x1 rounded out to whole runs, into `out` (a whole row of m.box).
 // What one row needs on the way.
-struct Lines { std::vector<float> wide_knots, knots, done; std::vector<uint32_t> out; };
+struct Lines { std::vector<float> wide_knots, far_knots, knots, done; std::vector<uint32_t> out; };
 static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
     const Map &m = d.map;
     const Map::Row &r = m.rows[(size_t)y];
@@ -1194,7 +1210,12 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
         int i = std::clamp((int)v, 0, std::max(0, wide.h - 2));
         const float *above = &d.wide_knots[(size_t)(i * 3 * n)];
         mix_rows(above, wide.h > 1 ? above + 3 * n : above, v - (float)i, l.wide_knots.data(), 3 * n);
-        response(f, l.wide_knots.data(), l.knots.data(), n, n);
+        if (!d.far_knots.empty()) {
+            const float *high = &d.far_knots[(size_t)(i * 3 * n)];
+            l.far_knots.resize((size_t)n * 3);
+            mix_rows(high, wide.h > 1 ? high + 3 * n : high, v - (float)i, l.far_knots.data(), 3 * n);
+        }
+        response(f, l.wide_knots.data(), l.far_knots.data(), l.knots.data(), n, n);
         if (f.frosted) {
             l.done.resize((size_t)n * 3);
             frosted_response(f, l.wide_knots.data(), l.knots.data(), l.done.data(), n);
