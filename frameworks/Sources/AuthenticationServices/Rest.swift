@@ -92,7 +92,8 @@ public protocol ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialProvider 
 extension ASAuthorizationPublicKeyCredentialRegistration {
   public var rawAttestationObject: Data? { nil }
 }
-open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, @unchecked Sendable {
+open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, ASAuthorizationPublicKeyCredentialRegistration, @unchecked Sendable {
+  public let rawClientDataJSON = Data(), credentialID = Data()  // No key can be plugged in, so there is never one.
   open var transports: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor.Transport] = []
   open var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationOutput? = nil
 }

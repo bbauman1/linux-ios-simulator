@@ -186,3 +186,7 @@ extension UIDeviceOrientation {
     public var isFlat: Bool { self == .faceUp || self == .faceDown }
     public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
 }
+extension NSAdaptiveImageGlyph {
+  /// What `imageContent` is: a HEIC file.
+  public class var contentType: UTType { .heic }
+}

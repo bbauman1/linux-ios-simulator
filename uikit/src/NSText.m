@@ -72,6 +72,10 @@ STYLE_FIELDS(GET)
   return tabs;
 }
 + (NSParagraphStyle *)defaultParagraphStyle { return [NSParagraphStyle new]; }
++ (NSWritingDirection)defaultWritingDirectionForLanguage:(NSString *)l {
+  if (!l) return SIMAppIsRightToLeft() ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
+  return [NSLocale characterDirectionForLanguage:l] == NSLocaleLanguageDirectionRightToLeft ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
+}
 - (instancetype)init { if ((self = [super init])) { _alignment = NSTextAlignmentNatural; _baseWritingDirection = NSWritingDirectionNatural; _tabStops = [NSParagraphStyle simDefaultTabs]; } return self; }
 - (void)simTake:(NSParagraphStyle *)p {
 #define TAKE(t, n, N) _##n = p->_##n;

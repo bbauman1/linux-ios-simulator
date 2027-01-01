@@ -51,6 +51,18 @@ kern_return_t mach_wait_until(uint64_t deadline) {
 // MARK: Memory
 kern_return_t host_page_size(host_t host, vm_size_t *size) { (void)host; *size = vm_page_size; return KERN_SUCCESS; }
 size_t malloc_size(const void *pointer) { return malloc_usable_size((void *)pointer); }
+int timingsafe_bcmp(const void *one, const void *other, size_t count) {
+  const volatile unsigned char *a = one, *b = other; unsigned char differs = 0;
+  for (size_t i = 0; i < count; i++) differs |= a[i] ^ b[i];
+  return differs != 0;
+}
+struct _malloc_zone_t { char unused; };
+malloc_zone_t *malloc_default_zone(void) { static malloc_zone_t zone; return &zone; }
+void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics) {
+  (void)zone; struct mallinfo2 now = mallinfo2();
+  size_t used = now.uordblks + now.hblkhd, all = now.arena + now.hblkhd;
+  *statistics = (malloc_statistics_t){.size_in_use = used, .max_size_in_use = used, .size_allocated = all};
+}
 int memset_s(void *target, size_t target_size, int value, size_t count) {
   if (!target) return EINVAL;
   size_t length = count < target_size ? count : target_size;

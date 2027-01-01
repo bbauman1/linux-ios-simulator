@@ -21,7 +21,7 @@ build() { # module sources...
 fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
 clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 rm -rf "$out/maps/shared"; mkdir -p "$out/maps/shared"; python3 -I "$here/coregraphics-shared.py" "$out/maps/shared"
-cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,GlyphNames,Encoding,PDF,PDFWriting}.swift "$out"/maps/shared/*.swift)
+cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{DataProviders,Font,GlyphNames,Encoding,PDF,PDFWriting}.swift "$out"/maps/shared/*.swift)
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like aren't names for Foundation's classes then
   rm -rf "$out/maps/cg"; mkdir -p "$out/maps/cg"
   for f in "${cg[@]}"; do sed -E 's/\bCF(Array|Data|String|URL)\b/NS\1/g' "$f" > "$out/maps/cg/$(basename "$f")"; done

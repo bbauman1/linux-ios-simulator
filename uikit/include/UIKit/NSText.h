@@ -92,6 +92,8 @@ typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMa
   NSWritingDirection _baseWritingDirection; NSLineBreakStrategy _lineBreakStrategy; NSArray *_tabStops; NSArray *_textLists;
 }
 @property(class, nonatomic, readonly) NSParagraphStyle *defaultParagraphStyle;
+/// How a language is written. Nil asks for the one the app runs in.
++ (NSWritingDirection)defaultWritingDirectionForLanguage:(nullable NSString *)languageName;
 @property(nonatomic, readonly) NSTextAlignment alignment;
 @property(nonatomic, readonly) NSLineBreakMode lineBreakMode;
 @property(nonatomic, readonly) CGFloat lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
