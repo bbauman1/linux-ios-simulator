@@ -10,7 +10,6 @@ module ObjectiveC [system] {
   module message {}
   module objc {}
   module NSObject {}
-  module NSObjCRuntime {}
 }
 module CoreFoundation [system] {
   header "CoreFoundation/CFCGTypes.h"
