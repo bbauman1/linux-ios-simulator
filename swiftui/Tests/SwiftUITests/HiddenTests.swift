@@ -72,6 +72,28 @@ import Testing
         #expect(isGone(shapes(card(20), sheet)[0]))
         #expect(!isGone(shapes(card(60), sheet)[0]))
     }
+    @Test func aShaderUnderASheetDrawsOnlyWhatShows() {
+        let sheet = solid(Path(roundedRect: CGRect(x: 0, y: 62, width: 402, height: 900), cornerRadius: 38))
+        var sky = solid(Path(window))
+        sky.shaders = [ShaderEffect(shader: Shader(function: ShaderFunction(library: .default, name: "sky"), arguments: []).resolve(in: EnvironmentValues()), kind: .color)]
+        let alone = shapes(sky)[0]
+        #expect(alone.shaders.count == 1 && alone.clip == nil)
+        let under = shapes(sky, sheet)[0], clip = under.clip?.boundingRect
+        #expect(under.shaders.isEmpty && under.children.count == 1 && under.children[0].shaders.count == 1)
+        #expect(clip.map { $0.minY == 0 && $0.width == 402 && $0.height > 170 && $0.height < 190 } == true)
+        #expect(isGone(shapes(sky, solid(Path(window)))[0]))
+        // The page is smaller while it is under the sheet.
+        var page = RenderNode(id: 9_003, frame: window)
+        page.children = [sky]
+        page.transforms = [.scale(x: 0.9, y: 0.9, anchor: .top)]
+        let small = shapes(page, sheet)[0]
+        #expect(small.transforms == page.transforms && small.children[0].children.count == 1)
+        #expect(small.children[0].clip.map { $0.boundingRect.maxY > 190 && $0.boundingRect.maxY < 200 } == true)
+        // Nothing in it hides what lies behind it.
+        #expect(!isGone(shapes(solid(Path(CGRect(x: 40, y: 300, width: 200, height: 200))), page)[0]))
+        page.transforms = [.rotation(radians: 0.1, anchor: .center)]
+        #expect(shapes(page, sheet)[0].children[0].shaders.count == 1)
+    }
     @Test func whatShowsFurtherOutStays() {
         let sheet = solid(Path(CGRect(x: 0, y: 200, width: 402, height: 674)))
         // The thing that throws the shadow stays, not only the group around it.

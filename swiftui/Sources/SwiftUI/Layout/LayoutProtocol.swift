@@ -71,6 +71,8 @@ public struct LayoutSubviews: Equatable, RandomAccessCollection {
     public var endIndex: Int { elements.count }
     public subscript(index: Int) -> LayoutSubview { elements[index] }
     public typealias SubSequence = Slice<LayoutSubviews>
+    public typealias Element = LayoutSubview
+    public typealias Index = Int
 }
 
 public struct LayoutProperties: Sendable {
@@ -151,6 +153,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
             childEnv = known.env
         } else {
             if childEnv.stackAxis == .vertical, env.isInList { childEnv.stacksControls = true }
+            if env.barRow == .item { childEnv.barRow = .stack }
             childEnvironment = (env.id, childEnv.stackAxis, childEnv)
         }
         child = reconcile(child, content, childEnv)

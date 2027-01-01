@@ -20,7 +20,6 @@ extension DisclosureGroupStyle where Self == AutomaticDisclosureGroupStyle { pub
 private struct DisclosureRows: View {
     let configuration: DisclosureGroupStyleConfiguration
     @Environment(\.isInList) private var isInList
-    @Environment(\.layoutDirection) private var direction
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if isInList {
@@ -39,7 +38,7 @@ private struct DisclosureRows: View {
                 configuration.label
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(TintShapeStyle())
-                    .rotationEffect(.degrees(configuration.isExpanded ? (direction == .rightToLeft ? -90 : 90) : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }

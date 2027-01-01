@@ -145,6 +145,9 @@ for path in (inc / "UIKit").glob("*.h"):
     for start in REFINED:
         text, k = re.subn(r"(^\+ [^;\n]*\b" + start + r"[^;]*);", r"\1 __attribute__((swift_private));", text, flags=re.M)
         refined.update([start] * k)
+    # What an element tells VoiceOver belongs to the main actor, as in Apple's headers.
+    text = re.sub(r"^@interface NSObject \(UIAccessibility\w*\)$.*?^@end$",
+        lambda m: re.sub(r"^((?:@property|[-+] *\()[^;]*);", r'\1 __attribute__((swift_attr("@MainActor")));', m[0], flags=re.M), text, flags=re.M | re.S)
     path.write_text(text)
 assert not left, left
 assert refined == set(REFINED), refined

@@ -48,15 +48,28 @@ public struct PhotosPickerStyle: Equatable, Hashable, Sendable {
 private struct StyleKey: EnvironmentKey { static let defaultValue = PhotosPickerStyle.presentation }
 extension EnvironmentValues { var photosPickerStyle: PhotosPickerStyle { get { self[StyleKey.self] } set { self[StyleKey.self] = newValue } } }
 
+/// What the modifiers around a picker change about it.
+struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
+private struct WordsKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue = PhotosPickerWords() }
+extension EnvironmentValues { var photosPickerWords: PhotosPickerWords { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } } }
+
 /// What a picker was asked for.
 struct PhotosRequest {
   let selection: Binding<[PhotosPickerItem]>, isMultiple: Bool, most: Int?, behavior: PhotosPickerSelectionBehavior, filter: PHPickerFilter?, knowsLibrary: Bool
+  /// Fewer pictures than this can't be added.
+  var least = 0
   init(_ selection: Binding<PhotosPickerItem?>, _ filter: PHPickerFilter?, _ knowsLibrary: Bool) {
     self.selection = Binding(get: { selection.wrappedValue.map { [$0] } ?? [] }, set: { selection.wrappedValue = $0.first })
     (isMultiple, most, behavior, self.filter, self.knowsLibrary) = (false, 1, .default, filter, knowsLibrary)
   }
   init(_ selection: Binding<[PhotosPickerItem]>, _ most: Int?, _ behavior: PhotosPickerSelectionBehavior, _ filter: PHPickerFilter?, _ knowsLibrary: Bool) {
     (self.selection, isMultiple, self.most, self.behavior, self.filter, self.knowsLibrary) = (selection, true, most.flatMap { $0 > 0 ? $0 : nil }, behavior, filter, knowsLibrary)
+  }
+  init<R: RangeExpression>(_ selection: Binding<[PhotosPickerItem]>, _ range: R, _ behavior: PhotosPickerSelectionBehavior, _ filter: PHPickerFilter?, _ knowsLibrary: Bool) where R.Bound == Int {
+    // As in `prefix`, a range without an end goes on to the largest number there is.
+    let all = range.relative(to: 0..<Int.max)
+    self.init(selection, all.upperBound == .max ? nil : max(all.upperBound - 1, 1), behavior, filter, knowsLibrary)
+    least = all.lowerBound
   }
 }
 
@@ -135,6 +148,17 @@ extension View {
                            preferredItemEncoding: PhotosPickerItem.EncodingDisambiguationPolicy = .automatic, photoLibrary: PHPhotoLibrary) -> some View {
     photosSheet(isPresented, PhotosRequest(selection, maxSelectionCount, selectionBehavior, filter, true))
   }
+  public func photosPicker<R: RangeExpression>(isPresented: Binding<Bool>, selection: Binding<[PhotosPickerItem]>, selectionRange: R, selectionBehavior: PhotosPickerSelectionBehavior = .default, matching filter: PHPickerFilter? = nil,
+                                               preferredItemEncoding: PhotosPickerItem.EncodingDisambiguationPolicy = .automatic, photoLibrary: PHPhotoLibrary? = nil) -> some View where R.Bound == Int {
+    photosSheet(isPresented, PhotosRequest(selection, selectionRange, selectionBehavior, filter, photoLibrary != nil))
+  }
+  public func photosPickerTitle(_ title: String?) -> some View { transformEnvironment(\.photosPickerWords) { $0.title = title } }
+  /// A line above the pictures.
+  public func photosPickerPrompt(_ prompt: String?) -> some View { transformEnvironment(\.photosPickerWords) { $0.prompt = prompt } }
+  public func photosPickerAutomaticDismissDisabled(_ isDisabled: Bool = true) -> some View { transformEnvironment(\.photosPickerWords) { $0.staysOpen = isDisabled } }
+  public func photosPickerButtonType(primary: PHPickerPrimaryButtonType, secondary: PHPickerSecondaryButtonType) -> some View { transformEnvironment(\.photosPickerWords) { ($0.primary, $0.secondary) = (primary, secondary) } }
+  public func photosPickerOnPrimaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onPrimary = action } }
+  public func photosPickerOnSecondaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onSecondary = action } }
   public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { environment(\.photosPickerStyle, style) }
   /// The picker has no search, staging area or other extras to turn off.
   public func photosPickerDisabledCapabilities(_ capabilities: PHPickerCapabilities) -> some View { self }
@@ -155,12 +179,14 @@ extension View {
 private struct PhotosGrid: View {
   let request: PhotosRequest, isInline: Bool, isCompact: Bool, close: () -> Void
   @State private var chosen: [PhotosPickerItem]?
+  @Environment(\.photosPickerWords) private var words
+  private func finish() { if !words.staysOpen { close() } }
   private var picked: [PhotosPickerItem] { chosen ?? (request.knowsLibrary || request.behavior.isContinuous || isInline ? request.selection.wrappedValue : []) }
   private var isImmediate: Bool { isInline || request.behavior.isContinuous }
 
   private func tap(_ asset: _PhotoAsset) {
     let item = PhotosPickerItem(asset, knowsLibrary: request.knowsLibrary)
-    guard request.isMultiple else { request.selection.wrappedValue = [item]; close(); return }
+    guard request.isMultiple else { request.selection.wrappedValue = [item]; finish(); return }
     var next = picked
     if let index = next.firstIndex(of: item) { next.remove(at: index) } else if next.count < request.most ?? .max { next.append(item) } else { return }
     chosen = next
@@ -200,13 +226,22 @@ private struct PhotosGrid: View {
         ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) { ForEach(assets) { cell($0, side: nil) } } }
       }
     }
-    .navigationTitle("Photos").navigationBarTitleDisplayMode(.inline)
+    .safeAreaInset(edge: .top, spacing: 0) { if let prompt = words.prompt { Text(verbatim: prompt).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(8).background(.bar) } }
+    .navigationTitle(words.title ?? "Photos").navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if !isInline {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }
+        ToolbarItem(placement: .cancellationAction) {
+          if words.secondary != .hidden {
+            Button(words.secondary._title ?? "Cancel") {
+              words.onSecondary?()
+              if words.secondary == .clear { chosen = []; if isImmediate { request.selection.wrappedValue = [] } } else if words.secondary != .back { close() }
+            }
+          }
+        }
         ToolbarItem(placement: .confirmationAction) {
-          if request.isMultiple {
-            Button(isImmediate ? "Done" : "Add") { if !isImmediate { request.selection.wrappedValue = picked }; close() }.disabled(!isImmediate && picked.isEmpty && request.selection.wrappedValue.isEmpty)
+          if request.isMultiple, words.primary != .hidden {
+            Button(words.primary._title ?? (isImmediate ? "Done" : "Add")) { if !isImmediate { request.selection.wrappedValue = picked }; words.onPrimary?(); finish() }
+              .disabled(!isImmediate && picked.isEmpty && request.selection.wrappedValue.isEmpty || picked.count < request.least)
           }
         }
       }
