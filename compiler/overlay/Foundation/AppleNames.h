@@ -129,6 +129,11 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @property(readonly, getter=isCellular) BOOL cellular;
 @property(readonly, getter=isExpensive) BOOL expensive;
 @property(readonly, getter=isConstrained) BOOL constrained;
+@property(readonly, getter=isMultipath) BOOL multipath;
+@property(readonly) int64_t countOfRequestHeaderBytesSent, countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding,
+    countOfResponseHeaderBytesReceived, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
+@property(copy, readonly, nullable) NSString *localAddress, *remoteAddress;
+@property(copy, readonly, nullable) NSNumber *localPort, *remotePort;
 @end
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
