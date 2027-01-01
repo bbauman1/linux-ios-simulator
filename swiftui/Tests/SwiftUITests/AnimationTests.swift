@@ -750,9 +750,20 @@ import Testing
         }
         try tap("Open", at: 1)
         try tap("More", at: 3)
+        // The submenu unrolls from the row that was tapped: its rows stay in place, and more of them shows.
+        func shown(_ time: Double) -> CGFloat? {
+            func has(_ node: RenderNode, _ label: String) -> Bool { if case .text(let text) = node.content, text.string == label { return true }; return node.children.contains { has($0, label) } }
+            var least: CGFloat?
+            func walk(_ node: RenderNode) {
+                if let clip = node.clip, node.frame.height > 50, node.frame.height < 300, has(node, "Last"), !has(node, "One") { least = min(least ?? .infinity, clip.boundingRect.height) }
+                node.children.forEach(walk)
+            }
+            walk(player.animator.frame(at: time))
+            return least
+        }
+        let early = try #require(shown(3.02)), half = try #require(shown(3.1)), full = try #require(shown(5))
+        #expect(early < half - 10 && half < full, "\(early) \(half) \(full)")
         let one = try #require(top(of: "One", 5)), open = try #require(top(of: "Inner", 5))
-        // The new rows come from under the row that was tapped.
-        #expect(try #require(top(of: "Inner", 3.05)) > open)
         try tap("Inner", at: 6)
         let later = try #require(top(of: "Inner", 6.1))
         #expect(abs(try #require(top(of: "One", 6.1)) - one) < 1)
