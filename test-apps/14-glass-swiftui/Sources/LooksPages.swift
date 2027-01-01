@@ -223,3 +223,113 @@ struct TintedPage: View {
         .ignoresSafeArea()
     }
 }
+
+/// Which buttons in bars take an app's tint. `-tint outside|inside|item|style|none` says where it is set: around the navigation
+/// stack, on the page in it, on each button, or as the color of the labels.
+struct BarTintPage: View {
+    private let place = UserDefaults.standard.string(forKey: "tint") ?? "none"
+    @State private var isPushed = false
+    @State private var isOn = true
+
+    var body: some View {
+        if place == "outside" { stack.tint(.orange) } else { stack }
+    }
+
+    private var stack: some View {
+        NavigationStack {
+            page
+                .navigationDestination(isPresented: $isPushed) {
+                    Text("Second page").navigationTitle("Second").navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem { Button("Edit") {} } }
+                }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if place == "inside" { bars.tint(.orange) } else { bars }
+    }
+
+    private var bars: some View {
+        VStack(spacing: 30) {
+            Button("Open") { isPushed = true }
+            Button("Glass") {}.buttonStyle(.glass)
+            Toggle("Switch", isOn: $isOn).labelsHidden()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle("Tint")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { own(Button("Text") {}) }
+            ToolbarItem { own(Button("Add", systemImage: "plus") {}) }
+            ToolbarItem { own(Menu("Theme", systemImage: "circle.lefthalf.filled") { Button("First") {}; Button("Second", systemImage: "star") {} }) }
+            ToolbarSpacer(.fixed)
+            ToolbarItem(placement: .confirmationAction) { own(Button("Done", systemImage: "checkmark") {}) }
+            ToolbarItem(placement: .bottomBar) { own(Button("Share", systemImage: "square.and.arrow.up") {}) }
+            ToolbarItem(placement: .bottomBar) { own(Toggle("Like", systemImage: "heart", isOn: $isOn)) }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { own(Button("Select") {}) }
+        }
+    }
+
+    @ViewBuilder private func own(_ item: some View) -> some View {
+        switch place {
+        case "item": item.tint(.orange)
+        case "style": item.foregroundStyle(.orange)
+        default: item
+        }
+    }
+}
+
+/// A search field that always shows, over a page with a large title.
+struct BarTintSearchPage: View {
+    @State private var query = "stripe"
+
+    var body: some View {
+        NavigationStack {
+            ScrollView { Stripes(count: 20) }
+                .navigationTitle("Search")
+                .navigationBarTitleDisplayMode(.large)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a stripe")
+                .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+        }
+        .tint(.orange)
+    }
+}
+
+/// Bars whose items are stacks with room between their parts, as many older apps have them: `-stack two|three|text|wide|group`.
+struct BarStackPage: View {
+    private let kind = UserDefaults.standard.string(forKey: "stack") ?? "two"
+
+    var body: some View {
+        NavigationStack {
+            Stripes(count: 15)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .navigationTitle("Stack")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if kind == "group" {
+                        ToolbarItemGroup(placement: .bottomBar) {
+                            symbol("folder.badge.plus")
+                            Spacer()
+                            Text("Updated Just Now").font(.caption2)
+                            Spacer()
+                            symbol("square.and.pencil")
+                        }
+                    } else {
+                        ToolbarItem(placement: .bottomBar) { stack }
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder private var stack: some View {
+        switch kind {
+        case "three": HStack { symbol("line.3.horizontal"); Spacer(); Text("Updated Just Now").font(.caption2); Spacer(); symbol("square.and.pencil") }
+        case "text": HStack { Button("Today") {}; Button("Calendars") {}; Button("Inbox") {} }
+        case "wide": Text("Wide").frame(maxWidth: .infinity)
+        default: HStack { Image(systemName: "folder.badge.plus"); Spacer(); Image(systemName: "square.and.pencil") }
+        }
+    }
+
+    private func symbol(_ name: String) -> some View { Button {} label: { Image(systemName: name) } }
+}

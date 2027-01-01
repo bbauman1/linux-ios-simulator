@@ -120,11 +120,11 @@ private struct GaugeRing: View {
             if isClosed {
                 let style = style.around(.degrees(360))
                 Circle().stroke(style, style: line).opacity(0.35)
-                Circle().trim(from: 0, to: configuration.value).stroke(style, style: line).rotationEffect(.degrees(-90))
+                Circle().trim(from: 0, to: configuration.value).stroke(style, style: line).turned(.degrees(-90))
             } else {
-                Circle().trim(from: 0, to: 1 - gap / 360).stroke(style.around(.degrees(360 - gap)), style: line).rotationEffect(.degrees(90 + gap / 2))
-                    .overlay { Circle().frame(width: 11, height: 11).offset(y: 26.25).rotationEffect(turn).blendMode(.destinationOut) }.compositingGroup()
-                Circle().fill(style).frame(width: 5.5, height: 5.5).offset(y: 26.25).rotationEffect(turn)
+                Circle().trim(from: 0, to: 1 - gap / 360).stroke(style.around(.degrees(360 - gap)), style: line).turned(.degrees(90 + gap / 2))
+                    .overlay { Circle().frame(width: 11, height: 11).offset(y: 26.25).turned(turn).blendMode(.destinationOut) }.compositingGroup()
+                Circle().fill(style).frame(width: 5.5, height: 5.5).offset(y: 26.25).turned(turn)
             }
             (configuration.currentValueLabel ?? configuration.label).font(.system(size: 24, weight: .medium)).minimumScaleFactor(0.5).lineLimit(1).padding(6)
             if !isClosed {
@@ -169,6 +169,18 @@ extension Gauge where MarkedValueLabels == EmptyView {
     public init<V: BinaryFloatingPoint>(value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
                                         @ViewBuilder minimumValueLabel: () -> BoundsLabel, @ViewBuilder maximumValueLabel: () -> BoundsLabel) {
         self.init(value, bounds, label(), currentValueLabel(), minimumValueLabel(), maximumValueLabel())
+    }
+}
+extension Gauge {
+    /// The labels for single values are for the watch. Apple's documentation says that they are ignored.
+    public init<V: BinaryFloatingPoint>(value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
+                                        @ViewBuilder minimumValueLabel: () -> BoundsLabel, @ViewBuilder maximumValueLabel: () -> BoundsLabel, @ViewBuilder markedValueLabels: () -> MarkedValueLabels) {
+        self.init(value, bounds, label(), currentValueLabel(), minimumValueLabel(), maximumValueLabel())
+    }
+}
+extension Gauge where BoundsLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel, @ViewBuilder markedValueLabels: () -> MarkedValueLabels) {
+        self.init(value, bounds, label(), currentValueLabel(), EmptyView(), EmptyView())
     }
 }
 extension Gauge where BoundsLabel == EmptyView, MarkedValueLabels == EmptyView {

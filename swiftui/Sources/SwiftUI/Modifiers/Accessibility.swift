@@ -1,20 +1,23 @@
 import Foundation
 
-// What only assistive apps use. The simulator has none, so these compile and change nothing,
-// except that a label or value can be switched off.
+// What only assistive apps use. The simulator has none, so most of these compile and change nothing.
+// Actions, hints, order and other names are in AccessibilityActions.swift: agents can see and use them.
 
 public struct AccessibilityActionKind: Equatable, Sendable {
-    let name: String
+    let name: String, label: Text?
     public static let `default` = Self(name: "default"), escape = Self(name: "escape"), magicTap = Self(name: "magicTap"), delete = Self(name: "delete"), showMenu = Self(name: "showMenu")
-    public init(named name: Text) { self.name = "custom" }
+    public init(named name: Text) { (self.name, label) = ("custom", name) }
+    private init(name: String) { (self.name, label) = (name, nil) }
 }
-extension AccessibilityActionKind { private init(name: String) { self.name = name } }
 public enum AccessibilityAdjustmentDirection: Hashable, Sendable { case increment, decrement }
 /// Remembers its value. Nothing moves the focus of an assistive app.
 @propertyWrapper public struct AccessibilityFocusState<Value: Hashable>: DynamicProperty {
     private var state: FocusState<Value>
     public init() where Value == Bool { state = FocusState() }
     public init<T: Hashable>() where Value == T? { state = FocusState<T?>() }
+    /// The technologies are not told apart.
+    public init(for technologies: AccessibilityTechnologies) where Value == Bool { state = FocusState() }
+    public init<T: Hashable>(for technologies: AccessibilityTechnologies) where Value == T? { state = FocusState<T?>() }
     public var wrappedValue: Value { get { state.wrappedValue } nonmutating set { state.wrappedValue = newValue } }
     public var projectedValue: Binding { Binding(base: state.projectedValue) }
     @propertyWrapper public struct Binding {
@@ -24,13 +27,6 @@ public enum AccessibilityAdjustmentDirection: Hashable, Sendable { case incremen
     }
 }
 extension View {
-    nonisolated public func accessibilityAction(_ kind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void) -> some View { self }
-    nonisolated public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> some View { self }
-    nonisolated public func accessibilityAction(named name: LocalizedStringKey, _ handler: @escaping () -> Void) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping () -> Void) -> some View { self }
-    nonisolated public func accessibilityAction<L: View>(action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View { self }
-    nonisolated public func accessibilityActions<C: View>(@ViewBuilder _ content: () -> C) -> some View { self }
-    nonisolated public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> some View { self }
     nonisolated public func accessibilityFocused(_ condition: AccessibilityFocusState<Bool>.Binding) -> some View { self }
     nonisolated public func accessibilityFocused<V: Hashable>(_ binding: AccessibilityFocusState<V>.Binding, equals value: V) -> some View { self }
     /// Reads out other views in the place of this one. They aren't drawn.
@@ -40,9 +36,6 @@ extension View {
     nonisolated public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View { self }
     nonisolated public func accessibilityShowsLargeContentViewer() -> some View { self }
     nonisolated public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ content: () -> V) -> some View { self }
-    nonisolated public func accessibilityHint(_ hint: Text, isEnabled: Bool) -> some View { self }
-    nonisolated public func accessibilityHint(_ hint: LocalizedStringKey, isEnabled: Bool) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S, isEnabled: Bool) -> some View { self }
     /// Where a tap on the element lands.
     nonisolated public func accessibilityActivationPoint(_ point: CGPoint) -> some View { accessible { $0.activation = { _ in point } } }
     nonisolated public func accessibilityActivationPoint(_ point: UnitPoint) -> some View { accessible { $0.activation = { CGPoint(x: $0.width * point.x, y: $0.height * point.y) } } }

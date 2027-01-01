@@ -39,9 +39,10 @@ extension View {
     nonisolated public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
     nonisolated public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
     nonisolated public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }
-    nonisolated public func help(_ text: LocalizedStringKey) -> some View { self }
-    nonisolated public func help(_ text: Text) -> some View { self }
-    @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
+    nonisolated public func help(_ text: LocalizedStringKey) -> some View { help(Text(text)) }
+    /// A hint for accessibility, as Apple documents. The tag beside the pointer is missing.
+    nonisolated public func help(_ text: Text) -> some View { accessibilityHint(text) }
+    @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { help(Text(text)) }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers, localization: localization)) }
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut }.environment(\.keyboardShortcut, shortcut) }
@@ -49,24 +50,14 @@ extension View {
     nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { accessible {
         for (trait, role) in [(AccessibilityTraits.isButton, "button"), (.isHeader, "heading"), (.isImage, "image")] where traits.contains(trait) { $0.removedRoles.insert(role) }
     } }
-    nonisolated public func accessibilitySortPriority(_ priority: Double) -> some View { self }
-    nonisolated public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
-    nonisolated public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityInputLabels<S: StringProtocol>(_ labels: [S]) -> some View { self }
-    nonisolated public func accessibilityRespondsToUserInteraction(_ responds: Bool = true) -> some View { self }
-    nonisolated public func accessibilityHint(_ hint: Text) -> some View { self }
-    @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S) -> some View { self }
 
     // The older forms.
     nonisolated public func accessibility(label: Text) -> some View { accessibilityLabel(label) }
     nonisolated public func accessibility(value: Text) -> some View { accessibilityValue(value) }
-    nonisolated public func accessibility(hint: Text) -> some View { self }
     nonisolated public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
     nonisolated public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
     nonisolated public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
     nonisolated public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { accessibilityRemoveTraits(traits) }
-    nonisolated public func accessibility(sortPriority: Double) -> some View { self }
-    nonisolated public func accessibility(inputLabels: [Text]) -> some View { self }
 }
 extension AccessibilityTraits {
     public static let updatesFrequently = Self(rawValue: 64), playsSound = Self(rawValue: 128), isKeyboardKey = Self(rawValue: 256), isSummaryElement = Self(rawValue: 512), isSearchField = Self(rawValue: 1024)
@@ -123,6 +114,7 @@ public struct WindowResizability: Sendable { public static var automatic: Self {
     public func callAsFunction() {}
     public func callAsFunction(id: String) {}
     public func callAsFunction<D: Codable & Hashable>(value: D) {}
+    public func callAsFunction<D: Codable & Hashable>(id: String, value: D) {}
 }
 extension EnvironmentValues {
     @MainActor public var openWindow: OpenWindowAction { OpenWindowAction() }
@@ -149,7 +141,7 @@ extension View {
     /// On glass, `priority` is the same as `automatic`.
     nonisolated public func menuOrder(_ order: MenuOrder) -> some View { environment(\.menuOrder, order) }
     /// Every width of the system font is drawn as the standard one.
-    nonisolated public func fontWidth(_ width: Font.Width?) -> some View { self }
+    nonisolated public func fontWidth(_ width: Font.Width?) -> some View { width.noteUnlessStandard(); return self }
 }
 extension Font {
     public struct Width: Hashable, Sendable {
@@ -157,6 +149,7 @@ extension Font {
         public init(_ value: CGFloat) { self.value = value }
         public static let compressed = Self(-0.3), condensed = Self(-0.2), standard = Self(0), expanded = Self(0.2)
     }
-    public func width(_ width: Width) -> Font { self }
+    public func width(_ width: Width) -> Font { Optional(width).noteUnlessStandard(); return self }
 }
-extension Text { nonisolated public func fontWidth(_ width: Font.Width?) -> Text { self } }
+extension Text { nonisolated public func fontWidth(_ width: Font.Width?) -> Text { width.noteUnlessStandard(); return self } }
+private extension Font.Width? { func noteUnlessStandard() { if let self, self != .standard { NotYet.note("Narrow and wide fonts are drawn at the standard width.") } } }

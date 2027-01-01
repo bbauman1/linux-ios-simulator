@@ -6,8 +6,8 @@ public struct DatePickerComponents: OptionSet, Sendable {
     public static let hourAndMinute = Self(rawValue: 1), date = Self(rawValue: 2)
 }
 public enum _DatePickerStyleKind: Sendable { case automatic, compact, graphical, wheel }
-private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: _DatePickerStyleKind { .automatic } }
-extension EnvironmentValues { var datePickerStyle: _DatePickerStyleKind { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
+private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: AnyDatePickerStyle { AnyDatePickerStyle() } }
+extension EnvironmentValues { var datePickerStyle: AnyDatePickerStyle { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
 
 public struct DatePicker<Label: View>: View {
     @Binding var selection: Date
@@ -47,7 +47,7 @@ public struct DatePicker<Label: View>: View {
     }
     @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
-        switch style {
+        switch style.kind {
         case .automatic, .compact:
             LabeledRow(title: label, control: HStack(spacing: 4) {
                 if components.contains(.date) {
@@ -79,7 +79,10 @@ public struct DatePicker<Label: View>: View {
         }
     }
     public var body: some View {
-        if isInList { content } else { content.accessibilityElement(children: .contain).accessibilityLabel(label as? Text ?? Text(verbatim: "Date Picker")) }
+        if let make = style.make {
+            make(DatePickerStyleConfiguration(label: StyleContent(view: AnyView(label)), selection: $selection, minimumDate: range.lowerBound == .distantPast ? nil : range.lowerBound,
+                                              maximumDate: range.upperBound == .distantFuture ? nil : range.upperBound, displayedComponents: components))
+        } else if isInList { content } else { content.accessibilityElement(children: .contain).accessibilityLabel(label as? Text ?? Text(verbatim: "Date Picker")) }
     }
 }
 extension DatePicker where Label == Text {
