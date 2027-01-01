@@ -733,6 +733,32 @@ import Testing
         #expect(scales(h.update()).contains { abs($0 - 1.13) < 0.001 })
         #expect(!scales(h.update()).contains(1.07))
     }
+    /// On iOS 18 an open submenu goes into the button by itself, faster than the menu below it would take it there.
+    @Test func submenusCloseIntoTheButton() throws {
+        struct Page: View {
+            var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Menu("More") { Button("Inner") {}; Button("Last") {} } }.frame(maxHeight: .infinity, alignment: .top) }
+        }
+        let h = phone(Page(), ios: 18), player = Player(h)
+        func tap(_ label: String, at time: Double) throws { h.tap(try #require(h.element(label: label))); player.commit(at: time) }
+        func top(of text: String, _ time: Double) -> CGFloat? {
+            func find(_ node: RenderNode, _ y: CGFloat) -> CGFloat? {
+                if case .text(let t) = node.content, t.string == text { return y + node.frame.minY }
+                for child in node.children.reversed() { if let found = find(child, y + node.frame.minY) { return found } }
+                return nil
+            }
+            return find(player.animator.frame(at: time), 0)
+        }
+        try tap("Open", at: 1)
+        try tap("More", at: 3)
+        let one = try #require(top(of: "One", 5)), open = try #require(top(of: "Inner", 5))
+        // The new rows come from under the row that was tapped.
+        #expect(try #require(top(of: "Inner", 3.05)) > open)
+        try tap("Inner", at: 6)
+        let later = try #require(top(of: "Inner", 6.1))
+        #expect(abs(try #require(top(of: "One", 6.1)) - one) < 1)
+        #expect(later < open - 20)
+        #expect(top(of: "Inner", 8) == nil)
+    }
     @Test func lastRowsOfMenusComeLater() throws {
         struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
         let h = phone(Page()), player = Player(h)

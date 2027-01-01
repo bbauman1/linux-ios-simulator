@@ -381,6 +381,17 @@ import Foundation
         return nil
     }
     /// Shows only the top of a panel. Its first child is the shadow, which shrinks along.
+    /// Takes the open submenu out of a menu, with its place in the menu's own coordinates.
+    private static func takeSubmenu(from node: inout RenderNode) -> RenderNode? {
+        for i in node.children.indices {
+            if case .unroll? = node.children[i].transition?.insertion.last { return node.children.remove(at: i) }
+            guard var found = takeSubmenu(from: &node.children[i]) else { continue }
+            found.frame.origin.x += node.children[i].frame.minX
+            found.frame.origin.y += node.children[i].frame.minY
+            return found
+        }
+        return nil
+    }
     private static func show(_ shown: CGFloat, of node: inout RenderNode, cornerRadius: CGFloat) {
         // Views around the panel have one child to see, and maybe others that only fill the window.
         let visible = node.children.indices.filter { node.children[$0].opacity > 0 }
@@ -436,7 +447,8 @@ import Foundation
             node.children[i].frame.origin.x += shift.width
             node.children[i].frame.origin.y += shift.height
             node.children[i].clip = RoundedRectangle(cornerRadius: radius).path(in: rect.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY))
-            node.children[i].opacity *= min(max(1.1 - 1.4 * away, 0), 1)
+            // A submenu starts as the row that opens it, so its first row is there from the start.
+            if isCentred { node.children[i].opacity *= min(max(1.1 - 1.4 * away, 0), 1) }
         }
     }
 
@@ -494,10 +506,20 @@ import Foundation
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
             case .unroll(let height, let radius):
                 Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
+                if let shadow = node.children.indices.first { node.children[shadow].opacity *= min(max(1 - away, 0), 1) }
             case .cut(let part, let radius, let isAbove):
                 guard away > 0 else { break }
                 let shown = max(size.height * (1 - part * away), 1)
+                // A submenu goes to the button by itself, and loses its own lowest part.
+                var submenu = Self.takeSubmenu(from: &node)
                 Self.show(shown, of: &node, cornerRadius: radius)
+                if submenu != nil {
+                    let full = submenu!.frame.height, rest = max(full * (1 - part * away), 1)
+                    Self.show(rest, of: &submenu!, cornerRadius: radius)
+                    submenu!.frame.origin.x *= 1 - away
+                    submenu!.frame.origin.y += ((isAbove ? shown - rest : 0) - submenu!.frame.origin.y) * away
+                    node.children.append(submenu!)
+                }
                 if isAbove, size.height > 0 {
                     node.frame.origin.y += size.height - shown
                     if case .scale(let x, let y, let anchor)? = node.transforms.last { node.transforms[node.transforms.count - 1] = .scale(x: x, y: y, anchor: UnitPoint(x: anchor.x, y: shown / size.height)) }

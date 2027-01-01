@@ -125,6 +125,8 @@ extension Animation {
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
     /// Fitted to a recording of a pull-down menu on iOS 18.0.
     static let menuOpen = Animation.spring(response: 2 * .pi / 20, dampingFraction: 0.8), menuClose = Animation.spring(response: 2 * .pi / 19, dampingFraction: 1)
+    /// A submenu that opens over its menu, or closes. Fitted to a recording on iOS 18.0. What is below it fades 0.13 seconds later.
+    static let submenu = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 0.85), submenuDim = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 1).delay(0.13)
     /// A view with a context menu grows while a finger rests on it. Measured on both.
     static let rest = Animation.spring(response: 2 * .pi / 8, dampingFraction: 1)
 }
