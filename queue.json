@@ -66,7 +66,9 @@
    "sha": "b173343b119438e3ee4b7912d5677106af838b01",
    "title": "Names that apps with Objective-C need: StoreKit, fonts from files, web views and typed notifications",
    "body": "Apps with Objective-C code or pods stopped at names from Apple's frameworks that ours lacked. Found with The Blue Alliance, BookPlayer, Orange Cloud, isowords and recly.\n\n- **Foundation:** `NSFoundationVersionNumber`, the older quality of service names, `NSKeyedArchiver.encodedData` and secure coding, currencies of a locale, `appStoreReceiptURL` from Swift, `debugDescription` that a class can override, `NSDiscardableContent` under Apple's Swift names, and the delegate methods of web requests that wait or run in the background (they exist but are never called).\n- **StoreKit 1, DeviceCheck and the web view delegate for windows** (`WKUIDelegate`) can be used from Objective-C.\n- **Fonts from files** through `CGFont` and `CTFontManagerRegisterGraphicsFont`, and keychain calls that ARC takes without a bridge.\n- **`-init` may be redeclared nullable**, `import ObjectiveC.NSObjCRuntime` works, and plain C files may use blocks.\n- **simbuild:** files that import only StoreKit see UIKit with the Objective-C compiler too, packages next to others are found after a failed download, and Swift targets of packages don't get a second module of C headers.\n- **Typed notifications** of iOS 26 (`NotificationCenter.MainActorMessage`, `AsyncMessage`, `ObservationToken`, `.willEnterForeground`) work, and what an element tells VoiceOver is on the main actor, as in Apple's headers.\n- **iOS version marks** in the headers of older pods are understood, also when Swift reads them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798841816.9570968
+   "since": 1798841816.9570968,
+   "ok": "b173343b119438e3ee4b7912d5677106af838b01",
+   "on": "4144324855948906a2cb3461d48132b1367a7495"
   },
   {
    "pr": 1000216,
@@ -102,14 +104,14 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798843017.9732652,
-  "beat": 1798843017.9732654
+  "since": 1798843047.1688447,
+  "beat": 1798843047.1688447
  },
  "limit": 8,
  "runs": [
   {
    "by": "0123e00f",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     1000214
    ],
