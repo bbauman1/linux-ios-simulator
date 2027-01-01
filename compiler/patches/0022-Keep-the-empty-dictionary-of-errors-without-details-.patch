@@ -1,0 +1,35 @@
+From 6b06f5ea2320e51dae3f7848f6022bffb983d7ec Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:04:32 +0000
+Subject: [PATCH] Keep the empty dictionary of errors without details alive
+
+---
+ stdlib/public/runtime/ErrorObject.mm | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/stdlib/public/runtime/ErrorObject.mm b/stdlib/public/runtime/ErrorObject.mm
+index 9c89839a..58bfaac7 100644
+--- a/stdlib/public/runtime/ErrorObject.mm
++++ b/stdlib/public/runtime/ErrorObject.mm
+@@ -243,7 +243,8 @@ static Class getSwiftNativeNSErrorClass() {
+ }
+ 
+ static id getEmptyNSDictionary() {
+-  return [objc_lookUpClass("NSDictionary") dictionary];
++  // Apple's empty dictionary lives forever. GNUstep's is an ordinary object.
++  return objc_retain([objc_lookUpClass("NSDictionary") dictionary]);
+ }
+ 
+ /// Allocate a catchable error object.
+@@ -527,7 +528,7 @@ swift::_swift_stdlib_bridgeErrorToNSError(SwiftError *errorObject) {
+ 
+   // Never produce an empty userInfo dictionary.
+   if (!userInfo)
+-    userInfo = SWIFT_LAZY_CONSTANT(getEmptyNSDictionary());
++    userInfo = objc_retain(SWIFT_LAZY_CONSTANT(getEmptyNSDictionary()));
+ 
+   // The error code shouldn't change, so we can store it blindly, even if
+   // somebody beat us to it. The store can be relaxed, since we'll do a
+-- 
+2.43.0
+
