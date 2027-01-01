@@ -261,7 +261,7 @@ SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRe
 FIXES = {
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
-    'NSXMLParser.h': [(r'nonnull\) NSError\s*\* ?parserError;', 'nullable) NSError *parserError;'),
+    'NSXMLParser.h': [
                       (r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
     'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
