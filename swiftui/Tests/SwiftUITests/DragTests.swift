@@ -146,6 +146,19 @@ import UniformTypeIdentifiers
         for _ in 0..<100 where log.events.count == 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(log.events == ["Ann at 20", "Ann"])
     }
+    /// One finger on a selected item carries all that are selected, and on another one only that.
+    @Test func containersCarryTheSelection() {
+        let log = Log()
+        let host = host(100, 200, VStack(spacing: 0) {
+            VStack(spacing: 0) { ForEach(["a", "b", "c"], id: \.self) { Box($0, 100, 50).draggable(containerItemID: $0) } }
+                .dragContainer(for: Card.self) { (ids: [String]) in ids.map { Card(name: $0.uppercased()) } }
+                .dragContainerSelection(["a", "c"])
+            Box("cards", 100, 50).dropDestination(for: Card.self) { items, _ in log.events.append(items.map(\.name).joined()); return true }
+        })
+        drag(host, CGPoint(x: 50, y: 25), CGPoint(x: 50, y: 175))
+        drag(host, CGPoint(x: 50, y: 75), CGPoint(x: 50, y: 175))
+        #expect(log.events == ["AC", "B"])
+    }
     private struct Inserting: View {
         @State var names = ["Ann", "Bob"]
         var body: some View {

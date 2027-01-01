@@ -39,6 +39,8 @@ open class NLEmbedding: NSObject, @unchecked Sendable {
     private let table: Table<[Double]>
     public let dimension: Int
     private lazy var lengths = table.entries.mapValues(Self.length)
+    /// Knows no words, as on iOS.
+    public override init() { table = .init(kind: "embedding", language: nil, entries: [:]); dimension = 0 }
     private init(_ table: Table<[Double]>) throws {
         dimension = table.entries.first?.value.count ?? 0
         guard dimension > 0, table.entries.values.allSatisfy({ $0.count == table.entries.first!.value.count }) else { throw CocoaError(.fileReadCorruptFile) }
