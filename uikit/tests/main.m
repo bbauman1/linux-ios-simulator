@@ -5714,6 +5714,32 @@ static void TestMeasuringDuringLayout(void) {
   [root layoutIfNeeded];
   CHECK(text.frame.size.height == high);
 }
+// A scroll view that adds its constraints in its first layout, calls super and then reads frames to choose its offset.
+@interface LateConstraintsScroll : UIScrollView { @public UIView *_page; CGRect _seen; CGSize _size; }
+@end
+@implementation LateConstraintsScroll
+- (void)layoutSubviews {
+  if (!_page) {
+    _page = [UIView new];
+    _page.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_page];
+    [NSLayoutConstraint activateConstraints:@[
+      [_page.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:30], [_page.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-20],
+      [_page.topAnchor constraintEqualToAnchor:self.topAnchor], [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+      [_page.widthAnchor constraintEqualToConstant:300], [_page.heightAnchor constraintEqualToConstant:80] ]];
+    [super layoutSubviews];
+    _seen = _page.frame; _size = self.contentSize;
+  } else [super layoutSubviews];
+}
+@end
+static void TestConstraintsInLayout(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
+  [w addSubview:s];
+  [w layoutIfNeeded];
+  CHECK(CGRectEqualToRect(s->_seen, CGRectMake(30, 0, 300, 80)));
+  CHECK(CGSizeEqualToSize(s->_size, CGSizeMake(350, 80)));
+}
 static void TestMarginsWithSafeArea(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -11507,7 +11533,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMeasuringDuringLayout();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestConstraintsInLayout(); TestMeasuringDuringLayout();
  TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
