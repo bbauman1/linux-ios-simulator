@@ -68,7 +68,7 @@ public struct ImportReport: Codable {
             return condition.split(separator: "||").contains { $0.split(separator: "&&").allSatisfy { term in
                 let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
                 if name.hasPrefix("os("), name.hasSuffix(")") { return (name == "os(iOS)") != isNegated }
-                return !isNegated && ["canImport(UIKit)", "canImport(SwiftUI)", "canImport(Foundation)"].contains(String(name))
+                return !isNegated && ["UIKit", "SwiftUI", "Foundation", "Network", "CryptoKit"].contains { name == "canImport(\($0))" }
             } }
         }
         /// Whether a condition is about other systems only, so that the branch after it is used.
@@ -80,8 +80,15 @@ public struct ImportReport: Codable {
                 return name.hasPrefix("os(") && name.hasSuffix(")") && (name == "os(iOS)") == isNegated
             } }
         }
+        // What a file imports only where there is no Darwin may be a library that the package leaves out for iOS.
+        let everywhere: Set = ["Android", "Bionic", "Dispatch", "Foundation", "FoundationEssentials", "FoundationNetworking", "FoundationXML", "Glibc", "Musl", "WASILibc", "WinSDK", "ucrt"]
+        var isElsewhere = false
         for line in text.split(separator: "\n") {
             let start = line.drop { $0 == " " || $0 == "\t" }
+            if module == "Darwin" {
+                if start.hasPrefix("#") { isElsewhere = start.hasPrefix("#if !canImport(Darwin)") && !start.contains("&&") }
+                else if isElsewhere, start.contains("import"), let name = swiftImport(start), !everywhere.contains(name) { return true }
+            }
             if start.hasPrefix("#if") { branches.append((certain(start), impossible(start))) }
             else if start.hasPrefix("#elseif") {
                 if let b = branches.last { branches[branches.count - 1] = (certain(start), b.noneBefore && impossible(start)) }

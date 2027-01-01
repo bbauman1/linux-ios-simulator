@@ -137,6 +137,21 @@ import Testing
         #expect(!player.animator.isAnimating)
     }
 
+    @Test func transactionOnlyFollowsItsValue() {
+        let model = Model()
+        struct Content: View {
+            let model: Model
+            var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.isOn ? 100 : 0, y: model.other).transaction(value: model.isOn) { $0.animation = .linear(duration: 1) } }
+        }
+        let player = Player(host(10, 10, Content(model: model)))
+        model.other = 50
+        player.commit(at: 0)
+        #expect(!player.animator.isAnimating)
+        model.isOn = true
+        player.commit(at: 1)
+        #expect(abs(player.color(1.5)[0].frame.minX - 50) < 1e-3)
+    }
+
     /// animation(_:body:) moves what the body adds, and what is inside keeps the animation around it.
     @Test func animationForOneModifier() {
         let model = Model()

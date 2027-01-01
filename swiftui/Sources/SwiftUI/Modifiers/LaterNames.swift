@@ -27,7 +27,7 @@ extension GroupBox where Label == GroupBoxStyleConfiguration.Label, Content == G
 }
 extension List {
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row)
-        where SelectionValue == Never, Content == OutlineGroup<Data, ID, Row> { self.init { OutlineGroup(data, id: id, children: children, content: rowContent) } }
+        where SelectionValue == Never, Content == OutlineGroup<Data, ID, Row, Row, DisclosureGroup<Row, OutlineSubgroupChildren>> { self.init { OutlineGroup(data, id: id, children: children, content: rowContent) } }
 }
 extension LayoutSubview { public var containerValues: ContainerValues { MainActor.assumeIsolated { var values = item.traits.container; values.tag = item.traits.tag; return values } } }
 extension ControlGroup {

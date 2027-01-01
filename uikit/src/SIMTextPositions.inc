@@ -30,3 +30,9 @@
 }
 - (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)p inDirection:(UITextStorageDirection)d { return NSWritingDirectionLeftToRight; }
 - (void)setBaseWritingDirection:(NSWritingDirection)w forRange:(UITextRange *)r {}
+- (void)beginFloatingCursorAtPoint:(CGPoint)p { [self updateFloatingCursorAtPoint:p]; }
+- (void)updateFloatingCursorAtPoint:(CGPoint)p {
+  UITextPosition *at = self.isFirstResponder ? [self closestPositionToPoint:p] : nil;
+  if (at) self.selectedTextRange = [self textRangeFromPosition:at toPosition:at];
+}
+- (void)endFloatingCursor {}
