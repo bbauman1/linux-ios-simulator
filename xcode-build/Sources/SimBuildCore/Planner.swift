@@ -771,6 +771,10 @@ public final class Planner {
                    simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
+                // Foundation brings CFNetwork along.
+                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CFNetwork"]
+                }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") || hasRunner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]

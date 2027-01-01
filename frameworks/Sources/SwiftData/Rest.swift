@@ -193,5 +193,7 @@ public struct SectionedResults: Equatable, @unchecked Sendable {
 }
 extension NSManagedObjectModel {
   /// Core Data's view of the models. Nil, because the two keep their data in different ways here.
-  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith models: [NSManagedObjectModel] = []) -> NSManagedObjectModel? { nil }
+  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith models: [NSManagedObjectModel] = []) -> NSManagedObjectModel? {
+    makeManagedObjectModel(for: types, mergedWith: models.isEmpty ? nil : NSManagedObjectModel(byMerging: models))
+  }
 }
