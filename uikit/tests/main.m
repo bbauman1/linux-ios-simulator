@@ -4197,6 +4197,15 @@ static void TestSmallNames(void) {
 @end
 // A wheel let go between two rows comes to rest quickly, and tells its value only then.
 // A view that becomes a mask stops drawing itself.
+static void TestFontMatrix(void) {
+  UIFontDescriptor *plain = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" size:20];
+  CHECK(CGAffineTransformIsIdentity(plain.matrix));
+  CGAffineTransform lean = CGAffineTransformMake(1, 0, 0.25, 1, 0, 0);
+  UIFontDescriptor *leaning = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" matrix:lean];
+  CHECK(CGAffineTransformEqualToTransform(leaning.matrix, lean));
+  CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
+  CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -11569,7 +11578,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestMaskLeavesTree(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestConstraintsInLayout(); TestMeasuringDuringLayout();
  TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();

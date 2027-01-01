@@ -268,7 +268,8 @@ FIXES = {
                       (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
-    'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
+    # These can be set to nil and never give nil.
+    'NSNumberFormatter.h': [(r'^(@property \([^)]*)nullable(\) NSString ?\* ?(?:currencySymbol|currencyCode|nilSymbol);)', r'\1null_unspecified\2'), (r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
     'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
@@ -326,7 +327,7 @@ FIXES = {
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
-    **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
+    **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] + [(r'^@interface NSMassFormatter : NSObject', '@interface NSMassFormatter : NSFormatter')] * (n == 'Mass') for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
     'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
