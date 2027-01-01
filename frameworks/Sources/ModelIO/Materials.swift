@@ -173,7 +173,7 @@ open class MDLURLTexture: MDLTexture, @unchecked Sendable {
   public init(url: URL, name: String?) { self.url = url; super.init(); self.name = name ?? url.lastPathComponent }
   override func ready() { if bytes == nil, let i = MDLTexture.image(url) { take(i) } }
 }
-private func rgba(_ c: CGColor?) -> SIMD4<Float> { let c = (c?.components ?? []).map { Float($0) }; return c.count == 4 ? SIMD4(c[0], c[1], c[2], c[3]) : c.count == 2 ? SIMD4(c[0], c[0], c[0], c[1]) : SIMD4(0, 0, 0, 1) }
+func rgba(_ c: CGColor?) -> SIMD4<Float> { let c = (c?.components ?? []).map { Float($0) }; return c.count == 4 ? SIMD4(c[0], c[1], c[2], c[3]) : c.count == 2 ? SIMD4(c[0], c[0], c[0], c[1]) : SIMD4(0, 0, 0, 1) }
 open class MDLCheckerboardTexture: MDLTexture, @unchecked Sendable {
   open var divisions: Float { didSet { draw() } }
   open var color1: CGColor? { didSet { draw() } }
