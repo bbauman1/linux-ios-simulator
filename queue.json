@@ -110,7 +110,9 @@
    "sha": "e37a587fc459ed3d9dc0b145e30920768840d348",
    "title": "Name the addresses that a machine's network refuses",
    "body": "`tapsim logs` now says when the machine's network refuses an address that the app asks for, and names it. In a cloud session the app itself only sees a failed connection, so an agent couldn't tell why nothing loaded.\n\n- Only where the machine uses a proxy. The app's connections go through a small proxy of the viewer's, which passes them on unread.\n- Tried with an app that loads one allowed and one refused address, and with a made-up proxy in the tests.",
-   "since": 1798843699.0857005
+   "since": 1798843699.0857005,
+   "ok": "e37a587fc459ed3d9dc0b145e30920768840d348",
+   "on": "b65f3e7d5b74c35765e0c76a39fd4af0b4b06b98"
   },
   {
    "pr": 1000222,
@@ -154,8 +156,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798844625.1671164,
-  "beat": 1798844625.1671164
+  "since": 1798844628.1139727,
+  "beat": 1798844628.1139727
  },
  "limit": 8,
  "runs": [
@@ -182,18 +184,6 @@
    ],
    "since": 1798843642.9123127,
    "beat": 1798844601.0250099
-  },
-  {
-   "by": "f6167e76",
-   "kind": "check",
-   "prs": [
-    1000221
-   ],
-   "shas": [
-    "e37a587fc459ed3d9dc0b145e30920768840d348"
-   ],
-   "since": 1798843729.6818302,
-   "beat": 1798844595.247047
   },
   {
    "by": "2832bb20",
