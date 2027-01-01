@@ -885,6 +885,9 @@ final class Rewriter: SyntaxVisitor {
         if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
+            if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "_simNumber(")); edits.append((range(item).upperBound..<range(base).upperBound, ")?"))
+            }
             if let c = base.as(OptionalChainingExprSyntax.self)?.expression.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" AnyObject") {
                 let at = range(c).lowerBound; edits.append((at..<at, "_simNumber"))
             }
@@ -893,10 +896,16 @@ final class Rewriter: SyntaxVisitor {
         if ["cgRectValue", "cgPointValue", "cgSizeValue"].contains(name) {
             let chained = base.as(OptionalChainingExprSyntax.self)?.expression ?? base, isOptional = base.is(OptionalChainingExprSyntax.self)
             let tuple = chained.as(TupleExprSyntax.self), closure = chained.as(FunctionCallExprSyntax.self)?.trailingClosure
-            if objects.contains(chained.trimmedDescription) || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
+            let item = chained.as(SubscriptCallExprSyntax.self).map { objectTables.contains($0.calledExpression.trimmedDescription) } ?? false
+            if objects.contains(chained.trimmedDescription) || item || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
                 || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
                 let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
             }
+        }
+        // A class describes itself: `layer.classForCoder.description()`
+        if name == "description", text.hasSuffix(".classForCoder") || classes.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.arguments.isEmpty {
+            edits.append((range(base).lowerBound..<range(base).lowerBound, "NSStringFromClass("))
+            edits.append((range(base).upperBound..<range(call).upperBound, ")"))
         }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
