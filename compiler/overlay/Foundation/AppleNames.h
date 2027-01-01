@@ -22,6 +22,7 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
+#import <Foundation/NSUndoManager.h>
 
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT
@@ -191,6 +192,8 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
+/// After a group of changes was closed, but not while undoing or redoing. Documents take it for a change.
+extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #pragma clang assume_nonnull end
 
 // Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.

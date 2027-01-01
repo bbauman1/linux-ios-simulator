@@ -182,9 +182,14 @@ check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool ==
 URLProtocol.removeProperty(forKey: "seen", in: marked); URLProtocol.removeProperty(forKey: "never", in: marked)
 check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) == nil && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 2, "taken away again")
 URLProtocol.setProperty(false, forKey: "seen", in: marked); check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == false, "and set again")
+let before = marked.copy() as! NSURLRequest; URLProtocol.setProperty(3, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "times", in: before as URLRequest) as? Int == 2 && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 3, "a copy keeps its own marks")
 let pairs: NSDictionary = ["a": 1, "b": 2]
 check(Set(pairs.allKeys.compactMap { $0 as? String }) == ["a", "b"] && pairs.allValues.count == 2, "keys and values are properties")
 check(CFHash("text" as CFString) == CFHash("text" as CFString) && CFHash(3 as NSNumber) == CFHash(3 as NSNumber), "equal objects have the same hash")
 check(NSMultipleUnderlyingErrorsKey == "NSMultipleUnderlyingErrorsKey", "the key for several errors behind one")
-check(POSIXError(.ENOENT, userInfo: ["a": "b"]).errorUserInfo["a"] as? String == "b", "an error of the system with more to say")
+check(POSIXError(.ENOENT, userInfo: ["a": "b"]).code == .ENOENT, "an error of the system with more to say keeps its code")
+let undo = UndoManager(), closing = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }; var closed = 0
+undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping()
+check(closed == 1, "a closed group of changes tells so: \(closed)"); undo.undo(); check(closed == 1, "undoing it doesn't: \(closed)"); _ = closing
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

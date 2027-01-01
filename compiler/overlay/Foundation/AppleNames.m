@@ -37,19 +37,41 @@
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
-/// GNUstep can't take a property away again. So a marker takes its place, which reads as nothing.
-static id SIMRemovedProperty(void) { static id one; static dispatch_once_t once; dispatch_once(&once, ^{ one = [NSObject new]; }); return one; }
+/// GNUstep keeps only the first property that a request gets, and can't take it away again. So they are kept beside the request, and go along with its copies.
+static const char kProperties;
+static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
+static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
+static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
-  method_exchangeImplementations(class_getInstanceMethod(meta, @selector(propertyForKey:inRequest:)), class_getInstanceMethod(meta, @selector(sim_propertyForKey:inRequest:)));
+  SIMSwap(meta, @selector(propertyForKey:inRequest:), @selector(sim_propertyForKey:inRequest:));
+  SIMSwap(meta, @selector(setProperty:forKey:inRequest:), @selector(sim_setProperty:forKey:inRequest:));
+  SIMSwap([NSURLRequest class], @selector(copyWithZone:), @selector(sim_copyWithZone:));
+  SIMSwap([NSURLRequest class], @selector(mutableCopyWithZone:), @selector(sim_mutableCopyWithZone:));
 }
-+ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request {
-  id value = [self sim_propertyForKey:key inRequest:request];
-  return value == SIMRemovedProperty() ? nil : value;
++ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request { return SIMProperties(request)[key]; }
++ (void)sim_setProperty:(id)value forKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:SIMProperties(request)];
+  all[key] = value;
+  SIMSetProperties(request, all);
 }
 + (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
-  if ([self propertyForKey:key inRequest:request]) [self setProperty:SIMRemovedProperty() forKey:key inRequest:request];
+  NSMutableDictionary *all = [SIMProperties(request) mutableCopy];
+  [all removeObjectForKey:key];
+  SIMSetProperties(request, all);
+}
+@end
+@implementation NSURLRequest (SIMProperties)
+- (id)sim_copyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_copyWithZone:z]; if (c != self) SIMSetProperties(c, SIMProperties(self)); return c; }
+- (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
+@end
+NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+@implementation NSUndoManager (AppleNames)
++ (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
+- (void)sim_endUndoGrouping {
+  [self sim_endUndoGrouping];
+  if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
 }
 @end
 @implementation NSURLRequest (AppleNames)
