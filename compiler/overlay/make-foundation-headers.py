@@ -276,7 +276,7 @@ FIXES = {
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
     'NSURL.h': [(r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
-                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
+                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;'), (r'nonnull\) NSString\* absoluteString;', 'nullable) NSString* absoluteString;')],
     'NSHashTable.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;'),
                       (r'^- \((?:nullable )?(GS_GENERIC_TYPE\(ElementT\))\) anyObject;', r'@property (readonly, nonatomic, nullable) \1 anyObject;'),
                       (r'^- \((GS_GENERIC_CLASS\(NSSet, ElementT\)\*)\) setRepresentation;', r'@property (readonly, nonatomic, copy) \1 setRepresentation;')],

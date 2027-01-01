@@ -216,7 +216,7 @@ def build(n):
         *linked(objc), *linked(extra), *files], stdout=log, stderr=log)
     if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
         seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
-        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *(w for w in objc if w == '-import-underlying-module'), *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     if r.returncode == 0: finish()
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
