@@ -36,7 +36,9 @@
    "sha": "d7a2e30513ae27ce0253fedbc49c7c11b85df0f6",
    "title": "Less drawing for pages that turn in 3D and for Metal scenes",
    "body": "Less drawing for pages and cards that turn in 3D, and for Metal scenes.\n\n- Pages and cards in perspective get a flat picture first, and that is tilted. It is now made without the scale and place that the page has in its plane, so it stays the same while a page shrinks, moves and turns. Once two pictures in a row have the same contents, it is kept, and only the tilting is left.\n- Metal, functions that need neighboring pixels (textures with mipmaps, derivatives): blocks of four by two pixels were worked out once for each of their rows. Now the lower half waits for the next row of the triangle.\n- Metal, large soft pictures with a few sharp things in them, such as a sky with stars: every second row is worked out, and the rest only beside the sharp things.\n\n| Four cores, CPU a picture | before | now |\n| --- | --- | --- |\n| A page that tilts like a side menu, iPad Pro 11 | 71 to 79 ms | 53 to 57 ms |\n| A lit ball with a mipmapped texture, 4,096 triangles | 103 ms | 66 ms |\n| The same with 160,000 triangles | 240 ms | 203 ms |\n| A starry sky, full screen | 123 to 144 ms | 101 to 104 ms |\n\nThe ball looks as before (no value differs by more than 1 of 255), and so does the sky. New tests: a card that turns, shrinks and changes color, and a picture with stars next to one where every pixel is worked out.",
-   "since": 1798846183.3945649
+   "since": 1798846183.3945649,
+   "ok": "d7a2e30513ae27ce0253fedbc49c7c11b85df0f6",
+   "on": "057601cda2ce289611e479658f462f34efb7217f"
   }
  ],
  "refused": {
@@ -60,23 +62,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847061.871139,
-  "beat": 1798847061.871139
+  "since": 1798847066.4491649,
+  "beat": 1798847066.4491649
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "726d8eb6",
-   "kind": "check",
-   "prs": [
-    1000227
-   ],
-   "shas": [
-    "d7a2e30513ae27ce0253fedbc49c7c11b85df0f6"
-   ],
-   "since": 1798846189.177336,
-   "beat": 1798847054.281112
-  },
   {
    "by": "4d986198",
    "kind": "train",
