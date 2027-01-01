@@ -57,8 +57,6 @@ import Security
   open var pageZoom: CGFloat = 1 { didSet { run("document.documentElement.style.zoom = \(pageZoom)") } }
   open var mediaType: String?
   open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
-  /// Without one: Chromium checks certificates itself.
-  open var serverTrust: SecTrust? { nil }
   open private(set) var minimumViewportInset = UIEdgeInsets.zero, maximumViewportInset = UIEdgeInsets.zero
   /// Kept: pages see one height here, whatever the bars do.
   open func setMinimumViewportInset(_ minimum: UIEdgeInsets, maximumViewportInset maximum: UIEdgeInsets) { minimumViewportInset = minimum; maximumViewportInset = maximum }
@@ -768,4 +766,9 @@ private final class SchemeTask: NSObject, WKURLSchemeTask {
     if Browser.logs { Browser.log("the app has no answer for \(request.url?.absoluteString ?? ""): \(error)", []) }
     done?(nil, nil); done = nil
   }
+}
+
+/*@nonobjc*/ extension WKWebView {
+  /// Always without one: Chromium checks certificates itself.
+  public var serverTrust: SecTrust? { nil }
 }
