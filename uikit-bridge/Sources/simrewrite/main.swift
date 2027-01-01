@@ -882,7 +882,7 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
             }
         }
-        if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
+        if ["doubleValue", "floatValue", "intValue", "boolValue", "uintValue", "integerValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
             if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {

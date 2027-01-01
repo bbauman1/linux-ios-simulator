@@ -541,6 +541,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
 - (void)setMask:(CALayer *)m {
   if (m != _mask && _mask && _mask->_masked == self) { [_mask simCancelTree]; _mask->_masked = nil; }
+  if (m != _mask) [m removeFromSuperlayer];  // a layer is in one place: as a mask it no longer draws itself
   if (m) m->_masked = self;
   _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL);
 }
