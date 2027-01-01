@@ -1383,7 +1383,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
         let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter { optionals[swiftName($0.name, $0.labels)] != nil } : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
-            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
+            // A property that holds a closure may share the method's name, and the call would go to it
+            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil || whole?.names.contains(a.name) == true
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
