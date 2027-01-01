@@ -105,6 +105,18 @@ import Testing
         color.linearRed = 1
         #expect(abs(color.red - 1) < 0.0001)
     }
+    /// A gradient is a view and a style, and both have `opacity`. The place decides which one is meant, also when the number has to be calculated.
+    @Test func gradientsWithACalculatedOpacityFitEverywhere() {
+        struct Page: View {
+            let fade: CGFloat, gradient = LinearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom)
+            var body: some View {
+                gradient.opacity(Double(fade)).frame(height: 10)
+                Text("One").background(gradient.opacity(1 - fade)).overlay(gradient.opacity(1 - fade / 2)).foregroundStyle(gradient.opacity(fade))
+                Rectangle().fill(gradient.opacity(1 - fade)).overlay { gradient.opacity(fade) }
+            }
+        }
+        #expect(phone(VStack { Page(fade: 0.5) }).element(label: "One") != nil)
+    }
 }
 
 @MainActor @Suite struct VariableSymbolTests {
