@@ -127,9 +127,9 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
     check(timingsafe_bcmp("abcd", "abcd", 4) == 0 && timingsafe_bcmp("abcd", "abce", 4) != 0 && timingsafe_bcmp("abcd", "abce", 3) == 0, "timingsafe_bcmp")
-    var heap = malloc_statistics_t(); malloc_zone_statistics(malloc_default_zone(), &heap); let before = heap.size_in_use
-    let block = malloc(1 << 20); malloc_zone_statistics(malloc_default_zone(), &heap); free(block)
-    check(heap.size_in_use >= before + 1 << 20 && heap.size_allocated >= heap.size_in_use, "malloc_zone_statistics")
+    var heap = malloc_statistics_t(); malloc_zone_statistics(malloc_default_zone(), &heap); let heapBefore = heap.size_in_use
+    let big = malloc(1 << 20); malloc_zone_statistics(malloc_default_zone(), &heap); free(big)
+    check(heap.size_in_use >= heapBefore + 1 << 20 && heap.size_allocated >= heap.size_in_use, "malloc_zone_statistics")
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")

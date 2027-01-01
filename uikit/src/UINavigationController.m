@@ -182,7 +182,6 @@ SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 - (BOOL)sharesBackground { return !_simAlone; }
 - (void)setSharesBackground:(BOOL)s { _simAlone = !s; [self simChanged]; }
 SETTER(BOOL, setHidesSharedBackground, _hidesSharedBackground, v)
-SETTER(UIEdgeInsets, setImageInsets, _imageInsets, v)
 SETTER(UIView *, setCustomView, _customView, v)
 SETTER(UIMenu *, setMenu, _menu, [v copy])
 SETTER(BOOL, setHidden, _hidden, v)

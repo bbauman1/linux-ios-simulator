@@ -213,6 +213,21 @@ extension CGContext {
             } }
             check(most.allSatisfy { $0 < 1.5 }, "gradients under a transform, \(name): \(most)")
         }
+        // Data that the app hands over when asked
+        final class Source { let bytes = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 * 7) }); var at = 0 }
+        let bytes = Source(), pointer = Unmanaged.passRetained(bytes).toOpaque()
+        var direct = CGDataProviderDirectCallbacks(version: 0, getBytePointer: nil, releaseBytePointer: nil, getBytesAtPosition: { info, to, offset, count in
+            let bytes = Unmanaged<Source>.fromOpaque(info!).takeUnretainedValue().bytes, part = bytes.dropFirst(Int(offset)).prefix(min(count, 70_000))
+            part.copyBytes(to: to.assumingMemoryBound(to: UInt8.self), count: part.count); return part.count
+        }, releaseInfo: { Unmanaged<Source>.fromOpaque($0!).takeUnretainedValue().at = -1 })
+        let whole = CGDataProvider(directInfo: pointer, size: 200_000, callbacks: &direct)
+        check(whole?.data.map { $0 as Data } == bytes.bytes && bytes.at == -1, "a provider that is asked for places")
+        bytes.at = 0
+        var inTurn = CGDataProviderSequentialCallbacks(version: 0, getBytes: { info, to, count in
+            let source = Unmanaged<Source>.fromOpaque(info!).takeUnretainedValue(), part = source.bytes.dropFirst(source.at).prefix(count)
+            part.copyBytes(to: to.assumingMemoryBound(to: UInt8.self), count: part.count); source.at += part.count; return part.count
+        }, skipForward: nil, rewind: nil, releaseInfo: nil)
+        check(CGDataProvider(sequentialInfo: pointer, callbacks: &inTurn)?.data.map { $0 as Data } == bytes.bytes, "a provider that is read in turn")
         finish("CoreGraphics, ImageIO")
     }
 }
