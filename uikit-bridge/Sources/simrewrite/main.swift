@@ -751,7 +751,7 @@ final class Rewriter: SyntaxVisitor {
         }
         rename(id, n.modifiers, n)
         share(n, b, id)
-        note(b.pattern, b.typeAnnotation, b.initializer)
+        for each in n.bindings { note(each.pattern, each.typeAnnotation, each.initializer) }
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }
         let settable = b.accessorBlock?.trimmedDescription.contains("set") ?? false
         return fill(n, n.attributes, n.modifiers, "var \(id.text)\(type)", "get { _simMissing(); return _simNothing() }\(settable ? " set {}" : "")")
@@ -777,8 +777,31 @@ final class Rewriter: SyntaxVisitor {
         guard t.hasSuffix(".Type") else { return nil }
         t = t.dropLast(5)
         if let space = t.lastIndex(of: " ") { t = t[t.index(after: space)...] }
-        guard t.hasPrefix("UI") || t == "CALayer", !t.contains(".") else { return nil }
+        guard (t.hasPrefix("UI") || t == "CALayer") && !t.contains(".") || isOwnView(String(t)) else { return nil }
         return String(t)
+    }
+    /// A class of this module that derives from a view, a controller or a layer.
+    private func isOwnView(_ t: String) -> Bool {
+        guard let key = module[t]?.isClass == true ? t : module.keys.sorted().first(where: { $0.hasSuffix("." + t) && module[$0]!.isClass }), !module[key]!.isGeneric else { return false }
+        let base = module[ancestors(key).last ?? key]!.parent
+        return isFramework(base) && (base == "CALayer" || base.hasPrefix("UI") && (base.hasSuffix("View") || base.hasSuffix("ViewController") || base.hasSuffix("Cell") || ["UIControl", "UIButton", "UILabel", "UITextField"].contains(base)))
+    }
+    /// The class that a generic parameter here stands for, as in `func register<T: Cell>(_ type: T.Type)`. Nil if there is no such parameter.
+    private func genericParameter(_ name: String, of n: some SyntaxProtocol) -> String? {
+        var p = n.parent
+        while let q = p {
+            let clause = q.as(FunctionDeclSyntax.self)?.genericParameterClause ?? q.as(ClassDeclSyntax.self)?.genericParameterClause ?? q.as(StructDeclSyntax.self)?.genericParameterClause ?? q.as(EnumDeclSyntax.self)?.genericParameterClause
+            if let found = clause?.parameters.first(where: { $0.name.text == name }) { return found.inheritedType?.trimmedDescription ?? "" }
+            p = q.parent
+        }
+        return nil
+    }
+    /// The type of what a class in a parameter makes: a view's class, or a generic parameter that stands for one.
+    private func viewParameter(_ text: String, of n: some SyntaxProtocol) -> String? {
+        guard let t = parameter(text, of: n) else { return nil }
+        if let found = viewType(t) { return found }
+        let name = t.replacingOccurrences(of: ".Type", with: "")
+        return t.hasSuffix(".Type") && genericParameter(name, of: n).flatMap({ viewType($0 + ".Type") }) != nil ? name : nil
     }
     private func note(_ p: PatternSyntax, _ type: TypeAnnotationSyntax?, _ value: InitializerClauseSyntax?) {
         let name = p.trimmedDescription, t = type?.type.trimmedDescription ?? ""
@@ -787,7 +810,7 @@ final class Rewriter: SyntaxVisitor {
         if let v = viewType(t) ?? value.flatMap({ $0.value.is(FunctionCallExprSyntax.self) || $0.value.is(ClosureExprSyntax.self) ? nil : viewType($0.value.trimmedDescription) }) { viewTypes[name] = v }
         if let v = viewType(t, list: true) { viewTypes[name + "["] = v }
         if t.contains("AnyObject]") || value?.value.trimmedDescription.contains("AnyObject]") == true,
-           [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\]\??$/#) }) { objectTables.insert(name) }
+           [t, value?.value.trimmedDescription ?? ""].contains(where: { $0.replacingOccurrences(of: " ", with: "").contains(#/(as[?!]|^)\[String:AnyObject\](\?|\(\))?$/#) }) { objectTables.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
@@ -801,6 +824,13 @@ final class Rewriter: SyntaxVisitor {
             let start = range(n).lowerBound
             edits.append((start..<start, "_simItem("))
             edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
+        // A class is an object of its own only in Objective-C: `registered[identifier] = cellClass`
+        if objectTables.contains(n.calledExpression.trimmedDescription), let list = n.parent?.as(ExprListSyntax.self), list.count == 3, list.first?.id == n.id,
+           list.dropFirst().first?.is(AssignmentExprSyntax.self) == true, let value = list.last?.as(DeclReferenceExprSyntax.self),
+           let type = parameter(value.trimmedDescription, of: n), type.contains(#/(\.Type\)?|^AnyClass)[?!]?$/#) {
+            let end = range(value).upperBound
+            edits.append((end..<end, type.hasSuffix("?") || type.hasSuffix("!") ? ".map { $0 as AnyObject }" : " as AnyObject"))
         }
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
@@ -859,8 +889,8 @@ final class Rewriter: SyntaxVisitor {
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }
         }
         // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
-        if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-           let type = viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? parameter(text, of: n).flatMap({ viewType($0) }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
+        if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, genericParameter(text, of: n) == nil,
+           let type = viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
             if call.arguments.isEmpty {
                 edits.append((range(n.declName).upperBound..<range(call).upperBound, ") as! \(type))"))
                 edits.append((range(base).upperBound..<range(n.declName).upperBound, ""))
@@ -871,9 +901,12 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
             }
         }
-        if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
+        if ["doubleValue", "floatValue", "intValue", "boolValue", "uintValue", "integerValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
+            if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "_simNumber(")); edits.append((range(item).upperBound..<range(base).upperBound, ")?"))
+            }
             if let c = base.as(OptionalChainingExprSyntax.self)?.expression.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" AnyObject") {
                 let at = range(c).lowerBound; edits.append((at..<at, "_simNumber"))
             }
@@ -882,10 +915,16 @@ final class Rewriter: SyntaxVisitor {
         if ["cgRectValue", "cgPointValue", "cgSizeValue"].contains(name) {
             let chained = base.as(OptionalChainingExprSyntax.self)?.expression ?? base, isOptional = base.is(OptionalChainingExprSyntax.self)
             let tuple = chained.as(TupleExprSyntax.self), closure = chained.as(FunctionCallExprSyntax.self)?.trailingClosure
-            if objects.contains(chained.trimmedDescription) || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
+            let item = chained.as(SubscriptCallExprSyntax.self).map { objectTables.contains($0.calledExpression.trimmedDescription) } ?? false
+            if objects.contains(chained.trimmedDescription) || item || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
                 || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
                 let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
             }
+        }
+        // A class describes itself: `layer.classForCoder.description()`
+        if name == "description", text.hasSuffix(".classForCoder") || classes.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.arguments.isEmpty {
+            edits.append((range(base).lowerBound..<range(base).lowerBound, "NSStringFromClass("))
+            edits.append((range(base).upperBound..<range(call).upperBound, ")"))
         }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
@@ -1510,8 +1549,9 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
         let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter(mayAnswer) : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
+            // A property that holds a closure may share the method's name, and the call would go to it
             // A late method may share its name with one that the class inherits from UIKit, such as display(_:).
-            let clear = a.selector.hasPrefix("?") || whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
+            let clear = a.selector.hasPrefix("?") || whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil || whole?.names.contains(a.name) == true
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }

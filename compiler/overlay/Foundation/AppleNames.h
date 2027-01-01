@@ -101,6 +101,14 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
 @end
 #endif
+/// In the calendar's own language, without changing its first weekday: Sunday always comes first.
+@interface NSCalendar (AppleSymbols)
+@property(readonly, copy) NSArray<NSString *> *weekdaySymbols, *shortWeekdaySymbols, *veryShortWeekdaySymbols, *standaloneWeekdaySymbols,
+    *shortStandaloneWeekdaySymbols, *veryShortStandaloneWeekdaySymbols, *monthSymbols, *shortMonthSymbols, *veryShortMonthSymbols,
+    *standaloneMonthSymbols, *shortStandaloneMonthSymbols, *veryShortStandaloneMonthSymbols, *eraSymbols, *longEraSymbols,
+    *quarterSymbols, *shortQuarterSymbols, *standaloneQuarterSymbols, *shortStandaloneQuarterSymbols;
+@property(readonly, copy) NSString *AMSymbol, *PMSymbol;
+@end
 @interface NSLocale (AppleNames)
 @property(readonly, copy, nullable) NSString *currencyCode;
 @property(readonly, copy) NSString *currencySymbol;
