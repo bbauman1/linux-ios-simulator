@@ -165,3 +165,9 @@ extension ProjectionTransform {
         (m31, m32, m33) = (m.m41, m.m42, m.m44)
     }
 }
+extension EdgeInsets {
+    public init(_ insets: NSDirectionalEdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}
+extension NSDirectionalEdgeInsets {
+    public init(_ insets: EdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}

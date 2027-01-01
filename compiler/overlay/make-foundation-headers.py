@@ -337,6 +337,7 @@ FIXES = {
     'NSCoder.h': [(r'^- \(void\) encodeInt: \(int\)anInteger forKey: \(NSString ?\*\)aKey;', '- (void) encodeInt: (int)anInteger forKey: (NSString *)aKey __attribute__((swift_name("encodeCInt(_:forKey:)")));')],
     'NSDateFormatter.h': [(r'^\+ \(NSString \*\)(?= dateFormatFromTemplate)', '+ (nullable NSString *)')],
     'NSFileManager.h': [
+                        (r'^- \(NS(String|Date)\*\) (?=file(ModificationDate|CreationDate|Type|OwnerAccountName|GroupOwnerAccountName);)', r'- (nullable NS\1 *) '),
                         # Generic for Objective-C, as Apple's. Swift's isn't.
                         (r'^@interface NSDirectoryEnumerator : NSEnumerator$', '#ifdef __swift__\n#define SIM_ELEMENT\n#else\n#define SIM_ELEMENT <ObjectType>\n#endif\n@interface NSDirectoryEnumerator SIM_ELEMENT : NSEnumerator'),
                         (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
