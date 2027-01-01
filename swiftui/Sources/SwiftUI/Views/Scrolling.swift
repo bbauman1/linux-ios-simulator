@@ -7,7 +7,8 @@ public struct ScrollView<Content: View>: View {
     @State private var targets = ScrollTargets()
     public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.showsIndicators, self.content) = (axes, showsIndicators, content()) }
     public var body: some View {
-        let content = content.environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBarMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
+        // What scrolls in a row of a list isn't laid out like a row: links there have no arrow.
+        let content = content.environment(\.isInList, false).environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBarMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
         ScrollContainer(behavior: behavior, targets: targets, margins: margins, showsBars: showsIndicators, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }
@@ -165,6 +166,11 @@ final class ScrollItem: UnaryItem {
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
+        // Measured on iOS 27.2: the bar is tinted from the start over a scroll view that ignores the safe area.
+        if let title, env.usesGlass {
+            let top = context.origin.y + rect.minY, isCovered = !env.hiddenEdgeEffects.contains(.top) && top < title.contentTop - 1 && top <= context.container.minY + 1
+            if isCovered || isUnderTitle, title.isCovered.current != isCovered { context.host.scheduleAfterLayout { title.isCovered.set(isCovered, transaction: .current) } }
+        }
         var node = RenderNode(id: id, frame: area)
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)

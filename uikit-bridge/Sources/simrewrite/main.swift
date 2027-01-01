@@ -54,7 +54,7 @@ let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
-let uikitNames: Set<String> = ["colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
+let uikitNames: Set<String> = ["uiColor", "uiImage", "colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
   "keyboardType", "textContentType"]  // modifiers with types of UIKit
 
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
@@ -229,8 +229,10 @@ final class Collector: SyntaxVisitor {
         if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
         // Delegates' methods that differ only in one type, such as shouldReceive for a touch or an event, are told apart by that.
         let parameters = Array(n.signature.parameterClause.parameters)
-        if let at = overloads[swiftName(base, l)], at < parameters.count {
-            types[key]!.names.insert(swiftName(base, l) + "|" + argumentType(parameters[at].type).filter { $0 != "?" }.components(separatedBy: ".").last!)
+        var told = swiftName(base, l)
+        if let at = overloads[told], at < parameters.count {
+            told += "|" + argumentType(parameters[at].type).filter { $0 != "?" }.components(separatedBy: ".").last!
+            types[key]!.names.insert(told)
         }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
@@ -271,7 +273,7 @@ final class Collector: SyntaxVisitor {
         if !isOverride(n.modifiers), !isUnavailable(n), n.genericParameterClause == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.signature.effectSpecifiers?.throwsClause == nil,
            !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }),
            !n.signature.parameterClause.parameters.contains(where: { $0.ellipsis != nil || $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
-            types[key]!.late.append(Function(name: base, selector: "?" + swiftName(base, l), labels: l, returnsValue: r != "Void" && r != "()", isStatic: false, condition: condition(n), types: n.signature.parameterClause.parameters.map { argumentType($0.type) }))
+            types[key]!.late.append(Function(name: base, selector: "?" + told, labels: l, returnsValue: r != "Void" && r != "()", isStatic: false, condition: condition(n), types: n.signature.parameterClause.parameters.map { argumentType($0.type) }))
         }
         return .skipChildren
     }
@@ -607,11 +609,13 @@ final class Rewriter: SyntaxVisitor {
     }
     // Swift lets `some View` be another type for each version of iOS, but only where it knows the platform's versions, which isn't on Linux.
     private func eraseByVersion(_ type: TypeSyntax?, _ body: CodeBlockItemListSyntax?) {
-        guard let type = type?.trimmedDescription, type == "some View" || type == "some SwiftUI.View", let body else { return }
+        guard let type = type?.trimmedDescription, let body else { return }
+        let wrapper: String
+        if type == "some View" || type == "some SwiftUI.View" { wrapper = "AnyView(" } else if type == "some ToolbarContent" { wrapper = "SwiftUI._ToolbarList(" } else if type.hasPrefix("some AsyncSequence<") { wrapper = "FoundationAdditions._SimSequence(" } else { return }
         let r = Returns(viewMode: .sourceAccurate)
         r.walk(body)
         guard r.dependOnVersion else { return }
-        for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, "AnyView(")); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
+        for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, wrapper)); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
     }
     /// A cache with `func object<T: AnyObject>(…) -> T` that its neighbors ask for an MTLTexture. A protocol of
     /// Objective-C counts as a class there and one of Swift doesn't, so the function is written once more for the protocol.
@@ -686,6 +690,14 @@ final class Rewriter: SyntaxVisitor {
         copyForMetal(n)
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
+    }
+    /// Swift 6.3 crashes over a default argument that names a `@concurrent` function, as in `calculate: @escaping Calculate = Router.calculate`. Not with parentheses around it.
+    override func visit(_ n: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+        if let value = n.defaultValue?.value.as(MemberAccessExprSyntax.self), let base = value.base?.as(DeclReferenceExprSyntax.self), base.baseName.text.first?.isUppercase == true || base.baseName.text == "Self",
+           n.type.as(AttributedTypeSyntax.self)?.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "escaping" }) == true {
+            let at = range(value); edits.append((at.lowerBound..<at.lowerBound, "(")); edits.append((at.upperBound..<at.upperBound, ")"))
+        }
+        return .visitChildren
     }
     /// A stored property for a timer or another source of Dispatch. Apple's are Sendable, so also a `deinit` may cancel one; those of Swift for Linux are not.
     private func isDispatchSource(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
@@ -779,6 +791,11 @@ final class Rewriter: SyntaxVisitor {
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if asksUnknownObject(n) {
+            let start = range(n).lowerBound
+            edits.append((start..<start, "_simItem("))
+            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
             let at = range(inner)
@@ -987,6 +1004,17 @@ final class Rewriter: SyntaxVisitor {
         if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
         return .visitChildren
     }
+    /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure
+    /// together with the call around it. As a statement of its own the condition is quick. Only for calls of Swift's collections, whose closures answer with a Bool.
+    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        guard n.signature == nil, n.statements.count == 1, let sequence = n.statements.first?.item.as(SequenceExprSyntax.self), sequence.trimmedDescription.contains("$1") else { return .visitChildren }
+        let signs = sequence.elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
+        guard signs.filter({ $0 == "&&" || $0 == "||" }).count > 1, !sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) || $0.is(AssignmentExprSyntax.self) }) else { return .visitChildren }
+        let call = (n.parent?.as(LabeledExprSyntax.self)?.parent?.parent ?? n.parent)?.as(FunctionCallExprSyntax.self)
+        guard let name = call?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text, ["contains", "allSatisfy", "filter", "first", "firstIndex", "last", "lastIndex", "count", "removeAll", "drop", "prefix", "elementsEqual"].contains(name) else { return .visitChildren }
+        edits.append((range(sequence).lowerBound..<range(sequence).lowerBound, "let _simFits: Bool = ")); edits.append((range(sequence).upperBound..<range(sequence).upperBound, "; return _simFits"))
+        return .visitChildren
+    }
     override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
         if n.macroName.text == "Predicate", let parts = combined(n) {
@@ -1063,7 +1091,17 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
+    /// On Apple's systems an AnyObject can be asked like a dictionary: `item["Title"] as? String`. Without types, this goes by the name's
+    /// declaration: as an AnyObject, or as what a closure or loop is given in a file that has AnyObject. The function takes dictionaries too.
+    private func asksUnknownObject(_ n: SubscriptCallExprSyntax) -> Bool {
+        guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.arguments.count == 1, let key = n.arguments.first, key.label == nil, key.expression.is(StringLiteralExprSyntax.self),
+              n.trailingClosure == nil, n.nextToken(viewMode: .sourceAccurate)?.text == "as" else { return false }
+        let file = n.root.description
+        guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
+        // What a loop takes from a list of dictionaries is one
+        if let loop = file.range(of: "for \(name) in "), file[loop.upperBound...].prefix(while: { $0 != "\n" }).contains("[[String: ") { return false }
+        return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
+    }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
         let called = n.calledExpression.trimmedDescription
@@ -1075,6 +1113,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // The same for Foundation's classes that apps extend by a constant of type Self
         if called == "Self", let kind = path.last, path.count == 1, n.arguments.isEmpty, n.trailingClosure == nil, Self.isCacheOrFormatter(kind) { edits.append((range(n), "(\(kind)() as! Self)")) }
+        // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
@@ -1084,10 +1123,22 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
+        // Swift 6.3 passes a function on the main actor to this one wrongly, and the app crashes. Closures without an actor work.
+        if ["Observations", "Observation.Observations"].contains(called), n.arguments.count + (n.trailingClosure == nil ? 0 : 1) == 1, n.arguments.first?.label == nil {
+            let closure = n.trailingClosure ?? n.arguments.first?.expression.as(ClosureExprSyntax.self)
+            if closure.map({ $0.signature?.attributes.trimmedDescription.contains("@MainActor") == true }) ?? true { edits.append((range(n.calledExpression), "FoundationAdditions._simObserved")) }
+        }
         // Foundation for Linux gives an optional here
         if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // On Apple's systems AnyObject has the methods of every class
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "isEqual", let base = m.base, !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
+           n.trailingClosure == nil, n.arguments.count == 1, let argument = n.arguments.first, argument.label?.text == "to", n.root.description.contains("AnyObject") {
+            let start = range(base).lowerBound
+            edits.append((start..<start, "_simEqual("))
+            edits.append((range(base).upperBound..<range(argument.expression).lowerBound, ", "))
+        }
         // Foundation for Linux answers with NSURL
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description
@@ -1122,6 +1173,11 @@ final class Rewriter: SyntaxVisitor {
         // Any class of Objective-C can make its objects, in Swift only `required` allows it.
         if moduleName != "MapKit", let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "init", let base = m.base?.trimmedDescription, base != "super", base != "self", base.first?.isUppercase == false,
            n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] { edits.append((range(m).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(base), ")) }
+        if moduleName != "MapKit", let type = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] {
+            var p = n.parent
+            while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
+            if p?.as(FunctionDeclSyntax.self)?.genericParameterClause?.parameters.contains(where: { $0.name.text == type }) == true { edits.append((range(n.calledExpression).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(type).self, ")) }
+        }
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
@@ -1144,7 +1200,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
-            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }
@@ -1327,7 +1383,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // the way is generic. Swift here settles them with the base class, so its default looks in this table.
         let parent = whole?.parent ?? "", late = isClass && !parent.isEmpty && !isFramework(parent) && !comesFromGeneric(name, all) ? (t.isClass ? whole!.late : []).filter { optionals[swiftName($0.name, $0.labels)] != nil } : []
         var actions = (t.actions.filter { !$0.isStatic } + late).map { a -> String in
-            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true
+            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true || overloads[swiftName(a.name, a.labels)] != nil
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }

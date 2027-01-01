@@ -168,6 +168,27 @@ extension View {
             try document.fileWrapper(snapshot: try document.snapshot(contentType: contentType), configuration: .init(contentType: contentType, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
         }, onCompletion, {})
     }
+    /// Several documents go into one folder, under the names that they give themselves.
+    nonisolated public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentType: UTType, onCompletion: @escaping (Result<[URL], any Error>) -> Void) -> some View where C.Element: FileDocument {
+        fileExporter(isPresented: isPresented, documents: documents, contentTypes: [contentType], onCompletion: onCompletion, onCancellation: {})
+    }
+    nonisolated public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentTypes: [UTType] = [], onCompletion: @escaping (Result<[URL], any Error>) -> Void,
+                                                        onCancellation: @escaping () -> Void) -> some View where C.Element: FileDocument {
+        let type = contentTypes.first ?? C.Element.writableContentTypes.first ?? .data
+        return filePanel(Binding(get: { isPresented.wrappedValue && !documents.isEmpty }, set: { isPresented.wrappedValue = $0 }), .save(name: documents.count == 1 ? "1 item" : "\(documents.count) items")) { urls in
+            guard let folder = urls?.first?.deletingLastPathComponent() else { return onCancellation() }
+            onCompletion(Result {
+                var written: [URL] = []
+                for (index, document) in documents.enumerated() {
+                    let wrapper = try document.fileWrapper(configuration: .init(contentType: type, existingFile: nil))
+                    let url = folder.appendingPathComponent(fileName(wrapper.preferredFilename ?? wrapper.filename ?? (index == 0 ? nil : "Untitled \(index + 1)"), type))
+                    try wrapper.write(to: url, options: .atomic)
+                    written.append(url)
+                }
+                return written
+            })
+        }
+    }
     /// Writes a value as the first of the types that it can be written as.
     nonisolated public func fileExporter<T: Transferable>(isPresented: Binding<Bool>, item: T?, contentTypes: [UTType] = [], defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void,
                                                           onCancellation: @escaping () -> Void = {}) -> some View {
@@ -203,6 +224,18 @@ extension View {
             guard let file, let folder = urls?.first else { return onCancellation() }
             let target = folder.appendingPathComponent(file.lastPathComponent)
             onCompletion(Result { try FileManager.default.moveItem(at: file, to: target); return target })
+        }
+    }
+    nonisolated public func fileMover<C: Collection>(isPresented: Binding<Bool>, files: C, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View where C.Element == URL {
+        filePanel(Binding(get: { isPresented.wrappedValue && !files.isEmpty }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
+            guard let folder = urls?.first else { return onCancellation() }
+            onCompletion(Result {
+                try files.map { file in
+                    let target = folder.appendingPathComponent(file.lastPathComponent)
+                    try FileManager.default.moveItem(at: file, to: target)
+                    return target
+                }
+            })
         }
     }
     nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }

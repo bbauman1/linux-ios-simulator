@@ -823,6 +823,7 @@ static BOOL Hardware(void) {
   if (!gAsked) { gAsked = YES; const char *e = getenv("SIM_HARDWARE_KEYBOARD"); if (e && atoi(e)) gHardware = YES; }
   return gHardware;
 }
+BOOL SIMHardwareKeyboard(void) { return Hardware(); }
 void SIMHostSetHardwareKeyboard(BOOL on) { gAsked = YES; gHardware = on; }
 void SIMToggleKeyboard(void) { SIMHostSetHardwareKeyboard(!Hardware()); }
 

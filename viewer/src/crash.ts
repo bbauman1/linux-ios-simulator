@@ -3,7 +3,7 @@
  * a list of libraries, so the last lines say little: this keeps what came just before, the reason and the thread that crashed.
  */
 export function explain(output: string[], lines = 20): string[] {
-  const crash = output.findLastIndex((line) => line.startsWith("*** Program crashed"));
+  const crash = output.findLastIndex((line) => /^\*\*\* (Program crashed|Swift runtime failure)/.test(line));
   if (crash < 0) return output.slice(-lines);
   const before = output.slice(0, crash).filter((line) => line.trim() && !line.startsWith("*** Signal")).slice(-5);
   const thread = output.findIndex((line, i) => i > crash && /^Thread \d+.* crashed:/.test(line));

@@ -521,24 +521,6 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (text || !_icon.superview) { if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6; s.width = MAX(30, s.width); }
   return CGSizeMake(MAX(b.width, s.width + i.left + i.right), MAX(b.height, s.height + i.top + i.bottom));
 }
-- (BOOL)simShowsText { return _label.superview == self && (_label.text.length || _label.attributedText.length); }
-- (UIView *)viewForFirstBaselineLayout { return self.simShowsText ? _label : self; }
-- (UIView *)viewForLastBaselineLayout { return self.viewForFirstBaselineLayout; }
-// The title is in the middle at any height, so its baseline doesn't keep its distance to an edge.
-- (CGFloat)simBaselineFromMiddle:(BOOL)last {
-  if (!self.simShowsText || self.contentVerticalAlignment != UIControlContentVerticalAlignmentCenter) return NAN;
-  UIButtonConfiguration *c = _configuration;
-  if (c && (_sub || (_icon.superview == self && c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom)))) {
-    CGFloat h = self.bounds.size.height;
-    return h <= 0 ? NAN : last ? CGRectGetMaxY(_label.frame) + _label.font.descender - h / 2 : _label.frame.origin.y + _label.font.ascender - h / 2;
-  }
-  CGFloat w = self.bounds.size.width, up = c ? (c.contentInsets.top - c.contentInsets.bottom) / 2 : (_contentEdgeInsets.top - _contentEdgeInsets.bottom + _titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
-  CGFloat tall = _label.numberOfLines != 1 && w > 0 && _label.frame.size.width > 0 ? [_label sizeThatFits:CGSizeMake(_label.frame.size.width, CGFLOAT_MAX)].height : _label.intrinsicContentSize.height;
-  if (!c) tall = ceil(tall);
-  // Counted from the first line, so that a title of one line has one baseline.
-  CGFloat line = _label.font.lineHeight, more = last && line > 0 ? MAX(0, round(tall / line) - 1) * line : 0;
-  return up + _label.font.ascender - tall / 2 + more;
-}
 - (CGSize)intrinsicContentSize { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:CGFLOAT_MAX]; }
 - (CGSize)sizeThatFits:(CGSize)s { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
@@ -567,6 +549,29 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (_label && !CGRectEqualToRect(t, _titleAt)) _label.frame = t;
     if (_icon && !CGRectEqualToRect(i, _iconAt)) _icon.frame = i;
   }
+}
+- (UIView *)viewForFirstBaselineLayout { return _label.superview == self ? _label : self; }
+- (UIView *)viewForLastBaselineLayout { return _sub.superview == self ? _sub : _label.superview == self ? _label : self; }
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last {
+  if (_label.superview != self || self.contentVerticalAlignment != UIControlContentVerticalAlignmentCenter) return NO;
+  if (last ? self.viewForLastBaselineLayout != (_sub.superview == self ? _sub : _label) : self.viewForFirstBaselineLayout != _label) return NO;
+  UIButtonConfiguration *c = _configuration;
+  UIView *icon = _spinner ?: _icon.superview == self ? _icon : nil;
+  NSDirectionalRectEdge side = c ? c.imagePlacement : NSDirectionalRectEdgeLeading;
+  BOOL stacked = icon && side & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom);
+  NSDirectionalEdgeInsets e = c ? c.contentInsets : NSDirectionalEdgeInsetsMake(_contentEdgeInsets.top, _contentEdgeInsets.left, _contentEdgeInsets.bottom, _contentEdgeInsets.right);
+  CGFloat w = self.bounds.size.width - e.leading - e.trailing - (_mark ? kMarkRoom : 0);
+  CGSize i = icon ? icon.intrinsicContentSize : CGSizeZero;
+  if (icon && !stacked) w -= i.width + (c ? c.imagePadding : 0);
+  CGSize t = _label.intrinsicContentSize, u = _sub ? _sub.intrinsicContentSize : CGSizeZero;
+  if ((c || _label.numberOfLines != 1) && w > 0 && t.width > w) t = [_label sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (c && w > 0 && u.width > w) u = [_sub sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (!c) t.height = ceil(t.height);
+  CGFloat block = t.height + u.height + (_sub ? c.titlePadding : 0), y = (e.top - e.bottom) / 2 - block / 2;
+  if (stacked) y += (side & NSDirectionalRectEdgeTop ? 1 : -1) * (i.height + c.imagePadding) / 2;
+  if (!c) y += (_titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
+  *below = !last ? y + _label.simFirstBaseline : y + block - (_sub ? _sub.simLastBaseline : _label.simLastBaseline);
+  return YES;
 }
 - (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
 - (CGRect)contentRectForBounds:(CGRect)b { return UIEdgeInsetsInsetRect(b, _contentEdgeInsets); }
