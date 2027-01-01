@@ -296,9 +296,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
-// An animator may move the screen behind into its container; afterwards it goes back.
-// An app's transition may move the page behind into the stage. When that page stays visible, it also stays where the app put it until
-// the other one is gone, as SideMenu's sliding menus expect.
+// An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
+// Otherwise it stays there until the dismissal, as side menus that push the screen away need.
 - (BOOL)keepsHomes { return _homes != nil; }
 - (void)rememberHomes {
   if (_homes) return;

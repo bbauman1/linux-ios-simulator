@@ -5574,9 +5574,9 @@ static void TestTableEditing(NSString *root) {
 - (id)interactionControllerForDismissal:(id)a { return _hand; }
 @end
 // A side menu: the page behind goes into the stage as well, and slides away without being covered.
-@interface SideMenu : Slider
+@interface PushedMenu : Slider
 @end
-@implementation SideMenu
+@implementation PushedMenu
 - (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
   BOOL back = self.back;
   UIView *page = [c viewControllerForKey:back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey].view;
@@ -5586,12 +5586,12 @@ static void TestTableEditing(NSString *root) {
                    completion:^(BOOL f) { [c completeTransition:!c.transitionWasCancelled]; }];
 }
 @end
-static void TestSideMenu(void) {
+static void TestSideMenuGivenUp(void) {
   UIViewController *a = [UIViewController new], *b = [UIViewController new];
   gWindow.rootViewController = a;
   SIMHostAdvance(0);
   UIView *home = a.view.superview;
-  SideMenu *d = [SideMenu new];
+  PushedMenu *d = [PushedMenu new];
   b.modalPresentationStyle = UIModalPresentationOverFullScreen;
   b.transitioningDelegate = d;
   [a presentViewController:b animated:YES completion:nil];
@@ -5620,9 +5620,9 @@ static void TestSideMenu(void) {
 @end
 static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentationLayer ?: v.layer; (void)p; return l.affineTransform.ty; }
 // A side menu below the page that it pushes away: the page moves into the container and stays there until the menu closes.
-@interface PushingMenu : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
+@interface SideMenu : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
 @end
-@implementation PushingMenu { BOOL _back; __weak UIView *_home; }
+@implementation SideMenu { BOOL _back; __weak UIView *_home; }
 - (NSTimeInterval)transitionDuration:(id)c { return 0.2; }
 - (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
   UIViewController *page = [c viewControllerForKey:_back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey];
@@ -5643,7 +5643,7 @@ static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentatio
 - (id)animationControllerForPresentedController:(UIViewController *)p presentingController:(UIViewController *)q sourceController:(UIViewController *)s { _back = NO; return self; }
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 @end
-static void TestPushingMenu(void) {
+static void TestSideMenu(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
   UIViewController *page = [UIViewController new], *menu = [UIViewController new];
@@ -5651,7 +5651,7 @@ static void TestPushingMenu(void) {
   w.rootViewController = page;
   [w makeKeyAndVisible];
   SIMHostAdvance(0.1);
-  PushingMenu *side = [PushingMenu new];
+  SideMenu *side = [SideMenu new];
   UIView *home = page.view.superview;
   menu.view.backgroundColor = UIColor.redColor;
   menu.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -8947,6 +8947,23 @@ static void TestTextExtras(void) {
   CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // An attachment in an archive.
+  NSTextAttachment *full = [[NSTextAttachment alloc] initWithData:[@"abc" dataUsingEncoding:NSUTF8StringEncoding] ofType:@"public.text"];
+  full.bounds = CGRectMake(1, -2, 30, 40);
+  full = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:full]];
+  CHECK(full.contents.length == 3 && [full.fileType isEqual:@"public.text"] && CGRectEqualToRect(full.bounds, CGRectMake(1, -2, 30, 40)));
+  // Styles in an archive: one that can be changed and one that can't.
+  NSMutableParagraphStyle *kept = [NSMutableParagraphStyle new];
+  kept.headIndent = 12; kept.alignment = NSTextAlignmentRight; kept.usesDefaultHyphenation = YES;
+  kept.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentCenter location:50 options:@{}] ];
+  kept.textLists = @[ [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0 startingItemNumber:3] ];
+  for (NSParagraphStyle *p in @[ kept, [kept copy], [NSParagraphStyle defaultParagraphStyle] ]) {
+    NSParagraphStyle *again = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:p]];
+    CHECK([again isEqual:p] && [again class] == [p class]);
+  }
+  NSShadow *drop = [NSShadow new]; drop.shadowOffset = CGSizeMake(2, 3); drop.shadowBlurRadius = 4; drop.shadowColor = UIColor.redColor;
+  drop = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:drop]];
+  CHECK(drop.shadowOffset.height == 3 && drop.shadowBlurRadius == 4 && [drop.shadowColor isEqual:UIColor.redColor]);
   // Undo with a block.
   NSUndoManager *u = [NSUndoManager new];
   NSMutableArray *list = [@[ @"one" ] mutableCopy];
@@ -11563,8 +11580,8 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestPushingMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
@@ -11644,7 +11661,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir); TestLiquidLens(dir);
-    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestSideMenu(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();
