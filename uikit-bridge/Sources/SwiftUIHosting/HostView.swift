@@ -81,7 +81,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
         for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
                      UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
-                     UIAccessibility.voiceOverStatusDidChangeNotification] {
+                     UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.boldTextStatusDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
         }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
@@ -207,6 +207,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if UIAccessibility.buttonShapesEnabled { settings.insert(.buttonShapes) }
         if UIAccessibility.isVoiceOverRunning { settings.insert(.voiceOver) }
         if UIAccessibility.isDarkerSystemColorsEnabled { settings.insert(.increaseContrast) }
+        if UIAccessibility.isBoldTextEnabled { settings.insert(.boldText) }
         if values._accessibilitySettings != settings { values._accessibilitySettings = settings }
         // What the app set with UINavigationBar.appearance()
         let bar = UINavigationBar.appearance()

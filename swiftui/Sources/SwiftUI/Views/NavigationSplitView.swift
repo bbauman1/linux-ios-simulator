@@ -129,7 +129,7 @@ extension View {
     nonisolated public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: width, ideal: width, max: width)) }
     nonisolated public func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: min, ideal: ideal, max: max)) }
     /// A panel beside the content. In a narrow window it is a sheet.
-    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { InspectorView(content: self, isPresented: isPresented, panel: content) }
+    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: () -> V) -> some View { let panel = content(); return InspectorView(content: self, isPresented: isPresented, panel: { panel }) }
     nonisolated public func inspectorColumnWidth(_ width: CGFloat) -> some View { navigationSplitViewColumnWidth(width) }
     nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { navigationSplitViewColumnWidth(min: min, ideal: ideal, max: max) }
 }

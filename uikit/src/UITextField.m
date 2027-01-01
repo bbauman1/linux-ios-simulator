@@ -423,7 +423,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
   _typing = nil;
-  if (!_shown.length) _leftward = NO;
+  if (!_shown.length && SIMHardwareKeyboard()) _leftward = NO;  // with the keyboard on screen, an empty field keeps its side afterwards
   [self simChanged];
   if ([d respondsToSelector:@selector(textFieldDidEndEditing:reason:)]) [d textFieldDidEndEditing:self reason:UITextFieldDidEndEditingReasonCommitted];
   else if ([d respondsToSelector:@selector(textFieldDidEndEditing:)]) [d textFieldDidEndEditing:self];

@@ -87,7 +87,9 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `appearance` | yes | `dark` |
 | `turn` | yes | `width`, `height`, `scale` and the safe areas of the turned device, and `byApp` if the app asked. On an iPad `screenWidth` and `screenHeight` come too when the app gets only part of the screen; `width` and `height` are then the window's. The app lays itself out for that size and replies, or replies with an error if it does not turn that way. Frames after the reply have the new size. |
 | `accessibility` | yes | `settings`: the name of a text size such as `UICTContentSizeCategoryXL`, a space, and all accessibility settings that are on, with commas. No name leaves the text size as it is. |
-| `location` | yes | `latitude`, `longitude` |
+| `location` | yes | `latitude` and `longitude`, with `speed` (meters a second) and `course` (degrees) if known. `heading` turns the compass, also without a place. |
+| `route` | yes | `points`: `latitude,longitude` for each, with spaces between, and `speed`. Without a speed each point has a third number, its time in seconds. The app replies at once and then moves by itself. |
+| `busy` | yes | none. The reply's `result` says what the app waits for although nothing moves, such as `a map is still loading`, or is empty. |
 | `push` | yes | `payload`: the APNs payload object |
 | `notifications` | yes | `request`: `{}` to list them, `{"deliver": id}` to show a waiting one now, or `{"open": id, "action", "text"}` to answer one that was shown. The reply's `result` has `waiting` and `shown`, or an `error`. |
 | `openURL` | yes | `url` |

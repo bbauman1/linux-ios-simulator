@@ -36,6 +36,17 @@ public protocol DynamicViewContent<Data>: View {
     var data: Data { get }
 }
 extension ForEach: DynamicViewContent where Content: View {}
+extension DynamicViewContent {
+    /// Works on a `ForEach`, which is what stands behind such content.
+    nonisolated public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> some DynamicViewContent { editing { $0.onMove(perform: action) } }
+    nonisolated public func onDelete(perform action: ((IndexSet) -> Void)?) -> some DynamicViewContent { editing { $0.onDelete(perform: action) } }
+    nonisolated private func editing(_ change: (any EditableRows) -> any EditableRows) -> Self { (self as? any EditableRows).flatMap { change($0) as? Self } ?? self }
+}
+private protocol EditableRows {
+    func onMove(perform action: ((IndexSet, Int) -> Void)?) -> Self
+    func onDelete(perform action: ((IndexSet) -> Void)?) -> Self
+}
+extension ForEach: EditableRows where Content: View {}
 extension View {
     /// Keeps a row where it is.
     nonisolated public func moveDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isMoveDisabled = true } } }
