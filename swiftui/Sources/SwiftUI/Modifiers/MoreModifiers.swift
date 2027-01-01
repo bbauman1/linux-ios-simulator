@@ -157,6 +157,8 @@ public struct AutomaticControlGroupStyle: ControlGroupStyle { public init() {} }
 public struct NavigationControlGroupStyle: ControlGroupStyle { public init() {} }
 public struct MenuControlGroupStyle: ControlGroupStyle { public init() {} }
 public struct CompactMenuControlGroupStyle: ControlGroupStyle { public init() {} }
+public struct PaletteControlGroupStyle: ControlGroupStyle { public init() {} }
+extension ControlGroupStyle where Self == PaletteControlGroupStyle { public static var palette: Self { .init() } }
 extension ControlGroupStyle where Self == AutomaticControlGroupStyle { public static var automatic: Self { .init() } }
 extension ControlGroupStyle where Self == NavigationControlGroupStyle { public static var navigation: Self { .init() } }
 extension ControlGroupStyle where Self == MenuControlGroupStyle { public static var menu: Self { .init() } }
