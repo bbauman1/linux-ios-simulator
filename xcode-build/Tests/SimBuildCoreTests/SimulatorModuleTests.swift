@@ -69,6 +69,32 @@ import Testing
         #expect(!Files.allFiles(folder + "/out").filter { $0.hasSuffix(".rsp") && $0.contains("/Kit.build") }.compactMap(readText).joined().contains("XCTestAdditions"))
     }
 
+    /// A compiler that knows iOS versions gets each package's own lowest one.
+    @Test func packagesHaveTheirOwnLowestVersion() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lowest-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, platforms) in [("Old", "platforms: [.macOS(.v13), .iOS(.v16)],"), ("Plain", "")] {
+            try Files.writeIfChanged("""
+                // swift-tools-version: 5.9
+                import PackageDescription
+                let package = Package(name: "\(name)", \(platforms) targets: [.target(name: "\(name)")])
+
+                """, to: "\(folder)/\(name)/Package.swift")
+            try Files.writeIfChanged("public let answer = 42\n", to: "\(folder)/\(name)/Sources/\(name)/File.swift")
+        }
+        func versions(_ package: String, _ toolchain: String) throws -> [String] {
+            try Files.writeIfChanged(toolchain, to: folder + "/toolchain.json")
+            let out = "\(folder)/out-\(package)"
+            let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", "\(folder)/\(package)", "-o", out, "--toolchain", folder + "/toolchain.json"])
+            #expect(result.status == 0, "\(result.errors)")
+            let words = Files.allFiles(out).filter { $0.hasSuffix(".rsp") }.compactMap(readText).joined(separator: "\n").split(whereSeparator: \.isWhitespace).map { $0.trimmingCharacters(in: ["\""]) }
+            return words.indices.filter { words[$0] == "-simulate-ios-version" }.map { words[$0 + 2] }
+        }
+        #expect(try versions("Old", #"{ "simulatesIOSVersion": true }"#) == ["16.0"])
+        #expect(try versions("Plain", #"{ "simulatesIOSVersion": true }"#) == ["12.0"])
+        #expect(try versions("Old", "{}") == [])
+    }
+
     /// UIKit brings Metal along on Apple, so an app that uses it doesn't have to import it.
     @Test func bringsMetalAlong() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("metal-\(UUID().uuidString)").path

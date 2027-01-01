@@ -1,6 +1,6 @@
-import SceneKit
+@_exported import SceneKit
 import simd
-import SpriteKit
+@_exported import SpriteKit
 import UIKit
 
 // What joins GameplayKit to SpriteKit, SceneKit and UIKit

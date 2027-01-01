@@ -770,6 +770,11 @@ final class Rewriter: SyntaxVisitor {
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
     override func visit(_ n: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if asksUnknownObject(n) {
+            let start = range(n).lowerBound
+            edits.append((start..<start, "_simItem("))
+            edits.append((range(n.leftSquare), ", ")); edits.append((range(n.rightSquare), ")"))
+        }
         if let optional = n.calledExpression.as(OptionalChainingExprSyntax.self), let inner = optional.expression.as(SubscriptCallExprSyntax.self),
            objectTables.contains(inner.calledExpression.trimmedDescription), let key = n.arguments.first?.expression, n.arguments.count == 1 {
             let at = range(inner)
@@ -1065,7 +1070,17 @@ final class Rewriter: SyntaxVisitor {
         }
         return .visitChildren
     }
-    // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
+    /// On Apple's systems an AnyObject can be asked like a dictionary: `item["Title"] as? String`. Without types, this goes by the name's
+    /// declaration: as an AnyObject, or as what a closure or loop is given in a file that has AnyObject. The function takes dictionaries too.
+    private func asksUnknownObject(_ n: SubscriptCallExprSyntax) -> Bool {
+        guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, n.arguments.count == 1, let key = n.arguments.first, key.label == nil, key.expression.is(StringLiteralExprSyntax.self),
+              n.trailingClosure == nil, n.nextToken(viewMode: .sourceAccurate)?.text == "as" else { return false }
+        let file = n.root.description
+        guard file.contains("AnyObject"), !file.contains("import CloudKit") else { return false }
+        // What a loop takes from a list of dictionaries is one
+        if let loop = file.range(of: "for \(name) in "), file[loop.upperBound...].prefix(while: { $0 != "\n" }).contains("[[String: ") { return false }
+        return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
+    }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
         let called = n.calledExpression.trimmedDescription
@@ -1077,6 +1092,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // The same for Foundation's classes that apps extend by a constant of type Self
         if called == "Self", let kind = path.last, path.count == 1, n.arguments.isEmpty, n.trailingClosure == nil, Self.isCacheOrFormatter(kind) { edits.append((range(n), "(\(kind)() as! Self)")) }
+        // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
@@ -1095,6 +1111,13 @@ final class Rewriter: SyntaxVisitor {
         if n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "rawValue", ["URLError.Code", "Foundation.URLError.Code"].contains(called) { edits.append((range(label), "_number")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // On Apple's systems AnyObject has the methods of every class
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "isEqual", let base = m.base, !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
+           n.trailingClosure == nil, n.arguments.count == 1, let argument = n.arguments.first, argument.label?.text == "to", n.root.description.contains("AnyObject") {
+            let start = range(base).lowerBound
+            edits.append((start..<start, "_simEqual("))
+            edits.append((range(base).upperBound..<range(argument.expression).lowerBound, ", "))
+        }
         // Foundation for Linux answers with NSURL
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description
@@ -1156,7 +1179,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
-            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+            usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }

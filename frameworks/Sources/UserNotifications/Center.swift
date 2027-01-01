@@ -23,7 +23,7 @@ import FoundationAdditions
   open var providesAppNotificationSettings: Bool { options.contains(.providesAppNotificationSettings) }
 }
 
-public protocol UNUserNotificationCenterDelegate: NSObjectProtocol {
+@preconcurrency public protocol UNUserNotificationCenterDelegate: NSObjectProtocol {
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void)
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void)
   func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?)
