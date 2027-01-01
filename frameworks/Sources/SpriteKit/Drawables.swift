@@ -21,7 +21,7 @@ open class SKSpriteNode: SKNode {
   public convenience init(texture: SKTexture?, size: CGSize) { self.init(texture: texture, color: .white, size: size) }
   public convenience init(imageNamed name: String) { self.init(texture: SKTexture(imageNamed: name)) }
   public convenience init(color: UIColor, size: CGSize) { self.init(texture: nil, color: color, size: size) }
-  @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
+  @preconcurrency @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   open func scale(to size: CGSize) { if base.width > 0, base.height > 0 { xScale = size.width / base.width; yScale = size.height / base.height } }
 
@@ -85,7 +85,7 @@ open class SKShapeNode: SKNode {
   open var fillTexture: SKTexture?, strokeTexture: SKTexture?, fillShader: SKShader?, strokeShader: SKShader?
   open var lineLength: CGFloat { path.map { Track($0).length } ?? 0 }
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(path: CGPath) { self.init(); self.path = path }
   public convenience init(path: CGPath, centered: Bool) {
@@ -159,7 +159,7 @@ open class SKLabelNode: SKNode {
   open var color: UIColor?, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   private var picture: (image: CGImage?, size: CGSize, baseline: CGFloat)?
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(text: String?) { self.init(); self.text = text }
   public convenience init(fontNamed name: String?) { self.init(); fontName = name }

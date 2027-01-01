@@ -1583,6 +1583,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var isSideways: Bool?
     private var isWide: Bool { isWideWindow && sizeClass == .regular }
     private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar || placement.start == .automatic && isSideways == true)) }
+    public init(selection: Binding<SelectionValue>?, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else if isWide, placement.isAdaptable {

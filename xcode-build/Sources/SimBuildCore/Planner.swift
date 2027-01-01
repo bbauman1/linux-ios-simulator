@@ -404,8 +404,9 @@ public final class Planner {
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
-            // Other targets find a framework's Swift classes through its module, whose map names this header.
-            if let header = result.header, headers.hasModule, target.kind.isFramework, let wrapper = layout.wrapper {
+            // Other targets find a framework's Swift classes through its module, whose map names this header. Objective-C code reads it
+            // as <App/App-Swift.h>, in the framework and in others.
+            if let header = result.header, headers.hasModule || target.package == nil, target.kind.isFramework, let wrapper = layout.wrapper {
                 let copy = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
                 output.interface.append(copy)
                 swiftHeader = copy
@@ -415,14 +416,9 @@ public final class Planner {
                                     layout.intermediates.appending(path: "swift.modulemap"))
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
-            // Objective-C code reads it as <App/App-Swift.h>, in the framework and in others.
-            if let header = result.header, target.kind.isFramework, target.package == nil, let wrapper = layout.wrapper {
-                let copy = planCopy(header, to: wrapper.appending(path: "Headers/\(header.lastPathComponent)"), layout, inputs: [])
-                swiftHeader = copy; output.interface.append(copy)
-            }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -959,7 +955,7 @@ public final class Planner {
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
-                           flags: [String], inputs: [String]) -> String {
+                           flags: [String], inputs: [String]) throws -> String {
         let settings = target.settings
         let type = source.path.pathExtension
         let isObjC = type == "m" || type == "mm"
@@ -983,6 +979,12 @@ public final class Planner {
             if !host, !toolchain.objcInterop {
                 arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
                 arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
+            }
+            // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
+            if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
+                let copy = try write(changed, base + "." + type)
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
+                arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
             }
         }
         // As with Apple's compiler, C++ has modules only when it is told so.

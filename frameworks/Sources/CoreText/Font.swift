@@ -54,7 +54,7 @@ public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Se
     public convenience init(_ name: CFString, size: CGFloat) { let font = CTFontCreateWithName(name, size, nil); sr_retain(font._simRef); self.init(taking: font.ref) }
     public convenience init(_ descriptor: CTFontDescriptor, size: CGFloat) { let font = CTFontCreateWithFontDescriptor(descriptor, size, nil); sr_retain(font._simRef); self.init(taking: font.ref) }
     public convenience init(_ type: CTFontUIFontType, size: CGFloat, language: CFString? = nil) {
-        let font = CTFontCreateUIFontForLanguage(type, size, language)!
+        let font = CTFontCreateUIFontForLanguage(type, size, language) ?? CTFontCreateUIFontForLanguage(.system, size, nil)!
         sr_retain(font._simRef); self.init(taking: font.ref)
     }
 

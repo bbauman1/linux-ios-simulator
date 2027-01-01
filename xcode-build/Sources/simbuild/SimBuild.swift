@@ -291,9 +291,8 @@ struct BuildingOptions: ParsableArguments {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = arguments
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ExitCode(process.terminationStatus) }
+        let status = try process.runStoppably()
+        guard status == 0 else { throw ExitCode(status) }
         return (plan, folder, toolchain)
     }
 }
