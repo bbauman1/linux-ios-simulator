@@ -57,6 +57,8 @@ public struct Toolchain: Codable, Sendable {
     /// The Swift compiler itself treats `os(iOS)` and `targetEnvironment(simulator)` as true. When
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
+    /// The Swift compiler has `-simulate-ios-version`: what is unavailable on iOS, or obsolete at the target's lowest version, is gone.
+    public var simulatesIOSVersion = false
 
     /// The toolchain file of a compiler that knows Objective-C. It is used instead of this one when something that is built contains
     /// Objective-C. `$(TOOLCHAIN_FILE_DIR)` stands for the folder this file is in.
@@ -95,6 +97,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.objcToolchain, \.objcToolchain); try read(.fetchObjcToolchain, \.fetchObjcToolchain)
         try read(.xcodeGen, \.xcodeGen)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
+        try read(.simulatesIOSVersion, \.simulatesIOSVersion)
     }
 
     /// Where the compiler keeps Swift's own libraries. Prebuilt modules may have been built where Swift is in another folder,

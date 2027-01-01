@@ -79,7 +79,16 @@ enum NibSchema {
                               "bold": 0.4, "heavy": 0.56, "black": 0.62]
     static let blurStyles = ["extraLight": 0, "light": 1, "dark": 2, "extraDark": 3, "regular": 4, "prominent": 5,
                              "systemUltraThinMaterial": 6, "systemThinMaterial": 7, "systemMaterial": 8, "systemThickMaterial": 9,
-                             "systemChromeMaterial": 10]
+                             "systemChromeMaterial": 10,
+                             "systemUltraThinMaterialLight": 11, "systemThinMaterialLight": 12, "systemMaterialLight": 13,
+                             "systemThickMaterialLight": 14, "systemChromeMaterialLight": 15,
+                             "systemUltraThinMaterialDark": 16, "systemThinMaterialDark": 17, "systemMaterialDark": 18,
+                             "systemThickMaterialDark": 19, "systemChromeMaterialDark": 20]
+    static let vibrancyStyles = ["label": 0, "secondaryLabel": 1, "tertiaryLabel": 2, "quaternaryLabel": 3,
+                                 "fill": 4, "secondaryFill": 5, "tertiaryFill": 6, "separator": 7]
+    private static let metalFormats = ["Invalid": 0, "BGRA8Unorm": 80, "BGRA8Unorm_sRGB": 81, "BGR10A2Unorm": 94, "RGBA16Float": 115,
+                                       "BGRA10_XR": 552, "BGRA10_XR_sRGB": 553, "BGR10_XR": 554, "BGR10_XR_sRGB": 555, "Depth16Unorm": 250,
+                                       "Depth32Float": 252, "Stencil8": 253, "Depth32Float_Stencil8": 260]
     static let presentationStyles = ["automatic": -2, "fullScreen": 0, "pageSheet": 1, "formSheet": 2, "currentContext": 3, "custom": 4,
                                      "overFullScreen": 5, "overCurrentContext": 6, "popover": 7]
     static let transitionStyles = ["coverVertical": 0, "flipHorizontal": 1, "crossDissolve": 2, "partialCurl": 3]
@@ -239,7 +248,7 @@ enum NibSchema {
                                rules: numbers("numberOfPages", "currentPage").merging(bools("hidesForSinglePage")) { $1 }),
         "datePicker": Element(className: "UIDatePicker", parent: "control", rules: [
             "datePickerMode": .choice("datePickerMode", ["time": 0, "date": 1, "dateAndTime": 2, "countDownTimer": 3]),
-            "minuteInterval": .number("minuteInterval"),
+            "minuteInterval": .number("minuteInterval"), "countDownDuration": .number("countDownDuration"), "useCurrentDate": .ignore,
             "style": .choice("preferredDatePickerStyle", ["automatic": 0, "wheels": 1, "compact": 2, "inline": 3]),
         ]),
         "refreshControl": Element(className: "UIRefreshControl", parent: "control"),
@@ -264,6 +273,18 @@ enum NibSchema {
                            rules: ["translucent": .bool("translucent"), "barStyle": .choice("barStyle", bars)]),
         "tabBar": Element(className: "UITabBar", parent: "view",
                           rules: ["translucent": .bool("translucent"), "barStyle": .choice("barStyle", bars)]),
+        "navigationBarAppearance": Element(className: "UINavigationBarAppearance"),
+        "toolbarAppearance": Element(className: "UIToolbarAppearance"),
+        "tabBarAppearance": Element(className: "UITabBarAppearance"),
+        "mtkView": Element(className: "MTKView", parent: "view", rules: [
+            "colorPixelFormat": .choice("colorPixelFormat", metalFormats), "depthStencilPixelFormat": .choice("depthStencilPixelFormat", metalFormats),
+            "sampleCount": .number("sampleCount"), "preferredFramesPerSecond": .number("preferredFramesPerSecond"),
+            "enableSetNeedsDisplay": .bool("enableSetNeedsDisplay"), "paused": .bool("paused"), "framebufferOnly": .bool("framebufferOnly"),
+        ]),
+        "sceneKitView": Element(className: "SCNView", parent: "view", rules: bools("allowsCameraControl", "autoenablesDefaultLighting")),
+        "arscnView": Element(className: "ARSCNView", parent: "sceneKitView"),
+        "skView": Element(className: "SKView", parent: "view"),
+        "arskView": Element(className: "ARSKView", parent: "skView"),
         "wkWebView": Element(className: "WKWebView", parent: "view", rules: bools("allowsBackForwardNavigationGestures",
                                                                                  "allowsLinkPreview")),
         "mapView": Element(className: "MKMapView", parent: "view", rules: bools(
