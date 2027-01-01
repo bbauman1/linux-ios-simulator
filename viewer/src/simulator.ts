@@ -12,6 +12,7 @@ import { type Device, isPad, turned, windowed } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { SharedPictures } from "./shared.ts";
+import { NetworkWatch } from "./network.ts";
 import { Recorder } from "./recorder.ts";
 import { type Heard, type Sound, SoundInput } from "./sound.ts";
 import { type Element, parseTree } from "./tree.ts";
@@ -98,7 +99,26 @@ export class Simulator extends EventEmitter<Events> {
     this.#sound ??= new SoundInput(join(this.#directory, "sound.sock"), (sound) => this.emit("sound", sound));
     this.#wantedTurn = undefined;
     this.#update({ status: "starting", app: null, away: false, exit: null });
-    if (this.#command.length) this.#spawn();
+    if (this.#command.length) {
+      await this.#watchNetwork();
+      this.#spawn();
+    }
+  }
+
+  #network: NetworkWatch | null = null;
+  #refused = new Set<string>();
+  async #watchNetwork(): Promise<void> {
+    this.#refused.clear();
+    const given = { ...(this.#appEnvironment ?? process.env), ...this.#environment };
+    const proxy = given.https_proxy || given.HTTPS_PROXY;
+    if (this.#network || !proxy) return;
+    this.#network = await NetworkWatch.start(proxy, (host, status) => {
+      if (this.#refused.has(host)) return;
+      this.#refused.add(host);
+      this.#log("simulator", status === 403
+        ? `This machine's network does not allow ${host}, which the app asked for. In a cloud session, the environment's network settings decide that`
+        : `The app could not reach ${host}: this machine's proxy answered ${status}`);
+    }).catch(() => null); // the app then uses the proxy directly
   }
 
   async waitUntilRunning(timeout = 30_000): Promise<void> {
@@ -242,6 +262,8 @@ export class Simulator extends EventEmitter<Events> {
     this.#recorder = null;
     await this.#stopApp();
     this.#server?.close();
+    this.#network?.close();
+    this.#network = null;
     this.#server = null;
     this.#sound?.close();
     this.#sound = null;
@@ -377,7 +399,7 @@ export class Simulator extends EventEmitter<Events> {
     if (this.#tilts) writeFileSync(this.#motionFile, held!);
     const chosen = Object.fromEntries(Object.entries(this.#chosen).map(([name, value]) => [name, value || undefined])); // empty takes it back
     const child = spawn(file, [...args, ...bar, ...this.#size], {
-      env: { SIMULATOR_MODEL_IDENTIFIER: this.#upright.model, SIMULATOR_DEVICE_NAME: this.#upright.name, ...(this.#appEnvironment ?? process.env), ...this.#environment, ...chosen, ...(this.#tilts ? { SIM_MOTION: this.#motionFile } : {}), SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
+      env: { SIMULATOR_MODEL_IDENTIFIER: this.#upright.model, SIMULATOR_DEVICE_NAME: this.#upright.name, ...(this.#appEnvironment ?? process.env), ...this.#environment, ...(this.#network ? { https_proxy: this.#network.address, HTTPS_PROXY: this.#network.address } : {}), ...chosen, ...(this.#tilts ? { SIM_MOTION: this.#motionFile } : {}), SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;
