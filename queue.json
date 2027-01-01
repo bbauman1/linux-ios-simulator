@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000228,
+   "branch": "uikit/core",
+   "sha": "ee9ceedb9df597a3b0c76d05c84c18f530b4b575",
+   "title": "Faults found by running library examples, weak properties in Swift, and measured motion",
+   "body": "General faults that the example apps of UIKit libraries showed (FloatingPanel, PagingView, QuickLayout and others), and motion as measured on Apple's simulator.\n\n- **Weak properties** of UIKit, such as a gesture's `delegate`, are weak in Swift too, so a subclass may override them with the word `weak`, as on iOS.\n- **Measuring a view while it is being laid out** (`systemLayoutSizeFitting`) no longer asks for another layout. An app that did so in every layout never came to rest.\n- **Constraints added in `layoutSubviews`** before `super` count at once, so frames read right after are right.\n- **Class values** make the class that is in them: `let type: Cell.Type = Wide.self; type.init(frame: .zero)` made a `Cell`. The rewriter handles them for an app's own views, controllers and layers. Classes and plain values also fit in tables of objects.\n- **Methods called by name** are no longer mixed up with a property of the same name that holds a closure.\n- **Sizes and points from storyboards** reach Swift properties.\n- **Rectangles that only touch** don't intersect, but their shared edge is their intersection, as measured on a Mac.\n- **A layer used as a mask** leaves the layer tree.\n- **Motion** on iOS 18 and 27: picker wheels settle faster, submenus open with their own spring, and on iOS 27 list rows move on a spring.\n- **Names**: font descriptors with a matrix, and the names of days and months of `NSCalendar` with the compiler for Objective-C.\n- **Lists and menus**: text beside a symbol in a row, and a menu below a short button, sit where they do on iOS 18.\n\nTests: all Objective-C tests of UIKit pass (4,044 checks) on the merge with main. The Swift tests passed just before that merge, and were run again on it. New tests cover each part except the submenu and row springs.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798847439.8091083
+  },
+  {
    "pr": 1000227,
    "branch": "rendering/engine",
    "sha": "d7a2e30513ae27ce0253fedbc49c7c11b85df0f6",
@@ -34,8 +42,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847399.9563322,
-  "beat": 1798847399.9563322
+  "since": 1798847442.5649807,
+  "beat": 1798847442.5649807
  },
  "limit": 8,
  "runs": [
@@ -259,7 +267,7 @@
   1000218,
   1000206
  ],
- "last": 1000227,
+ "last": 1000228,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -417,7 +425,6 @@
   "scenekit/overlay",
   "glass/charts-3d",
   "ipad/more-tab",
-  "uikit/core",
   "sound/apps",
   "frameworks/system-modules",
   "sound/watch-by-name",
