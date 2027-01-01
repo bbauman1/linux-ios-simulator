@@ -276,7 +276,7 @@ struct Raster {
   }
 
   // Colours, tests and shading of `n` pixels from x on. Bit s of mask[i] says that sample s of the pixel is inside.
-  void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask) const {
+  void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, TMPair *pair) const {
     const TMReflection *more = d.fragment ? d.fragment->more : nullptr;
     if (more && more->perSample && d.samples > 1) {  // the function runs once for each sample
       uint8_t only[128];
@@ -285,7 +285,7 @@ struct Raster {
         for (int i = 0; i < n; i++) any |= only[i] = mask[i] & 1 << s;
         if (any) color(t, x, y, n, only, s);
       }
-    } else color(t, x, y, n, mask, 0);
+    } else color(t, x, y, n, mask, 0, more && !more->readsTargets ? pair : nullptr);
   }
   // Any factors but the saturated alpha: each is a sum of shares of 1, the colors and their alphas. So nothing is asked for each pixel.
   struct Shares { float4 one, color, alpha, under, underAlpha; };
@@ -372,7 +372,7 @@ struct Raster {
     span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
     span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
     span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
-    span.sample = 0, span.layer = t.layer, span.before = nullptr;
+    span.sample = 0, span.layer = t.layer, span.before = nullptr, span.pair = nullptr;
     return span;
   }
 
@@ -496,7 +496,7 @@ struct Raster {
     return good;
   }
 
-  void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample) const {
+  void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample, TMPair *pair = nullptr) const {
     enum { Most = 128 };
     uint8_t live[Most], pass[Most];
     alignas(16) float colors[Most * 4 * TMTargets], depths[Most];
@@ -601,6 +601,7 @@ struct Raster {
     if (f) {
       TMSpan span = part(t, x, y, n);
       span.sample = sample;
+      span.pair = pair;
       alignas(16) float before[Most * 4 * TMTargets];
       if (f->more && f->more->readsTargets) {
         for (uint32_t k = 0; k < TMTargets; k++) {
@@ -771,7 +772,7 @@ struct Raster {
     from = (int32_t)Min(lo, (int64_t)to), to = (int32_t)Max(hi, (int64_t)from);
   }
   // `skip` to `end`: drawn already
-  void row(const Triangle &t, int32_t y, int32_t skip = 0, int32_t end = 0) const {
+  void row(const Triangle &t, int32_t y, int32_t skip, int32_t end, TMPair *pair) const {
     uint8_t mask[128];
     int32_t from[TMSamples], to[TMSamples], lo = t.x1, hi = t.x0;
     const bool done = Wide && d.samples == 4 && four(t, y, Places[2], from, to);
@@ -791,7 +792,7 @@ struct Raster {
         __builtin_memset(mask, 0, n);
         for (uint32_t s = 0; s < d.samples; s++) { const uint8_t bit = (uint8_t)(1 << s); for (int i = Max(from[s] - x, 0), e = Min(to[s] - x, n); i < e; i++) mask[i] |= bit; }
       }
-      shade(t, x, y, n, mask);
+      shade(t, x, y, n, mask, pair);
       x += n;
     }
   }
@@ -805,12 +806,16 @@ struct Raster {
     const bool smooth = n <= 8 && area >= Large * Large && plain();
     int32_t tall = smooth ? Band : area < 4096 ? y1 - y0 + 2 : 16, first = y0 & ~1;
     Parallel((uint32_t)((y1 - first + tall - 1) / tall), [&](uint32_t band) {
+      static thread_local TMPair pair;
       int32_t a = first + (int32_t)band * tall, b = a + tall;
       for (uint32_t i = 0; i < n; i++) {
         const int32_t from = Max(a, list[i].y0), to = Min(b, list[i].y1);
         int32_t skip = 0, end = 0;
         if (smooth && from < to && !block(list[i], from, to, skip, end)) skip = end = 0;
-        for (int32_t y = from; y < to; y++) row(list[i], y, skip, end);
+        for (int32_t y = from; y < to; y++) {
+          if (y == from || !(y & 1)) pair.now++;
+          row(list[i], y, skip, end, &pair);
+        }
       }
     });
   }
