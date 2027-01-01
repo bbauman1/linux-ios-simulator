@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000222,
-   "branch": "sound/watch-by-name",
-   "sha": "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
-   "title": "Players watched by property names, Ogg and Vorbis packages, and what a music player for home servers needs",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nWhat a radio player and a music library app need, both built without changing them.\n\n- Players, their items and capture sessions can be watched with `addObserver(_:forKeyPath:)`. A stock Swift app stopped as soon as it asked for a player's status this way, as many players do. `readyForDisplay` of a player's layer works too.\n- With the Objective-C compiler, `#keyPath(AVPlayerItem.status)` and imports such as `import AudioToolbox.AudioFile` compile.\n- Packages that carry Ogg, Vorbis or Opus as finished frameworks use Linux's own copies, which come with ffmpeg.\n- UIKit: a number as the radius of a corner, `primaryColumnWidth` and the widths of an inspector column. Core Data: sets by key path. SwiftUI: `Color.Resolved(colorSpace:\u2026)`.\n- App Intents: a function that shows a view in the end can return early without one.\n\n- UIKit: a new constraint that only a weak outlet gets lives until the turn ends, as on iOS.\n- UIKit: the accessory above a tab bar knows which place it has, list cells can be moved and have iOS 14's accessories, iOS 26's main menu settings, and styled text from Interface Builder. A view stays alive while it lays out. A results controller's snapshot may have another section type. Labels have their old `minimumFontSize`, which code that copies a label by property names reads.\n- Core Data with the Objective-C compiler: several models merged into one, and requests that compare with an object or its ID.\n- Foundation with the Objective-C compiler: `%s` in logs, a request's metrics come before its end, and a file stream with a dispatch queue calls back there and says when it ends. Until now it never did, and the log grew by thousands of lines a second.\n- Sound: an audio unit's buffers have room for the longest round, as on iOS. Players that read ahead wrote past the end and crashed. An engine that an app renders by hand asks for no more than its longest round, and gives the app's buffers back as they were.\n- `tapsim now_playing command=next tree=none` no longer fails.\n\nBuilt without changes, opened without a network and heard: FRadioPlayer's example, and Amperfy, a player for home music servers (Objective-C compiler), with pictures, the next and previous song, pause and seeking from the lock screen.\n\nTests: UIKit 1188 and 2758 checks, sound 139, engine 1449, Core Data, delegates, streams and UIKit names with the Objective-C compiler, simbuild, all pass. New ones cover each of the points above.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798843924.4289975,
-   "ok": "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
-   "on": "b65f3e7d5b74c35765e0c76a39fd4af0b4b06b98"
-  },
-  {
    "pr": 1000223,
    "branch": "apps/untried-swiftui-3",
    "sha": "de2d8f7cc8efd706a028932ba0181b859f291bf5",
@@ -64,13 +54,14 @@
   "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
   "1000209": "it conflicts with main in swiftui/Sources/SwiftUI/Views/CardSheet.swift, swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Menu.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, swiftui/Sources/SwiftUI/Views/Sheets.swift, swiftui/Sources/SwiftUI/Views/Tab.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
   "1000217": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847054.2811148,
-  "beat": 1798847054.2811148
+  "since": 1798847057.5991828,
+  "beat": 1798847057.599183
  },
  "limit": 8,
  "runs": [
@@ -85,24 +76,6 @@
    ],
    "since": 1798846189.177336,
    "beat": 1798847054.281112
-  },
-  {
-   "by": "4d986198",
-   "kind": "train",
-   "prs": [
-    1000222,
-    1000223,
-    1000224,
-    1000225
-   ],
-   "shas": [
-    "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
-    "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-    "cc4a4171660800e47a8f83d8de246677073dc116",
-    "986828902627455aa9fdf0370c08b2db556687f2"
-   ],
-   "since": 1798847048.9918578,
-   "beat": 1798847048.991858
   }
  ],
  "failed": [],
@@ -468,7 +441,8 @@
   "ipad/more-tab",
   "uikit/core",
   "sound/apps",
-  "frameworks/system-modules"
+  "frameworks/system-modules",
+  "sound/watch-by-name"
  ],
  "behind": [
   [
