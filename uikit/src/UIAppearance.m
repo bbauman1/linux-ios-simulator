@@ -67,6 +67,10 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   SEL get = NSSelectorFromString([[name substringToIndex:1].lowercaseString stringByAppendingString:[name substringFromIndex:1]]);
   if (![c instancesRespondToSelector:get]) get = NSSelectorFromString([@"is" stringByAppendingString:name]);
   if (![c instancesRespondToSelector:get]) return NO;
+  // A tint comes from the views around, so only a view's own counts.
+  if (sel_isEqual(get, @selector(tintColor))) return v.simSetTint != nil;
+  // A new window would come to the screen, and take on its own appearance, which would make another window, without an end.
+  if ([c isSubclassOfClass:[UIWindow class]]) return NO;
   static NSMutableDictionary<NSString *, UIView *> *fresh; if (!fresh) fresh = [NSMutableDictionary new];
   NSString *key = NSStringFromClass(c);
   UIView *new = fresh[key];
@@ -76,8 +80,6 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
     if (!new) return NO;
     fresh[key] = new;
   }
-  // A tint comes from the views around, so only a view's own counts.
-  if (sel_isEqual(get, @selector(tintColor))) return v.simSetTint != nil;
   return ![Value(v, get) isEqual:Value(new, get)];
 }
 void SIMApplyAppearance(id v, UIResponder *container) {
