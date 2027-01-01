@@ -97,8 +97,7 @@
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000198": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
