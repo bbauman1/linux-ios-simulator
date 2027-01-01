@@ -286,7 +286,7 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
-            if keepConditions { return adaptForInterop(text, hasDarwin: hasDarwin).map(keep) ?? () }
+            if keepConditions { return adaptForInterop(text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle).map(keep) ?? () }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? streams
             // The compiler can't answer this one by itself: see below.
@@ -464,10 +464,11 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them.
-    static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
+    static func adaptForInterop(_ text: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
+        let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
+        let result = rewriteVersionChecks(bundles, keepOpaque: true) ?? bundles
         return result == text ? nil : result
     }
 

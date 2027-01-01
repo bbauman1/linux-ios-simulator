@@ -187,4 +187,9 @@ check(Scanner(string: "ff8800").scanHexInt32(&small) && small == 0xff8800 && Sca
 check(NSDecimalNumber(value: Int64.max).stringValue == "9223372036854775807" && NSDecimalNumber(value: UInt64.max).stringValue == "18446744073709551615" && NSDecimalNumber(value: true) == 1, "whole numbers")
 check(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue } == ["9223372036854775807", "-12.5", "1000", "0.00000000001", "-1234567890123.25"], "decimals as text: \(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue })")
 check(NSDecimalNumber(value: Int64.max).int64Value == .max && NSDecimalNumber(value: Int64.min).int64Value == .min && NSDecimalNumber(string: "-12.9").intValue == -12, "whole numbers out of decimals")
+let clock = DateFormatter(); var days = Calendar.current; clock.timeZone = TimeZone(identifier: "Asia/Tokyo"); days.timeZone = clock.timeZone
+check(days.timeZone.identifier == "Asia/Tokyo", "a formatter's time zone needs no unwrapping")
+let sixteen = [UInt8](0..<16), id: NSUUID = sixteen.withUnsafeBytes { NSUUID(uuidBytes: $0.bindMemory(to: UInt8.self).baseAddress) }
+check(id.uuidString == "00010203-0405-0607-0809-0A0B0C0D0E0F" && NSURL(string: "https://example.com/a")?.absoluteString?.count == 21, "bytes of a UUID, text of an address")
+check(NSURLErrorAppTransportSecurityRequiresSecureConnection == -1022 && URLError(.timedOut).networkUnavailableReason == nil && Bundle._simOwn(#dsohandle) == .main, "network errors and a bundle")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
