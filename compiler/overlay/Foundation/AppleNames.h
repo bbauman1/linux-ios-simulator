@@ -294,3 +294,10 @@ NS_ASSUME_NONNULL_BEGIN
 NS_ASSUME_NONNULL_END
 #ifndef __swift__  // Swift has its own names for these
 #endif
+// Guesses the encoding of text that says nothing about it.
+typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
+FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
+  NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
+@interface NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
+@end

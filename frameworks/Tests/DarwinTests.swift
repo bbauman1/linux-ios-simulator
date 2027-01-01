@@ -134,6 +134,21 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     let local = localtime(&moment); var written = [CChar](repeating: 0, count: 20)
     strftime(&written, written.count, "%Y", local)
     check(["1970", "1971"].contains(String(cString: written)) && mktime(local) == moment, "strftime and mktime without unwrapping")
+#if SIM_OBJC_RUNTIME
+    // What Darwin takes although it may be missing
+    let folder = NSTemporaryDirectory() + "/interop-c-\(getpid())"
+    try! FileManager.default.createDirectory(atPath: folder + "/inner", withIntermediateDirectories: true)
+    let dir = opendir(folder); var names: Set<String> = []
+    while let entry = readdir(dir) { names.insert(withUnsafePointer(to: &entry.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) } }) }
+    check(names == [".", "..", "inner"], "readdir with what opendir gave")
+    check(closedir(dir) == 0, "closedir with what opendir gave")
+
+    let text: UnsafeMutablePointer<CChar>! = strdup("42 words")
+    check(strlen(text) == 8 && atoi(text) == 42 && strcmp(text, "42 words") == 0, "strings that may be missing")
+    free(text)
+    check(access(folder, F_OK) == 0, "access")
+    try? FileManager.default.removeItem(atPath: folder)
+#endif
     finish("Darwin")
   }
 }
