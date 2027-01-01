@@ -16,6 +16,8 @@ static inline int pthread_threadid_np(pthread_t thread, uint64_t *number) {
 }
 #endif
 
+typedef int kern_return_t;  // Darwin's types.h, which Foundation brings along
+
 // From Apple's AvailabilityMacros.h
 #ifndef DEPRECATED_ATTRIBUTE
 #define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))

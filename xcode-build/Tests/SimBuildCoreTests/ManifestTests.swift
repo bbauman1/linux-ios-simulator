@@ -119,22 +119,63 @@ import Testing
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
         #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
+        #expect(ToolSteps.rewriteSubmoduleImports("import SwiftUICore\n@preconcurrency import SwiftUICore\nimport UIKit.UIImage") == "import SwiftUI\n@preconcurrency import SwiftUI\nimport UIKit        ")
+        #expect(ToolSteps.rewriteSubmoduleImports("// import SwiftUICore is an error") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("#if canImport(CoreML.MLState) && os(iOS)\n#elseif canImport(Foundation.NSTask)")
+            == "#if canImport(CoreML) && os(iOS)\n#elseif canImport(Foundation.NSTask)")
         #expect(ToolSteps.rewriteSubmoduleImports("import CoreData.NSFetchRequest") == "import CoreData               ")
         #expect(ToolSteps.qualifyNetworking("let a: Foundation.URLRequest, b: Foundation.URL") == "let a: FoundationNetworking.URLRequest, b: Foundation.URL")
         #expect(ToolSteps.qualifyNetworking("import Foundation") == nil)
+        #expect(ToolSteps.nameErrorCodes("URLError.Code(rawValue: 1)") == "URLError.Code(_number: 1)")
         #expect(ToolSteps.importUIKit("import Foundation\n@preconcurrency import StoreKit // shop") == "import Foundation\n@preconcurrency import StoreKit; import UIKit // shop")
         #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI", checksMembers: true) == "import SwiftUI; import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
-        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(.v26), .macOS(.v26)])")
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(\"27.0\"), .macOS(.v26)])")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m: CFHTTPMessage; s.property(forKey: kCFName as Stream.PropertyKey)") == "import Foundation; import CFNetwork\nlet m: CFHTTPMessage; s.property(forKey: Stream.PropertyKey(kCFName))")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m = kCFName as String") == nil)
         let color = ("a.swift", "import Foundation\nimport SwiftUI\nlet c = Color(paint)")
         #expect(ToolSteps.bringUIKit([color])?.1 == "import Foundation\nimport SwiftUI; import UIKit\nlet c = Color(paint)")
         #expect(ToolSteps.bringUIKit([color, ("b.swift", "import SwiftUI\nimport UIKit")]) == nil)
         #expect(ToolSteps.bringUIKit([("a.swift", "import SwiftUI\nlet c = Color(\"paint\")")]) == nil)
+    }
+
+    /// Also where the compiler answers questions about iOS by itself, so files that import only StoreKit see UIKit too.
+    @Test(arguments: [false, true]) func importsUIKitForEveryCompiler(keepsConditions: Bool) throws {
+        let folder = NSTemporaryDirectory() + "imports-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("import StoreKit", to: folder + "/shop.swift")
+        try Files.writeIfChanged(folder + "/shop.swift", to: folder + "/list")
+        try ToolSteps.prepareSources(list: folder + "/list", folder: folder + "/copies", overlay: folder + "/overlay", keepConditions: keepsConditions, hasUIKit: true)
+        let copies = try FileManager.default.contentsOfDirectory(atPath: folder + "/copies").filter { $0.hasSuffix("shop.swift") }
+        #expect(try copies.map { try String(contentsOfFile: folder + "/copies/" + $0, encoding: .utf8) } == ["import StoreKit; import UIKit"])
+    }
+
+    /// SwiftPM gives up when a compiled package can't be downloaded. What it found until then is still used.
+    @Test func packagesBesideOthersAreFoundAfterAFailedDownload() throws {
+        let folder = NSTemporaryDirectory() + "state-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for package in ["scratch/checkouts/Net", "Utils"] { try Files.writeIfChanged("", to: folder + "/\(package)/Package.swift") }
+        try Files.writeIfChanged("""
+        {"object": {"dependencies": [
+            {"packageRef": {"identity": "net", "kind": "remoteSourceControl", "location": "https://example.com/Net"}, "subpath": "Net"},
+            {"packageRef": {"identity": "utils", "kind": "fileSystem", "location": "\(folder)/Utils"}, "subpath": "utils"}]}}
+        """, to: folder + "/scratch/workspace-state.json")
+        #expect(PackageLoader.checkouts(in: folder + "/scratch").map(\.path) == [folder + "/scratch/checkouts/Net", folder + "/Utils"])
+    }
+
+    @Test func packageComesBeforeProjectsMadeFromIt() throws {
+        let folder = NSTemporaryDirectory() + "made-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("{ }", to: folder + "/_Pods.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder).hasSuffix("_Pods.xcodeproj"))
+        try Files.writeIfChanged("", to: folder + "/Package.swift")
+        try Files.writeIfChanged("\"Kit::SwiftPMPackageDescription\" = { }", to: folder + "/Kit.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder) == folder)
+        try Files.writeIfChanged("{ }", to: folder + "/App.xcodeproj/project.pbxproj")
+        #expect(try Workspace.find(folder).hasSuffix("App.xcodeproj"))
     }
 
     @Test func relaxesActorsForSwift5() {
@@ -153,11 +194,22 @@ import Testing
         #expect(Files.onDisk(folder + "/Other/App.swift") == folder + "/Other/App.swift")
     }
 
+    @Test func findsDownloadedLibraries() throws {
+        let folder = NSTemporaryDirectory() + "binary-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let library = folder + "/.build/artifacts/audiokit/ogg/ogg.xcframework"
+        try FileManager.default.createDirectory(atPath: library, withIntermediateDirectories: true)
+        #expect(PackageLoader.downloaded("ogg", package: folder + "/.build/checkouts/AudioKit") == library)
+        #expect(PackageLoader.downloaded("opus", package: folder + "/.build/checkouts/AudioKit") == nil)
+    }
+
     @Test func readsManifestsForNewerTools() {
         let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))
         #expect(PackageLoader.toolsVersion("// swift-tools-version:5.10.1") == .init(major: 5, minor: 10))
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), manifest) == "// Copyright\n\n// swift-tools-version:6.3\nimport PackageDescription")
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), "// swift-tools-version:6.4\nplatforms: [.iOS(.v27), .macOS(.v27_1), .tvOS(.v26)]")
+            == "// swift-tools-version:6.3\nplatforms: [.iOS(\"27.0\"), .macOS(\"27.1\"), .tvOS(.v26)]")
     }
 }
 

@@ -104,4 +104,24 @@ private func text(_ color: Color, _ string: String) -> AttributedString {
         host.tap(host.control(label: "Increment"))
         #expect(log.edits == [true, false] && host.labels.contains { $0.contains("Value 2") })
     }
+    /// Buttons and message of an alert are made right away, so closures handed on needn't escape.
+    @Test func alertsTakeClosuresThatStayInside() {
+        func wrapped(_ shown: Binding<Bool>, @ViewBuilder _ actions: () -> some View, @ViewBuilder _ message: (Int) -> some View) -> some View {
+            Text("Page").alert("Title", isPresented: shown, presenting: 3) { _ in actions() } message: { message($0) }
+        }
+        let host = phone(wrapped(.constant(true), { Button("Fine") {} }, { Text("Number \($0)") }))
+        host.advance(to: 1)
+        #expect(host.labels.contains("Number 3") && host.control(label: "Fine") != nil)
+    }
+    @Test func linksThatScrollInARowHaveNoArrow() {
+        let host = phone(NavigationStack { List {
+            ScrollView(.horizontal) { HStack { NavigationLink("Lake") { Text("There") } } }
+            NavigationLink("Row") { Text("There") }
+        } })
+        #expect((host.control(label: "Lake")?.frame[2] ?? 999) < 60 && (host.control(label: "Row")?.frame[2] ?? 0) > 200)
+    }
+    @Test func anglesCanBeSaved() throws {
+        let angle = Angle.degrees(30)
+        #expect(try JSONDecoder().decode([Angle].self, from: JSONEncoder().encode([angle])) == [angle])
+    }
 }

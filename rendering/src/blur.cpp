@@ -11,6 +11,7 @@
 #include "src/core/SkSpecialImage.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -51,6 +52,28 @@ SR_CLONES void weigh(float *__restrict to, const float *const *__restrict rows, 
         float a = 0;
         for (int j = 0; j < count; j++) a += rows[j][x] * weight[j];
         to[x] = a;
+    }
+}
+// to[i] = the sum of N neighbors, times `by`
+template <int N> __attribute__((always_inline)) inline void add_up_n(float *__restrict to, const float *__restrict from, float by, int n) {
+    for (int i = 0; i < n; i++) {
+        float sum = 0;
+        for (int j = 0; j < N; j++) sum += from[i * N + j];
+        to[i] = sum * by;
+    }
+}
+// How many were done: all, or none for sizes without a loop of their own
+SR_CLONES int add_up(float *__restrict to, const float *__restrict from, int size, float by, int n) {
+#pragma clang fp reassociate(on)
+    switch (size) {
+        case 2: add_up_n<2>(to, from, by, n); return n;
+        case 3: add_up_n<3>(to, from, by, n); return n;
+        case 4: add_up_n<4>(to, from, by, n); return n;
+        case 5: add_up_n<5>(to, from, by, n); return n;
+        case 6: add_up_n<6>(to, from, by, n); return n;
+        case 7: add_up_n<7>(to, from, by, n); return n;
+        case 8: add_up_n<8>(to, from, by, n); return n;
+        default: return 0;
     }
 }
 SR_CLONES void add_channel(float *__restrict to, const uint32_t *__restrict from, int shift, int n) {
@@ -158,7 +181,9 @@ struct Axis {
 class Blurred {
 public:
     // The picture's top left corner is at `at`. Only `area` will be asked for.
-    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels) : n_(channels), x_(sx), y_(sy) {
+    // `once`: for one frame. A large picture with a small blur is then blurred a band at a time, when its rows are asked for:
+    // the numbers for a whole screen are more than any cache holds.
+    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels, bool once = false) : n_(channels), x_(sx), y_(sy) {
         SkIRect box = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
         const SkIRect source = box;
         box.outset((x_.reach() + 1) * x_.cell, (y_.reach() + 1) * y_.cell);
@@ -172,24 +197,36 @@ public:
         // Black and white, such as most text, need only the alpha.
         if (n_ == 4) {
             uint32_t set = 0, differ = 0;
-            for (int y = 0; y < in.height(); y++) look_at_colors(in.getAddr32(0, y), in.width(), &set, &differ);
+            std::atomic<uint32_t> all_set{0}, all_differ{0};
+            const auto look = [&](int part) {
+                uint32_t s = 0, d = 0;
+                for (int y = part * 64; y < std::min(in.height(), part * 64 + 64); y++) look_at_colors(in.getAddr32(0, y), in.width(), &s, &d);
+                all_set |= s, all_differ |= d;
+            };
+            const int parts = (in.height() + 63) / 64;
+            if ((int64_t)in.width() * in.height() > 250000) in_parallel(parts, look);
+            else for (int i = 0; i < parts; i++) look(i);
+            set = all_set, differ = all_differ;
             for (int k = 0; k < 3; k++) kinds_[k] = !(set >> 8 * k & 255) ? kClear : !(differ >> 8 * k & 255) ? kAlpha : kOwn;
         }
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;
-        static thread_local std::pair<std::unique_ptr<float[]>, size_t> kept;  // new memory is slow, and more so if it is cleared
-        auto [rows, room] = std::move(kept);
-        kept.second = 0;
-        if (room < (size_t)ph * pw * n_) room = (size_t)ph * pw * n_, rows.reset(new float[room]);
+        static thread_local Memory kept;
+        Memory rows = std::move(kept);
         // Large pictures by several cores, a few rows of cells at a time
         constexpr int kRows = 8;
         const bool large = (int64_t)source.width() * source.height() > 250000;
         auto each = [&](int count, const std::function<void(int)> &work) { if (large) in_parallel(count, work); else for (int i = 0; i < count; i++) work(i); };
         // Rings, glowing frames and the like are mostly clear. So blocks of cells without anything in them are only marked, here and
         // in the result, and what is in their memory is never read.
-        const int blocks = (pw + kBlock - 1) / kBlock;
-        std::vector<uint8_t> full((size_t)ph * blocks);
+        const int blocks = in_blocks_ = (pw + kBlock - 1) / kBlock;
+        std::vector<uint8_t> &full = in_full_;
+        full.assign((size_t)ph * blocks, 0);
+        if (once && x_.cell == 1 && y_.cell == 1 && large) {
+            static std::atomic<uint64_t> last{0};
+            id_ = ++last, in_ = in, source_ = source;
+        } else rows.fit((size_t)ph * pw * n_);
         each((ph + kRows - 1) / kRows, [&](int part) {
           std::vector<float> sums(source.width());
           for (int cy = part * kRows; cy < std::min(ph, (part + 1) * kRows); cy++) {
@@ -201,20 +238,24 @@ public:
                 const int from = start(b), end = start(b + 1);
                 for (int y = y0; y < y1 && !has[b]; y++) has[b] = any_set(in.getAddr32(0, y - source.top()) + from, end - from);
             }
-            for (int b = 0; b < blocks; b++) {
+            for (int b = 0; b < blocks && !id_; b++) {
                 if (!has[b]) continue;
                 const int first = b;
                 while (b < blocks && has[b]) b++;
                 const int c0 = first * kBlock, c1 = std::min(b * kBlock, pw), from = start(first), end = start(b);
                 for (int k = 0; k < n_; k++) {
                     if (kinds_[k] != kOwn) continue;
-                    float *to = &rows[((size_t)k * ph + cy) * pw];
+                    float *to = &rows.at[((size_t)k * ph + cy) * pw];
                     std::fill(to + c0, to + c1, 0.f);
                     std::fill(sums.begin() + from, sums.begin() + end, 0.f);
                     for (int y = y0; y < y1; y++) add_channel(sums.data() + from, in.getAddr32(0, y - source.top()) + from, n_ == 1 ? 24 : 8 * k, end - from);
                     if (x_.cell == 1) {
                         add_scaled(to + from + source.left() - px, &sums[from], 1 / (float)y_.cell, end - from);
                     } else for (int cx = std::max(c0, (source.left() - px) / x_.cell); cx < c1; cx++) {
+                        // Those that lie inside the picture, many at once
+                        if (const int whole = std::min(c1, (source.right() - px) / x_.cell) - cx; whole > 0 && px + cx * x_.cell >= source.left()) {
+                            if (const int done = add_up(to + cx, &sums[px + cx * x_.cell - source.left()], x_.cell, 1 / (float)(x_.cell * y_.cell), whole)) { cx += done - 1; continue; }
+                        }
                         const int x0 = std::max(px + cx * x_.cell, source.left()), x1 = std::min(px + (cx + 1) * x_.cell, source.right());
                         if (x0 >= source.right()) break;
                         float sum = 0;
@@ -228,45 +269,23 @@ public:
         // Along the columns, then along the rows.
         blocks_ = (w_ + kBlock - 1) / kBlock;
         full_.assign((size_t)h_ * blocks_, 0);
-        small_.reset(new float[(size_t)h_ * w_ * n_]);
+        if (!id_) {
+            if (spare().room / 4 < (size_t)h_ * w_ * n_) small_ = std::move(spare());  // a small one doesn't hold on to much more than it needs
+            small_.fit((size_t)h_ * w_ * n_);
+        }
         each((h_ + kRows - 1) / kRows, [&](int part) {
-          static constexpr float kNone[kBlock] = {};
-          std::vector<float> line(pw);
-          std::vector<uint8_t> used(blocks);
-          std::vector<const float *> from(2 * std::max(rx, ry) + 1);
-          std::vector<float> across(2 * rx + 1), along(2 * ry + 1);
-          for (int j = -rx; j <= rx; j++) across[rx + j] = x_.g[std::abs(j)];
-          for (int j = -ry; j <= ry; j++) along[ry + j] = y_.g[std::abs(j)];
+          Weights by(*this);
           for (int cy = part * kRows; cy < std::min(h_, (part + 1) * kRows); cy++) {
-            for (int b = 0; b < blocks; b++) {
-                used[b] = 0;
-                for (int j = 0; j <= 2 * ry; j++) used[b] |= full[(size_t)(cy + j) * blocks + b];
-            }
-            uint8_t *has = &full_[(size_t)cy * blocks_];
-            for (int b = 0; b < blocks_; b++) {
-                const int end = std::min((b + 1) * kBlock, w_) - 1 + 2 * rx;
-                for (int i = b; i <= end / kBlock; i++) has[b] |= used[i];
-            }
-            for (int k = 0; k < n_; k++) {
-                if (kinds_[k] != kOwn) continue;
-                for (int b = 0; b < blocks; b++) {
-                    const int x = b * kBlock, n = std::min(kBlock, pw - x);
-                    if (!used[b]) { std::fill_n(&line[x], n, 0.f); continue; }
-                    for (int j = 0; j <= 2 * ry; j++) from[j] = full[(size_t)(cy + j) * blocks + b] ? &rows[((size_t)k * ph + cy + j) * pw + x] : kNone;
-                    weigh(&line[x], from.data(), along.data(), 2 * ry + 1, n);
-                }
-                for (int b = 0; b < blocks_; b++) {
-                    if (!has[b]) continue;
-                    const int x = b * kBlock;
-                    for (int j = 0; j <= 2 * rx; j++) from[j] = &line[x + j];
-                    weigh(&small_[((size_t)k * h_ + cy) * w_ + x], from.data(), across.data(), 2 * rx + 1, std::min(kBlock, w_ - x));
-                }
-            }
+            mark(cy, by);
+            if (!id_) blur_row(cy, by, [&](int k, int row) { return &rows.at[((size_t)k * ph + row) * pw]; }, [&](int k) { return &small_.at[((size_t)k * h_ + cy) * w_]; });
           }
         });
-        if (room < 8000000) kept = {std::move(rows), room};
+        if (rows.room < 8000000) kept = std::move(rows);
     }
-    bool empty() const { return !small_; }
+    ~Blurred() { if (small_.room > spare().room && small_.room < 8000000) spare() = std::move(small_); }
+    Blurred(const Blurred &) = delete;
+    Blurred &operator=(const Blurred &) = delete;
+    bool empty() const { return !id_ && !small_.at; }
     int cells_at(int y) const {
         int cy;
         float ty;
@@ -278,7 +297,7 @@ public:
         int cy, first = w_, last = -1;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
-        const float *a = &small_[((size_t)(n_ - 1) * h_ + cy) * w_];  // the alpha
+        const float *a = cells(n_ - 1, cy);  // the alpha
         const uint8_t *has = &full_[(size_t)cy * blocks_];
         for (int i = 0; i < 2; i++, a += w_, has += blocks_) {
             for (int b = 0; b < blocks_ && b * kBlock < first; b++)
@@ -312,12 +331,13 @@ public:
     // The columns of row y between which all pixels are the same, if there are many. Only `in` counts.
     std::pair<int, int> even(int y, std::pair<int, int> in) const {
         const auto cell = [&](int x) { return std::clamp((std::clamp(x, left_, left_ + w_ * x_.cell) - left_) / x_.cell, 0, w_); };
+        if (x_.cell == 1 && y_.cell == 1) return {0, 0};  // its pixels are only copied, which is faster than looking at them
         const int begin = cell(in.first), end = cell(in.second);
         int cy, first = 0, last = 0;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
         for (int b = begin / kBlock; b * kBlock < end; b++) if (!full_[(size_t)cy * blocks_ + b] || !full_[(size_t)(cy + 1) * blocks_ + b]) return {0, 0};
-        const float *a = &small_[(size_t)cy * w_];
+        const float *a = &small_.at[(size_t)cy * w_];
         // Two places in such a stretch are the same, too. Most rows of small things have none.
         const int step = std::max(1, 64 / x_.cell / 2);
         bool any = false;
@@ -357,7 +377,7 @@ public:
         for (int k = n_ - 1; k >= 0; k--) {
             if (kinds_[k] == kClear) { std::fill_n(out + k * n, n, 0.f); continue; }
             if (kinds_[k] == kAlpha) { std::copy_n(out + 3 * n, n, out + k * n); continue; }
-            const float *a = &small_[((size_t)k * h_ + cy) * w_];
+            const float *a = cells(k, cy);
             float *to = pixels ? out + k * n - begin : between.data();
             for (int x = begin, next; x < (pixels ? begin + n : end); x = next) {
                 next = std::min((x / kBlock + 1) * kBlock, pixels ? begin + n : end);
@@ -374,6 +394,91 @@ public:
     }
 
 private:
+    // New memory is slow, and more so if it is cleared.
+    struct Memory {
+        std::unique_ptr<float[]> at;
+        size_t room = 0;
+        Memory() = default;
+        Memory(Memory &&o) : at(std::move(o.at)), room(std::exchange(o.room, 0)) {}
+        Memory &operator=(Memory &&o) { at = std::move(o.at), room = std::exchange(o.room, 0); return *this; }
+        void fit(size_t n) { if (room < n) at.reset(), at.reset(new float[n]), room = n; }
+    };
+    static Memory &spare() { static thread_local Memory m; return m; }
+    struct Weights {
+        std::vector<float> line, across, along;
+        std::vector<uint8_t> used;  // which blocks of the rows around a row have anything in them
+        std::vector<const float *> from;
+        explicit Weights(const Blurred &b) : line(b.w_ + 2 * b.x_.reach()), across(2 * b.x_.reach() + 1), along(2 * b.y_.reach() + 1), used(b.in_blocks_), from(std::max(across.size(), along.size())) {
+            const int rx = b.x_.reach(), ry = b.y_.reach();
+            for (int j = -rx; j <= rx; j++) across[rx + j] = b.x_.g[std::abs(j)];
+            for (int j = -ry; j <= ry; j++) along[ry + j] = b.y_.g[std::abs(j)];
+        }
+    };
+    void look_around(int cy, Weights &by) const {
+        for (int b = 0; b < in_blocks_; b++) {
+            by.used[b] = 0;
+            for (int j = 0; j <= 2 * y_.reach(); j++) by.used[b] |= in_full_[(size_t)(cy + j) * in_blocks_ + b];
+        }
+    }
+    void mark(int cy, Weights &by) {
+        look_around(cy, by);
+        uint8_t *has = &full_[(size_t)cy * blocks_];
+        for (int b = 0; b < blocks_; b++) {
+            const int end = std::min((b + 1) * kBlock, w_) - 1 + 2 * x_.reach();
+            for (int i = b; i <= end / kBlock; i++) has[b] |= by.used[i];
+        }
+    }
+    // One row of cells, from the rows of averages that `rows` finds. `by` comes from look_around for the same row.
+    template <class Rows, class To> void blur_row(int cy, Weights &by, const Rows &rows, const To &to) const {
+        static constexpr float kNone[kBlock] = {};
+        const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx;
+        const uint8_t *has = &full_[(size_t)cy * blocks_];
+        for (int k = 0; k < n_; k++) {
+            if (kinds_[k] != kOwn) continue;
+            for (int b = 0; b < in_blocks_; b++) {
+                const int x = b * kBlock, n = std::min(kBlock, pw - x);
+                if (!by.used[b]) { std::fill_n(&by.line[x], n, 0.f); continue; }
+                for (int j = 0; j <= 2 * ry; j++) by.from[j] = in_full_[(size_t)(cy + j) * in_blocks_ + b] ? rows(k, cy + j) + x : kNone;
+                weigh(&by.line[x], by.from.data(), by.along.data(), 2 * ry + 1, n);
+            }
+            for (int b = 0; b < blocks_; b++) {
+                if (!has[b]) continue;
+                const int x = b * kBlock;
+                for (int j = 0; j <= 2 * rx; j++) by.from[j] = &by.line[x + j];
+                weigh(to(k) + x, by.from.data(), by.across.data(), 2 * rx + 1, std::min(kBlock, w_ - x));
+            }
+        }
+    }
+    // Row cy of a channel. The next row follows it.
+    const float *cells(int k, int cy) const {
+        if (!id_) return &small_.at[((size_t)k * h_ + cy) * w_];
+        return band(cy / kBand) + ((size_t)k * (kBand + 1) + cy % kBand) * w_;
+    }
+    const float *band(int number) const {
+        struct Last { uint64_t id = 0; int number = 0; Memory done, rows; };
+        static thread_local Last last;
+        if (last.id == id_ && last.number == number) return last.done.at.get();
+        last.id = id_, last.number = number;
+        const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, h = kBand + 1, first = number * kBand, px = left_ - rx, high = h + 2 * ry;
+        last.done.fit((size_t)n_ * h * w_), last.rows.fit((size_t)n_ * high * pw);
+        for (int i = first; i < std::min(first + high, h_ + 2 * ry); i++) for (int b = 0; b < in_blocks_; b++) {
+            if (!in_full_[(size_t)i * in_blocks_ + b]) continue;
+            const int c0 = b * kBlock, c1 = std::min(c0 + kBlock, pw), from = std::max(px + c0, source_.left()), end = std::min(px + c1, source_.right());
+            for (int k = 0; k < n_; k++) {
+                if (kinds_[k] != kOwn) continue;
+                float *to = &last.rows.at[((size_t)k * high + i - first) * pw];
+                std::fill(to + c0, to + c1, 0.f);
+                add_channel(to + from - px, in_.getAddr32(from - source_.left(), top_ - ry + i - source_.top()), n_ == 1 ? 24 : 8 * k, end - from);
+            }
+        }
+        Weights by(*this);
+        for (int cy = first; cy < std::min(first + h, h_); cy++) {
+            look_around(cy, by);
+            blur_row(cy, by, [&](int k, int row) { return &last.rows.at[((size_t)k * high + row - first) * pw]; }, [&](int k) { return &last.done.at[((size_t)k * h + cy - first) * w_]; });
+        }
+        return last.done.at.get();
+    }
+    static constexpr int kBand = 32;
     static void spot(int i, int start, int cell, int cells, int &at, float &t) {
         const float p = std::clamp((i - start + 0.5f) / cell - 0.5f, 0.f, cells - 1.001f);
         at = (int)p, t = p - at;
@@ -383,7 +488,12 @@ private:
     static constexpr int kBlock = 64;
     int blocks_ = 0;
     std::vector<uint8_t> full_;  // whether a block of cells has anything in it. If not, `small_` has nothing to read there.
-    std::unique_ptr<float[]> small_;
+    Memory small_;
+    std::vector<uint8_t> in_full_;  // the same for the averages before the blur, with a border around them
+    int in_blocks_ = 0;
+    uint64_t id_ = 0;  // not 0: worked out in bands, from `in_`
+    SkBitmap in_;
+    SkIRect source_ = SkIRect::MakeEmpty();
     enum Kind { kOwn, kClear, kAlpha } kinds_[4] = {};  // of a channel: `kAlpha` if it is the same as the alpha
 };
 
@@ -621,9 +731,9 @@ public:
 // The result for a picture that is known already, in pixels of the screen. What it is put on doesn't matter.
 class PreparedFilter final : public SkImageFilter_Base {
 public:
-    PreparedFilter(sk_sp<SkImage> image, const SkBitmap &in, SkIPoint at, const Mapped &m, std::optional<SkColor4f> color, SkIRect area)
+    PreparedFilter(sk_sp<SkImage> image, const SkBitmap &in, SkIPoint at, const Mapped &m, std::optional<SkColor4f> color, SkIRect area, bool once)
         : SkImageFilter_Base(nullptr, 0), image_(std::move(image)), in_(in), at_(at), m_(m), color_(color), area_(area),
-          soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4) {}
+          soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4, once) {}
     SkRect computeFastBounds(const SkRect &) const override { return SkRect::Make(area_); }
     // Straight into the canvas's pixels, without a layer and a picture in between. False if that isn't possible.
     bool draw(SkCanvas *c, SkIRect r, const SkPaint &paint) const {
@@ -1399,14 +1509,14 @@ bool draw_blurred_backdrop(SkCanvas *canvas, const SkImageFilter *blur, const st
     return true;
 }
 
-sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen) {
+sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen, bool once) {
     SkPixmap pixels;
     SkBitmap in;
     if (!is_soft(f) || !image->peekPixels(&pixels) || pixels.info().bytesPerPixel() != 4 || !in.installPixels(pixels)) return nullptr;
     auto *soft = static_cast<const SoftFilter *>(f);
     const Mapped mapped(m, soft->sigma_, soft->offset_);
     if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
-    return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
+    return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen, once);
 }
 SkIRect soft_reach(const SkImageFilter *f, const SkMatrix &m, SkIRect content) {
     auto *soft = static_cast<const SoftFilter *>(f);

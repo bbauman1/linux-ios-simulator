@@ -245,6 +245,7 @@ public enum ToolSteps {
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
+            || text.contains("AnyObject") && (text.contains(".isEqual(to:") || text.contains(#/\["\w+"\] as\b/#))
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // A plain constant of a type on the main actor, which code outside of it reads
@@ -286,16 +287,20 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
-            if keepConditions { return adaptForInterop(text, hasDarwin: hasDarwin).map(keep) ?? () }
+            if keepConditions {
+                let adapted = adaptForInterop(text, hasDarwin: hasDarwin)
+                return ((hasUIKit ? importUIKit(adapted ?? text, checksMembers: checksMembers) : nil) ?? adapted).map(keep) ?? ()
+            }
             let streams = showNetworking(text)
-            let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? streams
+            let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
             let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let versions = rewriteVersionChecks(networking ?? text, keepOpaque: rewriter.isEmpty) ?? networking
+            let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
+            let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
             let bundles = nameBundle(matches ?? text, hasOwn: hasOwnBundle) ?? matches
@@ -439,13 +444,30 @@ public enum ToolSteps {
             return text.replacing("import StoreKit", with: "import StoreKit; import UIKit", maxReplacements: 1)
         }
         // Swift Crypto hands everything to CryptoKit on iOS. One file for Linux only writes memset_s with a library that isn't built then.
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") || text.contains("extension LocalizedStringResource") || text.contains("func memset_s(") else { return nil }
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("extension timespec") || text.contains("CCryptoBoringSSL") || text.contains("extension LocalizedStringResource") || text.contains("func memset_s(") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 
+    /// ObjectiveC is hidden from `canImport` too. A package may leave a whole file out on Linux with that question, though all that
+    /// the file needs is a Foundation like Apple's, which ours is. A file with another way for Linux, or with the runtime's own
+    /// functions, stays as it is.
+    static func showObjectiveC(_ text: String) -> String? {
+        let question = "#if canImport(ObjectiveC)"
+        guard text.contains(question), !text.contains("import ObjectiveC"), !text.contains("#else"), !text.contains("import XCTest") else { return nil }
+        let code = text.replacing(#/(?s)/\*.*?\*//#, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("//") }
+        // The first #if closes with the last line.
+        guard code.first == question, code.last?.hasPrefix("#endif") == true else { return nil }
+        var depth = 0
+        for line in code.dropLast() {
+            if line.hasPrefix("#if") { depth += 1 } else if line.hasPrefix("#endif") { depth -= 1 }
+            if depth == 0 { return nil }
+        }
+        return text.replacingOccurrences(of: "canImport(ObjectiveC)", with: "true                 ")
+    }
     /// Apple's Foundation also brings CFNetwork, and Swift there turns Core Foundation's names of stream properties into Foundation's.
     static func showNetworking(_ text: String) -> String? {
         var result = text
@@ -562,6 +584,11 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
+    static func nameErrorCodes(_ text: String) -> String? {
+        guard text.contains("URLError.Code(rawValue:") else { return nil }
+        return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
+    }
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
     /// Foundation for Linux, which is written in Swift, it is an error.
@@ -601,7 +628,12 @@ public enum ToolSteps {
     /// Turns `import UIKit.UIImage` into `import UIKit`. Apple's modules are C modules with a part for each header. Ours are
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
-        guard text.contains("import ") else { return nil }
+        guard text.contains("import ") || text.contains("canImport(") else { return nil }
+        // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
+        if text.contains("import SwiftUICore") {
+            let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }
+            if whole != text { return rewriteSubmoduleImports(whole) ?? whole }
+        }
         let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
         let modules: Set = ["Accelerate", "Accounts", "AddressBook", "ARKit", "AudioToolbox", "AuthenticationServices",
                             "AVFAudio", "AVFoundation", "AVKit", "BackgroundTasks", "CallKit", "CarPlay", "CloudKit",
@@ -619,6 +651,14 @@ public enum ToolSteps {
                             "UserNotificationsUI", "VideoToolbox", "Vision", "VisionKit", "WatchConnectivity", "WebKit"]
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            // `canImport(CoreML.MLState)` asks if the SDK is new enough. Foundation has parts that are only on the Mac, such as NSTask.
+            if line.contains("canImport("), line.drop(while: \.isWhitespace).hasPrefix("#") {
+                let asked = line.replacing(#/\bcanImport\(\s*(\w+)((?:\.\w+)+)\s*\)/#) { match in
+                    modules.contains(String(match.1)) && match.1 != "Foundation" ? "canImport(\(match.1))" : String(match.0)
+                }
+                if asked != line { changed = true }
+                return String(asked)
+            }
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
                   modules.contains(String(match.2)) else { return String(line) }
             changed = true
@@ -655,11 +695,13 @@ public enum ToolSteps {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         var entries: [String] = []
         for path in arguments where path.pathExtension == "swift" {
-            guard let text = readText(copies[path] ?? path) else { continue }
+            guard let original = readText(copies[path] ?? path) else { continue }
+            // Apps from Swift Playgrounds describe themselves with a module that only Apple's tools have.
+            let playground = PlaygroundApp.withDeclarations(original), text = playground ?? original
             // Packages offer less where there is no Darwin. Xcode reads manifests on a Mac, which has it.
             let shown = text.contains("canImport(Darwin)") && !text.contains("import Darwin")
                 ? text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : nil
-            guard let rewritten = rewritePlatformConditions(shown ?? text, answers: [("os", "macOS")]) ?? shown else { continue }
+            guard let rewritten = rewritePlatformConditions(shown ?? text, answers: [("os", "macOS")]) ?? shown ?? playground else { continue }
             let copy = folder.appending(path: path.lastPathComponent)
             try Files.writeIfChanged(rewritten, to: copy)
             entries.append("{\"type\": \"file\", \"name\": \(jsonString(path)), \"external-contents\": \(jsonString(copy))}")

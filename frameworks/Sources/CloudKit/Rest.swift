@@ -377,7 +377,11 @@ open class CKFetchWebAuthTokenOperation: CKDatabaseOperation, @unchecked Sendabl
   open var fetchWebAuthTokenCompletionBlock: ((String?, (any Error)?) -> Void)? = nil
   open var fetchWebAuthTokenResultBlock: ((Result<String, any Error>) -> Void)? = nil
   public convenience init(apiToken: String) { self.init(); self.apiToken = apiToken }
-  public convenience init(APIToken: String) { self.init() }
+  public convenience init(APIToken: String) { self.init(apiToken: APIToken) }
+  override func finish(with error: CKError?) {
+    let error = error ?? CKError(.notAuthenticated, "No iCloud account is configured")
+    fetchWebAuthTokenCompletionBlock?(nil, error); fetchWebAuthTokenResultBlock?(.failure(error))
+  }
 }
 extension CKError {
   public static var resultsTruncated: CKError.Code { .resultsTruncated }
@@ -386,6 +390,10 @@ open class CKDiscoverAllUserIdentitiesOperation: CKOperation, @unchecked Sendabl
   open var userIdentityDiscoveredBlock: ((CKUserIdentity) -> Void)? = nil
   open var discoverAllUserIdentitiesCompletionBlock: (((any Error)?) -> Void)? = nil
   open var discoverAllUserIdentitiesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
+  override func finish(with error: CKError?) {
+    let error = error ?? CKError(.notAuthenticated, "No iCloud account is configured")
+    discoverAllUserIdentitiesCompletionBlock?(error); discoverAllUserIdentitiesResultBlock?(.failure(error))
+  }
 }
 open class CKDiscoverUserIdentitiesOperation: CKOperation, @unchecked Sendable {
   open var userIdentityLookupInfos: [CKUserIdentity.LookupInfo] = []

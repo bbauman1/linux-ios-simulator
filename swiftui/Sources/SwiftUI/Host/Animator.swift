@@ -79,6 +79,8 @@ import Foundation
     private var records: [Int: Record] = [:]
     private var ghosts: [Int: [Ghost]] = [:]
     private var tree: RenderNode?
+    /// How many pages of navigation stacks are drawn. More than one means that a finger moves one.
+    private var pages = 0
     public init() {}
 
     /// Takes the next drawing. `animation` is the host's animation for the changes in it.
@@ -91,11 +93,13 @@ import Foundation
         guard let old = tree else {
             tree = new
             add(new, time)
+            pages = 1
             return
         }
         var ids = Set<Int>()
         var removals: [Int: [TransitionPart]] = [:], glassRemovals: [Int: [TransitionPart]] = [:]
-        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; if node.isDrawing { return }; node.children.forEach(collect); node.mask?.forEach(collect) }
+        pages = 0
+        func collect(_ node: RenderNode) { ids.insert(node.id); if node.barElement == .page, !node.children.isEmpty { pages += 1 }; if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; if node.isDrawing { return }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
         let twins = Twins(old: old, new: new, ids: ids, known: known)
@@ -222,7 +226,9 @@ import Foundation
     public func frame(at time: Double) -> RenderNode {
         guard let tree else { return RenderNode(id: 0, frame: .zero) }
         prune(time)
-        return isAnimating ? present(tree, time) : tree
+        var result = isAnimating ? present(tree, time) : tree
+        if pages > (isAnimating ? 0 : 1) { BarMotion.apply(to: &result, in: tree.frame.size) { records[$0].map { $0.presence.target == 0 && !$0.presence.motions.isEmpty } ?? false } }
+        return result
     }
     /// Whether the drawing will still change by itself, as of the last call with a time.
     public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty || $0.symbolMoves || $0.isSpoke } }
@@ -374,8 +380,32 @@ import Foundation
         for child in node.children { if let piece = glassPiece(in: child, where: isPiece) { return piece } }
         return nil
     }
+    /// Shows only the top of a panel. Its first child is the shadow, which shrinks along.
+    /// Takes the open submenu out of a menu, with its place in the menu's own coordinates.
+    private static func takeSubmenu(from node: inout RenderNode) -> RenderNode? {
+        for i in node.children.indices {
+            if case .unroll? = node.children[i].transition?.insertion.last { return node.children.remove(at: i) }
+            guard var found = takeSubmenu(from: &node.children[i]) else { continue }
+            found.frame.origin.x += node.children[i].frame.minX
+            found.frame.origin.y += node.children[i].frame.minY
+            return found
+        }
+        return nil
+    }
+    private static func show(_ shown: CGFloat, of node: inout RenderNode, cornerRadius: CGFloat) {
+        // Views around the panel have one child to see, and maybe others that only fill the window.
+        let visible = node.children.indices.filter { node.children[$0].opacity > 0 }
+        if visible.count == 1 { show(shown, of: &node.children[visible[0]], cornerRadius: cornerRadius); return }
+        let size = node.frame.size
+        for i in node.children.indices {
+            if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
+                let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
+                node.children[i].clip = RoundedRectangle(cornerRadius: min(cornerRadius, shown / 2)).path(in: area)
+            }
+        }
+    }
     /// Fades what lies on a piece of glass. The glass itself is the first child.
-    private static func fadeContent(_ node: inout RenderNode, _ away: Double) {
+    static func fadeContent(_ node: inout RenderNode, _ away: Double) {
         if let first = node.children.first, case .glass = first.content {
             for i in node.children.indices.dropFirst() {
                 node.children[i].opacity *= min(max(1 - away, 0), 1)
@@ -417,7 +447,8 @@ import Foundation
             node.children[i].frame.origin.x += shift.width
             node.children[i].frame.origin.y += shift.height
             node.children[i].clip = RoundedRectangle(cornerRadius: radius).path(in: rect.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY))
-            node.children[i].opacity *= min(max(1.1 - 1.4 * away, 0), 1)
+            // A submenu starts as the row that opens it, so its first row is there from the start.
+            if isCentred { node.children[i].opacity *= min(max(1.1 - 1.4 * away, 0), 1) }
         }
     }
 
@@ -474,12 +505,24 @@ import Foundation
             case .move(let edge): shift(edge, size)
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
             case .unroll(let height, let radius):
-                let shown = min(max(size.height + (height - size.height) * away, 1), size.height)
-                for i in node.children.indices {
-                    if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
-                        let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
-                        node.children[i].clip = RoundedRectangle(cornerRadius: min(radius, shown / 2)).path(in: area)
-                    }
+                Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
+                if let shadow = node.children.indices.first { node.children[shadow].opacity *= min(max(1 - away, 0), 1) }
+            case .cut(let part, let radius, let isAbove):
+                guard away > 0 else { break }
+                let shown = max(size.height * (1 - part * away), 1)
+                // A submenu goes to the button by itself, and loses its own lowest part.
+                var submenu = Self.takeSubmenu(from: &node)
+                Self.show(shown, of: &node, cornerRadius: radius)
+                if submenu != nil {
+                    let full = submenu!.frame.height, rest = max(full * (1 - part * away), 1)
+                    Self.show(rest, of: &submenu!, cornerRadius: radius)
+                    submenu!.frame.origin.x *= 1 - away
+                    submenu!.frame.origin.y += ((isAbove ? shown - rest : 0) - submenu!.frame.origin.y) * away
+                    node.children.append(submenu!)
+                }
+                if isAbove, size.height > 0 {
+                    node.frame.origin.y += size.height - shown
+                    if case .scale(let x, let y, let anchor)? = node.transforms.last { node.transforms[node.transforms.count - 1] = .scale(x: x, y: y, anchor: UnitPoint(x: anchor.x, y: shown / size.height)) }
                 }
             case .glass(let offset, let scale):
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
@@ -510,6 +553,7 @@ import Foundation
                 }
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
+            case .shadow: node.shadow?.color.opacity *= Float(min(max(1 - away, 0), 1))
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())

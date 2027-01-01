@@ -220,7 +220,8 @@ struct Mixer {
     }
 };
 
-void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma) {
+// `screen`: where that lies in `out`, if anything of `out` may be outside.
+void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma, std::optional<SkIRect> screen = std::nullopt) {
     const int red = out.colorType() == kRGBA_8888_SkColorType ? 0 : 16, blue = 16 - red;
     const int w = out.width(), h = out.height();
     const int cell = std::clamp((int)(sigma / 3), 1, 16), cw = (w + cell - 1) / cell, ch = (h + cell - 1) / cell;
@@ -231,21 +232,29 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
         int n = std::min((int)x, 7);
         curve[i] = 255 * (float)(material.curve[n] + (x - n) * (material.curve[n + 1] - material.curve[n]));
     }
-    // Remapped colors, averaged over cells. The backdrop may not cover everything; the rest counts as black.
+    // Remapped colors, averaged over cells. The backdrop may not cover everything; the rest counts
+    // as black. But where a bar is pushed out of the screen, the page goes on as it is at the edge.
     // Averaging over cells and blending between them already blurs a little.
     const bool blurred = sigma > 0.3f;
     const Blur blur(blurred ? std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell : 1, cw);
     Planes small(cw, ch), side(blurred ? cw : 0, blurred ? ch : 0);
     const int left = std::clamp(origin.x(), 0, w), right = std::clamp(origin.x() + in.width(), left, w);
+    const SkIRect source = SkIRect::MakeXYWH(origin.x(), origin.y(), in.width(), in.height());
+    const bool on_left = screen && source.left() <= screen->left(), on_right = screen && source.right() >= screen->right();
+    const int highest = screen && source.top() <= screen->top() ? -(1 << 30) : source.top(), lowest = screen && source.bottom() >= screen->bottom() ? 1 << 30 : source.bottom();
     in_bands(ch, (int64_t)w * h, [&](int first, int last) { Planes sums(w, 1); std::vector<uint32_t> padded(w); for (int cy = first; cy < last; cy++) {
         std::fill(sums.data.begin(), sums.data.end(), 0.0f);
         const int y0 = cy * cell, y1 = std::min(h, y0 + cell);
         for (int y = y0; y < y1; y++) {
-            const bool covered = y >= origin.y() && y < origin.y() + in.height() && left < right;
-            const uint32_t *row = covered ? in.getAddr32(left - origin.x(), y - origin.y()) : nullptr;
+            const bool covered = y >= highest && y < lowest && in.height() > 0 && left < right;
+            const uint32_t *row = covered ? in.getAddr32(left - origin.x(), std::clamp(y - origin.y(), 0, in.height() - 1)) : nullptr;
             if (!covered || left > 0 || right < w) {
                 std::fill(padded.begin(), padded.end(), 0u);
-                if (covered) std::copy_n(row, right - left, padded.begin() + left);
+                if (covered) {
+                    if (on_left) std::fill_n(padded.begin(), left, row[0]);
+                    std::copy_n(row, right - left, padded.begin() + left);
+                    if (on_right) std::fill(padded.begin() + right, padded.end(), row[right - left - 1]);
+                }
                 row = padded.data();
             }
             add_remapped(row, w, curve, (float)material.chroma, two ? -1e6f : 0, two ? 1e6f : 255, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
@@ -397,11 +406,11 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     if (opacity >= 1 && (canvas->isClipRect() || clip_leaves(canvas, box)) && clip.contains(box) && layer.contains(box)) {
         // It is done reading by the time it writes.
         out.installPixels(info.makeDimensions(box.size()), (uint8_t *)pixels + (box.top() - origin.y()) * stride + 4 * (size_t)(box.left() - origin.x()), stride);
-        render_material(m, in, origin - box.topLeft(), out, sigma);
+        render_material(m, in, origin - box.topLeft(), out, sigma, screen_on(canvas).makeOffset(-box.topLeft()));
         return true;
     }
     if (!out.tryAllocPixels(SkImageInfo::Make(box.size(), info.colorType(), kOpaque_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
-    render_material(m, in, origin - box.topLeft(), out, sigma);
+    render_material(m, in, origin - box.topLeft(), out, sigma, screen_on(canvas).makeOffset(-box.topLeft()));
     out.setImmutable();
     SkPaint paint;
     paint.setAlphaf(opacity);

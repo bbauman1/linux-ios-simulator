@@ -2,7 +2,7 @@ import CoreGraphics
 import UIKit
 
 /// Particles. They live in the space of `targetNode`, or of the emitter itself.
-open class SKEmitterNode: SKNode {
+@preconcurrency @MainActor open class SKEmitterNode: SKNode {
   open var particleTexture: SKTexture?, particleBlendMode = SKBlendMode.alpha
   open var particleBirthRate: CGFloat = 0, numParticlesToEmit = 0, particleLifetime: CGFloat = 0, particleLifetimeRange: CGFloat = 0
   open var particlePosition = CGPoint.zero, particlePositionRange = CGVector.zero, particleZPosition: CGFloat = 0
@@ -22,7 +22,7 @@ open class SKEmitterNode: SKNode {
   }
   private var alive: [Particle] = [], due: CGFloat = 0, born = 0
 
-  @MainActor public override init() { super.init() }
+  @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   override func read(_ file: SceneArchive.Object) {
     super.read(file)
