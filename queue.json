@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000197,
-   "branch": "sound/apps",
-   "sha": "449035daaf00c6cd2396bf523c2124a3f1fd2f00",
-   "title": "Apps about sound: AudioKit's C++, a file picker for UIKit, lock screen controls and more iOS fonts",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nOpen source apps about sound, built without changing them: what stopped them is fixed here.\n\n- `tapsim now_playing` shows what an app puts on the lock screen about its sound, and presses its buttons there (`command=pause`, `next`, `position value=30`). Targets added with a selector are called too, and `removeTarget` removes.\n- AudioKit's C++ sound code (.mm files with blocks) compiles without the Objective-C compiler. Its structures are shared with Swift through the module CoreAudioCTypes.\n- `NetService` finds services that the app itself announces. Speech takes SSML.\n- `#colorLiteral` for `CGColor`, the older `NSLinguisticTagger.tag(at:scheme:tokenRange:sentenceRange:)`, `NSArray(objects:)` with plain values, iCloud file calls that fail as they do without an account, more of Core Animation's names for Swift 4 targets.\n- `import AVFoundation` no longer brings SwiftUI along, so SwiftUI's names don't clash with an app's own. A system font from Core Text isn't optional.\n- More than 30 fonts that iOS brings, such as Damascus and Hiragino Mincho, have a stand-in, so `UIFont(name:size:)` isn't nil for them.\n- **UIKit's file picker works.** `UIDocumentPickerViewController` could only be cancelled. Now it shows folders and files of the wanted types, takes one or several, hands over copies for `asCopy`, and saves what an app exports. It shows `SIM_FILES`, or the app's own Documents, like SwiftUI's.\n- An app's own audio unit is asked to free its resources only when it has some. AudioKit's effects crashed.\n- `RoundedRectangle(cornerRadius: .infinity)` is round, not square.\n- A closure may hold a timer of Dispatch weakly (`[weak timer]`), and packages in a folder of the project find their compiled downloads.\n- SwiftUI pages with several nested `ForEach` type-check much faster (a metronome's page: over 4.8 s and an error, now 0.1 s).\n\nBuilt without changes, opened without a network and heard: ZenTuner, HKLStepSequencer (now in `scripts/outside-apps.txt`), Voice-Recorder, Bemol, DrumMachine, AmbientSound, metro-mate-ios, Mavis-AAC-iOS, YouTag, and all seven pages of 100-Lines-of-Code-AudioKit-Examples.\n\nTests: UIKit 1160 checks, renderer, simbuild 131, viewer actions 41, sound and system modules (audio units 965 and 33, Core Text 171, streams 45, now playing 25, service discovery 35, additions 220), all pass. New ones cover the picker, the lock screen, audio units, fonts and the C++ route.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798693859.9644089,
-   "ok": "ab114f9869270c890c0e3e2f462a89013374a947",
-   "on": "47081a282bde04c5d49b70fee91c3e9d1aa60412"
-  },
-  {
    "pr": 1000198,
    "branch": "uikit-bridge/more-packages",
    "sha": "107b6ef740e79e62347bd44c25a3e471948057fd",
@@ -115,13 +105,14 @@
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000197": "setup or the test apps fail on your branch together with main at 4144324. If main alone fails too, tell the thread that owns the part. The end of the output:\n/claude/linux-ios-simulator/.sim/merge/.sim/logs/frameworks.log:\n297 |     let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors\n\nSources/MetalPerformanceShaders/Filters.swift:295:128: error: cannot infer contextual base in reference to member 'nonPremultiplied'\n293 |   }\n294 |   /// Copies, also between kinds of pixels\n295 |   public override convenience init(device: any MTLDevice) { self.init(device: device, srcAlpha: .nonPremultiplied, destAlpha: .nonPremultiplied, backgroundColor: nil, conversionInfo: nil) }\n    |                                                                                                                                `- error: cannot infer contextual base in reference to member 'nonP\n296 |   override var work: Work {\n297 |     let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors\n\nSources/MetalPerformanceShaders/Filters.swift:295:163: error: 'nil' requires a contextual type\n293 |   }\n294 |   /// Copies, also between kinds of pixels\n295 |   public override convenience init(device: any MTLDevice) { self.init(device: device, srcAlpha: .nonPremultiplied, destAlpha: .nonPremultiplied, backgroundColor: nil, conversionInfo: nil) }\n    |                                                                                                                                                                   `- error: 'nil' requires a conte\n296 |   override var work: Work {\n297 |     let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors\n\nSources/MetalPerformanceShaders/Filters.swift:295:184: error: 'nil' requires a contextual type\n293 |   }\n294 |   /// Copies, also between kinds of pixels\n295 |   public override convenience init(device: any MTLDevice) { self.init(device: device, srcAlpha: .nonPremultiplied, destAlpha: .nonPremultiplied, backgroundColor: nil, conversionInfo: nil) }\n    |                                                                                                                                                                                        `- error: '\n296 |   override var work: Work {\n297 |     let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors\nThe first errors in it:\nSources/CoreGraphics/Color.swift:57:20: error: type 'CGColor' does not conform to protocol '_ExpressibleByColorLiteral'\nSources/CoreGraphics/Color.swift:159:24: error: invalid redeclaration of 'init(_colorLiteralRed:green:blue:alpha:)'\nSources/CoreGraphics/Color.swift:158:20: error: redundant conformance of 'CGColor' to protocol '_ExpressibleByColorLiteral'\nSources/MetalPerformanceShaders/Filters.swift:290:23: error: cannot find type '_SimColorMapping' in scope\nSources/MetalPerformanceShaders/Filters.swift:291:152: error: cannot find type 'CGColorConversionInfo' in scope\nSources/MetalPerformanceShaders/Filters.swift:292:39: error: cannot find '_SimColorMapping' in scope\nSources/MetalPerformanceShaders/Filters.swift:295:70: error: extra arguments at positions #2, #3, #4, #5 in call\nSources/MetalPerformanceShaders/Filters.swift:295:98: error: cannot infer contextual base in reference to member 'nonPremultiplied'\nSources/MetalPerformanceShaders/Filters.swift:295:128: error: cannot infer contextual base in reference to member 'nonPremultiplied'\nSources/MetalPerformanceShaders/Filters.swift:295:163: error: 'nil' requires a contextual type\nSources/MetalPerformanceShaders/Filters.swift:295:184: error: 'nil' requires a contextual type\nBuilt simbuild in 111 s"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798842214.6884015,
-  "beat": 1798842214.6884015
+  "since": 1798842243.6458879,
+  "beat": 1798842243.6458879
  },
  "limit": 8,
  "runs": [
@@ -196,18 +187,6 @@
    ],
    "since": 1798842103.1975908,
    "beat": 1798842210.977722
-  },
-  {
-   "by": "5e847890",
-   "kind": "check",
-   "prs": [
-    1000197
-   ],
-   "shas": [
-    "449035daaf00c6cd2396bf523c2124a3f1fd2f00"
-   ],
-   "since": 1798842107.4171302,
-   "beat": 1798842214.6883998
   }
  ],
  "failed": [],
