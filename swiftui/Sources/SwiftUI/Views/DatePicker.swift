@@ -176,7 +176,7 @@ struct CalendarPicker: View {
     }
     private func arrow(_ symbol: String, _ name: String, _ months: Int) -> some View {
         let target = moved(months)
-        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
+        return Button { movesForward = months > 0; withAnimation(.easeInOut(duration: 0.3)) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
             .disabled(target == nil).accessibilityLabel(Text(verbatim: name))
     }
     private func day(_ number: Int, height: CGFloat) -> some View {
@@ -198,7 +198,7 @@ struct CalendarPicker: View {
     }
     private var header: some View {
         HStack(spacing: 0) {
-            Button { withAnimation(.control) { choosesMonth.toggle() } } label: {
+            Button { withAnimation(.easeInOut(duration: 0.25)) { choosesMonth.toggle() } } label: {
                 HStack(spacing: 5) {
                     Text(verbatim: dates.string(month, template: "yMMMM")).font(.system(size: 17, weight: .semibold)).foregroundStyle(choosesMonth ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                     Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).rotationEffect(.degrees(choosesMonth ? 90 : 0)).accessibilityHidden(true)

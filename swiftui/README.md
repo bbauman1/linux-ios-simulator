@@ -141,7 +141,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - Menu `commands` are never shown. Their keyboard shortcuts work, and so do those in closed menus, but not in `contextMenu`.
 - `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
-- The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
+- The share sheet shows what is shared, and can copy texts and links or save files, since there are no other apps. The log says where the shared files are. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - Symbol effects and `.contentTransition(.symbolEffect)` move the parts of a symbol (`Host/SymbolPlay.swift`; the motion is in
@@ -149,8 +149,9 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
-  each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
-  menus take is an estimate, not measured on iOS.
+  each step can start a frame late. Titles and buttons of a bar move
+  on their own while a page comes or goes, as recorded on iOS 18.0 and 27.2. Pushes, sheets, covers,
+  alerts, choices, menus and the keyboard are timed after recordings of iOS.
 - Symbols without a label have the names that Apple's simulator gives them only where that was measured (`Host/SpokenSymbols.swift`). Others go by their symbol name.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left.

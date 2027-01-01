@@ -63,6 +63,7 @@
     { "args": ["-page", "subtitle-inline"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-inline" }] },
     { "args": ["-page", "subtitle-views"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views" }] },
     { "args": ["-page", "subtitle-views-inline"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views-inline" }] },
+    { "args": ["-page", "segments"], "steps": [{ "wait": 0.5 }, { "shot": "segments" }] },
     { "args": ["-page", "badges"], "steps": [{ "wait": 0.5 }, { "shot": "badges" }] },
     { "args": ["-page", "layout-stacks"], "steps": [{ "wait": 0.5 }, { "shot": "layout-stacks" }] },
     { "args": ["-page", "layout-guides"], "steps": [{ "wait": 0.5 }, { "shot": "layout-guides" }] },

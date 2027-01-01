@@ -48,6 +48,7 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "segments": SegmentsPage()
             case "badges": BadgesPage()
             case "subtitle": SubtitlePage(mode: .large, isOwn: false)
             case "subtitle-inline": SubtitlePage(mode: .inline, isOwn: false)
@@ -898,6 +899,30 @@ struct ControlRowsPage: View {
             Text("As wide as the container").lineLimit(1).containerRelativeFrame(.horizontal).background(.yellow)
             VStack(alignment: .leading, spacing: 0) { Text("Button below").font(.headline); Button("Bordered") {}.buttonStyle(.bordered) }
         }
+    }
+}
+/// How wide segmented pickers are when they take only their own width.
+struct SegmentsPage: View {
+    @State private var choice = 0
+    private func picker(_ titles: [String]) -> some View {
+        Picker("Segments", selection: $choice) { ForEach(titles.indices, id: \.self) { Text(titles[$0]).tag($0) } }.pickerStyle(.segmented)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            picker(["One", "Two"]).fixedSize().border(.red)
+            picker(["One", "Two", "Three"]).fixedSize(horizontal: true, vertical: false).border(.red)
+            picker(["A", "A much longer one"]).fixedSize().border(.red)
+            picker(["Only"]).fixedSize().border(.red)
+            picker(["i", "i", "i", "i"]).fixedSize().border(.red)
+            Picker("Symbols", selection: $choice) { Image(systemName: "circle").tag(0); Image(systemName: "square").tag(1); Text("Mixed").tag(2) }.pickerStyle(.segmented).fixedSize().border(.red)
+            HStack { picker(["One", "Two"]); Text("Beside a text") }.border(.green)
+            HStack { picker(["One", "Two"]); Spacer() }.border(.green)
+            ViewThatFits(in: .horizontal) { picker(["First", "Second", "Third"]).fixedSize(); Text("Too narrow") }.frame(width: 200).border(.blue)
+            ViewThatFits(in: .horizontal) { picker(["First one", "Second one", "Third one"]).fixedSize(); Text("Too narrow") }.frame(width: 240).border(.blue)
+            picker(["A long first title", "Two", "3"]).frame(width: 200).border(.blue)
+            Spacer()
+        }
+        .padding()
     }
 }
 /// Where the title goes when the back button is long.
