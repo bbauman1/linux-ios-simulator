@@ -159,6 +159,7 @@ struct DrawingStep {
         var cameFrom: CGPoint?
         var morph: ShapeMorph?
         var spoke: Int?
+        var barElement: BarElement?
     }
     private final class Shared {
         var values: Rare
@@ -339,6 +340,11 @@ struct DrawingStep {
         get { rare.cameFrom }
         set { if newValue == nil && rare.cameFrom == nil { return }; rare.cameFrom = newValue }
     }
+    /// What it is in a navigation bar whose parts move on their own.
+    var barElement: BarElement? {
+        get { rare.barElement }
+        set { if newValue == nil && rare.barElement == nil { return }; rare.barElement = newValue }
+    }
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph? {
         get { rare.morph }
@@ -378,6 +384,8 @@ struct DrawingStep {
     var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
+    /// Whether a finger rests here that may become a long press. It starts a moment after the touch, and ends when it moves on, lifts or has been held long enough.
+    var onRest: ((Bool) -> Void)?
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
     var endOfPress: (() -> Void)?
     var drag: DragHandler?

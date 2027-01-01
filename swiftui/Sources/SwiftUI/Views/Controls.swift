@@ -760,6 +760,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+            .transformEnvironment(\.lineLimit) { if style == .segmented || style == .palette { $0 = 1 } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
@@ -767,9 +768,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
-                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
+                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold)).lineLimit(1)) { selectedForms in
                 let current = children.firstIndex { $0.traits.isTagged(selection) }
-                SegmentRow() {
+                SegmentRow {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {

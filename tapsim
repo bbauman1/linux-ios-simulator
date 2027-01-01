@@ -45,7 +45,10 @@ need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"
 # The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
 app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
 simbuild() {  # command, app folder, options of simbuild
-  local action=$1 app=$2; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8)
+  local action=$1 app=$2 same; shift 2; same="$app $*"
+  # With and without --target, tests are built the same way, so one folder does for both.
+  [ "$action" != test ] || same=$(sed -E 's/ --target [^ ]+//g' <<< "$same")
+  id=$(basename "$app")-$(printf %s "$same" | sha256sum | cut -c1-8)
   # Tests are built with another main function for the app, so they can't share its files.
   [ "$action" != test ] || id=$id-tests
   mkdir -p "$sim/apps/$id"
@@ -104,7 +107,8 @@ case ${1:-} in
     need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
     simbuild build "$app" "${building[@]}"
-    { built=$("${command[@]}" | tee /dev/fd/3 | sed -n 's/^application //p'); } 3>&1
+    # Not with tee: it would open a log file again and write over its start.
+    { built=$("${command[@]}" | while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line" >&3; case $line in 'application '*) echo "${line#application }";; esac; done); } 3>&1
     # An app for iOS 26 or newer can't run on 18.
     if [[ " ${options[*]} " != *" --ios"[\ =]* ]]; then
       needs=$(grep -A1 '<key>MinimumOSVersion</key>' "${built%%$'\n'*}/Info.plist" 2>/dev/null | sed -n 's/.*<string>\([0-9]*\).*/\1/p' || true)

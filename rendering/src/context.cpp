@@ -471,11 +471,11 @@ public:
         const SkPoint corner = {std::floor(at.fLeft), std::floor(at.fTop)};
         auto look = [&](float x, float y) {
             for (auto e = entries.begin(); e != entries.end(); e++) {
-                if (e->id != id || e->x != x || e->y != y || std::abs(e->w - at.width()) > .02f || std::abs(e->h - at.height()) > .02f) continue;
+                if (e->id != id || e->smp != smp || e->x != x || e->y != y || std::abs(e->w - at.width()) > .02f || std::abs(e->h - at.height()) > .02f) continue;
                 entries.splice(entries.begin(), entries, e);
                 return true;
             }
-            entries.push_front({id, x, y, at.width(), at.height()});
+            entries.push_front({id, x, y, at.width(), at.height(), smp});
             if (entries.size() > 24) entries.pop_back();
             return false;
         };
@@ -513,7 +513,7 @@ public:
     }
 
 private:
-    struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, before = 0, moved = 0, made = 0; Part part = {}; };
+    struct Entry { uint32_t id; float x, y, w, h; SkSamplingOptions smp; SkPoint place = {NAN, NAN}; uint64_t frame = 0, before = 0, moved = 0, made = 0; Part part = {}; };
     std::mutex lock;
     std::list<Entry> entries;
 };
@@ -1023,6 +1023,7 @@ private:
     void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += kMany; }
+    void onDrawTextBlob(const SkTextBlob *, SkScalar, SkScalar, const SkPaint &) override { count_ += kMany; }
     void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += kMany; }
     void onDrawPicture(const SkPicture *, const SkMatrix *, const SkPaint *) override { count_ += kMany; }
     void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += kMany; }

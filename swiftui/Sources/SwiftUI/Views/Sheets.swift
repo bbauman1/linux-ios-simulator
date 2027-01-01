@@ -122,8 +122,15 @@ private struct PresentationBackground<Content: View>: View {
 /// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
 /// Whether what is behind a sheet can still be used.
 struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
+/// How far the screen has sunk back behind each sheet: 1 at full height, and 0 where the sheet leaves it alone. It follows the finger.
+/// Set while the sheet's body runs, and read when the screen is drawn after that.
+@MainActor final class SheetDepths {
+    var values: [Int: CGFloat] = [:]
+    nonisolated init() {}
+}
 struct SheetView: View {
     let item: Presentation
+    var depths: SheetDepths?
     /// Of two full sheets, the lower one is narrower and darker, and the upper one begins 10 points further down.
     var isBehind = false, isOver = false
     /// Tells the screen behind whether it should sink back, which it does only under a sheet of full height.
@@ -160,6 +167,8 @@ struct SheetView: View {
         let before = heights.last { $0.height < large - 1 }?.height
         let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
         let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
+        // As recorded on iOS 18.0, the screen behind moves with the sheet, from the last height below the full one on.
+        let _ = depths?.values[item.id] = highest < large - 1 ? 0 : below > 0 ? 1 - min(below / max(large, 1), 1) : before.map { min(max((height - $0) / max(large - $0, 1), 0), 1) } ?? 1
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
@@ -176,6 +185,7 @@ struct SheetView: View {
                 .modifyItems { SheetTopItem($0, id: $1, env: $2) }
                 .overlay { if usesGlass { Color.black.opacity(isBehind ? (scheme == .dark ? 0.3 : 0.12) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
                 .clipShape(shape)
+                .effect { [dark = usesGlass && before != nil && settings.background == nil && float > 0.5 ? scheme == .dark : nil] in $0.glassBelow = dark }
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)

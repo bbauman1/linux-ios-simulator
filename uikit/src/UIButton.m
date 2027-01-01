@@ -550,6 +550,29 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (_icon && !CGRectEqualToRect(i, _iconAt)) _icon.frame = i;
   }
 }
+- (UIView *)viewForFirstBaselineLayout { return _label.superview == self ? _label : self; }
+- (UIView *)viewForLastBaselineLayout { return _sub.superview == self ? _sub : _label.superview == self ? _label : self; }
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last {
+  if (_label.superview != self || self.contentVerticalAlignment != UIControlContentVerticalAlignmentCenter) return NO;
+  if (last ? self.viewForLastBaselineLayout != (_sub.superview == self ? _sub : _label) : self.viewForFirstBaselineLayout != _label) return NO;
+  UIButtonConfiguration *c = _configuration;
+  UIView *icon = _spinner ?: _icon.superview == self ? _icon : nil;
+  NSDirectionalRectEdge side = c ? c.imagePlacement : NSDirectionalRectEdgeLeading;
+  BOOL stacked = icon && side & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom);
+  NSDirectionalEdgeInsets e = c ? c.contentInsets : NSDirectionalEdgeInsetsMake(_contentEdgeInsets.top, _contentEdgeInsets.left, _contentEdgeInsets.bottom, _contentEdgeInsets.right);
+  CGFloat w = self.bounds.size.width - e.leading - e.trailing - (_mark ? kMarkRoom : 0);
+  CGSize i = icon ? icon.intrinsicContentSize : CGSizeZero;
+  if (icon && !stacked) w -= i.width + (c ? c.imagePadding : 0);
+  CGSize t = _label.intrinsicContentSize, u = _sub ? _sub.intrinsicContentSize : CGSizeZero;
+  if ((c || _label.numberOfLines != 1) && w > 0 && t.width > w) t = [_label sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (c && w > 0 && u.width > w) u = [_sub sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (!c) t.height = ceil(t.height);
+  CGFloat block = t.height + u.height + (_sub ? c.titlePadding : 0), y = (e.top - e.bottom) / 2 - block / 2;
+  if (stacked) y += (side & NSDirectionalRectEdgeTop ? 1 : -1) * (i.height + c.imagePadding) / 2;
+  if (!c) y += (_titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
+  *below = !last ? y + _label.simFirstBaseline : y + block - (_sub ? _sub.simLastBaseline : _label.simLastBaseline);
+  return YES;
+}
 - (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
 - (CGRect)contentRectForBounds:(CGRect)b { return UIEdgeInsetsInsetRect(b, _contentEdgeInsets); }
 - (CGRect)titleRectForContentRect:(CGRect)r { return _titleAt; }

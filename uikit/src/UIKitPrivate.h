@@ -328,6 +328,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
 @property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
+/// For views that keep their text in the middle, whatever their height: how far the baseline is below the center.
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last;
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
 - (BOOL)simWrapsText;  // over several lines, where its width allows less than one

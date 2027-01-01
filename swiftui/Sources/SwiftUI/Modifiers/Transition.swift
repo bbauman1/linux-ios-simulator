@@ -12,6 +12,9 @@ import Foundation
     case window(Edge, CGFloat)
     /// Shows only this much of the top, in rounded corners. The first child is the shadow, which shrinks along.
     case unroll(height: CGFloat, cornerRadius: CGFloat)
+    /// Leaves out this part of the bottom at first, and less and less of it. The shadow shrinks along, as with `unroll`.
+    /// With `isAbove` what is left stays at the bottom, for a menu above its button. That comes after the `scale`, and moves its anchor along.
+    case cut(CGFloat, cornerRadius: CGFloat, isAbove: Bool)
     /// Glass that comes out of another piece this far away. Its content fades, and the glass does not.
     case glass(offset: CGSize, scale: CGFloat)
     /// Glass that turns into another view's, and that view's middle, seen from its own. What lies on it goes there in the first
@@ -30,6 +33,8 @@ import Foundation
     case drop(from: CGRect, height: CGFloat, isUp: Bool, isLeaving: Bool)
     /// The whole window, `full`, grows out of a rectangle. Both are in the view's own coordinates.
     case zoom(from: CGRect, full: CGRect, cornerRadius: CGFloat)
+    /// The view's own shadow comes and goes.
+    case shadow
     /// Darkens the view with this much black.
     case dim(Double)
     /// The app's own, until it is laid out, and after that.
@@ -109,9 +114,22 @@ extension [TransitionPart] {
     }
 }
 extension Animation {
-    // Estimates by eye of how long iOS takes. There is no reference recording yet.
-    static let push = Animation.spring(response: 0.4, dampingFraction: 1), present = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
+    /// Sheets, covers and the keyboard, coming and going. Measured frame by frame on iOS 18.0 and 27.2: a spring with an angular frequency of 18 and no bounce.
+    static let present = Animation.spring(response: 2 * .pi / 18, dampingFraction: 1)
+    /// Alerts and choices, measured on iOS 18.0
+    static let question = Animation.spring(response: 2 * .pi / 22.5, dampingFraction: 1)
+    /// A page that comes or goes in a navigation stack: like a sheet on iOS 18.0, and quicker on 27.2.
+    static func push(onGlass: Bool) -> Animation { onGlass ? .spring(response: 2 * .pi / 22, dampingFraction: 1) : .present }
+    /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
+    static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
+    /// An estimate by eye.
+    static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
     static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 278, damping: 25.3, initialVelocity: 0), glassMenuClose = Animation.spring(response: 0.416, dampingFraction: 1)
-    static let menuOpen = Animation.spring(response: 0.32, dampingFraction: 0.8), menuClose = Animation.spring(response: 0.25, dampingFraction: 1)
+    /// Fitted to a recording of a pull-down menu on iOS 18.0.
+    static let menuOpen = Animation.spring(response: 2 * .pi / 20, dampingFraction: 0.8), menuClose = Animation.spring(response: 2 * .pi / 19, dampingFraction: 1)
+    /// A submenu that opens over its menu, or closes. Fitted to a recording on iOS 18.0. What is below it fades 0.13 seconds later.
+    static let submenu = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 0.85), submenuDim = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 1).delay(0.13)
+    /// A view with a context menu grows while a finger rests on it. Measured on both.
+    static let rest = Animation.spring(response: 2 * .pi / 8, dampingFraction: 1)
 }

@@ -35,6 +35,22 @@ extension Foundation.URL {
   public nonisolated func resourceValues(forKeys keys: Swift.Set<Foundation.URLResourceKey>) throws -> Foundation.URLResourceValues { try simulatorResourceValues(self, keys) }
 }
 
+// Apple says that queues run their blocks elsewhere, so a block doesn't take on the main actor from the code around it, and in Swift 5
+// a call to the main actor in one is a warning. Linux doesn't say so: there such a call is an error, or a crash at run time.
+extension DispatchQueue {
+  @usableFromInline
+  @preconcurrency nonisolated func async(group: DispatchGroup? = nil, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [],
+                                         execute work: @escaping @Sendable @convention(block) () -> Void) {
+    let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
+    if let group { async(group: group, execute: item) } else { async(execute: item) }
+  }
+  @usableFromInline
+  @preconcurrency nonisolated func asyncAfter(deadline: DispatchTime, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [],
+                                              execute work: @escaping @Sendable @convention(block) () -> Void) {
+    asyncAfter(deadline: deadline, execute: DispatchWorkItem(qos: qos, flags: flags, block: work))
+  }
+}
+
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
 typealias fpos_t = Int64
 
