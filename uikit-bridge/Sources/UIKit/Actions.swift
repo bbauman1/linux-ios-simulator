@@ -104,6 +104,7 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 
 extension NSObjectProtocol {
     /// For objects that are known only by a protocol.
+    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
     @_disfavoredOverload @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s) }
     @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a) }
     @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a, with: b) }
@@ -111,7 +112,6 @@ extension NSObjectProtocol {
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
     /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
     public func conforms<P>(to type: P.Type) -> Bool { self is P }
-    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
