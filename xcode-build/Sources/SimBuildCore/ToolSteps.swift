@@ -439,6 +439,10 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
+        // `Darwin.close(file)` says it by name. Code that also runs on Linux asks for Darwin first.
+        if text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?m)^[^\/"\n]*\bDarwin\.[a-z]\w*\(/#) {
+            return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+        }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
             return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
         }
