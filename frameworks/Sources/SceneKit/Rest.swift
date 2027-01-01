@@ -78,16 +78,20 @@ public enum SCNNodeFocusBehavior: Int, Sendable {
   case focusable = 2
 }
 extension SCNSceneRenderer {
-  public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView: SCNNode?, completionHandler: (() -> Void)?) { completionHandler?() }
+  public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)?) { scene = a; pointOfView = eye; completionHandler?() }
   public var currentRenderCommandEncoder: (any MTLRenderCommandEncoder)? { nil }
-  public var device: (any MTLDevice)? { nil }
+  public var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
+  public var currentRenderPassDescriptor: MTLRenderPassDescriptor { MTLRenderPassDescriptor() }
+  public var colorPixelFormat: MTLPixelFormat { self is UIView ? .bgra8Unorm_srgb : .invalid }
+  public var depthPixelFormat: MTLPixelFormat { self is UIView ? .depth32Float : .invalid }
+  public var stencilPixelFormat: MTLPixelFormat { .invalid }
+  public var workingColorSpace: CGColorSpace { CGColorSpace(name: CGColorSpace.linearSRGB)! }
   public var commandQueue: (any MTLCommandQueue)? { nil }
   public var context: UnsafeMutableRawPointer? { nil }
-  public var overlaySKScene: SKScene? { nil }
   public var audioListener: SCNNode? { nil }
   public var currentTime: TimeInterval { 0 }
   public var isTemporalAntialiasingEnabled: Bool { false }
-  public var usesReverseZ: Bool { false }
+  public var usesReverseZ: Bool { true }
 }
 open class SCNLayer: NSObject, @unchecked Sendable {
   open var scene: SCNScene? = nil
@@ -95,7 +99,7 @@ open class SCNLayer: NSObject, @unchecked Sendable {
 extension SCNRenderer {
   public func render() { _idle() }
   public func render(atTime: CFTimeInterval) { _idle() }
-  public func render(withViewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) { _idle() }
+  public func render(withViewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) { render(atTime: _core.time, viewport: withViewport, commandBuffer: commandBuffer, passDescriptor: passDescriptor) }
   public func updateProbes(_ a: [SCNNode], atTime: CFTimeInterval) { _idle() }
 }
 extension SCNLight {
