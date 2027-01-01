@@ -49,8 +49,6 @@ public struct Font: Hashable, Sendable {
     public static func custom(_ name: String, size: CGFloat, relativeTo style: TextStyle) -> Font { Font(base: .custom(name, size, relativeTo: style)) }
     public static func custom(_ name: String, fixedSize: CGFloat) -> Font { Font(base: .custom(name, fixedSize, relativeTo: nil)) }
     public static let largeTitle = system(.largeTitle), title = system(.title), title2 = system(.title2), title3 = system(.title3)
-    /// What text has that names no font
-    public static let `default` = system(.body)
     public static let headline = system(.headline), subheadline = system(.subheadline), body = system(.body), callout = system(.callout)
     public static let footnote = system(.footnote), caption = system(.caption), caption2 = system(.caption2)
     /// Sizes from the Human Interface Guidelines for visionOS, not measured on an iPhone.
