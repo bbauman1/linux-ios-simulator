@@ -325,8 +325,13 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
     case NSLayoutAttributeHeight: return b.h;
     case NSLayoutAttributeCenterX: case NSLayoutAttributeCenterXWithinMargins: return Plus(b.x, b.w, 0.5);
     case NSLayoutAttributeCenterY: case NSLayoutAttributeCenterYWithinMargins: return Plus(b.y, b.h, 0.5);
-    case NSLayoutAttributeFirstBaseline: return Plus(b.y, Constant(v ? v.simFirstBaseline : 0), 1);
-    case NSLayoutAttributeLastBaseline: return Plus(Plus(b.y, b.h, 1), Constant(v ? v.simLastBaseline : 0), -1);
+    case NSLayoutAttributeFirstBaseline: case NSLayoutAttributeLastBaseline: {
+      // Counted from the center, a baseline stays right when the height is still to be found.
+      CGFloat below = 0;
+      if ([v simBaseline:&below last:a == NSLayoutAttributeLastBaseline]) return Plus(Plus(b.y, b.h, 0.5), Constant(below), 1);
+      if (a == NSLayoutAttributeFirstBaseline) return Plus(b.y, Constant(v ? v.simFirstBaseline : 0), 1);
+      return Plus(Plus(b.y, b.h, 1), Constant(v ? v.simLastBaseline : 0), -1);
+    }
     case NSLayoutAttributeNotAnAttribute: break;
   }
   return Constant(0);
@@ -476,6 +481,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
 - (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }
 - (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last { return NO; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
 - (CGFloat)simGivenWidth { return 0; }
 - (BOOL)simWrapsText { return NO; }

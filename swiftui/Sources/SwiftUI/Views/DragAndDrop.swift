@@ -56,14 +56,22 @@ extension DragPayload {
 }
 private struct Loaded<T>: @unchecked Sendable { let value: T? }
 
+private struct DragContainerKey: EnvironmentKey { static let defaultValue: (@MainActor (AnyHashable, [AnyHashable]) -> DragPayload)? = nil }
+private struct DragContainerSelectionKey: EnvironmentKey { static let defaultValue: @MainActor () -> [AnyHashable] = { [] } }
+extension EnvironmentValues {
+    fileprivate var dragContainer: (@MainActor (AnyHashable, [AnyHashable]) -> DragPayload)? { get { self[DragContainerKey.self] } set { self[DragContainerKey.self] = newValue } }
+    fileprivate var dragContainerSelection: @MainActor () -> [AnyHashable] { get { self[DragContainerSelectionKey.self] } set { self[DragContainerSelectionKey.self] = newValue } }
+}
 private struct DragSource<Preview: View>: ViewModifier {
     let payload: @MainActor () -> DragPayload, preview: Preview?
+    /// Instead of a payload: which item of the container around it this is.
+    var containerItem: AnyHashable?
     func body(content: Content) -> some View {
         content.modifyItems { base, id, env in
             let interaction = Interaction()
             interaction.isEnabled = env.isEnabled
             interaction.lift = {
-                var payload = payload()
+                var payload = containerItem.map { env.dragContainer?($0, env.dragContainerSelection()) ?? DragPayload() } ?? payload()
                 if let preview {
                     // Laid out by itself, at its own size.
                     payload.preview = { [unowned host = env.editing!.host] in host.draw(preview, in: env) }
@@ -83,6 +91,23 @@ extension View {
     }
     nonisolated public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View { modifier(DragSource<EmptyView>(payload: { .holding(payload()) }, preview: nil)) }
     nonisolated public func draggable<V: View, T: Transferable>(_ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { modifier(DragSource(payload: { .holding(payload()) }, preview: preview())) }
+
+    /// Says what is dragged with the items inside it: those that are selected if the finger lifts one of them, otherwise the one alone.
+    nonisolated public func dragContainer<ItemID: Hashable, Item: Transferable, Items: Collection>(for type: Item.Type = Item.self, in namespace: Namespace.ID? = nil, _ payload: @escaping ([ItemID]) -> Items) -> some View where Items.Element == Item {
+        environment(\.dragContainer) { item, selection in
+            let chosen = selection.contains(item) ? selection : [item]
+            return payload(chosen.compactMap { $0.base as? ItemID }).reduce(into: DragPayload()) { all, item in
+                let one = DragPayload.holding(item)
+                all.providers += one.providers; all.values += one.values
+            }
+        }
+    }
+    nonisolated public func dragContainerSelection<ItemID: Hashable>(_ selection: @autoclosure @escaping () -> [ItemID], containerNamespace: Namespace.ID? = nil) -> some View {
+        environment(\.dragContainerSelection) { selection().map { AnyHashable($0) } }
+    }
+    nonisolated public func draggable<ItemID: Hashable>(containerItemID: ItemID, containerNamespace: Namespace.ID? = nil) -> some View {
+        modifier(DragSource<EmptyView>(payload: { DragPayload() }, preview: nil, containerItem: AnyHashable(containerItemID)))
+    }
 
     nonisolated public func onDrop(of types: [UTType], delegate: any DropDelegate) -> some View { onDrop(of: types.map(\.identifier), delegate: delegate) }
     nonisolated public func onDrop(of types: [String], delegate: any DropDelegate) -> some View {

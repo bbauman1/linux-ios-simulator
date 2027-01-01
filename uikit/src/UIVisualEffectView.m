@@ -241,10 +241,14 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp:nil]; return self; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { if ((self = [super initWithFrame:CGRectZero])) [self simSetUp:e]; return self; }
-- (instancetype)initWithCoder:(NSCoder *)c {  // by way of initWithFrame:
-  if (!(self = [super initWithCoder:c])) return nil;
-  NSNumber *style = SIMNibCreationValue(c, @"blurEffectStyle");
-  if (style) self.effect = [UIBlurEffect effectWithStyle:style.integerValue];
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  if ((self = [super initWithCoder:coder])) {  // by way of initWithFrame:
+    NSNumber *blur = SIMNibCreationValue(coder, @"blurEffectStyle"), *vibrancy = SIMNibCreationValue(coder, @"vibrancyEffectStyle");
+    if (blur) {
+      UIBlurEffect *b = [UIBlurEffect effectWithStyle:blur.integerValue];
+      self.effect = vibrancy ? [UIVibrancyEffect effectForBlurEffect:b style:vibrancy.integerValue] : b;
+    }
+  }
   return self;
 }
 - (void)simSetUp:(UIVisualEffect *)e {

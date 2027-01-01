@@ -103,6 +103,46 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         #expect(inner?["subviews"]?[1]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(155), .number(250), .number(40)]))
     }
 
+    @Test func readsDates() throws {
+        let (view, warnings) = try view("""
+        <subviews><datePicker id="a" datePickerMode="date" useCurrentDate="YES"><rect key="frame" x="0" y="0" width="30" height="20"/>
+          <date key="minimumDate" timeIntervalSinceReferenceDate="86400"/><locale key="locale" localeIdentifier="de_DE"/></datePicker></subviews>
+        """)
+        #expect(warnings.isEmpty)
+        #expect(view["subviews"]?[0]?["properties"]?["minimumDate"] == .object(["date": .number(86400)]))
+        #expect(view["subviews"]?[0]?["properties"]?["locale"] == .object(["locale": .string("de_DE")]))
+    }
+
+    @Test func readsTitleAttributesAndViewsOfOtherFrameworks() throws {
+        let (view, warnings) = try view("""
+        <subviews>
+          <navigationBar id="a"><rect key="frame" x="0" y="0" width="30" height="20"/>
+            <textAttributes key="titleTextAttributes"><color key="textColor" white="1" alpha="1" colorSpace="calibratedWhite"/></textAttributes>
+            <navigationBarAppearance key="standardAppearance"><color key="backgroundColor" systemColor="systemGray4Color"/></navigationBarAppearance></navigationBar>
+          <mtkView id="b" colorPixelFormat="BGRA8Unorm" depthStencilPixelFormat="Depth32Float"><rect key="frame" x="0" y="0" width="30" height="20"/></mtkView>
+          <arscnView id="c"><rect key="frame" x="0" y="0" width="30" height="20"/></arscnView>
+        </subviews>
+        """)
+        #expect(warnings.isEmpty)
+        #expect(view["subviews"]?[0]?["properties"]?["titleTextAttributes"]?["textAttributes"]?["foregroundColor"]?["color"] != nil)
+        let look = view["subviews"]?[0]?["properties"]?["standardAppearance"]?["object"]
+        #expect(look?["class"] == .string("UINavigationBarAppearance") && look?["properties"]?["backgroundColor"] != nil)
+        #expect(view["subviews"]?[1]?["class"] == .string("MTKView") && view["subviews"]?[1]?["properties"]?["depthStencilPixelFormat"] == .int(252))
+        #expect(view["subviews"]?[2]?["class"] == .string("ARSCNView"))
+    }
+
+    @Test func readsBlursAndVibrancy() throws {
+        let (view, warnings) = try view("""
+        <subviews>
+          <visualEffectView id="a"><rect key="frame" x="0" y="0" width="30" height="20"/><blurEffect style="systemThinMaterialDark"/></visualEffectView>
+          <visualEffectView id="b"><rect key="frame" x="0" y="0" width="30" height="20"/><vibrancyEffect style="separator"><blurEffect style="light"/></vibrancyEffect></visualEffectView>
+        </subviews>
+        """)
+        #expect(warnings.isEmpty)
+        #expect(view["subviews"]?[0]?["create"] == .object(["blurEffectStyle": .int(17)]))
+        #expect(view["subviews"]?[1]?["create"] == .object(["blurEffectStyle": .int(1), "vibrancyEffectStyle": .int(7)]))
+    }
+
     @Test func saysWhatIsNotSupported() throws {
         let warnings = try view(#"<subviews><holographicView id="x"><rect key="frame" x="0" y="0" width="1" height="1"/></holographicView></subviews>"#).1
         #expect(warnings.map(\.message) == ["<holographicView> is not supported; using UIView"])

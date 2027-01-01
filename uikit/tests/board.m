@@ -81,6 +81,8 @@ int main(int argc, char **argv) {
     UINavigationController *n = (UINavigationController *)w.rootViewController;
     CHECK([n isKindOfClass:[UINavigationController class]] && [n.topViewController isKindOfClass:[HomeController class]]);
     CHECK(((HomeController *)n.topViewController).mark.layer.cornerRadius == 5);
+    CHECK([n.navigationBar.standardAppearance.backgroundColor isEqual:[UIColor colorWithRed:1 green:0 blue:0 alpha:1]]);
+    CHECK([n.navigationBar.titleTextAttributes[NSForegroundColorAttributeName] isEqual:[UIColor colorWithRed:0 green:1 blue:0 alpha:1]]);
     CHECK([SIMHostFindElement(@"Two")[@"value"] isEqual:@"1"] && [SIMHostFindElement(@"sw")[@"value"] isEqual:@"1"]);
     Tap(@"Add one"); Tap(@"Add one");
     CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Count: 2"]);
@@ -109,8 +111,8 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
-    UIVisualEffectView *e = b.view.subviews.lastObject;
-    CHECK([e isKindOfClass:[UIVisualEffectView class]] && [e.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleProminent]]);
+    UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
+    CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

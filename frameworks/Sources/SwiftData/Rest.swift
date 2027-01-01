@@ -1,6 +1,7 @@
 // Names of SwiftData that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import CoreData
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("SwiftData: \(what) does not work on Linux yet") }
 private nonisolated(unsafe) var _idleNames: Set<String> = []
@@ -189,4 +190,8 @@ public struct ResultsSection: Equatable, @unchecked Sendable {
 }
 public struct SectionedResults: Equatable, @unchecked Sendable {
   init() {}
+}
+extension NSManagedObjectModel {
+  /// Core Data's view of the models. Nil, because the two keep their data in different ways here.
+  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith models: [NSManagedObjectModel] = []) -> NSManagedObjectModel? { nil }
 }
