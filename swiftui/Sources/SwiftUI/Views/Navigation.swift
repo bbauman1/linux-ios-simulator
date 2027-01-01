@@ -1156,8 +1156,8 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool, depth: @MainActor () -> CGFloat?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
         let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
@@ -1174,6 +1174,12 @@ private final class SheetBackdropItem: UnaryItem {
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
+        // The window's own color, which the black would hide otherwise.
+        var page = RenderNode(id: -id - (2 << 41), frame: card.bounds)
+        page.content = .shape(Path(page.bounds), back, ShapeDrawing())
+        page.opacity = depth > 0 ? 1 : 0
+        page.animation = black.animation
+        card.children.insert(page, at: 0)
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
         // Below the full height, the sheet's own shade covers the window.
