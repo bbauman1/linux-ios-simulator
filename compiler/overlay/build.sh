@@ -75,7 +75,7 @@ rm -f "$out"/tmp/types/CF*.swift
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then
   mapfile -t own < <(printf '%s\n' "${own[@]}" | grep -vE '/CF[A-Za-z]+\.swift$')
 else
-  for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Types,Calendars,ObjectiveCPointer}.swift; do
+  for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Encodings,Types,Calendars,ObjectiveCPointer}.swift; do
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
   # Of these only the types, plain values and notifications
