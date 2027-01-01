@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000216,
-   "branch": "uikit/core",
-   "sha": "62fd9719604993a35228bca539e88bca21a20d11",
-   "title": "Weak properties in Swift, and measuring during layout",
-   "body": "General faults that the example apps of FloatingPanel showed, and two small measurements.\n\n- **Weak properties** of UIKit, such as a gesture's `delegate`, are weak in Swift too, so a subclass may override them with the word `weak`, as on iOS.\n- **Measuring a view while it is being laid out** (`systemLayoutSizeFitting`) no longer asks for another layout. An app that did so in every layout never came to rest.\n- **Lists and menus**: text beside a symbol in a row, and a menu below a short button, sit where they do on iOS 18.\n\nFloatingPanel's Samples, Stocks and Maps now build unedited and open.\n\nChecked with all Objective-C tests of UIKit (4,018 checks). All 79 Swift tests passed before the last merge of main. New tests cover the first two points.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798842092.6845722,
-   "hurry": false,
-   "ok": "62fd9719604993a35228bca539e88bca21a20d11",
-   "on": "4144324855948906a2cb3461d48132b1367a7495"
-  },
-  {
    "pr": 1000217,
    "branch": "sound/apps",
    "sha": "c39bce64d0bf27f25208a1878cbae01d7336cc52",
@@ -94,13 +83,14 @@
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000209": "it conflicts with main in swiftui/Sources/SwiftUI/Views/CardSheet.swift, swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Menu.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, swiftui/Sources/SwiftUI/Views/Sheets.swift, swiftui/Sources/SwiftUI/Views/Tab.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again"
+  "1000209": "it conflicts with main in swiftui/Sources/SwiftUI/Views/CardSheet.swift, swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Menu.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, swiftui/Sources/SwiftUI/Views/Sheets.swift, swiftui/Sources/SwiftUI/Views/Tab.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
+  "1000216": "it conflicts with main in uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847005.8067582,
-  "beat": 1798847005.8067582
+  "since": 1798847008.9719145,
+  "beat": 1798847008.9719148
  },
  "limit": 8,
  "runs": [
@@ -115,28 +105,6 @@
    ],
    "since": 1798846189.177336,
    "beat": 1798846940.9944217
-  },
-  {
-   "by": "f96bee5e",
-   "kind": "train",
-   "prs": [
-    1000216,
-    1000217,
-    1000220,
-    1000222,
-    1000223,
-    1000225
-   ],
-   "shas": [
-    "62fd9719604993a35228bca539e88bca21a20d11",
-    "c39bce64d0bf27f25208a1878cbae01d7336cc52",
-    "72bade28afa343f2bf6b1bda4bb0272179c46bf5",
-    "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
-    "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-    "986828902627455aa9fdf0370c08b2db556687f2"
-   ],
-   "since": 1798846997.6863172,
-   "beat": 1798846997.6863172
   },
   {
    "by": "4d986198",
@@ -527,7 +495,8 @@
   "uikit-bridge/objc-compiler",
   "scenekit/overlay",
   "glass/charts-3d",
-  "ipad/more-tab"
+  "ipad/more-tab",
+  "uikit/core"
  ],
  "behind": [
   [
