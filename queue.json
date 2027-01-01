@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000229,
+   "branch": "compiler/interop",
+   "sha": "e43a415fa1db90ae434e035402f7cd3c474a4df5",
+   "title": "Decimal numbers, encodings, deep pictures and other gaps in Foundation for the Objective-C compiler",
+   "body": "More of Foundation for apps on the compiler for Objective-C. The gaps came from open source apps.\n\n- `NSDecimalNumber` reads and prints like Apple's: numbers from text that isn't one are `notANumber`, 38 digits with rounding, never an exponent in the text, and a locale or a separator of its own. Strings may be nil. The part in GNUstep's library comes with the next compiler release; until then only the declarations change.\n- `NSLocale.Key`, and `+[NSString stringEncodingForData:encodingOptions:convertedString:usedLossyConversion:]` in Swift and Objective-C. It looks at byte-order marks, the suggested encodings, zeros of UTF-16, UTF-8 and then Windows' Latin.\n- `import ObjectiveC.runtime`, `.message`, `.objc` and `.NSObject`.\n- Objective-C has about 45 more `kCFStringEncoding` numbers, and they convert to Foundation's.\n- `URLProtectionSpace`'s protocol, proxy type and realm are optional.\n- One `NSString.localizedStringWithFormat` instead of two, and roles for what is on web pages.\n\nTested with our own build of the compiler, joined with main. `compiler/tests/interop_numbers.swift` is new and has 23 checks. objc_frameworks_tests: 75 of 75.\n\nAlso, from a second set tested together with it:\n\n- C functions take a missing pointer as on Apple's systems: closedir, readdir, strlen, strdup, atoi, strcmp, access, unlink, pthread_key_create.\n- `Stream.getStreamsToHost` has Apple's types, so optional variables can be passed.\n- `NSLinguisticTagger` finds words, punctuation and sentences. GNUstep's returned nothing.\n- Pictures with 16 or 32 bits for each color (16 bit PNG data, light maps) are shown with 8. They were nil before. Contexts of that kind are still missing with this compiler.\n- The framework test runner compiles OwnNamesTests without helpers that use the names it redefines.\n- CloudKit's sorting by distance has a version for this compiler.\n\nThis also starts the build of compiler-3, which has the decimal numbers, URLProtocol, timers and the response of a redirected request. Installs stay on the version that scripts/get-objc-compiler.sh names.\n\n- Streams of files that are scheduled in a run loop tell their end once. They wrote an error to the log without an end before (found by the sound track with Amperfy). In compiler-3.\n- `interop_corefoundation.swift` runs to its end again. It left out 7 checks; they pass.\n- Errors without details share one empty dictionary, and it was released after the first use, so the second such error could crash an app. Patch 0022, in compiler-3.\n\nAnd a third set, Foundation again:\n\n- Errors say what they say on iOS (\"The file \u201cb.txt\u201d couldn\u2019t be opened because there is no such file.\") in place of \"NSCocoaErrorDomain 260\", with the texts that stock Swift's route already uses. Also `underlyingErrors`.\n- A bundle finds the language of \"en-US\" in en.lproj, and of \"zh-Hans-CN\" in zh-Hans.lproj. GNUstep compared whole names, so an app made in Chinese stayed Chinese.\n- Dispatch queues as task executors, reading and writing property lists with errors, `NSURL.hasDirectoryPath`.\n\n250 of 250 framework modules, 603 language checks and 41 of 43 test apps pass on our own build. Steps of 24-pad-uikit and 24-pad-swiftui that failed before still fail. Joined with main's typed notifications and unit formatters, whose test passes too.",
+   "since": 1798847500.1649637
+  },
+  {
    "pr": 1000228,
    "branch": "uikit/core",
    "sha": "ee9ceedb9df597a3b0c76d05c84c18f530b4b575",
@@ -42,8 +50,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847497.6638749,
-  "beat": 1798847497.663875
+  "since": 1798847502.620415,
+  "beat": 1798847502.6204152
  },
  "limit": 8,
  "runs": [
@@ -275,7 +283,7 @@
   1000218,
   1000206
  ],
- "last": 1000228,
+ "last": 1000229,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -437,8 +445,7 @@
   "frameworks/system-modules",
   "sound/watch-by-name",
   "apps/untried-swiftui-3",
-  "apps/objc-gaps",
-  "compiler/interop"
+  "apps/objc-gaps"
  ],
  "behind": [
   [
