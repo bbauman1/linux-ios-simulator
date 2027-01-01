@@ -724,6 +724,7 @@ open class AVPlayerItemErrorLogEvent: NSObject, @unchecked Sendable {
   open var serverAddress: String? = nil
   open var playbackSessionID: String? = nil
   open var errorStatusCode: Int = 0
+  open var errorDomain: String = ""
   open var errorComment: String? = nil
   open var allHTTPResponseHeaderFields: [String : String]? = nil
 }
@@ -2007,7 +2008,6 @@ open class AVCaptureDeferredPhotoProxy: AVCapturePhoto, @unchecked Sendable {
 }
 extension AVCapturePhotoOutput {
   public func supportedRawPhotoPixelFormatTypes(for a: AVFileType) -> [OSType] { _idle(); return [] }
-  public static func jpegPhotoDataRepresentation(forJPEGSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public static func dngPhotoDataRepresentation(forRawSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public func supportedRawPhotoCodecTypes(forRawPhotoPixelFormatType: OSType, fileType: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }

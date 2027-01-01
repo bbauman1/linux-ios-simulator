@@ -21,6 +21,7 @@ open class GCControllerInputState: NSObject, @unchecked Sendable {
 }
 public typealias GCMouseMoved = (GCMouseInput, Float, Float) -> Void
 open class GCMouseInput: GCPhysicalInputProfile, @unchecked Sendable {
+  /// Never called, as no mouse is connected: GCMouse.current is nil.
   open var mouseMovedHandler: GCMouseMoved?
   private var _leftButton: GCControllerButtonInput?; open var leftButton: GCControllerButtonInput { get { if let it = _leftButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftButton = it; return it } set { _leftButton = newValue } }
   open var rightButton: GCControllerButtonInput? = nil
