@@ -30,11 +30,19 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
   public let relativeLocation: CLLocation
   public init(key: String, relativeLocation: CLLocation) { 
     self.relativeLocation = relativeLocation
-    super.init(keyPath: \Any.self, ascending: true, comparator: Self._comparator(key: key) { a, b in
+    let nearer: Comparator = { a, b in
       let a = (a as? CLLocation)?.distance(from: relativeLocation) ?? .infinity, b = (b as? CLLocation)?.distance(from: relativeLocation) ?? .infinity
       return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
-    }); _name(key)
+    }
+    #if SIM_OBJC_RUNTIME
+    super.init(key: key, ascending: true, comparator: nearer)
+    #else
+    super.init(keyPath: \Any.self, ascending: true, comparator: Self._comparator(key: key, nearer)); _name(key)
+    #endif
   }
+  #if SIM_OBJC_RUNTIME
+  public required init?(coder: NSCoder) { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
+  #endif
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil
