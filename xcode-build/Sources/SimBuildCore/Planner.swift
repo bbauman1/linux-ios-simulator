@@ -1167,7 +1167,7 @@ public final class Planner {
         if !host, let own = OwnLibrary(at: path) {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
-            output.linkFlags = own.archives
+            output.linkFlags = ["-L" + path] + own.archives  // Its module map may name the library too
             output.linkInputs = own.archives
             return output
         }

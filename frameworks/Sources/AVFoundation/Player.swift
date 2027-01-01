@@ -134,7 +134,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
 
   public override init() { super.init() }
   public init(playerItem: AVPlayerItem?) { super.init(); currentItem = playerItem; attach(nil) }
-  public convenience init(url: URL) { self.init(playerItem: AVPlayerItem(url: url)) }
+  public init(url: URL) { super.init(); currentItem = AVPlayerItem(url: url); attach(nil) }
   deinit { quiet(); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
 
   open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }
@@ -306,6 +306,7 @@ open class AVQueuePlayer: AVPlayer, @unchecked Sendable {
   public override init() { super.init(); actionAtItemEnd = .advance }
   public init(items: [AVPlayerItem]) { super.init(playerItem: items.first); queue = Array(items.dropFirst()); actionAtItemEnd = .advance }
   public override init(playerItem: AVPlayerItem?) { super.init(playerItem: playerItem); actionAtItemEnd = .advance }
+  public override init(url: URL) { super.init(url: url); actionAtItemEnd = .advance }
   open func items() -> [AVPlayerItem] { (currentItem.map { [$0] } ?? []) + queue }
   open func advanceToNextItem() { currentItem = queue.isEmpty ? nil : queue.removeFirst() }
   override func advance() { advanceToNextItem(); if currentItem == nil { rate = 0 } }
