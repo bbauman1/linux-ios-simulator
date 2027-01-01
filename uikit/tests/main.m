@@ -4186,6 +4186,34 @@ static void TestSmallNames(void) {
   CHECK(green(snow, CGRectMake(90, 400, 220, 180)) > 10 && !green(snow, CGRectMake(0, 0, 390, 290)) && !green(snow, CGRectMake(320, 290, 70, 300)));
   [e removeFromSuperlayer];
 }
+@interface WheelRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate>
+@property(nonatomic) NSInteger told;
+@end
+@implementation WheelRows
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
+- (NSInteger)pickerView:(UIPickerView *)p numberOfRowsInComponent:(NSInteger)c { return 20; }
+- (NSString *)pickerView:(UIPickerView *)p titleForRow:(NSInteger)r forComponent:(NSInteger)c { return @(r).stringValue; }
+- (void)pickerView:(UIPickerView *)p didSelectRow:(NSInteger)r inComponent:(NSInteger)c { _told = r; }
+@end
+// A wheel let go between two rows comes to rest quickly, and tells its value only then.
+static void TestWheelSettles(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  WheelRows *rows = [WheelRows new];
+  UIPickerView *p = [[UIPickerView alloc] initWithFrame:CGRectMake(20, 100, 300, 216)];
+  p.dataSource = rows; p.delegate = rows;
+  [c.view addSubview:p];
+  SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(170, 260));
+  for (int i = 1; i <= 25; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(170, 260 - 2 * i)); SIMHostAdvance(1 / 60.0); }
+  for (int i = 0; i < 20; i++) SIMHostAdvance(1 / 60.0);  // the finger rests before it lifts
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 210));
+  CHECK(rows.told == 0, "%ld", (long)rows.told);
+  double t = 0;
+  while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told == 1, "%ld", (long)rows.told);
+  CHECK(t > 0.1 && t < 0.4, "%g", t);
+}
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -11532,7 +11560,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestConstraintsInLayout(); TestMeasuringDuringLayout();
  TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
