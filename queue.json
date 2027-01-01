@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000223,
-   "branch": "apps/untried-swiftui-3",
-   "sha": "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-   "title": "Apps with Objective-C packages, Lottie from source, and files left out by pattern",
-   "body": "Third round of fixes from building open source SwiftUI apps unedited, this time mostly apps whose packages bring Objective-C.\n\n- Foundation for the Objective-C compiler: delayed requests of URLSession, task priorities, `Scanner.scanHexInt64`, `kern_return_t`, sendable `DispatchWorkItemFlags`\n- UIKit: `CIColor(color:)` and `UIColor(ciColor:)`, spring animations take closures that don't escape, `UIImageReader.Configuration.preferredThumbnailSize` has Apple's name\n- SwiftUI: `_AspectRatioLayout`, which image packages apply by name\n- Projects: files under `#if canImport(Network)` may use Darwin, swift-crypto leaves its own library out as on iOS, macros see Foundation's texts without an import, closures with defaults over several lines in stand-ins for binary packages\n- Apps that ask for Lottie's finished library (lottie-spm) get its open source of the same version, so animations play\n- `EXCLUDED_SOURCE_FILE_NAMES` and `INCLUDED_SOURCE_FILE_NAMES`, which apps for iPhone and Mac use; colors and pictures in namespaced asset folders have names on `Color` and `UIColor` too\n- Modules of Objective-C packages see Core Foundation and the other names that Apple's Foundation brings\n- Packages with shaders still run their other build plugins, as SwiftTerm needs\n- `Slider` has the type of its value labels, `OutlineGroup` starts from one root as well as from a list, the environment has `keyboardShortcut`, and `.opacity()` is a style of its own\n- Core Graphics makes color spaces from profiles in Objective-C (`CGColorSpaceCreateWithICCData`), and `Bundle.appStoreReceiptURL` exists for Swift with that compiler\n- Finished libraries: found for packages with capital letters in their address, and stand-ins keep static values, designated initializers and the protocols of their headers\n- `transaction(value:)`, `Path(roundedRect:cornerSize:)`, `onAppIntentExecution`, `UNNotificationResponse.targetScene`, and notification delegates whose completion handlers are `@Sendable`\n- Snippets of App Intents that show a view, and `fseeko` and `ftello` with Apple's `off_t`\n- A package that uses a module of another package without declaring it is built after that one, as Xcode's shared folder of products allows\n- UIKit's floating cursor for apps with their own text input, `URLProtocol.removeProperty`, `NSDictionary.allKeys` as a property, `CFHash`, `CGContext.convertToDeviceSpace` and `lchmod` with the Objective-C compiler, the types of `AudioUnit.h`\n- That compiler gets more help from the source rewriter: functions with a `CTFont` take a `UIFont`, tables of Metal textures, `mode_t` in files that also import Dispatch, optional calls to a watch session's delegate, and two `self.init` in one initializer\n- `NSMultipleUnderlyingErrorsKey` and `abs` inside extensions of `CGFloat` with that compiler, options for `initializeCloudKitSchema`, and OpenGL's types through Core Video\n- Code for UIKit that can also be built on Linux takes Darwin's C library\n- A gradient with a calculated opacity in `background` and `overlay` is no longer ambiguous, app shortcuts can have only a picture, and key paths to Core Data's history work with Objective-C\n- With that compiler a request keeps more than its first property, and undo managers tell when a group of changes is closed\n- Apps find the device's model in `SIMULATOR_MODEL_IDENTIFIER`, as in Apple's simulator, and `_SYS_NAMELEN` exists\n\nChecked by building and opening the apps without a network. The 647 tests of SwiftUI, the 143 of xcode-build and those of UIKit pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798844320.6702821,
-   "ok": "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-   "on": "2b5f0f3acbdefabea47b2bcc6de903684b81ddcf"
-  },
-  {
    "pr": 1000224,
    "branch": "apps/objc-gaps",
    "sha": "cc4a4171660800e47a8f83d8de246677073dc116",
@@ -57,33 +47,17 @@
   "1000209": "it conflicts with main in swiftui/Sources/SwiftUI/Views/CardSheet.swift, swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Menu.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, swiftui/Sources/SwiftUI/Views/Sheets.swift, swiftui/Sources/SwiftUI/Views/Tab.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
   "1000217": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847066.4491649,
-  "beat": 1798847066.4491649
+  "since": 1798847070.2829232,
+  "beat": 1798847070.2829232
  },
  "limit": 8,
- "runs": [
-  {
-   "by": "4d986198",
-   "kind": "train",
-   "prs": [
-    1000223,
-    1000224,
-    1000225
-   ],
-   "shas": [
-    "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-    "cc4a4171660800e47a8f83d8de246677073dc116",
-    "986828902627455aa9fdf0370c08b2db556687f2"
-   ],
-   "since": 1798847061.8711371,
-   "beat": 1798847061.8711374
-  }
- ],
+ "runs": [],
  "failed": [],
  "landed": [
   1000038,
@@ -448,7 +422,8 @@
   "uikit/core",
   "sound/apps",
   "frameworks/system-modules",
-  "sound/watch-by-name"
+  "sound/watch-by-name",
+  "apps/untried-swiftui-3"
  ],
  "behind": [
   [
