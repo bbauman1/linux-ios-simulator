@@ -284,7 +284,7 @@ FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL sel
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
-- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo NS_SWIFT_NAME(attemptRecovery(fromError:optionIndex:delegate:didRecoverSelector:contextInfo:));
 @end
 NS_ASSUME_NONNULL_END
 NS_ASSUME_NONNULL_BEGIN
