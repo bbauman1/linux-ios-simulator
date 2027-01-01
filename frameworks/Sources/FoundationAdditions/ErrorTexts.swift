@@ -6,7 +6,13 @@ public let NSLocalizedFailureErrorKey = "NSLocalizedFailure"
 // What errors say, in Apple's words. Apps show these texts to people, and Linux Foundation has its own: "Failed to connect to localhost
 // port 1 after 0 ms: Couldn't connect to server". Compare with test-apps/scripts/error-texts.swift. MethodFixes.swift puts these methods in place.
 extension NSError {
+  #if SIM_OBJC_RUNTIME
+  private func foundationsInfo() -> [String: Any] { userInfo }
+  private func foundationsReason() -> String? { userInfo[NSLocalizedFailureReasonErrorKey] as? String }
+  #else
   @_silgen_name("$s10Foundation7NSErrorC8userInfoSDySSypGvg") private func foundationsInfo() -> [String: Any]
+  @_silgen_name("$s10Foundation7NSErrorC22localizedFailureReasonSSSgvg") private func foundationsReason() -> String?
+  #endif
 
   /// Errors of a request have the text of curl.
   @_silgen_name("tapsim_error_info") public func _info() -> [String: Any] {
@@ -17,7 +23,7 @@ extension NSError {
   }
 
   @_silgen_name("tapsim_error_text") public func _text() -> String {
-    let info = userInfo
+    let info = _info()
     if let text = info[NSLocalizedDescriptionKey] as? String { return text }
     let reason = localizedFailureReason
     if let failure = info[NSLocalizedFailureErrorKey] as? String { return reason.map { failure + " " + $0 } ?? failure }
@@ -25,11 +31,10 @@ extension NSError {
   }
 
   @_silgen_name("tapsim_error_description") public func _summary() -> String {
-    let info = userInfo, text = info[NSLocalizedDescriptionKey] as? String ?? fileText(info) ?? localizedFailureReason ?? "(null)"
+    let info = _info(), text = info[NSLocalizedDescriptionKey] as? String ?? fileText(info) ?? localizedFailureReason ?? "(null)"
     return "Error Domain=\(domain) Code=\(code) \"\(text)\"" + (info.isEmpty ? "" : " UserInfo={\(info.map { "\($0)=\($1 is NSError ? "0x\(String(UInt(bitPattern: ObjectIdentifier($1 as! NSError)), radix: 16)) {\($1)}" : "\($1)")" }.joined(separator: ", "))}")
   }
 
-  @_silgen_name("$s10Foundation7NSErrorC22localizedFailureReasonSSSgvg") private func foundationsReason() -> String?
   @_silgen_name("tapsim_error_reason") public func _reason() -> String? {
     if domain == NSCocoaErrorDomain, code == 516, let file = file(userInfo), userInfo[NSLocalizedFailureReasonErrorKey] == nil { return "A file with the name “\(file.name)” already exists." }
     return foundationsReason()
@@ -107,3 +112,14 @@ extension NSError {
     -1200: "An SSL error has occurred and a secure connection to the server cannot be made.",
   ]
 }
+#if SIM_OBJC_RUNTIME
+/// compiler/overlay/Foundation/AppleNames.m asks this for NSError's methods.
+@_cdecl("SIMErrorText") public func _simErrorText(_ error: NSError, _ kind: Int32) -> NSString? {
+  switch kind {
+  case 0: return error._text() as NSString
+  case 1: return error._reason() as NSString?
+  case 2: return error._suggestion() as NSString?
+  default: return error._summary() as NSString
+  }
+}
+#endif
