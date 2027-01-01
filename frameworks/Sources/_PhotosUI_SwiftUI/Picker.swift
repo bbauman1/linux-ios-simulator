@@ -222,10 +222,8 @@ private struct PhotosGrid: View {
     .accessibilityAddTraits(index == nil ? .isButton : [.isButton, .isSelected])
   }
   var body: some View {
-    let album = words.container.flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }.map { album in
-      var ids = Set<String>(); PHAsset.fetchAssets(in: album, options: nil).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }; return ids
-    }
-    let assets = _PhotoLibrary.shared.assets().filter { (request.filter?._accepts($0) ?? true) && (album?.contains($0.id) ?? true) }
+    let album = words.container.flatMap { _PhotoLibrary.shared.test(album: $0) }
+    let assets = _PhotoLibrary.shared.assets().filter { (request.filter?._accepts($0) ?? true) && (album?($0) ?? true) }
     Group {
       if assets.isEmpty { ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle") } else if isCompact {
         ScrollView(.horizontal) { HStack(spacing: 2) { ForEach(assets) { cell($0, side: 100) } } }.frame(height: 100)
@@ -253,5 +251,14 @@ private struct PhotosGrid: View {
         }
       }
     }
+  }
+}
+/// Sheets for shared albums and for Apple Reference Images. There are none of either here.
+extension View {
+  public func photosSharedAlbumCustomizationSheet(isPresented: Binding<Bool>, albumIdentifier: String?, photoLibrary: PHPhotoLibrary, onCompletion: (((any Error)?) -> Void)? = nil) -> some View {
+    _closesAtOnce(isPresented, "photosSharedAlbumCustomizationSheet: there are no shared albums") { onCompletion?(CocoaError(.featureUnsupported)) }
+  }
+  public func photosReferenceImageViewer(fileURL: Binding<URL?>, adjustedImage: CGImage? = nil, onProcessingCompletion: ((Result<URL, any Error>) -> Void)?) -> some View {
+    _closesAtOnce(Binding { fileURL.wrappedValue != nil } set: { if !$0 { fileURL.wrappedValue = nil } }, "photosReferenceImageViewer") { onProcessingCompletion?(.failure(CocoaError(.featureUnsupported))) }
   }
 }

@@ -429,3 +429,7 @@ extension View {
   }
   public func multiSeatInvitationBehavior(_ behavior: MultiSeatInvitationBehavior) -> some View { self }
 }
+extension View {
+  /// Every product here has a single way to pay, for the whole period at its start.
+  public func preferredSubscriptionPricingTerms(_ pricingTerms: @escaping (Product, Product.SubscriptionInfo) -> Product.SubscriptionInfo.PricingTerms?) -> some View { self }
+}
