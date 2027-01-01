@@ -310,6 +310,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
 @implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+- (BOOL)isInteractivelyResizing { return NO; }
 - (UIInterfaceOrientation)interfaceOrientation { return _was ?: gGeometryNow ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end

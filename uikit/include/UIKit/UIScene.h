@@ -102,6 +102,8 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @end
 @interface UIWindowSceneGeometry : NSObject <NSCopying>
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
+/// Always NO: nobody drags a window's corner here.
+@property(nonatomic, readonly, getter=isInteractivelyResizing) BOOL interactivelyResizing;
 @end
 /// How the buttons that close and move a window look. There are none here, so it is only kept.
 @interface UIWindowSceneWindowingControlStyle : NSObject

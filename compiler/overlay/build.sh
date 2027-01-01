@@ -21,7 +21,7 @@ cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -j "${JOBS:-4}" -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }

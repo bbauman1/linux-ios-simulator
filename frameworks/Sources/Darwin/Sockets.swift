@@ -10,6 +10,9 @@
 @_alwaysEmitIntoClient public var IPPROTO_IPV6: Int32 { 41 }
 @_alwaysEmitIntoClient public var IPPROTO_ICMPV6: Int32 { 58 }
 @_alwaysEmitIntoClient public var IPPROTO_RAW: Int32 { 255 }
+/// The kernel's own sockets, which tunnels use. There are none here.
+@_alwaysEmitIntoClient public var AF_SYSTEM: Int32 { 32 }
+@_alwaysEmitIntoClient public var PF_SYSTEM: Int32 { 32 }
 @_alwaysEmitIntoClient public var ICMP_ECHOREPLY: Int32 { 0 }
 @_alwaysEmitIntoClient public var ICMP_UNREACH: Int32 { 3 }
 @_alwaysEmitIntoClient public var ICMP_ECHO: Int32 { 8 }
