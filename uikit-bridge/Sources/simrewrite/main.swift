@@ -958,9 +958,6 @@ final class Rewriter: SyntaxVisitor {
     /// Since Swift 6.4 (SE-0502) the initializer that Swift writes for a struct leaves out private properties that have a value. With an earlier
     /// compiler one such property makes the whole initializer private, so the struct gets a second one, in an extension, without them.
     private func initialize(_ n: StructDeclSyntax) {
-        #if compiler(>=6.4)
-        return  // The rewriter is built with the compiler that apps get
-        #endif
         var around: Syntax? = n.parent, attributes = "", isolated = Array(n.attributes)
         while let p = around {
             if p.is(CodeBlockSyntax.self) || p.is(ClosureExprSyntax.self) || p.is(AccessorBlockSyntax.self) { return }
@@ -1005,6 +1002,9 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         let key = path.joined(separator: ".")
+        #if compiler(>=6.4)
+        isHidden = false  // The rewriter is built with the compiler that apps get
+        #endif
         guard isHidden || hasFont, !names.isEmpty, module[key]?.names.contains(swiftName("init", names)) != true else { return }
         let shown = condition(n), text = "\(attributes)extension \(key) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n"
         defaults += shown.isEmpty ? text : "#if \(shown)\n\(text)#endif\n"
