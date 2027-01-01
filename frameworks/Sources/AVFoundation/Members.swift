@@ -786,9 +786,6 @@ extension AVAssetResourceLoader {
 extension AVAssetResourceLoadingRequest {
   public var requestor: AVAssetResourceLoadingRequestor { get { _simKept(self, "requestor") ?? _missing() } set { _simKeep(self, "requestor", newValue) } }
 }
-extension AVAssetResourceLoadingContentInformationRequest {
-  public var isEntireLengthAvailableOnDemand: Bool { get { _simKept(self, "isEntireLengthAvailableOnDemand") ?? false } set { _simKeep(self, "isEntireLengthAvailableOnDemand", newValue) } }
-}
 extension AVSampleBufferDisplayLayer {
   public var isOutputObscuredDueToInsufficientExternalProtection: Bool { get { _simKept(self, "isOutputObscuredDueToInsufficientExternalProtection") ?? false } set { _simKeep(self, "isOutputObscuredDueToInsufficientExternalProtection", newValue) } }
 }
