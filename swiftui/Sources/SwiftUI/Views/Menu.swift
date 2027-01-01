@@ -25,6 +25,8 @@ final class FloatingAnchor {
     nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
     /// The outline of the list row that is lifted instead of the view. The app may give the view an outline of its own.
     nonisolated(unsafe) var rowShape: Path?, hasOwnShape = false
+    /// Whether the view had grown under the finger when the menu opened.
+    nonisolated(unsafe) var wasResting = false
     /// Opens the context menu.
     nonisolated(unsafe) var open: (() -> Void)?
     /// What the app shows in place of the held view.
@@ -147,7 +149,9 @@ final class FloatingItem: UnaryItem {
         node.contentShape = Path(node.bounds)
         let start = UnitPoint(x: size.width > 0 ? min(max((from.midX - x) / size.width, 0), 1) : 0.5, y: isBelow ? 0 : 1)
         let parts = [TransitionPart.opacity, .scale(x: 0.2, y: 0.2, anchor: start)]
-        node.transition = NodeTransition(insertion: parts, removal: parts)
+        // As recorded on iOS 18.0: while a menu or a calendar grows or shrinks, its lowest part is missing.
+        let cut = parts + [.cut(0.5, cornerRadius: FloatingMetrics.cornerRadius, isAbove: !isBelow)]
+        node.transition = NodeTransition(insertion: cut, removal: cut)
         if usesGlass, isMenu {
             // It comes out of a small round drop in what it covers, or in the held view.
             let drop = min(from.width, from.height, 44), middle = isPreview ? (isBelow ? from.maxY - drop / 2 : from.minY + drop / 2) : from.midY
@@ -159,20 +163,41 @@ final class FloatingItem: UnaryItem {
         held.children = anchor.preview.map(\.copyWithOwnIDs)
         held.clip = anchor.previewShape ?? anchor.rowShape
         held.transforms = [.scale(x: lift, y: lift, anchor: .center)]
-        held.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: usesGlass ? 0.3 : 0.36), radius: usesGlass ? 20 : 13, offset: .zero)
+        held.shadow = .held(usesGlass: usesGlass)
         held.allowsHitTesting = false
         held.accessibility = AccessibilityProperties(isHidden: true)
-        var settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)]
+        var settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center), .shadow], opening = settle
+        if anchor.wasResting, lift > 1 { let grown = min(RestingItem.scale / lift, 1); opening = [.scale(x: grown, y: grown, anchor: .center)] }
         if let own = anchor.ownPreview {
             held.frame = from.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
             held.children = [own]
             held.clip = RoundedRectangle(cornerRadius: usesGlass ? FloatingMetrics.glassRadius : FloatingMetrics.cornerRadius).path(in: held.bounds)
-            let start = from.width > 0 ? min(anchor.frame.width / from.width, 1) : 1
-            settle = [.scale(x: start, y: start, anchor: .center), .opacity]
+            let part = from.width > 0 ? min(anchor.frame.width / from.width, 1) : 1
+            settle = [.scale(x: part, y: part, anchor: .center), .opacity]
+            opening = settle
         }
-        held.transition = NodeTransition(insertion: settle, removal: settle)
+        held.transition = NodeTransition(insertion: opening, removal: settle)
         // A menu without rows leaves only the preview.
         return size.height < 1 ? [held] : [held, node]
+    }
+}
+extension ShadowEffect {
+    static func held(usesGlass: Bool, isShown: Bool = true) -> Self { Self(color: .init(red: 0, green: 0, blue: 0, opacity: isShown ? usesGlass ? 0.3 : 0.36 : 0), radius: usesGlass ? 20 : 13, offset: .zero) }
+}
+/// Grows and gets a shadow while a finger rests on it, before its context menu opens. Rows of lists don't: there the whole row is lifted.
+private final class RestingItem: UnaryItem {
+    static let scale: CGFloat = 1.07
+    let isResting: Bool, usesGlass: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isResting: Bool) { (self.isResting, usesGlass) = (isResting, env.usesGlass); super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard context.rowMenus == nil else { return super.render(in: rect, p, context) }
+        var node = RenderNode(id: id, frame: rect)
+        node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
+        // A wide view has no room to grow that much.
+        let room = rect.width > 0 ? max((context.safeArea.width - 8) / rect.width, 1) : 1, scale = isResting ? min(Self.scale, room) : 1
+        node.transforms = [.scale(x: scale, y: scale, anchor: .center)]
+        node.shadow = .held(usesGlass: usesGlass, isShown: isResting)
+        return [node]
     }
 }
 enum FloatingMetrics {
@@ -697,20 +722,24 @@ private struct ContextMenuModifier<Items: View>: ViewModifier {
     var preview: AnyView?
     @State private var anchor = FloatingAnchor()
     @State private var isOpen = false
+    @State private var isResting = false
     @State private var shape: PreviewShape?
     func body(content: Content) -> some View {
         content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.modifyItems { [anchor, preview] base, id, env in
             let interaction = Interaction()
             interaction.isEnabled = env.isEnabled
+            interaction.onRest = { [$isResting] resting in withAnimation(.rest) { $isResting.wrappedValue = resting } }
             interaction.onLongPress = { [unowned host = env.editing!.host] in
                 // The preview is a picture from this moment, so it doesn't load anything itself.
                 let room = ProposedViewSize(width: host.size.width - 32, height: host.size.height * 0.55)
                 anchor.ownPreview = preview.flatMap { host.draw($0.background(Color.systemBackground), in: env, room).first }
+                anchor.wasResting = isResting
                 isOpen = true
             }
             anchor.open = interaction.isEnabled ? interaction.onLongPress : nil
             return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
         }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, anchor: anchor, isPreview: true, previewShape: shape?.path) { items }
+            .modifyItems { [isResting] in RestingItem($0, id: $1, env: $2, isResting: isResting) }
     }
 }
 extension View {

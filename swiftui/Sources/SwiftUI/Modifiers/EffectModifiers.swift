@@ -157,7 +157,7 @@ extension View {
         return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) })
     }
 }
-private final class OuterAnimation { var value: Animation? }
+final class OuterAnimation { var value: Animation? }
 public struct AccessibilityChildBehavior: Hashable, Sendable {
     let element: AccessibilityProperties.Element
     public static let ignore = Self(element: .ignoreChildren), combine = Self(element: .combineChildren), contain = Self(element: .containChildren)

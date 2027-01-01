@@ -21,6 +21,7 @@ private struct DisclosureRows: View {
     let configuration: DisclosureGroupStyleConfiguration
     @Environment(\.isInList) private var isInList
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if isInList {
             header.trait { $0.tag = nil }
@@ -33,7 +34,7 @@ private struct DisclosureRows: View {
         }
     }
     private var header: some View {
-        Button { withAnimation { configuration.isExpanded.toggle() } } label: {
+        Button { withAnimation(isInList ? .rows(onGlass: usesGlass) : .default) { configuration.isExpanded.toggle() } } label: {
             HStack {
                 configuration.label
                 Spacer(minLength: 0)
