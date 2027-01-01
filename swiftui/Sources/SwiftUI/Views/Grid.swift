@@ -10,9 +10,9 @@ extension ItemTraits { fileprivate var grid: GridCell { get { self.layoutValues[
 
 /// Rows and columns that line up. Every column is as wide as its widest cell.
 public struct Grid<Content: View>: View {
-    let layout: AlignedGridLayout, content: Content
+    let layout: GridLayout, content: Content
     public init(alignment: Alignment = .center, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
-        (layout, self.content) = (AlignedGridLayout(alignment: alignment, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing), content())
+        (layout, self.content) = (GridLayout(alignment: alignment, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing), content())
     }
     public var body: some View { LayoutView(layout: layout, content: content) }
 }
@@ -42,8 +42,12 @@ extension View {
     nonisolated public func gridColumnAlignment(_ guide: HorizontalAlignment) -> some View { trait { $0.grid.column = guide } }
     nonisolated public func gridCellUnsizedAxes(_ axes: Axis.Set) -> some View { trait { $0.grid.unsized = axes } }
 }
-struct AlignedGridLayout: Layout {
-    let alignment: Alignment, horizontalSpacing: CGFloat?, verticalSpacing: CGFloat?
+/// The same without being a view, for `AnyLayout`.
+public struct GridLayout: Layout {
+    public var alignment: Alignment, horizontalSpacing: CGFloat?, verticalSpacing: CGFloat?
+    nonisolated public init(alignment: Alignment = .center, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) { (self.alignment, self.horizontalSpacing, self.verticalSpacing) = (alignment, horizontalSpacing, verticalSpacing) }
+    public struct Cache {}
+    public func makeCache(subviews: Subviews) -> Cache { Cache() }
     private struct Cell { let index: Int, column: Int, info: GridCell }
     private struct Solution { var rows: [[Cell]] = [], widths: [CGFloat] = [], heights: [CGFloat] = []; var gaps: [CGFloat] = [] }
     private var columnGap: CGFloat { horizontalSpacing ?? 8 }
@@ -118,11 +122,11 @@ struct AlignedGridLayout: Layout {
         } else { solution.heights = solution.rows.map { height($0, nil) } }
         return solution
     }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let s = solve(proposal, subviews)
         return CGSize(width: s.widths.reduce(0, +) + columnGap * CGFloat(max(s.widths.count - 1, 0)), height: s.heights.reduce(0, +) + s.gaps.reduce(0, +))
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         let s = solve(proposal, subviews)
         var columns = [HorizontalAlignment?](repeating: nil, count: s.widths.count), y = bounds.minY
         for cell in s.rows.joined() { if let guide = cell.info.column, cell.column < columns.count { columns[cell.column] = guide } }

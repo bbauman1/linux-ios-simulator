@@ -69,19 +69,21 @@ extension View { nonisolated public func labelsHidden() -> some View { environme
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
+    /// It stands for several values that differ.
+    var isMixed = false
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
     @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
-        let isOn = isOn, binding = $isOn
+        let isOn = isOn && !isMixed, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
-            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
+            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding, isMixed: isMixed)
             if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
-extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label }; isMixed = configuration.isMixed } }
 /// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
 private struct BarToggle: View {
     let configuration: ToggleStyleConfiguration
@@ -92,7 +94,7 @@ private struct BarToggle: View {
     var body: some View {
         let isOn = configuration.isOn
         Button { configuration.isOn.toggle() } label: {
-            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white).environment(\.barIconStyle, nil) } else { configuration.label } }) { children in
                 let isText = children.first?.traits.textLeading != nil, room = room(isText)
                 ForEach(children) { $0 }
                     .background {
@@ -104,7 +106,7 @@ private struct BarToggle: View {
     }
     private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
         let isBelow = size > 44
-        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        if usesGlass { return isText ? (isBelow ? 11 : 12, 36) : isBelow ? (8, 38) : (7, 36) }
         return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
     }
 }
@@ -182,7 +184,7 @@ public struct Slider<Label: View>: View {
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
             if let step { raw = (raw / Double(step)).rounded() * Double(step) }
-            value.wrappedValue = V(low + min(raw, span))
+            withTransaction(\.isContinuous, true) { value.wrappedValue = V(low + min(raw, span)) }
         })
         editing = onEditingChanged
     }
@@ -382,7 +384,7 @@ struct Spinner: View {
             Color.clear
             ForEach(0..<8, id: \.self) { spoke in
                 Capsule().fill(tint ?? AnyShapeStyle(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6))).frame(width: radius * 0.25, height: radius * 0.67)
-                    .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
+                    .offset(y: radius * -0.665).turned(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
                     .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
             }
         }
@@ -473,7 +475,7 @@ extension View {
         }))
     }
 }
-public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
+public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder, bordered }
 
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
@@ -513,11 +515,12 @@ struct TextFieldBody: View {
             padded.padding(EdgeInsets(top: 6 + 1 / 6, leading: 7, bottom: 6 + 1 / 6, trailing: 7)).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
-        } else if style.kind == .roundedBorder {
-            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7)).frame(minHeight: 34)
-                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
-                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
-                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
+        } else if style.kind == .roundedBorder || style.kind == .bordered {
+            let side: CGFloat = 7, radius: CGFloat = 5
+            padded.padding(EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)).frame(minHeight: 34)
+                .background(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
+                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: radius))
+                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: side, bottom: 6 + 5 / 6, trailing: side))
         } else { padded }
     }
 }
@@ -723,6 +726,10 @@ extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[Pic
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Binding var selection: SelectionValue
     let label: Label, content: Content
+    /// Shown instead of the choice where the choices are in a menu or on a screen of their own.
+    var currentLabel: AnyView?
+    /// It stands for several values that differ, so nothing is chosen.
+    var isMixed = false
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
@@ -738,7 +745,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
+    private func matches(_ child: ChildView) -> Bool { !isMixed && child.traits.isTagged(selection) }
+    @ViewBuilder private func current(_ children: [ChildView]) -> some View { if let currentLabel { currentLabel } else { ForEach(children.filter(matches)) { $0 } } }
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
@@ -749,7 +757,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = !isMixed && child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
@@ -760,6 +768,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+            .transformEnvironment(\.lineLimit) { if style == .segmented || style == .palette { $0 = 1 } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
@@ -767,9 +776,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
-                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.isTagged(selection) }
-                SegmentRow() {
+                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold)).lineLimit(1)) { selectedForms in
+                let current = children.firstIndex(where: matches)
+                SegmentRow {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
@@ -801,13 +810,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .frame(maxWidth: .infinity).wheelBand().wheelPicker()
             case .navigationLink:
                 NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
-                    LabeledRow(title: label, control: ForEach(children.filter(matches)) { $0 }.foregroundStyle(Color.secondary))
+                    LabeledRow(title: label, control: current(children).foregroundStyle(Color.secondary))
                 }
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
-                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
+                            current(children).modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.

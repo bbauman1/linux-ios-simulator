@@ -60,6 +60,8 @@ public struct _ChartMark {
   struct Note { let position: AnnotationPosition, alignment: Alignment, spacing: CGFloat, overflow: AnnotationOverflowResolution, make: (AnnotationContext) -> AnyView }
   var id = AnyHashable(0), kind: Kind
   var x: _ChartDatum?, xEnd: _ChartDatum?, y: _ChartDatum?, yEnd: _ChartDatum?
+  /// Only marks for Chart3D have it.
+  var z: _ChartDatum?, solid = Solid()
   var series: _ChartDatum?, stacking: MarkStackingMethod?
   var width = MarkDimension.automatic, height = MarkDimension.automatic
   var innerRadius = MarkDimension.automatic, outerRadius = MarkDimension.automatic, angularInset: CGFloat = 0

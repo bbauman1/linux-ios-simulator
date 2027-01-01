@@ -22,7 +22,7 @@ import Foundation
     }
     private func stay() {
         let current = count
-        withAnimation(.push) { set(0) } completion: { [self] in if count == current { set(nil) } }
+        withAnimation(.push(onGlass: host?.environment.usesGlass == true)) { set(0) } completion: { [self] in if count == current { set(nil) } }
     }
 
     /// Moves the screen that leaves, and the one that comes out from under it.
