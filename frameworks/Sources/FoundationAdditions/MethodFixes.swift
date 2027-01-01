@@ -57,6 +57,16 @@ extension NSRegularExpression { @_silgen_name("tapsim_expression_hash") public f
 extension NSURLQueryItem { @_silgen_name("tapsim_query_hash") public func _contentHash() -> Int { name.hashValue } }
 extension NSPersonNameComponents { @_silgen_name("tapsim_person_hash") public func _contentHash() -> Int { (familyName ?? "").hashValue ^ (givenName ?? "").count } }
 
+// An archived text holds fonts, colors and styles. Apple allows them with the text, and Foundation here stopped the program.
+extension NSKeyedUnarchiver {
+  @_silgen_name("$s10Foundation17NSKeyedUnarchiverC14allowedClassesSayyXlXpGSgvg") private func foundationsAllowed() -> [AnyClass]?
+  @_silgen_name("tapsim_unarchiver_allowed") public func _allowedWithAttributes() -> [AnyClass]? {
+    guard let allowed = foundationsAllowed(), allowed.contains(where: { $0 == NSAttributedString.self || $0 == NSMutableAttributedString.self }) else { return foundationsAllowed() }
+    return allowed + Self.attributes
+  }
+  private static let attributes: [AnyClass] = [NSURL.self, NSData.self, NSNull.self] + ["UIFont", "UIColor", "NSParagraphStyle", "NSShadow", "NSTextAttachment"].compactMap { _typeByName("UIKit.\($0)") as? AnyClass }
+}
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
@@ -67,6 +77,7 @@ extension NSPersonNameComponents { @_silgen_name("tapsim_person_hash") public fu
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
     (Bundle.self, "$s10Foundation6BundleC23localizedInfoDictionarySDySSypGSgvg", "tapsim_bundle_localized_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
+    (NSKeyedUnarchiver.self, "$s10Foundation17NSKeyedUnarchiverC14allowedClassesSayyXlXpGSgvg", "tapsim_unarchiver_allowed"),
     (NSError.self, "$s10Foundation7NSErrorC8userInfoSDySSypGvg", "tapsim_error_info"),
     (NSError.self, "$s10Foundation7NSErrorC20localizedDescriptionSSvg", "tapsim_error_text"),
     (NSError.self, "$s10Foundation7NSErrorC11descriptionSSvg", "tapsim_error_description"),
