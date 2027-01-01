@@ -67,6 +67,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("UIKit font in a CTLine", abs(CTLineGetTypographicBounds(line, nil, nil, nil) - Double(("Wide" as NSString).size(withAttributes: [.font: large]).width)) < 1)
         check("feature keys", UIFontDescriptor.FeatureKey.type == .featureIdentifier)
         check("system font", Font(UIFont.systemFont(ofSize: 20, weight: .semibold)) == .system(size: 20, weight: .semibold, design: .default))
+        check("Core Text font", Font(.init(.system, size: 14)) == .system(size: 14, weight: .regular, design: .default))
         check("CTFont", Font(UIFont.systemFont(ofSize: 20, weight: .semibold) as CTFont) == .system(size: 20, weight: .semibold, design: .default))
         check("italic font", Font(UIFont.italicSystemFont(ofSize: 11)) == .system(size: 11, weight: .regular, design: .default).italic())
         check("monospaced font", Font(UIFont.monospacedSystemFont(ofSize: 9, weight: .bold)) == .system(size: 9, weight: .bold, design: .monospaced))

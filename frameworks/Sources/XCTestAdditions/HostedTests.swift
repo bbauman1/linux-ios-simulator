@@ -50,7 +50,11 @@ public enum XCTestHost {
     environment[marker] = output.path
     environment["SWIFT_BACKTRACE"] = environment["SWIFT_BACKTRACE"] ?? "threads=crashed,registers=none,images=none"
     var problem: String?, before = Data(), hasStarted = false
-    do { try Driver.shared.ask("launch", ["command": [program] + arguments, "environment": environment]) } catch { problem = "\(error)" }
+    do { try Driver.shared.ask("launch", ["command": [program] + arguments, "environment": environment]) } catch {
+      // Quick tests can be done before "launch" is answered, and that is an error for it. How the app ended is read below.
+      let state = try? Driver.shared.ask("state", ["lines": 1]) as? [String: Any]
+      if state?["status"] as? String != "exited" { problem = "\(error)" }
+    }
     func show() {
       var new = file.availableData
       if !hasStarted {

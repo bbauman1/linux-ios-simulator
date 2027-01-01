@@ -54,7 +54,7 @@ public func CGColorSpaceCreateDeviceRGB() -> CGColorSpace { CGColorSpace("kCGCol
 public func CGColorSpaceCreateDeviceGray() -> CGColorSpace { CGColorSpace("kCGColorSpaceDeviceGray", .monochrome) }
 public func CGColorSpaceCreateDeviceCMYK() -> CGColorSpace { CGColorSpace("kCGColorSpaceDeviceCMYK", .cmyk) }
 
-public final class CGColor: Hashable, Sendable {
+public final class CGColor: Hashable, Sendable, _ExpressibleByColorLiteral {
     private let space: CGColorSpace
     private let values: [CGFloat]  // alpha is last
 
@@ -67,6 +67,9 @@ public final class CGColor: Hashable, Sendable {
     func withComponents(_ body: (UnsafePointer<CGFloat>) -> Void) { values.withUnsafeBufferPointer { body($0.baseAddress!) } }
     public convenience init?(colorSpace: CGColorSpace, components: UnsafePointer<CGFloat>) {
         self.init(colorSpace, Array(UnsafeBufferPointer(start: components, count: colorSpace.numberOfComponents + 1)))
+    }
+    public convenience init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
+        self.init(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
     }
     public convenience init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { self.init(srgbRed: red, green: green, blue: blue, alpha: alpha) }
     public convenience init(srgbRed: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
@@ -148,12 +151,5 @@ public final class CGGradient: Hashable, Sendable {
     public convenience init?(colorSpace space: CGColorSpace, colorComponents: UnsafePointer<CGFloat>, locations: UnsafePointer<CGFloat>?, count: Int) {
         let n = space.numberOfComponents + 1
         self.init((0..<count).compactMap { CGColor(colorSpace: space, components: colorComponents + $0 * n)?.srgb }, locations.map { p in (0..<count).map { Double(p[$0]) } })
-    }
-}
-
-/// `#colorLiteral(…)` in code that knows only Core Graphics.
-extension CGColor: _ExpressibleByColorLiteral {
-    public convenience init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
-        self.init(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
     }
 }

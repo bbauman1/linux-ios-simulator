@@ -45,7 +45,8 @@ struct PlaygroundApp {
     /// The manifest with `declarations` in place of the module, or nil if it doesn't use that.
     static func withDeclarations(_ manifest: String) -> String? {
         let changed = manifest.replacing(#/(?m)^[ \t]*(@\w+(\(\w+\))?[ \t]+)?import[ \t]+AppleProductTypes\b/#, with: "")
-        return changed == manifest ? nil : changed + "\n" + declarations
+        // A library with a demo app describes that only where the module is there.
+        return changed == manifest ? nil : changed.replacing(#/\bcanImport[ \t]*\([ \t]*AppleProductTypes[ \t]*\)/#, with: "true") + "\n" + declarations
     }
 
     /// The names are those of Swift's package manager (Sources/AppleProductTypes and PackageDescription/Product.swift).

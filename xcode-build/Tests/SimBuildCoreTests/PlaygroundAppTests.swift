@@ -56,8 +56,10 @@ import Testing
         #expect(settings.string("PRODUCT_BUNDLE_IDENTIFIER") == "swift-playgrounds.Sketch--Pad")
     }
 
-    @Test func onlyThatModuleIsReplaced() {
+    @Test func onlyThatModuleIsReplaced() throws {
         #expect(PlaygroundApp.withDeclarations("import PackageDescription\n// import AppleProductTypes") == nil)
+        let demo = try #require(PlaygroundApp.withDeclarations("#if canImport(AppleProductTypes) // why\nimport AppleProductTypes\n#endif\n#if !canImport( AppleProductTypes )"))
+        #expect(demo.hasPrefix("#if true // why\n\n#endif\n#if !true\n"))
         #expect(PlaygroundApp(productName: "Tool") == nil)
     }
 }

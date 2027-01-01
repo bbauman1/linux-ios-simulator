@@ -6,6 +6,11 @@ static BOOL SIMSizesItself(UILabel *l) {
   return class_getMethodImplementation(object_getClass(l), size) != class_getMethodImplementation([UILabel class], size);
 }
 
+// Apple's label still has the size that minimumScaleFactor replaced. Code that copies a label's settings by name reads it.
+@interface UILabel ()
+@property(nonatomic) CGFloat minimumFontSize;
+@end
+
 @implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {

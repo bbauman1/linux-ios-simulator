@@ -71,6 +71,10 @@ let threads = (0..<8).map { _ in
 threads.forEach { $0.wait() }
 check(counter.withLock { $0 }, 400_000)
 check(total, 400_000)
+check(pthread_mutex_destroy(&raw), 0)
+var plain = pthread_mutex_t()
+pthread_mutex_init(&plain, nil)
+check(pthread_mutex_destroy(&plain), 0)
 
 let empty = OSAllocatedUnfairLock()
 empty.lock()
