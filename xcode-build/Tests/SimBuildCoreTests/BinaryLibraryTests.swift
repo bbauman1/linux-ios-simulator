@@ -200,14 +200,17 @@ import Testing
         #expect(throws: SimBuildError.self) { try BinaryLibrary.find(in: folder + "/Missing.xcframework") }
     }
 
-    /// A library that a package only offers as a download that can't be had here: the user built it for Linux.
+    /// A library that a package only offers as a download that can't be had here: the user built it for Linux. Its module names the library to
+    /// link, which is found too where a dynamic library already holds it.
     @Test func ownLibrary() throws {
-        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Package\", targets: [.executableTarget(name: \"Tool\", dependencies: [\"Blocked\"]), .binaryTarget(name: \"Blocked\", path: \"Blocked.xcframework\")])", "Package/Package.swift")
-        try write("import Blocked\nprint(blocked_number())", "Package/Sources/Tool/main.swift")
-        try write("not a library", "Package/Blocked.xcframework/note.txt")
+        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Package\", dependencies: [.package(path: \"../Inner\")], targets: [.executableTarget(name: \"Tool\", dependencies: [.product(name: \"Shell\", package: \"Inner\")])])", "Package/Package.swift")
+        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Inner\", products: [.library(name: \"Shell\", type: .dynamic, targets: [\"Shell\"])], targets: [.target(name: \"Shell\", dependencies: [\"Blocked\"]), .binaryTarget(name: \"Blocked\", path: \"Blocked.xcframework\")])", "Inner/Package.swift")
+        try write("@_exported import Blocked\npublic func shell() -> Int32 { blocked_number() }", "Inner/Sources/Shell/Shell.swift")
+        try write("import Shell\nprint(shell(), blocked_number())", "Package/Sources/Tool/main.swift")
+        try write("<plist version=\"1.0\"><dict><key>AvailableLibraries</key><array/><key>CFBundlePackageType</key><string>XFWK</string><key>XCFrameworkFormatVersion</key><string>1.0</string></dict></plist>", "Inner/Blocked.xcframework/Info.plist")
         try write("int blocked_number(void) { return 12; }", "blocked.c")
         try write("int blocked_number(void);", "libraries/Blocked/include/blocked.h")
-        try write("module Blocked { header \"blocked.h\" export * }", "libraries/Blocked/include/module.modulemap")
+        try write("module Blocked { header \"blocked.h\" link \"blocked\" export * }", "libraries/Blocked/include/module.modulemap")
         try write("{}", "toolchain.json")
         #expect(try runProcess(["clang", "-c", folder + "/blocked.c", "-o", folder + "/blocked.o"]).status == 0)
         #expect(try runProcess(["ar", "rcs", folder + "/libraries/Blocked/libblocked.a", folder + "/blocked.o"]).status == 0)
@@ -215,6 +218,6 @@ import Testing
         #expect(build.status == 0, "\(build.output)\(build.errors)")
         let plan = try JSONDecoder().decode(BuildPlan.self, from: Data(contentsOf: URL(fileURLWithPath: folder + "/out/plan.json")))
         let program = try #require(plan.tasks.first { $0.description == "Link Tool" }).outputs[0]
-        #expect(try runProcess([program]).output == "12\n")
+        #expect(try runProcess([program]).output == "12 12\n")
     }
 }

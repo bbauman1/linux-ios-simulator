@@ -82,6 +82,31 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// WebRTC writes its headers like this.
+    func testNamesThroughMacros() {
+        let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")
+        XCTAssertEqual(found.classes, ["Server"]); XCTAssertEqual(found.superclasses, ["Server": "Base"]); XCTAssertEqual(found.constants, ["KitName"])
+        let code = StandIn.definitions(in: """
+            #ifndef KIT_H
+            #define KIT_H
+            KIT_EXTERN BOOL KitStart(NSString* path);  // starts
+            KIT_EXTERN NSArray<KIT_TYPE(Server) *>*
+                KitServers(void);
+            extern void KitRun(void (^work)(int), ...) KIT_DEPRECATED;
+            extern const double KitRate;
+            extern NSInteger const KitCode;
+            extern double KitVersionNumber;
+            extern "C" void KitC(void);
+            static inline int KitInline(void) { return 1; }
+            #if KIT_NEW
+            extern void KitNew(void);
+            #endif
+            #endif
+            """)
+        XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+    }
+
     func testMetalInHeaders() {
         let header = """
             #import <MetalKit/MetalKit.h>

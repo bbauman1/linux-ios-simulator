@@ -62,25 +62,30 @@ public struct StandIn {
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }
     }
 
-    /// Classes without methods of their own, and text constants
+    /// Classes without methods of their own, constants, and functions that do nothing
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
-        var classes: [String] = [], constants: [String] = []
+        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:]
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
             let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
             metal += MetalNames.functions(in: text)
             classes += found.classes; constants += found.constants
+            others.merge(Self.definitions(in: MetalNames.removed(from: text))) { a, _ in a }
             superclasses.merge(found.superclasses) { a, _ in a }
         }
-        guard !classes.isEmpty || !constants.isEmpty else { return }
+        guard !classes.isEmpty || !constants.isEmpty || !others.isEmpty else { return }
+        for name in constants { others[name] = nil }
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
             + Set(classes).sorted().map { "@implementation \($0)\n@end\n" }.joined()
+            + others.sorted { $0.key < $1.key }.map { $0.value + "\n" }.joined()
     }
     static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
         var classes: [String] = [], constants: [String] = [], superclasses: [String: String] = [:]
         for line in header.split(separator: "\n") {
-            let text = line.trimmingCharacters(in: .whitespaces)
+            var text = line.trimmingCharacters(in: .whitespaces)
+            // `@interface WEBRTC_TYPE (Name) : WEBRTC_TYPE(Super)` names classes through a macro. A category has no superclass.
+            if text.contains(#/@interface\s+[A-Z][A-Z0-9_]*\s*\(\w+\)\s*:/#) { text = text.replacing(#/\b[A-Z][A-Z0-9_]*\s*\((\w+)\)/#) { $0.1 } }
             if let start = text.range(of: "@interface ") {
                 let rest = text[start.upperBound...], name = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 // `@interface Name (Category)` adds to a class that is written elsewhere.
@@ -88,12 +93,40 @@ public struct StandIn {
                 let after = rest.dropFirst(name.count).drop { $0 == " " }
                 if after.first == ":" { superclasses[String(name)] = String(after.dropFirst().drop { $0 == " " }.prefix { $0.isLetter || $0.isNumber || $0 == "_" }) }
             } else if text.hasSuffix(";"), text.contains("NSString"), !text.contains("("),
-                      ["extern ", "FOUNDATION_EXPORT ", "FOUNDATION_EXTERN ", "UIKIT_EXTERN "].contains(where: text.hasPrefix) {
+                      text.prefixMatch(of: #/(extern|[A-Z][A-Z0-9_]*(EXTERN|EXPORT))\s/#) != nil {
                 let name = text.dropLast().reversed().prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 constants.append(String(name.reversed()))
             }
         }
         return (classes, constants, superclasses)
+    }
+    /// C functions that give back zero, and constants that are zero, by name. What a header has only under a condition is left out.
+    static func definitions(in header: String) -> [String: String] {
+        var text = "", conditions: [Bool] = [], isFirst = true   // True for a guard around the whole header
+        for line in header.replacing(#/\/\*(?s:.*?)\*\//#, with: "").replacing(#/\/\/[^\n]*/#, with: "").split(separator: "\n") {
+            let word = line.drop { $0 == " " || $0 == "\t" }
+            if word.hasPrefix("#") {
+                let name = word.dropFirst().drop { $0 == " " }
+                if name.hasPrefix("if") { conditions.append(isFirst && name.hasPrefix("ifndef")) } else if name.hasPrefix("endif") { _ = conditions.popLast() }
+                isFirst = false
+            } else if conditions.allSatisfy({ $0 }) { text += line + "\n" }
+        }
+        var found: [String: String] = [:]
+        let start = #/(?m)^[ \t]*(?:extern|[A-Z][A-Z0-9_]*(?:EXTERN|EXPORT))\s+/#, macro = #/\b[A-Z][A-Z0-9_]*\s*\((\w+)\)/#
+        for match in text.matches(of: start) {
+            let statement = text[match.range.upperBound...].prefix { !";{}@#\"".contains($0) }
+            guard text[statement.endIndex...].hasPrefix(";") else { continue }
+            let plain = String(statement).replacing(macro) { $0.1 }
+            if let function = plain.prefixMatch(of: #/([\w\s*<>,]*[\s*>])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)/#) {
+                let result = function.1.split { $0.isWhitespace }.joined(separator: " ")
+                guard !result.contains("typedef"), !function.3.contains("va_list") else { continue }
+                found[String(function.2)] = "\(result) \(function.2)(\(function.3)) {\(result == "void" ? "" : " return (\(result)){0}; ")}"
+            } else if !plain.contains("("), !plain.contains("["), !plain.contains("NSString"), plain.contains(#/\bconst\b/#),
+                      let name = plain.firstMatch(of: #/(\w+)\s*$/#) {
+                found[String(name.1)] = plain.split { $0.isWhitespace }.joined(separator: " ") + " = {0};"
+            }
+        }
+        return found
     }
 
     /// Writes everything into a folder. What is no longer needed goes away.

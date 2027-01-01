@@ -1148,6 +1148,8 @@ public final class Planner {
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
+        // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
+        flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
