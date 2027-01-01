@@ -90,11 +90,9 @@ open class AVDepthData: NSObject, @unchecked Sendable {
 open class AVCameraCalibrationData: NSObject, @unchecked Sendable {
   override init() { super.init() }
   open var intrinsicMatrix: matrix_float3x3 { matrix_identity_float3x3 }
-  open var intrinsicMatrixReferenceDimensions: CGSize { .zero }
   /// Turned by the first three columns, moved by the last, in millimeters
   open var extrinsicMatrix: matrix_float4x3 { matrix_float4x3(columns: ([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])) }
-  /// In millimeters
-  open var pixelSize: Float { 0 }
+}
   open var lensDistortionLookupTable: Data? { nil }
   open var inverseLensDistortionLookupTable: Data? { nil }
   open var lensDistortionCenter: CGPoint { .zero }
