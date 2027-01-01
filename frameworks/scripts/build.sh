@@ -61,7 +61,7 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
-   Sources/Darwin/Darwin.swift "$objects/darwin.o"
+   Sources/Darwin/*.swift "$objects/darwin.o"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 # The headers alone, for C code that includes <mach/mach.h> and the like. Copies without a module map, so that Darwin stays hidden.

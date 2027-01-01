@@ -729,6 +729,10 @@ public final class Planner {
             .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
+        // Swift Syntax brings Foundation along on a Mac, and macros use its members of strings without an import.
+        if host, target.kind == .macro, !sources.contains(where: { importedModules($0).contains { $0.hasPrefix("Foundation") } }), sources.contains(where: { usesFoundationsStrings($0) }) {
+            arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"]
+        }
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
@@ -740,10 +744,6 @@ public final class Planner {
             if target.package == nil { arguments += ["-F", layout.products] }
             let throughHeaders = simulated && headersImport("Foundation|UIKit", target)
             if throughHeaders { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
-            // Swift Syntax brings Foundation along on a Mac, and macros use its members of strings without an import.
-            if !simulated, target.kind == .macro, !sources.contains(where: { importedModules($0).contains { $0.hasPrefix("Foundation") } }), sources.contains(where: { usesFoundationsStrings($0) }) {
-                arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"]
-            }
             // The program that runs the tests uses Foundation and XCTest. It isn't written yet at a first build.
             let hasRunner = options.runsTests && target.kind.isTest
             if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || hasRunner || usesFoundation(sources) {
