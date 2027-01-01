@@ -98,9 +98,9 @@ static UICommand *FindCommand(UIMenu *m, SEL a, id list) {
 static void Flatten(UIMenu *m, NSMutableArray *into) {
   for (UIMenuElement *e in m.children) if ([e isKindOfClass:[UIMenu class]]) Flatten((UIMenu *)e, into); else [into addObject:e];
 }
-@implementation UIMenuSystem { NSArray *_elements; }
-+ (UIMenuSystem *)mainSystem { static UIMenuSystem *s; if (!s) s = [self new]; return s; }
-+ (UIMenuSystem *)contextSystem { static UIMenuSystem *s; if (!s) s = [self new]; return s; }
+@implementation UIMenuSystem { NSArray *_elements; @package void (^_build)(id<UIMenuBuilder>); }
++ (UIMenuSystem *)mainSystem { static UIMainMenuSystem *s; if (!s) s = [UIMainMenuSystem new]; return s; }
++ (UIMenuSystem *)contextSystem { static UIMenuSystem *s; if (!s) s = [UIMenuSystem new]; return s; }
 - (void)setNeedsRebuild { _elements = nil; }
 - (void)setNeedsRevalidate {}
 - (NSArray<UIMenuElement *> *)simElements {
@@ -108,10 +108,22 @@ static void Flatten(UIMenu *m, NSMutableArray *into) {
   SIMMenuBuilder *b = [SIMMenuBuilder new];
   b.system = self;
   UIApplication *app = UIApplication.sharedApplication;
-  [app buildMenuWithBuilder:b];
-  if ([app.delegate isKindOfClass:[UIResponder class]]) [(UIResponder *)app.delegate buildMenuWithBuilder:b];
+  if (_build) _build(b); else [app buildMenuWithBuilder:b];
+  if (!_build && [app.delegate isKindOfClass:[UIResponder class]]) [(UIResponder *)app.delegate buildMenuWithBuilder:b];
   NSMutableArray *all = [NSMutableArray new];
   Flatten(b.root, all);
   return _elements = all;
+}
+@end
+@implementation UIMainMenuSystem
++ (UIMainMenuSystem *)sharedSystem { return (UIMainMenuSystem *)UIMenuSystem.mainSystem; }
+- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)c buildHandler:(void (^)(id<UIMenuBuilder>))h { self->_build = [h copy]; [self setNeedsRebuild]; }
+@end
+@implementation UIMainMenuSystemConfiguration
+- (id)copyWithZone:(NSZone *)z {
+  UIMainMenuSystemConfiguration *c = [UIMainMenuSystemConfiguration new];
+  c.newScenePreference = self.newScenePreference; c.documentPreference = self.documentPreference; c.printingPreference = self.printingPreference; c.toolbarPreference = self.toolbarPreference;
+  c.sidebarPreference = self.sidebarPreference; c.inspectorPreference = self.inspectorPreference; c.textFormattingPreference = self.textFormattingPreference;
+  return c;
 }
 @end

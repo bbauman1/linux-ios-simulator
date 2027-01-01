@@ -5278,6 +5278,14 @@ static void TestKeys(void) {
   [UIMenuSystem.mainSystem setNeedsRebuild];
   SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr");
   CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart" ]]), "%s", k.heard.description.UTF8String);
+  // iPadOS 26's handler takes the delegate's place.
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:[UIMainMenuSystemConfiguration new] buildHandler:^(id<UIMenuBuilder> b) {
+    UIKeyCommand *c = [UIKeyCommand commandWithTitle:@"Handled" image:nil action:@selector(fromMenu:) input:@"R" modifierFlags:0 propertyList:nil];
+    [b insertChildMenu:[UIMenu menuWithTitle:@"" image:nil identifier:@"x" options:0 children:@[ c ]] atEndOfMenuForIdentifier:UIMenuFile];
+  }];
+  SIMHostType(@"r");
+  CHECK([k.heard.lastObject isEqual:@"Handled"], "%s", k.heard.description.UTF8String);
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:[UIMainMenuSystemConfiguration new] buildHandler:nil];
   UIApplication.sharedApplication.delegate = old;
   [UIMenuSystem.mainSystem setNeedsRebuild];
 

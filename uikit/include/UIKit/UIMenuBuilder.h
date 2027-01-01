@@ -7,6 +7,19 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setNeedsRebuild;
 - (void)setNeedsRevalidate;
 @end
+@protocol UIMenuBuilder;
+@class UIMainMenuSystemConfiguration;
+/// The menu bar of an iPad.
+@interface UIMainMenuSystem : UIMenuSystem
+@property(class, nonatomic, readonly) UIMainMenuSystem *sharedSystem NS_SWIFT_NAME(shared);
+/// The handler takes the place of `buildMenuWithBuilder:` of the app and its delegate. nil gives it back to them.
+- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)configuration buildHandler:(void (^_Nullable)(id<UIMenuBuilder> builder))buildHandler;
+@end
+typedef NS_ENUM(NSInteger, UIMenuSystemElementGroupPreference) { UIMenuSystemElementGroupPreferenceAutomatic, UIMenuSystemElementGroupPreferenceRemoved, UIMenuSystemElementGroupPreferenceIncluded } NS_SWIFT_NAME(UIMenuSystem.ElementGroupPreference);
+/// Which groups of entries the system adds. Kept: there is no menu bar, and only the app's own entries are collected.
+NS_SWIFT_NAME(UIMainMenuSystem.Configuration) @interface UIMainMenuSystemConfiguration : NSObject <NSCopying>
+@property(nonatomic) UIMenuSystemElementGroupPreference newScenePreference, documentPreference, printingPreference, toolbarPreference, sidebarPreference, inspectorPreference, textFormattingPreference;
+@end
 @protocol UIMenuBuilder <NSObject>
 @property(nonatomic, readonly) UIMenuSystem *system;
 - (nullable UIMenu *)menuForIdentifier:(UIMenuIdentifier)identifier;
