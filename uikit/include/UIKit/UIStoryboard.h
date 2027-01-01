@@ -6,7 +6,7 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 @interface UIStoryboard : NSObject
 + (UIStoryboard *)storyboardWithName:(NSString *)name bundle:(nullable NSBundle *)bundle;
 - (nullable __kindof UIViewController *)instantiateInitialViewController;
-- (nullable __kindof UIViewController *)instantiateInitialViewControllerWithCreator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator;
+- (nullable __kindof UIViewController *)instantiateInitialViewControllerWithCreator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator NS_SWIFT_NAME(_instantiateInitialViewController(creator:));
 - (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier;
 - (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier creator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator NS_SWIFT_NAME(_instantiateViewController(identifier:creator:));
 @end

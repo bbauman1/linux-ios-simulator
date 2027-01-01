@@ -73,3 +73,8 @@ public struct ShortcutsLinkStyle: Hashable, Sendable {
 private struct ShortcutsLinkStyleKey: EnvironmentKey { static let defaultValue = ShortcutsLinkStyle.automatic }
 extension EnvironmentValues { fileprivate var shortcutsLinkStyle: ShortcutsLinkStyle { get { self[ShortcutsLinkStyleKey.self] } set { self[ShortcutsLinkStyleKey.self] = newValue } } }
 extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { environment(\.shortcutsLinkStyle, style) } }
+extension View {
+  /// Says which of the app's entities a view shows, for the system's assistant. There is none here.
+  nonisolated public func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }
+  nonisolated public func appEntityIdentifier<ID: Hashable>(forSelectionType type: ID.Type = ID.self, identifier: @escaping (ID) -> EntityIdentifier?) -> some View { self }
+}

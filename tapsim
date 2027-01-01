@@ -45,7 +45,10 @@ need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"
 # The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
 app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
 simbuild() {  # command, app folder, options of simbuild
-  local action=$1 app=$2; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8)
+  local action=$1 app=$2 same; shift 2; same="$app $*"
+  # With and without --target, tests are built the same way, so one folder does for both.
+  [ "$action" != test ] || same=$(sed -E 's/ --target [^ ]+//g' <<< "$same")
+  id=$(basename "$app")-$(printf %s "$same" | sha256sum | cut -c1-8)
   # Tests are built with another main function for the app, so they can't share its files.
   [ "$action" != test ] || id=$id-tests
   mkdir -p "$sim/apps/$id"

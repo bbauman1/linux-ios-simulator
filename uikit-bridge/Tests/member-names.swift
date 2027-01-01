@@ -94,10 +94,15 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
   func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) { completionHandler(true) }
   func windowScene(_ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry) {}
 }
+@objc protocol Routing { func routeHome(_ x: AnyObject) }
+final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_ x: AnyObject) { got = x as? String ?? "?" } }
 @main struct Main {
   @MainActor static func main() {
     var failed = 0
     func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
+    let router = Router(), known: (NSObjectProtocol & Routing)? = router
+    if let known, known.responds(to: Selector(("routeHome:"))) { known.perform(Selector(("routeHome:")), with: "x") }
+    check(router.got == "x", "perform on an object known by a protocol")
     let a = Turning(), b = Turning()
     a.sectionInsetReference = .fromSafeArea
     let grid = UICollectionView(frame: CGRect(x: 0, y: 0, width: 300, height: 300), collectionViewLayout: a)
