@@ -75,6 +75,10 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+An app made in Swift Playgrounds, a folder `Name.swiftpm` whose manifest has an `.iOSApplication`, is built like the app of a project:
+the manifest gives its Info.plist, icon, accent color, orientations and permissions, and its resources are in the app itself, so both
+`Bundle.main` and `Bundle.module` find them. An icon chosen from those that Playgrounds draws is left out.
+
 Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
 commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
 code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.
@@ -135,6 +139,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 
 - `objcInterop`: the compiler accepts `@objc` and can write `App-Swift.h`. Turns on generated headers and mixed
   Swift and Objective-C modules.
+- `simulatesIOSVersion`: the compiler has the option `-simulate-ios-version` and gets each target's lowest iOS version, so that names
+  which are obsolete there are gone, as in Xcode. `scripts/get-objc-compiler.sh` sets it if the compiler has the option.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
   In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.
@@ -179,6 +185,9 @@ simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o bu
 
 In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
+
+`action == @selector(copy:)` in `.m` and `.mm` files is compiled as `sel_isEqual(action, @selector(copy:))`, because Linux's runtime can
+hold several records for one name (`SelectorComparison.swift`). Comparisons of two variables, and those in headers, are left as they are.
 
 Stock Swift knows no Objective-C. When something that goes into the app has `.m` files with Objective-C in them, simbuild takes the
 toolchain that `objcToolchain` names instead, and says which file made it do so. `fetchObjcToolchain` is a command that makes that

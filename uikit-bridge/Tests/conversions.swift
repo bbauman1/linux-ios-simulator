@@ -24,6 +24,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
+        check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])
         check("dynamic color, dark", rgb(Color(uiColor: .systemGray6), .dark) == [28, 28, 30, 255])
         let back = UIColor(Color.primary)
@@ -52,6 +53,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("imageInsets", tab.imageInsets.bottom == -5)
         let large = UIFont.systemFont(ofSize: 40), centered = NSMutableParagraphStyle()
         centered.alignment = .center; centered.firstLineHeadIndent = 7
+        let made: UIFont = CTFontCreateWithName("Helvetica" as CFString, 21, nil); check("a new CTFont as UIFont", made.pointSize == 21)
         let environment = EnvironmentValues()
         func resolved(_ font: Font) -> UIFont { font.resolve(in: environment.fontResolutionContext).ctFont as UIFont }
         check("Font as CTFont", resolved(.body).pointSize == 17 && resolved(.system(size: 20, weight: .bold)).fontDescriptor.symbolicTraits.contains(.traitBold)
@@ -65,6 +67,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("UIKit font in a CTLine", abs(CTLineGetTypographicBounds(line, nil, nil, nil) - Double(("Wide" as NSString).size(withAttributes: [.font: large]).width)) < 1)
         check("feature keys", UIFontDescriptor.FeatureKey.type == .featureIdentifier)
         check("system font", Font(UIFont.systemFont(ofSize: 20, weight: .semibold)) == .system(size: 20, weight: .semibold, design: .default))
+        check("Core Text font", Font(.init(.system, size: 14)) == .system(size: 14, weight: .regular, design: .default))
         check("CTFont", Font(UIFont.systemFont(ofSize: 20, weight: .semibold) as CTFont) == .system(size: 20, weight: .semibold, design: .default))
         check("italic font", Font(UIFont.italicSystemFont(ofSize: 11)) == .system(size: 11, weight: .regular, design: .default).italic())
         check("monospaced font", Font(UIFont.monospacedSystemFont(ofSize: 9, weight: .bold)) == .system(size: 9, weight: .bold, design: .monospaced))
@@ -124,6 +127,14 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("no vertical bar", traits.verticalBarEdge == .unspecified && UITraitCollection.systemTraitsAffectingVerticalBarEdge.count == 1)
         let wish = UIBarButtonItem(); wish.axisBehavior = .verticalPreferred
         check("wish for a bar", wish.axisBehavior == .verticalPreferred && UIViewController().preferredVerticalBarBehavior == .automatic)
+        let word: AnyObject = "tree" as NSString, list: [AnyObject] = [["a": 1] as NSDictionary]
+        check("AnyObject compares", word.isEqual(to: "tree") && !word.isEqual(to: "bush") && list.filter { !$0.isEqual(to: ["a": 1]) }.isEmpty)
+        let titles = list.compactMap { item in item["a"] as? Int }, numbers = [["a": 2]].compactMap { item in item["a"] as Int? }
+        check("AnyObject as a dictionary", titles == [1] && numbers == [2])
+        // As SwiftGen writes it
+        func first<T: UIViewController>(_ board: UIStoryboard, _ creator: @escaping (NSCoder) -> T?) -> T? { board.instantiateInitialViewController(creator: creator) }
+        _ = first as (UIStoryboard, @escaping (NSCoder) -> UITableViewController?) -> UITableViewController?
+        check("a class answers for its objects", UITableViewCell.classForCoder() == UITableViewCell.self)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

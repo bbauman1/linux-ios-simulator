@@ -179,6 +179,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
+  NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -259,12 +260,28 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
     sr_layer_set(_sr, prop, v, n);
     return;
   }
-  char key[16];
+  char key[24];
   snprintf(key, sizeof key, "p%d", (int)prop);
   double now = SIMNow();
+  int later = _later[@(prop)].intValue;
   bool live = sr_layer_has_animation(_sr, key);
+  for (int i = 0; i < later && !live; i++) { char k[24]; snprintf(k, sizeof k, "p%d+%d", (int)prop, i); live = sr_layer_has_animation(_sr, k); }
+  // A change that comes later leaves alone what moves now: a message slides in, stays and slides out again.
+  SrAnimation *until = live && state.delay > 0 ? [self simUntil:state.delay property:prop from:old now:now to:shown count:n] : NULL;
   // Start from what is on screen, so an interrupted animation doesn't jump.
-  if (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n) memcpy(shown, old, sizeof shown);
+  if (!until && (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n)) memcpy(shown, old, sizeof shown);
+  if (until) {
+    snprintf(key, sizeof key, "p%d+%d", (int)prop, later);
+    if (!_later) _later = [NSMutableDictionary new];
+    _later[@(prop)] = @(later + 1);
+  } else if (later) {
+    for (int i = 0; i < later; i++) {
+      char k[24];
+      snprintf(k, sizeof k, "p%d+%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+      snprintf(k, sizeof k, "p%d-%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+    }
+    [_later removeObjectForKey:@(prop)];
+  }
   sr_layer_set(_sr, prop, v, n);
   SrAnimation *a = sr_animation_create(prop, state.duration);
   sr_animation_add_keyframe(a, 0, shown, n);
@@ -277,6 +294,25 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   NSArray *states = [@[ state ] arrayByAddingObjectsFromArray:SIMTransactionStates() ?: @[]];
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
+  if (until) {  // added last, so it covers the start value that the new one holds until then
+    snprintf(key, sizeof key, "p%d-%d", (int)prop, later);
+    [self simRun:until key:key begin:sr_layer_convert_time(_sr, now) finite:YES states:@[] done:nil];
+    sr_release(until);
+  }
+}
+// What a property does in the next `d` seconds, as an animation of its own, and the value that it has then. NULL when that never comes to rest.
+- (SrAnimation *)simUntil:(double)d property:(SrLayerProperty)prop from:(const double *)model now:(double)now to:(double *)end count:(int32_t)n {
+  const double step = 1 / 60.0;
+  SrAnimation *a = sr_animation_create(prop, d);
+  for (int i = 0; ; i++) {
+    double t = i * step;
+    if (i > 600) { sr_release(a); return NULL; }
+    if (t > d) t = d;
+    if (sr_layer_get_presentation(_sr, prop, now + t, end, 64) != n) { sr_release(a); return NULL; }
+    sr_animation_add_keyframe(a, t / d, end, n);
+    if (t >= d) return a;
+    if (i && memcmp(end, model, sizeof(double) * (size_t)n) == 0) { sr_animation_add_keyframe(a, 1, end, n); return a; }
+  }
 }
 // An animation starts with the frame that shows it first, as in Core Animation. What the app does between adding it and that frame can
 // take longer than the whole animation.

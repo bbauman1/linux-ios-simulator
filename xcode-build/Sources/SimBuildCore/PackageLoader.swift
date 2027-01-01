@@ -57,6 +57,9 @@ final class PackageLoader {
         self.options = options
     }
 
+    /// By the target that has the app's code
+    private var apps: [String: PlaygroundApp] = [:]
+
     /// The folders that SwiftPM reads instead of the packages themselves, by package folder.
     private var standIns: [String: String] = [:]
     private var installed: ToolsVersion?
@@ -150,9 +153,10 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
-        // The installed tools don't know the names of systems newer than themselves, such as `.iOS(.v27)`.
+        // The installed tools know versions of systems up to 26 by name, and later ones as a text.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
-            .replacing(#/\.v(?:2[7-9]|[3-9][0-9])(?:_[0-9]+)?\b/#, with: ".v26")
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])_([0-9]+)\s*\)"#, with: "(\"$1.$2\")", options: .regularExpression)
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])\s*\)"#, with: "(\"$1.0\")", options: .regularExpression)
     }
 
     /// Asked for only once, and only when there are packages to read.
@@ -374,7 +378,12 @@ final class PackageLoader {
         identityByName[packageName.lowercased()] = identity
         let traits = enabledTraits(json)
         for product in json["products"] as? [[String: Any]] ?? [] {
-            guard let name = product["name"] as? String else { continue }
+            guard var name = product["name"] as? String else { continue }
+            if let app = PlaygroundApp(productName: name) {
+                name = app.name
+                // As in Xcode, demo apps of the packages it depends on are not among its own. Tests are left out for the same ones.
+                if includeTests, let target = (product["targets"] as? [String])?.first { apps[targetID(identity, target)] = app }
+            }
             let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
             let entry = Product(package: identity, kind: kind, targets: targets)
@@ -420,10 +429,11 @@ final class PackageLoader {
                            package: [String: Any], traits: Set<String>, isPackage: Bool = true) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
         if type == "binary", addPublicSource(of: name, json, identity: identity, directory: directory) { return }
+        let app = apps[targetID(identity, name)]
         var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
-        case "executable": kind = .commandLineTool
+        case "executable": kind = app == nil ? .commandLineTool : .application
         case "macro": kind = .macro
         case "system": kind = .systemLibrary
         case "binary": kind = .binary
@@ -488,6 +498,8 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
+        let platforms = package["platforms"] as? [[String: Any]] ?? []
+        layer["IPHONEOS_DEPLOYMENT_TARGET"] = platforms.first { $0["platformName"] as? String == "ios" }?["version"] as? String ?? "12.0"  // Xcode's default
         layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
@@ -499,6 +511,11 @@ final class PackageLoader {
             layer["SWIFT_OPTIMIZATION_LEVEL"] = "-Onone"
             layer["GCC_OPTIMIZATION_LEVEL"] = "0"
             layer["ENABLE_TESTABILITY"] = "YES"
+        }
+        if let app {
+            layer["PRODUCT_MODULE_NAME"] = c99Identifier(name)
+            if toolsVersion.compare("5.9", options: .numeric) != .orderedAscending { layer["SWIFT_PACKAGE_NAME"] = c99Identifier(identity) }
+            layer.merge(app.settings) { $1 }
         }
         let settings = SettingsScope(
             context: options.context,
@@ -514,6 +531,16 @@ final class PackageLoader {
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String,
                                            namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
+        if let app {
+            // It is built like an app of a project. All its files are in the app itself, where Bundle.main finds them.
+            target.package = nil
+            target.namesResources = true
+            do {
+                if let catalog = try app.writeCatalog(in: options.locations.packages.appending(path: "playgrounds/\(stableHash(Data(directory.utf8)))")) {
+                    target.resources.append(ResourceFile(path: catalog))
+                }
+            } catch { graph.diagnostics.error("\(error)", path: directory) }
+        }
         if let standIn {
             graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
@@ -551,14 +578,14 @@ final class PackageLoader {
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
-        // SwiftPM puts what it downloads beside the folder with the packages. Those of the project's own packages are there too.
-        let folders = [directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)"),
-                       options.locations.packages.appending(path: ".build/artifacts/\(packageIdentity(directory))/\(name)")]
-        for folder in folders {
-            let files = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
-            if let file = files.first(where: { ["xcframework", "artifactbundle"].contains($0.pathExtension) }) { return folder.appending(path: file) }
-        }
-        return nil
+        // Those of the project's own packages are beside the downloaded ones.
+        return Self.downloaded(name, package: directory)
+            ?? Self.downloaded(name, package: options.locations.packages.appending(path: ".build/checkouts/\(packageIdentity(directory))"))
+    }
+    /// SwiftPM puts what it downloads beside the folder with the packages, under the package's name in small letters.
+    static func downloaded(_ name: String, package: String) -> String? {
+        let folder = Files.onDisk(package.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(package.lastPathComponent)/\(name)"))
+        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
     }
 
     /// Takes a library's public source when its compiled form can't be converted. False if there is none.

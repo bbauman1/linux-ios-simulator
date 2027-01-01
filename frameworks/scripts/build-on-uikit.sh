@@ -23,6 +23,7 @@ module XCTestAdditions
 module WebKit
 module SafariServices
 module _StoreKit_UIKit
+module _CloudKit_UIKit
 module QuickLookThumbnailing
 module QuickLook
 module MessageUI

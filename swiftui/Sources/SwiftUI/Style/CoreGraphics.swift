@@ -127,8 +127,9 @@ extension Image {
 }
 extension Color {
     @available(*, deprecated, message: "Use Color(cgColor:) instead")
+    // Generic, so that Color(.clear) can only mean the UIColor, as on Apple. Both have colors of the same names.
     @_disfavoredOverload
-    nonisolated public init(_ cgColor: CGColor) { self.init(cgColor: cgColor) }
+    nonisolated public init<C: CGColor>(_ cgColor: C) { self.init(cgColor: cgColor) }
     nonisolated public init(cgColor: CGColor) {
         let c = (cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil) ?? cgColor).components ?? [0, 0, 0, 1]
         if c.count >= 4 { self.init(red: c[0], green: c[1], blue: c[2], opacity: c[3]) } else { self.init(white: c[0], opacity: c.last ?? 1) }
