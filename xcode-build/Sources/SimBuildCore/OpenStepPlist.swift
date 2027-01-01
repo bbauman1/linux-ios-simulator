@@ -23,11 +23,21 @@ public struct OpenStepPlistParser {
     private var index = 0
 
     public static func parse(_ data: Data) throws -> PlistValue {
+        // Some tools write projects as XML, which Xcode reads too.
+        if data.starts(with: Data("<?xml".utf8)) { return plain(try PropertyListSerialization.propertyList(from: data, format: nil)) }
         var parser = OpenStepPlistParser(bytes: [UInt8](data))
         let value = try parser.value()
         try parser.skipSpace()
         guard parser.index == parser.bytes.count else { throw parser.error("unexpected text after the end") }
         return value
+    }
+
+    private static func plain(_ value: Any) -> PlistValue {
+        switch value {
+        case let entries as [String: Any]: .dictionary(entries.mapValues(plain))
+        case let items as [Any]: .array(items.map(plain))
+        default: .string("\(value)")
+        }
     }
 
     private init(bytes: [UInt8]) {

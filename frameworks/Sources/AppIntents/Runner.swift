@@ -118,7 +118,7 @@ private func entity<E: AppEntity>(_ type: E.Type, _ text: String) async throws -
   let query = type.defaultQuery
   func find<Q: EntityQuery>(_ query: Q) async throws -> Any? {
     if let id = (Q.Entity.ID.self as? any EntityIdentifierConvertible.Type)?.entityIdentifier(for: text) as? Q.Entity.ID, let found = try? await query.entities(for: [id]).first { return found }
-    if let search = query as? any EntityStringQuery { func matching<S: EntityStringQuery>(_ search: S) async throws -> Any? { try await search.entities(matching: text).first }; if let found = try await matching(search) { return found } }
+    if let search = query as? any EntityStringQuery { func matching<S: EntityStringQuery>(_ search: S) async throws -> Any? { items(in: try await search.entities(matching: text)).first }; if let found = try await matching(search) { return found } }
     return items(in: try await query.suggestedEntities()).first { names(of: $0).contains { same($0, text) } }
   }
   return try await find(query)

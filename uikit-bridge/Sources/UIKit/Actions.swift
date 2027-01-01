@@ -105,6 +105,9 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 extension NSObjectProtocol {
     /// For objects that are known only by a protocol.
     @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s) }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a) }
+    @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a, with: b) }
     @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
 }

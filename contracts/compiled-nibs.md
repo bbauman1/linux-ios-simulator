@@ -21,7 +21,7 @@ Each scene has `controller` (id), `objects` and `placeholders`. A controller of 
 | --- | --- |
 | `id` | What other objects refer to |
 | `class`, `customClass`, `customModule` | UIKit's class, and the app's. Swift classes are `customModule.customClass` |
-| `create` | Values needed when the object is made: `buttonType`, table and cell `style`, `systemItem`, `blurEffectStyle` |
+| `create` | Values needed when the object is made: `buttonType`, table and cell `style`, `systemItem`, `blurEffectStyle`, `vibrancyEffectStyle` |
 | `properties` | Set through key paths. Apply in alphabetical order, so that a slider gets its limits before its value |
 | `subviews`, `arrangedSubviews` | Objects. One with `existing` configures the view that the cell has under that name |
 | `priorities` | `horizontalHugging`, `verticalHugging`, `horizontalResistance`, `verticalResistance` |
@@ -48,6 +48,8 @@ Numbers, booleans, strings and null are themselves. Everything else is an object
 | `systemColor`, `namedColor` | A name, and a `fallback` color |
 | `font` | `textStyle`, or `name` and `size`, or `size`, `weight` and `italic` for the system font |
 | `image` | A name. `system` is true for symbols |
+| `textAttributes` | `foregroundColor` and `font`, for the titles of bars |
+| `date`, `locale`, `timeZone` | Seconds since 2001, and the names of the other two |
 | `rect`, `size`, `point` | Arrays of numbers |
 | `insets`, `directionalInsets` | Top, left or leading, bottom, right or trailing |
 | `object` | An object to make |
