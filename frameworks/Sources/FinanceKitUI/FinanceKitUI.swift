@@ -45,4 +45,8 @@ public struct TransactionPicker<Label: View>: View {
   public init(selection: Binding<[FinanceKit.Transaction]>, @ViewBuilder label: () -> Label) { self.label = label() }
   public var body: some View { Button {} label: { label } }
 }
+extension View {
+  @MainActor @preconcurrency public func transactionPicker(isPresented: Binding<Bool>, selection: Binding<[FinanceKit.Transaction]>) -> some View { _closesAtOnce(isPresented, "transactionPicker: there are no transactions") }
+  @MainActor @preconcurrency public func addOrderToWalletButtonStyle(_ style: AddOrderToWalletButtonStyle) -> some View { self }
+}
 // typealias FinancialConnectionExtensionAuthorizationParams

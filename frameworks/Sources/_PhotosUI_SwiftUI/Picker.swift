@@ -49,7 +49,7 @@ private struct StyleKey: EnvironmentKey { static let defaultValue = PhotosPicker
 extension EnvironmentValues { var photosPickerStyle: PhotosPickerStyle { get { self[StyleKey.self] } set { self[StyleKey.self] = newValue } } }
 
 /// What the modifiers around a picker change about it.
-struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
+struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, container: String?, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
 private struct WordsKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue = PhotosPickerWords() }
 extension EnvironmentValues { var photosPickerWords: PhotosPickerWords { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } } }
 
@@ -159,6 +159,10 @@ extension View {
   public func photosPickerButtonType(primary: PHPickerPrimaryButtonType, secondary: PHPickerSecondaryButtonType) -> some View { transformEnvironment(\.photosPickerWords) { ($0.primary, $0.secondary) = (primary, secondary) } }
   public func photosPickerOnPrimaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onPrimary = action } }
   public func photosPickerOnSecondaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onSecondary = action } }
+  /// Shows only what is in this album.
+  public func photosPickerContainerIdentifier(_ containerIdentifier: String?) -> some View { transformEnvironment(\.photosPickerWords) { $0.container = containerIdentifier } }
+  /// The pictures are handed over as they are, with all they say about themselves.
+  public func photosPickerMetadataOptions(_ metadataOptions: PHPickerMetadataOptions) -> some View { self }
   public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { environment(\.photosPickerStyle, style) }
   /// The picker has no search, staging area or other extras to turn off.
   public func photosPickerDisabledCapabilities(_ capabilities: PHPickerCapabilities) -> some View { self }
@@ -218,7 +222,10 @@ private struct PhotosGrid: View {
     .accessibilityAddTraits(index == nil ? .isButton : [.isButton, .isSelected])
   }
   var body: some View {
-    let assets = _PhotoLibrary.shared.assets().filter { request.filter?._accepts($0) ?? true }
+    let album = words.container.flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }.map { album in
+      var ids = Set<String>(); PHAsset.fetchAssets(in: album, options: nil).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }; return ids
+    }
+    let assets = _PhotoLibrary.shared.assets().filter { (request.filter?._accepts($0) ?? true) && (album?.contains($0.id) ?? true) }
     Group {
       if assets.isEmpty { ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle") } else if isCompact {
         ScrollView(.horizontal) { HStack(spacing: 2) { ForEach(assets) { cell($0, side: 100) } } }.frame(height: 100)

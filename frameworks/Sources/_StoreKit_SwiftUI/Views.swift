@@ -411,3 +411,21 @@ extension View {
   public func subscriptionStorePolicyForegroundStyle(_ primary: some ShapeStyle, _ secondary: some ShapeStyle) -> some View { transformEnvironment(\.subscriptionStoreLook) { $0.policyStyles = (AnyShapeStyle(primary), AnyShapeStyle(secondary)) } }
   public func subscriptionStoreSignInAction(_ action: (() -> Void)?) -> some View { transformEnvironment(\.subscriptionStoreLook) { $0.signIn = action } }
 }
+
+// MARK: - Sheets of the App Store that there is nothing for
+
+extension View {
+  public func offerCodeRedemption(options: Set<RedeemOption>, isPresented: Binding<Bool>, onCompletion: @escaping @MainActor (Result<VerificationResult<StoreKit.Transaction>, any Error>) -> Void) -> some View {
+    _closesAtOnce(isPresented, "offerCodeRedemption: there are no offer codes") { onCompletion(.failure(StoreKitError.userCancelled)) }
+  }
+  public func appStoreMerchandising(isPresented: Binding<Bool>, kind: AppStoreMerchandisingKind, onDismiss: ((Result<AppStoreMerchandisingKind.PresentationResult, any Error>) async -> ())? = nil) -> some View {
+    _closesAtOnce(isPresented, "appStoreMerchandising: there is no App Store") { Task { await onDismiss?(.success(.dismissed)) } }
+  }
+  public func multiSeatInvitationSheet(isPresented: Binding<Bool>, originalTransactionID: UInt64, onCompletion: @escaping @MainActor (Result<Void, any Error>) -> Void = { _ in }) -> some View {
+    _closesAtOnce(isPresented, "multiSeatInvitationSheet: nobody can be invited") { onCompletion(.failure(StoreKitError.userCancelled)) }
+  }
+  public func multiSeatDataSharingConsentSheet(isPresented: Binding<Bool>, originalTransactionID: UInt64, onCompletion: @escaping @MainActor (Result<Void, any Error>) -> Void = { _ in }) -> some View {
+    _closesAtOnce(isPresented, "multiSeatDataSharingConsentSheet: there are no subscriptions for several people") { onCompletion(.failure(StoreKitError.userCancelled)) }
+  }
+  public func multiSeatInvitationBehavior(_ behavior: MultiSeatInvitationBehavior) -> some View { self }
+}

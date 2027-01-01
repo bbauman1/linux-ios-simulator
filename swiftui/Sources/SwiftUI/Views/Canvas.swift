@@ -93,6 +93,13 @@ public struct GraphicsContext {
             .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
         }
         public static func colorMultiply(_ color: Color) -> Filter { .init { $0.colors = .multiply(color.resolve(in: $1)) } }
+        /// Paints the color wherever the drawing is, as strongly as the drawing is opaque. Apple says no more than that it multiplies the opacity by the color.
+        public static func alphaMultiply(_ color: Color) -> Filter {
+            .init { node, env in
+                let c = color.resolve(in: env)
+                node.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, Double(c.opacity), 0])
+            }
+        }
         public static func hueRotation(_ angle: Angle) -> Filter { colors(.hueRotation(angle.radians)) }
         public static func saturation(_ amount: Double) -> Filter { colors(.saturation(amount)) }
         public static func brightness(_ amount: Double) -> Filter { colors(.brightness(amount)) }
