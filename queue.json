@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000220,
-   "branch": "frameworks/system-modules",
-   "sha": "72bade28afa343f2bf6b1bda4bb0272179c46bf5",
-   "title": "Core Data and SwiftData history, network connections, BNNS, dynamic model profiles and a fuller document browser",
-   "body": "**New**\n- **Core Data**: merge policies of an app's own, persistent history (tokens, authors, tombstones, deleting it, expired tokens, remote change notifications), undo and redo, also past a save, and store metadata that can be written.\n- **SwiftData**: models that inherit from models, history with `fetchHistory`, `deleteHistory`, tokens that fit after a restart, `preserveValueOnDeletion`, `HistoryObserver`. Stores announce saves under Core Data's name too.\n- **RealityKit**: types belong to the main actor as Apple's do, checked in Swift 5 and 6 mode.\n- **Spatial**: scaling and `unapplying` work. Generated names had hidden the ones that were there.\n- **Core ML**: the numbers of an `MLMultiArray` as a buffer.\n- **AVFoundation and Core Media**: details of assets and tracks, cursors through samples, ready sample and block buffers.\n- **Network**: `NetworkConnection`, `NetworkListener` and `NetworkBrowser` with TCP, UDP, TLS, WebSocket, TLV and Coder. QUIC and DTLS fail with an error. Listeners with TLS and on a fixed port are tested.\n- **Foundation Models**: dynamic instructions and profiles, session properties.\n- **Objective-C habits**: `isSubclass(of:)` and `superclass()` on any class, protocols by name, `Foundation.UndoManager` and similar names with their module.\n- **Documents and text**: `UIDocumentBrowserViewController.renameDocument`, dictation placeholders, `NSString.stringEncoding(for:)`, `NSTextStorage.mutableString`, `perform(_:on:with:waitUntilDone:)`.\n\n- **Accelerate**: BNNS with array descriptors, activations, reductions, best matches, matrices, gathering, scattering and the layers for these. Convolutions, pooling, normalization, attention and training are missing.\n- **UIKit's document browser**: files open out of their row, importing, an app's own menu actions, the first types and titles that an app asks for.\n- **App Intents**: long running and cancellable intents with progress. **Foundation**: Apple's words for a `Progress`, sockets with Apple's constants.\n- **Rewriter**: `responds(to:)` and `forwardingTarget(for:)` overridden in an extension, `$0` inside `defer`.\n\n**Changed**\n- SwiftData's history is now kept in the store with authors, tombstones and changed properties. It replaces the version on main that lasted as long as the app ran; that version's tests pass.\n\n**Fixed**\n- A copied node tree with a skin moves with its own bones, `AVAudioFormat` keeps the codec data of a format description, and nothing from before a `flush()` is heard after it.\n- Barcodes in soft and dim pictures are read.\n- `FileManager.replaceItemAt` without a backup name lost both files. That comes from Swift's own Foundation on Linux.\n- A subclass can override delegate methods that its superclass has in an extension.\n- `./tapsim build` finds `getxattr` and its relatives.\n\n**Tests**: 44 for BNNS, 39 for Core Data's history, 33 for undo, 29 for SwiftData's history, 51 for the new Network types, 25 for dynamic profiles, 40 for asset details, 33 for ready buffers, and the older ones of each module.",
-   "since": 1798843636.469455,
-   "ok": "72bade28afa343f2bf6b1bda4bb0272179c46bf5",
-   "on": "b65f3e7d5b74c35765e0c76a39fd4af0b4b06b98"
-  },
-  {
    "pr": 1000222,
    "branch": "sound/watch-by-name",
    "sha": "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
@@ -73,13 +63,14 @@
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
   "1000209": "it conflicts with main in swiftui/Sources/SwiftUI/Views/CardSheet.swift, swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Menu.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, swiftui/Sources/SwiftUI/Views/Sheets.swift, swiftui/Sources/SwiftUI/Views/Tab.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
-  "1000217": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000217": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847040.8231368,
-  "beat": 1798847040.823137
+  "since": 1798847044.8263705,
+  "beat": 1798847044.8263707
  },
  "limit": 8,
  "runs": [
@@ -94,26 +85,6 @@
    ],
    "since": 1798846189.177336,
    "beat": 1798846940.9944217
-  },
-  {
-   "by": "4d986198",
-   "kind": "train",
-   "prs": [
-    1000220,
-    1000222,
-    1000223,
-    1000224,
-    1000225
-   ],
-   "shas": [
-    "72bade28afa343f2bf6b1bda4bb0272179c46bf5",
-    "9f72758ec7df3b07d99bd781ceb3bcf6803c64d9",
-    "de2d8f7cc8efd706a028932ba0181b859f291bf5",
-    "cc4a4171660800e47a8f83d8de246677073dc116",
-    "986828902627455aa9fdf0370c08b2db556687f2"
-   ],
-   "since": 1798847032.5636594,
-   "beat": 1798847032.5636597
   },
   {
    "by": "f96bee5e",
@@ -492,7 +463,8 @@
   "glass/charts-3d",
   "ipad/more-tab",
   "uikit/core",
-  "sound/apps"
+  "sound/apps",
+  "frameworks/system-modules"
  ],
  "behind": [
   [
