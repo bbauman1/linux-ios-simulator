@@ -117,6 +117,15 @@ func near(_ a: Float, _ b: Float, _ by: Float = 0.02) -> Bool { abs(a - b) <= ab
     let parent = MDLObject(), child = MDLObject(); parent.name = "a"; child.name = "b"; parent.addChild(child); parent.transform = t; child.transform = t
     check(MDLTransform.globalTransform(with: child, atTime: 0) * SIMD4<Float>(0, 0, 0, 1) == [3, 6, 9, 1], "a child's place includes its parent's")
     check(child.path == "/a/b" && parent.atPath("/a/b") === child, "paths")
+    // Skies: numbers from Apple's simulator, on the sides +x, up, down and -z. The halo around the sun is a little softer in ours
+    let sky = MDLSkyCubeTexture(name: nil, channelEncoding: .float16, textureDimensions: [32, 32], turbidity: 0.5, sunElevation: 0.7, upperAtmosphereScattering: 0.4, groundAlbedo: 0.3), light = sky.texelDataWithTopLeftOrigin()!
+    func seen(_ side: Int, _ x: Int, _ y: Int) -> SIMD3<Float> { SIMD3((0..<3).map { c in Float(Float16(bitPattern: light.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: ((side * 32 + y) * 32 + x) * 8 + c * 2, as: UInt16.self) })) }) }
+    check(sky.dimensions == [32, 192] && sky.rowStride == 256 && sky.isCube && light.count == 49152, "a sky's size")
+    for (side, y, apple) in [(0, 2, SIMD3<Float>(0.02339, 0.2321, 0.5488)), (0, 14, [0.2161, 0.5386, 0.7871]), (2, 14, [0.02507, 0.1669, 0.4436]), (3, 14, [0.3679, 0.6113, 0.5317]), (5, 6, [0.323, 0.5107, 0.7168])] {
+      let ours = seen(side, 14, y); check(simd_reduce_max(abs(ours - apple)) < (side == 5 ? 0.08 : 0.06), "the sky at \(side), \(y): \(ours), Apple's \(apple)")
+    }
+    sky.sunAzimuth = .pi / 2; sky.update(); check(sky.texelDataWithTopLeftOrigin()! != light, "the sun moves")
+
     finish("ModelIO")
   }
 }

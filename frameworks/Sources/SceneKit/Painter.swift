@@ -7,9 +7,16 @@ func corners(_ b: (min: SIMD3<Float>, max: SIMD3<Float>)) -> [SIMD3<Float>] {
 }
 /// Whether a box is wholly off one side of what a camera sees.
 func outside(_ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4) -> Bool {
-  let all = corners(box).map { m * SIMD4($0, 1) }
-  for i in 0..<3 { if all.allSatisfy({ $0[i] > $0.w }) || all.allSatisfy({ $0[i] < -$0.w }) { return true } }
-  return false
+  // How far the corner that reaches farthest is over each side: a sum over the three directions, so no corner has to be looked at.
+  let middle = m * SIMD4((box.min + box.max) / 2, 1), half = (box.max - box.min) / 2, a = m.columns.0 * half.x, b = m.columns.1 * half.y, c = m.columns.2 * half.z
+  let one = SIMD3(repeating: middle.w), over = middle.xyz - one, under = middle.xyz + one
+  func most(_ sign: Float) -> SIMD3<Float> { simd_abs(a.xyz + sign * a.w) + simd_abs(b.xyz + sign * b.w) + simd_abs(c.xyz + sign * c.w) }
+  let far = over - most(-1), near = under + most(1); return far.max() > 0 || near.min() < 0
+}
+/// The same box after a turn, a move or a stretch, as wide as it needs to be.
+func covering(_ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4) -> (min: SIMD3<Float>, max: SIMD3<Float>) {
+  let middle = m.point((box.min + box.max) / 2), half = (box.max - box.min) / 2
+  let r = simd_abs(m.columns.0.xyz) * half.x + simd_abs(m.columns.1.xyz) * half.y + simd_abs(m.columns.2.xyz) * half.z; return (middle - r, middle + r)
 }
 
 // Draws a scene on the CPU. Every row band of the picture is drawn by itself, so all cores can work.
@@ -20,11 +27,11 @@ struct Shot {
 
 
 /// A material as the shaders want it.
-private struct Finish {
+private final class Finish {
   var look = Look(), values = MaterialValues(), textures: [(Int, any MTLTexture, (any MTLSamplerState)?)] = [], modifiers: Modifiers?
-  var bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int
+  var bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, thin: Bool
   init(_ m: SCNMaterial, _ g: SCNGeometry?, opacity o: Float) {
-    bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front; blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
+    thin = m.fillMode == .lines; bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front; blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
     let model: Look.Model = switch m.lightingModel { case .constant: .constant; case .lambert: .lambert; case .phong: .phong; case .physicallyBased: .physical; case .shadowOnly: .shadow; default: .blinn }
     look.model = model.rawValue
     func put(_ p: SCNMaterialProperty, _ slot: Int, _ path: WritableKeyPath<MaterialValues, PropertyValues>) {
@@ -55,11 +62,12 @@ private struct Finish {
     if !clear { look.flags |= Look.Flag.solid }
   }
 }
-private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, finish: Finish, order: Int, distance: Float, mask: Int, casts: Bool, thin: Bool }
+private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, finish: Finish, order: Int, distance: Float, mask: Int, casts: Bool }
 
 final class Painter {
   private let shot: Shot, scene: SCNScene
-  private var items: [Item] = [], lamps: [LampValues] = [], masks: [Int] = [], shadows: [Int: any MTLTexture] = [:], ambient = SIMD3<Float>.zero, eye = simd_float4x4.same, camera: SCNCamera?, plainLight = false, view = simd_float4x4.same
+  /// All items, and those that the camera sees, in the order in which they are drawn.
+  private var items: [Item] = [], seen: [Int] = [], lamps: [LampValues] = [], masks: [Int] = [], shadows: [Int: any MTLTexture] = [:], ambient = SIMD3<Float>.zero, eye = simd_float4x4.same, camera: SCNCamera?, plainLight = false, view = simd_float4x4.same
   private(set) var project = simd_float4x4.same
   private var lens = simd_float4x4.same
   static var drawnFaces = 0, drawnNodes = 0
@@ -81,6 +89,17 @@ final class Painter {
     let (world, lens) = Painter.eye(scene, shot.pointOfView, shot.time)
     let p = world.parts; eye = simd_float4x4(position: p.position, p.turn, scale: .one); camera = lens; view = eye.inverse; SCNBillboardConstraint.camera = eye
     var lights: [(SCNLight, simd_float4x4)] = [], reach: (Float, Float) = (.infinity, 0), casters: (min: SIMD3<Float>, max: SIMD3<Float>)?
+    // Many nodes often share a few materials.
+    struct Same: Hashable { var material: ObjectIdentifier, geometry: ObjectIdentifier?, opacity: Float }
+    // What is seen, if that doesn't depend on how far the scene reaches
+    let whole = lens.automaticallyAdjustsZRange ? nil : lens.projection(Float(shot.width) / Float(max(shot.height, 1))) * view, bare = SCNMaterial()
+    items.reserveCapacity(canvas.count)
+    var finishes: [Same: Finish] = [:], last: (Same, Finish)?
+    func finish(_ m: SCNMaterial, _ g: SCNGeometry, _ opacity: Float) -> Finish {
+      let key = Same(material: ObjectIdentifier(m), geometry: g.shaderModifiers?.isEmpty == false ? ObjectIdentifier(g) : nil, opacity: opacity)
+      if let last, last.0 == key { return last.1 }
+      let one = finishes[key] ?? Finish(m, g, opacity: opacity); finishes[key] = one; last = (key, one); return one
+    }
     func visit(_ n: SCNNode, _ up: simd_float4x4, _ opacity: Float) {
       if n.isHidden { return }
       let pose = n.seen(at: shot.time), alpha = opacity * max(0, min(1, pose.opacity)); if alpha <= 0 { return }
@@ -90,28 +109,33 @@ final class Painter {
         let first = g.mesh.box, center = m.point((first.min + first.max) / 2), distance = simd_length(center - eye.columns.3.xyz)
         if let levels = g.levelsOfDetail, let level = levels.filter({ $0.worldSpaceDistance > 0 && Float($0.worldSpaceDistance) <= distance }).max(by: { $0.worldSpaceDistance < $1.worldSpaceDistance }) { if let other = level.geometry { g = other } else { return n.childNodes.forEach { visit($0, m, alpha) } } }
         let (mesh, m) = n.shape(g, m, at: shot.time)
-        for corner in corners(mesh.box) {
-          let p = m.point(corner), z = -view.point(p).z
-          reach = (min(reach.0, z), max(reach.1, z)); if n.castsShadow, !(g is SCNFloor) { casters = casters.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
-        }
+        let shades = n.castsShadow && SCNLight.anyShadows
+        if let whole, !shades, n.clouds.isEmpty, outside(mesh.box, whole * m) { for c in n.children { visit(c, m, alpha) }; return }
+        let ahead = covering(mesh.box, view * m); reach = (min(reach.0, -ahead.max.z), max(reach.1, -ahead.min.z))
+        if shades, !(g is SCNFloor) { let b = covering(mesh.box, m); casters = casters.map { (simd_min($0.min, b.min), simd_max($0.max, b.max)) } ?? b }
         for part in mesh.parts.indices {
-          let material = g.material(for: part) ?? SCNMaterial()
-          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, finish: Finish(material, g, opacity: alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow, thin: material.fillMode == .lines))
+          let material = g.material(for: part) ?? bare
+          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, finish: finish(material, g, alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
         }
       }
       for cloud in n.clouds {
         cloud.draw(cloud.frame ?? m, eye, shot.time) { mesh, one in
-          var finish = Finish(one.system.material, nil, opacity: alpha); finish.clear = true; finish.look.flags &= ~Look.Flag.solid; one.shape.materials = []
-          for corner in corners(mesh.box) { let z = -view.point(corner).z; reach = (min(reach.0, z), max(reach.1, z)) }
-          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, finish: finish, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false, thin: false))
+          let finish = Finish(one.system.material, nil, opacity: alpha); finish.clear = true; finish.look.flags &= ~Look.Flag.solid; one.shape.materials = []
+          let ahead = covering(mesh.box, view); reach = (min(reach.0, -ahead.max.z), max(reach.1, -ahead.min.z))
+          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, finish: finish, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false))
         }
       }
-      for c in n.childNodes { visit(c, m, alpha) }
+      for c in n.children { visit(c, m, alpha) }
     }
-    visit(scene.rootNode, .same, 1)
+    visit(scene.rootNode, .same, 1); canvas.count = items.count
     self.lens = lens.projection(Float(shot.width) / Float(max(shot.height, 1)), reach: reach); project = self.lens * view
     // First what covers, from the front; then what lets light through, from the back.
-    items.sort { ($0.order, $0.finish.clear ? 1 : 0, $0.finish.clear ? -$0.distance : $0.distance) < ($1.order, $1.finish.clear ? 1 : 0, $1.finish.clear ? -$1.distance : $1.distance) }
+    struct Turn { var order: Int, clear: Bool, distance: Float, index: Int }
+    var turns: [Turn] = []; turns.reserveCapacity(items.count)
+    for (i, item) in items.enumerated() where !outside(item.mesh.box, project * item.world) { let clear = item.finish.clear; turns.append(Turn(order: item.order, clear: clear, distance: clear ? -item.distance : item.distance, index: i)) }
+    turns.sort { $0.order != $1.order ? $0.order < $1.order : $0.clear != $1.clear ? $1.clear : $0.distance != $1.distance ? $0.distance < $1.distance : $0.index < $1.index }
+    seen = turns.map(\.index)
+    group()
 
     // What is around a scene lights it too, so such a scene gets no light of its own.
     if shot.defaultLight, scene.lightingEnvironment.contents == nil, !lights.contains(where: { $0.0.type != .ambient && $0.0.type != .probe }) { let ahead = SCNLight(); ahead.type = .directional; lights.append((ahead, eye)); plainLight = true }
@@ -127,6 +151,24 @@ final class Painter {
         lamps.append(lamps[free]); masks.append(masks[free]); lamps[free] = lamp; masks[free] = light.categoryBitMask; continue
       }
       lamps.append(lamp); masks.append(light.categoryBitMask)
+    }
+  }
+
+  /// Whether two items differ only in their places, so that they can be drawn at once.
+  private func alike(_ a: Item, _ b: Item) -> Bool { a.finish === b.finish && a.mesh === b.mesh && a.part == b.part && a.mask == b.mask && a.order == b.order }
+  /// Brings items that are alike together, where many of them cover what is behind. They stay roughly in their order from the front.
+  private func group() {
+    struct Like: Hashable { var finish: ObjectIdentifier, mesh: ObjectIdentifier, part: Int, mask: Int }
+    let end = seen.firstIndex { items[$0].finish.clear || items[$0].order != items[seen[0]].order } ?? seen.count; guard end > 256 else { return }
+    let slab = max(256, (end + 7) / 8)
+    for start in stride(from: 0, to: end, by: slab) {
+      let range = start..<min(start + slab, end); var kinds: [Like: Int] = [:], lists: [[Int]] = [], last: (item: Item, kind: Int)?
+      for index in seen[range] {
+        let item = items[index]; if let last, alike(last.item, item) { lists[last.kind].append(index); continue }
+        let like = Like(finish: ObjectIdentifier(item.finish), mesh: ObjectIdentifier(item.mesh), part: item.part, mask: item.mask), kind = kinds[like] ?? lists.count
+        if kind == lists.count { kinds[like] = kind; lists.append([]) }; lists[kind].append(index); last = (item, kind)
+      }
+      seen.replaceSubrange(range, with: lists.joined())
     }
   }
 
@@ -167,7 +209,7 @@ final class Painter {
 
   func picture() -> CGImage? {
     guard let t = draw() else { return nil }
-    return _simPixels(t, opaque: false, linear: false) { CGImage._sim(rgba: $0, width: t.width, height: t.height, bytesPerRow: $1, opaque: isOpaque) }
+    return _simPixels(t, opaque: false, linear: false) { if canvas.keepsBelow { canvas.below = Below($0, t.width, t.height, $1) }; return CGImage._sim(rgba: $0, width: t.width, height: t.height, bytesPerRow: $1, opaque: isOpaque) }
   }
   private var isOpaque: Bool { shot.background.w >= 0.999 }
 
@@ -208,29 +250,36 @@ final class Painter {
     Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
     var faces = 0, nodes = Set<ObjectIdentifier>()
     // The background comes after what covers it, unless that leaves no trace in the depths.
-    let late = items.allSatisfy { $0.finish.clear || $0.finish.writes && $0.order == 0 }
+    let late = seen.allSatisfy { let item = items[$0]; return item.finish.clear || item.finish.writes && item.order == 0 }
     func drawSky() { self.sky(e, format); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
     if sky, !late { drawSky() }
-    for item in items {
-      if sky, item.finish.clear || item.order > 0 { drawSky() }
-      let mesh = item.mesh, part = mesh.parts[item.part], all = project * item.world; if part.faces.isEmpty || outside(mesh.box, all) { continue }
+    let places = placed(); if let places { e.setVertexBuffer(places, offset: 0, index: 1) }
+    var at = 0
+    while at < seen.count {
+      let item = items[seen[at]]; if sky, item.finish.clear || item.order > 0 { drawSky() }
+      let mesh = item.mesh, part = mesh.parts[item.part], quads = drawsQuads(item); if part.faces.isEmpty { at += 1; continue }
+      // Those that follow and differ only in their places are drawn along.
+      let own = item.finish.modifiers != nil; var count = 1
+      if !quads, !own { while at + count < seen.count, alike(item, items[seen[at + count]]) { count += 1 } }
+      defer { at += count }
+      for i in at..<at + count { nodes.insert(ObjectIdentifier(items[seen[i]].node)) }
       var values = item.finish.values
       for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
-      let quads = drawsQuads(item); var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
+      var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
       if made == nil, modified != nil {   // As Apple's, what can't be built is drawn in magenta.
         modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
       }
       guard let made else { continue }
-      nodes.insert(ObjectIdentifier(item.node))
       e.setRenderPipelineState(made); e.setDepthStencilState(Drawing.depth(reads: item.finish.reads, writes: item.finish.writes, equal: item.finish.clear))
       e.setCullMode(quads || item.finish.bothSides ? .none : item.finish.frontCulled ? .front : .back); e.setFrontFacing(.counterClockwise)
       e.setFragmentBytes(&values, length: MemoryLayout<MaterialValues>.stride, index: 2)
       for (slot, picture, sampler) in item.finish.textures { e.setFragmentTexture(picture, index: slot); if let sampler { e.setFragmentSamplerState(sampler, index: slot) } }
-      let modelView = view * item.world, inverse = item.world.inverse, box = mesh.box
-      var node = NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: modified == nil ? .same : (projection * modelView).inverse, box: box, worldBox: box)
-      if modified != nil { let all = corners(box).map(item.world.point); node.worldBox = all.dropFirst().reduce((all[0], all[0])) { (simd_min($0.0, $1), simd_max($0.1, $1)) } }
-      e.setVertexBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1); e.setFragmentBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1)
-      if let modified { modified.bind(e, item.node, item.geometry, item.geometry.material(for: item.part)) }
+      if let modified {
+        let modelView = view * item.world, inverse = item.world.inverse, box = mesh.box
+        var node = NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: (projection * modelView).inverse, box: box, worldBox: covering(box, item.world))
+        e.setVertexBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1); e.setFragmentBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1)
+        modified.bind(e, item.node, item.geometry, item.geometry.material(for: item.part))
+      } else if let places { e.setVertexBuffer(places, offset: at * MemoryLayout<PlaceValues>.stride, index: 1) }
       if quads {
         let list = self.quads(item, part); faces += list.count / 3; guard let b = list.withUnsafeBytes({ $0.count == 0 ? nil : Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }) else { continue }
         e.setVertexBuffer(b, offset: 0, index: 2); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: list.count); continue
@@ -238,7 +287,7 @@ final class Painter {
       let b = mesh.buffers; guard let indices = b.faces[item.part] else { continue }
       e.setVertexBuffer(b.points, offset: 0, index: 2); e.setVertexBuffer(b.normals, offset: 0, index: 3); e.setVertexBuffer(b.places, offset: 0, index: 4); if b.colors != nil { e.setVertexBuffer(b.colors, offset: 0, index: 5) }
       if modified != nil { e.setVertexBuffer(mesh.tangents, offset: 0, index: 6); e.setVertexBuffer(b.places, offset: 0, index: 7) }
-      e.drawIndexedPrimitives(type: .triangle, indexCount: part.faces.count / 3 * 3, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0); faces += part.faces.count / 3
+      e.drawIndexedPrimitives(type: .triangle, indexCount: part.faces.count / 3 * 3, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0, instanceCount: count); faces += part.faces.count / 3 * count
     }
     if sky { drawSky() }
     e.endEncoding(); if let effects, let whole, let end { effects.run(buffer, canvas, whole, depths, to: end) }
@@ -247,7 +296,17 @@ final class Painter {
     return end
   }
 
-  private func drawsQuads(_ item: Item) -> Bool { let type = item.mesh.parts[item.part].type; return item.thin || type == .line || type == .point }
+  /// Where each item that is seen stands before the camera
+  private func placed() -> (any MTLBuffer)? {
+    guard !seen.isEmpty, let made = Drawing.device.makeBuffer(length: seen.count * MemoryLayout<PlaceValues>.stride, options: []) else { return nil }
+    let to = made.contents().assumingMemoryBound(to: PlaceValues.self)
+    for (i, index) in seen.enumerated() {
+      let m = view * items[index].world, (x, y, z) = (m.columns.0.xyz, m.columns.1.xyz, m.columns.2.xyz), a = simd_cross(y, z), size = simd_dot(x, a), k = size == 0 ? 0 : 1 / size
+      to[i] = PlaceValues(view: m, normal: simd_float4x4(columns: (SIMD4(a * k, 0), SIMD4(simd_cross(z, x) * k, 0), SIMD4(simd_cross(x, y) * k, 0), .zero)))
+    }
+    return made
+  }
+  private func drawsQuads(_ item: Item) -> Bool { let type = item.mesh.parts[item.part].type; return item.finish.thin || type == .line || type == .point }
   private func way(_ item: Item, fogged: Bool, around: Int32, samples: Int, format: MTLPixelFormat, opaque: Bool) -> Way {
     var look = item.finish.look; let quads = drawsQuads(item)
     if fogged { look.flags |= Look.Flag.fog }; if !shadows.isEmpty { look.flags |= Look.Flag.shadows }; if !item.mesh.colors.isEmpty { look.flags |= Look.Flag.colors }
