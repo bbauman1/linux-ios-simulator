@@ -992,6 +992,8 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: StructDeclSyntax) { path.removeLast() }
     override func visit(_ n: EnumDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.name.text); return .visitChildren }
     override func visitPost(_ n: EnumDeclSyntax) { path.removeLast() }
+    override func visit(_ n: ActorDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.name.text); return .visitChildren }
+    override func visitPost(_ n: ActorDeclSyntax) { path.removeLast() }
     override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { share(n); path.append(n.extendedType.trimmedDescription); return .visitChildren }
     /// An Objective-C protocol conforms to itself, so `extension Array where Element: MKAnnotation` also serves [MKAnnotation]. Here it gets an extension of its own.
     private func share(_ n: ExtensionDeclSyntax) {

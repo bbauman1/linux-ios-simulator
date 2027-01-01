@@ -44,7 +44,6 @@ extension MPVolumeView {
   public var isWirelessRouteActive: Bool { get { _simKept(self, "isWirelessRouteActive") ?? false } set { _simKeep(self, "isWirelessRouteActive", newValue) } }
 }
 extension MPNowPlayingSession {
-  public func becomeActiveIfPossible(completion: ((Bool) -> Void)? = nil) { completion?(false) }
   @discardableResult public func becomeActiveIfPossible() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in becomeActiveIfPossible(completion: { x in done.resume(returning: x) }) } }
 }
 extension MPAdTimeRange {

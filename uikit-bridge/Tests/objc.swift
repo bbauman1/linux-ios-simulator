@@ -129,6 +129,10 @@ class Fake: NSObject { @objc static func level() -> Int { 5 }; @objc func ping()
 final class Sheet: NSObject, UIAdaptivePresentationControllerDelegate {}
 final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func presentationControllerShouldDismiss(_ p: UIPresentationController) -> Bool { false } }
 
+final class Chain: NSObject {
+    var place = 0
+    @objc func next() -> Chain { let c = Chain(); c.place = place + 1; return c }
+}
 @main struct Test {
     @MainActor static func main() {
         func check(_ a: some Equatable, _ b: some Equatable, line: Int = #line) { if "\(a)" != "\(b)" { print("line \(line): \(a), not \(b)"); exit(1) } }
@@ -207,8 +211,8 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check(UIApplication.responds(to: NSSelectorFromString("sharedApplication")), true)
         check(UIApplication.responds(to: NSSelectorFromString("noSuchThing")), false)
         check((UIDevice.perform(NSSelectorFromString("currentDevice"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
-        let device: any NSObjectProtocol = UIDevice.current
-        check((device.perform(NSSelectorFromString("self"))?.takeUnretainedValue().perform(NSSelectorFromString("self"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
+        let first: any NSObjectProtocol = Chain()
+        check((first.perform(NSSelectorFromString("next"))?.takeUnretainedValue().perform(NSSelectorFromString("next"))?.takeUnretainedValue() as? Chain)?.place ?? 0, 2)
         let any: AnyObject = Animated(); check(type(of: any).description(), "test.Animated")
         print("objc: passed")
     }

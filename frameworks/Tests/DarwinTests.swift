@@ -78,6 +78,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     defer { unlink(path) }
     var status = stat(); same(stat(path, &status), 0, "stat")
     check(abs(status.st_mtimespec.tv_sec - time(nil)) < 5 && status.st_birthtimespec.tv_sec <= status.st_mtimespec.tv_sec, "st_mtimespec")
+    let opened = open(path, O_RDONLY); var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    same(name.withUnsafeMutableBufferPointer { fcntl(opened, F_GETPATH, $0.baseAddress!) }, 0, "the path of an open file")
+    same(name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }, URL(fileURLWithPath: path).resolvingSymlinksInPath().path, "its path")
+    check(fcntl(opened, F_GETFL) >= 0 && close(opened) == 0, "fcntl")
     if setxattr(path, "com.example.a", "hello", 5, 0, 0) == 0 {
       var value = [UInt8](repeating: 0, count: 10)
       same(getxattr(path, "com.example.a", &value, 10, 0, 0), 5, "attribute size")

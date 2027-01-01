@@ -1,6 +1,7 @@
 // Names of MediaPlayer that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import AVFoundation
 import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("MediaPlayer: \(what) does not work on Linux yet") }
@@ -104,6 +105,11 @@ extension MPVolumeView {
   public func setRouteButtonImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
 }
 open class MPNowPlayingSession: NSObject, @unchecked Sendable {
+  open private(set) var players: [AVPlayer] = []
+  public init(players: [AVPlayer]) { self.players = players; super.init() }
+  open func addPlayer(_ player: AVPlayer) { if !players.contains(player) { players.append(player) } }
+  open func removePlayer(_ player: AVPlayer) { players.removeAll { $0 == player } }
+  open func becomeActiveIfPossible(completion: ((Bool) -> Void)? = nil) { isActive = true; canBecomeActive = true; delegate?.nowPlayingSessionDidChangeActive(self); completion?(true) }
   open weak var delegate: (any MPNowPlayingSessionDelegate)? = nil
   open var isActive: Bool = false
   open var canBecomeActive: Bool = false
