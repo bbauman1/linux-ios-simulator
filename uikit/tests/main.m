@@ -2320,6 +2320,18 @@ static void TestDocumentFormats(void) {
 @interface UILabel (Cut)
 - (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n;
 @end
+static void TestConstraintInWeakOutlet(void) {
+  UIView *page = [UIView new], *button = [UIView new]; [page addSubview:button];
+  @autoreleasepool {
+    __weak NSLayoutConstraint *outlet = [button.trailingAnchor constraintEqualToAnchor:page.trailingAnchor constant:-8];
+    CHECK(outlet != nil);
+    if (outlet) [NSLayoutConstraint activateConstraints:@[outlet]];
+    CHECK(outlet.active);
+  }
+  __weak NSLayoutConstraint *unused;
+  @autoreleasepool { unused = [button.topAnchor constraintEqualToAnchor:page.topAnchor]; }
+  CHECK(unused == nil);
+}
 static void TestLabelSettingsByName(void) {
   UILabel *from = [UILabel new], *to = [UILabel new];
   from.numberOfLines = 3; from.minimumScaleFactor = 0.5; from.textAlignment = NSTextAlignmentCenter;
@@ -11579,7 +11591,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
