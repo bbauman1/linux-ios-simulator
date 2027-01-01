@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000182,
-   "branch": "uikit-bridge/objc-compiler",
-   "sha": "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
-   "title": "Watch an app's own properties with stock Swift; side menus, unit texts and gestures around UIKit views",
-   "body": "With stock Swift, an app can now watch changes of its own properties. This was listed as something only the Objective-C compiler can do.\n\n- simrewrite gives each stored `dynamic` property a `didSet` that tells the watchers, and passes on the name behind each key path given to `observe`, `publisher(for:)`, `willChangeValue(for:)` and `didChangeValue(for:)`.\n- `observe`, `addObserver` with `observeValue`, and Combine's `publisher(for:)` work for classes that derive from NSObject, also over several steps (`\\.player?.rate`) and for `@objc dynamic` properties that apps add to UserDefaults.\n- An operation that keeps its state in one `dynamic` property tells its queue when it's finished. Before, the queue waited forever.\n- `setValue(_:forKey:)` and `value(forKey:)` find the stored `@objc` properties of an app's own classes. Before, they stopped the app.\n- Framework objects, such as a Bluetooth manager, are still asked ten times a second, as main does since HealthKit's latest change. Both ways share one `observe`.\n- `#selector(SomeDelegate.method)` gives the name in Objective-C, and delegates that are known only by their protocol answer `isKind(of:)` and `conforms(to:)`.\n- A `switch` over an optional text trait, such as `keyboardAppearance` with `case .dark?`, compiles (IQKeyboardManager).\n\nIn UIKit and the layer under SwiftUI, for both compilers:\n- When an app's transition moves the page behind into the container, that page stays there until the presentation ends. It was moved back after the animation, so SideMenu's page jumped.\n- A view with a negative `zPosition` stays above the tiles of a pattern background. SideMenu's rows were hidden behind them.\n- A `UIGestureRecognizerRepresentable` around a UIKit view gets the touches that begin inside that view.\n\nWith the Objective-C compiler:\n- `#imageLiteral` and `#colorLiteral` (SideMenu's example app)\n- `NSObject.description` as a selector (FlyHUD's example compiles with it, but still needs the next compiler version to link)\n- `MassFormatter` is a `Formatter`, unit formatters accept a plain number, and `NumberFormatter.currencySymbol` isn't optional. The unit formatters gave empty texts, and now give the same ones as with stock Swift (Eureka's example app)\n\nTested: all of UIKit's tests, with new ones for the side menu, the pattern background and the names; the new own-properties, delegate-names and recognizers programs with stock Swift. The other programs in uikit-bridge/Tests passed before the last merge with main, and the merge check runs them again. SideMenu's and Eureka's example apps build from their unmodified projects with the Objective-C compiler and open without a network; I tapped into SideMenu's menu and Eureka's formatters and looked at the pictures. IQKeyboardManager's demo wasn't built.\n\nAlso: a release run shows a note that names the frameworks that don't compile for apps with Objective-C. The checks before a merge don't cover those.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798690907.5137088,
-   "hurry": false,
-   "ok": "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
-   "on": "ac44ddcde54c0138f93b32997e4fab6a713de294"
-  },
-  {
    "pr": 1000197,
    "branch": "sound/apps",
    "sha": "a30a02578736db37afb57bd3f8a146a54d5b4573",
@@ -120,13 +109,14 @@
   "1000114": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000126": "setup or the test apps fail on your branch together with main at 13d8387. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt swift in 0 s\nBuilt icons in 2 s\nBuilt viewer in 3 s\nBuilt renderer in 14 s\nBuilt objc-runtime in 34 s\nBuilt os in 3 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n 4 | // Our own compiler uses this file as well, on top of UIKit's images (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Font.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecate\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | // Our own compiler uses this file as well, on top of UIKit's Core Graphics (compiler/overlay/CoreGraphics).\n\nSources/CoreGraphics/Image.swift:2:22: warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecat\n  1 | import Foundation\n  2 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'CoreGraphics' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  3 | \n  4 | public enum CGImageAlphaInfo: UInt32, Sendable {\n\nSources/CoreGraphics/Members.swift:4:8: error: no such module 'FoundationAdditions'\n 2 | import Foundation\n 3 | import CoreFoundation\n 4 | import FoundationAdditions\n   |        `- error: no such module 'FoundationAdditions'\n 5 | \n 6 | extension CGContext {\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/FoundationAdditions/Coding.swift:62:15: error: invalid redeclaration of 'localizedString(forLocaleIdentifier:)'\nSources/FoundationAdditions/Coding.swift:63:15: error: invalid redeclaration of 'localizedString(forLanguageCode:)'\nSources/FoundationAdditions/Coding.swift:64:15: error: invalid redeclaration of 'localizedString(forCountryCode:)'\nSources/FoundationAdditions/Coding.swift:65:15: error: invalid redeclaration of 'localizedString(forScriptCode:)'\nSources/FoundationAdditions/Coding.swift:66:15: error: invalid redeclaration of 'localizedString(forVariantCode:)'\nSources/FoundationAdditions/Coding.swift:67:15: error: invalid redeclaration of 'localizedString(forCurrencyCode:)'\nSources/FoundationAdditions/Coding.swift:68:15: error: invalid redeclaration of 'localizedString(forCollationIdentifier:)'\nSources/FoundationAdditions/Coding.swift:69:15: error: invalid redeclaration of 'localizedString(forCollatorIdentifier:)'\nSources/AppTrackingTransparency/AppTrackingTransparency.swift:2:8: error: no such module 'FoundationAdditions'\nSources/LocalAuthentication/Members.swift:4:8: error: no such module 'FoundationAdditions'\nSources/CFNetwork/Members.swift:5:8: error: no such module 'FoundationAdditions'\nSources/JavaScriptCore/Members.swift:4:8: error: no such module 'FoundationAdditions'\nBuilt simbuild in 115 s\nBuilt foundation in 129 s",
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
-  "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again"
+  "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
+  "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798841662.6419423,
-  "beat": 1798841662.6419425
+  "since": 1798841667.0154374,
+  "beat": 1798841667.0154374
  },
  "limit": 8,
  "runs": [
@@ -189,20 +179,6 @@
    ],
    "since": 1798841204.5457776,
    "beat": 1798841632.7443957
-  },
-  {
-   "by": "5e847890",
-   "kind": "train",
-   "prs": [
-    1000182,
-    1000211
-   ],
-   "shas": [
-    "45d0d7a19ab97e9b1560f766f5a9176e67f556f9",
-    "18aa4c4b0adb1a08ea31c79d4cf641919c418173"
-   ],
-   "since": 1798841653.355564,
-   "beat": 1798841653.3555644
   }
  ],
  "failed": [],
@@ -554,7 +530,8 @@
   "1000213": 666
  },
  "clashed": [
-  "mapkit/shared-names"
+  "mapkit/shared-names",
+  "uikit-bridge/objc-compiler"
  ],
  "behind": [
   [
