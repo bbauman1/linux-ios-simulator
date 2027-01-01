@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000233,
+   "branch": "frameworks/system-modules",
+   "sha": "a3dd24ae2e2b78246667d3e1c4b5b4efdefd983b",
+   "title": "CKSyncEngine, Core Data and SwiftData history, network connections, BNNS, dynamic model profiles and a fuller document browser",
+   "body": "**New**\n- **Core Data**: merge policies of an app's own, persistent history (tokens, authors, tombstones, deleting it, expired tokens, remote change notifications), undo and redo, also past a save, and store metadata that can be written.\n- **SwiftData**: models that inherit from models, history with `fetchHistory`, `deleteHistory`, tokens that fit after a restart, `preserveValueOnDeletion`, `HistoryObserver`. Stores announce saves under Core Data's name too.\n- **RealityKit**: types belong to the main actor as Apple's do, checked in Swift 5 and 6 mode.\n- **Spatial**: scaling and `unapplying` work. Generated names had hidden the ones that were there.\n- **Core ML**: the numbers of an `MLMultiArray` as a buffer.\n- **AVFoundation and Core Media**: details of assets and tracks, cursors through samples, ready sample and block buffers.\n- **Network**: `NetworkConnection`, `NetworkListener` and `NetworkBrowser` with TCP, UDP, TLS, WebSocket, TLV and Coder. QUIC and DTLS fail with an error. Listeners with TLS and on a fixed port are tested.\n- **Foundation Models**: dynamic instructions and profiles, session properties.\n- **Objective-C habits**: `isSubclass(of:)` and `superclass()` on any class, protocols by name, `Foundation.UndoManager` and similar names with their module.\n- **Documents and text**: `UIDocumentBrowserViewController.renameDocument`, dictation placeholders, `NSString.stringEncoding(for:)`, `NSTextStorage.mutableString`, `perform(_:on:with:waitUntilDone:)`.\n\n- **Accelerate**: BNNS with array descriptors, activations, reductions, best matches, matrices, gathering, scattering and the layers for these. Convolutions, pooling, normalization, attention and training are missing.\n- **UIKit's document browser**: files open out of their row, importing, an app's own menu actions, the first types and titles that an app asks for.\n- **App Intents**: long running and cancellable intents with progress. **Foundation**: Apple's words for a `Progress`, sockets with Apple's constants.\n- **Rewriter**: `responds(to:)` and `forwardingTarget(for:)` overridden in an extension, `$0` inside `defer`.\n\n- **CloudKit**: `CKSyncEngine` really syncs with the store that stands in for iCloud: pending changes, batches, conflicts, scopes, saved state, by itself or when asked. Two engines in one app see each other's changes. The tests of Apple's public sample pass if its initializer gets 20 ms to finish.\n- **Darwin**: `renamex_np`, `copyfile`, `clonefile`, `UTIME_OMIT`, `st_flags`, `DIR` and fcntl's `F_FULLFSYNC`, `F_NOCACHE` and `F_GETPATH` on the stock compiler too.\n\n**Changed**\n- SwiftData's history is now kept in the store with authors, tombstones and changed properties. It replaces the version on main that lasted as long as the app ran; that version's tests pass.\n\n**Fixed**\n- A SceneKit view at rest was drawn again and again if it used default lighting: about 2.5 processor cores for a picture that didn't change. Now none.\n- `canRedo` asked from a checkpoint observer no longer goes round in circles, undo and redo buttons of apps with text views keep up, a text view inside a view that hands on its undo manager has its own, and a scene session has its configuration while the app delegate is asked.\n- A copied node tree with a skin moves with its own bones, `AVAudioFormat` keeps the codec data of a format description, and nothing from before a `flush()` is heard after it.\n- Barcodes in soft and dim pictures are read.\n- `FileManager.replaceItemAt` without a backup name lost both files. That comes from Swift's own Foundation on Linux.\n- A subclass can override delegate methods that its superclass has in an extension.\n- `./tapsim build` finds `getxattr` and its relatives.\n\n**Tests**: 39 for `CKSyncEngine`, 44 for BNNS, 39 for Core Data's history, 33 for undo, 29 for SwiftData's history, 51 for the new Network types, 25 for dynamic profiles, 40 for asset details, 33 for ready buffers, and the older ones of each module.",
+   "since": 1798847644.7527986
+  },
+  {
    "pr": 1000231,
    "branch": "apps/untried-swiftui-3",
    "sha": "174d5add4c83f4cd0d32dfb9f587b1383ed71fb2",
@@ -74,8 +82,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847628.1521976,
-  "beat": 1798847628.1521976
+  "since": 1798847647.3528214,
+  "beat": 1798847647.3528216
  },
  "limit": 8,
  "runs": [
@@ -355,7 +363,7 @@
   1000218,
   1000206
  ],
- "last": 1000232,
+ "last": 1000233,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -514,7 +522,6 @@
   "glass/charts-3d",
   "ipad/more-tab",
   "sound/apps",
-  "frameworks/system-modules",
   "sound/watch-by-name",
   "apps/objc-gaps"
  ],
