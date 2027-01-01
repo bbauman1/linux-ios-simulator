@@ -22,17 +22,24 @@ import Testing
             #expect(widths.contains(try #require(h.element(label: "j")).frame[2]))
         }
     }
-    /// The page below a full sheet keeps the window's color, although the window behind it turns black.
+    /// The page below a full sheet keeps the window's color, although the window behind it turns black. Also while the sheet goes.
     @Test func pagesBelowSheetsKeepTheirColor() throws {
         struct Page: View {
             @State var isOpen = false
-            var body: some View { Button("Open") { isOpen = true }.sheet(isPresented: $isOpen) { Text("Sheet") } }
+            var body: some View { Button("Open") { isOpen = true }.sheet(isPresented: $isOpen) { Button("Close") { isOpen = false } } }
         }
-        let h = phone(Page(), ios: 18)
-        h.tap(h.element(label: "Open")); h.advance(to: 5)
-        func card(_ node: RenderNode) -> RenderNode? { node.clip != nil && node.transforms.contains { if case .scale(let x, _, _) = $0 { x < 0.95 } else { false } } ? node : node.children.lazy.compactMap(card).first }
-        let back = try #require(card(h.render(at: 5))).children[0]
-        guard case .shape(_, .color(let color), _) = back.content else { Issue.record("\(back.content)"); return }
-        #expect(back.opacity == 1 && color.red == 1 && color.opacity == 1)
+        let h = phone(Page(), ios: 18), animator = Animator()
+        func commit(_ time: Double) { animator.update(h.render(at: time), animation: h.animation, at: time) }
+        func card(_ node: RenderNode) -> RenderNode? { node.clip != nil && node.transforms.contains { if case .scale(let x, _, let anchor) = $0 { x < 0.999 && anchor == .top } else { false } } ? node : node.children.lazy.compactMap(card).first }
+        func keepsColor(_ time: Double) throws {
+            let back = try #require(card(animator.frame(at: time))?.children.first)
+            guard case .shape(_, .color(let color), _) = back.content else { Issue.record("\(time) \(back.content)"); return }
+            #expect(back.opacity > 0.99 && color.red == 1 && color.opacity == 1, "\(time) \(back.opacity)")
+        }
+        commit(0)
+        h.tap(h.element(label: "Open")); commit(1)
+        for time in [1.05, 1.2, 2] { try keepsColor(time) }
+        h.tap(h.element(label: "Close")); commit(3)
+        for time in [3.05, 3.2, 3.3] { try keepsColor(time) }
     }
 }

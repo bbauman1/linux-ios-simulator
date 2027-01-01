@@ -1175,11 +1175,13 @@ private final class SheetBackdropItem: UnaryItem {
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
         // The window's own color, which the black would hide otherwise.
-        var page = RenderNode(id: -id - (2 << 41), frame: card.bounds)
-        page.content = .shape(Path(page.bounds), back, ShapeDrawing())
-        page.opacity = depth > 0 ? 1 : 0
-        page.animation = black.animation
-        card.children.insert(page, at: 0)
+        if depth > 0 {
+            var page = RenderNode(id: -id - (2 << 41), frame: card.bounds)
+            page.content = .shape(Path(page.bounds), back, ShapeDrawing())
+            // There from the first moment to the last, like the black.
+            page.transition = NodeTransition(insertion: [], removal: [.opacity], removalAnimation: .linear(duration: 0.05).delay(0.35))
+            card.children.insert(page, at: 0)
+        }
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
         // Below the full height, the sheet's own shade covers the window.
