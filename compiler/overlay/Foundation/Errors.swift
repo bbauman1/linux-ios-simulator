@@ -30,6 +30,13 @@ extension Error {
   public var localizedDescription: String { (self as NSError).localizedDescription }
 }
 
+public let NSMultipleUnderlyingErrorsKey = "NSMultipleUnderlyingErrorsKey"
+extension NSError {
+  /// The one error and the several ones that led to this one.
+  public var underlyingErrors: [any Error] {
+    ((userInfo[NSUnderlyingErrorKey] as? any Error).map { [$0] } ?? []) + (userInfo[NSMultipleUnderlyingErrorsKey] as? [any Error] ?? [])
+  }
+}
 extension NSError: @retroactive @unchecked Sendable {}
 extension NSRegularExpression: @retroactive @unchecked Sendable {}
 extension DateFormatter: @retroactive @unchecked Sendable {}
