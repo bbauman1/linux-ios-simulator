@@ -451,7 +451,7 @@ public final class Planner {
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
-        output.linkFlags = linkFlags(target)
+        output.linkFlags = linkFlags(target) + (key.host ? [] : objcRuntime(for: clang))
 
         // Resources go in before the later scripts, which may change them.
         var completion = scriptStamps
@@ -1039,6 +1039,12 @@ public final class Planner {
                 let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(source.path)), \"external-contents\": \(ToolSteps.jsonString(copy))}"
                 arguments += ["-ivfsoverlay", try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n", base + ".yaml")]
             }
+            // Without the compiler that knows Objective-C, these files are C and C++ with blocks, such as an audio unit's signal
+            // processing. They get the headers of Apple's kernel, and Dispatch as Linux has it: its queues are no objects.
+            if !host, !toolchain.objcInterop {
+                arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
+                arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
+            }
         }
         // As with Apple's compiler, C++ has modules only when it is told so.
         if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
@@ -1057,6 +1063,8 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
+        // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
+        if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
@@ -1068,6 +1076,13 @@ public final class Planner {
     }
 
     // MARK: Linking
+
+    /// Counting references to blocks and catching exceptions needs the runtime of Objective-C, which UIKit runs on here in any case.
+    private func objcRuntime(for sources: [SourceFile]) -> [String] {
+        guard !toolchain.objcInterop, sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }),
+              let folder = toolchain.runtimeLibraryPaths.first(where: { Files.exists($0.appending(path: "libobjc.so.4.6")) }) else { return [] }
+        return ["-L" + folder, "-l:libobjc.so.4.6"]
+    }
 
     private func linkFlags(_ target: BuildTarget) -> [String] {
         var result: [String] = []

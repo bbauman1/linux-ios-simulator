@@ -566,12 +566,17 @@ final class PackageLoader {
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
-        return Self.downloaded(name, package: directory)
+        return Self.downloaded(name, package: directory, project: options.locations.packages)
     }
     /// SwiftPM puts what it downloads beside the folder with the packages, under the package's name in small letters.
-    static func downloaded(_ name: String, package: String) -> String? {
-        let folder = Files.onDisk(package.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(package.lastPathComponent)/\(name)"))
-        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
+    /// For a package in a folder of the project, that is in the project's folder for packages.
+    static func downloaded(_ name: String, package: String, project: String? = nil) -> String? {
+        let places = [package.deletingLastPathComponent.deletingLastPathComponent] + (project.map { [$0.appending(path: ".build"), $0.appending(path: "root-build")] } ?? [])
+        for place in places {
+            let folder = Files.onDisk(place.appending(path: "artifacts/\(package.lastPathComponent)/\(name)"))
+            if let found = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first(where: { ["xcframework", "artifactbundle"].contains($0.pathExtension) }) { return folder.appending(path: found) }
+        }
+        return nil
     }
 
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.

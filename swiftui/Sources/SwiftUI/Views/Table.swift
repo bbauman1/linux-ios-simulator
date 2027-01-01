@@ -210,8 +210,8 @@ extension ForEach: TableRowContent where Content: TableRowContent {
     public typealias TableRowBody = Never
     public var tableRowBody: Never { fatalError() }
     public var _rows: [_TableRow<Content.TableRowValue>] { data.flatMap { content($0)._rows } }
-    public init(_ data: Data, id: KeyPath<Data.Element, ID>, @TableRowBuilder<Content.TableRowValue> content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }
-    public init<V>(_ data: Data, @TableRowBuilder<V> content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID, V == Content.TableRowValue { self.init(data: data, content: content, id: { $0.id }) }
+    @_disfavoredOverload public init(_ data: Data, id: KeyPath<Data.Element, ID>, @TableRowBuilder<Content.TableRowValue> content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }
+    @_disfavoredOverload public init<V>(_ data: Data, @TableRowBuilder<V> content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID, V == Content.TableRowValue { self.init(data: data, content: content, id: { $0.id }) }
 }
 extension Section: TableRowContent where Parent: View, Content: TableRowContent, Footer: View {
     public typealias TableRowValue = Content.TableRowValue
@@ -222,14 +222,14 @@ extension Section: TableRowContent where Parent: View, Content: TableRowContent,
     }
 }
 extension Section where Parent == EmptyView, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(@TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: EmptyView(), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(@TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: EmptyView(), content: content(), footer: EmptyView()) }
 }
 extension Section where Parent == Text, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(_ title: LocalizedStringKey, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(_ title: LocalizedStringKey, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
     @_disfavoredOverload public init<V, S: StringProtocol>(_ title: S, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
 }
 extension Section where Parent: View, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(@TableRowBuilder<V> content: () -> Content, @ViewBuilder header: () -> Parent) where V == Content.TableRowValue { self.init(header: header(), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(@TableRowBuilder<V> content: () -> Content, @ViewBuilder header: () -> Parent) where V == Content.TableRowValue { self.init(header: header(), content: content(), footer: EmptyView()) }
 }
 /// The rows of a table that was made from a collection.
 public struct TableForEachContent<Data: RandomAccessCollection>: TableRowContent where Data.Element: Identifiable {

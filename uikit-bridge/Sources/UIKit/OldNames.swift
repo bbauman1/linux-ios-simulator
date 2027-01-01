@@ -149,3 +149,29 @@ extension UIActivityIndicatorView {
     @available(swift, obsoleted: 4.2, renamed: "init(style:)") public convenience init(activityIndicatorStyle: UIActivityIndicatorView.Style) { self.init(style: activityIndicatorStyle) }
     @available(swift, obsoleted: 4.2, renamed: "style") public var activityIndicatorViewStyle: UIActivityIndicatorView.Style { get { style } set { style = newValue } }
 }
+
+// More of Core Animation's constants, once plain names
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.linear") public let kCAAnimationLinear = CAAnimationCalculationMode.linear
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.discrete") public let kCAAnimationDiscrete = CAAnimationCalculationMode.discrete
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.paced") public let kCAAnimationPaced = CAAnimationCalculationMode.paced
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.cubic") public let kCAAnimationCubic = CAAnimationCalculationMode.cubic
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationCalculationMode.cubicPaced") public let kCAAnimationCubicPaced = CAAnimationCalculationMode.cubicPaced
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationRotationMode.rotateAuto") public let kCAAnimationRotateAuto = CAAnimationRotationMode.rotateAuto
+@available(swift, obsoleted: 4.2, renamed: "CAAnimationRotationMode.rotateAutoReverse") public let kCAAnimationRotateAutoReverse = CAAnimationRotationMode.rotateAutoReverse
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.nearest") public let kCAFilterNearest = CALayerContentsFilter.nearest
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.linear") public let kCAFilterLinear = CALayerContentsFilter.linear
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsFilter.trilinear") public let kCAFilterTrilinear = CALayerContentsFilter.trilinear
+@available(swift, obsoleted: 4.2, renamed: "CAGradientLayerType.axial") public let kCAGradientLayerAxial = CAGradientLayerType.axial
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerTruncationMode.none") public let kCATruncationNone = CATextLayerTruncationMode.none
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerTruncationMode.start") public let kCATruncationStart = CATextLayerTruncationMode.start
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerTruncationMode.end") public let kCATruncationEnd = CATextLayerTruncationMode.end
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerTruncationMode.middle") public let kCATruncationMiddle = CATextLayerTruncationMode.middle
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerAlignmentMode.natural") public let kCAAlignmentNatural = CATextLayerAlignmentMode.natural
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerAlignmentMode.left") public let kCAAlignmentLeft = CATextLayerAlignmentMode.left
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerAlignmentMode.right") public let kCAAlignmentRight = CATextLayerAlignmentMode.right
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerAlignmentMode.center") public let kCAAlignmentCenter = CATextLayerAlignmentMode.center
+@available(swift, obsoleted: 4.2, renamed: "CATextLayerAlignmentMode.justified") public let kCAAlignmentJustified = CATextLayerAlignmentMode.justified
+@available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.none") public let kCAScrollNone = CAScrollLayerScrollMode.none
+@available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.vertically") public let kCAScrollVertically = CAScrollLayerScrollMode.vertically
+@available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.horizontally") public let kCAScrollHorizontally = CAScrollLayerScrollMode.horizontally
+@available(swift, obsoleted: 4.2, renamed: "CAScrollLayerScrollMode.both") public let kCAScrollBoth = CAScrollLayerScrollMode.both

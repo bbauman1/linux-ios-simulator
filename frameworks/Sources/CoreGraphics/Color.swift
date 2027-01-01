@@ -153,3 +153,10 @@ public final class CGGradient: Hashable, Sendable {
         self.init((0..<count).compactMap { CGColor(colorSpace: space, components: colorComponents + $0 * n)?.srgb }, locations.map { p in (0..<count).map { Double(p[$0]) } })
     }
 }
+
+/// `#colorLiteral(…)` in code that knows only Core Graphics.
+extension CGColor: _ExpressibleByColorLiteral {
+    public convenience init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
+        self.init(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
+    }
+}

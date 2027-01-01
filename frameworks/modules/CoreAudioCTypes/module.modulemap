@@ -1,0 +1,4 @@
+module CoreAudioCTypes [system] [extern_c] {
+  header "CoreAudioCTypes.h"
+  export *
+}

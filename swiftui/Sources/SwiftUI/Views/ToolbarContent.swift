@@ -35,7 +35,7 @@ extension ToolbarItem: Identifiable where ID: Hashable {}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension Group: ToolbarContent where Content: ToolbarContent {
-    public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
+    @_disfavoredOverload public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
     public var _entries: _ToolbarEntries { _content._entries }
 }
 extension Group: CustomizableToolbarContent where Content: CustomizableToolbarContent {}

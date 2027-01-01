@@ -3510,6 +3510,7 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    check("Damascus", 400, false); check("DamascusBold", 700, false); check("HiraMinProN-W6", 600, false); check("KohinoorBangla-Semibold", 600, false);
     // Weights inside one variable font go by the names that the file gives them.
     if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
         SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);

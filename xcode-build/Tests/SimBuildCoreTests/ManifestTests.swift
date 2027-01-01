@@ -177,6 +177,20 @@ import Testing
         try FileManager.default.createDirectory(atPath: library, withIntermediateDirectories: true)
         #expect(PackageLoader.downloaded("ogg", package: folder + "/.build/checkouts/AudioKit") == library)
         #expect(PackageLoader.downloaded("opus", package: folder + "/.build/checkouts/AudioKit") == nil)
+        #expect(PackageLoader.downloaded("ogg", package: "/Projects/Player/AudioKit", project: folder) == library)
+    }
+    @Test func holdsTimers() {
+        let text = """
+            private weak var old: DispatchSourceTimer?
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.setEventHandler { [weak self, weak timer] in guard let self, let timer else { return } }
+            view.act { [weak view, weak self] in }
+            """
+        let changed = ToolSteps.holdTimers(text)
+        #expect(changed?.contains("private var old: DispatchSourceTimer?") == true)
+        #expect(changed?.contains("{ [weak self, timer = Optional(timer)] in") == true)
+        #expect(changed?.contains("[weak view, weak self]") == true)
+        #expect(ToolSteps.holdTimers("weak var a: B?") == nil)
     }
 
     @Test func readsManifestsForNewerTools() {
