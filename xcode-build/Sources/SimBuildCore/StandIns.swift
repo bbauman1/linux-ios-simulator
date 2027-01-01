@@ -62,13 +62,14 @@ public struct StandIn {
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }
     }
 
-    /// Classes without methods of their own, constants, and functions that do nothing
+    /// Classes, constants, and functions, which all do nothing
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
-        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:]
+        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:], methods: [String: [String: String]] = [:]
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
             let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
             metal += MetalNames.functions(in: text)
             classes += found.classes; constants += found.constants
+            for (name, list) in Self.methods(in: MetalNames.removed(from: text)) { methods[name, default: [:]].merge(list) { a, _ in a } }
             others.merge(Self.definitions(in: MetalNames.removed(from: text))) { a, _ in a }
             superclasses.merge(found.superclasses) { a, _ in a }
         }
@@ -77,7 +78,7 @@ public struct StandIn {
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
-            + Set(classes).sorted().map { "@implementation \($0)\n@end\n" }.joined()
+            + Set(classes).sorted().map { name in "@implementation \(name)\n" + (methods[name] ?? [:]).sorted { $0.key < $1.key }.map { $0.value + "\n" }.joined() + "@end\n" }.joined()
             + others.sorted { $0.key < $1.key }.map { $0.value + "\n" }.joined()
     }
     static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
@@ -100,8 +101,8 @@ public struct StandIn {
         }
         return (classes, constants, superclasses)
     }
-    /// C functions that give back zero, and constants that are zero, by name. What a header has only under a condition is left out.
-    static func definitions(in header: String) -> [String: String] {
+    /// A header without comments and without what it has only under a condition
+    private static func plain(_ header: String) -> String {
         var text = "", conditions: [Bool] = [], isFirst = true   // True for a guard around the whole header
         for line in header.replacing(#/\/\*(?s:.*?)\*\//#, with: "").replacing(#/\/\/[^\n]*/#, with: "").split(separator: "\n") {
             let word = line.drop { $0 == " " || $0 == "\t" }
@@ -111,12 +112,61 @@ public struct StandIn {
                 isFirst = false
             } else if conditions.allSatisfy({ $0 }) { text += line + "\n" }
         }
+        return text
+    }
+
+    /// Methods for the classes in a header, by class and selector. An initializer makes the object, the others give back nothing.
+    static func methods(in header: String) -> [String: [String: String]] {
+        var found: [String: [String: String]] = [:]
+        for block in plain(header).matches(of: #/(?m)^[ \t]*(?:[A-Z_]+\s+)*@interface\s+(?:[A-Z][A-Z0-9_]*\s*\(\s*(\w+)\s*\)\s*(?=[:(])|(\w+))((?s:.*?))@end/#) {
+            let name = String(block.1 ?? block.2 ?? "")
+            for statement in block.3.split(separator: ";") {
+                guard let start = statement.firstMatch(of: #/(?m)^[ \t]*([-+])\s*\(/#), !statement.contains(#/UNAVAILABLE|unavailable/#) else { continue }
+                var rest = statement[statement.index(before: start.range.upperBound)...].drop { $0 != "(" }
+                func skipSpace() { rest = rest.drop { $0.isWhitespace } }
+                func word() -> String { skipSpace(); let name = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }; rest = rest.dropFirst(name.count); return String(name) }
+                func type() -> String? {
+                    skipSpace(); guard rest.first == "(" else { return nil }
+                    var depth = 0
+                    for index in rest.indices {
+                        if rest[index] == "(" { depth += 1 } else if rest[index] == ")" { depth -= 1 }
+                        if depth == 0 { defer { rest = rest[rest.index(after: index)...] }; return String(rest[rest.startIndex...index]) }
+                    }
+                    return nil
+                }
+                guard let result = type() else { continue }
+                var selector = word(), signature = selector, isWhole = !selector.isEmpty
+                skipSpace()
+                while rest.first == ":" {
+                    rest = rest.dropFirst()
+                    guard let kind = type() else { isWhole = false; break }
+                    signature += ":\(kind)" + word(); selector += ":"
+                    skipSpace()
+                    let before = rest, next = word(); skipSpace()
+                    if rest.first == ":" { signature += " " + next; selector += next } else { rest = before }
+                }
+                // UIKit's own do for these.
+                guard isWhole, !["init", "initWithFrame:", "initWithCoder:", "dealloc"].contains(selector) else { continue }
+                if rest.first == "," { signature += ", ..." }
+                let isInstance = start.1 == "-", plain = result.dropFirst().dropLast().split { $0.isWhitespace }.joined(separator: " ")
+                let isItself = plain.contains("instancetype")
+                let body = isInstance && selector.hasPrefix("init") ? "return [self performSelector:@selector(init)];" : isItself && !isInstance ? "return [self performSelector:@selector(new)];"
+                    : isItself ? "return self;" : ["void", "oneway void"].contains(plain) ? "" : "return (\(plain.replacing(#/\b(nonnull|nullable|null_unspecified)\b ?/#, with: ""))){0};"
+                found[name, default: [:]][start.1 + selector] = "\(start.1) \(result)\(signature) { \(body) }"
+            }
+        }
+        return found
+    }
+
+    /// C functions that give back zero, and constants that are zero, by name
+    static func definitions(in header: String) -> [String: String] {
+        let text = plain(header)
         var found: [String: String] = [:]
         let start = #/(?m)^[ \t]*(?:extern|[A-Z][A-Z0-9_]*(?:EXTERN|EXPORT))\s+/#, macro = #/\b[A-Z][A-Z0-9_]*\s*\((\w+)\)/#
         for match in text.matches(of: start) {
             let statement = text[match.range.upperBound...].prefix { !";{}@#\"".contains($0) }
             guard text[statement.endIndex...].hasPrefix(";") else { continue }
-            let plain = String(statement).replacing(macro) { $0.1 }
+            let plain = String(statement).replacing(macro) { $0.1 }  // KIT_TYPE(Name)
             if let function = plain.prefixMatch(of: #/([\w\s*<>,]*[\s*>])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)/#) {
                 let result = function.1.split { $0.isWhitespace }.joined(separator: " ")
                 guard !result.contains("typedef"), !function.3.contains("va_list") else { continue }

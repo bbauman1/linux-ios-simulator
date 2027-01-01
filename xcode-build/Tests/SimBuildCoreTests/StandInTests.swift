@@ -107,6 +107,30 @@ final class StandInTests: XCTestCase {
                               "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
     }
 
+    func testMethodsThatDoNothing() {
+        let found = StandIn.methods(in: """
+            KIT_EXPORT
+            @interface KIT_TYPE (Server) : NSObject
+            @property(nonatomic) int port;
+            - (instancetype)init NS_UNAVAILABLE;
+            /** Starts; really. */
+            - (instancetype)initWithName:(NSString *)name
+                                    work:(nullable void (^)(NSError *))work NS_DESIGNATED_INITIALIZER;
+            + (instancetype)shared;
+            - (nullable KIT_TYPE(Server) *)next;
+            - (void)stop:(BOOL)now KIT_DEPRECATED("old");
+            @end
+            @interface Server (More)
+            - (CGSize)size;
+            @end
+            """)
+        XCTAssertEqual(found, ["Server": [
+            "-initWithName:work:": "- (instancetype)initWithName:(NSString *)name work:(nullable void (^)(NSError *))work { return [self performSelector:@selector(init)]; }",
+            "+shared": "+ (instancetype)shared { return [self performSelector:@selector(new)]; }",
+            "-next": "- (nullable KIT_TYPE(Server) *)next { return (KIT_TYPE(Server) *){0}; }",
+            "-stop:": "- (void)stop:(BOOL)now {  }", "-size": "- (CGSize)size { return (CGSize){0}; }"]])
+    }
+
     func testMetalInHeaders() {
         let header = """
             #import <MetalKit/MetalKit.h>
