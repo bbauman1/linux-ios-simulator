@@ -132,6 +132,26 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(assets.accentColor == (configuration == "Debug" ? "Accent" : nil))
     }
 
+    /// tapsim gives schemes that come down to the same target and configuration one folder.
+    @Test func schemesThatBuildTheSame() throws {
+        let folder = NSTemporaryDirectory() + "schemes-" + UUID().uuidString
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.copyItem(atPath: fixture, toPath: folder)
+        let schemes = folder + "/Sampler.xcodeproj/xcshareddata/xcschemes/"
+        let own = try String(contentsOfFile: schemes + "Sampler.xcscheme", encoding: .utf8)
+        try own.write(toFile: schemes + "Shop.xcscheme", atomically: true, encoding: .utf8)
+        let launch = try #require(own.range(of: "<LaunchAction"))
+        try (own[..<launch.lowerBound] + own[launch.lowerBound...].replacingOccurrences(of: "\"Debug\"", with: "\"Release\""))
+            .write(toFile: schemes + "Fast.xcscheme", atomically: true, encoding: .utf8)
+        func same(_ options: String...) throws -> String {
+            try runProcess([Bundle.main.bundlePath + "/simbuild", "same-build", folder, "-o", folder + "/out"] + options).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        #expect(try same() == "" && same("--scheme", "Shop") == "")
+        #expect(try same("--scheme", "Fast") == "--configuration Release")
+        #expect(try same("--scheme", "Fast", "--configuration", "Debug") == "")
+        #expect(try same("--target", "SamplerTests") == "--target SamplerTests")
+    }
+
     @Test func startsWithWhatTheSchemeSays() throws {
         let folder = NSTemporaryDirectory() + "scheme-" + UUID().uuidString
         defer { try? FileManager.default.removeItem(atPath: folder) }

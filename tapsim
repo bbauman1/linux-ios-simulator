@@ -48,6 +48,18 @@ simbuild() {  # command, app folder, options of simbuild
   local action=$1 app=$2 same; shift 2; same="$app $*"
   # With and without --target, tests are built the same way, so one folder does for both.
   [ "$action" != test ] || same=$(sed -E 's/ --target [^ ]+//g' <<< "$same")
+  # Schemes that run the same target in the same configuration share the build and the app's data, as in Xcode.
+  if [ "$action" != test ] && [[ " $* " = *" --scheme "* ]]; then
+    local words=() others=() plain work; words=("$@"); work=$(mktemp -d)
+    if plain=$("$sim/build/simbuild/release/simbuild" same-build "$app" -o "$work" "$@" 2> /dev/null); then
+      while [ ${#words[@]} -gt 0 ]; do
+        case ${words[0]} in --scheme|--target|--configuration) ;; --keep-toolchain) others+=("${words[0]}"); words=("${words[@]:1}"); continue ;; *) others+=("${words[@]:0:2}") ;; esac
+        words=("${words[@]:2}")
+      done
+      others=($plain "${others[@]}"); same="$app ${others[*]}"
+    fi
+    rm -rf "$work"
+  fi
   id=$(basename "$app")-$(printf %s "$same" | sha256sum | cut -c1-8)
   # Tests are built with another main function for the app, so they can't share its files.
   [ "$action" != test ] || id=$id-tests
