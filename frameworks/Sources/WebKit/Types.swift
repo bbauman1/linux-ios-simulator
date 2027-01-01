@@ -36,10 +36,10 @@ public struct WKError: CustomNSError, Hashable, @unchecked Sendable {
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public enum WKNavigationActionPolicy: Int, Sendable { case cancel = 0, allow, download }
 public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, download }
+public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
+public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
 #endif
-/*@objc(WKPermissionDecision)*/ public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
 /*@objc(WKMediaCaptureState)*/ public enum WKMediaCaptureState: Int, Sendable { case none = 0, active, muted }
-/*@objc(WKMediaCaptureType)*/ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
 
 /*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
 /*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject {
@@ -129,8 +129,12 @@ extension WKNavigationDelegate {
   public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {}
 }
 #endif
+#if !SIM_OBJC_RUNTIME
+public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
+#endif
 /// Downloads don't start here: a navigation that becomes one is cancelled.
 /*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject {
+  public typealias RedirectPolicy = WKDownloadRedirectPolicy
   public private(set) var originalRequest: URLRequest?
   open weak var delegate: (any WKDownloadDelegate)?
   /// The page that the download came from
@@ -141,10 +145,12 @@ extension WKNavigationDelegate {
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
   func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void)
+  func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy
   func downloadDidFinish(_ download: WKDownload)
   func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?)
 }
 extension WKDownloadDelegate {
+  public func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy { .allow }
   public func downloadDidFinish(_ download: WKDownload) {}
   public func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {}
 }
@@ -156,8 +162,9 @@ extension WKDownloadDelegate {
 /// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
 /*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
 /// The names for previews by a firm press, from before iOS 13. They are never called.
+/*@objc(WKPreviewElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has them.
 @MainActor @preconcurrency public protocol WKPreviewActionItem: UIPreviewActionItem { var identifier: String { get } }
-@MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
   func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool
   func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController?
@@ -175,8 +182,10 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String?
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
+  func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
 }
 extension WKUIDelegate {
+  @preconcurrency public func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.prompt) }
   public func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool { false }
   public func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController? { nil }
   public func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController) {}
@@ -200,6 +209,7 @@ extension WKUIDelegate {
   public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? { nil }
   @preconcurrency public func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 }
+#endif
 
 // MARK: Settings
 

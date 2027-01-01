@@ -25,12 +25,40 @@ __attribute__((swift_attr("@MainActor"))) @protocol WKNavigationDelegate <NSObje
 - (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download NS_SWIFT_NAME(webView(_:navigationResponse:didBecome:));
 @end
 
+typedef NS_ENUM(NSInteger, WKDownloadRedirectPolicy) { WKDownloadRedirectPolicyCancel, WKDownloadRedirectPolicyAllow } NS_SWIFT_SENDABLE;
 __attribute__((swift_attr("@MainActor"))) @protocol WKDownloadDelegate <NSObject>
 - (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)suggestedFilename completionHandler:(SIM_ANSWER void (^)(NSURL *_Nullable destination))completionHandler NS_SWIFT_NAME(download(_:decideDestinationUsing:suggestedFilename:completionHandler:));
 @optional
 - (void)download:(WKDownload *)download didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge completionHandler:(SIM_ANSWER void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *_Nullable))completionHandler NS_SWIFT_NAME(download(_:didReceive:completionHandler:)) __attribute__((swift_async_name("download(_:respondTo:)")));
+- (void)download:(WKDownload *)download willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request decisionHandler:(SIM_ANSWER void (^)(WKDownloadRedirectPolicy))decisionHandler NS_SWIFT_NAME(download(_:willPerformHTTPRedirection:newRequest:decisionHandler:)) __attribute__((swift_async_name("download(_:decidedPolicyForHTTPRedirection:newRequest:)")));
 - (void)downloadDidFinish:(WKDownload *)download;
 - (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(nullable NSData *)resumeData NS_SWIFT_NAME(download(_:didFailWithError:resumeData:));
+@end
+
+typedef NS_ENUM(NSInteger, WKPermissionDecision) { WKPermissionDecisionPrompt, WKPermissionDecisionGrant, WKPermissionDecisionDeny } NS_SWIFT_SENDABLE;
+typedef NS_ENUM(NSInteger, WKMediaCaptureType) { WKMediaCaptureTypeCamera, WKMediaCaptureTypeMicrophone, WKMediaCaptureTypeCameraAndMicrophone } NS_SWIFT_SENDABLE;
+@class WKContextMenuElementInfo, WKFrameInfo, WKPreviewElementInfo, WKSecurityOrigin, WKWebViewConfiguration, WKWindowFeatures;
+@protocol WKPreviewActionItem <UIPreviewActionItem>
+@property(nonatomic, readonly, copy) NSString *identifier;
+@end
+__attribute__((swift_attr("@MainActor"))) @protocol WKUIDelegate <NSObject>
+@optional
+- (nullable WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures NS_SWIFT_NAME(webView(_:createWebViewWith:for:windowFeatures:));
+- (void)webViewDidClose:(WKWebView *)webView;
+- (void)webView:(WKWebView *)webView runJavaScriptAlertPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(SIM_ANSWER void (^)(void))completionHandler;
+- (void)webView:(WKWebView *)webView runJavaScriptConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(SIM_ANSWER void (^)(BOOL result))completionHandler;
+- (void)webView:(WKWebView *)webView runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt defaultText:(nullable NSString *)defaultText initiatedByFrame:(WKFrameInfo *)frame completionHandler:(SIM_ANSWER void (^)(NSString *_Nullable_result result))completionHandler;
+// Never asked: pages get no camera, microphone or place.
+- (void)webView:(WKWebView *)webView requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(SIM_ANSWER void (^)(WKPermissionDecision decision))decisionHandler NS_SWIFT_NAME(webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:)) __attribute__((swift_async_name("webView(_:decideMediaCapturePermissionsFor:initiatedBy:type:)")));
+- (void)webView:(WKWebView *)webView requestGeolocationPermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame decisionHandler:(SIM_ANSWER void (^)(WKPermissionDecision decision))decisionHandler NS_SWIFT_NAME(webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:));
+// Nothing here shows a page's own menus yet.
+- (void)webView:(WKWebView *)webView contextMenuConfigurationForElement:(WKContextMenuElementInfo *)elementInfo completionHandler:(SIM_ANSWER void (^)(UIContextMenuConfiguration *_Nullable_result configuration))completionHandler;
+- (void)webView:(WKWebView *)webView contextMenuWillPresentForElement:(WKContextMenuElementInfo *)elementInfo;
+- (void)webView:(WKWebView *)webView contextMenuForElement:(WKContextMenuElementInfo *)elementInfo willCommitWithAnimator:(id<UIContextMenuInteractionCommitAnimating>)animator;
+- (void)webView:(WKWebView *)webView contextMenuDidEndForElement:(WKContextMenuElementInfo *)elementInfo;
+- (BOOL)webView:(WKWebView *)webView shouldPreviewElement:(WKPreviewElementInfo *)elementInfo;
+- (nullable UIViewController *)webView:(WKWebView *)webView previewingViewControllerForElement:(WKPreviewElementInfo *)elementInfo defaultActions:(NSArray<id<WKPreviewActionItem>> *)previewActions;
+- (void)webView:(WKWebView *)webView commitPreviewingViewController:(UIViewController *)previewingViewController;
 @end
 
 // Browser extensions

@@ -57,3 +57,9 @@ extension UIActivityItemSource {
   /// On iOS a function of the protocol that may be missing. Here it always is, because the share sheet shows what the placeholder is and doesn't ask.
   public var activityViewControllerLinkMetadata: ((UIActivityViewController) -> LPLinkMetadata?)? { nil }
 }
+#if SIM_OBJC_RUNTIME
+extension UIActivityItemProvider {
+  /// For subclasses to override. Nothing asks for it, as above.
+  @objc open func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? { nil }
+}
+#endif

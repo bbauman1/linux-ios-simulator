@@ -220,7 +220,10 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 - (UIColor *)resolvedStrokeColorForTintColor:(UIColor *)tintColor;
 @end
 
+typedef NS_ENUM(NSInteger, UICollectionViewCellDragState) { UICollectionViewCellDragStateNone, UICollectionViewCellDragStateLifting, UICollectionViewCellDragStateDragging } NS_SWIFT_NAME(UICollectionViewCell.DragState);
 @interface UICollectionViewCell : UICollectionReusableView
+/// Nothing calls it yet.
+- (void)dragStateDidChange:(UICollectionViewCellDragState)dragState;
 @property(nonatomic, readonly) UIView *contentView;
 @property(nullable, nonatomic, strong) UIView *backgroundView, *selectedBackgroundView;
 @property(nonatomic, getter=isSelected) BOOL selected;

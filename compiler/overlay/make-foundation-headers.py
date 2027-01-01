@@ -260,6 +260,8 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h'}
 FIXES = {
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
+    # Extensions of NSCache name its types.
+    'NSCache.h': [(r'\bKeyT\b', 'KeyType'), (r'\bValT\b', 'ObjectType')],
     'NSNetServices.h': [(r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],

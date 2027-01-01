@@ -312,3 +312,6 @@ extension UIApplication {
     }
     public func isDefault(_ category: Category) throws -> Bool { false }
 }
+
+/// The name of iOS 15.4, before it moved into UIApplication.
+public var UIApplicationOpenNotificationSettingsURLString: String { UIApplication.openNotificationSettingsURLString }

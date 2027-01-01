@@ -18,6 +18,19 @@ extension WKNavigationDelegate {
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { webView?(w, navigationAction: a, didBecome: d) }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { webView?(w, navigationResponse: r, didBecome: d) }
 }
+extension WKUIDelegate {
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil }
+  func webViewDidClose(_ w: WKWebView) { webViewDidClose?(w) }
+  func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable () -> Void) {
+    if webView?(w, runJavaScriptAlertPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) == nil { done() }
+  }
+  func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (Bool) -> Void) {
+    if webView?(w, runJavaScriptConfirmPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) == nil { done(false) }
+  }
+  func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText t: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (String?) -> Void) {
+    if webView?(w, runJavaScriptTextInputPanelWithPrompt: p, defaultText: t, initiatedByFrame: f, completionHandler: done) == nil { done(nil) }
+  }
+}
 // Swift doesn't see the initializers that an Objective-C subclass inherits from a class in Swift. A protocol's reach any subclass.
 @_silgen_name("SIMMakeWebView") private func make(_ type: AnyClass, _ frame: UnsafePointer<CGRect>, _ settings: WKWebViewConfiguration) -> Unmanaged<AnyObject>
 @MainActor @preconcurrency public protocol _WKWebViewMaking {}  // any type, because such an initializer can only replace "self" when it isn't sure to be an object

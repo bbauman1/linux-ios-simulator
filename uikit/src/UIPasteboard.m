@@ -4,6 +4,7 @@
 NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChangedNotification", UIPasteboardRemovedNotification = @"UIPasteboardRemovedNotification";
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
+UIPasteboardName const UIPasteboardNameGeneral = @"com.apple.UIKit.pboard.general";
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
 static NSData *Bytes(id v) {
@@ -24,8 +25,8 @@ static NSMutableDictionary<NSString *, UIPasteboard *> *Boards(void) {
   dispatch_once(&once, ^{ d = [NSMutableDictionary new]; });
   return d;
 }
-+ (UIPasteboard *)generalPasteboard { return [self pasteboardWithName:@"com.apple.UIKit.pboard.general" create:YES]; }
-+ (UIPasteboard *)pasteboardWithName:(NSString *)n create:(BOOL)c {
++ (UIPasteboard *)generalPasteboard { return [self pasteboardWithName:UIPasteboardNameGeneral create:YES]; }
++ (UIPasteboard *)pasteboardWithName:(UIPasteboardName)n create:(BOOL)c {
   UIPasteboard *p = Boards()[n];
   if (!p && c) { p = [UIPasteboard new]; p->_name = [n copy]; p->_items = @[]; Boards()[n] = p; }
   return p;

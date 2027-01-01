@@ -4,6 +4,8 @@
 NS_ASSUME_NONNULL_BEGIN
 /// Lasts as long as the app runs; other apps don't see it.
 typedef NSString *UIPasteboardOption NS_TYPED_ENUM NS_SWIFT_NAME(UIPasteboard.OptionsKey);
+typedef NSString *UIPasteboardName NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(UIPasteboard.Name);
+UIKIT_EXTERN UIPasteboardName const UIPasteboardNameGeneral;
 /// When the items go away (a date), and whether they stay on this device (a number).
 UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteboardOptionLocalOnly;
 @interface UIPasteboard : NSObject
@@ -11,9 +13,9 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 - (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items options:(NSDictionary<UIPasteboardOption, id> *)options;
 - (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)pasteboardTypes NS_SWIFT_NAME(contains(pasteboardTypes:));
 @property(class, nonatomic, readonly) UIPasteboard *generalPasteboard;
-+ (nullable UIPasteboard *)pasteboardWithName:(NSString *)pasteboardName create:(BOOL)create;
++ (nullable UIPasteboard *)pasteboardWithName:(UIPasteboardName)pasteboardName create:(BOOL)create;
 + (UIPasteboard *)pasteboardWithUniqueName;
-@property(nonatomic, readonly) NSString *name;
+@property(nonatomic, readonly) UIPasteboardName name;
 @property(nonatomic, readonly) NSInteger changeCount, numberOfItems;
 @property(nullable, nonatomic, copy) NSString *string;
 @property(nullable, nonatomic, copy) NSArray<NSString *> *strings;
@@ -27,7 +29,7 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 - (void)setValue:(id)value forPasteboardType:(NSString *)pasteboardType;
 - (nullable NSData *)dataForPasteboardType:(NSString *)pasteboardType;
 - (nullable id)valueForPasteboardType:(NSString *)pasteboardType;
-+ (void)removePasteboardWithName:(NSString *)pasteboardName NS_SWIFT_NAME(remove(withName:));
++ (void)removePasteboardWithName:(UIPasteboardName)pasteboardName NS_SWIFT_NAME(remove(withName:));
 - (void)addItems:(NSArray<NSDictionary<NSString *, id> *> *)items;
 @property(nullable, nonatomic, copy) NSArray<NSURL *> *URLs;
 @property(nullable, nonatomic, copy) NSArray<UIImage *> *images;
