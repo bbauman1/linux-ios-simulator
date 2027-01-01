@@ -21,16 +21,6 @@
    "on": "c4d0770695dfada686d36868cb2a0e37ec6529c0"
   },
   {
-   "pr": 1000199,
-   "branch": "rendering/engine",
-   "sha": "9fa0af77fb020b964c4b2e2350c11d703fe8d692",
-   "title": "Less drawing for large blurs and soft shadows, and no dark strip while a page is pushed",
-   "body": "Less drawing for large blurs and soft shadows, and two faults in what blurs and Canvas filters look like.\n\n**Faster**\n- A large picture with a small blur that changes from frame to frame is blurred a band of rows at a time, when its rows are drawn. The numbers for a whole screen didn't fit in any cache. This works together with the recent change that leaves out what is clear. Blurs also reuse their memory, average small cells many at once, and look at colors on all cores.\n- Pages with large soft shadows only redraw the parts that change. They used to be redrawn whole for as long as anything on the page was animated, such as a scroll indicator that fades.\n- Animations of layers that stay hidden no longer ask for new pictures.\n\n| Four cores, everything else the same | before | now |\n| --- | --- | --- |\n| Covers that turn, fade and blur, iPhone 17, CPU a picture | 47 to 50 ms | 39 to 41 ms |\n| A page with a growing blur, iPad Pro 11, CPU a picture | 37 ms | 32 ms |\n\n**Fixed**\n- iOS 27 look: while a page was pushed, a dark strip showed at the left edge of the screen, because the blur of its bar counted what lies outside the screen as black.\n- `Canvas`: a shadow or blur goes by the scale and rotation at the time of `addFilter`, not by later ones. Compared with iOS 18.0 and 27.2, see `test-apps/turned-shadow-probe`. Blurs in a row still become one.\n\nTested with the renderer's checks, the unit tests of the other libraries, the Canvas tests, and test apps 01 and 03 next to Apple's pictures.",
-   "since": 1798694663.8713553,
-   "ok": "6a7c659dd183e0e2a74d6906af5e2e04d82d5e68",
-   "on": "a6277127f05aaf50a59dc5ee6a2e9cd7d341aeaf"
-  },
-  {
    "pr": 1000201,
    "branch": "swiftui/merge",
    "sha": "a6cb87ed37309e4e6fb65fc3b7b65621c9bb576d",
@@ -109,13 +99,14 @@
   "1000138": "it conflicts with main in viewer/link/simlink.c, viewer/link/simlink.h, viewer/src/actions.ts. Merge origin/main into your branch, commit, and run this again",
   "1000193": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py. Merge origin/main into your branch, commit, and run this again",
   "1000182": "it conflicts with main in uikit-bridge/Sources/UIKit/Actions.swift, uikit-bridge/Sources/simrewrite/main.swift, uikit-bridge/scripts/generate.py, uikit/src/UIPresentation.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000211": "it conflicts with main in frameworks/Sources/GameController/Rest.swift, frameworks/Sources/SpriteKit/Node.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000199": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Canvas.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798841883.2709007,
-  "beat": 1798841883.2709007
+  "since": 1798841887.558864,
+  "beat": 1798841887.558864
  },
  "limit": 8,
  "runs": [
@@ -178,18 +169,6 @@
    ],
    "since": 1798841825.8091273,
    "beat": 1798841825.8091276
-  },
-  {
-   "by": "5e847890",
-   "kind": "check",
-   "prs": [
-    1000199
-   ],
-   "shas": [
-    "9fa0af77fb020b964c4b2e2350c11d703fe8d692"
-   ],
-   "since": 1798841883.270899,
-   "beat": 1798841883.2708993
   }
  ],
  "failed": [],
@@ -543,7 +522,8 @@
  "clashed": [
   "mapkit/shared-names",
   "uikit-bridge/objc-compiler",
-  "scenekit/overlay"
+  "scenekit/overlay",
+  "rendering/engine"
  ],
  "behind": [
   [
