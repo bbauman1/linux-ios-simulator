@@ -424,7 +424,7 @@ private struct FloatingSearch: View {
                 // Its place at the trailing end is an estimate.
                 if search.isMinimized, !isSearching, search.text.wrappedValue.isEmpty, search.tokens?.isEmpty() != false {
                     Button { search.wasUsed?.set(true, transaction: .current); withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(true, transaction: .current) }; search.isPresented?.wrappedValue = true } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .medium)).accessibilityLabel(search.prompt)
+                        Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .medium)).accessibilityLabel(Text(verbatim: "Search"))
                     }
                     .tint(Color.primary).frame(width: 48, height: 48).barButtonGlass().frame(maxWidth: .infinity, alignment: .trailing)
                 } else { SearchRow(search: search, title: title, isSearching: isSearching, floats: true) }

@@ -173,7 +173,7 @@ extension EnvironmentValues {
             let i = measured.firstIndex { $0.0 >= size }!, (x0, y0) = measured[i - 1], (x1, y1) = measured[i]
             font.size = y0 + (y1 - y0) * (size - x0) / (x1 - x0)
         }
-        font.weight = min(900, weight + (size < 30 ? 100 : 200))
+        font.weight = min(900, weight + 100)
         return font
     }
 }

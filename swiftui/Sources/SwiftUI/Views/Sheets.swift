@@ -211,6 +211,7 @@ struct SheetView: View {
                 } }
                 .modifyItems { SheetTopItem($0, id: $1, env: $2) }
                 .overlay { if usesGlass { Color.black.opacity(isBehind ? (scheme == .dark ? 0.3 : 0.12) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
+                .modifyItems { [top = settings.cornerRadius ?? 38, bottom = float > 0 ? 54 : 62 as CGFloat, safe] in SheetCornersItem($0, id: $1, env: $2, top: top, bottom: bottom, safe: safe) }
                 .clipShape(shape)
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
@@ -254,6 +255,20 @@ struct SheetGrabber: View {
     private func bar(_ color: Color, _ size: CGSize, _ top: CGFloat) -> some View {
         Capsule().fill(color).frame(width: size.width, height: size.height).frame(width: 76, height: 25)
             .accessibilityElement().accessibilityLabel("Sheet Grabber").padding(.top, top)
+    }
+}
+/// On iOS 27 the sheet's corners are the ones that concentric shapes inside follow. Measured: 38 and 54 points for one of medium height.
+private final class SheetCornersItem: UnaryItem {
+    let top: CGFloat, bottom: CGFloat, safe: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, top: CGFloat, bottom: CGFloat, safe: CGFloat) { (self.top, self.bottom, self.safe) = (top, bottom, safe); super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var context = context
+        // Only on phones with round corners, as for the screen itself.
+        if context.containerShape?.isScreen == true {
+            let frame = CGRect(x: rect.minX + context.origin.x, y: rect.minY + context.origin.y, width: rect.width, height: rect.height + safe)
+            context.containerShape = ContainerArea(shape: UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top), frame: frame, isScreen: true)
+        }
+        return super.render(in: rect, p, context)
     }
 }
 /// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.

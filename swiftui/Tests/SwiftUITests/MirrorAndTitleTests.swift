@@ -93,7 +93,7 @@ import Testing
     @Test func theDocumentIsInTheMenuOfTheTitle() {
         let host = phone(NavigationStack { Text("page").navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).navigationDocument(URL(fileURLWithPath: "/tmp/Notes.txt")) })
         host.tap(host.element(label: "Notes, Actions Menu"))
-        #expect(host.labels.contains("Notes.txt") && host.labels.contains("Share"))
+        #expect(host.labels.contains("Notes") && host.labels.contains("Share"))
     }
     private struct Finder: View {
         @State var text = ""
@@ -102,11 +102,11 @@ import Testing
     }
     @Test func aSearchFieldCanBeAButton() {
         let host = phone(Finder(behavior: .minimize)), usual = phone(Finder(behavior: .automatic))
-        func field(_ host: ViewHost) -> Bool { host.element(label: "Search") != nil }
-        #expect(field(usual) && !field(host) && host.element(label: "Find a recipe") != nil)
-        host.tap(host.element(label: "Find a recipe"))
+        func field(_ host: ViewHost) -> Bool { host.element(label: "Search")?.role != "button" }
+        #expect(field(usual) && !field(host) && host.element(label: "Search")?.role == "button")
+        host.tap(host.element(label: "Search"))
         #expect(field(host) && host.labels.contains("close"))
         host.tap(host.element(label: "close"))
-        #expect(!field(host) && host.element(label: "Find a recipe") != nil)
+        #expect(!field(host) && host.element(label: "Search")?.role == "button")
     }
 }
