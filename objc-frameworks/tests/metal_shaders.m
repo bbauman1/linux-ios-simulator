@@ -179,6 +179,8 @@ fragment float4 single(V in [[stage_in]], constant U &u [[buffer(0)]], constant 
 kernel void move(device Dot *dots [[buffer(0)]], const device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { device Dot &d = dots[i]; d.at += float3(d.speed).xy * rules.time; if (d.at.x > 1) { d.speed.x = -d.speed.x; d.kind++; d.on = !d.on; } d.life[1] -= 0.1; d.color.rgb *= 0.5h; }\n\
 kernel void copy(device Dot *dots [[buffer(0)]], device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { if (i >= rules.count) return; Dot d = dots[i]; if (d.kind > 2) { d.at = 0; d.life[0] = rules.time; } else d.speed *= 2; dots[i] = d; }\n\
 kernel void scatter(device Dot *dots [[buffer(0)]], constant Rules &rules [[buffer(1)]], device uint *seen [[buffer(2)]], uint count [[thread_position_in_grid]]) { uint to = (count * 7 + 3) % 40; if (count % 3) { dots[to].kind = int(count); dots[to].life[count % 2] = 5; seen[count] = to; seen[count] += 2; } }\n\
+static int note(device Dot *dots, uint i, int kind) { dots[i].kind = kind; return kind * 2; }\n\
+kernel void mark(device Dot *dots [[buffer(0)]], device uint *seen [[buffer(2)]], uint i [[thread_position_in_grid]]) { seen[i] = uint(i % 2 ? note(dots, i, 10) : note(dots, i, 20)); }\n\
 kernel void whole(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) { uint4 v = in.read(at); if (v.r > 90) out.write(v / 2 + 1, at); }\n\
 kernel void small(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], constant short2 &off [[buffer(3)]], constant ushort &top [[buffer(4)]], ushort2 at [[thread_position_in_grid]]) { uint4 s = 0; for (short i = -2; i <= 2; i++) { short2 p = short2(at) + off + short2(i, 0); s += in.read(ushort2(clamp(p, short2(0), short2(in.get_width() - 1, in.get_height() - 1)))); }\n\
   ushort k = ushort(at.x * 3000) % top; uchar b = uchar(s.x); short n = short(at.x * 2000 - 100); if (k > 2) s /= 5; s.y = b; s.z = n < 0 ? 7 : 9; out.write(s & 255, at); }\n";
@@ -724,7 +726,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     id<MTLLibrary> memory = [device newLibraryWithSource:Memory options:nil error:&problem];
     if (!memory) printf("%s\n", problem.localizedDescription.UTF8String);
     CHECK(memory != nil);
-    typedef struct __attribute__((aligned(16))) { float at[2], speed[3]; uint16_t color[4]; int kind; float life[2]; bool on; } Dot;
+    typedef struct __attribute__((aligned(16))) { float at[2], speed[3]; __attribute__((aligned(8))) uint16_t color[4]; int kind; float life[2]; bool on; } Dot;
     enum { W = 90, H = 70, N = 40 };
     struct { float size[2], pad[2], shades[12], points[12]; int mode, rest[3]; } u = {{.9f, 1.1f}};
     float all[128], spots[8] = {.3f, .4f, -1, 1.2f, 1.5f, -.7f, -1.6f, -1.4f}, tint[4] = {.2f, .5f, .9f, 1};
@@ -755,7 +757,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       for (int i = 0; i < W * H * 4; i++) bad += !(fabsf(px[0][i] - px[1][i]) < 1e-4f), different += px[1][i] != px[1][i % 4];
       if (bad > 4 || different < W * H / 4) printf("memory %d: %d wrong, %d drawn\n", u.mode, bad, different), wrong++;
     }
-    for (NSString *name in @[@"move", @"copy", @"scatter", @"whole", @"small"]) {
+    for (NSString *name in @[@"move", @"copy", @"scatter", @"mark", @"whole", @"small"]) {
       Dot after[2][N];
       uint32_t seen[2][N];
       uint8_t px[2][N * 4], start[N * 4];
@@ -780,6 +782,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
         for (int k = 0; k < 5; k++) bad += !(fabsf(x->at[k] - y->at[k]) < 1e-5f);
         for (int k = 0; k < 4; k++) bad += abs(x->color[k] - y->color[k]) > 1;
         bad += x->kind != y->kind || x->on != y->on || !(fabsf(x->life[0] - y->life[0]) < 1e-5f) || !(fabsf(x->life[1] - y->life[1]) < 1e-5f);
+        if ([name isEqual:@"mark"]) bad += y->kind != (i % 2 ? 10 : 20) || seen[1][i] != y->kind * 2;  // only the side that was chosen may write
         changed += memcmp(x, &dots[i], sizeof *x) != 0;
       }
       if (bad || !changed) printf("%s: %d wrong, %d changed\n", name.UTF8String, bad, changed), wrong++;

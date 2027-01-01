@@ -644,7 +644,8 @@ class Branches:
         condition, yes, no = "".join(ts[begin:at]), self.choice(ts[at + 1:k]), self.choice(ts[k + 1:])
         if self.settled(tokens(condition)):
             return "".join(ts[:begin]) + f" tm_either({condition}, [&]() {{ return {yes}; }}, [&]() {{ return {no}; }})"
-        if "[" in yes + no or "tm_at(" in yes + no:  # One of the places may be outside: each side runs for its own pixels only.
+        # One of the places may be outside, and a function may write to memory: each side runs for its own pixels only.
+        if "[" in yes + no or "tm_at(" in yes + no or "tm_on" in yes + no:
             return "".join(ts[:begin]) + f" tm_either_side(tm_on, {condition}, [&](const i8 tm_on) {{ return {yes}; }}, [&](const i8 tm_on) {{ return {no}; }})"
         return "".join(ts[:begin]) + f" tm_choose({condition}, {yes}, {no})"
 
