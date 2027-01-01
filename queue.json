@@ -79,17 +79,6 @@
    "since": 1798841816.9570968
   },
   {
-   "pr": 1000215,
-   "branch": "scenekit/sky",
-   "sha": "c6bd22dab75e6fe6b4a9b8030b4401b647357f7e",
-   "title": "SpriteKit over SceneKit, skies, kept shaders, and a Metal queue that lets its threads go",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nA SceneKit game with a SpriteKit scene over it now builds unmodified, plays, and draws its large world faster.\n\n**New**\n- `overlaySKScene` on `SCNView` and `SCNRenderer`. See-through colors mix as light, as on Apple's simulator: ten squares over five backgrounds are within 2 of 255. The view gets each touch first, then the scene or the node that wants it.\n- `GCMouse`'s scroll handler and GameplayKit's re-exports.\n- `SCNSceneRenderer`: pixel formats, `device`, `workingColorSpace`, `currentRenderPassDescriptor`; `present` now shows the scene.\n\n**Changed**\n- SceneKit shapes have `init()` as their designated initializer, so subclasses in other modules inherit the ones with sizes.\n- Filters as measured: `.none` is sharp, linear filtering with `.nearest` copies uses none, and a new property has no smaller copies.\n- Equal things (same shape, material and opacity) are drawn as instances, and nodes outside the picture are left out early. In an open source block game with tens of thousands of nodes a frame went from about 450 ms to between 100 and 200 (four cores, debug app).\n- A view controller whose `loadView` sets an `SCNView` no longer crashes.\n\n**Not yet**\n- Skies made by Model I/O (`MDLSkyCubeTexture`) draw nothing.\n- See-through 2D nodes that lie over each other still mix in sRGB before the result meets the 3D scene.\n\n**Tests**\nSceneOverlayTests is new (16 checks). All SceneKit, SpriteKit and game scene tests passed before main was merged in; the merge queue tests the result.\n\n---\n\nFound with four open source apps with 3D and shaders (MiniBlocks, Pow, Harbeth, ImmersiveMap). It sits on top of the branch with SpriteKit over SceneKit.\n\n**New**\n- Model I/O's skies (`MDLSkyCubeTexture`) have pixels, also as a SceneKit background or light and when read from a scene file. The formula is fitted to 18 settings measured on Apple's simulator, 1 to 3% off.\n- `metalc` keeps what it compiled in `~/.cache/tapsim/shaders` (400 MB at most, `TAPSIM_METAL_CACHE` moves it). Twelve shader files took 18 s on a busy machine and 0.7 s the second time, with the same machine code. It also no longer reads every file again for each other file.\n\n**Fixed**\n- Metal: a thread that committed a command buffer kept running what other threads committed to the same queue, without end if they never paused. In Harbeth's video page the picture stood still after a few frames, in about two of five openings; now it moved in 16 of 16. Same fix for Objective-C apps.\n- An app's method that only shares its name with an optional one of UIKit's protocols, such as `display(_ frame: Frame?)`, stopped the build or was called with the wrong type.\n- SwiftUI: an animation that belongs to one modifier (`.modifier(x.animation(...))`, `animation(_:body:)`) no longer moves the view's place.\n\n**Not yet**\n- A white ball lit only by a sky is darker than Apple's (70 against 95 of 255 at the top).\n\n**Tests**\nMetalQueueTests is new (it fails about every second time with the old code), and there are new cases in late-delegates, ModelIOTests and AnimationTests. The suites for these parts passed before main was merged in; the merge queue tests the result.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798841978.9877868,
-   "ok": "c6bd22dab75e6fe6b4a9b8030b4401b647357f7e",
-   "on": "4144324855948906a2cb3461d48132b1367a7495",
-   "pull": 667
-  },
-  {
    "pr": 1000216,
    "branch": "uikit/core",
    "sha": "62fd9719604993a35228bca539e88bca21a20d11",
@@ -239,7 +228,6 @@
  ],
  "failed": [],
  "landed": [
-  1000031,
   1000034,
   1000023,
   1000024,
@@ -438,7 +426,8 @@
   1000208,
   1000210,
   1000174,
-  1000213
+  1000213,
+  1000215
  ],
  "last": 1000217,
  "pulls": {
