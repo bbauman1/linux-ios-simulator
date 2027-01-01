@@ -124,7 +124,12 @@ extension simd_quatf {
 
 enum Changes {
   nonisolated(unsafe) private(set) static var count = 0
-  static func note() { count &+= 1 }
+  nonisolated(unsafe) private static var drawing: pthread_t?
+  static func note() { if let drawing, pthread_equal(drawing, pthread_self()) != 0 { return }; count &+= 1 }
+  /// For what goes on by itself while drawing, and needs another frame.
+  static func again() { count &+= 1 }
+  /// Lights, cameras and copies that are made only to draw with are no changes, or a scene at rest would be drawn forever.
+  static func apart<T>(_ body: () -> T) -> T { let outer = drawing; drawing = pthread_self(); defer { drawing = outer }; return body() }
 }
 
 // MARK: Transactions

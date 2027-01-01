@@ -7,6 +7,7 @@ import SimObjC
 @MainActor private var _undoManagers: [UnsafeMutableRawPointer: UndoManager] = [:]
 @MainActor private var _undoAsked: Set<UnsafeMutableRawPointer> = []
 @MainActor private var _undoTargets: [UnsafeMutableRawPointer: NSObject] = [:]
+@MainActor private var _typedInto: Set<ObjectIdentifier> = []
 extension UIResponder {
     /// Up the responder chain to the window, which has one. A view that answers with the manager of a text view inside it
     /// gets that text view's own, as the question would go round in circles.
@@ -47,6 +48,7 @@ private final class _UndoBlock: @unchecked Sendable {
                 // The Swift object of a text view may be gone soon, so another object stands for it.
                 let target = _undoTargets[object] ?? NSObject()
                 _undoTargets[object] = target
+                _typedInto.insert(ObjectIdentifier(m))
                 m.registerUndo(withTarget: target) { _ in block?.run() }
                 if !m.isUndoing, !m.isRedoing { m.setActionName(title) }
             case 1: if let target = _undoTargets.removeValue(forKey: object) { m.removeAllActions(withTarget: target) }
@@ -57,6 +59,14 @@ private final class _UndoBlock: @unchecked Sendable {
         }
     }
     so_add_method(so_class("UIResponder")!, so_sel("simUndo:name:run:"), unsafeBitCast(step, to: _P.self), "C@:q@@", nil)
+    // The keyboard keeps its own undo and redo keys up to date, for which it asks after each step. That sends a checkpoint,
+    // and apps with buttons of their own wait for it.
+    for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+            nonisolated(unsafe) let m = note.object as? UndoManager
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let m, _typedInto.contains(ObjectIdentifier(m)) { _ = m.canRedo } } }
+        }
+    }
 }
 
 @preconcurrency @MainActor

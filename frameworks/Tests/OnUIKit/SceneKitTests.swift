@@ -87,6 +87,12 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
     sun.eulerAngles = SCNVector3(0, Float.pi / 4, 0); p = shoot(); close(p(50, 50), [0, 0, 0, 255], "in the shadow"); check(p(50, 25)[0] > 150, "beside it \(p(50, 25))")
 
     // In a view: a frame's order, actions, animations and transactions
+    do { // A scene at rest isn't drawn again and again, also when its light and camera are made only to draw with
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 60, height: 60)), view = SCNView(frame: window.bounds), watcher = Watcher(), still = SCNScene(), box = SCNNode(geometry: SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0))
+      still.rootNode.addChildNode(box); view.scene = still; view.autoenablesDefaultLighting = true; view.delegate = watcher; window.addSubview(view); window.isHidden = false
+      func draws() -> Int { watcher.steps = []; for _ in 0..<30 { clock(1.0 / 60); view.layer.displayIfNeeded() }; return watcher.steps.filter { $0 == "draw" }.count }
+      check(draws() > 0, "first drawn"); same(draws(), 0, "a scene at rest"); box.position.x = 1; check(draws() > 0, "a change is drawn"); same(draws(), 0, "and then it rests again"); window.isHidden = true
+    }
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200)), view = SCNView(frame: window.bounds), watcher = Watcher(); window.addSubview(view); window.isHidden = false; wait(0.1)
     let stage = SCNScene(), runner = SCNNode(), spinner = SCNNode(), slow = SCNNode(); [runner, spinner, slow].forEach(stage.rootNode.addChildNode); var order: [Int] = []
     view.delegate = watcher; view.scene = stage

@@ -90,7 +90,12 @@ open class UndoManager: NSObject {
 
   // MARK: Undoing
   open var canUndo: Bool { !undoStack.isEmpty || open.contains { !$0.steps.isEmpty } }
-  open var canRedo: Bool { post(.NSUndoManagerCheckpoint); return !redoStack.isEmpty }
+  /// Clients can hand in what they held back first. One that asks while it is being told, as for its Redo button, isn't told again.
+  open var canRedo: Bool {
+    if !isAsking { isAsking = true; defer { isAsking = false }; post(.NSUndoManagerCheckpoint) }
+    return !redoStack.isEmpty
+  }
+  private var isAsking = false
   open func undo() {
     post(.NSUndoManagerCheckpoint)  // Core Data registers what changed so far, which can open a group
     if open.count == 1, groupsByEvent { endUndoGrouping() }

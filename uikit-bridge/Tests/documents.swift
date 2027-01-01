@@ -91,6 +91,10 @@ final class Page: UIViewController {
         let editor = Editor(frame: CGRect(x: 0, y: 0, width: 100, height: 100)); window!.addSubview(editor)
         check(editor.undoManager != nil && editor.undoManager === editor.inner.undoManager && editor.undoManager !== window!.undoManager, "a view that asks the text view inside it")
         check(editor.inner.becomeFirstResponder(), "editor"); type("Ab"); check(editor.undoManager!.canUndo, "typed in it"); editor.undoManager!.undo(); check(editor.inner.text == "", "undone: \(editor.inner.text!)")
+        nonisolated(unsafe) var redo: [Bool] = []
+        let button = NotificationCenter.default.addObserver(forName: .NSUndoManagerCheckpoint, object: editor.undoManager, queue: nil) { note in redo.append((note.object as! UndoManager).canRedo) }
+        try? await Task.sleep(nanoseconds: 50_000_000); check(redo.last == true, "an app's redo button hears of it after the undo \(redo)")
+        NotificationCenter.default.removeObserver(button)
         editor.removeFromSuperview()
         let slider = UISlider()
         slider.trackConfiguration = .init(allowsTickValuesOnly: true, neutralValue: 0.5, enabledRange: 0...0.6, ticks: [.init(position: 0, title: "Low", image: nil), .init(position: 0.5), .init(position: 1)])

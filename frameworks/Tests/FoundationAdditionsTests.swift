@@ -140,6 +140,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     box.set(1); undo.setActionName("Change"); check(undo.canUndo && undo.groupingLevel == 1, "a group opens by itself"); same(undo.undoMenuItemTitle, "Undo Change", "title")
     undo.undo(); same(box.value, 0, "undone"); check(!undo.canUndo && undo.canRedo, "can redo"); same(undo.redoActionName, "Change", "redo name")
     undo.redo(); same(box.value, 1, "redone"); undo.undo(); box.set(7); check(!undo.canRedo, "a new change ends redo")
+    nonisolated(unsafe) var asks = 0; let button = NotificationCenter.default.addObserver(forName: .NSUndoManagerCheckpoint, object: undo, queue: nil) { note in asks += 1; _ = (note.object as! UndoManager).canRedo }
+    _ = undo.canRedo; same(asks, 1, "an observer that asks again is told once"); NotificationCenter.default.removeObserver(button)
     RunLoop.main.run(until: Date().addingTimeInterval(0.02)); same(undo.groupingLevel, 0, "closed at the end of the event")
     box.set(8); RunLoop.main.run(until: Date().addingTimeInterval(0.02)); undo.undo(); same(box.value, 7, "one event at a time"); undo.undo(); same(box.value, 0, "then the one before")
     undo.groupsByEvent = false; undo.removeAllActions()
