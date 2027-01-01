@@ -171,7 +171,8 @@ extension View {
     nonisolated private func scoped<V: View>(_ change: @escaping (Animation?) -> Animation?, _ body: (PlaceholderContentView<Self>) -> V) -> some View {
         let outer = OuterAnimation()
         let inside = ScopedAnimationView(content: self, scope: .transform { _ in outer.value })
-        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) })
+        // The place of it all moves with everything else, so it has a node of its own.
+        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) }).effect { _ in }
     }
 }
 private final class OuterAnimation { var value: Animation? }

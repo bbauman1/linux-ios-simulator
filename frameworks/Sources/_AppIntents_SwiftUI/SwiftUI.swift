@@ -79,3 +79,8 @@ extension View {
   nonisolated public func accessibilityAction(named name: Text, intent: some AppIntent) -> some View { accessibilityAction(named: name) { MainActor.assumeIsolated { run(intent) } } }
   nonisolated public func accessibilityAction(intent: some AppIntent, @ViewBuilder label: () -> some View) -> some View { accessibilityAction(action: { MainActor.assumeIsolated { run(intent) } }, label: label) }
 }
+extension View {
+  /// Says which of the app's entities a view shows, for the system's assistant. There is none here.
+  nonisolated public func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }
+  nonisolated public func appEntityIdentifier<ID: Hashable>(forSelectionType type: ID.Type = ID.self, identifier: @escaping (ID) -> EntityIdentifier?) -> some View { self }
+}

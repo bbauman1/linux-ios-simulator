@@ -7,7 +7,8 @@ public struct ScrollView<Content: View>: View {
     @State private var targets = ScrollTargets()
     public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.showsIndicators, self.content) = (axes, showsIndicators, content()) }
     public var body: some View {
-        let content = content.environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBarMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
+        // What scrolls in a row of a list isn't laid out like a row: links there have no arrow.
+        let content = content.environment(\.isInList, false).environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBarMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
         ScrollContainer(behavior: behavior, targets: targets, margins: margins, showsBars: showsIndicators, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }

@@ -75,6 +75,9 @@ public struct GraphicsContext {
         /// Set if the filter is only a blur.
         var blur: CGFloat?
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
+        /// In the coordinates that the context has when it gets the filter
+        var projection: ProjectionTransform?
+        public static func projectionTransform(_ matrix: ProjectionTransform) -> Filter { Filter(apply: { _, _ in }, projection: matrix) }
         public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
         /// The renderer works on plain colors. There, what depends on the opacity is a constant, exact for all that is opaque.
         public static func colorMatrix(_ matrix: ColorMatrix, isPremultiplied: Bool) -> Filter {
@@ -195,7 +198,13 @@ public struct GraphicsContext {
         matrix = (m.a * c + m.c * s, m.b * c + m.d * s, m.c * c - m.a * s, m.d * c - m.b * s, m.tx, m.ty)
     }
     /// Filters see each drawing, or each layer, on its own.
-    public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) { filters.append(filter) }
+    public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) {
+        guard let projection = filter.projection else { filters.append(filter); return }
+        var place = ProjectionTransform()
+        (place.m11, place.m12, place.m21, place.m22, place.m31, place.m32) = matrix
+        let values = place.inverted().concatenating(projection).concatenating(place).values
+        filters.append(Filter { node, _ in node.transforms.append(.matrix(values)) })
+    }
 
     // MARK: Clips and layers
 
