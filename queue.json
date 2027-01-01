@@ -25,6 +25,14 @@
    "since": 1798846183.3945649,
    "ok": "d7a2e30513ae27ce0253fedbc49c7c11b85df0f6",
    "on": "057601cda2ce289611e479658f462f34efb7217f"
+  },
+  {
+   "pr": 1000230,
+   "branch": "glass/sheet-colors",
+   "sha": "4d193d6d071760b564ecdee7b0b51a91e27272b2",
+   "title": "3D charts, menus that fall as drops, bar buttons and colors on glass as on iOS 27",
+   "body": "Several pieces of the look of iOS 26 and 27.\n\n**Charts in space.** Swift Charts now has `Chart3D` with points, rules, rectangles and surfaces of functions, the four symbols, colors by height, by direction and by name, gradients, roughness, the poses, both cameras, and scales, axes and titles for z. A finger turns the chart. It follows pictures and a clip of iOS 27.2 (`test-apps/28-space-charts-swiftui`): the angles, a degree for each point of a drag, a box in which numbers have the same length on all sides, its lines, ticks and names, the sizes of symbols, colors by height and direction, and the light. 0.3 to 1.5% of the pixels differ from Apple's. The page with rules differs in 4%, because Apple shows hardly anything of its rectangle. Triangles are drawn on all cores into one picture: while it turns, a page with 45 points needs about 6 ms a frame, and one with two surfaces 14, on four cores.\n\n**Menus on glass** fall out of their button as a drop, hang a little lower on the way, and go back into it, in SwiftUI and UIKit, with the speeds measured in clips of iOS 27.2. Before, they grew evenly.\n\n**Buttons in bars**, compared with new pictures of iOS 27.2 (pages `bar-tint`, `bar-tint-search` and `bar-stack` of test app 14):\n- A tint on a page or around its navigation stack colors SwiftUI's bar buttons. Without one they stay black or white. In UIKit only the filled button follows the window's or the bar's tint, as before.\n- A symbol for `confirmationAction` is filled with the tint. A text there looks like other buttons.\n- `foregroundStyle` around a labeled button colors its text in a bar, not its icon.\n- Groups of icons are a little narrower, tinted UIKit buttons share their neighbors' glass, and a title that is less than a point too wide for the middle moves over instead of jumping to the left.\n- Stacks as items of the bar at the bottom have the room that iOS gives them.\n- Labels in a bar above the keyboard show their icon alone.\n\nWith this, `bar-tint` differs in 0.2 to 0.8% of pixels (0.2 to 1.7% before).\n\nAlso: `Font.bold(_:)`, `italic(_:)` and `monospaced(_:)` with a Bool, and menus on glass keep 16 points from the left side of the screen.\n\n**Now as on iOS**\n- System colors: text, symbols and shapes in them change with what is behind glass, also on sheets and popovers. Views that are just a color don't. Secondary text on glass is lighter or darker than what is behind it.\n- Filled buttons turn gray behind a popover, sheet or alert, as light as their tint is.\n- Gradients blend evenly to the eye, except those drawn in a `Canvas`.\n- A `ZStack` with a child larger than the space offers its other children that larger size.\n- Separators, the indent of plain menu rows, and how far down a menu on glass may reach.\n- New test pages with Apple's pictures: system colors on glass, sheets, popovers and menus over stripes, menus near the corners of the screen, stacks in the top bar.\n\n**Faster**: a flat chart is one drawing instead of a view per mark.\n\nTests: renderer 10,644 checks, SwiftUI 653 tests, UIKit 1182 checks on iOS 27 and 2741 on iOS 18, all passed. 1 to 4% of the pixels of the new pages differ from Apple's, most of it in the stripes behind large glass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798847587.6720178
   }
  ],
  "refused": {
@@ -50,8 +58,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798847554.2163768,
-  "beat": 1798847554.216377
+  "since": 1798847590.0139775,
+  "beat": 1798847590.0139778
  },
  "limit": 8,
  "runs": [
@@ -295,7 +303,7 @@
   1000218,
   1000206
  ],
- "last": 1000229,
+ "last": 1000230,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
