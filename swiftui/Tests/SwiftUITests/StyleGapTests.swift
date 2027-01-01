@@ -131,3 +131,17 @@ import Testing
         #expect(values == [0.4, nil])
     }
 }
+
+// Apple's protocols that build on another one are for the main actor themselves, so what extends them may build content.
+extension CustomizableToolbarContent {
+    @ToolbarContentBuilder func shownAsIs(_ flag: Bool) -> some CustomizableToolbarContent { if flag { self } else { self } }
+}
+private struct Faded: AnimatableModifier {
+    var animatableData = 0.5
+    func body(content: Content) -> some View { content.opacity(animatableData) }
+}
+extension AnimatableModifier { @ViewBuilder fileprivate func both() -> some View { Text("A").modifier(self); Text("B") } }
+@Test @MainActor func customizableToolbarContentIsForTheMainActor() {
+    _ = ToolbarItem(id: "a") { Text("A") }.shownAsIs(true)
+    _ = Faded().both()
+}

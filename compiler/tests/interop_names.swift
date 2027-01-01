@@ -192,4 +192,7 @@ check(POSIXError(.ENOENT, userInfo: ["a": "b"]).code == .ENOENT, "an error of th
 let undo = UndoManager(), closing = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }; var closed = 0
 undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping()
 check(closed == 1, "a closed group of changes tells so: \(closed)"); undo.undo(); check(closed == 1, "undoing it doesn't: \(closed)"); _ = closing
+let words = DateFormatter(); words.locale = Locale(identifier: "en_US"); words.calendar = Calendar(identifier: .gregorian)
+check(words.monthSymbols?[0] == "January" && words.shortWeekdaySymbols.count == 7 && words.calendar.component(.year, from: Date(timeIntervalSince1970: 86400)) == 1970, "a date formatter's words may be unwrapped, and its calendar is used as it is")
+check(words.amSymbol?.isEmpty == false && words.locale.identifier.hasPrefix("en_US") && words.timeZone?.identifier != nil, "its other properties too")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

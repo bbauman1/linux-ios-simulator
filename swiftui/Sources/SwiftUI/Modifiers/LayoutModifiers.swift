@@ -366,7 +366,7 @@ final class IgnoresSafeAreaItem: UnaryItem {
         }
         // What does not fit starts at the top left, unless the app aligns it. A view of a fixed height at the top moves up to the edge, and
         // leaves its room below empty.
-        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY
+        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY + 0.5 // Heights in thirds of a point don't add up exactly.
         var place = CGRect(x: max(area.midX - size.width / 2, area.minX), y: isAtTop ? area.minY : max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height)
         if let alignment { place.origin = area.origin + alignment.offset(of: base.dimensions(offer), in: ViewDimensions(width: area.width, height: area.height) { _ in nil }) }
         return base.render(in: place, offer, inner)
