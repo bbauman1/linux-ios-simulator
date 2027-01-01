@@ -33,6 +33,7 @@ struct ModifierBody<Modifier: ViewModifier>: View {
     var body: some View { box.modifier.body(content: content) }
 }
 public struct EmptyModifier: ViewModifier {
+    public static let identity = Self()
     public init() {}
     public func body(content: Content) -> some View { content }
 }

@@ -40,6 +40,7 @@ public struct SymbolVariants: Hashable, Sendable {
     var suffixes: [String] = []
     public static let none = Self(), fill = Self(suffixes: ["fill"]), circle = Self(suffixes: ["circle"]), square = Self(suffixes: ["square"]), rectangle = Self(suffixes: ["rectangle"]), slash = Self(suffixes: ["slash"])
     private func adding(_ suffix: String) -> Self { suffixes.contains(suffix) ? self : Self(suffixes: suffixes + [suffix]) }
+    public func contains(_ other: Self) -> Bool { Set(other.suffixes).isSubset(of: suffixes) }
     public var fill: Self { adding("fill") }
     public var circle: Self { adding("circle") }
     public var square: Self { adding("square") }
@@ -158,13 +159,15 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.barIconStyle) private var barIconStyle
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
         if let make = style.make { make(LabelStyleConfiguration(title: StyleContent(view: AnyView(title)), icon: StyleContent(view: AnyView(icon)))) } else { builtIn }
     }
     @ViewBuilder private var builtIn: some View {
         switch style.kind {
-        case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
+        case .iconOnly: let icon = icon.transformEnvironment(\.foregroundStyle) { [barIconStyle] in if let barIconStyle { $0 = barIconStyle } }
+            if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
         case .both where isTabLabel && isLow:
             HStack(spacing: 6) { icon.font(.system(size: 13, weight: .medium)).imageScale(.large).padding(.vertical, -6).accessibilityHidden(true); title }

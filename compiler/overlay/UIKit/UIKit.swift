@@ -20,3 +20,14 @@ extension UIApplicationDelegate {
 }
 /// Plays a test app's flow.json. See uikit-bridge/Sources/SimObjC/Flow.m.
 @_silgen_name("SOPlayFlow") func playFlow(_ delegate: NSString) -> Int32
+
+extension UIInterfaceOrientation {
+  public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+  public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+extension UIDeviceOrientation {
+  public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+  public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+  public var isFlat: Bool { self == .faceUp || self == .faceDown }
+  public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}

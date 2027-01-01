@@ -277,7 +277,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // Outside a window only an image that the app makes asks for this, so the content is made now
         if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
-        Shared.drawing(isDark: isDark).draw(tree, in: OpaquePointer(context._simLive), keeping: glass)
+        // Under a sheet most of a page can't be seen. In a smaller view, something may show outside of it.
+        let fills = window.map { $0.bounds.size == bounds.size } ?? false
+        Shared.drawing(isDark: isDark).draw(fills ? tree.withoutHidden(in: bounds) : tree, in: OpaquePointer(context._simLive), keeping: glass)
     }
 
     // MARK: Size
@@ -416,8 +418,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard let hit = super.hitTest(point, with: event) else { return nil }
         guard hit !== self else { return recognizerPlace(at: point) ?? self }
         // SwiftUI content above the UIKit view that was hit comes first
-        guard let i = subviews.filter({ $0 is PlaceView }).firstIndex(where: { hit.isDescendant(of: $0) }), i < above.count else { return hit }
-        return above[i...].contains { $0.hitTest(point) != nil } ? recognizerPlace(at: point) ?? self : hit
+        let places = subviews.filter { $0 is PlaceView }
+        guard let i = places.firstIndex(where: { hit.isDescendant(of: $0) }) else { return hit }
+        let around = recognizerPlace(at: point)
+        if i < above.count, above[i...].contains(where: { $0.hitTest(point) != nil }) { return around ?? self }
+        _simTouchesAbove(places[i], around)
+        return hit
     }
 }
 

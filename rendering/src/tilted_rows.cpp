@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <list>
 #include <mutex>
 #include <vector>
@@ -160,6 +161,13 @@ sk_sp<SkDrawable> tilted_rows(sk_sp<SkImage> image, const SkIRect &part, const S
     d->matrix = matrix;
     d->area = matrix.mapRect(d->part).roundOut();
     return d;
+}
+
+std::optional<TiltedLook> tilted_look(const SkDrawable *d) {
+    const char *name = const_cast<SkDrawable *>(d)->getTypeName();
+    if (!name || std::strcmp(name, "SrTilted")) return {};
+    auto *t = static_cast<const Tilted *>(d);
+    return TiltedLook{t->image->uniqueID(), t->every, t->color_rb, t->color_ga, t->part.round(), t->matrix};
 }
 
 namespace {

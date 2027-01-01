@@ -6,10 +6,12 @@ import UniformTypeIdentifiers
 // Drag and drop inside the app. Nothing comes in from other apps. How the finger lifts and carries things is in
 // Host/Dragging.swift.
 
-public enum DropOperation: Hashable, Sendable { case cancel, forbidden, copy, move, delete }
 public struct DropProposal: Sendable {
     public let operation: DropOperation
-    public init(operation: DropOperation) { self.operation = operation }
+    /// Kept for the app to read, because all drags stay in the app here.
+    public let operationOutsideApplication: DropOperation?
+    public init(operation: DropOperation) { (self.operation, operationOutsideApplication) = (operation, nil) }
+    public init(withinApplication: DropOperation, outsideApplication: DropOperation) { (operation, operationOutsideApplication) = (withinApplication, outsideApplication) }
 }
 public struct DropInfo {
     /// In the coordinates of the view that takes the drop.
@@ -56,22 +58,14 @@ extension DragPayload {
 }
 private struct Loaded<T>: @unchecked Sendable { let value: T? }
 
-private struct DragContainerKey: EnvironmentKey { static let defaultValue: (@MainActor (AnyHashable, [AnyHashable]) -> DragPayload)? = nil }
-private struct DragContainerSelectionKey: EnvironmentKey { static let defaultValue: @MainActor () -> [AnyHashable] = { [] } }
-extension EnvironmentValues {
-    fileprivate var dragContainer: (@MainActor (AnyHashable, [AnyHashable]) -> DragPayload)? { get { self[DragContainerKey.self] } set { self[DragContainerKey.self] = newValue } }
-    fileprivate var dragContainerSelection: @MainActor () -> [AnyHashable] { get { self[DragContainerSelectionKey.self] } set { self[DragContainerSelectionKey.self] = newValue } }
-}
 private struct DragSource<Preview: View>: ViewModifier {
-    let payload: @MainActor () -> DragPayload, preview: Preview?
-    /// Instead of a payload: which item of the container around it this is.
-    var containerItem: AnyHashable?
+    let payload: @MainActor () -> DragPayload?, preview: Preview?
     func body(content: Content) -> some View {
         content.modifyItems { base, id, env in
             let interaction = Interaction()
             interaction.isEnabled = env.isEnabled
             interaction.lift = {
-                var payload = containerItem.map { env.dragContainer?($0, env.dragContainerSelection()) ?? DragPayload() } ?? payload()
+                guard var payload = payload() else { return nil }
                 if let preview {
                     // Laid out by itself, at its own size.
                     payload.preview = { [unowned host = env.editing!.host] in host.draw(preview, in: env) }
@@ -84,29 +78,52 @@ private struct DragSource<Preview: View>: ViewModifier {
 }
 extension View {
     nonisolated public func onDrag(_ data: @escaping () -> NSItemProvider) -> some View {
-        modifier(DragSource<EmptyView>(payload: { DragPayload(providers: [data()]) }, preview: nil))
+        modifier(DragSource<EmptyView>(payload: { DragPayload(providers: [data()], operations: [.copy, .move]) }, preview: nil))
     }
     nonisolated public func onDrag<V: View>(_ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V) -> some View {
-        modifier(DragSource(payload: { DragPayload(providers: [data()]) }, preview: preview()))
+        modifier(DragSource(payload: { DragPayload(providers: [data()], operations: [.copy, .move]) }, preview: preview()))
     }
     nonisolated public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View { modifier(DragSource<EmptyView>(payload: { .holding(payload()) }, preview: nil)) }
     nonisolated public func draggable<V: View, T: Transferable>(_ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { modifier(DragSource(payload: { .holding(payload()) }, preview: preview())) }
 
+    // Forms that name the thing, so that a container can carry others along with it.
+    nonisolated public func draggable<Item: Transferable & Identifiable>(_ item: @autoclosure @escaping () -> Item, containerNamespace: Namespace.ID) -> some View where Item.ID: Sendable { dragged(containerNamespace) { let item = item(); return (item, item.id) } }
+    nonisolated public func draggable<Item: Transferable & Identifiable, Preview: View>(_ item: @autoclosure @escaping () -> Item, containerNamespace: Namespace.ID, @ViewBuilder preview: () -> Preview) -> some View where Item.ID: Sendable {
+        modifier(DragSource(payload: { let item = item(); return .named(item, item.id, containerNamespace) }, preview: preview()))
+    }
+    nonisolated public func draggable<Item: Transferable & Identifiable>(_ itemType: Item.Type = Item.self, item: @autoclosure @escaping () -> Item?, containerNamespace: Namespace.ID? = nil) -> some View where Item.ID: Sendable { dragged(containerNamespace) { item().map { ($0, $0.id) } } }
+    nonisolated public func draggable<Item: Transferable & Identifiable>(_ itemType: Item.Type = Item.self, containerNamespace: Namespace.ID? = nil, _ item: @escaping () -> Item?) -> some View where Item.ID: Sendable { dragged(containerNamespace) { item().map { ($0, $0.id) } } }
+    nonisolated public func draggable<Item: Transferable, ItemID: Hashable & Sendable>(_ itemType: Item.Type = Item.self, id: KeyPath<Item, ItemID>, item: @autoclosure @escaping () -> Item?, containerNamespace: Namespace.ID? = nil) -> some View { dragged(containerNamespace) { item().map { ($0, $0[keyPath: id]) } } }
+    nonisolated public func draggable<Item: Transferable, ItemID: Hashable & Sendable>(_ itemType: Item.Type = Item.self, id: KeyPath<Item, ItemID>, containerNamespace: Namespace.ID? = nil, _ payload: @escaping () -> Item?) -> some View { dragged(containerNamespace) { payload().map { ($0, $0[keyPath: id]) } } }
+    nonisolated private func dragged<Item: Transferable, ItemID: Hashable>(_ namespace: Namespace.ID?, _ item: @escaping () -> (Item, ItemID)?) -> some View {
+        modifier(DragSource<EmptyView>(payload: { item().map { .named($0, $1, namespace) } }, preview: nil))
+    }
+    nonisolated public func draggable<ItemID: Hashable & Sendable>(containerItemID: ItemID, containerNamespace: Namespace.ID? = nil) -> some View {
+        modifier(DragSource<EmptyView>(payload: { DragPayload(ids: [AnyHashable(containerItemID)], isFromContainer: true, needsContainer: true, namespace: containerNamespace.map { AnyHashable($0) }) }, preview: nil))
+    }
+
     /// Says what is dragged with the items inside it: those that are selected if the finger lifts one of them, otherwise the one alone.
-    nonisolated public func dragContainer<ItemID: Hashable, Item: Transferable, Items: Collection>(for type: Item.Type = Item.self, in namespace: Namespace.ID? = nil, _ payload: @escaping ([ItemID]) -> Items) -> some View where Items.Element == Item {
-        environment(\.dragContainer) { item, selection in
-            let chosen = selection.contains(item) ? selection : [item]
-            return payload(chosen.compactMap { $0.base as? ItemID }).reduce(into: DragPayload()) { all, item in
-                let one = DragPayload.holding(item)
-                all.providers += one.providers; all.values += one.values
+    nonisolated public func dragContainer<Item: Transferable & Identifiable, Data: Collection>(for itemType: Item.Type = Item.self, in namespace: Namespace.ID? = nil, _ payload: @escaping ([Item.ID]) -> Data) -> some View where Item == Data.Element, Item.ID: Sendable {
+        dragContainer(for: itemType, itemID: \.id, in: namespace, payload)
+    }
+    nonisolated public func dragContainer<ItemID: Hashable & Sendable, Item: Transferable, Data: Collection>(for itemType: Item.Type = Item.self, itemID: KeyPath<Item, ItemID>, in namespace: Namespace.ID? = nil, _ payload: @escaping ([ItemID]) -> Data) -> some View where Item == Data.Element {
+        dragContainer(for: itemType, in: namespace, payload)
+    }
+    /// The things need no names of their own, as long as the views have them.
+    @_disfavoredOverload nonisolated public func dragContainer<ItemID: Hashable, Item: Transferable, Data: Collection>(for itemType: Item.Type = Item.self, in namespace: Namespace.ID? = nil, _ payload: @escaping ([ItemID]) -> Data) -> some View where Item == Data.Element {
+        listening {
+            $0.dragContainer = DragContainer(namespace: namespace.map { AnyHashable($0) }) { all in
+                let ids = all.compactMap { $0.base as? ItemID }
+                guard ids.count == all.count else { return nil }
+                return ids.isEmpty ? DragPayload() : payload(ids).reduce(into: DragPayload()) { all, item in
+                    let one = DragPayload.holding(item)
+                    all.providers += one.providers; all.values += one.values
+                }
             }
         }
     }
-    nonisolated public func dragContainerSelection<ItemID: Hashable>(_ selection: @autoclosure @escaping () -> [ItemID], containerNamespace: Namespace.ID? = nil) -> some View {
-        environment(\.dragContainerSelection) { selection().map { AnyHashable($0) } }
-    }
-    nonisolated public func draggable<ItemID: Hashable>(containerItemID: ItemID, containerNamespace: Namespace.ID? = nil) -> some View {
-        modifier(DragSource<EmptyView>(payload: { DragPayload() }, preview: nil, containerItem: AnyHashable(containerItemID)))
+    nonisolated public func dragContainerSelection<ItemID: Hashable & Sendable>(_ selection: @autoclosure @escaping () -> [ItemID], containerNamespace: Namespace.ID? = nil) -> some View {
+        listening { $0.dragSelection = { selection().map { AnyHashable($0) } } }
     }
 
     nonisolated public func onDrop(of types: [UTType], delegate: any DropDelegate) -> some View { onDrop(of: types.map(\.identifier), delegate: delegate) }
@@ -116,7 +133,8 @@ extension View {
                                      entered: { delegate.dropEntered(info: info($0)) }, moved: {
             switch delegate.dropUpdated(info: info($0))?.operation {
             case .cancel, .forbidden: .refused
-            default: .accepted
+            case let operation?: .accepted(operation)
+            case nil: .accepted(.copy)
             }
         }, exited: { delegate.dropExited(info: info($0)) }, dropped: { delegate.performDrop(info: info($0)) }))
     }
@@ -133,6 +151,12 @@ extension View {
         dropTarget(DropTarget(accepts: { $0.holds(type) }, entered: { _ in isTargeted(true) }, exited: { _ in isTargeted(false) }, dropped: { point in
             isTargeted(false)
             point.payload.load(type) { _ = action($0, point.location) }
+            return true
+        }))
+    }
+    public func dropDestination<T: Transferable>(for type: T.Type = T.self, isEnabled: Bool = true, action: @escaping ([T], DropSession) -> Void) -> some View {
+        dropTarget(DropTarget(accepts: { isEnabled && $0.holds(type) }, dropped: { point in
+            point.payload.load(type) { action($0, point.session) }
             return true
         }))
     }
@@ -154,7 +178,15 @@ extension DragPayload {
         let provider = NSItemProvider()
         nonisolated(unsafe) let item = value
         provider.register(item)
-        return DragPayload(providers: [provider], values: [value])
+        // Things that have a name can be told apart, and carried along by a container.
+        let id: AnyHashable? = if let named = value as? any Identifiable { name(named) } else { nil }
+        return DragPayload(providers: [provider], values: [value], ids: id.map { [$0] } ?? [], isFromContainer: id != nil)
+    }
+    private static func name(_ item: some Identifiable) -> AnyHashable { AnyHashable(item.id) }
+    static func named<T: Transferable>(_ value: T, _ id: some Hashable, _ namespace: Namespace.ID?) -> DragPayload {
+        var payload = holding(value)
+        (payload.ids, payload.isFromContainer, payload.namespace) = ([AnyHashable(id)], true, namespace.map { AnyHashable($0) })
+        return payload
     }
 }
 extension DynamicViewContent {

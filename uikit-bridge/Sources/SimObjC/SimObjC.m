@@ -367,6 +367,12 @@ void so_attributed_replace_attributed(void *a, SORange r, void *s) { [(NSMutable
 void so_attributed_add(void *a, void *d, SORange r) { [(NSMutableAttributedString *)a addAttributes:(NSDictionary *)d range:NSMakeRange(r.a, r.b)]; }
 void so_attributed_remove(void *a, void *name, SORange r) { [(NSMutableAttributedString *)a removeAttribute:(NSString *)name range:NSMakeRange(r.a, r.b)]; }
 void so_attributed_editing(void *a, int begins) { if (begins) [(NSMutableAttributedString *)a beginEditing]; else [(NSMutableAttributedString *)a endEditing]; }
+@interface NSObject (SOStorage)
+- (NSRange)simEdits;
+- (void)simTake:(id)style;
+@end
+void so_style_take(void *p, void *from) { [(NSObject *)p simTake:(id)from]; }
+SORange so_storage_edits(void *s) { NSRange r = [(NSObject *)s simEdits]; return (SORange){r.location, r.length}; }
 long so_attributed_length(void *a) { return (long)[(NSAttributedString *)a length]; }
 void *so_attributed_string(void *a) { return [(NSAttributedString *)a string]; }
 void *so_attributed_at(void *a, long i, SORange *out) {
@@ -457,6 +463,7 @@ void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void
   objc_setAssociatedObject((id)controller, &kBox, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   objc_setAssociatedObject((id)controller, sel_registerName("simDismissOutside"), ^BOOL { return f(box->context); }, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
+void so_touches_above(void *view, void *above) { objc_setAssociatedObject((id)view, sel_registerName("simTouchesAbove"), (id)above, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 void so_launch_with(void *d, void (*f)(void)) { SIMHostLaunchWith((__bridge id)d, ^{ f(); }); }
 extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {

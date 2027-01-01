@@ -485,7 +485,7 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
 // Runs buffers in the order they were enqueued, which is when they are committed unless the app asks earlier.
 @interface SIMMTLCommandQueue : NSObject <MTLCommandQueue> { @public NSMutableArray<SIMMTLCommandBuffer *> *_order; BOOL _running; }
 - (void)enqueue:(SIMMTLCommandBuffer *)b;
-- (void)run;
+- (void)runUntil:(nullable SIMMTLCommandBuffer *)mine;
 @end
 @interface SIMMTLCommandBuffer : NSObject <MTLCommandBuffer> { @public SIMMTLCommandQueue *_queue; NSMutableArray<dispatch_block_t> *_work; NSMutableArray *_scheduled, *_completed; MTLCommandBufferStatus _status; dispatch_group_t _group; CFTimeInterval _start, _end; }
 @end
@@ -773,7 +773,7 @@ RESOURCE
     dispatch_group_enter(_group);  // until the work is done, which may be on another thread
     _status = MTLCommandBufferStatusCommitted;
   }
-  [_queue run];
+  [_queue runUntil:self];
 }
 - (void)run {
   _start = CACurrentMediaTime();
@@ -819,7 +819,8 @@ RESOURCE
 RESOURCE
 - (void)enqueue:(SIMMTLCommandBuffer *)b { @synchronized(self) { if (!_order) _order = [NSMutableArray array]; [_order addObject:b]; } }
 // Buffers behind one that isn't committed yet wait for it.
-- (void)run {
+// A thread that commits stops after its own buffer: others may go on committing for as long as the app runs.
+- (void)runUntil:(SIMMTLCommandBuffer *)mine {
   for (;;) {
     SIMMTLCommandBuffer *b;
     @synchronized(self) {
@@ -830,6 +831,12 @@ RESOURCE
     }
     @autoreleasepool { [b run]; }
     @synchronized(self) { _running = NO; }
+    if (mine && b == mine) {
+      BOOL more;
+      @synchronized(self) { more = _order.firstObject.status == MTLCommandBufferStatusCommitted; }
+      if (more) dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{ [self runUntil:nil]; });
+      return;
+    }
   }
 }
 - (id<MTLCommandBuffer>)commandBuffer { SIMMTLCommandBuffer *b = [SIMMTLCommandBuffer new]; b->_queue = self; return b; }

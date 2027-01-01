@@ -145,7 +145,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
                     if traits.tag == nil { traits.tag = entry.id }
                     if let delete = view.delete { traits.delete = { delete(IndexSet(integer: index)) } }
                     if traits.isDeleteDisabled { traits.delete = nil }
-                    traits.rowDrop = Self.rowDrop(id, index, view, canMove: !traits.isMoveDisabled)
+                    traits.rowDrop = Self.rowDrop(id, index, view, canMove: !traits.isMoveDisabled) ?? traits.rowDrop
                 }
             }
             if defersRows {
@@ -214,7 +214,7 @@ private struct FoldingHeader<Header: View>: View {
     @Binding var isExpanded: Bool
     var body: some View {
         Button { withAnimation { isExpanded.toggle() } } label: {
-            HStack { header; Spacer(); Image(systemName: "chevron.right").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
+            HStack { header; Spacer(); Image(systemName: "chevron.forward").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
     }
