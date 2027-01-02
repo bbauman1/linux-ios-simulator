@@ -19,6 +19,15 @@ extension NSManagedObject {
   }
 }
 
+@objc private protocol MakingInContext { @objc(initWithContext:) init(context: NSManagedObjectContext) }
+extension NSManagedObject {
+  /// What simbuild writes for `self.init(context: context)` where `self` is some subclass. Swift allows that only for classes from
+  /// Objective-C and for initializers that are `required`.
+  public static func _made(context: NSManagedObjectContext) -> Self {
+    unsafeDowncast(unsafeBitCast(self as AnyClass, to: (any MakingInContext.Type).self).init(context: context), to: self)
+  }
+}
+
 private let lock = NSLock()
 nonisolated(unsafe) private var ready: Set<ObjectIdentifier> = []
 

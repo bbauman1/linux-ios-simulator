@@ -63,6 +63,13 @@ public struct StandIn {
                 + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
+        // C headers without a module, which only C code includes, as <Kit/Kit.h>
+        if !own.isEmpty, map == nil, interface == nil {
+            headers = folder; headerPlace = "include/\(module)"
+            files["include/module.modulemap"] = "module \(module) {\n}\n"
+            let isCxx = #/(?m)^\s*(?:namespace\s|template\s*<|#\s*include\s*<(?:string|vector|memory|utility)>)/#
+            addObjectiveC(from: folder, importing: own.filter { !(readText(folder.appending(path: $0)) ?? "").contains(isCxx) }.map { "<\(module)/\($0)>" })
+        }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             swiftEnums = ForwardEnums.definitions(from: text, module: module)
@@ -249,6 +256,15 @@ public struct StandIn {
         let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
         let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"]
         return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
+    }
+
+    /// The same version of the library for Linux, from those who make it
+    public private(set) var linuxLibrary: String?
+    /// Takes the library itself, with the Mac's headers. `missing` is C code for what only Apple's systems have in it.
+    mutating func use(linuxLibrary path: String, missing: String) {
+        linuxLibrary = path
+        files = files.filter { $0.key.hasSuffix(".modulemap") }
+        files["\(module)-Linux.c"] = missing
     }
 
     /// Writes everything into a folder. What is no longer needed goes away.
