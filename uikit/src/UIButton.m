@@ -335,7 +335,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return s;
 }
 // The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
-static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
+UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat r = 0, g = 0, b = 0, a = 1;
   [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
   if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:MIN(0.03 + 0.98 * pow(MAX(0.17 * r + 0.72 * g + 0.11 * b, 0), 1.35), 1) alpha:0.348];
@@ -350,7 +350,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
     UIColor *tint = c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
-    _glass.glassTint = self.enabled ? tint : prominent ? OffOnGlass(tint, self.traitCollection) : nil;
+    _glass.glassTint = self.enabled ? tint : prominent ? SIMOffOnGlass(tint, self.traitCollection) : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.simContent;
@@ -549,6 +549,29 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (_label && !CGRectEqualToRect(t, _titleAt)) _label.frame = t;
     if (_icon && !CGRectEqualToRect(i, _iconAt)) _icon.frame = i;
   }
+}
+- (UIView *)viewForFirstBaselineLayout { return _label.superview == self ? _label : self; }
+- (UIView *)viewForLastBaselineLayout { return _sub.superview == self ? _sub : _label.superview == self ? _label : self; }
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last {
+  if (_label.superview != self || self.contentVerticalAlignment != UIControlContentVerticalAlignmentCenter) return NO;
+  if (last ? self.viewForLastBaselineLayout != (_sub.superview == self ? _sub : _label) : self.viewForFirstBaselineLayout != _label) return NO;
+  UIButtonConfiguration *c = _configuration;
+  UIView *icon = _spinner ?: _icon.superview == self ? _icon : nil;
+  NSDirectionalRectEdge side = c ? c.imagePlacement : NSDirectionalRectEdgeLeading;
+  BOOL stacked = icon && side & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom);
+  NSDirectionalEdgeInsets e = c ? c.contentInsets : NSDirectionalEdgeInsetsMake(_contentEdgeInsets.top, _contentEdgeInsets.left, _contentEdgeInsets.bottom, _contentEdgeInsets.right);
+  CGFloat w = self.bounds.size.width - e.leading - e.trailing - (_mark ? kMarkRoom : 0);
+  CGSize i = icon ? icon.intrinsicContentSize : CGSizeZero;
+  if (icon && !stacked) w -= i.width + (c ? c.imagePadding : 0);
+  CGSize t = _label.intrinsicContentSize, u = _sub ? _sub.intrinsicContentSize : CGSizeZero;
+  if ((c || _label.numberOfLines != 1) && w > 0 && t.width > w) t = [_label sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (c && w > 0 && u.width > w) u = [_sub sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+  if (!c) t.height = ceil(t.height);
+  CGFloat block = t.height + u.height + (_sub ? c.titlePadding : 0), y = (e.top - e.bottom) / 2 - block / 2;
+  if (stacked) y += (side & NSDirectionalRectEdgeTop ? 1 : -1) * (i.height + c.imagePadding) / 2;
+  if (!c) y += (_titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
+  *below = !last ? y + _label.simFirstBaseline : y + block - (_sub ? _sub.simLastBaseline : _label.simLastBaseline);
+  return YES;
 }
 - (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
 - (CGRect)contentRectForBounds:(CGRect)b { return UIEdgeInsetsInsetRect(b, _contentEdgeInsets); }

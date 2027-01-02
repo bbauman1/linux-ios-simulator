@@ -35,13 +35,44 @@ public struct NavigationLinkPickerStyle: PickerStyle { public init() {}; public 
 extension PickerStyle where Self == NavigationLinkPickerStyle { public static var navigationLink: Self { .init() } }
 /// In a menu, the choices are side by side. Elsewhere they are segments.
 public struct PalettePickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .palette } }
+/// On iOS these look like segments.
+public struct TabsPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .segmented } }
+extension PickerStyle where Self == TabsPickerStyle { public static var tabs: Self { .init() } }
 extension PickerStyle where Self == PalettePickerStyle { public static var palette: Self { .init() } }
 
-@MainActor @preconcurrency public protocol DatePickerStyle { var _kind: _DatePickerStyleKind { get } }
-public struct DefaultDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .automatic } }
-public struct CompactDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .compact } }
-public struct GraphicalDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .graphical } }
-public struct WheelDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .wheel } }
+@MainActor @preconcurrency public protocol DatePickerStyle {
+    associatedtype Body: View
+    typealias Configuration = DatePickerStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct DatePickerStyleConfiguration {
+    public typealias Label = StyleContent
+    public let label: Label
+    @Binding public var selection: Date
+    /// The limits, if the app gave any.
+    public var minimumDate: Date?, maximumDate: Date?
+    public var displayedComponents: DatePickerComponents
+    /// The same date picker in one of the looks of the system.
+    @MainActor func picker(_ kind: _DatePickerStyleKind) -> some View {
+        DatePicker(selection: $selection, in: (minimumDate ?? .distantPast) ... max(maximumDate ?? .distantFuture, minimumDate ?? .distantPast), displayedComponents: displayedComponents) { label }
+            .environment(\.datePickerStyle, AnyDatePickerStyle(kind: kind))
+    }
+}
+struct AnyDatePickerStyle {
+    var kind = _DatePickerStyleKind.automatic
+    var make: (@MainActor (DatePickerStyleConfiguration) -> AnyView)?
+}
+private struct DatePickerStyleBody<S: DatePickerStyle>: View {
+    var box: StyleBox<S>
+    let configuration: DatePickerStyleConfiguration
+    // A date picker inside the style has the standard look.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.datePickerStyle, AnyDatePickerStyle()) }
+}
+private protocol BuiltInDatePickerStyle { var kind: _DatePickerStyleKind { get } }
+public struct DefaultDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .automatic }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct CompactDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .compact }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct GraphicalDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .graphical }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
+public struct WheelDatePickerStyle: DatePickerStyle, BuiltInDatePickerStyle { public init() {}; var kind: _DatePickerStyleKind { .wheel }; public func makeBody(configuration: Configuration) -> some View { configuration.picker(kind) } }
 extension DatePickerStyle where Self == DefaultDatePickerStyle { public static var automatic: Self { .init() } }
 extension DatePickerStyle where Self == CompactDatePickerStyle { public static var compact: Self { .init() } }
 extension DatePickerStyle where Self == GraphicalDatePickerStyle { public static var graphical: Self { .init() } }
@@ -50,7 +81,9 @@ extension DatePickerStyle where Self == WheelDatePickerStyle { public static var
 extension View {
     nonisolated public func listStyle<S: ListStyle>(_ style: S) -> some View { environment(\.listStyle, style._kind).environment(\.foldsSections, S.self == SidebarListStyle.self) }
     nonisolated public func pickerStyle<S: PickerStyle>(_ style: S) -> some View { environment(\.pickerStyle, style._kind) }
-    nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
+    nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View {
+        changeEnvironment(\.datePickerStyle, by: style) { $0 = (style as? any BuiltInDatePickerStyle).map { AnyDatePickerStyle(kind: $0.kind) } ?? AnyDatePickerStyle { AnyView(DatePickerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
+    }
 }
 
 @MainActor @preconcurrency public protocol ScrollTargetBehavior {
@@ -80,13 +113,14 @@ public struct ScrollTarget: Hashable, Sendable {
     public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
 }
 @dynamicMemberLookup public struct ScrollTargetBehaviorPropertiesContext {
-    let environment: EnvironmentValues
+    public let axes: Axis.Set
+    public let environment: EnvironmentValues
     public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
 }
 /// Whether one flick goes no further than one screen. Not followed for behaviors of the app's own.
 public struct ScrollTargetBehaviorProperties: Sendable { public var limitsScrolls = false; public init() {} }
 public struct AnyScrollTargetBehavior: ScrollTargetBehavior {
-    let base: any ScrollTargetBehavior
+    public let base: any ScrollTargetBehavior
     public init<B: ScrollTargetBehavior>(_ base: B) { self.base = base }
     public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) { base.updateTarget(&target, context: context) }
     public var _kind: _ScrollTargetBehaviorKind { base._kind }
@@ -103,16 +137,21 @@ public struct PagingScrollTargetBehavior: ScrollTargetBehavior {
 }
 public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
     public struct LimitBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), alwaysByOne = Self(name: "alwaysByOne"), alwaysByFew = Self(name: "alwaysByFew"), never = Self(name: "never") }
-    let limit: LimitBehavior
-    public init(limitBehavior: LimitBehavior = .automatic) { limit = limitBehavior }
+    let limit: LimitBehavior, anchor: UnitPoint?
+    public init(limitBehavior: LimitBehavior = .automatic) { (limit, anchor) = (limitBehavior, nil) }
+    /// Which part of a view lines up with the same part of the scroll view. Without one it is the start.
+    public init(anchor: UnitPoint?) { (limit, self.anchor) = (.automatic, anchor) }
+    public init(limitBehavior: LimitBehavior, anchor: UnitPoint?) { (limit, self.anchor) = (limitBehavior, anchor) }
     /// The scroll view aligns the views itself, so called from another behavior this changes nothing.
     public func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {}
-    public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited : .viewAligned }
+    public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited(anchor) : .viewAligned(anchor) }
 }
 extension ScrollTargetBehavior where Self == PagingScrollTargetBehavior { public static var paging: Self { .init() } }
 extension ScrollTargetBehavior where Self == ViewAlignedScrollTargetBehavior {
     public static var viewAligned: Self { .init() }
     public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior) -> Self { .init(limitBehavior: limitBehavior) }
+    public static func viewAligned(anchor: UnitPoint?) -> Self { .init(anchor: anchor) }
+    public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior, anchor: UnitPoint?) -> Self { .init(limitBehavior: limitBehavior, anchor: anchor) }
 }
 extension View { nonisolated public func scrollTargetBehavior<B: ScrollTargetBehavior>(_ behavior: B) -> some View { environment(\.scrollBehavior, behavior._kind) } }
 
@@ -122,7 +161,8 @@ public struct ToggleStyleConfiguration {
     public typealias Label = StyleContent
     public let label: Label
     @Binding public var isOn: Bool
-    public var isMixed: Bool { false }
+    /// It stands for several values that differ.
+    public var isMixed = false
 }
 @MainActor @preconcurrency public protocol ToggleStyle {
     associatedtype Body: View
@@ -311,6 +351,28 @@ public struct RoundedBorderTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle
     var kind: _TextFieldStyleKind { .roundedBorder }
     public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
 }
+/// The rounded border. `textInputBorderShape` doesn't change it on an iPhone, as measured on iOS 27.2.
+public struct BorderedTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
+    public init() {}
+    var kind: _TextFieldStyleKind { .bordered }
+    public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
+}
+public struct TextInputBorderShape: Hashable, Sendable {
+    let name: String
+    public static var automatic: Self { Self(name: "automatic") }
+    public static var capsule: Self { Self(name: "capsule") }
+    public static var roundedRectangle: Self { Self(name: "roundedRectangle") }
+}
+/// The shape of the border that text fields have, for an app's own background of one.
+public struct _TextInputBorder: Shape {
+    nonisolated public func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: 5, style: .continuous) }
+}
+extension Shape where Self == _TextInputBorder { public static var textInputBorder: Self { .init() } }
+extension View {
+    /// Has no effect on an iPhone.
+    nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { self }
+}
+extension TextFieldStyle where Self == BorderedTextFieldStyle { public static var bordered: Self { .init() } }
 extension TextFieldStyle where Self == DefaultTextFieldStyle { public static var automatic: Self { .init() } }
 extension TextFieldStyle where Self == PlainTextFieldStyle { public static var plain: Self { .init() } }
 extension TextFieldStyle where Self == RoundedBorderTextFieldStyle { public static var roundedBorder: Self { .init() } }
@@ -375,7 +437,7 @@ struct AnyGroupBoxStyle { let make: @MainActor (GroupBoxStyleConfiguration) -> A
 private struct GroupBoxStyleKey: EnvironmentKey { static var defaultValue: AnyGroupBoxStyle? { nil } }
 extension EnvironmentValues { var groupBoxStyle: AnyGroupBoxStyle? { get { self[GroupBoxStyleKey.self] } set { self[GroupBoxStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { changeEnvironment(\.groupBoxStyle, by: style) { $0 = AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
+    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { changeEnvironment(\.groupBoxStyle, by: style) { $0 = AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0).environment(\.groupBoxStyle, nil)) } } }
 }
 public struct GroupBox<Label: View, Content: View>: View {
     let label: Label, content: Content

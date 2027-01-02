@@ -3,13 +3,18 @@ import Foundation
 
 /// Draws a view into a picture, without showing it.
 @MainActor public final class ImageRenderer<Content: View>: ObservableObject {
-    public var content: Content { willSet { objectWillChange.send() } didSet { changed() } }
+    public var content: Content { willSet { willChange() } didSet { changed() } }
     /// How much room the view is offered. By default it takes its ideal size.
-    public var proposedSize = ProposedViewSize.unspecified { willSet { objectWillChange.send() } didSet { changed() } }
-    public var scale: CGFloat = 1 { willSet { objectWillChange.send() } didSet { changed() } }
-    public var isOpaque = false { willSet { objectWillChange.send() } didSet { changed() } }
+    public var proposedSize = ProposedViewSize.unspecified { willSet { willChange() } didSet { changed() } }
+    public var scale: CGFloat = 1 { willSet { willChange() } didSet { changed() } }
+    public var isOpaque = false { willSet { willChange() } didSet { changed() } }
     public var colorMode = ColorRenderingMode.nonLinear
+    /// Turned off, nobody who observes the renderer hears of changes.
+    public var isObservationEnabled = true
+    /// Pictures are made in the standard range, whatever it says.
+    public var allowedDynamicRange: Image.DynamicRange?
     public let objectWillChange = ObservableObjectPublisher()
+    private func willChange() { if isObservationEnabled { objectWillChange.send() } }
     private func changed() { onChange?() }
     @_spi(Host) public var onChange: (() -> Void)?
     public init(content: Content) { self.content = content }

@@ -38,6 +38,8 @@ extension View {
     /// the bar has a background.
     nonisolated public func toolbarColorScheme(_ scheme: ColorScheme?, for bars: ToolbarPlacement...) -> some View {
         changeBars(bars, { $0.scheme = scheme }, { $0.bottomScheme = scheme }, { $0.scheme = scheme })
+            // Asked for by name, the status bar gets its look without a background too.
+            .transformPreference(StatusBarKey.self) { if bars.contains(.statusBar) { $0.scheme = scheme } }
     }
     nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
         let style = AnyShapeStyle(style)

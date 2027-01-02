@@ -44,7 +44,9 @@ UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefault = @"NSCTF
     UIFontDescriptorSystemDesignMonospaced = @"NSCTFontUIFontDesignMonospaced";
 #define NAME(n, v) UIFontDescriptorAttributeName const UIFontDescriptor##n##Attribute = v;
 NAME(Family, @"NSFontFamilyAttribute") NAME(Name, @"NSFontNameAttribute") NAME(Face, @"NSFontFaceAttribute") NAME(Size, @"NSFontSizeAttribute")
-NAME(Traits, @"NSCTFontTraitsAttribute") NAME(FeatureSettings, @"NSCTFontFeatureSettingsAttribute") NAME(TextStyle, @"NSCTFontUIUsageAttribute") NAME(CascadeList, @"NSCTFontCascadeListAttribute")
+NAME(Matrix, @"NSCTFontMatrixAttribute") NAME(CharacterSet, @"NSCTFontCharacterSetAttribute") NAME(CascadeList, @"NSCTFontCascadeListAttribute")
+NAME(FixedAdvance, @"NSCTFontFixedAdvanceAttribute") NAME(VisibleName, @"NSCTFontVisibleNameAttribute")
+NAME(Traits, @"NSCTFontTraitsAttribute") NAME(FeatureSettings, @"NSCTFontFeatureSettingsAttribute") NAME(TextStyle, @"NSCTFontUIUsageAttribute")
 UIFontDescriptorFeatureKey const UIFontFeatureTypeIdentifierKey = @"CTFeatureTypeIdentifier", UIFontFeatureSelectorIdentifierKey = @"CTFeatureSelectorIdentifier";
 UIFontDescriptorTraitKey const UIFontSymbolicTrait = @"NSCTFontSymbolicTrait", UIFontWeightTrait = @"NSCTFontWeightTrait",
     UIFontWidthTrait = @"NSCTFontProportionTrait", UIFontSlantTrait = @"NSCTFontSlantTrait";
@@ -93,6 +95,11 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 + (UIFontDescriptor *)fontDescriptorWithName:(NSString *)n size:(CGFloat)s {
   return [self fontDescriptorWithFontAttributes:@{UIFontDescriptorNameAttribute : n, UIFontDescriptorSizeAttribute : @(s)}];
 }
++ (UIFontDescriptor *)fontDescriptorWithName:(NSString *)n matrix:(CGAffineTransform)m {
+  return [self fontDescriptorWithFontAttributes:@{UIFontDescriptorNameAttribute : n, UIFontDescriptorMatrixAttribute : [NSValue valueWithCGAffineTransform:m]}];
+}
+- (UIFontDescriptor *)fontDescriptorWithMatrix:(CGAffineTransform)m { return [self fontDescriptorByAddingAttributes:@{UIFontDescriptorMatrixAttribute : [NSValue valueWithCGAffineTransform:m]}]; }
+- (CGAffineTransform)matrix { NSValue *m = _more[UIFontDescriptorMatrixAttribute]; return m ? m.CGAffineTransformValue : CGAffineTransformIdentity; }
 - (UIFontDescriptor *)fontDescriptorByAddingAttributes:(NSDictionary *)a {
   UIFontDescriptor *d = [self fontDescriptorWithSize:_pointSize];
   NSMutableDictionary *more = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];

@@ -70,3 +70,9 @@ public enum FamilyControlsError: Swift.Error, Sendable {
   case unauthorized
   public var errorDescription: String? { nil }
 }
+extension View {
+  /// There are no other apps whose use could be limited, so the picker closes at once and the selection stays.
+  public func familyActivityPicker(isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
+  public func familyActivityPicker(headerText: String? = nil, footerText: String? = nil, isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
+  public func familyActivityPicker(title: String?, headerText: String? = nil, footerText: String? = nil, isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
+}

@@ -27,6 +27,8 @@ public struct Subview: View, Identifiable {
     public nonisolated var id: ID { ID(value: child.id) }
     public var containerValues: ContainerValues { var values = child.traits.container; values.tag = child.traits.tag; return values }
     public var body: some View { child }
+    /// Whether a container gives all its views the size of the largest along some axes.
+    public enum ContainerSizingOptions: Sendable { case uniform(axis: Axis.Set), variable }
 }
 public struct SubviewsCollection: RandomAccessCollection, View {
     let all: [Subview]
@@ -49,6 +51,13 @@ public struct SectionConfiguration: Identifiable {
     public nonisolated let id: ID
     public internal(set) var header = SubviewsCollection(all: []), footer = SubviewsCollection(all: []), content = SubviewsCollection(all: [])
     public var containerValues: ContainerValues { content.first?.containerValues ?? ContainerValues() }
+
+    /// The buttons that `sectionActions` gave the section, or nothing.
+    public struct Actions: View {
+        let content: AnyView?
+        public var body: some View { content }
+    }
+    public var actions: Actions { Actions(content: (content.first ?? header.first ?? footer.first)?.child.traits.sectionActions) }
 
     static func sections(_ children: [ChildView]) -> [SectionConfiguration] {
         var result: [(section: Int, part: SectionConfiguration)] = []

@@ -6,8 +6,8 @@ public struct DatePickerComponents: OptionSet, Sendable {
     public static let hourAndMinute = Self(rawValue: 1), date = Self(rawValue: 2)
 }
 public enum _DatePickerStyleKind: Sendable { case automatic, compact, graphical, wheel }
-private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: _DatePickerStyleKind { .automatic } }
-extension EnvironmentValues { var datePickerStyle: _DatePickerStyleKind { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
+private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: AnyDatePickerStyle { AnyDatePickerStyle() } }
+extension EnvironmentValues { var datePickerStyle: AnyDatePickerStyle { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
 
 public struct DatePicker<Label: View>: View {
     @Binding var selection: Date
@@ -47,7 +47,7 @@ public struct DatePicker<Label: View>: View {
     }
     @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
-        switch style {
+        switch style.kind {
         case .automatic, .compact:
             LabeledRow(title: label, control: HStack(spacing: 4) {
                 if components.contains(.date) {
@@ -79,7 +79,10 @@ public struct DatePicker<Label: View>: View {
         }
     }
     public var body: some View {
-        if isInList { content } else { content.accessibilityElement(children: .contain).accessibilityLabel(label as? Text ?? Text(verbatim: "Date Picker")) }
+        if let make = style.make {
+            make(DatePickerStyleConfiguration(label: StyleContent(view: AnyView(label)), selection: $selection, minimumDate: range.lowerBound == .distantPast ? nil : range.lowerBound,
+                                              maximumDate: range.upperBound == .distantFuture ? nil : range.upperBound, displayedComponents: components))
+        } else if isInList { content } else { content.accessibilityElement(children: .contain).accessibilityLabel(label as? Text ?? Text(verbatim: "Date Picker")) }
     }
 }
 extension DatePicker where Label == Text {
@@ -173,7 +176,7 @@ struct CalendarPicker: View {
     }
     private func arrow(_ symbol: String, _ name: String, _ months: Int) -> some View {
         let target = moved(months)
-        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
+        return Button { movesForward = months > 0; withAnimation(.easeInOut(duration: 0.3)) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
             .disabled(target == nil).accessibilityLabel(Text(verbatim: name))
     }
     private func day(_ number: Int, height: CGFloat) -> some View {
@@ -195,7 +198,7 @@ struct CalendarPicker: View {
     }
     private var header: some View {
         HStack(spacing: 0) {
-            Button { withAnimation(.control) { choosesMonth.toggle() } } label: {
+            Button { withAnimation(.easeInOut(duration: 0.25)) { choosesMonth.toggle() } } label: {
                 HStack(spacing: 5) {
                     Text(verbatim: dates.string(month, template: "yMMMM")).font(.system(size: 17, weight: .semibold)).foregroundStyle(choosesMonth ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                     Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).rotationEffect(.degrees(choosesMonth ? 90 : 0)).accessibilityHidden(true)

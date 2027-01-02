@@ -325,8 +325,13 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
     case NSLayoutAttributeHeight: return b.h;
     case NSLayoutAttributeCenterX: case NSLayoutAttributeCenterXWithinMargins: return Plus(b.x, b.w, 0.5);
     case NSLayoutAttributeCenterY: case NSLayoutAttributeCenterYWithinMargins: return Plus(b.y, b.h, 0.5);
-    case NSLayoutAttributeFirstBaseline: return Plus(b.y, Constant(v ? v.simFirstBaseline : 0), 1);
-    case NSLayoutAttributeLastBaseline: return Plus(Plus(b.y, b.h, 1), Constant(v ? v.simLastBaseline : 0), -1);
+    case NSLayoutAttributeFirstBaseline: case NSLayoutAttributeLastBaseline: {
+      // Counted from the center, a baseline stays right when the height is still to be found.
+      CGFloat below = 0;
+      if ([v simBaseline:&below last:a == NSLayoutAttributeLastBaseline]) return Plus(Plus(b.y, b.h, 0.5), Constant(below), 1);
+      if (a == NSLayoutAttributeFirstBaseline) return Plus(b.y, Constant(v ? v.simFirstBaseline : 0), 1);
+      return Plus(Plus(b.y, b.h, 1), Constant(v ? v.simLastBaseline : 0), -1);
+    }
     case NSLayoutAttributeNotAnAttribute: break;
   }
   return Constant(0);
@@ -476,7 +481,9 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
 - (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }
 - (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last { return NO; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
+- (CGFloat)simGivenWidth { return 0; }
 - (BOOL)simWrapsText { return NO; }
 
 static void UpdateConstraints(UIView *v) {
@@ -866,6 +873,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (CGSize)systemLayoutSizeFittingSize:(CGSize)t withHorizontalFittingPriority:(UILayoutPriority)hp verticalFittingPriority:(UILayoutPriority)vp {
   UpdateConstraints(self);
   CGSize out = CGSizeZero;
+  NSMapTable<UIView *, NSNumber *> *before = [NSMapTable strongToStrongObjectsMapTable];
   for (int round = 0; round < 3; round++) {
     SIMSolver *s = SIMSolverCreate();
     Expr w = Variable(SIMSolverNewVariable(s)), h = Variable(SIMSolverNewVariable(s));
@@ -880,13 +888,19 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
     [p fit:w to:own.width view:self axis:UILayoutConstraintAxisHorizontal];
     [p fit:h to:own.height view:self axis:UILayoutConstraintAxisVertical];
     BOOL again = NO;
-    for (UIView *v in [p run]) if (!v.translatesAutoresizingMaskIntoConstraints) again |= [v simSetLayoutWidth:[p rectOf:v].size.width];
+    for (UIView *v in [p run]) {
+      if (v.translatesAutoresizingMaskIntoConstraints) continue;
+      CGFloat had = v.simGivenWidth;
+      again |= [v simSetLayoutWidth:[p rectOf:v].size.width];
+      if (v.simGivenWidth != had && ![before objectForKey:v]) [before setObject:@(had) forKey:v];
+    }
     out = CGSizeMake(SIMCeilToPixel([p value:w]), SIMCeilToPixel([p value:h]));
     SIMSolverFree(s);
     if (!again) break;
   }
-  // This was a trial; the real width comes from the next real layout.
-  [self simMarkLayoutDirty];
+  // This was a trial, so texts get their real widths back. Nothing asks for a layout: a view may measure
+  // another one in its intrinsicContentSize, in the middle of a layout, which would then never end.
+  for (UIView *v in before) [v simSetLayoutWidth:[before objectForKey:v].doubleValue];
   return out;
 }
 @end

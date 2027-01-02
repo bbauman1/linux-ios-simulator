@@ -9,7 +9,7 @@ The result is a shared object that Metal.m loads where an app asks for its defau
 clang does the work, include/tapsim_metal_stdlib.h stands for <metal_stdlib>, and this script finds the shader functions,
 writes a wrapper for each, and rewrites what C++ has no equal for (address spaces, vector constructors, literals).
 """
-import argparse, concurrent.futures, os, re, subprocess, sys, tempfile
+import argparse, concurrent.futures, functools, hashlib, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 INCLUDE = os.path.join(HERE, "include")
@@ -644,7 +644,8 @@ class Branches:
         condition, yes, no = "".join(ts[begin:at]), self.choice(ts[at + 1:k]), self.choice(ts[k + 1:])
         if self.settled(tokens(condition)):
             return "".join(ts[:begin]) + f" tm_either({condition}, [&]() {{ return {yes}; }}, [&]() {{ return {no}; }})"
-        if "[" in yes + no or "tm_at(" in yes + no:  # One of the places may be outside: each side runs for its own pixels only.
+        # One of the places may be outside, and a function may write to memory: each side runs for its own pixels only.
+        if "[" in yes + no or "tm_at(" in yes + no or "tm_on" in yes + no:
             return "".join(ts[:begin]) + f" tm_either_side(tm_on, {condition}, [&](const i8 tm_on) {{ return {yes}; }}, [&](const i8 tm_on) {{ return {no}; }})"
         return "".join(ts[:begin]) + f" tm_choose({condition}, {yes}, {no})"
 
@@ -1913,16 +1914,22 @@ class Library:
         gone = "discard_fragment()" in body or "tm_discard" in body
         square = ""
         if words & {"sample", "dfdx", "dfdy", "fwidth"}:
-            # Blocks of four by two pixels, of which this row's four count
-            square = ("  tm_quads = quads;\n  if (quads) {\n    const int upper = s.y & 1;\n    for (int i = *done; i < s.count;) {\n      *done = i;\n"
-                      "      const int from = i - ((s.x + i) & 1), at = i - from, n = 4 - at < s.count - i ? 4 - at : s.count - i;\n      int some = 0;\n      for (int k = 0; k < n; k++) some |= live[i + k];\n"
-                      "      if (!some) { *done = i += n; continue; }\n" + ("      tm_gone = 0;\n" if gone else "") +
+            # Blocks of four by two pixels. This row's four count, and the lower ones wait in `pair` for the next row of the triangle.
+            square = ("  tm_quads = quads;\n  if (quads) {\n    const int upper = s.y & 1;\n    TMPair *const pair = s.pair;\n    for (int i = *done; i < s.count;) {\n      *done = i;\n"
+                      "      const int at = (s.x + i) & 3, from = i - at, n = 4 - at < s.count - i ? 4 - at : s.count - i;\n      int some = 0;\n      for (int k = 0; k < n; k++) some |= live[i + k];\n"
+                      "      if (!some) { *done = i += n; continue; }\n"
+                      "      const uint32_t block = pair ? (uint32_t)(s.x + from) / 4 * targets : 0;\n      const bool keeps = pair && block + targets <= TMPairs;\n"
+                      "      if (upper && keeps && pair->have[block] == pair->now) {\n        memcpy(colors + i * targets * 4, pair->colors + block * 16 + at * targets * 4, n * targets * 16);\n"
+                      + ("        for (int k = 0; k < n; k++) if (pair->gone[block * 4 + at + k]) live[i + k] = 0;\n" if gone else "") +
+                      "        *done = i += n;\n        continue;\n      }\n" + ("      tm_gone = 0;\n" if gone else "") +
                       "      const f8 dx = (f8){0, 1, 2, 3, 0, 1, 2, 3} + (float)from, dy = (f8){0, 0, 0, 0, 1, 1, 1, 1} - (float)upper, x = dx + (float)s.x + .5f, y = dy + (float)s.y + .5f, iw = s.w + s.wX * dx + s.wY * dy, u = 1 / iw;\n"
                       "      const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx + s.weightY[0] * dy) * u, (s.weight[1] + s.weightX[1] * dx + s.weightY[1] * dy) * u, (s.weight[2] + s.weightX[2] * dx + s.weightY[2] * dy) * u};\n"
                       "      const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx + s.zY * dy), F(iw)};\n      (void)w, (void)place;\n"
                       f"{inputs}      const auto r = tm_file::{name}({', '.join(call)});\n      alignas(32) float all[8 * 4 * targets];\n"
                       + "".join(f"      color(all, targets, {n}, {v});\n" for n, v in outputs)
                       + "      memcpy(colors + i * targets * 4, all + (upper * 4 + at) * targets * 4, n * targets * 16);\n"
+                      + "      if (!upper && keeps) {\n        memcpy(pair->colors + block * 16, all + 16 * targets, 64 * targets);\n"
+                      + ("        for (int k = 0; k < 4; k++) pair->gone[block * 4 + k] = tm_gone[4 + k] != 0;\n" if gone else "") + "        pair->have[block] = pair->now;\n      }\n"
                       + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
                       + "      *done = i += n;\n    }\n    return;\n  }\n")
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
@@ -2456,7 +2463,71 @@ def plain_enums(text):
     return "".join(out) + names.sub(lambda m: kinds[m[1]], text[at:])
 
 
-def compile_file(path, args, texts):
+def only_plain(text):
+    return only_read(re.sub(r"__attribute__\s*\(\((?:always_inline|noinline|const|pure|unused|\s|,)*\)\)", "", text))
+
+
+class Kept:
+    """Compiled pieces of earlier runs: a library can have hundreds of files, and mostly one of them changed."""
+    def __init__(self, clang, flags):
+        self.folder = os.environ.get("TAPSIM_METAL_CACHE", os.path.expanduser("~/.cache/tapsim/shaders"))
+        self.start = hashlib.sha256()
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+            tool = os.stat(os.path.realpath(shutil.which(clang) or clang))
+        except OSError:
+            self.folder = ""
+            return
+        self.start.update(repr((flags, tool.st_size, tool.st_mtime_ns)).encode())
+        for name in sorted(os.listdir(INCLUDE)):
+            if name.endswith(".h"):
+                with open(os.path.join(INCLUDE, name), "rb") as f:
+                    self.start.update(f.read())
+
+    def run(self, command, source, define):
+        """Runs the compiler unless its result is known. Returns its exit code and messages."""
+        result = source + ".o"
+        if not self.folder:
+            done = subprocess.run([*command, define, "-c", source, "-o", result], stderr=subprocess.PIPE, text=True)
+            return done.returncode, done.stderr
+        key = self.start.copy()
+        key.update(define.encode())
+        with open(source, "rb") as f:
+            key.update(f.read())
+        kept = os.path.join(self.folder, key.hexdigest())
+        try:
+            shutil.copyfile(kept + ".o", result)
+            os.utime(kept + ".o")
+            return 0, ""
+        except OSError:
+            pass
+        done = subprocess.run([*command, define, "-c", source, "-o", result], stderr=subprocess.PIPE, text=True)
+        if done.returncode == 0:
+            try:
+                own = f"{kept}.{os.getpid()}"
+                shutil.copyfile(result, own)
+                os.replace(own, kept + ".o")
+            except OSError:
+                pass
+        return done.returncode, done.stderr
+
+    def tidy(self, most=400 << 20):
+        """Drops what wasn't used for the longest time."""
+        try:
+            files = sorted(((e.stat().st_mtime, e.stat().st_size, e.path) for e in os.scandir(self.folder)), reverse=True) if self.folder else []
+        except OSError:
+            return
+        size = 0
+        for _, n, path in files:
+            size += n
+            if size > most:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+
+def compile_file(path, args, texts, plains):
     whole, scoped = opened(texts[path])
     library = Library()
     library.scoped = scoped
@@ -2470,10 +2541,9 @@ def compile_file(path, args, texts):
             eights[name] = [library.wide(whole, name, b) for b in (True, False)]
         except (Problem, ValueError, IndexError):
             pass
-    plain = lambda t: only_read(re.sub(r"__attribute__\s*\(\((?:always_inline|noinline|const|pure|unused|\s|,)*\)\)", "", t))
     try:
-        library.elsewhere = [plain(opened(t)[0])[0] for other, t in texts.items() if other != path]
-        whole, read = plain(whole)
+        library.elsewhere = [plains(other) for other in texts if other != path]
+        whole, read = only_plain(whole)
         for stage in (library.shaders, library.kernels):
             for name, (result, parameters) in stage.items():
                 stage[name] = result, [(found, ["constant" if t == "device" else t for t in rest if t != "const"] if "device" in rest and ("const" in rest or any((name, t) in read for t in rest)) else rest) for found, rest in parameters]
@@ -2506,8 +2576,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         objects, eights = [], []
         texts = {path: preprocess(path, args) for path in args.files}
+        plains = functools.lru_cache(None)(lambda path: only_plain(opened(texts[path])[0])[0])
         for n, path in enumerate(args.files):
-            library, body, wide = compile_file(path, args, texts)
+            library, body, wide = compile_file(path, args, texts, plains)
             # Each file keeps its own names. The last file asks all of them.
             body = body.replace("tapsim_metal_functions(uint32_t version", f"tapsim_metal_functions_{n}(uint32_t version").replace('__attribute__((visibility("default"))) const TMFunction', "const TMFunction")
             source = os.path.join(folder, f"{n}.cpp")
@@ -2528,38 +2599,40 @@ def main():
                     + "  *count = n;\n  return all;\n}\n")
         clang = os.environ.get("CLANGXX", "clang++")
         flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-finite-math-only", "-fno-reciprocal-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fdeclspec", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        kept = Kept(clang, flags)
         pool = concurrent.futures.ThreadPoolExecutor(len(os.sched_getaffinity(0)))  # A library can have hundreds of files.
         def start(path, source, n):
-            return path, source + ".o", pool.submit(subprocess.run, [clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
+            return path, source + ".o", pool.submit(kept.run, [clang, *flags], source, f"-DTM_FILE(name)=name##_{n}")
         jobs = [start(p, s, n) for n, s, p, _ in objects] + [start("", os.path.join(folder, "all.cpp"), 0)]
         extra = [start(name, source, n) for name, source, n, _ in eights]
         failed = False
         for path, _, job in jobs:
-            err = job.result().stderr
-            if job.result().returncode:
+            code, err = job.result()
+            if code:
                 failed = True
                 sys.stderr.write(f"{path}: could not be compiled\n{err}")
         # An effect that can't be compiled for eight pixels at a time runs one at a time.
         again = []
         for k, (name, source, n, other) in enumerate(eights):
-            err = extra[k][2].result().stderr
-            if extra[k][2].result().returncode and other:
+            code, err = extra[k][2].result()
+            if code and other:
                 if args.verbose:
                     sys.stderr.write(f"{name}: pixels that go different ways are drawn one at a time:\n{err}")
                 with open(source, "w") as f:
                     f.write(other)
                 extra[k] = start(name, source, n)
                 again.append(k)
-            elif extra[k][2].result().returncode and args.verbose:
+            elif code and args.verbose:
                 sys.stderr.write(f"{name} will run one pixel at a time:\n{err}")
         for k in again:
-            err = extra[k][2].result().stderr
-            if extra[k][2].result().returncode and args.verbose:
+            code, err = extra[k][2].result()
+            if code and args.verbose:
                 sys.stderr.write(f"{extra[k][0]} will run one pixel at a time:\n{err}")
         if failed:
             return 1
-        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.result().returncode == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
+        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.result()[0] == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
         sys.stderr.write(link.stderr)
+        kept.tidy()
         return link.returncode
 
 

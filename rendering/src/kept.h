@@ -26,6 +26,7 @@ struct KeptLayer {
     sk_sp<SkImage> image;
     SkIRect area = SkIRect::MakeEmpty();  // of the image, on the screen, when the layer was at `from`
     float scale = 0, last_scale = 0;  // the same for its scale, if the picture serves others too
+    float wide = 0, high = 0;  // for a picture that is tilted: pixels for each point
     bool exact = false;  // drawn while the layer stood still
     // The image's middle, if it is all solid or all clear
     bool looked = false, clear = false;
@@ -33,6 +34,7 @@ struct KeptLayer {
     // Its shadow or blur, from the image's corner, and what that was made with
     sk_sp<SkImageFilter> soft;
     std::array<float, 11> made = {};
+    bool soft_once = false;  // `soft` was made for a single frame
     uint64_t made_in = 0;  // the frame in which `made` changed
 };
 // The layer with this content, new or from the last frames. Good until the next call.

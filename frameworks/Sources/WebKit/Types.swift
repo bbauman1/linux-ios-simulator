@@ -30,9 +30,9 @@ public struct WKError: CustomNSError, Hashable, Sendable {
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public enum WKNavigationActionPolicy: Int, Sendable { case cancel = 0, allow, download }
 public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, download }
+public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
+public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
 #endif
-/*@objc(WKPermissionDecision)*/ public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
-/*@objc(WKMediaCaptureType)*/ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
 
 /*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency public final class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
 /*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject {
@@ -141,7 +141,14 @@ extension WKDownloadDelegate {
 /*@objc(WKWindowFeatures)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWindowFeatures: NSObject { public var menuBarVisibility: NSNumber?, statusBarVisibility: NSNumber?, toolbarsVisibility: NSNumber?, allowsResizing: NSNumber?, x: NSNumber?, y: NSNumber?, width: NSNumber?, height: NSNumber? }
 /// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
 /*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
+/// The names for previews by a firm press, from before iOS 13. They are never called.
+@MainActor @preconcurrency public protocol WKPreviewActionItem: UIPreviewActionItem { var identifier: String { get } }
+@MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
+  func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool
+  func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController?
+  func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController)
   func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)
   func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo)
   func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo, willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating)
@@ -157,6 +164,9 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
 }
 extension WKUIDelegate {
+  public func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool { false }
+  public func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController? { nil }
+  public func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController) {}
   @preconcurrency public func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void) { completionHandler(nil) }
   public func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo) {}
   public func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo, willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating) {}
@@ -177,6 +187,7 @@ extension WKUIDelegate {
   public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? { nil }
   @preconcurrency public func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 }
+#endif
 
 // MARK: Settings
 
@@ -213,6 +224,7 @@ extension WKUIDelegate {
   public override nonisolated init() { super.init() }
 }
 /*@objc(WKProcessPool)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKProcessPool: NSObject { public override nonisolated init() { super.init() } }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct WKAudiovisualMediaTypes: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -224,6 +236,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public static let phoneNumber = Self(rawValue: 1), link = Self(rawValue: 2), address = Self(rawValue: 4), calendarEvent = Self(rawValue: 8), trackingNumber = Self(rawValue: 16), flightNumber = Self(rawValue: 32),
                     lookupSuggestion = Self(rawValue: 64), all = Self(rawValue: .max)
 }
+#endif
 /*@objc(WKSelectionGranularity)*/ public enum WKSelectionGranularity: Int, Sendable { case dynamic = 0, character }
 /*@objc(WKUserInterfaceDirectionPolicy)*/ public enum WKUserInterfaceDirectionPolicy: Int, Sendable { case content = 0, system }
 

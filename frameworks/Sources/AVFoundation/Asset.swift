@@ -308,6 +308,8 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   open var metadata: [AVMetadataItem] { commonMetadata }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
   @preconcurrency open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
+  /// What Swift makes of the method above for `await`.
+  public func loadValues(forKeys keys: [String]) async { await withCheckedContinuation { done in loadValuesAsynchronously(forKeys: keys) { done.resume() } } }
   open func statusOfValue(forKey key: String, error: UnsafeMutablePointer<NSError?>?) -> AVKeyValueStatus {
     guard source.isLoaded else { return .unknown }
     guard info != nil else { error?.pointee = AVError(.fileFormatNotRecognized) as NSError; return .failed }

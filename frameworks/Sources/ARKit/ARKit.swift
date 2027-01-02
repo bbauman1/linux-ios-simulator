@@ -10,10 +10,10 @@ import CoreLocation
 import Metal
 @_exported import simd
 import StoreKit
-import SceneKit
+@_exported import SceneKit
 import ImageIO
 import Spatial
-import SpriteKit
+@_exported import SpriteKit
 import GameController
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("ARKit: \(what) is not available on Linux") }
@@ -833,6 +833,7 @@ open class ARFrame: NSObject, @unchecked Sendable {
   open var exifData: [String : Any] = [:]
   open var lightEstimate: ARLightEstimate? = nil
   open var rawFeaturePoints: ARPointCloud? = nil
+  open var capturedDepthData: AVDepthData? = nil
   open var capturedDepthDataTimestamp: TimeInterval = 0
   open var sceneDepth: ARDepthData? = nil
   open var smoothedSceneDepth: ARDepthData? = nil
@@ -1050,6 +1051,7 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var isAutoFocusEnabled: Bool = false
 }
 open class ARSCNView: SCNView {
+  open var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
   public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
   public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
   public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }

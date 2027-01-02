@@ -9,9 +9,9 @@ extension Label where Title == Text, Icon == Image {
     @_disfavoredOverload public init(_ title: LocalizedStringResource, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }
     @_disfavoredOverload public init(_ title: LocalizedStringResource, image resource: ImageResource) { self.init(title: { Text(title) }, icon: { Image(resource) }) }
 }
-extension Button where Label == Text { @_disfavoredOverload public init(_ title: LocalizedStringResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } } }
+extension Button where Label == Text { @preconcurrency @_disfavoredOverload public init(_ title: LocalizedStringResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } } }
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init(_ title: LocalizedStringResource, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @preconcurrency @_disfavoredOverload public init(_ title: LocalizedStringResource, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 extension Tab where Value == Never, Label == DefaultTabLabel {
     @_disfavoredOverload nonisolated public init(_ title: LocalizedStringResource, systemImage: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
@@ -87,6 +87,10 @@ extension View {
     @_disfavoredOverload nonisolated public func confirmationDialog<A: View, T>(_ title: LocalizedStringResource, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
     @_disfavoredOverload nonisolated public func accessibilityHint(_ hint: LocalizedStringResource) -> some View { accessibilityHint(Text(hint)) }
     @_disfavoredOverload nonisolated public func accessibilityValue(_ value: LocalizedStringResource) -> some View { accessibilityValue(Text(value)) }
+    @_disfavoredOverload nonisolated public func accessibilityHint(_ hint: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityHint(Text(hint), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityValue(_ value: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel(_ label: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityLabel(Text(label), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityAction(named name: LocalizedStringResource, _ handler: @escaping () -> Void) -> some View { accessibilityAction(named: Text(name), handler) }
     @_disfavoredOverload nonisolated public func help(_ text: LocalizedStringResource) -> some View { help(Text(text)) }
     @_disfavoredOverload nonisolated public func badge(_ label: LocalizedStringResource?) -> some View { badge(label.map { Text($0) }) }
     @_disfavoredOverload nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringResource) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }

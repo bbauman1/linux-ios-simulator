@@ -18,7 +18,7 @@ typedef NS_OPTIONS(NSInteger, NSUnderlineStyle) {
 typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1, NSWritingDirectionLeftToRight = 0, NSWritingDirectionRightToLeft = 1 };
 typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
   NSLineBreakStrategyNone = 0, NSLineBreakStrategyPushOut = 1, NSLineBreakStrategyHangulWordPriority = 2, NSLineBreakStrategyStandard = 0xFFFF,
-};
+} NS_SWIFT_NAME(NSParagraphStyle.LineBreakStrategy);
 UIKIT_EXTERN NSAttributedStringKey const NSFontAttributeName;             // UIFont
 UIKIT_EXTERN NSAttributedStringKey const NSParagraphStyleAttributeName;   // NSParagraphStyle
 UIKIT_EXTERN NSAttributedStringKey const NSForegroundColorAttributeName;  // UIColor
@@ -119,6 +119,16 @@ typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMa
 @property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
 - (void)addTabStop:(NSTextTab *)tabStop;
 - (void)setParagraphStyle:(NSParagraphStyle *)style;
+@end
+
+// For Swift, uikit-bridge/Sources/UIKit/Coding.swift has this
+@interface NSShadow (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSTextTab (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSTextList (NSTextForObjectiveC) <NSSecureCoding>
+@end
+@interface NSParagraphStyle (NSTextForObjectiveC) <NSSecureCoding>
 @end
 
 typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {

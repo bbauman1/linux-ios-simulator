@@ -192,8 +192,7 @@ extension AnyHashable: @retroactive _ObjectiveCBridgeable {
 }
 
 // Printing an object asks it, so `override var description` works.
-extension NSObject: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {
-}
+extension NSObject: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {}
 
 // The initializers that Objective-C has take Swift's Set and Dictionary, so Apple's Foundation adds these.
 extension NSSet {

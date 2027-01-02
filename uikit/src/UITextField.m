@@ -324,6 +324,12 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
+// The text keeps to the middle of the field.
+- (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last {
+  UIFont *f = self.font;
+  *below = (f.ascender + f.descender) / 2;
+  return YES;
+}
 - (void)simPlace:(UIView *)v on:(BOOL)on at:(CGRect)f {
   if (!on) { [v removeFromSuperview]; return; }
   if (v.superview != self) [self addSubview:v];

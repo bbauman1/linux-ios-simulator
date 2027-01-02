@@ -26,7 +26,8 @@ typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
 };
 typedef NSString *UIFontDescriptorAttributeName NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorAttributeName const UIFontDescriptorFamilyAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFaceAttribute,
-    UIFontDescriptorSizeAttribute, UIFontDescriptorTraitsAttribute, UIFontDescriptorFeatureSettingsAttribute, UIFontDescriptorTextStyleAttribute, UIFontDescriptorCascadeListAttribute;
+    UIFontDescriptorSizeAttribute, UIFontDescriptorTraitsAttribute, UIFontDescriptorFeatureSettingsAttribute, UIFontDescriptorTextStyleAttribute,
+    UIFontDescriptorMatrixAttribute, UIFontDescriptorCharacterSetAttribute, UIFontDescriptorCascadeListAttribute, UIFontDescriptorFixedAdvanceAttribute, UIFontDescriptorVisibleNameAttribute;  // kept and not drawn
 typedef NSString *UIFontDescriptorFeatureKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIFontDescriptorFeatureKey const UIFontFeatureTypeIdentifierKey, UIFontFeatureSelectorIdentifierKey;
 typedef NSString *UIFontDescriptorTraitKey NS_TYPED_ENUM;
@@ -34,6 +35,10 @@ UIKIT_EXTERN UIFontDescriptorTraitKey const UIFontSymbolicTrait, UIFontWeightTra
 @interface UIFontDescriptor : NSObject <NSCopying>
 + (UIFontDescriptor *)fontDescriptorWithFontAttributes:(NSDictionary<UIFontDescriptorAttributeName, id> *)attributes;
 + (UIFontDescriptor *)fontDescriptorWithName:(NSString *)name size:(CGFloat)size;
+/// The matrix is kept and not drawn.
++ (UIFontDescriptor *)fontDescriptorWithName:(NSString *)name matrix:(CGAffineTransform)matrix;
+- (UIFontDescriptor *)fontDescriptorWithMatrix:(CGAffineTransform)matrix;
+@property(nonatomic, readonly) CGAffineTransform matrix;
 @property(nonatomic, readonly) NSDictionary<UIFontDescriptorAttributeName, id> *fontAttributes;
 /// Family, name, size, weight, slant and equally wide digits change the font. Other font features are kept and not drawn.
 - (UIFontDescriptor *)fontDescriptorByAddingAttributes:(NSDictionary<UIFontDescriptorAttributeName, id> *)attributes;

@@ -71,7 +71,12 @@ extension CGRect {
     let w = Swift.min(maxX, r.maxX) - x, h = Swift.min(maxY, r.maxY) - y
     return w < 0 || h < 0 ? .null : CGRect(x: x, y: y, width: w, height: h)
   }
-  public func intersects(_ r: CGRect) -> Bool { !intersection(r).isEmpty }
+  /// Edges that only touch don't count. An empty rectangle does, unless it is at the other's far edge.
+  public func intersects(_ r: CGRect) -> Bool {
+    if isNull || r.isNull { return false }
+    func meet(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> Bool { let at = max(a, c); return at <= min(b, d) && (a == b || at < b) && (c == d || at < d) }
+    return meet(minX, maxX, r.minX, r.maxX) && meet(minY, maxY, r.minY, r.maxY)
+  }
   public func contains(_ p: CGPoint) -> Bool { p.x >= minX && p.x < maxX && p.y >= minY && p.y < maxY }
   public func contains(_ r: CGRect) -> Bool { !isNull && union(r) == standardized }
   public func divided(atDistance d: CGFloat, from edge: CGRectEdge) -> (slice: CGRect, remainder: CGRect) {

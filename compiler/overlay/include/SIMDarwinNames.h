@@ -49,6 +49,7 @@ typedef struct _opaque_pthread_t *SIMThread;
 #define pthread_get_stacksize_np(thread) pthread_get_stacksize_np((unsigned long)(thread))
 #define pthread_getname_np(thread, name, size) pthread_getname_np((unsigned long)(thread), name, size)
 #endif
+typedef int kern_return_t;  // Darwin's types.h, which Foundation brings along
 
 // From Apple's AvailabilityMacros.h
 #ifndef DEPRECATED_ATTRIBUTE
