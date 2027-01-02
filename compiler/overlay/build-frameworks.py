@@ -96,7 +96,7 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'AuthenticationServices', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
 SHARED = {'Metal': [], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
@@ -113,6 +113,7 @@ IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
 NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
+NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}
 def constants(n, files):
     """The module's strings and numbers as Objective-C's constants: declarations and definitions."""
     head, body = [], []
@@ -121,7 +122,7 @@ def constants(n, files):
             for name, kind, string, cf, number in re.findall(r'\b(k?[A-Z]\w+)(?:: (\w+))? = (?:("[^"\\\n]*")|text\(("[^"\\\n]*")\)|(-?\d[\d.]*))(?=\s*(?:,|$|//))', text, re.M):
                 if string: t, v = 'NSString *const', '@' + string
                 elif cf: t, v = 'const CFStringRef', '(CFStringRef)@' + cf
-                else: t, v = 'const double' if kind != 'Int' and (kind or '.' in number) else 'const NSInteger', number
+                else: t, v = 'const ' + (NUMBERS.get(kind, 'double') if kind else 'double' if '.' in number else 'NSInteger'), number
                 head.append(f'extern {t} {name};'); body.append(f'{t} {name} = {v};')
     return head, body
 def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-isystem', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']
@@ -229,6 +230,7 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
+        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'\1', t)  # numbers in this Foundation, as in Apple's
         t = t if n in SHARED else subclassed(n, t)
         if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)
