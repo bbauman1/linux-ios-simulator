@@ -171,11 +171,17 @@ final class KeptGlass {
         // A material shows what is behind it, but not its own shadow.
         let sees: Path? = switch node.content {
         case .shape(let path, .material, let drawing) where drawing.stroke == nil: path
-        case .glass(let glass): Path { path in for shape in glass.shapes { path.addRoundedRect(in: shape.rect, cornerSize: CGSize(width: shape.cornerRadius, height: shape.cornerRadius)) } }
+        case .glass(let glass): Path { path in for shape in glass.shapes { if let outline = shape.placedOutline { path.addPath(outline) } else { path.addRoundedRect(in: shape.rect, cornerSize: CGSize(width: shape.cornerRadius, height: shape.cornerRadius)) } } }
         default: nil
         }
         if let sees, node.clip == nil, node.mask == nil, node.transforms.isEmpty {
             for shadow in spread.shadows.reversed() { drawShadow(shadow, of: sees, opacity, context) }
+            node.opacity *= opacity
+            return nil
+        }
+        // A card: a material behind other things, cut to a shape. The shape is what casts the shadow.
+        if !spread.shadows.isEmpty, let clip = node.clip, !node.clipsEvenOdd, node.mask == nil, node.transforms.isEmpty, node.compositing == nil, node.blendMode == nil, hasMaterial(node, filling: clip.boundingRect) {
+            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: clip, opacity, context) }
             node.opacity *= opacity
             return nil
         }
@@ -258,6 +264,17 @@ final class KeptGlass {
             if case .shape(let path, let paint, let drawing) = node.content { node.content = .shape(path, paint.opacity(opacity), drawing) }
             if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
+        }
+        // The same goes for a blur: glass has one of its own, and materials are blurred enough already.
+        if node.blurRadius > 0, node.shadow == nil, node.mask == nil, node.colors == nil, hasMaterial(node) {
+            let radius = node.blurRadius
+            node.blurRadius = 0
+            if case .glass(var glass) = node.content {
+                if glass.light == .only { return }
+                (glass.light, glass.blur) = (.included, hypot(glass.blur, radius))
+                node.content = .glass(glass)
+            }
+            node.children = node.children.map { var child = $0; child.blurRadius = hypot(child.blurRadius, radius); return child }
         }
         var layers = beginBlend(&node, context)
         if node.opacity < 1 || node.shadow != nil {
@@ -361,15 +378,19 @@ final class KeptGlass {
     }
     private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
         // Typed step by step, because the compiler gives up on one long expression.
+        var outlines: [OpaquePointer] = []
+        defer { for path in outlines { sr_release(UnsafeMutableRawPointer(path)) } }
         let shapes = drawing.shapes.map { shape -> SrGlassShape in
+            let outline = shape.placedOutline.map(renderPath)
+            if let outline { outlines.append(outline) }
             let bottom: Double = shape.bottomRadius.map { max(Double($0), 0.01) } ?? 0
             let at = Double(shape.arrow?.at ?? 0), height = Double(shape.arrow?.height ?? 0)
             return SrGlassShape(rect: SrRect(shape.rect), corner_radius: Double(shape.cornerRadius), bottom_radius: bottom,
                                 arrow_side: shape.arrow?.side ?? 0, arrow_at: at, arrow_height: height,
-                                corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR)
+                                corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR, outline: outline)
         }
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
-        var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)))
+        var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)), blur: Double(drawing.blur))
         func fill(_ id: Int, _ opacity: Double) {
             sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, glass.cache(for: id))
         }
@@ -446,6 +467,14 @@ final class KeptGlass {
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
+    /// Whether a material lies behind everything in this area, which is in the node's own coordinates.
+    private func hasMaterial(_ node: RenderNode, filling area: CGRect) -> Bool {
+        if case .shape(let path, .material, let drawing) = node.content, drawing.stroke == nil { return path.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area) }
+        return node.children.contains { child in
+            child.opacity == 1 && child.transforms.isEmpty && child.mask == nil && child.clip.map { $0.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY)) } != false
+                && hasMaterial(child, filling: area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY))
+        }
+    }
     private static func isAffine(_ m: [Double]) -> Bool { m[2] == 0 && m[5] == 0 && m[8] == 1 }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
         func around(_ anchor: UnitPoint, _ change: () -> Void) {
@@ -510,6 +539,12 @@ final class KeptGlass {
     }
 
     private func withPath(_ path: Path, _ body: (OpaquePointer) -> Void) {
+        let result = renderPath(path)
+        body(result)
+        sr_release(UnsafeMutableRawPointer(result))
+    }
+    /// The caller releases it.
+    private func renderPath(_ path: Path) -> OpaquePointer {
         let result = sr_path_create()!
         for element in path.elements {
             switch element {
@@ -520,8 +555,7 @@ final class KeptGlass {
             case .closeSubpath: sr_path_close(result)
             }
         }
-        body(result)
-        sr_release(UnsafeMutableRawPointer(result))
+        return result
     }
     private func draw(_ path: Path, _ paint: Paint, _ drawing: ShapeDrawing, size: CGSize, _ context: OpaquePointer) {
         withPath(path) { path in

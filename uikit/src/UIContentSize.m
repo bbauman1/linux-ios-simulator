@@ -106,11 +106,14 @@ UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.sim
 - (UIFont *)scaledFontForFont:(UIFont *)f maximumPointSize:(CGFloat)m { return [self scaledFontForFont:f maximumPointSize:m compatibleWithTraitCollection:nil]; }
 - (UIFont *)scaledFontForFont:(UIFont *)f compatibleWithTraitCollection:(UITraitCollection *)t { return [self scaledFontForFont:f maximumPointSize:0 compatibleWithTraitCollection:t]; }
 - (UIFont *)scaledFontForFont:(UIFont *)font maximumPointSize:(CGFloat)most compatibleWithTraitCollection:(UITraitCollection *)t {
-  if (font.simForSize) [NSException raise:NSInvalidArgumentException format:@"The font is already scaled"];
+  // Only fonts that came from here are refused. One for a text style is scaled again.
+  static char scaled;
+  if (objc_getAssociatedObject(font, &scaled)) [NSException raise:NSInvalidArgumentException format:@"The font is already scaled"];
   NSInteger now = IndexIn(t);
   CGFloat s = font.pointSize * [self simScale:now];
   UIFont *f = [font fontWithSize:most > 0 ? MIN(s, most) : s];
   f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : [self scaledFontForFont:font maximumPointSize:most compatibleWithTraitCollection:[UITraitCollection simStyle:0 elevated:NO size:i]]; };
+  objc_setAssociatedObject(f, &scaled, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   return f;
 }
 - (CGFloat)scaledValueForValue:(CGFloat)v { return [self scaledValueForValue:v compatibleWithTraitCollection:nil]; }

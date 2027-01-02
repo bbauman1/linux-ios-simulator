@@ -18,3 +18,13 @@ public func _simKeep<T>(_ owner: AnyObject, _ name: String, _ value: T, weak: Bo
     bag!.values[name] = weak ? Weak(object: value as AnyObject) : value
   }
 }
+
+/// What `URLResourceKey.fileProtectionKey` takes. Files aren't encrypted here.
+public struct URLFileProtection: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let none = Self(rawValue: "NSURLFileProtectionNone"), complete = Self(rawValue: "NSURLFileProtectionComplete")
+  public static let completeUnlessOpen = Self(rawValue: "NSURLFileProtectionCompleteUnlessOpen")
+  public static let completeUntilFirstUserAuthentication = Self(rawValue: "NSURLFileProtectionCompleteUntilFirstUserAuthentication")
+  public static let completeWhenUserInactive = Self(rawValue: "NSURLFileProtectionCompleteWhenUserInactive")
+}

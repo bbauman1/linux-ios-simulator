@@ -1,0 +1,27 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MTKMesh
+ init(mesh:device:) initWithMesh:device:error:
+MTKMeshBufferAllocator
+ init(device:) initWithDevice:
+MTKTextureLoader
+ init(device:) initWithDevice:
+ newTexture(URL:options:) newTextureWithContentsOfURL:options:error:
+ newTexture(URL:options:completionHandler:) newTextureWithContentsOfURL:options:completionHandler:
+ newTexture(cgImage:options:) newTextureWithCGImage:options:error:
+ newTexture(cgImage:options:completionHandler:) newTextureWithCGImage:options:completionHandler:
+ newTexture(data:options:) newTextureWithData:options:error:
+ newTexture(data:options:completionHandler:) newTextureWithData:options:completionHandler:
+ newTexture(name:scaleFactor:bundle:options:) newTextureWithName:scaleFactor:bundle:options:error:
+ newTexture(name:scaleFactor:bundle:options:completionHandler:) newTextureWithName:scaleFactor:bundle:options:completionHandler:
+ newTexture(texture:options:) newTextureWithMDLTexture:options:error:
+ newTexture(texture:options:completionHandler:) newTextureWithMDLTexture:options:completionHandler:
+ newTextures(URLs:options:completionHandler:) newTexturesWithContentsOfURLs:options:completionHandler:
+ newTextures(URLs:options:error:) newTexturesWithContentsOfURLs:options:error:
+ newTextures(names:scaleFactor:bundle:options:completionHandler:) newTexturesWithNames:scaleFactor:bundle:options:completionHandler:
+MTKView
+ init(coder:) initWithCoder:
+ init(frame:device:) initWithFrame:device:
+ isPaused paused
+MTKViewDelegate
+ draw(in:) drawInMTKView:
+ mtkView(_:drawableSizeWillChange:) mtkView:drawableSizeWillChange:
