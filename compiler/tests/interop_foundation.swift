@@ -78,9 +78,18 @@ check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
 // Errors
 enum Plainish: Error { case a, b(Int), c }
 enum Custom: Error, CustomNSError { case x, y }
+final class RoundsUp: NSDecimalNumberBehaviors {
+  func scale() -> Int16 { 0 }
+  func roundingMode() -> NSDecimalNumber.RoundingMode { .up }
+  func exceptionDuringOperation(_ operation: Selector, error: NSDecimalNumber.CalculationError, leftOperand: NSDecimalNumber, rightOperand: NSDecimalNumber?) -> NSDecimalNumber? { nil }
+}
+check(NSDecimalNumber(string: "2.01").rounding(accordingToBehavior: RoundsUp()) == 3, "an app's own rounding")
+@objc(SIMNumbered) enum Numbered: Int, Error { case none, late = 17 }
+extension Numbered: CustomNSError { var errorUserInfo: [String: Any] { ["why": "late"] } }
 struct Told: LocalizedError { var errorDescription: String? { "told you" } }
 check((Plainish.c as NSError).code == (Plainish.c as NSError).code, "plain error as NSError")
 check((Custom.y as NSError).code == 1 && (Custom.y as NSError).domain.hasSuffix("Custom"), "default CustomNSError code and domain")
+check((Numbered.late as NSError).code == 17 && (Numbered.late as NSError).userInfo["why"] as? String == "late", "a numbered error for Objective-C has its number as its code")
 check(Told().localizedDescription == "told you", "LocalizedError")
 check((Custom.y as NSError) as Error is Custom, "an error survives the trip through NSError")
 // Core Foundation's names
