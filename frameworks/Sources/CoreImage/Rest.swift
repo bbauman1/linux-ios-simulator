@@ -45,9 +45,6 @@ extension CIFilter {
 extension CIFilterProtocol {
   public static func customAttributes() -> [String : Any]? { nil }
 }
-extension CIPhotoEffect {
-  public var extrapolate: Bool { false }
-}
 public struct CIDynamicRangeOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
