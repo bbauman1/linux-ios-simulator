@@ -963,7 +963,8 @@ public struct ListItemTint: Sendable {
     let style: AnyShapeStyle
     public static func fixed(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
     public static func preferred(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
-    public static let monochrome = Self(style: AnyShapeStyle(Color.primary))
+    /// Gray on iOS 18.0 and 27.2
+    public static let monochrome = Self(style: AnyShapeStyle(Color.secondary))
 }
 extension View {
     /// The color of the icons of labels in rows.
