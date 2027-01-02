@@ -70,14 +70,20 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSInputStream *CFReadStreamRef;
+typedef NSOutputStream *CFWriteStreamRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef NSUUID *CFUUIDRef;
-typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
 typedef unsigned int CFStringEncoding;
 #ifndef CF_RETURNS_RETAINED
+#ifdef __swift__  // Pixel buffers are objects for Swift.
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained)) __attribute__((ns_returns_retained))
+#else
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
@@ -325,6 +331,7 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <wchar.h>
 #include <dlfcn.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <nl_types.h>
 #include <aio.h>
 #include <mqueue.h>

@@ -5,6 +5,8 @@ public struct Anchor<Value> {
     /// In window coordinates, without the effects around the view. See `RenderContext.tilt`.
     let value: Value, tilt: ProjectionTransform?
     let moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
+    /// For an anchor from before the first layout: where the view turned out to be. `onAppear` of what such an anchor made runs with that anchor.
+    var settled: (() -> (Value, ProjectionTransform?)?)?
     public struct Source {
         let make: (CGRect) -> Value, moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
     }
@@ -32,36 +34,61 @@ extension Anchor.Source where Value == CGPoint {
 }
 extension GeometryProxy {
     public subscript<T>(anchor: Anchor<T>) -> T {
-        let value = ProjectionTransform.change(from: anchor.tilt, to: tilt).map { anchor.tilted(anchor.value, $0) } ?? anchor.value
+        let (place, placeTilt) = anchor.settled?() ?? (anchor.value, anchor.tilt)
+        let value = ProjectionTransform.change(from: placeTilt, to: tilt).map { anchor.tilted(place, $0) } ?? place
         return anchor.moved(value, CGPoint(x: -origin.x, y: -origin.y))
     }
 }
 /// Reports where a view is drawn, once the layout is done.
 final class AnchorItem: UnaryItem {
     struct Place: Equatable { var frame = CGRect.zero, tilt: ProjectionTransform? }
-    let report: @MainActor (Place, ViewHost) -> Void
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, report: @escaping @MainActor (Place, ViewHost) -> Void) { self.report = report; super.init(base, id: id, env: env) }
+    let report: @MainActor (AnchorItem, Place, ViewHost) -> Void
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, report: @escaping @MainActor (AnchorItem, Place, ViewHost) -> Void) { self.report = report; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        report(Place(frame: rect.offsetBy(dx: context.origin.x, dy: context.origin.y), tilt: context.tilt), context.host)
+        report(self, Place(frame: rect.offsetBy(dx: context.origin.x, dy: context.origin.y), tilt: context.tilt), context.host)
         return super.render(in: rect, p, context)
     }
 }
+/// What is modified can be several views, such as the rows of a comment and its answers. Each has an anchor of its own.
 private struct AnchorView<Content: View, A, K: PreferenceKey>: View {
-    let content: Content, source: Anchor<A>.Source, change: (inout K.Value, Anchor<A>) -> Void
-    /// The frame is known only after a first layout, which happens before anything is shown.
-    @State private var place = AnchorItem.Place()
+    let content: Content, source: Anchor<A>.Source, isOwn: Bool, change: (inout K.Value, Anchor<A>) -> Void
+    /// The frames are known only after a first layout, which happens before anything is shown.
+    @State private var places: [Int: AnchorItem.Place] = [:]
+    @State private var shown = Shown()
+    private final class Shown { var items: [Int: Weak] = [:], first: AnchorItem.Place?, firstID: Int? }
+    private struct Weak { weak var item: AnchorItem? }
     var body: some View {
-        let anchor = Anchor(value: source.make(place.frame), tilt: place.tilt, moved: source.moved, tilted: source.tilted), known = place
-        content.modifyItems { AnchorItem($0, id: $0.id, env: $2) { new, host in if new != known { host.scheduleAfterLayout { place = new } } } }
-            .transformPreference(K.self) { change(&$0, anchor) }
+        let known = places
+        let order = known.sorted { a, b in (a.value.frame.minY, a.value.frame.minX, a.key) < (b.value.frame.minY, b.value.frame.minX, b.key) }.map(\.value)
+        var anchors = (order.isEmpty ? [.init()] : order).map { Anchor(value: source.make($0.frame), tilt: $0.tilt, moved: source.moved, tilted: source.tilted) }
+        let _ = order.isEmpty ? anchors[0].settled = { [shown, source] in shown.first.map { (source.make($0.frame), $0.tilt) } } : ()
+        content.modifyItems { [shown] base, id, env in
+            AnchorItem(base, id: id, env: env) { item, new, host in
+                shown.items[id] = Weak(item: item)
+                if shown.first == nil || known.isEmpty && id == shown.firstID { (shown.first, shown.firstID) = (new, id) }
+                guard known[id] != new else { return }
+                host.scheduleAfterLayout {
+                    var next = places.filter { shown.items[$0.key]?.item != nil }
+                    next[id] = new
+                    places = next
+                }
+            }
+        }
+        .transformPreference(K.self) { value in
+            change(&value, anchors[0])
+            for anchor in anchors.dropFirst() {
+                guard isOwn else { change(&value, anchor); continue }
+                K.reduce(value: &value) { var own = K.defaultValue; change(&own, anchor); return own }
+            }
+        }
     }
 }
 extension View {
     nonisolated public func anchorPreference<A, K: PreferenceKey>(key: K.Type = K.self, value: Anchor<A>.Source, transform: @escaping (Anchor<A>) -> K.Value) -> some View {
-        AnchorView<Self, A, K>(content: self, source: value) { $0 = transform($1) }
+        AnchorView<Self, A, K>(content: self, source: value, isOwn: true) { $0 = transform($1) }
     }
     nonisolated public func transformAnchorPreference<A, K: PreferenceKey>(key: K.Type = K.self, value: Anchor<A>.Source, transform: @escaping (inout K.Value, Anchor<A>) -> Void) -> some View {
-        AnchorView<Self, A, K>(content: self, source: value, change: transform)
+        AnchorView<Self, A, K>(content: self, source: value, isOwn: false, change: transform)
     }
     nonisolated public func overlayPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View {
         PreferenceDecoration<Self, K, V>(content: self, alignment: alignment, isBehind: false, make: transform)

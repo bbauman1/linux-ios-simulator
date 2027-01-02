@@ -209,6 +209,7 @@ final class ScrollItem: UnaryItem {
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
+        interaction.pixel = 1 / env.displayScale
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         // Content that fits doesn't move at all, if the app wants that.
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
@@ -958,6 +959,8 @@ private final class RowItem: UnaryItem {
                 for node in nodes {
                     if node.accessibility?.role == "tabGroup" { continue }
                     if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
+                    // A field's text may stand anywhere in it.
+                    if let role = node.accessibility?.role, role == "textField" || role == "secureTextField" { return node.frame.offsetBy(dx: x, dy: 0) }
                     if let found = firstText(node.children, x + node.frame.minX) { return found }
                 }
                 return nil

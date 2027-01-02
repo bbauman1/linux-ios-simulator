@@ -40,6 +40,7 @@ MTL4Compiler
  makeDynamicLibrary(url:) newDynamicLibraryWithURL:error:
  makeLibrary(descriptor:) newLibraryWithDescriptor:error:
 MTL4ComputeCommandEncoder
+ fill(buffer:range:value:) fillBuffer:range:value:
  copy(sourceBuffer:sourceOffset:destinationBuffer:destinationOffset:size:) copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:
  copy(sourceTensor:sourceOrigin:sourceDimensions:destinationTensor:destinationOrigin:destinationDimensions:) copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions:
  copy(sourceTensor:sourceOrigin:sourceDimensions:sourcePlane:destinationTensor:destinationOrigin:destinationDimensions:destinationPlane:) copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane:
@@ -197,6 +198,7 @@ MTLBinding
  isArgument argument
  isUsed used
 MTLBlitCommandEncoder
+ fill(buffer:range:value:) fillBuffer:range:value:
  copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
  copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:options:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:
  copy(from:sourceOffset:to:destinationOffset:size:) copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:

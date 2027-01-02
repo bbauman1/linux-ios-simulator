@@ -644,9 +644,12 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
-  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
+  // A window of the delegate's own class, which it has ready, comes first.
+  UIWindow *ready = [delegate respondsToSelector:@selector(window)] ? [(id<UIApplicationDelegate>)delegate window] : nil;
+  if (scene && ready.windowScene != scene) ready = nil;
+  UIWindow *w = ready ?: scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
   w.rootViewController = [board instantiateInitialViewController];
-  if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
+  if (!ready && [delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
 }
 - (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }

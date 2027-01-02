@@ -208,12 +208,14 @@ public struct Label<Title: View, Icon: View>: View {
 }
 /// Icons in the lists of iOS 27.2 are centered in 24 points, and reach a little into the margins of a row instead of making it taller.
 private struct ListIconLayout: Layout {
+    /// Resizable pictures fit into the icon's column. Symbols keep their own size.
+    private let room = ProposedViewSize(width: 24, height: 22)
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        let height = subviews.map { $0.sizeThatFits(room).height }.max() ?? 0
         return CGSize(width: 24, height: max(height - 8, min(height, 20)))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified) }
+        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: room) }
     }
 }
 extension Label where Title == Text, Icon == Image {

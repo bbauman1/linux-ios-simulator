@@ -114,12 +114,6 @@ extension CKShare { open class AccessRequester: NSObject, @unchecked Sendable {
 extension CKShare { open class BlockedIdentity: NSObject, @unchecked Sendable {
   private var _userIdentity: CKUserIdentity?; open var userIdentity: CKUserIdentity { get { if let it = _userIdentity { return it }; let it: CKUserIdentity = CKUserIdentity(); _userIdentity = it; return it } set { _userIdentity = newValue } }
 } }
-public struct CKShareTransferRepresentation: @unchecked Sendable {
-  init() {}
-}
-extension CKShareTransferRepresentation { public struct ExportedShare: @unchecked Sendable {
-  init() {}
-} }
 open class CKAllowedSharingOptions: NSObject, @unchecked Sendable {
   public static let standard: CKAllowedSharingOptions = CKAllowedSharingOptions()
   open var allowedParticipantAccessOptions: CKSharingParticipantAccessOption = []

@@ -309,7 +309,7 @@ public enum ToolSteps {
 
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
-        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
+        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.contains("self.init(") && text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
             || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
 
@@ -392,7 +392,8 @@ public enum ToolSteps {
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
-            let streams = showNetworking(text) ?? spelled
+            let hidden = hideNetwork(text) ?? spelled
+            let streams = showNetworking(hidden ?? text) ?? hidden
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
@@ -403,7 +404,8 @@ public enum ToolSteps {
             let held = holdTimers(networking ?? text) ?? networking
             let numbered = (separateNetworking ? nameErrorCodes(held ?? text) : nil) ?? held
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
-            let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
+            let relaxed = relaxFoundation(versions ?? text) ?? versions
+            let actors = (isLenient ? relaxActors(relaxed ?? text) : nil) ?? relaxed
             let matches = enumerateAtOnce(actors ?? text) ?? actors
             let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
@@ -634,7 +636,8 @@ public enum ToolSteps {
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false, namesBindable: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
-        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
+        let start = hideNetwork(original) ?? original
+        let text = hasDarwin && start.contains("Darwin.") && !start.contains("canImport(Darwin)") ? showDarwin(start) ?? start : start
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         var named = linux
         // UIKit brings the File Provider along on Apple's systems.
@@ -656,11 +659,26 @@ public enum ToolSteps {
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
-        let versions = rewriteVersionChecks(images, keepOpaque: true) ?? images
+        let managed = makeManagedObjects(images) ?? images
+        let versions = rewriteVersionChecks(yieldObsolete(managed), keepOpaque: true) ?? yieldObsolete(managed)
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties
         return result == original ? nil : result
+    }
+
+    /// `@available(iOS, obsoleted: 15) func overlay(...)` fills in for older systems. This compiler doesn't know the iOS version, so Apple's own wins.
+    static func yieldObsolete(_ text: String) -> String {
+        guard text.contains("obsoleted:") else { return text }
+        return text.replacing(#/(@available\(iOS,[^()\n]*\bobsoleted:\s*\d+(?:\.\d+)*[^()\n]*\))(?=\s+(?:@\w+\s+|\w+\s+)*func\b)/#) { "@_disfavoredOverload \($0.1)" }
+    }
+
+    /// `let new = self.init(context: context)` in a static function for every kind of managed object. Apple's class comes from Objective-C,
+    /// where Swift allows that, and this one is written in Swift. An initializer that calls another one stays as it is.
+    static func makeManagedObjects(_ text: String) -> String? {
+        guard text.contains("self.init(context:"), text.contains(#/\bextension\s+(?:NSManagedObject\b|\w+\s+where\s[^{]*\bSelf\s*:\s*NSManagedObject\b)/#) else { return nil }
+        let result = text.replacing(#/((?:[=(,?:]|\breturn|->\s*Self\s*\{)\s*)self\.init\(context:/#) { "\($0.1)self._made(context:" }
+        return result == text ? nil : result
     }
 
     /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows
@@ -669,7 +687,7 @@ public enum ToolSteps {
         guard text.contains("guard "), text.contains("({ ") else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
         for index in lines.indices {
-            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            guard lines[index].contains("({ "), let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
             var inside = String(match.3)
             for next in lines[(index + 1)...].prefix(40) {
                 let text = next.drop { $0 == " " || $0 == "\t" }
@@ -780,6 +798,11 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// SwiftNIO is built as on Linux, with the sockets and number types of Linux. So the packages on top of it don't take Apple's Network for it either.
+    static func hideNetwork(_ text: String) -> String? {
+        guard text.contains("canImport(Network)"), text.contains(#/\bimport NIO\w*/#) else { return nil }
+        return text.replacingOccurrences(of: "canImport(Network)", with: "false             ")
+    }
     /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
@@ -811,6 +834,16 @@ public enum ToolSteps {
         }
         return result == text ? nil : result
     }
+    /// On Apple `NSObjectProtocol` comes from Objective-C's own module, which no app imports by name. So in a file with
+    /// `@preconcurrency import AVFoundation` Swift only warns when it crosses actors, even beside `import Foundation`. Here it is
+    /// Foundation's, whose own import decides.
+    static func relaxFoundation(_ text: String) -> String? {
+        guard text.contains("NSObjectProtocol"), text.contains("@preconcurrency import "), let plain = text.firstMatch(of: #/(?m)^import Foundation\b/#),
+              let named = text.firstMatch(of: #/(?m)^@preconcurrency import (\w+)/#), simulatedFrameworksWithObjectiveC.contains(String(named.1)) else { return nil }
+        return text.replacingCharacters(in: plain.range, with: "@preconcurrency import Foundation")
+    }
+    private static let simulatedFrameworksWithObjectiveC: Set = ["AVFoundation", "AVKit", "CoreBluetooth", "CoreData", "CoreLocation", "CoreML", "CoreMotion", "EventKit", "HealthKit", "MapKit", "MediaPlayer", "MultipeerConnectivity",
+                                                                 "NearbyInteraction", "PassKit", "Photos", "Speech", "StoreKit", "UIKit", "UserNotifications", "Vision", "WatchConnectivity", "WebKit"]
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
     /// Foundation for Linux, which is written in Swift, it is an error.
@@ -885,6 +918,11 @@ public enum ToolSteps {
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") || text.contains("canImport(") else { return nil }
+        // Apple's RTLD_DEFAULT, RTLD_SELF and RTLD_MAIN_ONLY as numbers. Here nil stands for all three, and dlsym stops the program for others.
+        if text.contains("dlsym("), text.contains(#/bitPattern: ?-[235]\b/#) {
+            let found = text.replacing(#/(bitPattern: ?)-[235]\b/#) { "\($0.1) 0" }
+            return rewriteSubmoduleImports(found) ?? found
+        }
         // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
         if text.contains("import SwiftUICore") {
             let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }

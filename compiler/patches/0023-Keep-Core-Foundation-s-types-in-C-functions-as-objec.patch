@@ -1,0 +1,33 @@
+From 55ef87e79e2c172c363cb45047d6847ff3837052 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 08:40:22 +0000
+Subject: [PATCH] Keep Core Foundation's types in C functions as objects, not
+ as Swift's values
+
+---
+ lib/ClangImporter/ImportType.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/lib/ClangImporter/ImportType.cpp b/lib/ClangImporter/ImportType.cpp
+index 6988c78a..aaa8e3fc 100644
+--- a/lib/ClangImporter/ImportType.cpp
++++ b/lib/ClangImporter/ImportType.cpp
+@@ -954,6 +954,15 @@ namespace {
+       // context then we may also need to bypass the typedef.
+       auto underlyingResult = Visit(type->desugar());
+ 
++      // On GNUstep, Core Foundation's types are typedefs of Foundation's
++      // classes. Swift code passes them as objects, so CFStringRef must not
++      // become String.
++      if (underlyingResult.Hint == ImportHint::ObjCBridged) {
++        StringRef name = type->getDecl()->getName();
++        if (name.starts_with("CF") && name.ends_with("Ref"))
++          return {underlyingResult.AbstractType, ImportHint::ObjCPointer};
++      }
++
+       // If we used different bridgeability than this typedef normally
+       // would because we're in a non-bridgeable context, and therefore
+       // the underlying type is different from the mapping of the typedef,
+-- 
+2.43.0
+
