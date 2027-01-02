@@ -126,6 +126,14 @@
    "title": "iPad: what more apps need, the drawing tools, and the view below the tabs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798881394.425814
+  },
+  {
+   "pr": 1000375,
+   "branch": "swiftui/merge",
+   "sha": "2916e5050528879df7b72b7286def7b9eb0cac63",
+   "title": "SwiftUI: views that start one by one share a layout, password fields, tab titles and stand-ins",
+   "body": "SwiftUI, from running open source apps and comparing with Apple's simulator.\n\n- Views that each start with an animation of their own (rows that appear one after the other, confetti) share one layout. Before, every one of them laid out the whole page, so 50 pieces of confetti started about 0.4 seconds late. Changes that move other views, and a view that changes twice, are still applied one after the other.\n- Password fields don't capitalize the first letter, in SwiftUI and UIKit.\n- Titles of tabs without a picture keep their place at the bottom.\n- Text fields in the label of a link are elements of their own in the accessibility tree.\n- `ScaledMetric` for titles at the size XL follows the measured line height.\n- Stand-ins for compiled libraries: wrapped properties with accessors, setters with a named value, and `init(coder:)` for views and controllers.\n- `CGImage.contentHeadroom` and `pixelFormatInfo` with the Objective-C compiler.\n\nTested with both builds of the SwiftUI tests (823 and 775) and the stand-in tests.",
+   "since": 1798881916.4234846
   }
  ],
  "refused": {
@@ -152,8 +160,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798881915.8813384,
-  "beat": 1798881915.8813384
+  "since": 1798881918.8644624,
+  "beat": 1798881918.8644626
  },
  "limit": 8,
  "runs": [
@@ -459,7 +467,7 @@
   1000363,
   1000364
  ],
- "last": 1000374,
+ "last": 1000375,
  "pulls": {
   "1000038": 538,
   "1000039": 539,
