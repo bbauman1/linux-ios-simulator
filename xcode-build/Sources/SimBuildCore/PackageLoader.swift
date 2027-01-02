@@ -522,7 +522,7 @@ final class PackageLoader {
         if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
         // So do KSCrash, all but its Swift parts, and PLCrashReporter. They read other threads' registers and the kernel's list of images.
-        let isCrashReporter = kind == .packageModule && ["kscrash", "plcrashreporter"].contains(identity) && options.toolchain.objcInterop
+        let isCrashReporter = kind == .packageModule && identity != "sentry-cocoa" && Self.crashReporters.contains(identity) && options.toolchain.objcInterop
             && targetDirectory(name, type: type, json, directory).map { root in
                 !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") && !$0.lastPathComponent.hasPrefix("Package") }
             } == true
@@ -667,6 +667,8 @@ final class PackageLoader {
         }
     }
 
+    private static let crashReporters: Set = ["kscrash", "plcrashreporter", "sentry-cocoa"]
+
     private func rustLibrary(_ name: String, _ json: [String: Any]) -> RustLibrary? {
         OwnLibrary.path(for: name) == nil ? (json["url"] as? String).flatMap { RustLibrary(target: name, address: $0) } : nil
     }
@@ -726,7 +728,7 @@ final class PackageLoader {
 
     /// A package that only holds the compiled form of a framework is often the framework's own repository, with the Xcode project that makes it.
     private func addProject(of name: String, address: String, identity: String, directory: String, reason: String) -> Bool {
-        guard let made = Self.projectTarget(name, address: address, directory: directory, options: options) else { return false }
+        guard !Self.crashReporters.contains(identity), let made = Self.projectTarget(name, address: address, directory: directory, options: options) else { return false }
         let target = BuildTarget(id: targetID(identity, name), name: name, kind: .framework, container: made.container, settings: made.settings)
         (target.sources, target.headers, target.projectHeaders, target.resources) = (made.sources, made.headers, made.projectHeaders, made.resources)
         (target.copyPhases, target.systemFrameworks) = (made.copyPhases, made.systemFrameworks)

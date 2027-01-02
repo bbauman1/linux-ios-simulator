@@ -59,6 +59,8 @@ func entities( = entitiesForConfiguration:
 func setEntities( = setEntities:forConfiguration:
 func isConfiguration( = isConfiguration:compatibleWithStoreMetadata:
 """,
+"NSPropertyDescription": "", "NSAttributeDescription": "", "NSDerivedAttributeDescription": "", "NSRelationshipDescription": "", "NSFetchedPropertyDescription": "",
+"NSExpressionDescription": "", "NSFetchIndexElementDescription": "", "NSFetchIndexDescription": "", "NSPersistentStore": "",
 "NSPersistentStoreCoordinator": """
 init(managedObjectModel = initWithManagedObjectModel:
 func perform(_ block: @escaping () -> Void) = performBlock:
@@ -94,6 +96,8 @@ func setValue( = setValue:forPragmaNamed:
 CASES = {
 "NSManagedObjectContextConcurrencyType": "NSConfinementConcurrencyType NSPrivateQueueConcurrencyType NSMainQueueConcurrencyType",
 "NSMergePolicyType": "NSErrorMergePolicyType NSMergeByPropertyStoreTrumpMergePolicyType NSMergeByPropertyObjectTrumpMergePolicyType NSOverwriteMergePolicyType NSRollbackMergePolicyType",
+"NSAttributeType": " ".join(f"NS{n}AttributeType" for n in "Undefined Integer16 Integer32 Integer64 Decimal Double Float String Boolean Date BinaryData UUID URI Transformable ObjectID Composite".split()),
+"NSFetchIndexElementType": "NSFetchIndexElementTypeBinary NSFetchIndexElementTypeRTree",
 "NSDeleteRule": "NSNoActionDeleteRule NSNullifyDeleteRule NSCascadeDeleteRule NSDenyDeleteRule",
 }
 # Objective-C calls these where Swift has generic functions or numbers that can't be missing.
@@ -110,6 +114,15 @@ extension NSManagedObjectContext {
 }
 """
 
+# Properties that Objective-C sets by one name and reads by another, `optional` and `isOptional`, or whose name has other letters.
+def flags(name, *names):
+    lines = [f"  @objc({o}) public var _{o}: {t} {{ get {{ {s} }} @objc(set{o[0].upper() + o[1:]}:) set {{ {s} = newValue }} }}\n" for o, s, t in names]
+    return f"extension {name} {{\n{''.join(lines)}}}\n"
+MODEL = "\n" + flags("NSPropertyDescription", ("optional", "isOptional", "Bool"), ("transient", "isTransient", "Bool"), ("indexedBySpotlight", "isIndexedBySpotlight", "Bool")) \
+    + flags("NSRelationshipDescription", ("ordered", "isOrdered", "Bool")) + flags("NSEntityDescription", ("abstract", "isAbstract", "Bool")) + flags("NSFetchIndexElementDescription", ("ascending", "isAscending", "Bool")) \
+    + "extension NSRelationshipDescription { @objc(toMany) public var _toMany: Bool { isToMany } }\n"
+STORE = "\n" + flags("NSPersistentStore", ("URL", "url", "URL?"), ("readOnly", "isReadOnly", "Bool"))
+
 # Mapping models call these by name, and pass on a relationship's objects, which are a set.
 MIGRATION = """
 extension NSMigrationManager {
@@ -124,9 +137,10 @@ extension NSMigrationManager {
 
 def cases(text):
     for enum, names in CASES.items():
-        m = re.search(r"^public enum " + enum + r": UInt, Sendable \{ case (.*?) \}", text, re.M)
+        m = re.search(r"^public enum " + enum + r": UInt, Sendable \{\s*case (.*?)\s*\}", text, re.M | re.S)
         if not m: continue
-        one = "; ".join(f"@objc({name}) case {case.strip()}" for name, case in zip(names.split(), m[1].split(",")))
+        all = re.sub(r"\n\s*case ", ", ", m[1])
+        one = "; ".join(f"@objc({name}) case {case.strip()}" for name, case in zip(names.split(), all.split(","), strict=True))
         text = text.replace(m[0], f"@objc({enum}) public enum {enum}: UInt, Sendable {{ {one} }}")
     return text
 
@@ -202,5 +216,7 @@ else:
     text = pathlib.Path(sys.argv[1]).read_text()
     text = others(text) if sys.argv[1].endswith("/Rest.swift") else source(text)
     if sys.argv[1].endswith("Fetch.swift"): text += MORE
+    if sys.argv[1].endswith("Model.swift"): text += MODEL
+    if sys.argv[1].endswith("Coordinator.swift"): text += STORE
     if sys.argv[1].endswith("Migration.swift"): text += MIGRATION
     pathlib.Path(sys.argv[2]).write_text(text)

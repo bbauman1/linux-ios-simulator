@@ -1363,6 +1363,8 @@ __attribute__((constructor)) static void CopyLanguages(void) {
   SIMFindGNUstep();
   @autoreleasepool {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    // GNUstep's first regular expression asks for the defaults, and the defaults tell it about changes. On two threads at once, each waited for the other.
+    [NSRegularExpression class];
     id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
     if ([wanted isKindOfClass:[NSString class]]) wanted = [wanted propertyList];  // -AppleLanguages "(fr)"
     if (![wanted isKindOfClass:[NSArray class]]) return;

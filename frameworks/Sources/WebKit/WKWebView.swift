@@ -311,6 +311,8 @@ import Security
       return text.replacingOccurrences(of: "(?<![A-Za-z0-9+.-])(?i:" + name + ")://(" + Self.host + ")(?=[/?#)\\s<&\\\\]|[\"'`](?!\\s*\\+)|$)", with: "\(web)://$1.\(s).scheme.tapsim.invalid", options: .regularExpression)
         .replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+        // In patterns of scripts: /^app:\/\/host\/page/
+        .replacingOccurrences(of: "(?<![A-Za-z0-9+.-])(?i:" + name + "):\\\\/\\\\/(" + Self.host + ")(?=\\\\/|[/?#)|$\"'])", with: "\(web):\\\\/\\\\/$1.\(s).scheme.tapsim.invalid", options: .regularExpression)
         // Pages ask `location.protocol === 'app:'`, and the browser can only answer http:
         .replacingOccurrences(of: "(?i)(?<=[!=]=\\s{0,4}[\"'`])" + name + ":(?=[\"'`])", with: "\(web):", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'`])" + name + ":(?=[\"'`]\\s*[!=]==?[^=])", with: "\(web):", options: .regularExpression)
@@ -634,8 +636,10 @@ import Security
     let scripts = [bridge] + c.userScripts.map { s in
       let once = s.isForMainFrameOnly ? "if (window === window.top) " : ""
       // The source runs as if it stood in the page, so its names are global
-      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: [inside(s.source)])) ?? Data("[\"\"]".utf8), as: UTF8.self)
-      let run = "(0, eval)(\(text)[0])"
+      // It runs in later pages too, whose addresses start with http or https
+      let both = [inside(s.source, page: "http"), inside(s.source, page: "https")], same = both[0] == both[1]
+      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: same ? [both[0]] : both)) ?? Data("[\"\"]".utf8), as: UTF8.self)
+      let run = "(0, eval)(\(text)[\(same ? "0" : "location.protocol === 'https:' ? 1 : 0")])"
       return s.injectionTime == .atDocumentStart ? once + run : once + "(document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => { \(run) }) : \(run))"
     }
     for s in scripts { send("Page.addScriptToEvaluateOnNewDocument", ["source": s]) { [weak self] r, _ in if let id = r["identifier"] as? String { self?.installed.append(id) } } }

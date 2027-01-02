@@ -32,7 +32,7 @@ private final class Retiring: NSObject, WKNavigationDelegate {
   @MainActor static func main() async throws {
     let settings = WKWebViewConfiguration()
     settings.setURLSchemeHandler(Files(), forURLScheme: "shelf")
-    settings.userContentController.addUserScript(WKUserScript(source: "window.early = location.protocol == 'shelf:'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    settings.userContentController.addUserScript(WKUserScript(source: "window.early = location.protocol == 'shelf:' && /^shelf:\\/\\/home\\/index/.test(location.href)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 300, height: 300), configuration: settings)
     web.load(URLRequest(url: URL(string: "shelf://home/index.html")!))
     var found: String?
