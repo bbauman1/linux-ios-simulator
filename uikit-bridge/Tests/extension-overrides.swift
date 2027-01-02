@@ -58,6 +58,22 @@ extension UIProgressView {
 extension PKCanvasView { override open func point(inside point: CGPoint, with event: UIEvent?) -> Bool { point.x > 5 && super.point(inside: point, with: event) } }
 
 final class Page: UIView {}
+// What a library adds to its own class with `open`, for classes of other modules. A generic subclass shows that the class itself has these.
+open class Shelf: UIViewController { var log: [String] = [] }
+extension Shelf {
+    @objc open func arrange(_ things: [String], by _: Int = 2) -> Int { log += things; return things.count }
+    @objc open var name: String { get { log.first ?? "none" } set { log.insert(newValue, at: 0) } }
+}
+extension Shelf: UITableViewDataSource {
+    open func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { arrange(["a", "b"]) }
+    open func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { UITableViewCell() }
+}
+class Sorted<T>: Shelf {
+    override func arrange(_ things: [String], by step: Int = 3) -> Int { super.arrange(things.sorted(), by: step) + 10 }
+    override var name: String { get { "sorted " + super.name } set { super.name = newValue + "!" } }
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { let c = super.tableView(tableView, cellForRowAt: indexPath); c.tag = 7; return c }
+}
+
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]
@@ -84,6 +100,13 @@ final class Page: UIView {}
         precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
         precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
         let notes = Notebook(usingTextLayoutManager: false); precondition(notes.isOwn && notes.pages[1] == "one" && notes.frame.width == 5)
+        let shelf = Shelf(), sorted = Sorted<Int>(), table = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
+        precondition(shelf.arrange(["b", "a"]) == 2 && (sorted as Shelf).arrange(["b", "a"]) == 12 && sorted.log == ["a", "b"])
+        (sorted as Shelf).name = "x"; precondition((sorted as Shelf).name == "sorted x!")
+        table.dataSource = sorted; table.reloadData(); table.layoutIfNeeded()
+        precondition(table.numberOfRows(inSection: 0) == 12 && table.cellForRow(at: IndexPath(row: 0, section: 0))?.tag == 7)
+        let values: [String: Any] = ["done": NSNumber(value: true)]
+        precondition(((values["done"] as AnyObject).boolValue)! && (values["done"] as AnyObject).boolValue)
         precondition(Driver().debugDescription == "driver" && (Driver() as NSObject).debugDescription == "driver")
         print("extension-overrides: all passed")
     }

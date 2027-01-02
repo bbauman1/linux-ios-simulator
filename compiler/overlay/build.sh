@@ -21,7 +21,7 @@ cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -j "${JOBS:-4}" -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }
@@ -35,6 +35,7 @@ rm "$out/dispatch.o"; mapfile -t F < "$out/flags"
 os=$here/../../xcode-build/runtime/os
 mkdir -p "$out/include/os"; cp "$os"/include/os/* "$out/include/os/"
 clang -O2 -fPIC -I "$os/include" -c "$os/Sources/lock.c" -o "$out/lock.o"
+clang -O2 -fPIC -I "$os/include" -c "$os/Sources/proc.c" -o "$out/proc.o"
 # Plurals, lists and relative dates, from the ICU that FoundationInternationalization brings.
 L=$here/../../frameworks/Sources/CLocalized
 clang -O2 -fPIC -fvisibility=hidden -DSIM_GNUSTEP_FOUNDATION -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$L/localized.c" -o "$out/localized.o"
@@ -57,7 +58,7 @@ sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_expo
 build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$D/Sources/Darwin/FileCopies.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
-"$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
+"$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift" "$D/Sources/Darwin/Sockets.swift"
 "$SWIFTC" "${F[@]}" ${OPTIMIZE:--O} -parse-as-library -emit-library -emit-module -module-name MachO -Xfrontend -disable-autolink-library -Xfrontend os -module-link-name swiftMachO -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
   -I "$out/darwin/include" -o "$out/lib/libswiftMachO.so" "$D/Sources/MachO/MachO.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
@@ -94,7 +95,7 @@ for f in AppleNames AppleTexts AppleFiles UserActivity Plurals SharedFormatters;
   clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
 done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{ComponentsStyle,Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleTexts.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/SharedFormatters.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
+  "$here/../../frameworks/Sources/FoundationAdditions"/{ComponentsStyle,Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleTexts.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/SharedFormatters.o" "$out/localized.o" "$out/lock.o" "$out/proc.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
   -Xlinker '--defsym=._OBJC_CLASS_NSSecureUnarchiveFromDataTransformer=OBJC_CLASS_$_NSSecureUnarchiveFromDataTransformer' # how clang calls it
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
@@ -104,4 +105,4 @@ printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import Core
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,forwarding.o,AppleNames.o,AppleFiles.o,UserActivity.o,Plurals.o,transform.o,breaks.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,proc.o,localized.o,main-loop.o,forwarding.o,AppleNames.o,AppleFiles.o,UserActivity.o,Plurals.o,transform.o,breaks.o}

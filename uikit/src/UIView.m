@@ -245,7 +245,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (NSArray *)subviews { return [_subviews copy]; }
 - (UIWindow *)window { return _window; }
 - (void)simInsert:(UIView *)v at:(NSUInteger)i {
-  NSParameterAssert(v);
+  if (!v) return;  // as on iOS
   if ([self isDescendantOfView:v]) [NSException raise:NSInvalidArgumentException format:@"Can't add %@ as a subview of its own descendant or itself", v];
   UIView *old = v->_superview;
   UIWindow *w = _window, *oldWindow = v->_window;
@@ -476,7 +476,7 @@ void SIMUpdateStaleProperties(void) {
     [self simSolveIfNeeded];
     NSUInteger before = SIMLayoutStamp;
     [_layer layoutIfNeeded];
-    if (SIMLayoutStamp == before) break;
+    if (SIMLayoutStamp == before || _layer.simRestless) break;  // trying again wouldn't help a layout that asks for another one each time
   }
 }
 - (void)layoutSubviews {

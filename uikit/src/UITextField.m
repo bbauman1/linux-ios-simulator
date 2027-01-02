@@ -214,6 +214,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setAttributedPlaceholder:(NSAttributedString *)a { _attributedPlaceholder = [a copy]; _placeholder = a.string; [self simChanged]; }
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simChanged]; }
 - (void)setBorderStyle:(UITextBorderStyle)s {
+  if (s == _borderStyle && !_simInAlert) return;  // IBAnimatable sets it in each layoutSubviews
   _borderStyle = s;
   [self simShowBackground];
   if (_simInAlert && SIMSystemVersion() >= 26) {  // a grey capsule
@@ -312,9 +313,9 @@ static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width 
 - (CGRect)rightViewRectForBounds:(CGRect)b { CGSize s = simSideSize(_rightView); return CGRectMake(CGRectGetMaxX(b) - self.simInset - s.width, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
 - (void)setLeftView:(UIView *)v { [_leftView removeFromSuperview]; _leftView = v; [self setNeedsLayout]; }
 - (void)setRightView:(UIView *)v { [_rightView removeFromSuperview]; _rightView = v; [self setNeedsLayout]; }
-- (void)setLeftViewMode:(UITextFieldViewMode)m { _leftViewMode = m; [self setNeedsLayout]; }
-- (void)setRightViewMode:(UITextFieldViewMode)m { _rightViewMode = m; [self setNeedsLayout]; }
-- (void)setClearButtonMode:(UITextFieldViewMode)m { _clearButtonMode = m; [self setNeedsLayout]; }
+- (void)setLeftViewMode:(UITextFieldViewMode)m { if (m == _leftViewMode) return; _leftViewMode = m; [self setNeedsLayout]; }
+- (void)setRightViewMode:(UITextFieldViewMode)m { if (m == _rightViewMode) return; _rightViewMode = m; [self setNeedsLayout]; }
+- (void)setClearButtonMode:(UITextFieldViewMode)m { if (m == _clearButtonMode) return; _clearButtonMode = m; [self setNeedsLayout]; }
 - (CGSize)intrinsicContentSize {
   SrTextLayout *l = [self simLayoutText];
   CGFloat w = ceil(SIMTextWidth(l, _shown.string, 0, NO)), i = self.simInset;
@@ -333,7 +334,7 @@ static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width 
   return YES;
 }
 - (void)simPlace:(UIView *)v on:(BOOL)on at:(CGRect)f {
-  if (!on) { [v removeFromSuperview]; return; }
+  if (!on || !v) { [v removeFromSuperview]; return; }
   if (v.superview != self) [self addSubview:v];
   v.frame = f;
 }
