@@ -45,7 +45,9 @@ gnustep)
   (cd "$GS/tools-make"; ./configure --prefix="$GNUSTEP_PREFIX" --with-layout=fhs --enable-native-objc-exceptions --enable-objc-arc --enable-debug-by-default \
     "${F[@]}" "CFLAGS=-I$GNUSTEP_PREFIX/include"; make; make install)
   set +u; . "$GNUSTEP_PREFIX/share/GNUstep/Makefiles/GNUstep.sh"; set -u
-  (cd "$GS/libs-base"; ./configure --prefix="$GNUSTEP_PREFIX" "${F[@]}" "CFLAGS=-g -O2 -I$GNUSTEP_PREFIX/include"; make -j"$(nproc)"; make install)
+  (cd "$GS/libs-base"; ./configure --prefix="$GNUSTEP_PREFIX" "${F[@]}" "CFLAGS=-g -O2 -I$GNUSTEP_PREFIX/include"
+    # GNUstep's makefiles drop -O2 from the flags of a debug build, which --enable-debug-by-default makes the rule.
+    O=(debug=no "OPTFLAG=-g -O2 -fno-strict-aliasing -I$GNUSTEP_PREFIX/include"); make -j"$(nproc)" "${O[@]}"; make install "${O[@]}")
   ;;
 swift)
   timeout "${TIME_LIMIT:-0}" bash "$here/build-swift-x86_64.sh" "$S" "$B" "$W/install" && exit

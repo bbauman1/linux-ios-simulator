@@ -54,7 +54,10 @@ import Security
   open var customUserAgent: String? { didSet { sendUserAgent() } }
   /// Not there yet: words can't be looked for in a page.
   open var findInteraction: UIFindInteraction? { nil }
-  open var pageZoom: CGFloat = 1 { didSet { run("document.documentElement.style.zoom = \(pageZoom)") } }
+  open var pageZoom: CGFloat = 1 { didSet { applyZoom() } }
+  /// What browsers set as "viewScale", for larger text
+  var viewScale: CGFloat = 1 { didSet { if viewScale != oldValue { applyZoom() } } }
+  private func applyZoom() { run("document.documentElement.style.zoom = \(pageZoom * viewScale)") }
   open var mediaType: String?
   open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
   open private(set) var minimumViewportInset = UIEdgeInsets.zero, maximumViewportInset = UIEdgeInsets.zero

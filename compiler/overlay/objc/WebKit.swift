@@ -52,3 +52,8 @@ protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
   let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
   _ = class_addMethod(type(of: v), Selector("simAccessibilityRole"), imp_implementationWithBlock(role), "@@:")
 }
+
+// A private name that browsers set by key. They stop without it.
+extension WKWebView {
+  @objc var _viewScale: CGFloat { @objc(_viewScale) get { viewScale } @objc(_setViewScale:) set { viewScale = newValue } }
+}

@@ -1745,10 +1745,261 @@ index 9416e4d..2048fac 100644
  }
  
 diff --git a/Source/NSException.m b/Source/NSException.m
-index 4c525e1..2004fa4 100644
+index 4c525e1..25b74f5 100644
 --- a/Source/NSException.m
 +++ b/Source/NSException.m
-@@ -1554,48 +1554,13 @@ callUncaughtHandler(id value)
+@@ -902,7 +902,10 @@ NSReturnAddress(NSUInteger offset)
+ #pragma GCC diagnostic pop
+ #endif
+ 
+-unsigned
++/* A frame of its own, so that what it read starts at the same place however
++ * the library is built.
++ */
++__attribute__((noinline)) unsigned
+ GSPrivateReturnAddresses(NSUInteger **returns)
+ {
+   unsigned      numReturns;
+@@ -1109,12 +1112,208 @@ GSPrivateReturnAddresses(NSUInteger **returns)
+ }
+ 
+ 
++#if	defined(__ELF__) && !defined(USE_BFD)
++#include <elf.h>
++#include <fcntl.h>
++#include <link.h>
++#include <pthread.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++
++/* The functions of one program or library, sorted by address. dladdr() knows
++ * exported names only, so they are read from the file's own symbol table.
++ * The file stays mapped, because the names are in it.
++ */
++typedef struct GSSymbolFile {
++  struct GSSymbolFile	*next;
++  ElfW(Addr)		base;
++  const char		*names;
++  ElfW(Sym)		*functions;
++  size_t		count;
++} GSSymbolFile;
++
++static GSSymbolFile	*symbolFiles = NULL;
++static pthread_mutex_t	symbolLock = PTHREAD_MUTEX_INITIALIZER;
++
++static int
++GSCompareSymbols(const void *a, const void *b)
++{
++  ElfW(Addr)	l = ((const ElfW(Sym)*)a)->st_value;
++  ElfW(Addr)	r = ((const ElfW(Sym)*)b)->st_value;
++
++  return l < r ? -1 : l > r;
++}
++
++static void
++GSReadSymbols(GSSymbolFile *file, const char *path)
++{
++  struct stat		info;
++  int			fd = open(path, O_RDONLY | O_CLOEXEC);
++  const char		*bytes = MAP_FAILED;
++  const ElfW(Ehdr)	*header;
++  const ElfW(Shdr)	*sections;
++  const ElfW(Shdr)	*table = NULL;
++  size_t		i;
++
++  if (fd < 0)
++    {
++      return;
++    }
++  if (fstat(fd, &info) == 0 && info.st_size > (off_t)sizeof(ElfW(Ehdr)))
++    {
++      bytes = mmap(NULL, info.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
++    }
++  close(fd);
++  if (bytes == MAP_FAILED)
++    {
++      return;
++    }
++  header = (const ElfW(Ehdr)*)bytes;
++  if (memcmp(bytes, ELFMAG, SELFMAG) == 0 && header->e_shoff != 0
++    && header->e_shoff + header->e_shnum * sizeof(ElfW(Shdr))
++    <= (size_t)info.st_size)
++    {
++      sections = (const ElfW(Shdr)*)(bytes + header->e_shoff);
++      for (i = 0; i < header->e_shnum; i++)
++	{
++	  if (sections[i].sh_type == SHT_SYMTAB
++	    || (sections[i].sh_type == SHT_DYNSYM && table == NULL))
++	    {
++	      table = &sections[i];
++	    }
++	}
++    }
++  if (table != NULL)
++    {
++      const ElfW(Sym)	*symbols = (const void*)(bytes + table->sh_offset);
++      size_t		count = table->sh_size / sizeof(ElfW(Sym));
++
++      file->names = bytes + sections[table->sh_link].sh_offset;
++      file->functions = malloc((count + 1) * sizeof(ElfW(Sym)));
++      for (i = 0; i < count; i++)
++	{
++	  if ((symbols[i].st_info & 15) == STT_FUNC && symbols[i].st_value != 0)
++	    {
++	      file->functions[file->count++] = symbols[i];
++	    }
++	}
++      qsort(file->functions, file->count, sizeof(ElfW(Sym)), GSCompareSymbols);
++    }
++  else
++    {
++      munmap((void*)bytes, info.st_size);
++    }
++}
++
++/* A line as Apple writes it: number, library, address, name and distance.
++ */
++static NSString *
++GSDescribeAddress(NSUInteger number, void *pointer)
++{
++  ElfW(Addr)		address = (ElfW(Addr))pointer;
++  /* The address is where the call returns to, which can be the function
++   * after the one that called.
++   */
++  ElfW(Addr)		call = address - 1;
++  struct link_map	*map = NULL;
++  Dl_info		info;
++  const char		*library = "???";
++  const char		*name = NULL;
++  ElfW(Addr)		start = 0;
++
++  if (dladdr1((void*)call, &info, (void**)&map, RTLD_DL_LINKMAP) && map != NULL)
++    {
++      const char	*path = map->l_name;
++      const char	*slash;
++      char		program[PATH_MAX];
++      GSSymbolFile	*file;
++
++      if (path == NULL || *path == 0)
++	{
++	  ssize_t	length;
++
++	  length = readlink("/proc/self/exe", program, sizeof(program) - 1);
++	  program[length < 0 ? 0 : length] = 0;
++	  path = program;
++	}
++      slash = strrchr(path, '/');
++      library = slash ? slash + 1 : path;
++
++      pthread_mutex_lock(&symbolLock);
++      for (file = symbolFiles; file != NULL; file = file->next)
++	{
++	  if (file->base == (ElfW(Addr))info.dli_fbase)
++	    {
++	      break;
++	    }
++	}
++      if (file == NULL)
++	{
++	  file = calloc(1, sizeof(GSSymbolFile));
++	  file->base = (ElfW(Addr))info.dli_fbase;
++	  GSReadSymbols(file, path);
++	  file->next = symbolFiles;
++	  symbolFiles = file;
++	}
++      if (file->count > 0)
++	{
++	  ElfW(Addr)	offset = call - map->l_addr;
++	  size_t	low = 0;
++	  size_t	high = file->count;
++
++	  while (low < high)
++	    {
++	      size_t	middle = (low + high) / 2;
++
++	      if (file->functions[middle].st_value <= offset)
++		{
++		  low = middle + 1;
++		}
++	      else
++		{
++		  high = middle;
++		}
++	    }
++	  if (low > 0
++	    && offset - file->functions[low - 1].st_value
++	    < file->functions[low - 1].st_size)
++	    {
++	      name = file->names + file->functions[low - 1].st_name;
++	      start = file->functions[low - 1].st_value + map->l_addr;
++	    }
++	}
++      pthread_mutex_unlock(&symbolLock);
++      if (name == NULL && info.dli_sname != NULL)
++	{
++	  name = info.dli_sname;
++	  start = (ElfW(Addr))info.dli_saddr;
++	}
++      if (name == NULL)
++	{
++	  name = library;
++	  start = (ElfW(Addr))info.dli_fbase;
++	}
++    }
++  if (name == NULL)
++    {
++      name = "0x0";
++      start = 0;
++    }
++  return [NSString stringWithFormat: @"%-4lu%-35s 0x%016lx %s + %lu",
++    (unsigned long)number, library, (unsigned long)address, name,
++    (unsigned long)(address - start)];
++}
++#endif
++
+ @implementation GSStackTrace : NSObject
+ 
+ /** Offset from the top of the stack (when we generate a trace) to the
+  * first frame likely to be of interest for debugging.
+  */
+-#define FrameOffset     4
++/* The functions of the trace itself: reading the addresses, -trace and the
++ * method that wanted it. The next one is its caller, as on Apple's systems.
++ */
++#define FrameOffset     3
+ 
+ + (void) initialize
+ {
+@@ -1284,6 +1483,15 @@ GSPrivateReturnAddresses(NSUInteger **returns)
+       free(symbol);
+ 
+       symbols = [[NSArray alloc] initWithObjects: syms count: count];
++#elif	defined(__ELF__)
++      void              **ptrs = (void**)&returns[FrameOffset];
++      NSString	        *lines[count];
++
++      for (i = 0; i < count; i++)
++        {
++          lines[i] = GSDescribeAddress(i, ptrs[i]);
++        }
++      symbols = [[NSArray alloc] initWithObjects: lines count: count];
+ #elif	defined(HAVE_BACKTRACE)
+       void              **ptrs = (void**)&returns[FrameOffset];
+       char		**strs;
+@@ -1388,11 +1596,7 @@ static void _terminate()
+ {
+   BOOL			shouldAbort;
+ 
+-#ifdef	DEBUG
+-  shouldAbort = YES;		// abort() by default.
+-#else
+-  shouldAbort = NO;		// exit() by default.
+-#endif
++  shouldAbort = YES;		// As on Apple's systems.
+   shouldAbort = GSPrivateEnvironmentFlag("CRASH_ON_ABORT", shouldAbort);
+   if (shouldAbort == YES)
+     {
+@@ -1554,48 +1758,13 @@ callUncaughtHandler(id value)
  
  - (NSString*) description
  {
