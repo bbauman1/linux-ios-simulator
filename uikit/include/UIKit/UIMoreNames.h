@@ -247,6 +247,9 @@ typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegio
 @end
 
 #pragma mark Notification settings before UserNotifications
+typedef NS_OPTIONS(NSUInteger, UIRemoteNotificationType) {
+  UIRemoteNotificationTypeNone = 0, UIRemoteNotificationTypeBadge = 1 << 0, UIRemoteNotificationTypeSound = 1 << 1, UIRemoteNotificationTypeAlert = 1 << 2, UIRemoteNotificationTypeNewsstandContentAvailability = 1 << 3,
+};
 typedef NS_OPTIONS(NSUInteger, UIUserNotificationType) { UIUserNotificationTypeNone = 0, UIUserNotificationTypeBadge = 1 << 0, UIUserNotificationTypeSound = 1 << 1, UIUserNotificationTypeAlert = 1 << 2 };
 typedef NS_ENUM(NSUInteger, UIUserNotificationActivationMode) { UIUserNotificationActivationModeForeground, UIUserNotificationActivationModeBackground };
 typedef NS_ENUM(NSUInteger, UIUserNotificationActionContext) { UIUserNotificationActionContextDefault, UIUserNotificationActionContextMinimal };
@@ -278,6 +281,8 @@ typedef NS_ENUM(NSUInteger, UIUserNotificationActionContext) { UIUserNotificatio
 @interface UIApplication (UIUserNotificationSettings)
 /// Granted without a question; the app delegate hears of it in application:didRegisterUserNotificationSettings:.
 - (void)registerUserNotificationSettings:(UIUserNotificationSettings *)notificationSettings;
+/// Before iOS 8. Only the plain method is left that does something.
+- (void)registerForRemoteNotificationTypes:(UIRemoteNotificationType)types;
 @property(nullable, nonatomic, readonly) UIUserNotificationSettings *currentUserNotificationSettings;
 @end
 
@@ -308,6 +313,9 @@ typedef NS_ENUM(NSInteger, UIActionSheetStyle) { UIActionSheetStyleAutomatic = -
 @property(nonatomic, readonly, getter=isVisible) BOOL visible;
 - (void)showInView:(UIView *)view;
 - (void)showFromRect:(CGRect)rect inView:(UIView *)view animated:(BOOL)animated;
+- (void)showFromToolbar:(UIToolbar *)toolbar NS_SWIFT_NAME(show(from:));
+- (void)showFromTabBar:(UITabBar *)tabBar NS_SWIFT_NAME(show(from:));
+- (void)showFromBarButtonItem:(UIBarButtonItem *)item animated:(BOOL)animated NS_SWIFT_NAME(show(from:animated:));
 - (void)dismissWithClickedButtonIndex:(NSInteger)buttonIndex animated:(BOOL)animated;
 @end
 NS_ASSUME_NONNULL_END

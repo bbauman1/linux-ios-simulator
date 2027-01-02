@@ -387,9 +387,11 @@ CF_EXPORT Boolean CFStringTransform(CFMutableStringRef s, CFRange *range, CFStri
 CF_EXPORT const CFStringRef kCFStringTransformStripCombiningMarks, kCFStringTransformStripDiacritics, kCFStringTransformToLatin, kCFStringTransformFullwidthHalfwidth, kCFStringTransformLatinKatakana, kCFStringTransformLatinHiragana,
     kCFStringTransformHiraganaKatakana, kCFStringTransformMandarinLatin, kCFStringTransformLatinHangul, kCFStringTransformLatinArabic, kCFStringTransformLatinHebrew, kCFStringTransformLatinThai, kCFStringTransformLatinCyrillic,
     kCFStringTransformLatinGreek, kCFStringTransformToXMLHex, kCFStringTransformToUnicodeName;
-/// The path and the query as they stand in the address, still escaped. NULL if there is none.
+#ifndef __swift__  // Swift has its own
+/// As they are written, with their escapes. NULL if there is none.
 CF_EXPORT CFStringRef CFURLCopyPath(CFURLRef url) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFURLCopyQueryString(CFURLRef url, CFStringRef leave) CF_RETURNS_RETAINED;
+#endif
 CF_EXPORT CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringEncoding encoding) CF_RETURNS_RETAINED;

@@ -626,11 +626,21 @@ NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NS
 }
 @end
 
-CFStringRef CFURLCopyPath(CFURLRef url) { NSString *path = [NSURLComponents componentsWithString:[(NSURL *)url relativeString]].percentEncodedPath; return (CFStringRef)[path copy]; }
-/// `leave` NULL: nothing is replaced. Otherwise all escapes are, other than those of characters in it.
+CFStringRef CFURLCopyPath(CFURLRef url) {
+  NSString *s = ((NSURL *)url).relativeString;
+  NSRange end = [s rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]], colon = [s rangeOfString:@":"];
+  if (end.length) s = [s substringToIndex:end.location];
+  // A colon after the first slash belongs to the path.
+  if (colon.length && colon.location < s.length && [s rangeOfString:@"/"].location > colon.location) s = [s substringFromIndex:colon.location + 1];
+  if ([s hasPrefix:@"//"]) { NSRange slash = [s rangeOfString:@"/" options:0 range:NSMakeRange(2, s.length - 2)]; s = slash.length ? [s substringFromIndex:slash.location] : @""; }
+  return s.length ? (CFStringRef)[s copy] : NULL;
+}
 CFStringRef CFURLCopyQueryString(CFURLRef url, CFStringRef leave) {
-  NSString *query = [NSURLComponents componentsWithString:[(NSURL *)url relativeString]].percentEncodedQuery;
-  return !query || !leave ? (CFStringRef)[query copy] : CFURLCreateStringByReplacingPercentEscapes(NULL, (CFStringRef)query, leave);
+  NSString *s = ((NSURL *)url).relativeString;
+  NSRange hash = [s rangeOfString:@"#"]; if (hash.length) s = [s substringToIndex:hash.location];
+  NSRange mark = [s rangeOfString:@"?"]; if (!mark.length) return NULL;
+  s = [s substringFromIndex:mark.location + 1];
+  return CFURLCreateStringByReplacingPercentEscapes(NULL, (CFStringRef)s, leave);
 }
 // `leave` names characters that stay as they are, and `escape` legal ones to escape all the same. Only UTF-8 is written.
 CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef string, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) {

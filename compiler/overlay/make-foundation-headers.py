@@ -190,7 +190,8 @@ def enums(text):
     def one(m):
         body, ty, name = m[1], m[2], m[3]
         flags = '<<' in body or re.search(r'(Options|Mask|Flags)$', name)
-        if name in ('NSStringEncoding',): return m[0]
+        if name == 'NSStringEncoding':  # Swift sees the encodings as whole numbers, as with Apple's. Their type keeps its 32 bits, which GNUstep was compiled with.
+            return f'#ifdef __swift__\nenum : unsigned long {{{body}}};\ntypedef enum _NSStringEncoding : unsigned int {{ _SIMSomeStringEncoding }} NSStringEncoding;\n#else\n{m[0]}\n#endif'
         return f'typedef {"NS_OPTIONS" if flags else "NS_ENUM"}({ty}, {name}) {{{body}}};'
     text = re.sub(r'^(?:typedef\s+)?enum\s*(?:_?\w+\s*)?\{([^{}]*)\}\s*;\s*typedef\s+(NSU?Integer)\s+(\w+)\s*;', one, text, flags=re.M)
     return re.sub(r'^typedef\s+enum\s*(?:\w+\s*)?\{([^{}]*)\}\s*(\w+)\s*;',
@@ -382,7 +383,7 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
-    'NSDecimalNumber.h': [(r'(?<=ehavior:\()id ?<NSDecimalNumberBehaviors>\)', 'nullable id<NSDecimalNumberBehaviors>)'), (r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)')],
+    'NSDecimalNumber.h': [(r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)'), (r'(?<=ehavior:\()id ?<NSDecimalNumberBehaviors>\)', 'nullable id<NSDecimalNumberBehaviors>)'), (r'\(NSDecimalNumber\*\)(?= exceptionDuringOperation)', '(nullable NSDecimalNumber*)'), (r'(?<=rightOperand: )\(NSDecimalNumber\*\)(?=rightOperand)', '(nullable NSDecimalNumber*)'), (r'@property \(readonly, nonatomic\) (NSRoundingMode|short) (roundingMode|scale);', r'- (\1)\2;')],
     'NSProgress.h': [(r'(?#newer)nonnull\) (?=NSString \* localized(?:Additional)?Description;)', 'null_resettable) '), (r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;'),
                      # Numbers in Swift, see MoreNames.swift. The getter's name has a typing error in GNUstep.
                      (r'(?<=NSNumber \* )estimatedTimeRemaining;', 'estimatedTimeRemaining __attribute__((swift_private));'), (r'^- \(void\) set(Throughput|EstimatedTimeRemaining): \(NSNumber \*\)n;', ''),
@@ -420,8 +421,7 @@ FIXES = {
                    (r'(?<=displayNameForKey: \()NSString \*', 'NSLocaleKey'), (r'(?<=objectForKey: \()id', 'NSLocaleKey')],
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
-    'NSURLSession.h': [
-                       (r'^@property \(readonly, nonatomic\) int64_t (?=countOfBytesClientExpectsTo)', '@property (atomic) int64_t '),
+    'NSURLSession.h': [(r'readonly(, nonatomic\) int64_t countOfBytesClientExpectsTo)', r'readwrite\1'),
                        # Sessions here have no background, wait for nothing and make no streams, so these are never called.
                        (r"^@protocol NSURLSessionDelegate <NSObject>\n@optional", r'''typedef NS_ENUM(NSInteger, NSURLSessionDelayedRequestDisposition) {
   NSURLSessionDelayedRequestContinueLoading = 0, NSURLSessionDelayedRequestUseNewRequest = 1, NSURLSessionDelayedRequestCancel = 2
@@ -497,6 +497,9 @@ def main(src, dst):
     t, k = re.subn(r'\benum\s*(\{[^{}]*OBJC_ASSOCIATION_ASSIGN[^{}]*\});', lambda m: 'enum __attribute__((enum_extensibility(open))) objc_AssociationPolicy : uintptr_t ' + m[1] + ';', t)
     t, k2 = re.subn(r'^typedef\s+uintptr_t\s+objc_AssociationPolicy;', 'typedef enum objc_AssociationPolicy objc_AssociationPolicy;', t, flags=re.M)
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
+    # Lists of things that are there: `UnsafeMutablePointer<Method>?` in Swift
+    t, k = re.subn(r'^(Ivar|Method|objc_property_t) ?\* ?(class_copy(?:Ivar|Method|Property)List\()', r'\1 _Nonnull * _Nullable \2', t, flags=re.M)
+    if k != 3: sys.exit(f'{k} lists of a class, not 3')
     open(p, 'w').write(t)
     p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
     if '<Foundation/NSMassFormatter.h>' not in t: t = t.replace('#import <Foundation/NSLengthFormatter.h>', '#import <Foundation/NSLengthFormatter.h>\n#import <Foundation/NSMassFormatter.h>')

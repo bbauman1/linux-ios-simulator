@@ -1683,7 +1683,71 @@ static void TestEffects(void) {
 }
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
 // Measured on iOS 18.0 and 27.2 (label-probe).
+@interface SIMTopBar : NSObject <UINavigationBarDelegate> @end
+@implementation SIMTopBar
+- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar { return UIBarPositionTopAttached; }
+@end
+@interface SIMTabsSeen : UITabBarController @property NSUInteger pages, indexes; @end
+@implementation SIMTabsSeen
+- (void)setSelectedViewController:(UIViewController *)c { _pages++; [super setSelectedViewController:c]; }
+- (void)setSelectedIndex:(NSUInteger)i { _indexes++; [super setSelectedIndex:i]; }
+@end
 static void TestTallText(void) {
+  // A tap on a tab selects the page, not the index. New titles leave the buttons below an app's own views.
+  SIMTabsSeen *tabs = [SIMTabsSeen new];
+  UIViewController *one = [UIViewController new], *two = [UIViewController new]; one.title = @"One"; two.title = @"Two";
+  tabs.viewControllers = @[one, two];
+  UIViewController *before = gWindow.rootViewController; gWindow.rootViewController = tabs; [gWindow layoutIfNeeded];
+  UIView *over = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; [tabs.tabBar addSubview:over];
+  NSUInteger pages = tabs.pages, indexes = tabs.indexes;
+  ((void (*)(id, SEL, id))objc_msgSend)(tabs, NSSelectorFromString(@"simTap:"), two.tabBarItem);
+  CHECK(tabs.selectedIndex == 1 && tabs.pages == pages + 1 && tabs.indexes == indexes);
+  two.tabBarItem.title = @"Other"; [gWindow layoutIfNeeded];
+  CHECK(tabs.tabBar.subviews.lastObject == over);
+  tabs.selectedIndex = 0; CHECK(tabs.pages == pages + 1 && tabs.selectedViewController == one);
+  gWindow.rootViewController = before; [gWindow layoutIfNeeded];
+  // A view in a scroll view that is pinned to something outside of it stays in place while the content moves.
+  UIView *frame = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  UIScrollView *moving = [[UIScrollView alloc] initWithFrame:frame.bounds]; moving.contentSize = CGSizeMake(600, 100);
+  UIView *floats = [UIView new], *goes = [UIView new];
+  floats.translatesAutoresizingMaskIntoConstraints = goes.translatesAutoresizingMaskIntoConstraints = NO;
+  [frame addSubview:moving]; [moving addSubview:floats]; [moving addSubview:goes];
+  [NSLayoutConstraint activateConstraints:@[[floats.rightAnchor constraintEqualToAnchor:frame.rightAnchor], [floats.topAnchor constraintEqualToAnchor:frame.topAnchor], [floats.widthAnchor constraintEqualToConstant:50], [floats.heightAnchor constraintEqualToConstant:40],
+    [goes.leftAnchor constraintEqualToAnchor:moving.leftAnchor constant:10], [goes.topAnchor constraintEqualToAnchor:moving.topAnchor], [goes.widthAnchor constraintEqualToAnchor:frame.widthAnchor], [goes.heightAnchor constraintEqualToConstant:40]]];
+  [gWindow.rootViewController.view addSubview:frame]; [frame layoutIfNeeded];
+  CHECK(floats.frame.origin.x == 150 && goes.frame.origin.x == 10 && goes.frame.size.width == 200);
+  moving.contentOffset = CGPointMake(120, 0); [frame layoutIfNeeded];
+  CHECK(floats.frame.origin.x == 270 && goes.frame.origin.x == 10 && CGPointEqualToPoint([floats convertPoint:CGPointZero toView:frame], CGPointMake(150, 0)));
+  [frame removeFromSuperview];
+  // A new cell has only its content view, as libraries expect that move its subviews.
+  UITableViewCell *fresh = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+  CHECK(fresh.subviews.count == 1 && fresh.subviews[0] == fresh.contentView && [NSStringFromClass(fresh.contentView.class) isEqual:@"UITableViewCellContentView"]);
+  UIView *under = [UIView new]; fresh.backgroundView = under; [fresh layoutIfNeeded];
+  CHECK(fresh.subviews.count > 2 && fresh.subviews[0] == under && [fresh.subviews indexOfObject:fresh.contentView] == 2);
+  // A bar that an app places itself ends at its own edges, unless its delegate says that it is attached to the top.
+  UINavigationBar *loose = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
+  [gWindow.rootViewController.view addSubview:loose]; [loose layoutIfNeeded];
+  UIView *behind = [loose valueForKey:@"_backgroundView"];
+  CHECK(CGRectEqualToRect(behind.frame, loose.bounds));
+  SIMTopBar *attached = [SIMTopBar new]; loose.delegate = attached; [loose setNeedsLayout]; [loose layoutIfNeeded];
+  CHECK(behind.frame.origin.y == -60 && behind.frame.size.height == 104);
+  [loose removeFromSuperview];
+  // What a getter finds under its own selector, _cmd, is what the setter put under @selector().
+  UITapGestureRecognizer *press = [UITapGestureRecognizer new]; press.allowedPressTypes = @[ @4 ];
+  UINavigationItem *bar = [UINavigationItem new]; bar.searchBarPlacementAllowsToolbarIntegration = NO;
+  CHECK([press.allowedPressTypes isEqual:@[ @4 ]] && !bar.searchBarPlacementAllowsToolbarIntegration);
+  UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:@"Sheet" delegate:nil cancelButtonTitle:@"Cancel" destructiveButtonTitle:nil otherButtonTitles:nil];
+  [sheet showFromToolbar:[UIToolbar new]]; SIMHostAdvance(0.6);
+  CHECK(sheet.visible && SIMHostFindElement(@"Sheet"));
+  [sheet dismissWithClickedButtonIndex:0 animated:NO]; SIMHostAdvance(0.3);
+  CHECK(!sheet.visible);
+  // Nothing to add is nothing wrong, also in a view with a layer of its own.
+  UIView *host = [UIView new], *none = nil;
+  [host.layer addSublayer:[CALayer new]]; [host addSubview:none]; [host insertSubview:none atIndex:0];
+  CHECK(!host.subviews.count);
+  CHECK(CGRectGetMaxY(UIScreen.mainScreen.applicationFrame) == UIScreen.mainScreen.bounds.size.height && UIScreen.mainScreen.applicationFrame.origin.y == UIApplication.sharedApplication.statusBarFrame.size.height);
+  UIViewController *from = [UIViewController new], *to = [UIViewController new];
+  CHECK([[UIStoryboardPopoverSegue alloc] initWithIdentifier:@"p" source:from destination:to].popoverController.contentViewController == to);
   CHECK([[[UINavigationBar new] valueForKey:@"_backgroundView"] isKindOfClass:UIView.class] && NSUnderlinePatternDot == NSUnderlineStylePatternDot);
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 16)];
   l.font = [UIFont systemFontOfSize:17]; l.text = @"Hxpg";

@@ -106,7 +106,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithNibName:bundle:);
-  self = ((id(*)(id, SEL, id, id))SIMSystemMethod(self, s))(self, s, nil, nil);
+  self = ((id(*)(id, SEL, id, id))SIMSystemMethod(self, s))(self, s, SIMNibCreationValue(coder, @"nibName"), nil);
   if (self) SIMNibDecode(coder, self);
   return self;
 }

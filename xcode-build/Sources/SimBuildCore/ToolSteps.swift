@@ -301,9 +301,12 @@ public enum ToolSteps {
 
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
-        ["CTFont", "mode_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1
+        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
             || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
+
+    /// A function that returns numbers as an optional pair, see `optionalPair` in the rewriter
+    static func returnsOptionalPair(_ text: String) -> Bool { text.contains("return (") && text.contains(#/\([^()\n]*: ?(Double|CGFloat)\b[^()\n]*\)\?|\([^()\n]*, ?(Double|CGFloat)\)\?|\((Double|CGFloat),[^()\n]*\)\?/#) }
 
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
@@ -337,6 +340,7 @@ public enum ToolSteps {
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
             // Arguments of a block without names, used in its `defer`
             || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
+            || returnsOptionalPair(text)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
             // A formatter's names of months and days, which may be missing on Apple's

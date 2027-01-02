@@ -51,3 +51,6 @@ NSString *const UITextAttributeFont = @"NSFont", *const UITextAttributeTextColor
 - (BOOL)wantsFullScreenLayout { return [objc_getAssociatedObject(self, @selector(wantsFullScreenLayout)) boolValue]; }
 - (void)setWantsFullScreenLayout:(BOOL)w { objc_setAssociatedObject(self, @selector(wantsFullScreenLayout), @(w), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
+@implementation UIStoryboardPopoverSegue { UIPopoverController *_popover; }
+- (UIPopoverController *)popoverController { return _popover ?: (_popover = [[UIPopoverController alloc] initWithContentViewController:self.destinationViewController]); }
+@end
