@@ -241,3 +241,5 @@ public protocol AppShortcutsProvider {
   static var shortcutTileColor: ShortcutTileColor { get }
 }
 extension AppShortcutsProvider { public static var shortcutTileColor: ShortcutTileColor { .blue }; public static func updateAppShortcutParameters() {} }
+
+/// An enum with `@UnionValue` needs no name of its own.

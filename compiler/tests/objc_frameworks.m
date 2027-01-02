@@ -3,7 +3,12 @@
 #import <UserNotifications/UserNotifications.h>
 #import <ImageIO/ImageIO.h>
 #import <WebKit/WebKit.h>
+#import <AuthenticationServices/AuthenticationServices.h>
 #import <DeviceCheck/DeviceCheck.h>
+#import <LocalAuthentication/LocalAuthentication.h>
+#import <SafariServices/SafariServices.h>
+#import <Security/Security.h>
+@import CoreMedia;
 #import <StoreKit/StoreKit.h>
 @import CoreSpotlight;
 @import MobileCoreServices;
@@ -37,6 +42,51 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {}
 @end
 
+/// What sign-in libraries do: a web session with an anchor, the keychain, and a check of the device.
+@interface SignIn : NSObject <ASWebAuthenticationPresentationContextProviding>
+@end
+@implementation SignIn
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session { return [UIWindow new]; }
+@end
+/// Hears that the person closed Safari's page. The other methods are left out, as most apps do.
+@interface Reader : NSObject <SFSafariViewControllerDelegate>
+@property BOOL done;
+@end
+@implementation Reader
+- (void)safariViewControllerDidFinish:(SFSafariViewController *)controller { self.done = YES; }
+@end
+static void signIn(void) {
+  Reader *reader = [Reader new]; SFSafariViewController *page = [[SFSafariViewController alloc] initWithURL:[NSURL URLWithString:@"https://example.org"]];
+  page.delegate = reader; [page.delegate safariViewControllerDidFinish:page];
+  check(reader.done && page.delegate == reader, @"Safari's delegate");
+  SignIn *anchor = [SignIn new];
+  ASWebAuthenticationSession *session = [[ASWebAuthenticationSession alloc] initWithURL:[NSURL URLWithString:@"https://example.org"] callbackURLScheme:@"app"
+    completionHandler:^(NSURL *_Nullable url, NSError *_Nullable error) { (void)(error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin); }];
+  session.presentationContextProvider = anchor; session.prefersEphemeralWebBrowserSession = YES;
+  check(session.presentationContextProvider == anchor && ASWebAuthenticationSessionErrorDomain.length > 0, @"web session");
+  NSError *error; LAContext *context = [LAContext new];
+  BOOL can = [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error];
+  check(can ? !error : [error.domain isEqual:LAErrorDomain], @"local authentication");
+  NSDictionary *query = @{(id)kSecClass: (id)kSecClassGenericPassword, (id)kSecAttrAccount: @"nobody", (id)kSecReturnData: @YES};
+  CFTypeRef found = NULL; check(SecItemCopyMatching((CFDictionaryRef)query, &found) == errSecItemNotFound && !found, @"keychain without a bridge");
+  NSDictionary *item = @{(id)kSecClass: (id)kSecClassGenericPassword, (id)kSecAttrAccount: @"me", (id)kSecAttrService: @"test"};
+  SecItemDelete((CFDictionaryRef)item);
+  NSMutableDictionary *adding = [item mutableCopy]; adding[(id)kSecValueData] = [@"secret" dataUsingEncoding:NSUTF8StringEncoding];
+  adding[(id)kSecAttrAccessible] = (id)kSecAttrAccessibleAfterFirstUnlock;
+  check(SecItemAdd((CFDictionaryRef)adding, NULL) == errSecSuccess && SecItemAdd((CFDictionaryRef)adding, NULL) == errSecDuplicateItem, @"add to the keychain");
+  check(SecItemUpdate((CFDictionaryRef)item, (CFDictionaryRef)@{(id)kSecValueData: [@"new" dataUsingEncoding:NSUTF8StringEncoding]}) == errSecSuccess, @"change in the keychain");
+  NSMutableDictionary *asking = [item mutableCopy]; asking[(id)kSecReturnData] = @YES; asking[(id)kSecReturnAttributes] = @YES; asking[(id)kSecMatchLimit] = (id)kSecMatchLimitOne;
+  check(SecItemCopyMatching((CFDictionaryRef)asking, &found) == errSecSuccess, @"find in the keychain");
+  NSDictionary *got = CFBridgingRelease(found);
+  check([got[(id)kSecValueData] isEqual:[@"new" dataUsingEncoding:NSUTF8StringEncoding]] && [got[(id)kSecAttrAccount] isEqual:@"me"], @"what the keychain kept");
+  check(SecItemDelete((CFDictionaryRef)item) == errSecSuccess && SecItemDelete((CFDictionaryRef)item) == errSecItemNotFound, @"delete from the keychain");
+  check(CMTimeGetSeconds(CMTimeMake(3, 2)) == 1.5, @"module of CoreMedia");
+  CGDataProviderRef bytes = CGDataProviderCreateWithFilename("../../rendering/fonts/TapsimRounded-Bold.ttf");
+  CGFontRef font = CGFontCreateWithDataProvider(bytes); CGDataProviderRelease(bytes);
+  check(font && CTFontManagerRegisterGraphicsFont(font, NULL), @"font from a file"); CGFontRelease(font);
+  check(!CGDataProviderCreateWithFilename("/no/such/file"), @"no file");
+}
+
 /// A shop as older apps have it. No product is known here.
 @interface Shop : NSObject <SKProductsRequestDelegate, SKPaymentTransactionObserver>
 @property(nonatomic, copy) NSArray<NSString *> *missing;
@@ -58,6 +108,7 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 
 int main(void) {
   @autoreleasepool {
+    signIn();
     __block NSError *refused;
     [DCDevice.currentDevice generateTokenWithCompletionHandler:^(NSData *token, NSError *error) { refused = error; }];
     check(!DCDevice.currentDevice.supported && !DCAppAttestService.sharedService.isSupported && [refused.domain isEqual:DCErrorDomain] && refused.code == DCErrorFeatureUnsupported, @"device check");

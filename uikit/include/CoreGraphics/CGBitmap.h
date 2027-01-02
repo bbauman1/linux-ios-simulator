@@ -159,7 +159,7 @@ CG_EXTERN void CGContextEndTransparencyLayer(CGContextRef c);
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *_Nullable m, CGFloat width, CGLineCap cap, CGLineJoin join, CGFloat miterLimit);
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByTransformingPath(CGPathRef p, const CGAffineTransform *_Nullable m);
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByDashingPath(CGPathRef p, const CGAffineTransform *_Nullable m, CGFloat phase, const CGFloat *lengths, size_t count);
-/// The even-odd rule is ignored: both paths are filled with the winding rule first.
+/// The rule says what is inside both paths. The results fill the same by either rule.
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByUnioningPath(CGPathRef p, CGPathRef _Nullable mask, bool evenOddFillRule);
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByIntersectingPath(CGPathRef p, CGPathRef _Nullable mask, bool evenOddFillRule);
 CG_EXTERN CGPathRef _Nullable CGPathCreateCopyBySubtractingPath(CGPathRef p, CGPathRef _Nullable mask, bool evenOddFillRule);

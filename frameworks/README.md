@@ -39,7 +39,7 @@ for another compiler.
 | Charts | Bar, line, area, point, rectangle, rule and sector marks, stacked or side by side; scales, axes, legends, notes, symbols, selection by touch, scrolling sideways, `ChartProxy`. Measured against Apple's charts on iOS 18 (`test-apps/15-charts-swiftui`), including what VoiceOver reads. `Chart3D` of iOS 26 with points, rules, rectangles and surfaces, turned by a finger (`test-apps/28-space-charts-swiftui`, measured on iOS 27.2 with its box, light and names). Built with SwiftUI (`scripts/build-overlays.sh`) | Selection in 3D charts, vectorized plots of functions, scrolling up and down |
 | Photos | `PHAsset`, albums, folders of albums, fetching with predicates and sort descriptors, `PHImageManager` for pictures and films, saving, deleting, favorites, change observers, where a picture was taken, its caption and keywords, the history since a kept change token | Live Photos have their types, but the library has none; moments by place. All changes since a token come as one, without what came and went in between. Pictures arrive once, never first as a degraded one |
 | PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerViewController` for UIKit, `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
-| StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look, with offers, policy links, sign in and restore | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
+| StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look, with offers, policy links, sign in and restore; the rating card (`SIM_REVIEW=off` for none), and sheets to change or cancel a subscription, ask for a refund and redeem a code of the file | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
 | UserNotifications | Permission, triggers by time, date and place, pushes from `tapsim send_push`, delivered and pending lists, answers, badges; waiting ones outlive the app, but not those for a place | Silent pushes, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
 | LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
@@ -47,6 +47,7 @@ for another compiler.
 | CoreData | Compiled models, objects, relationships and delete rules, fetches with predicates and grouping, batch requests, merge policies, unique constraints, `NSFetchedResultsController`, moving a store to a new model version: inferred, by mapping models with migration policies, and in stages; persistent history with authors, tombstones and expired tokens; undo and redo, also past a save; merge policies of your own | iCloud. No comparison with Apple's yet |
 | SwiftData | `@Model`, models that inherit from models, relationships, `#Predicate`, `@Query`, `@ModelActor`, unique values, migration plans, saving by itself, undo and redo, history with authors, tokens and tombstones | iCloud, unique values across a model and those that inherit from it, `willSet` in models, custom data stores |
 | AppIntents | Declaring intents, entities, queries (also by property), lists of options, shortcuts, summaries and Apple Intelligence schemas (`@AppIntent(schema:)`), entities in Spotlight, running an intent with `perform()`, `Button(intent:)`. A program can list an app's intents and shortcuts and run one by name, title or spoken phrase, with parameters from text (`tapsim_shortcuts_list` and `tapsim_shortcuts_run` in the app) | Siri, the Shortcuts app and Spotlight. Questions to the person throw `needsValue`; confirmations are always given |
+| Playgrounds | `#Playground` is left out of an app, as on iOS | |
 | DeviceCheck | Also for Objective-C code. Reports that it is not supported, as Apple's simulator does | |
 | AudioToolbox, AudioUnit | Reading and writing WAVE, AIFF and CAF files, packets of MP3 and AAC files, conversion between sample formats, rates and G.711, audio queues, system sounds, and audio units: outputs, mixers, the converter, the file player, graphs, and the system's effects (filters, equalizers, limiter, compressor, reverb, delay, distortion, speed and pitch) with their parameters. iOS's own sounds, such as a key's click, are short tones of ours. Recording hears the microphone (see below). MP3, AAC, Apple Lossless, AC-3, Opus and FLAC are decoded by ffmpeg's libraries, also as they arrive (`AudioFileStream`) | Streams of MP4 files. The effects are written from their descriptions and don't give Apple's exact samples. Instruments are silent. AUAudioUnit, MusicPlayer |
 | Contacts | The contact store, fetching, saving, vCards, name and address formatters, limited access with its picker and button, groups | Change history |
@@ -264,7 +265,7 @@ for another compiler.
   `-AppleLocale` and `-AppleLanguages` or `SIM_LOCALE` and `SIM_LANGUAGES` (separated by commas) say. That copy can also compare texts without regard
   to case, accents or width when they hold letters outside ASCII, where Linux Foundation stops the program. `./tapsim setup` does this.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
-  `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
+  `SimulatorReviewRequested`, `SimulatorReviewAnswered` with "stars" and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
   A host in C looks these up with `dlsym`: `tapsim_set_location`, `tapsim_move` (with speed and course), `tapsim_set_heading`,
   `tapsim_follow_route`, `tapsim_is_loading` (what a picture of the screen should wait for), `tapsim_receive_push`, `tapsim_on_banner`, `tapsim_answer_banner`,
@@ -312,10 +313,12 @@ On iOS an app's widgets are a program of their own, which the system asks for on
 that it supports, its controls, and the Live Activities that the app has running. Build the extension's target and run it like an app:
 
 ```sh
-./tapsim run MyApp --target MyAppWidgets
+./tapsim run MyApp --background
+./tapsim widgets MyApp
+./tapsim screenshot --session widgets
 ```
 
-Widgets follow their timelines and get new ones when the app calls `WidgetCenter`, if both run with the same home folder. A tap opens the widget's link, and buttons run their intents.
+Widgets follow their timelines and get new ones when the app calls `WidgetCenter`. `tapsim widgets` gives them the app's home folder, so they see what it saves. Notifications of the Darwin center also reach programs with the same home folder. A tap opens the widget's link, and buttons run their intents.
 `SIM_WIDGET=<kind>` shows one widget, `SIM_WIDGET_FAMILY=systemSmall,systemMedium` some sizes, and `SIM_WIDGETS_OUT=<folder>` writes each one as a picture at three times its size and ends.
 
 ## NFC tags

@@ -55,6 +55,20 @@ import Testing
     @Test func anEndlessWidthIsNoWidth() {
         #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
     }
+    @Test func geometryWaitsForTheFirstSize() {
+        var seen: [CGSize] = []
+        let host = ViewHost(size: .zero, rootView: Color.red.padding(.bottom, 30).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = host; host.update(); ViewHost.measured = nil
+        #expect(seen.isEmpty)
+        host.size = CGSize(width: 100, height: 200); _ = host.render()
+        #expect(seen == [CGSize(width: 100, height: 200)])
+        // A view that keeps its size tells it all the same.
+        seen = []
+        let fixed = ViewHost(size: .zero, rootView: Color.red.frame(width: 40, height: 50).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = fixed; fixed.update(); ViewHost.measured = nil
+        fixed.size = CGSize(width: 100, height: 200); _ = fixed.render()
+        #expect(seen == [CGSize(width: 40, height: 50)])
+    }
     /// In the demo app of the picture library Nuke, a small bar in a large overlay that watches its frame.
     @Test func whatWatchesItsFrameTakesNoTouches() {
         var taps = 0, frames: [CGRect] = []
@@ -103,7 +117,15 @@ import Testing
         let even = try #require(pane(Color.clear.frame(width: 100, height: 100).glassEffect(.regular, in: UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20))))
         #expect(even.1.cornerRadius == 20 && even.1.bottomRadius == 0 && even.2 == nil)
         let side = try #require(pane(Color.clear.frame(width: 100, height: 100).glassEffect(.regular, in: UnevenRoundedRectangle(bottomTrailingRadius: 30, topTrailingRadius: 30))))
-        #expect(side.2?.contains(CGPoint(x: 99, y: 1)) == false && side.2?.contains(CGPoint(x: 1, y: 1)) == true)
+        #expect(side.1.placedOutline?.contains(CGPoint(x: 99, y: 1)) == false && side.1.placedOutline?.contains(CGPoint(x: 1, y: 1)) == true)
+        // A shape that an app writes itself is known if it is a rounded rectangle, and otherwise drawn as it is.
+        struct Own: Shape { let radius: CGFloat; func path(in rect: CGRect) -> Path { Path(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: radius) } }
+        for shape in [AnyShape(Own(radius: 12)), AnyShape(RoundedRectangle(cornerRadius: 12)), AnyShape(.rect(corners: .fixed(12)))] {
+            let own = try #require(pane(Color.clear.frame(width: 100, height: 60).glassEffect(.regular, in: shape)))
+            #expect(abs(own.1.cornerRadius - 12) < 0.1 && own.1.outline == nil)
+        }
+        let round = try #require(pane(Color.clear.frame(width: 100, height: 60).glassEffect(.regular, in: Ellipse())))
+        #expect(round.1.outline != nil && round.1.rect.width == 100 && round.2 == nil)
     }
 }
 @MainActor @Test func picturesKnowTheirBundle() {

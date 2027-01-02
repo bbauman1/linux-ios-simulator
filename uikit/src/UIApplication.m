@@ -73,6 +73,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
 // Nothing here keeps a window: one that its app lets go of leaves the screen.
 - (void)dealloc {
+  [_container simLeaveReleasedWindow:_rootViewController];
   if (self.hidden) return;
   [self.layer removeFromSuperlayer];
   [UIApplication.sharedApplication simFindKeyWindow];
@@ -88,18 +89,19 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+- (void)simBeginInScene:(UIWindowScene *)s {
+  _screen = UIScreen.mainScreen;
+  [super setHidden:YES];  // until shown
+  [self simSetWindow:self];
+  if (s) self.windowScene = s;
+}
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    _screen = UIScreen.mainScreen;
-    [super setHidden:YES];  // until shown
-    [self simSetWindow:self];
-    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
-    if (own) self.windowScene = own;
-  }
+  if ((self = [super initWithFrame:f])) [self simBeginInScene:UIApplication.sharedApplication.simOwnScene];
   return self;
 }
+// Doesn't go through initWithFrame:, which a subclass written in Swift with an initializer of its own doesn't have.
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  if ((self = [self initWithFrame:SIMWindowBounds()])) self.windowScene = s;
+  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simBeginInScene:s];
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
@@ -200,8 +202,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 
 #pragma mark Scenes
 
-UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication";
-UISceneSessionRole const UIWindowSceneSessionRoleExternalDisplayNonInteractive = @"UIWindowSceneSessionRoleExternalDisplayNonInteractive", UIWindowSceneSessionRoleExternalDisplay = @"UIWindowSceneSessionRoleExternalDisplay";
+UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication", UIWindowSceneSessionRoleExternalDisplayNonInteractive = @"UIWindowSceneSessionRoleExternalDisplayNonInteractive",
+    UIWindowSceneSessionRoleExternalDisplay = @"UIWindowSceneSessionRoleExternalDisplay";
 
 @interface UISceneSession ()
 @property(nonatomic) UISceneSessionRole role;
@@ -371,7 +373,8 @@ static void Layout(void);
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<_SIMShownWindow *> *_visible;
-  __weak UIWindow *_key, *_keyBefore;
+  __weak UIWindow *_key;  // one name for each __weak: clang leaves out the second of two pointers
+  __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;
@@ -439,8 +442,11 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSTimeInterval)backgroundTimeRemaining { return _applicationState == UIApplicationStateBackground ? MAX(0, 30 - (SIMNow() - _leftAt)) : DBL_MAX; }
 - (UIWindow *)keyWindow { return _simNextKeyWindow ?: _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
+// In an app whose scene has a delegate, a window that was made without a scene stays off the screen.
+- (BOOL)simLacksScene:(UIWindow *)w { return !w.windowScene && !_ownScene && _session.scene.delegate; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    if ([self simLacksScene:w]) return;
     for (_SIMShownWindow *s in _visible) if (s->window == w) return;
     _SIMShownWindow *shown = [_SIMShownWindow new];
     shown->window = w;
@@ -466,7 +472,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 - (void)simFindKeyWindow { if (_hadKey && !_key) [self simMakeKey:[self simNextKeyAfter:nil]]; }
 - (void)simMakeKey:(UIWindow *)w {
-  if (_key == w) return;
+  if (_key == w || (w && [self simLacksScene:w])) return;
   UIWindow *old = _key;
   UIResponder *f = self.simFirstResponder;
   self.simTouched = nil;
@@ -521,13 +527,25 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
+  else if ([d respondsToSelector:@selector(applicationDidFinishLaunching:)]) [d applicationDidFinishLaunching:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
-  if (gLaunched) { gLaunched(); gLaunched = nil; }
+  if (gLaunched) {
+    // SwiftUI's window goes behind those that the app's own scene delegate has shown by now.
+    NSArray<_SIMShownWindow *> *own = [_visible copy];
+    gLaunched(); gLaunched = nil;
+    for (_SIMShownWindow *s in own) {
+      if (![_visible containsObject:s]) continue;
+      [_visible removeObject:s]; [_visible addObject:s];
+      [_simScreenLayer addSublayer:s->window.layer];
+    }
+  }
   [self simSetActive:YES];
-  // As at Apple, the first layout comes before anything that a timer or a queue does.
+  // As at Apple, the first layout comes before anything that a timer or a queue does, and after the blocks that the run loop was given.
+  void (*blocks)(void) = dlsym(RTLD_DEFAULT, "SIMCombineBeforeFirstLayout");
+  if (blocks) blocks();
   Layout();
 }
 - (void)simSetActive:(BOOL)active {
@@ -628,6 +646,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([scene.delegate respondsToSelector:@selector(scene:willConnectToSession:options:)]) [scene.delegate scene:scene willConnectToSession:session options:o];
   Tell(UISceneWillConnectNotification, scene);
   if (w && w.hidden) [w makeKeyAndVisible];
+  // Templates leave a window in the app's delegate, which iOS doesn't show beside the scene's own.
+  for (UIWindow *one in self.simWindows) if ([self simLacksScene:one]) [self simWindow:one visible:NO];
   if ([scene.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [scene.delegate sceneWillEnterForeground:scene];
   Tell(UISceneWillEnterForegroundNotification, scene);
 }
@@ -948,6 +968,8 @@ int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, int32_t
   pthread_mutex_unlock(&gSurfaceLock);
   return drew;
 }
+// SwiftUI's view takes typed text all the time, but wants it only while one of its fields has the focus.
+static BOOL SIMTyping(id f) { return [f conformsToProtocol:@protocol(UIKeyInput)] && !([f respondsToSelector:@selector(simPressKeyNamed:)] && ![f simWantsKeyboard]); }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.
@@ -956,7 +978,7 @@ void SIMHostType(NSString *text) {
     NSString *c = [text substringWithRange:r];
     id f = gApp.simFirstResponder;
     i = NSMaxRange(r);
-    if (![f conformsToProtocol:@protocol(UIKeyInput)] && SIMPressKey(c, 0)) continue;
+    if (!SIMTyping(f) && (SIMPressKey(c, 0) || SIMPressSwiftUIKey([c isEqualToString:@"\n"] ? @"return" : c, 0))) continue;
     if (!SIMSendPress([c isEqualToString:@"\n"] ? @"return" : c, 0)) continue;
     f = gApp.simFirstResponder;
     if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
@@ -984,7 +1006,9 @@ static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
   if ([k isEqualToString:@"z"]) return SIMUndo(f, flags & UIKeyModifierShift ? SIMUndoAgain : SIMUndoBack, nil, nil);
   NSString *edit = @{@"a" : @"selectAll:", @"c" : @"copy:", @"x" : @"cut:", @"v" : @"paste:"}[k];
   if (!edit || flags != UIKeyModifierCommand) return NO;
-  return [gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil];
+  if ([gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil]) return YES;
+  for (UIResponder *r = [k isEqualToString:@"v"] ? f : nil; r; r = r.nextResponder) if (SIMPasteItems(r, YES)) return YES;
+  return NO;
 }
 void SIMHostSetInBackground(BOOL away) {
   if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, [gTouches[n] locationInView:nil], SIMNow());
@@ -1024,6 +1048,9 @@ void SIMHostKey(NSString *k) {
   BOOL typing = [f conformsToProtocol:@protocol(UIKeyInput)];
   if (typing) SIMHostSetHardwareKeyboard(YES);
   if ((!typing || flags) && SIMPressKey(k, flags)) return;
+  // A text in UIKit keeps the arrows, and Command with A, C, V, X and Z.
+  BOOL isSwiftUI = [f respondsToSelector:@selector(simPressKeyNamed:)], edits = k.length == 1 && [@"acvxz" containsString:k.lowercaseString];
+  if ((!SIMTyping(f) || (isSwiftUI && k.length > 1) || (flags & ~UIKeyModifierShift && (isSwiftUI || !edits))) && SIMPressSwiftUIKey(k, flags)) return;
   if (!SIMSendPress(k, flags) || StandardCommand(k, flags) || flags & (UIKeyModifierCommand | UIKeyModifierControl)) return;
   f = gApp.simFirstResponder;
   if (k.length == 1 && typing) { [f respondsToSelector:@selector(simKey:)] ? [f simType:flags & UIKeyModifierShift ? k.uppercaseString : k] : [f insertText:flags & UIKeyModifierShift ? k.uppercaseString : k]; return; }

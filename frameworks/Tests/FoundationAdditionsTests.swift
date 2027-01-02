@@ -65,6 +65,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
   static func names() {
     same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
+    var number = Decimal(string: "-12.34")!
+    same([Int(number._exponent), Int(number._length), Int(number._isNegative), Int(number._mantissa.0)], [-2, 1, 1, 1234], "parts of a decimal number")
+    number._isNegative = 0; number._exponent = -1
+    same(number, Decimal(string: "123.4")!, "a decimal number with other parts")
+    same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
   }
   static func localization() throws {
@@ -227,6 +232,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     check(pthread_mutex_lock(&mutex) == 0 && pthread_mutex_trylock(&mutex) == 0, "recursive")
   }
 
+  static func serialQueues() async {
+    let store = QueueStore()
+    await withTaskGroup(of: Void.self) { group in for _ in 0..<100 { group.addTask { await store.add() } } }
+    same(await store.count, 100, "an actor on a serial queue"); same(store.countOnQueue(), 100, "an actor from its queue")
+    let set: NSSet? = ["a", "b", "a"], growing: NSMutableSet = [1, 2]; growing.add(3)
+    same([set!.count, growing.count], [2, 3], "sets from a list")
+  }
   static func process() async {
     same(ProcessInfo.processInfo.thermalState, .nominal, "thermal state"); check(!ProcessInfo.processInfo.isLowPowerModeEnabled, "low power")
     same(wait { ProcessInfo.processInfo.performExpiringActivity(withReason: "test", using: $0) }, false, "expiring activity")
@@ -241,7 +253,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -272,6 +284,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     var lines: [String] = []; for try await line in bytes.lines { lines.append(line); if lines.count == 1 { same(server.sentAll, false, "first line before the end"); server.finish() } }
     same(lines, ["one", "två", "three"], "lines")
     do { _ = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:1/")!); check(false, "no server") } catch { check(error is URLError, "no server: \(error)") }
+    // Nothing that was cut off can go on. iOS says "unsupported URL" when it gets data that it can't use.
+    do { _ = try await URLSession.shared.download(resumeFrom: Data([1]), delegate: nil); check(false, "no data to resume from") } catch { check((error as? URLError)?.code == .unsupportedURL, "resumed download: \(error)") }
+    let resumed: (any Error)? = await withCheckedContinuation { done in URLSession.shared.uploadTask(withResumeData: Data()) { done.resume(returning: $2) }.resume() }
+    check((resumed as? URLError)?.code == .unsupportedURL, "resumed upload: \(String(describing: resumed))")
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try Data("a\r\nb\n\nc".utf8).write(to: file)
     var read: [String] = []; for try await line in file.lines { read.append(line) }; same(read, ["a", "b", "c"], "lines of a file")
     let defaults = UserDefaults(suiteName: "sim.changes")!, changes = Changes()
@@ -406,3 +422,11 @@ private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrow
   func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }
 }
 private func waitAMoment() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+
+private actor QueueStore {
+  private let queue = DispatchSerialQueue(label: "store", qos: .utility)
+  nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+  private(set) var count = 0
+  func add() { dispatchPrecondition(condition: .onQueue(queue)); count += 1 }
+  nonisolated func countOnQueue() -> Int { queue.sync { assumeIsolated { $0.count } } }
+}

@@ -422,6 +422,9 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", let own = librarySource(json) {
+            return addTarget(["name": name, "type": "regular", "path": own.sources], identity: identity, packageName: packageName, directory: own.folder, package: package, traits: traits)
+        }
         let app = apps[targetID(identity, name)]
         var kind: ProductKind
         switch type {
@@ -436,12 +439,17 @@ final class PackageLoader {
         // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
         if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
+        // So does KSCrash, all but its Swift parts. It reads other threads' registers and the kernel's list of images.
+        let isCrashReporter = kind == .packageModule && identity == "kscrash" && options.toolchain.objcInterop
+            && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") } } == true
+
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
 
-        let standIn = kind == .binary ? standIn(for: name, json, identity: identity, directory: directory) : nil
+        let standIn = kind == .binary ? standIn(for: name, json, identity: identity, directory: directory)
+            : isCrashReporter ? headerStandIn(for: name, json, identity: identity, directory: directory) : nil
         if standIn != nil { kind = .packageModule }
         guard let root = standIn?.folder ?? targetDirectory(name, type: type, json, directory) else {
             if kind != .unitTestBundle {
@@ -536,7 +544,7 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
-            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
+            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
@@ -585,6 +593,26 @@ final class PackageLoader {
         return nil
     }
 
+    /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.
+    static let libraryRepositories = ["airbnb/lottie-ios": "Sources"]
+    /// The repository and the tag of a library that is attached to a release on GitHub, if the source is known to be there.
+    static func libraryRelease(_ address: String) -> (repository: String, tag: String, sources: String)? {
+        guard let m = address.wholeMatch(of: #/https://github\.com/([\w.-]+/[\w.-]+)/releases/download/([\w.-]+)/[^/]+/#), let sources = libraryRepositories[String(m.1)] else { return nil }
+        return (String(m.1), String(m.2), sources)
+    }
+    private func librarySource(_ json: [String: Any]) -> (folder: String, sources: String)? {
+        guard let release = (json["url"] as? String).flatMap(Self.libraryRelease) else { return nil }
+        let folder = options.locations.packages.appending(path: "library-sources/\(release.repository.replacingOccurrences(of: "/", with: "-"))-\(release.tag)")
+        if !Files.exists(folder) {
+            // Under another name until it is complete
+            let partial = folder + ".partial"
+            try? FileManager.default.removeItem(atPath: partial)
+            guard let result = try? runProcess(["git", "clone", "-q", "--depth", "1", "--branch", release.tag, "https://github.com/\(release.repository)", partial]), result.status == 0,
+                  (try? FileManager.default.moveItem(atPath: partial, toPath: folder)) != nil else { return nil }
+        }
+        return (folder, release.sources)
+    }
+
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
     private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
         // The toolchain may have a better one.
@@ -593,11 +621,19 @@ final class PackageLoader {
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.
-        guard let library = StandIn(xcframework: path),
+        guard let library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
               library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
         return (library, folder, reason)
+    }
+
+    private func headerStandIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
+        guard let root = targetDirectory(name, type: "regular", json, directory),
+              let library = StandIn(module: name, publicHeaders: absolute(json["publicHeadersPath"] as? String ?? "include", relativeTo: root)) else { return nil }
+        let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
+        do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
+        return (library, folder, "works only with Apple's kernel")
     }
 
     private static func toolsVersion(_ package: [String: Any]) -> String {
@@ -658,11 +694,13 @@ final class PackageLoader {
                 let full = absolute(path, relativeTo: root)
                 target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
-            if rule == "copy" {
+            // Xcode compiles data models that a package only wants copied too, and apps look for the result.
+            let copies = rule == "copy" && !["xcdatamodeld", "xcdatamodel"].contains(path.pathExtension)
+            if copies {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
             if rule != "embedInCode" { target.namesResources = true }
-            rules.append((standardize(path), rule != "process"))
+            rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
         var publicFiles: [String] = []

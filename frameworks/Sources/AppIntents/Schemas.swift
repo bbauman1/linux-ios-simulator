@@ -21,13 +21,14 @@ public macro AssistantEnum<T: AssistantSchemas.Enum>(schema: T) = #externalMacro
 
 // MARK: Tools
 
-/// An intent that Siri's model can call by itself, and an entity that it can fill in. Here both only say what they are for.
+/// From iOS 27: an intent that Siri's model can call as it sees fit, and an entity that it writes itself, which needs neither an identity nor a query.
+/// Here both only say what they are for.
 public protocol ToolIntent: AppIntent {}
 public protocol GenerableEntity: TransientAppEntity {}
 public struct AppIntentTraits: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let tool = Self(rawValue: 1) }
 public struct AppEntityTraits: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let generable = Self(rawValue: 1) }
-@attached(extension, conformances: ToolIntent) public macro AppIntent(_ traits: AppIntentTraits) = #externalMacro(module: "AppIntentsMacros", type: "TraitMacro")
-@attached(extension, conformances: GenerableEntity) public macro AppEntity(_ traits: AppEntityTraits) = #externalMacro(module: "AppIntentsMacros", type: "TraitMacro")
+@attached(memberAttribute) @attached(extension, conformances: ToolIntent, AppIntent, names: named(title)) public macro AppIntent(_ traits: AppIntentTraits) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+@attached(memberAttribute) @attached(extension, conformances: GenerableEntity, AppEntity, names: named(typeDisplayRepresentation)) public macro AppEntity(_ traits: AppEntityTraits) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
 @attached(memberAttribute) @attached(extension, conformances: ToolIntent, AppIntent, AssistantSchemaIntent, ShowInAppSearchResultsIntent, OpenIntent, DeleteIntent, AudioPlaybackIntent, names: named(title))
 public macro AppIntent<T: AppSchemaIntent>(_ traits: AppIntentTraits, schema: T) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
 @attached(memberAttribute) @attached(extension, conformances: GenerableEntity, AppEntity, AssistantSchemaEntity, names: named(typeDisplayRepresentation))

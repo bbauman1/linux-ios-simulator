@@ -441,10 +441,19 @@ index 324ae37..fb800ef 100644
  + (NSPredicate *) predicateWithFormat: (NSString *)format, ...;
  + (NSPredicate *) predicateWithFormat: (NSString *)format
 diff --git a/Headers/Foundation/NSProgress.h b/Headers/Foundation/NSProgress.h
-index 3966d95..986a1f3 100644
+index 3966d95..8226bfb 100644
 --- a/Headers/Foundation/NSProgress.h
 +++ b/Headers/Foundation/NSProgress.h
-@@ -101,16 +101,21 @@ GS_NSProgress_IVARS;
+@@ -94,23 +94,30 @@ GS_NSProgress_IVARS;
+ - (void) setCompletedUnitCount: (int64_t)unitCount;
+ 
+ - (NSString *) localizedDescription;
++- (void) setLocalizedDescription: (NSString *)localDescription;
+ - (NSString *) localizedAdditionalDescription;
++- (void) setLocalizedAdditionalDescription: (NSString *)localDescription;
+ 
+ // Observing progress
+ - (double) fractionCompleted;
  
  // Controlling progress
  - (BOOL) isCancellable;
@@ -1731,6 +1740,225 @@ index 0a9e384..0e0da74 100644
    return [self initWithTimeIntervalSinceReferenceDate: GSPrivateTimeNow()];
  }
  
+diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
+index 4651a1a..329fbf0 100644
+--- a/Source/NSDateFormatter.m
++++ b/Source/NSDateFormatter.m
+@@ -30,13 +30,15 @@
+   NSTimeZone *_tz; \
+   NSDateFormatterStyle _timeStyle; \
+   NSDateFormatterStyle _dateStyle; \
+-  void      *_formatter
++  void      *_formatter; \
++  NSMutableDictionary *_symbols /* the app's own words, by kind */
+ 
+ #define	EXPOSE_NSDateFormatter_IVARS	1
+ #import "common.h"
+ #import "Foundation/NSArray.h"
+ #import "Foundation/NSDate.h"
+ #import "Foundation/NSDictionary.h"
++#import "Foundation/NSValue.h"
+ #import "Foundation/NSCalendar.h"
+ #import "Foundation/NSCalendarDate.h"
+ #import "Foundation/NSLocale.h"
+@@ -62,6 +64,7 @@
+ 
+ @interface NSDateFormatter (PrivateMethods)
+ - (void) _resetUDateFormat;
++- (void) _applySymbols;
+ - (void) _setSymbols: (NSArray *)array : (NSInteger)symbol;
+ - (NSArray *) _getSymbols: (NSInteger)symbol;
+ @end
+@@ -136,6 +139,8 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+     {
+       GS_COPY_INTERNAL(o, zone)
+       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
++      GSIVar(o,_symbols) = [internal->_symbols mutableCopy];
+ #if GS_USE_ICU == 1
+       {
+         UErrorCode err = U_ZERO_ERROR;
+@@ -159,6 +164,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+     {
+       RELEASE(internal->_locale);
+       RELEASE(internal->_tz);
++      RELEASE(internal->_symbols);
+ #if GS_USE_ICU == 1
+       udat_close (internal->_formatter);
+ #endif
+@@ -505,7 +511,23 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ 
+ - (void) setAMSymbol: (NSString *) string
+ {
+-  return;
++#if GS_USE_ICU == 1
++  NSMutableArray *array
++    = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++
++  /* nil gives back the language's word. */
++  if (string == nil)
++    {
++      NSArray *own = array;
++
++      [self _setSymbols: nil : UDAT_AM_PMS];
++      array = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++      [array replaceObjectAtIndex: 1 withObject: [own objectAtIndex: 1]];
++    }
++  else
++    [array replaceObjectAtIndex: 0 withObject: string];
++  [self _setSymbols: array : UDAT_AM_PMS];
++#endif
+ }
+ 
+ - (NSString *) PMSymbol
+@@ -521,7 +543,23 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ 
+ - (void) setPMSymbol: (NSString *)string
+ {
+-  return;
++#if GS_USE_ICU == 1
++  NSMutableArray *array
++    = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++
++  /* nil gives back the language's word. */
++  if (string == nil)
++    {
++      NSArray *own = array;
++
++      [self _setSymbols: nil : UDAT_AM_PMS];
++      array = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++      [array replaceObjectAtIndex: 0 withObject: [own objectAtIndex: 0]];
++    }
++  else
++    [array replaceObjectAtIndex: 1 withObject: string];
++  [self _setSymbols: array : UDAT_AM_PMS];
++#endif
+ }
+ 
+ - (NSArray *) weekdaySymbols
+@@ -826,7 +864,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ - (NSArray *) veryShortWeekdaySymbols
+ {
+ #if GS_USE_ICU == 1
+-  return [self _getSymbols: UDAT_SHORT_WEEKDAYS];
++  return [self _getSymbols: UDAT_NARROW_WEEKDAYS];
+ #else
+   return nil;
+ #endif
+@@ -835,7 +873,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ - (void) setVeryShortWeekdaySymbols: (NSArray *)array
+ {
+ #if GS_USE_ICU == 1
+-  [self _setSymbols: array : UDAT_SHORT_WEEKDAYS];
++  [self _setSymbols: array : UDAT_NARROW_WEEKDAYS];
+ #else
+   return;
+ #endif
+@@ -960,6 +998,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+   if (pat)
+     free(pat);
+   free(tzID);
++  [self _applySymbols];
+ #else
+   return;
+ #endif
+@@ -972,6 +1011,7 @@ symbolRange(NSInteger symbol, int *from)
+   switch (symbol)
+     {
+       case UDAT_SHORT_WEEKDAYS:
++      case UDAT_NARROW_WEEKDAYS:
+       case UDAT_STANDALONE_NARROW_WEEKDAYS:
+       case UDAT_STANDALONE_SHORT_WEEKDAYS:
+       case UDAT_STANDALONE_WEEKDAYS:
+@@ -991,30 +1031,60 @@ symbolRange(NSInteger symbol, int *from)
+ - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
+ {
+ #if GS_USE_ICU == 1
+-  int idx;
+-  int count = udat_countSymbols (internal->_formatter, symbol);
+-  
+-  symbolRange(symbol, &idx);
+-  if ([array count] == count - idx)
++  NSNumber *key = [NSNumber numberWithInteger: symbol];
++
++  /* Any number of words is kept as it is, and nil gives back the
++   * language's own. */
++  if (array == nil)
++    {
++      if ([internal->_symbols objectForKey: key] != nil)
++        {
++          [internal->_symbols removeObjectForKey: key];
++          [self _resetUDateFormat];
++        }
++      return;
++    }
++  if (internal->_symbols == nil)
++    internal->_symbols = [NSMutableDictionary new];
++  array = [array copy];
++  [internal->_symbols setObject: array forKey: key];
++  RELEASE(array);
++  [self _applySymbols];
++#endif
++}
++
++/* A new ICU formatter starts with the language's words. */
++- (void) _applySymbols
++{
++#if GS_USE_ICU == 1
++  NSEnumerator *keys = [internal->_symbols keyEnumerator];
++  NSNumber     *key;
++
++  if (internal->_formatter == NULL)
++    return;
++  while ((key = [keys nextObject]) != nil)
+     {
+-      while (idx < count)
++      NSArray   *array = [internal->_symbols objectForKey: key];
++      NSInteger symbol = [key integerValue];
++      int       count = udat_countSymbols(internal->_formatter, symbol);
++      int       from;
++      int       i;
++
++      symbolRange(symbol, &from);
++      for (i = 0; i < (int)[array count] && from + i < count; i++)
+         {
+-          int           length;
+-          UChar         *value;
++          NSString      *string = [array objectAtIndex: i];
++          int           length = [string length];
++          UChar         *value = malloc(sizeof(UChar) * (length + 1));
+           UErrorCode    err = U_ZERO_ERROR;
+-          NSString      *string = [array objectAtIndex: idx];
+-          
+-          length = [string length];
+-          value = malloc(sizeof(unichar) * length);
++
+           [string getCharacters: value range: NSMakeRange(0, length)];
+-          udat_setSymbols(internal->_formatter, symbol, idx,
++          udat_setSymbols(internal->_formatter, symbol, from + i,
+             value, length, &err);
+           free(value);
+-          ++idx;
+         }
+     }
+ #endif
+-  return;
+ }
+ 
+ - (NSArray *) _getSymbols: (NSInteger)symbol
+@@ -1023,7 +1093,11 @@ symbolRange(NSInteger symbol, int *from)
+   NSMutableArray        *mArray;
+   int                   idx;
+   int                   count;
+-  
++  NSArray               *own;
++
++  own = [internal->_symbols objectForKey: [NSNumber numberWithInteger: symbol]];
++  if (own != nil)
++    return own;
+   count = udat_countSymbols(internal->_formatter, symbol);
+   symbolRange(symbol, &idx);
+   mArray = [NSMutableArray arrayWithCapacity: count - idx];
 diff --git a/Source/NSDecimal.m b/Source/NSDecimal.m
 index 059e629..a8116bf 100644
 --- a/Source/NSDecimal.m
@@ -3798,7 +4026,7 @@ index da05e41..6094e3e 100644
  @end
  
 diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
-index 74130b1..327ce91 100644
+index 74130b1..b5ef401 100644
 --- a/Source/NSNumberFormatter.m
 +++ b/Source/NSNumberFormatter.m
 @@ -45,6 +45,7 @@
@@ -3809,7 +4037,15 @@ index 74130b1..327ce91 100644
  #define	EXPOSE_NSNumberFormatter_IVARS	1
  #import "Foundation/NSAttributedString.h"
  #import "Foundation/NSDecimalNumber.h"
-@@ -95,6 +96,18 @@ NSToICUFormatStyle (NSNumberFormatterStyle style)
+@@ -57,6 +58,7 @@
+ #import "Foundation/NSNumberFormatter.h"
+ #import "Foundation/NSUserDefaults.h"
+ #import "Foundation/NSCharacterSet.h"
++#import "Foundation/FoundationErrors.h"
+ 
+ #import "GNUstepBase/GSLocale.h"
+ #import "GSPrivate.h"
+@@ -95,6 +97,18 @@ NSToICUFormatStyle (NSNumberFormatterStyle style)
        case NSNumberFormatterSpellOutStyle:
          result = UNUM_SPELLOUT;
          break;
@@ -3828,7 +4064,7 @@ index 74130b1..327ce91 100644
        case NSNumberFormatterNoStyle:
        default:
          result = UNUM_IGNORE;
-@@ -297,9 +310,10 @@ GS_PRIVATE_INTERNAL(NSNumberFormatter)
+@@ -297,9 +311,10 @@ GS_PRIVATE_INTERNAL(NSNumberFormatter)
      && key < sizeof(_attributes) / sizeof(*_attributes),
      NSInvalidArgumentException);
  #if GS_USE_ICU == 1
@@ -3841,7 +4077,24 @@ index 74130b1..327ce91 100644
      }
  #endif
    return _attributes[key];
-@@ -758,8 +772,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -653,6 +668,16 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+                           forString: string
+                               range: &range
+                               error: &outError];
++      /* Without a range, all of the text has to be a number. */
++      if (result && range.length != [string length])
++        {
++          result = NO;
++          if (anObject)
++            *anObject = nil;
++          outError = [NSError errorWithDomain: NSCocoaErrorDomain
++                                         code: NSFormattingError
++                                     userInfo: nil];
++        }
+       if (!result && error)
+         *error = [outError localizedDescription];
+       
+@@ -758,8 +783,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
      }
  #endif
    
@@ -3850,7 +4103,7 @@ index 74130b1..327ce91 100644
    return self;
  }
  
-@@ -1415,7 +1427,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1415,7 +1438,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
  
    if (length > 0)
      {
@@ -3858,7 +4111,7 @@ index 74130b1..327ce91 100644
        UErrorCode 	err = U_ZERO_ERROR;
        int64_t 		intNum;
        double 		doubleNum;
-@@ -1423,38 +1434,27 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1423,38 +1445,27 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
    
        [string getCharacters: ustring range: NSMakeRange(0, length)];
    
@@ -3918,7 +4171,7 @@ index 74130b1..327ce91 100644
        GS_ENDITEMBUF()
      }
  #endif
-@@ -1712,7 +1712,7 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1712,7 +1723,7 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
  
  - (void) setCurrencyCode: (NSString *) string
  {
@@ -3927,7 +4180,126 @@ index 74130b1..327ce91 100644
  }
  
  - (NSString *) currencyCode
-@@ -2152,6 +2152,11 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1969,71 +1980,63 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+                   error: (out NSError **) error
+ {
+ #if GS_USE_ICU == 1
+-  BOOL result;
+-  BOOL genDec = [self generatesDecimalNumbers];
+-  NSUInteger inLen;
+-  int32_t parsePos = rangep->location;
+-  UChar inBuffer[BUFFER_SIZE];
+-  UErrorCode err = U_ZERO_ERROR;
+-  
+-  inLen = [aString length];
+-  if (inLen > BUFFER_SIZE)
+-    inLen = BUFFER_SIZE;
+-  [aString getCharacters: inBuffer range: NSMakeRange(0, inLen)];
+-  
+-  if (genDec)  // Generate decimal number?  This should be the default.
++  BOOL          result = NO;
++  NSRange       asked = rangep ? *rangep : NSMakeRange(0, [aString length]);
++  int32_t       end = 0;
++  int32_t       length;
++  UChar         inBuffer[BUFFER_SIZE];
++  UErrorCode    err = U_ZERO_ERROR;
++
++  /* Reads the number at the start of the range, and tells which part of the
++   * text it was. */
++  asked = NSIntersectionRange(asked, NSMakeRange(0, [aString length]));
++  length = MIN(asked.length, BUFFER_SIZE);
++  [aString getCharacters: inBuffer range: NSMakeRange(asked.location, length)];
++
++  if ([self generatesDecimalNumbers])
+     {
+-#if 0 // FIXME: The unum_parseDecimal function is only available on ICU > 4.4
+-      int32_t outLen;
+-      char outBuffer[BUFFER_SIZE];
+-      
+-      outLen = 
+-        unum_parseDecimal (internal->_formatter, inBuffer, inLen, &parsePos,
+-          outBuffer, BUFFER_SIZE-1, &err);
+-      if (U_SUCCESS(err))
++      char      outBuffer[BUFFER_SIZE + 32];
++      int32_t   outLen;
++
++      outLen = unum_parseDecimal (internal->_formatter, inBuffer, length, &end,
++        outBuffer, sizeof(outBuffer) - 1, &err);
++      if (U_SUCCESS(err) && end > 0)
+         {
+-          NSString *outStr = [NSString stringWithCString: outBuffer
+-                                                  length: outLen];
+-          *anObject = [NSDecimalNumber decimalNumberWithString: outStr];
++          outBuffer[outLen] = 0;
++          if (anObject)
++            *anObject = [NSDecimalNumber decimalNumberWithString:
++              [NSString stringWithUTF8String: outBuffer]
++              locale: nil];
+           result = YES;
+         }
+-      else
+-        {
+-          if (error)
+-            *error = [NSError errorWithDomain: @"NSNumberFormatterParseError"
+-                                         code: err
+-                                     userInfo: nil];
+-          *anObject = nil;
+-          *rangep = NSMakeRange (rangep->location, parsePos);
+-          result = NO;
+-        }
+-#endif
+-      result = NO;
+     }
+-  else  // If not generating NSDecimalNumber use unum_parseDouble()
++  else
+     {
+-      double output;
+-      
+-      output = 
+-        unum_parseDouble (internal->_formatter, inBuffer, inLen, &parsePos,
+-          &err);
+-      if (U_SUCCESS(err))
++      double output = unum_parseDouble (internal->_formatter, inBuffer, length,
++        &end, &err);
++
++      if (U_SUCCESS(err) && end > 0)
+         {
+-          *anObject = [NSNumber numberWithDouble: output];
++          if (anObject)
++            *anObject = [NSNumber numberWithDouble: output];
+           result = YES;
+         }
+-      else
+-        {
+-          if (error)
+-            *error = [NSError errorWithDomain: @"NSNumberFormatterParseError"
+-                                         code: err
+-                                     userInfo: nil];
+-          *anObject = nil;
+-          *rangep = NSMakeRange (rangep->location, parsePos);
+-          result = NO;
+-        }
+     }
+-  
++  if (result)
++    {
++      if (rangep)
++        *rangep = NSMakeRange(asked.location, end);
++    }
++  else
++    {
++      if (error)
++        *error = [NSError errorWithDomain: NSCocoaErrorDomain
++                                     code: NSFormattingError
++                                 userInfo: nil];
++      if (anObject)
++        *anObject = nil;
++    }
++
+   return result;
+ #else
+   return NO;
+@@ -2152,6 +2155,11 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
      {
        internal->_formatter = NULL;
       } 
@@ -5737,10 +6109,10 @@ index ca33bdb..f3761ef 100644
  
  @end
 diff --git a/Source/NSProgress.m b/Source/NSProgress.m
-index d910b9c..a36e41d 100644
+index d910b9c..e3672f9 100644
 --- a/Source/NSProgress.m
 +++ b/Source/NSProgress.m
-@@ -49,7 +49,9 @@
+@@ -49,10 +49,14 @@
    GSProgressResumingHandler _resumingHandler;              \
    NSString *_localizedDescription; \
    NSString *_localizedAdditionalDescription; \
@@ -5751,7 +6123,12 @@ index d910b9c..a36e41d 100644
  
  #define	EXPOSE_NSProgress_IVARS
  
-@@ -61,6 +63,8 @@
++#import "Foundation/NSNumberFormatter.h"
++#import "Foundation/NSValue.h"
+ #import "Foundation/NSObject.h"
+ #import "Foundation/NSDictionary.h"
+ #import "Foundation/NSArray.h"
+@@ -61,6 +65,8 @@
  #import "Foundation/NSString.h"
  #import	"Foundation/NSProgress.h"
  #import "Foundation/NSKeyValueObserving.h"
@@ -5760,7 +6137,7 @@ index d910b9c..a36e41d 100644
  #import "GNUstepBase/NSObject+GNUstepBase.h"
  
  #define	GSInternal NSProgressInternal
-@@ -68,15 +72,31 @@
+@@ -68,15 +74,31 @@
  GS_PRIVATE_INTERNAL(NSProgress)
  
  // NSProgress for current thread....
@@ -5793,7 +6170,7 @@ index d910b9c..a36e41d 100644
        __subscribers = [[NSMutableDictionary alloc] initWithCapacity: 10];
      }
  }
-@@ -102,7 +122,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -102,7 +124,7 @@ static NSMutableDictionary *__subscribers = nil;
        internal->_completedUnitCount = 0;
        internal->_userInfo = [userInfo mutableCopy];
        internal->_cancelled = NO;
@@ -5802,7 +6179,7 @@ index d910b9c..a36e41d 100644
        internal->_paused = NO;
        internal->_pausable = NO;
        internal->_indeterminate = NO;
-@@ -119,6 +139,15 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -119,6 +141,15 @@ static NSMutableDictionary *__subscribers = nil;
    if (GS_EXISTS_INTERNAL)
      {
        RELEASE(internal->_fileOperationKind);
@@ -5818,7 +6195,7 @@ index d910b9c..a36e41d 100644
        RELEASE(internal->_kind);
        RELEASE(internal->_estimatedTimeRemaining);
        RELEASE(internal->_fileCompletedCount);
-@@ -142,56 +171,170 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -142,56 +173,170 @@ static NSMutableDictionary *__subscribers = nil;
  
  + (NSProgress *) progressWithTotalUnitCount: (int64_t)unitCount
  {
@@ -6008,7 +6385,7 @@ index d910b9c..a36e41d 100644
  }
  
  // Reporting progress
-@@ -203,6 +346,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -203,6 +348,7 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setTotalUnitCount: (int64_t)count
  {
    internal->_totalUnitCount = count;
@@ -6016,7 +6393,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (int64_t) completedUnitCount
-@@ -213,18 +357,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -213,23 +359,16 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setCompletedUnitCount: (int64_t)count
  {
    internal->_completedUnitCount = count;
@@ -6036,7 +6413,38 @@ index d910b9c..a36e41d 100644
  }
  
  - (NSString *) localizedDescription
-@@ -259,6 +392,11 @@ static NSMutableDictionary *__subscribers = nil;
+ {
+-  return internal->_localizedDescription;
++  if (internal->_localizedDescription != nil)
++    return internal->_localizedDescription;
++  /* Until an app sets a text of its own. */
++  return [self isIndeterminate] ? @"" : (NSString *)[NSString stringWithFormat:
++    @"%d%% completed", (int)([self fractionCompleted] * 100)];
+ }
+ 
+ - (void) setLocalizedDescription: (NSString *)localDescription
+@@ -239,7 +378,19 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ - (NSString *) localizedAdditionalDescription
+ {
+-  return internal->_localizedAdditionalDescription;
++  NSNumberFormatter *f;
++
++  if (internal->_localizedAdditionalDescription != nil)
++    return internal->_localizedAdditionalDescription;
++  if ([self isIndeterminate])
++    return @"";
++  f = AUTORELEASE([NSNumberFormatter new]);
++  [f setNumberStyle: NSNumberFormatterDecimalStyle];
++  return [NSString stringWithFormat: @"%@ of %@",
++    [f stringFromNumber: [NSNumber numberWithLongLong:
++      internal->_completedUnitCount]],
++    [f stringFromNumber: [NSNumber numberWithLongLong:
++      internal->_totalUnitCount]]];
+ }
+ 
+ - (void) setLocalizedAdditionalDescription: (NSString *)localDescription
+@@ -259,6 +410,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_cancellable;
  }
  
@@ -6048,7 +6456,7 @@ index d910b9c..a36e41d 100644
  - (BOOL) isCancelled
  {
    return internal->_cancelled;
-@@ -271,15 +409,27 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -271,15 +427,27 @@ static NSMutableDictionary *__subscribers = nil;
  
  - (void) cancel
  {
@@ -6077,7 +6485,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (BOOL) isPausable
-@@ -287,6 +437,11 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -287,6 +455,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_pausable;
  }
  
@@ -6089,7 +6497,7 @@ index d910b9c..a36e41d 100644
  - (BOOL) isPaused
  {
    return internal->_paused;
-@@ -300,9 +455,14 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -300,9 +473,14 @@ static NSMutableDictionary *__subscribers = nil;
    [self didChangeValueForKey: @"paused"];
  }
  
@@ -6105,7 +6513,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (void) resume
-@@ -310,9 +470,14 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -310,9 +488,14 @@ static NSMutableDictionary *__subscribers = nil;
    CALL_BLOCK_NO_ARGS(internal->_resumingHandler);
  }
  
@@ -6121,7 +6529,7 @@ index d910b9c..a36e41d 100644
  }
  
  // Progress Information
-@@ -448,11 +613,9 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -448,11 +631,9 @@ static NSMutableDictionary *__subscribers = nil;
    usingBlock: (GSProgressPendingUnitCountBlock)work
  {
    
@@ -6741,6 +7149,28 @@ index 7846133..726e7b8 100644
    return self;
  }
  
+diff --git a/Source/NSSortDescriptor.m b/Source/NSSortDescriptor.m
+index a4251f4..a71f559 100644
+--- a/Source/NSSortDescriptor.m
++++ b/Source/NSSortDescriptor.m
+@@ -205,7 +205,7 @@ static BOOL     initialized = NO;
+          ascending: (BOOL) ascending
+         comparator: (NSComparator) cmptr
+ {
+-  if ((self = [self init]) != nil)
++  if ((self = [super init]) != nil)
+     {
+       if (key == nil)
+         {
+@@ -236,7 +236,7 @@ static BOOL     initialized = NO;
+          ascending: (BOOL) ascending
+           selector: (SEL) selector
+ {
+-  if ((self = [self init]) != nil)
++  if ((self = [super init]) != nil)
+     {
+       if (key == nil)
+         {
 diff --git a/Source/NSString.m b/Source/NSString.m
 index 5d06cc0..14ac7bb 100644
 --- a/Source/NSString.m
@@ -7325,10 +7755,20 @@ index c567546..21b5395 100644
  
  /**
 diff --git a/Source/NSURL.m b/Source/NSURL.m
-index 6bbe80a..bb4964d 100644
+index 6bbe80a..81e9018 100644
 --- a/Source/NSURL.m
 +++ b/Source/NSURL.m
-@@ -838,7 +838,7 @@ static NSUInteger	urlAlign;
+@@ -690,7 +690,8 @@ static NSUInteger	urlAlign;
+         {
+           aPath = [aPath stringByStandardizingPath];
+         }
+-      isDir = flag;
++      /* A caller who says it's a folder is believed, as on Apple's. */
++      isDir = isDir || flag;
+     }
+   if (isDir == YES && [aPath hasSuffix:@"/"] == NO)
+     {
+@@ -838,7 +839,7 @@ static NSUInteger	urlAlign;
        BOOL	usesQueries = YES;
        BOOL	canBeGeneric = YES;
  
@@ -7337,7 +7777,7 @@ index 6bbe80a..bb4964d 100644
        buf = _data = (parsedURL*)NSZoneMalloc(NSDefaultMallocZone(), size);
        memset(buf, '\0', size);
        start = end = (char*)&buf[1];
-@@ -945,12 +945,23 @@ static NSUInteger	urlAlign;
+@@ -945,12 +946,23 @@ static NSUInteger	urlAlign;
  	       * Set 'end' to point to the start of the path, or just past
  	       * the 'authority' if there is no path.
  	       */
@@ -8695,6 +9135,45 @@ index ae25f9d..f9baf26 100644
  -(CURL *)_easyHandle;
  
  /* Enable or disable libcurl verbose output. Disabled by default. */
+diff --git a/Source/NSUndoManager.m b/Source/NSUndoManager.m
+index 213e59d..46d3e1c 100644
+--- a/Source/NSUndoManager.m
++++ b/Source/NSUndoManager.m
+@@ -246,9 +246,19 @@
+  */
+ - (BOOL) canRedo
+ {
+-  [[NSNotificationCenter defaultCenter]
+-      postNotificationName: NSUndoManagerCheckpointNotification
+-		    object: self];
++  static __thread void *asked = 0;
++
++  /* An observer may ask this again, to update a button. */
++  if (asked != (void*)self)
++    {
++      void *before = asked;
++
++      asked = (void*)self;
++      [[NSNotificationCenter defaultCenter]
++          postNotificationName: NSUndoManagerCheckpointNotification
++                        object: self];
++      asked = before;
++    }
+   if ([_redoStack count] > 0)
+     {
+       return YES;
+@@ -927,6 +937,11 @@
+  */
+ - (void) undo
+ {
++  /* Changes that an observer still holds back are registered now, which can
++   * open the event's group. */
++  [[NSNotificationCenter defaultCenter]
++      postNotificationName: NSUndoManagerCheckpointNotification
++                    object: self];
+   if ([self groupingLevel] == 1)
+     {
+       [self endUndoGrouping];
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m
@@ -9460,7 +9939,7 @@ index fe1daca..44b46ca 100644
 +static NSMutableDictionary	*suites = nil;
 +
 +/* A suite and an app's own defaults keep their values in the domain of the
-+ * process, each in files of its own. This finds the defaults that a domain's
++ * bundle identifier, each in files of its own. This finds the defaults that a domain's
 + * name stands for, and the name it has there.
 + */
 +static NSUserDefaults *

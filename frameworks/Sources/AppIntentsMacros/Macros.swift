@@ -15,12 +15,10 @@ private func isPlainVariable(_ member: some DeclSyntaxProtocol) -> String? {
     variable.bindings.count == 1, let binding = variable.bindings.first, binding.accessorBlock == nil, binding.initializer == nil else { return nil }
   return binding.pattern.trimmedDescription
 }
-private func declares(_ name: String, _ group: some DeclGroupSyntax) -> Bool {
-  group.memberBlock.members.contains { $0.decl.as(VariableDeclSyntax.self)?.bindings.contains { $0.pattern.trimmedDescription == name } ?? false }
-}
-/// An intent can have a parameter with the name of something that the protocol wants of the type.
-private func declaresForType(_ name: String, _ group: some DeclGroupSyntax) -> Bool {
-  group.memberBlock.members.contains { $0.decl.as(VariableDeclSyntax.self).map { v in v.modifiers.contains { $0.name.text == "static" } && v.bindings.contains { $0.pattern.trimmedDescription == name } } ?? false }
+private func declares(_ name: String, _ group: some DeclGroupSyntax, isStatic: Bool = false) -> Bool {
+  group.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.contains { one in
+    (!isStatic || one.modifiers.contains { $0.name.text == "static" }) && one.bindings.contains { $0.pattern.trimmedDescription == name }
+  }
 }
 private func access(_ group: some DeclGroupSyntax) -> String { group.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : "" }
 /// ".photos.openAlbum" of `(schema: .photos.openAlbum)`
@@ -39,14 +37,8 @@ public struct IntentMacro: MemberAttributeMacro, ExtensionMacro {
     if action.hasPrefix("delete"), declares("entities", declaration) { wanted.insert("DeleteIntent") }
     if action.hasPrefix("play") { wanted.insert("AudioPlaybackIntent") }
     let list = missing.filter { wanted.contains(String($0.split(separator: ".").last ?? "")) }
-    let title = declaresForType("title", declaration) ? "" : "\(access(declaration))static var title: AppIntents.LocalizedStringResource { \"\(words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: "Intent"))\" }"
+    let title = declares("title", declaration, isStatic: true) ? "" : "\(access(declaration))static var title: AppIntents.LocalizedStringResource { \"\(words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: "Intent"))\" }"
     return [try ExtensionDeclSyntax("extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title) }")]
-  }
-}
-/// `.tool` and `.generable` on a type that is an intent or an entity already
-public struct TraitMacro: ExtensionMacro {
-  public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
-    protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type.trimmed): \(raw: protocols.map(\.trimmedDescription).joined(separator: ", ")) {}")]
   }
 }
 public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
@@ -66,7 +58,7 @@ public struct EnumMacro: ExtensionMacro {
 }
 private func named(_ type: some TypeSyntaxProtocol, _ list: [String], _ declaration: some DeclGroupSyntax, _ ending: String) throws -> ExtensionDeclSyntax {
   let name = words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: ending)
-  let title = declaresForType("typeDisplayRepresentation", declaration) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
+  let title = declares("typeDisplayRepresentation", declaration, isStatic: true) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
   // In a module on the main actor, the extension of a type that belongs to no actor would still be on it.
   let known = declaration.inheritanceClause?.inheritedTypes.contains { ["AppEntity", "AppEnum"].contains($0.type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "") } ?? false
   let free = known || declaration.modifiers.contains { $0.name.text == "nonisolated" } ? "nonisolated " : ""

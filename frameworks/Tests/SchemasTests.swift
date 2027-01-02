@@ -34,6 +34,12 @@ struct AlbumQuery: EntityQuery {
   @MainActor static var opened = ""
   @MainActor func perform() async throws -> some IntentResult { Self.opened = target.name; return .result() }
 }
+struct ShelfIntent: AppIntent {
+  struct Names: DynamicOptionsProvider { func results() async throws -> [String] { ["A", "B"] } }
+  static let title: LocalizedStringResource = "Shelf"
+  @Parameter(optionsProvider: Names()) var name: String
+  func perform() async throws -> some IntentResult { .result() }
+}
 @AssistantIntent(schema: .photos.setFilter) struct SetFilterIntent {
   static let title: LocalizedStringResource = "Filter it"
   var filter: FilterType
@@ -41,6 +47,22 @@ struct AlbumQuery: EntityQuery {
 }
 /// Its parameter has the name of what an intent is called.
 @AppIntent(.tool, schema: .journal.createEntry) struct LogMealIntent { var title: String?; var entryDate: Date?; func perform() async throws -> some IntentResult { .result() } }
+@AppEntity(.generable) struct Draft {
+  @Property(title: "Name", description: "Such as eggs") var name: String
+  @Property(title: "Amount") var amount: Double?
+  var displayRepresentation: DisplayRepresentation { "\(name)" }
+  init() {}
+}
+@AppIntent(.tool) struct AddDraftIntent {
+  static let title: LocalizedStringResource = "Add"
+  @Parameter(title: "Draft", description: "What to add") var draft: Draft
+  func perform() async throws -> some ReturnsValue<String> { .result(value: draft.name) }
+}
+/// Its parameter has the name of what every intent has.
+@AppIntent(.tool, schema: .photos.openAlbum) struct RenameIntent {
+  var title: String?
+  func perform() async throws -> some ReturnsValue<String> { .result(value: title ?? "") }
+}
 @UnionValue enum Found { case album(AlbumEntity), text(String) }
 
 struct Recipe: IndexedEntity {
@@ -63,6 +85,7 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(AlbumEntity.typeDisplayRepresentation.name.key, "Album", "an entity's name"); same(FilterType.typeDisplayRepresentation.name.key, "Filter type", "an enum's name")
     _ = try await _runShortcut("OpenAlbumIntent", values: ["target": "winter"]); same(await OpenAlbumIntent.opened, "Winter", "the plain variable is a parameter")
     same(try await _runShortcut("filter it", values: ["filter": "Noir"]).value, "noir", "an older schema")
+    same(try await ShelfIntent().$name._offered() as? [String], ["A", "B"], "options without a title")
     same(Found.text("a")._case, .text, "a union"); same(Found.Cases.allCases.count, 2, "its cases")
 
     let soup = Recipe(1, "Leek soup", "Ada", ["warm", "green"])
@@ -86,6 +109,9 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(try await type("le so"), ["item 1"], "words that begin"); same(try await type("rye"), ["goes on to Rye bread", "item 2"], "a suggestion"); same(try await type("milk"), [], "nothing"); same(try await type("ada"), ["item 1"], "by the author")
     try await index.deleteAppEntities(identifiedBy: [1], ofType: Recipe.self); same(try await find("creator == 'Ada'"), [], "deleted")
     same(try await find("creator == 'Bo'"), ["2"], "the other stays"); try await index.deleteAppEntities(ofType: Recipe.self); same(try await find("creator == 'Bo'"), [], "all deleted")
+    let draft = Draft(); draft.name = "Eggs"; let add = AddDraftIntent(); add.draft = draft
+    same(try await add.perform().value, "Eggs", "a tool takes a value that Siri writes")
+    let rename = RenameIntent(); rename.title = "A"; same(try await rename.perform().value, "A", "a parameter called title"); same(RenameIntent.title.key, "Rename", "and the intent's own title")
     same(AppSchema(.photos.openAlbum as _AppSchemaIntent)._schema, "photos.openAlbum", "a schema knows its name")
     check(FindFlights() as Any is any ToolIntent && OpenTripIntent.self as Any is any ToolIntent.Type && FlightSearch() as Any is any GenerableEntity && !(OpenAlbumIntent.self as Any is any ToolIntent.Type), "tools for Siri"); same(String(localized: LogMealIntent.title), "Log meal", "a parameter called title")
     finish("Schemas")

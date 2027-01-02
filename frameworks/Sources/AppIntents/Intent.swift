@@ -170,7 +170,8 @@ extension IntentResult {
   public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, Never, Never> { Self(_value: value) }
   public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog) }
   public static func result<V, O: AppIntent>(value: V, opensIntent: O) -> Self where Self == IntentResultContainer<V, O, Never, Never> { Self(_value: value, opensIntent: opensIntent) }
-  public static func result<V, O: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, O, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  /// Of the same type as without an intent: OneBusAway returns either from one function.
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
   public static func result<V, O: AppIntent, S: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, O, S, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
   public static func result<V, S: AppIntent>(value: V, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
   public static func result<V, B: AppIntent>(value: V, actionButtonIntent: B, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V, B, Never, IntentDialog> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
@@ -228,6 +229,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
     requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(title, description, defaultValue, options: { try await optionsProvider.results() }) }
   public convenience init<Q: EntityQuery>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
     inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(title, description, defaultValue, options: { try await query.suggestedEntities() }) }
+  // Without a title, as intents that follow one of Apple's schemas have them
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, optionsProvider: P) {
+    self.init(nil, description, defaultValue, options: { try await optionsProvider.results() })
+  }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, query: Q) {
+    self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() })
+  }
 
   public enum ControlStyle: Sendable { case field, slider, stepper }
   public enum DateKind: Sendable { case date, time, dateTime }
