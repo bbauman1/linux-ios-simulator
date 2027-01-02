@@ -98,7 +98,7 @@ final class Choices: UIViewController {
         let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
         let pages: [Page0] = [Page0(), Page1(), Page2()], words = pages.map { $0.words("x") } == ["base x", "1 base x", "2 1 base x"]
         let names = atOnce && copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
-            && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
+            && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default && ([.preferredFramesPerSecond60, .curveEaseIn] as UIView.AnimationOptions).rawValue == 3 << 24 | 1 << 16
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             image.image = UIImage(systemName: "star")
             let next = UIViewController()

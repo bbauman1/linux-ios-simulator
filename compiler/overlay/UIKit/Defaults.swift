@@ -103,6 +103,7 @@ extension UIView {
 extension UIView.AnimationOptions {
   public static var curveEaseInOut: UIView.AnimationOptions { [] }
   public static var transitionNone: UIView.AnimationOptions { [] }
+  public static var preferredFramesPerSecondDefault: UIView.AnimationOptions { [] }
 }
 
 extension UIAccessibilityTraits: @retroactive OptionSet {}
