@@ -165,7 +165,7 @@ UINavigationItem UINavigationController UINavigationBar UITabBarItem UITabBarCon
 UIGestureRecognizer UISwipeGestureRecognizer UIAlertController UIAlertAction UIContextualAction UIApplication UIScene UIStackView UIMenuElement UIMenu UIAction UIView UILabel
 UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController UIDocumentPickerViewController UITabBarItemAppearance
 UIToolbar UIBlurEffect UIGlassEffect UIVibrancyEffect UIImageView UIFeedbackGenerator UIImpactFeedbackGenerator UINotificationFeedbackGenerator""".split()
-STAY = {"UICollectionViewCompositionalLayoutSectionProvider": "UICollectionViewCompositionalLayoutSectionProvider", "UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", "UIEventSubtype": "UIEvent.EventSubtype", "UIButtonType": "UIButton.ButtonType",
+STAY = {"UICollectionViewCompositionalLayoutSectionProvider": "UICollectionViewCompositionalLayoutSectionProvider", "UITouchType": "UITouch.TouchType", "UIPressType": "UIPress.PressType", "UIEventType": "UIEvent.EventType", "UIEventSubtype": "UIEvent.EventSubtype", "UIButtonType": "UIButton.ButtonType",
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """

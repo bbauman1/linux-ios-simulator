@@ -105,9 +105,10 @@ public struct StandIn {
     /// Whether a header, and those beside it that it includes, can be read without what only Apple's kernel and linker have.
     private func readable(_ header: String, seen: Set<String> = []) -> Bool {
         guard needsKernel, let text = readText(header) else { return true }
-        return !text.contains("Dl_info") && text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
+        return text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
             let name = String(found.1), beside = header.deletingLastPathComponent.appending(path: name)
-            if name.hasPrefix("mach-o/") || name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
+            if name.hasPrefix("mach-o/"), name != "mach-o/dyld.h", name != "mach-o/dyld_images.h" { return false }
+            if name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
             return seen.contains(name) || !Files.exists(beside) || readable(beside, seen: seen.union([name]))
         }
     }
@@ -122,7 +123,9 @@ public struct StandIn {
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
-            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h|dlfcn\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            // Linux has it only for code that asks for GNU's names.
+            .replacing(#/\bDl_info\b/#, with: "struct SIMDlInfo")
     }
     /// The names of Mach's threads and ports, for functions that nobody calls
     private static let kernelNames = """
@@ -134,6 +137,10 @@ public struct StandIn {
         #include <sys/ucontext.h>
         #ifdef __OBJC__
         #import <Foundation/Foundation.h>
+        #endif
+        #ifndef SIM_DL_INFO
+        #define SIM_DL_INFO
+        struct SIMDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; };
         #endif
         typedef int kern_return_t;
         typedef unsigned int mach_port_t, task_t, thread_t, thread_act_t, natural_t, mach_msg_type_number_t;
@@ -268,8 +275,9 @@ public struct StandIn {
     /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg and curl, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3", "libvorbisenc.so.2"], "opus": ["libopus.so.0"],
-                     "OpenSSL": ["libssl.so.3", "libcrypto.so.3"], "openssl": ["libssl.so.3", "libcrypto.so.3"]][module] ?? []
+        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3", "libvorbisenc.so.2"], "opus": ["libopus.so.0"]][module] ?? []
+        // Every OpenSSL 3 keeps the functions of the ones before. A name that only a newer one has is missing when the app is linked.
+        if module.lowercased() == "openssl", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
         // ffmpeg's own libraries stay the same for programs as long as this number does.
         if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
            let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {

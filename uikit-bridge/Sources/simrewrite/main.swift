@@ -710,6 +710,8 @@ final class Rewriter: SyntaxVisitor {
         }
     }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        // LinkPresentation comes after UIKit, so a share sheet's provider has nothing to override there.
+        if n.name.text == "activityViewControllerLinkMetadata" { for m in n.modifiers where m.name.text == "override" { blank(m) } }
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         if extensionAround(n) == nil || !isOverride(n.modifiers) { edits += bothFonts(n.name.text, n.signature, n.body) }
         rename(n.name, n.modifiers, n, swiftName(n.name.text.trimmingCharacters(in: ["`"]), labels(n.signature.parameterClause)))
@@ -955,7 +957,7 @@ final class Rewriter: SyntaxVisitor {
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
-        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
+        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!") || base.contains(#/(^[a-z]\w*Delegate|Delegate\))[?!]?$/#)  // also a window scene's
     }
     /// With two marks behind it, as in `container.window??.rootViewController`, the window can only be a delegate's.
     private func isWindow(_ e: ExprSyntax) -> Bool { e.as(MemberAccessExprSyntax.self).map { $0.base != nil && $0.declName.baseName.text == "window" } ?? false }
@@ -1627,7 +1629,8 @@ func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Ran
         if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
         p = q.parent
     }
-    guard isNamed, let f = p?.as(FunctionDeclSyntax.self) else { return nil }
+    // A parameter of the function is nearer than a member of the type
+    guard isNamed, let f = p?.as(FunctionDeclSyntax.self), !f.signature.parameterClause.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) else { return nil }
     let at = range(n).lowerBound
     return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
 }
