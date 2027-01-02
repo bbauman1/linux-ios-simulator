@@ -186,6 +186,12 @@ def main(few):
         # As people start it, which the machines here don't.
         clone = home / "machine1"; shown = subprocess.run([sys.executable, HERE / "merge.py", "--queue"], env={**os.environ, "MERGE_ROOT": str(clone), "MERGE_HERE": "1"}, capture_output=True, text=True)
         assert not shown.returncode and "Change " in shown.stdout, shown
+        def hold(minutes): subprocess.run([sys.executable, HERE / "merge.py", "--hold", minutes, "a release"], env={**os.environ, "MERGE_ROOT": str(clone), "MERGE_HERE": "1"}, check=True)
+        if "OLDER" not in os.environ:
+            hold("1"); time.sleep(3)  # for what was landing just then
+            still = sh("git", "rev-parse", "main", cwd=hub); time.sleep(8)
+            assert sh("git", "rev-parse", "main", cwd=hub) == still, "main moved although it was held"
+            hold("0")
         [processes[n - 1].kill() for n in gone]
         output = "".join(p.communicate(timeout=300)[0] for p in processes)
         gone.add(int((home / "vanished").read_text()))
