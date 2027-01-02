@@ -9,8 +9,8 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 62;
 // The small bar: circles of this size, this far from the edges of the screen and from the accessory. Measured with test-apps/14-glass-uikit.
 static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryUp = 56;
-// The accessory where the tabs are at the top. A guess until Apple's pictures are there.
-static const CGFloat kPadAccessory = 48, kPadAccessoryUp = 0, kPadAccessoryMargin = 20, kPadAccessoryWidth = 600;
+// The accessory where the tabs are at the top. Measured with test-apps/24-pad-uikit.
+static const CGFloat kPadAccessory = 64, kPadAccessoryMargin = 20;
 
 @interface UITabBar ()
 - (void)simReload;
@@ -1058,7 +1058,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!CGRectEqualToRect(side, _side.frame)) { _side.frame = side; [_side setNeedsLayout]; }
   _side.accessibilityElementsHidden = !x;
 }
-- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory + kPadAccessoryUp : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -1140,9 +1140,10 @@ UIView *SIMViewOfTab(id tab) {
 }
 - (void)simPlaceAccessory {
   if (!_padRoom) return;
-  CGRect b = UIEdgeInsetsInsetRect(self.view.bounds, _container.simBarInsets);
-  CGFloat w = MIN(b.size.width - 2 * kPadAccessoryMargin, kPadAccessoryWidth);
-  _padRoom.frame = _padGlass.frame = CGRectMake(round(CGRectGetMidX(b) - w / 2), b.size.height - self.view.safeAreaInsets.bottom - kPadAccessoryUp - kPadAccessory, w, kPadAccessory);
+  // Beside the sidebar, also where that one covers the page.
+  CGSize b = self.view.bounds.size;
+  CGFloat side = self.simSideShows ? SIMTabSidebar.width : 0;
+  _padRoom.frame = _padGlass.frame = CGRectMake(kPadAccessoryMargin + (self.view.simRTL ? 0 : side), b.height - self.view.safeAreaInsets.bottom - kPadAccessory, b.width - side - 2 * kPadAccessoryMargin, kPadAccessory);
   _padGlass.radius = kPadAccessory / 2;
   _padRoom.subviews.firstObject.frame = _padRoom.bounds;
 }

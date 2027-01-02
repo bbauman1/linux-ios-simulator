@@ -8,6 +8,8 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+NSGlyphProperty NSLayoutManager.GlyphProperty
+NSControlCharacterAction NSLayoutManager.ControlCharacterAction
 UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
 UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
 UIInterpolatingMotionEffectType UIInterpolatingMotionEffect.EffectType

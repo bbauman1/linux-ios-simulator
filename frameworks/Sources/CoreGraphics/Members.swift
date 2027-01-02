@@ -13,7 +13,7 @@ extension CGImage {
   public var shouldToneMap: Bool { get { _simKept(self, "shouldToneMap") ?? false } set { _simKeep(self, "shouldToneMap", newValue) } }
 }
 extension CGBitmapInfo {
-  public var component: CGImageComponentInfo { .float }
+  public var component: CGImageComponentInfo { CGImageComponentInfo(rawValue: rawValue & 0xf00) ?? .integer }
 }
 extension CGColor {
   public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
