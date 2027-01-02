@@ -305,7 +305,9 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 
 #pragma mark Bar views
 
+typedef NS_ENUM(NSInteger, SIMBarPlace) { SIMBarPlaceEdge, SIMBarPlaceInner, SIMBarPlaceToolbar };
 @interface _UIButtonBarButton : UIControl
+@property(nonatomic) SIMBarPlace place;  // on iOS 18
 @property(nonatomic, readonly) UILabel *simLabel;
 @property(nonatomic, readonly) UIView *simArrow;  // of a back button
 @property(nonatomic) UIBarButtonItem *item;  // nil for the back button
@@ -448,7 +450,9 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_apart) return CGSizeMake(44, 44);
   if (_plate) return CGSizeMake(43, 44);
   if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : 20))), 44);
-  if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
+  // Measured on iOS 18.0: only the outermost button reaches 8 points further out, and in a toolbar each has room at both sides.
+  if (_place != SIMBarPlaceEdge && !_back && !_plate) return CGSizeMake(_label ? w + (_place == SIMBarPlaceToolbar ? 16 : 0) : _place == SIMBarPlaceToolbar ? MAX(44, w + 10) : MAX(45, w + 11), 44);
+  if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButtonBarButton]; }]; }
@@ -475,7 +479,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
   else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
-  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
+  else _label.frame = CGRectMake(Glass() || _place != SIMBarPlaceEdge ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -616,20 +620,31 @@ static CGSize TitleViewSize(UIView *v) {
     for (UIView *v in _rights) rest += [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     [(_UIButtonBarButton *)_lefts.firstObject simFit:MIN(w / 2, w - r - rest)];
   }
+  // Measured on iOS 18.0: items are 8 points apart, and an app's own view starts at the margin, no taller than the bar.
+  const BOOL spaced = !Glass() && !_leads && !SIMIsPad();
+  if (spaced) gap = 8;
   for (UIView *v in _lefts) {
-    CGSize s = [v sizeThatFits:CGSizeMake(w / 2, 44)];
-    if (![v isKindOfClass:[_UIButtonBarButton class]]) s = v.bounds.size;
+    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
+    if (spaced && v == _lefts.firstObject && !button) l += 8;
+    if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _lefts.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
+    CGSize s = button ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
     s.width = MIN(s.width, w / 2);
+    if (spaced) s.height = MIN(s.height, h);
     v.frame = CGRectMake(l, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
     l += s.width + ([self simJoined:v rights:NO] ? 0 : gap);
   }
   CGFloat apart = _leads && !Glass() ? kInlineGap : 0;
   for (UIView *v in _rights) {
-    CGSize s = [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
+    if (spaced && v == _rights.firstObject && !button) r += 8;
+    if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _rights.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
+    CGSize s = button ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    if (spaced) s.height = MIN(s.height, h);
     if (apart > 0) s.width = MAX(s.width, 47);
     v.frame = CGRectMake(w - r - s.width, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
     r += s.width + ([self simJoined:v rights:YES] ? 0 : gap) + apart;
   }
+  if (spaced) { if (_lefts.count) l -= gap; if (_rights.count) r -= gap; }
   if (_middles.count) {  // in the middle, or as far from it as the buttons after them ask for
     CGFloat all = -kInlineGap;
     for (UIView *v in _middles) all += [self simMiddle:v].width + kInlineGap;
@@ -650,7 +665,8 @@ static CGSize TitleViewSize(UIView *v) {
   const CGFloat left = MAX(0, l - (w - t.width) / 2), right = MAX(0, (w + t.width) / 2 - w + r);
   BOOL blocked = Glass() && !_titleView && left + right >= 1;
   if (_titleRow > 0) { l = r = m; blocked = NO; }
-  l += 4; r += 4;
+  if (!spaced) { l += 4; r += 4; }
+  else { l += !_lefts.count ? 8 : [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack] ? 4 : 6; r += _rights.count ? 6 : 8; }
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
@@ -1993,6 +2009,14 @@ static const char kAsksForTools;
   _line.frame = CGRectMake(0, -px, w, px);
   UIEdgeInsets e = self.safeAreaInsets;
   w -= e.left + e.right;
+  // Measured on iOS 18.0: an app's own view starts at the margin, and a button 8 points further out.
+  const BOOL plain = !Glass() && !wide;
+  CGFloat first = 0, last = 0;
+  if (plain) {
+    for (UIView *v in _views) if ([v isKindOfClass:[_UIButtonBarButton class]]) ((_UIButtonBarButton *)v).place = SIMBarPlaceToolbar;
+    if (_views.firstObject.superview && ![_views.firstObject isKindOfClass:[_UIButtonBarButton class]]) first = 8;
+    if (_views.lastObject.superview && ![_views.lastObject isKindOfClass:[_UIButtonBarButton class]]) last = 8;
+  }
   int loose = 0;
   NSInteger field = -1;
   CGSize sizes[_views.count + 1];
@@ -2007,7 +2031,7 @@ static const char kAsksForTools;
     used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
   if (field >= 0) { sizes[field].width = MAX(0, w - 2 * m - used); used = w - 2 * m; }
-  CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = e.left + m;
+  CGFloat each = loose ? MAX(0, w - 2 * m - first - last - used) / loose : 0, x = e.left + m + first;
   // On glass, what is between two flexible spaces is in the middle of the bar when there is room for that.
   CGFloat spaces[2] = {each, each};
   if (Glass() && loose == 2 && field < 0) {
@@ -2032,6 +2056,7 @@ static const char kAsksForTools;
     g.hidden = over;
     CGFloat in = g ? own : 0;
     g.frame = CGRectMake(x, (h - 48) / 2, sizes[i].width, 48);
+    if (plain) sizes[i].height = MIN(sizes[i].height, h);
     if (v.superview) v.frame = CGRectMake(x + in, (h - sizes[i].height) / 2, sizes[i].width - 2 * in, sizes[i].height);
     x += sizes[i].width + [self simGapAfter:i in:gap];
   }
