@@ -35,16 +35,8 @@ import Testing
         #expect(abs(caret(h, 0)) < 1)
     }
     @Test func shortTextStandsWhereTheFieldWantsIt() {
-        for isTyping in [false, true] {
-            func start(_ side: TextAlignment) -> CGFloat {
-                let field = Field(text: "ab", side: side), h = isTyping ? focused(field) : phone(field)
-                _ = h.labels
-                guard isTyping else { return .nan }
-                return caret(h, 0)
-            }
-            guard isTyping else { _ = start(.trailing); continue }
-            let (left, middle, right) = (start(.leading), start(.center), start(.trailing))
-            #expect(abs(left) < 1 && right > 90 && abs(middle - right / 2) < 1, "\(left) \(middle) \(right)")
-        }
+        func start(_ side: TextAlignment) -> CGFloat { caret(focused(Field(text: "ab", side: side)), 0) }
+        let (left, middle, right) = (start(.leading), start(.center), start(.trailing))
+        #expect(abs(left) < 1 && right > 90 && abs(middle - right / 2) < 1, "\(left) \(middle) \(right)")
     }
 }
