@@ -110,9 +110,9 @@
   {
    "pr": 1000357,
    "branch": "telegram/signal-after",
-   "sha": "f5dda410aeba2c7eef2242ce36976fd34ba062a7",
-   "title": "Widgets, proxies and connections for apps with Objective-C",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFaults that appeared when the work for large messaging apps (PR 738) met other changes on main. All of them concern apps that mix Swift and Objective-C.\n\n- WidgetKit and its SwiftUI part compile again for such apps.\n- Names that our Foundation or Darwin already has are no longer declared twice there: the proxy and host functions of CFNetwork, and `timingsafe_bcmp`.\n- Handlers of `NetworkListener.run` and `certificateValidator` may belong to an actor, as on iOS.\n- The build tool: Objective-C files find modules that only the Swift files of their target or of its dependencies import. The header that Swift writes names those. With a test.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "sha": "774595a0ee24db128c45f2650583de6d95d42f51",
+   "title": "Proxies and connections for apps with Objective-C",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFaults that appeared when the work for large messaging apps (PR 738) met other changes on main. All of them concern apps that mix Swift and Objective-C.\n\n- Names that our Foundation or Darwin already has are no longer declared twice there: the proxy and host functions of CFNetwork, and `timingsafe_bcmp`.\n- Handlers of `NetworkListener.run` and `certificateValidator` may belong to an actor, as on iOS.\n- The build tool: Objective-C files find modules that only the Swift files of their target or of its dependencies import. The header that Swift writes names those. With a test.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798877052.0996134
   },
   {
@@ -148,8 +148,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798877687.238874,
-  "beat": 1798877687.238874
+  "since": 1798877690.279689,
+  "beat": 1798877690.2796893
  },
  "limit": 8,
  "runs": [
