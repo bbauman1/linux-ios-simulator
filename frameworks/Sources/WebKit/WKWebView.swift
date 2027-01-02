@@ -91,7 +91,17 @@ import Security
     setUp()
   }
   public convenience init() { self.init(frame: .zero, configuration: WKWebViewConfiguration()) }
-  public override convenience init(frame: CGRect) { self.init(frame: frame, configuration: WKWebViewConfiguration()) }
+  public override convenience init(frame: CGRect) {
+    let given = WKWebView.asked; WKWebView.asked = nil
+    self.init(frame: frame, configuration: given ?? WKWebViewConfiguration())
+  }
+  private static var asked: WKWebViewConfiguration?
+  /// What the source rewriter makes of `self.init(frame:configuration:)` in an app's class members. It goes through init(frame:),
+  /// which every subclass has, and from there into the subclass's own initializer.
+  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration? = nil) -> T {
+    asked = configuration
+    return (type as UIView.Type).init(frame: frame) as! T
+  }
   public required init?(coder: NSCoder) {
     configuration = WKWebViewConfiguration()
     super.init(coder: coder)
