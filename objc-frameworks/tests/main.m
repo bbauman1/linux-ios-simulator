@@ -65,6 +65,10 @@ static void Bitmaps(void) {
 }
 
 static void Core(void) {
+  // Encodings that Foundation has no names for
+  CHECK(CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingGB_18030_2000) == 0x80000632 && CFStringConvertNSStringEncodingToEncoding(0x80000632) == kCFStringEncodingGB_18030_2000);
+  CHECK([[[NSString alloc] initWithBytes:"\xc4\xe3" length:2 encoding:CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingGB_18030_2000)] isEqual:@"你"]);
+  CHECK([[[NSString alloc] initWithBytes:"\x82" length:1 encoding:CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingDOSLatinUS)] isEqual:@"é"]);
   CFStringRef s = CFStringCreateWithCString(NULL, "héllo", kCFStringEncodingUTF8);
   CHECK(CFStringGetLength(s) == 5 && CFEqual(s, CFSTR("héllo")) && CFGetTypeID(s) == CFStringGetTypeID());
   const void *k[] = {CFSTR("a")}, *v[] = {kCFBooleanTrue};

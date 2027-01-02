@@ -21,6 +21,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   @MainActor static func formatters() {
     let us = Locale(identifier: "en_US")
     var calendar = Calendar(identifier: .gregorian); calendar.locale = us; calendar.timeZone = TimeZone(identifier: "UTC")!
+    // Apple declares a date formatter's words with a `!`, so both ways of use compile.
+    let words = DateFormatter(); words.locale = us
+    same("\(words.monthSymbols?[0] ?? "") \(words.monthSymbols[11]) \(words.monthSymbols.count)", "January December 12", "names of the months")
+    let days: [String]? = words.weekdaySymbols; same(days?.first ?? "", "Sunday", "names of the days")
+    words.monthSymbols = ["first"]; words.amSymbol = "am"; same("\(words.monthSymbols.first ?? "") \(words.amSymbol?.count ?? 0)", "first 2", "own words")
+    words.monthSymbols = nil; same(words.monthSymbols.first ?? "", "January", "nil gives back the language's")
     // The rewriter gives apps this under Apple's name, Date.ComponentsFormatStyle
     let begin = Date(timeIntervalSinceReferenceDate: 0), later = begin ..< begin + 7800
     same(Date._ComponentsFormatStyle(style: .narrow, locale: us, fields: [.minute]).format(begin ..< begin + 480), "8m", "minutes")

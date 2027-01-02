@@ -50,6 +50,8 @@ final class PackageLoader {
     private var identityByName: [String: String] = [:]
     private var pluginProducts: [String: [Product]] = [:]
     private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
+    /// Targets whose shaders simbuild compiles in place of a plugin.
+    private var shaderTargets: Set<String> = []
     private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
@@ -90,7 +92,7 @@ final class PackageLoader {
         if needsResolution {
             let originals = Dictionary(standIns.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
             let resolved = try resolve(local: directories.map { standIns[$0.path] ?? $0.path }, remote: remote, resolvedFiles: resolvedFiles)
-                .map { (identity: $0.identity, path: originals[$0.path] ?? $0.path) }
+                .map { (identity: $0.identity, path: try originals[$0.path] ?? sources(of: $0.identity, at: $0.path) ?? $0.path) }
             let known = Set(directories.map(\.path))
             manifests += try readManifests(resolved.filter { !known.contains($0.path) })
         }
@@ -111,6 +113,27 @@ final class PackageLoader {
     }
 
     // MARK: Reading
+
+    /// Packages that only bring a finished library for Apple's machines, and where its sources are, with the same version numbers.
+    private static let sourceOf = ["lottie-spm": "https://github.com/airbnb/lottie-ios"]
+
+    /// The folder with the sources of a package that only has a finished library. Nil for all others, and when they can't be fetched:
+    /// then the library gets a stand-in.
+    private func sources(of identity: String, at path: String) throws -> String? {
+        guard let address = Self.sourceOf[identity] else { return nil }
+        let version = try runProcess(["git", "-C", path, "describe", "--tags", "--exact-match"]).output.trimmed
+        guard !version.isEmpty else { return nil }
+        let folder = options.locations.packages.appending(path: "from-source/\(identity)-\(version)"), unfinished = folder + ".new"
+        if Files.exists(folder.appending(path: "Package.swift")) { return folder }
+        try? FileManager.default.removeItem(atPath: unfinished)
+        try FileManager.default.createDirectory(atPath: folder.deletingLastPathComponent, withIntermediateDirectories: true)
+        let result = try runProcess(["git", "clone", "-q", "--depth", "1", "--branch", version, address, unfinished])
+        guard result.status == 0, rename(unfinished, folder) == 0 else {
+            graph.diagnostics.warn("the sources of \(identity) \(version) could not be fetched from \(address): \(result.errors.trimmed)")
+            return nil
+        }
+        return folder
+    }
 
     /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
     /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
@@ -530,9 +553,9 @@ final class PackageLoader {
         // It needs Apple's tools, and simbuild does that by itself.
         let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
             : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
-        if shaders.isEmpty {
-            for use in uses { pluginUses.append((target, identity, use)) }
-        } else {
+        for use in uses { pluginUses.append((target, identity, use)) }
+        if !shaders.isEmpty {
+            shaderTargets.insert(target.id)
             target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
             let known = Set(target.headers.map(\.path))
             for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
@@ -722,8 +745,11 @@ final class PackageLoader {
         func skipped(_ reason: String) {
             graph.diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
         }
-        guard !ids.isEmpty else { return skipped("\(name) was not found") }
+        let compilesShaders = shaderTargets.contains(target.id)
+        guard !ids.isEmpty else { return compilesShaders ? () : skipped("\(name) was not found") }
         for id in ids {
+            // Other plugins of such a target still run, as SwiftTerm's, which writes its version.
+            if compilesShaders, graph.plugins[id]?.sources.contains(where: { readText($0)?.contains(#/(?i)metal/#) != false }) != false { continue }
             guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
             if let checker = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary && BuildToolProgram.isChecker($0.name) }) {
                 skipped("\(name) only checks the code, with \(checker.name)")

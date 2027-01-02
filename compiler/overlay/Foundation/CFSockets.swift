@@ -339,7 +339,7 @@ private final class SocketOutput: OutputStream, SocketStream {
 }
 extension Stream {
   /// Two streams over one connection to a host. The connection is made when the first of them is opened.
-  public class func getStreamsToHost(withName hostname: String, port: Int, inputStream: UnsafeMutablePointer<InputStream?>?, outputStream: UnsafeMutablePointer<OutputStream?>?) {
+  public class func getStreamsToHost(withName hostname: String, port: Int, inputStream: AutoreleasingUnsafeMutablePointer<InputStream?>?, outputStream: AutoreleasingUnsafeMutablePointer<OutputStream?>?) {
     let connection = Connection(host: hostname, port: UInt32(port))
     inputStream?.pointee = SocketInput(connection); outputStream?.pointee = SocketOutput(connection)
   }
