@@ -2021,7 +2021,7 @@ class Library:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             self.uniform_text = f"  {own(kind[0]) if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
             call.append(f"a{k}")
-        elif "texture" in found and kind[0] in ("texture2d", "texture2d_array", "texturecube", "depth2d", "depth2d_array") and "array" not in rest and "[" not in rest:
+        elif "texture" in found and kind[0] in ("texture2d", "texture2d_array", "texture3d", "texturecube", "depth2d", "depth2d_array") and "array" not in rest and "[" not in rest:
             call.append(f"a->textures[{number(found['texture'])}]")
         elif "sampler" in found and "array" not in rest and "[" not in rest:
             self.uniform_text = f"  const sampler a{k}(a->samplers[{number(found['sampler'])}] ? *a->samplers[{number(found['sampler'])}] : TMSampler{{}});\n"

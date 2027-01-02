@@ -934,6 +934,106 @@ template <class T, access A = access::sample> struct depth2d_array {
   TM_IN U get_height(const U &l) const { return size8(t, t ? t->height : nullptr, l); }
   TM_IN U get_num_mip_levels() const { return U(t ? t->levels : 0u); }
 };
+// The one channel of a volume at eight places, as in tm_look_level. False where that isn't enough.
+template <int Format> TM_IN f8 volume_number(const i8 &word) {
+  if constexpr (Format == 10) return __builtin_convertvector(word & 255, f8) * (1 / 255.f);
+  else if constexpr (Format == 20) return __builtin_convertvector(word & 65535, f8) * (1 / 65535.f);
+  else if constexpr (Format == 23) return __builtin_convertvector(word & 65535, f8);
+  else if constexpr (Format == 24) return __builtin_convertvector((word << 16) >> 16, f8);
+  else if constexpr (Format == 25) { uint16_t h[8]; for (int i = 0; i < L; i++) h[i] = (uint16_t)word[i]; return halves8(h); }
+  else return (f8)word;
+}
+// 32 bits at each of eight places, counted in bytes
+TM_IN i8 words8(const uint8_t *base, const i8 &at) {
+#ifdef __AVX2__
+  typedef __attribute__((vector_size(32))) int G;
+  return (i8)__builtin_ia32_gatherd_d256((G){}, (const int *)base, (G)at, (G)(i8)(at | -1), 1);
+#else
+  i8 o;
+  for (int i = 0; i < L; i++) { int v; memcpy(&v, base + (uint32_t)at[i], 4); o[i] = v; }
+  return o;
+#endif
+}
+template <int Format, int Bytes> __attribute__((noinline)) static void volume_look(const uint8_t *base, int row, int sheet, const i8 *x, const i8 *y, const i8 *z, const f8 *f, f8 *out) {
+  const i8 z0 = z[0] * sheet, z1 = z[1] * sheet, y0 = y[0] * row, y1 = y[1] * row, left = x[0] * Bytes, right = x[1] * Bytes;
+  const bool together = Bytes == 2 && !any_of((i8)(x[1] != x[0] + 1));
+  // A word that starts at a multiple of four never leaves the volume.
+  const auto one = [&](const i8 &at) { return volume_number<Format>(Bytes == 4 ? words8(base, at) : (i8)((u8)words8(base, at & ~3) >> (u8)((at & 3) * 8))); };
+  const auto line = [&](const i8 &start) {
+    f8 a, b;
+    if (together) { const i8 both = words8(base, start + left); a = volume_number<Format>(both), b = volume_number<Format>((i8)((u8)both >> 16)); }
+    else a = one(start + left), b = one(start + right);
+    return a + (b - a) * f[0];
+  };
+  const f8 a = line(z0 + y0), b = line(z0 + y1), c = line(z1 + y0), d = line(z1 + y1), near = a + (b - a) * f[1], far = c + (d - c) * f[1];
+  *out = near + (far - near) * f[2];
+}
+__attribute__((noinline)) static bool volume8(const TMTexture *t, const TMSampler &s, const V<F, 3> &p, f8 *out) {
+  if (!t || !t->levels || t->swizzled || !t->volume || t->depth < 2 || (s.mip && t->levels > 1) || !s.min || !s.mag) return false;
+  const int size[3] = {(int)t->width[0], (int)t->height[0], (int)t->depth}, modes[3] = {(int)s.s, (int)s.t, (int)s.r};
+  const size_t row = t->stride[0], sheet = row * size[1];
+  if (sheet * size[2] > 0x7fffffff || (uintptr_t)t->bytes[0] % 4 || row % 4) return false;
+  const f8 *places[3] = {&p.x.v, &p.y.v, &p.z.v};
+  i8 i[3][2];
+  f8 f[3];
+  for (int k = 0; k < 3; k++) {
+    f8 at = s.pixels ? *places[k] : *places[k] * (float)size[k];
+    at = vmin(vmax(at, -1e6f), 1e6f) - 0.5f;
+    const f8 low = vfloor(at);
+    f[k] = at - low, i[k][0] = __builtin_convertvector(low, i8), i[k][1] = i[k][0] + 1;
+    if (!wrapped(i[k][0], size[k], modes[k]) || !wrapped(i[k][1], size[k], modes[k])) return false;
+  }
+#define TM_VOLUME(N, BYTES) case N: volume_look<N, BYTES>(t->bytes[0], (int)row, (int)sheet, i[0], i[1], i[2], f, out); return true;
+  switch (t->format) { TM_VOLUME(10, 1) TM_VOLUME(20, 2) TM_VOLUME(23, 2) TM_VOLUME(24, 2) TM_VOLUME(25, 2) TM_VOLUME(55, 4) }
+#undef TM_VOLUME
+  return false;
+}
+template <class P> TM_IN float3 place3(const P &p, int i) { return float3{p.x.v[i], p.y.v[i], p.z.v[i]}; }
+template <class P> TM_IN uint3 pixel3(const P &p, int i) { return uint3{(uint)p.x.v[i], (uint)p.y.v[i], (uint)p.z.v[i]}; }
+template <class E, class P, access A> struct tm_volume {
+  const TMTexture *t;
+  TM_IN tm_volume(const TMTexture *t = nullptr) : t(t) {}
+  TM_IN metal::texture3d<P, A> one() const { return metal::texture3d<P, A>{t}; }
+  template <class G> TM_IN V<E, 4> each(G g) const { V<E, 4> o; for (int i = 0; i < L; i++) { const auto c = g(i); for (int k = 0; k < 4; k++) o.v[k].v[i] = c[k]; } return o; }
+  TM_IN bool fast(const sampler &s, const V<F, 3> &p, V<E, 4> &o) const {
+    f8 x;
+    if (!volume8(t, s.v, p, &x)) return false;
+    o = V<E, 4>(E(0)), o.v[0] = E(F(x)), o.v[3] = E(1);
+    return true;
+  }
+  TM_IN V<E, 4> sample(const sampler &s, const V<F, 3> &p) const {
+    V<E, 4> o;
+    if (__builtin_expect(fast(s, p, o), 1)) return o;
+    if (tm_quads && t && t->levels > 1) tm_apart();
+    const auto m = one();
+    return each([&](int i) { return m.sample(s, place3(p, i)); });
+  }
+  TM_IN V<E, 4> sample(const sampler &s, const V<F, 3> &p, const level &l) const {
+    V<E, 4> o;
+    if (t && t->levels == 1 && s.v.min == s.v.mag && fast(s, p, o)) return o;
+    const auto m = one();
+    return each([&](int i) { return m.sample(s, place3(p, i), metal::level(l.v.v[i])); });
+  }
+  TM_IN V<E, 4> sample(const sampler &s, const V<F, 3> &p, const V<I, 3> &by) const {
+    if (tm_quads && t && t->levels > 1) tm_apart();
+    const auto m = one();
+    return each([&](int i) { return m.sample(s, place3(p, i), int3{by.x.v[i], by.y.v[i], by.z.v[i]}); });
+  }
+  TM_IN V<E, 4> read(const V<U, 3> &p) const { const auto m = one(); return each([&](int i) { return m.read(pixel3(p, i)); }); }
+  TM_IN V<E, 4> read(const V<U, 3> &p, const U &l) const { const auto m = one(); return each([&](int i) { return m.read(pixel3(p, i), l.v[i]); }); }
+  template <class C> TM_IN void write(const i8 &on, const C &c, const V<U, 3> &p) const {
+    const auto m = one();
+    for (int i = 0; i < L; i++) if (on[i]) { decltype(m.read(uint3{})) all; for (int k = 0; k < 4; k++) all[k] = at<E>(c, of<C>::N == 1 ? 0 : k).v[i]; m.write(all, pixel3(p, i)); }
+  }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+  TM_IN U get_depth() const { return U(t ? t->depth : 0u); }
+  TM_IN U get_num_mip_levels() const { return U(t ? t->levels : 0u); }
+};
+template <class T, access A = access::sample> struct texture3d;
+template <access A> struct texture3d<F, A> : tm_volume<F, float, A> { using tm_volume<F, float, A>::tm_volume; };
+template <access A> struct texture3d<I, A> : tm_volume<I, int, A> { using tm_volume<I, int, A>::tm_volume; };
+template <access A> struct texture3d<U, A> : tm_volume<U, uint, A> { using tm_volume<U, uint, A>::tm_volume; };
 template <class T, access A = access::sample> struct texturecube;
 template <access A> struct texturecube<F, A> {
   const TMTexture *t;

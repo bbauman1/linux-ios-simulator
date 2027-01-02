@@ -42,6 +42,55 @@ kernel void sums(device const uint *in [[buffer(0)]], device atomic_uint *all [[
 struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
 
 @main struct MetalTests {
+  /// A volume with one channel between its pixels, next to the same blend by hand. Places lie also outside, and some begin at odd bytes.
+  static func volumes() throws {
+    let text = { (kind: String) in """
+      #include <metal_stdlib>
+      using namespace metal;
+      constexpr sampler edge(filter::linear, address::clamp_to_edge), again(filter::linear, address::repeat);
+      kernel void look(texture3d<\(kind)> t [[texture(0)]], device float2 *out [[buffer(0)]], uint i [[thread_position_in_grid]]) {
+        float k = i; float3 p = float3(fract(k * 0.37), fract(k * 0.61), fract(k * 0.83)) * 1.4 - 0.2;
+        out[i] = float2(t.sample(edge, p).r, t.sample(again, p).r);
+      }
+      """ }
+    let (w, h, d) = (7, 5, 3)
+    for (format, size, kind) in [(MTLPixelFormat.r8Unorm, 1, "float"), (.r16Unorm, 2, "float"), (.r16Float, 2, "float"), (.r32Float, 4, "float"), (.r16Sint, 2, "short"), (.r16Uint, 2, "ushort")] {
+      let about = MTLTextureDescriptor(); (about.textureType, about.pixelFormat, about.width, about.height, about.depth) = (.type3D, format, w, h, d)
+      let t = device.makeTexture(descriptor: about)!; var bytes = [UInt8](repeating: 0, count: w * h * d * size), numbers = [Float]()
+      for i in 0..<w * h * d {
+        let n = (i * 7919 + 13) % 30011
+        bytes.withUnsafeMutableBytes { b in
+          switch format {
+          case .r8Unorm: b[i] = UInt8(n % 256); numbers.append(Float(n % 256) / 255)
+          case .r16Unorm: b.storeBytes(of: UInt16(n * 2), toByteOffset: i * 2, as: UInt16.self); numbers.append(Float(n * 2) / 65535)
+          case .r16Float: b.storeBytes(of: UInt16((n % 30) << 10 | n % 1024), toByteOffset: i * 2, as: UInt16.self); numbers.append(n % 30 == 0 ? Float(n % 1024) * 0x1p-24 : (1 + Float(n % 1024) / 1024) * Float(sign: .plus, exponent: n % 30 - 15, significand: 1))
+          case .r32Float: b.storeBytes(of: Float(n) / 9, toByteOffset: i * 4, as: Float.self); numbers.append(Float(n) / 9)
+          case .r16Uint: b.storeBytes(of: UInt16(n * 2), toByteOffset: i * 2, as: UInt16.self); numbers.append(Float(n * 2))
+          default: b.storeBytes(of: Int16(n - 15000), toByteOffset: i * 2, as: Int16.self); numbers.append(Float(n - 15000))
+          }
+        }
+      }
+      t.replace(region: MTLRegionMake3D(0, 0, 0, w, h, d), mipmapLevel: 0, slice: 0, withBytes: bytes, bytesPerRow: w * size, bytesPerImage: w * h * size)
+      let count = 403, out = device.makeBuffer(length: count * 8)!, way = try device.makeComputePipelineState(function: device.makeLibrary(source: text(kind), options: nil).makeFunction(name: "look")!)
+      let work = queue.makeCommandBuffer()!, e = work.makeComputeCommandEncoder()!; e.setComputePipelineState(way); e.setTexture(t, index: 0); e.setBuffer(out, offset: 0, index: 0)
+      e.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1)); e.endEncoding(); work.commit(); work.waitUntilCompleted()
+      let got = UnsafeBufferPointer(start: out.contents().assumingMemoryBound(to: SIMD2<Float>.self), count: count); var worst: Float = 0
+      for i in 0..<count {
+        func place(_ k: Float, _ n: Int) -> (Int, Float) { let v = Float(i) * k, at = ((v - v.rounded(.down)) * 1.4 - 0.2) * Float(n) - 0.5; return (Int(at.rounded(.down)), at - at.rounded(.down)) }
+        let (x, fx) = place(0.37, w), (y, fy) = place(0.61, h), (z, fz) = place(0.83, d)
+        for again in [false, true] {
+          func inside(_ v: Int, _ n: Int) -> Int { again ? ((v % n) + n) % n : min(max(v, 0), n - 1) }
+          var sum: Float = 0
+          for (k, share) in [(1 - fx) * (1 - fy) * (1 - fz), fx * (1 - fy) * (1 - fz), (1 - fx) * fy * (1 - fz), fx * fy * (1 - fz), (1 - fx) * (1 - fy) * fz, fx * (1 - fy) * fz, (1 - fx) * fy * fz, fx * fy * fz].enumerated() {
+            sum += share * numbers[(inside(z + k / 4, d) * h + inside(y + k / 2 % 2, h)) * w + inside(x + k % 2, w)]
+          }
+          worst = max(worst, abs((again ? got[i].y : got[i].x) - sum))
+        }
+      }
+      let most = numbers.map(abs).max()!; check(worst <= (kind == "float" ? most * 0.001 : 1 + most * 0.001), "a volume of \(kind), format \(format.rawValue): off by \(worst) of \(most)")
+    }
+  }
+
   static let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!
   static func target(_ w: Int, _ h: Int, _ format: MTLPixelFormat = .rgba8Unorm, _ more: (MTLTextureDescriptor) -> Void = { _ in }) -> any MTLTexture {
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
@@ -275,6 +324,7 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
     same([Array(column[0..<4]), Array(column[48..<52])], [[255, 0, 0, 255], [0, 0, 255, 255]], "Core Image draws into a texture")
     var back = [UInt8](repeating: 0, count: 64); core.render(CIImage(mtlTexture: two)!, toBitmap: &back, rowBytes: 16, bounds: both.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
     same(Array(back[0..<4]), [255, 0, 0, 255], "a picture from a texture is the right way up")
+    try volumes()
     finish("Metal")
   }
 }

@@ -49,6 +49,30 @@ static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float
   return mix(top, low, (float4)f.y);
 }
 static float4 tm_border(const TMSampler &s) { return s.border == 1 ? float4{0, 0, 0, 1} : s.border == 2 ? float4{1, 1, 1, 1} : float4{0, 0, 0, 0}; }
+// Volumes with one channel, such as scans: shaders read them hundreds of times for a pixel. False where the slow way has to do it.
+template <typename T, typename Number>
+__attribute__((always_inline)) static inline float tm_eight_around(const uint8_t *base, size_t row, size_t sheet, const int x[2], const int y[2], const int z[2], float3 f, Number number) {
+  const T *a = (const T *)(base + z[0] * sheet + y[0] * row), *b = (const T *)(base + z[0] * sheet + y[1] * row), *c = (const T *)(base + z[1] * sheet + y[0] * row), *e = (const T *)(base + z[1] * sheet + y[1] * row);
+  float4 left = {number(a[x[0]]), number(b[x[0]]), number(c[x[0]]), number(e[x[0]])}, right = {number(a[x[1]]), number(b[x[1]]), number(c[x[1]]), number(e[x[1]])};
+  float4 v = left + (right - left) * f.x;
+  float near = v.x + (v.y - v.x) * f.y, far = v.z + (v.w - v.z) * f.y;
+  return near + (far - near) * f.z;
+}
+static bool tm_look_volume(const TMTexture *t, const TMSampler &s, const uint8_t *base, int w, int h, int d, int l, int x, int y, int z, float3 f, float &out) {
+  const int xs[2] = {tm_wrap(x, w, s.s), tm_wrap(x + 1, w, s.s)}, ys[2] = {tm_wrap(y, h, s.t), tm_wrap(y + 1, h, s.t)}, zs[2] = {tm_wrap(z, d, s.r), tm_wrap(z + 1, d, s.r)};
+  if ((xs[0] | xs[1] | ys[0] | ys[1] | zs[0] | zs[1]) < 0) return false;
+  const size_t row = t->stride[l], sheet = row * h;
+  auto same = [](auto v) { return (float)v; };
+  switch (t->format) {
+    case 10: out = tm_eight_around<uint8_t>(base, row, sheet, xs, ys, zs, f, [](uint8_t v) { return tm_un8(v); }); return true;
+    case 20: out = tm_eight_around<uint16_t>(base, row, sheet, xs, ys, zs, f, [](uint16_t v) { return v / 65535.f; }); return true;
+    case 23: out = tm_eight_around<uint16_t>(base, row, sheet, xs, ys, zs, f, same); return true;
+    case 24: out = tm_eight_around<int16_t>(base, row, sheet, xs, ys, zs, f, same); return true;
+    case 25: out = tm_eight_around<uint16_t>(base, row, sheet, xs, ys, zs, f, [](uint16_t v) { return tm_from_half(v); }); return true;
+    case 55: out = tm_eight_around<float>(base, row, sheet, xs, ys, zs, f, same); return true;
+    default: return false;
+  }
+}
 // One level. `at` is in its pixels.
 static float4 tm_look_level(const TMTexture *t, const TMSampler &s, float3 at, uint32_t slice, int l, bool smooth, int3 offset) {
   const int w = t->width[l], h = t->height[l], d = t->volume ? metal::max(1, (int)(t->depth >> l)) : 1;
@@ -62,6 +86,10 @@ static float4 tm_look_level(const TMTexture *t, const TMSampler &s, float3 at, u
   at -= 0.5f;
   float3 low = floor(at), f = at - low;
   int x = (int)low.x, y = (int)low.y, z = (int)low.z;
+  if (d > 1) {
+    float one;
+    if (tm_look_volume(t, s, base, w, h, d, l, x + offset.x, y + offset.y, z + offset.z, f, one)) return {one, 0, 0, 1};
+  }
   auto plane = [&](int z) { return mix(mix(pixel(x, y, z), pixel(x + 1, y, z), (float4)f.x), mix(pixel(x, y + 1, z), pixel(x + 1, y + 1, z), (float4)f.x), (float4)f.y); };
   return d > 1 ? mix(plane(z), plane(z + 1), (float4)f.z) : plane(0);
 }
