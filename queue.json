@@ -14,7 +14,9 @@
    "sha": "83f8bdc91b3dac2e5e20a4ccd1ca16b47b3bd08e",
    "title": "Live wallpapers, photos and shader effects draw far less, and glass follows Apple's newest pictures",
    "body": "## What changes\n**Speed**, found with two apps made for iOS 26, opened unedited:\n- A photo that an app loads from its file again whenever a view is worked out keeps its pixels for a few seconds. Decoding them took up to 0.7 seconds a frame.\n- Blurs inside of layers are worked out first, and all the layers around them are then drawn in strips at once. Before, each layer got a picture as large as the screen, one inside of the other, as for a live wallpaper with a mask and a color filter.\n- Color filters that change nothing (`brightness(0)`, `hueRotation(.zero)`) and cards that face the page (`rotation3DEffect` at 0 or 180 degrees) need no layer.\n- A shader effect says how far it reaches and whether its numbers changed. Before, a small one made the whole screen draw again in every frame.\n\nWith these, a home screen with wiggling icons over a live wallpaper draws about four times as many frames, and a page with a shader effect at rest takes 5 ms instead of 41.\n\n**Glass and bars**\n- UIKit scroll views under SwiftUI's bars (`safeAreaBar`, navigation bars): glass in masked layers sees the page (it was black), the bars' veils lie over the content, and large titles stand below the bars.\n- `setContentScrollView(_:for:)` counts for bars and large titles.\n- A `CATextLayer`'s single line is centered or right-aligned when it fits.\n- Weather symbols have their own colors with `.symbolRenderingMode(.multicolor)`.\n- New test page `hosted-bars` in app 14.\n\n**Apps**, found by building nineteen more open source apps made for iOS 26.\n\n- UIKit tab bars with four or five tabs in a narrow space get narrower selection pills that overlap as in SwiftUI's. Before, a pill of the full width reached over the next tab.\n- Shader effects that glow are worked out once a frame instead of twice.\n- `.replace.magic(fallback: .downUp)`, activities that start later (`Activity.request(\u2026 start:)`), `getVaList` with predicates, and speech callbacks that change local variables.\n- `import Darwin` inside `#if DEBUG` is found.\n\n**Measured on iOS 27.2** with new pictures of app 14 and 18, which are included:\n- In a `ZStack`, a `Spacer` or a stack that holds just one doesn't size it.\n- Shapes filled with `.primary.opacity(\u2026)`, `.secondary`, `.tertiary` and `.quaternary` on glass take a fixed amount from the light below, or add it in dark mode. They were far too dark. On materials it is an approximation.\n- Gray `.bordered` buttons on glass and materials are white or black with opacity, and a menu picker's title on glass is black or white.\n\n## Checked\n- Renderer (10,875 checks), UIKit (iOS 18 and 27, sideways, iPad) and SwiftUI (816 tests) pass. New tests compare blurs in layers, repeated files and shader effects that change or rest with drawing everything.\n- All eight pages of an app with a UIKit scroll view under SwiftUI's bars, and the new test page in light and dark mode, looked at.\n\nThe colors of the weather symbols are from memory, not measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798878453.5576036
+   "since": 1798878453.5576036,
+   "ok": "83f8bdc91b3dac2e5e20a4ccd1ca16b47b3bd08e",
+   "on": "737f4a834dfa29f480fe759e85b8422d0d98e755"
   },
   {
    "pr": 1000359,
@@ -125,8 +127,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798879689.012847,
-  "beat": 1798879689.0128472
+  "since": 1798879704.5904913,
+  "beat": 1798879704.5904913
  },
  "limit": 8,
  "runs": [
@@ -141,18 +143,6 @@
    ],
    "since": 1798878439.2687178,
    "beat": 1798879638.0893757
-  },
-  {
-   "by": "8a08fe5f",
-   "kind": "check",
-   "prs": [
-    1000360
-   ],
-   "shas": [
-    "83f8bdc91b3dac2e5e20a4ccd1ca16b47b3bd08e"
-   ],
-   "since": 1798878459.578947,
-   "beat": 1798879648.8817794
   },
   {
    "by": "495d571f",
