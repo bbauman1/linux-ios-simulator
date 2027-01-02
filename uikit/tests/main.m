@@ -9607,13 +9607,19 @@ static void TestControlMenus(void) {
   CHECK(dark == 1, "%d", dark);
   CHECK([scene conformsToProtocol:@protocol(UITraitEnvironment)] && [UIScreen.mainScreen conformsToProtocol:@protocol(UITraitEnvironment)]);
   // One look for the whole app, from its Info.plist
-  __block NSString *look = @"Dark";
+  __block NSString *look = @"Dark", *phone = nil, *pad = nil;
   Method info = class_getInstanceMethod(NSBundle.class, @selector(objectForInfoDictionaryKey:));
-  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : nil; }));
+  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : [key isEqual:@"UIUserInterfaceStyle~iphone"] ? phone : [key isEqual:@"UIUserInterfaceStyle~ipad"] ? pad : nil; }));
   SIMHostSetDarkMode(NO);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   look = @"Light"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  // A key for iPhones goes before the plain one, and one for iPads says nothing here.
+  phone = @"Dark"; SIMHostSetDarkMode(NO);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  phone = nil; pad = @"Dark"; SIMHostSetDarkMode(YES);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  pad = nil;
   look = @"Automatic"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   method_setImplementation(info, before);
