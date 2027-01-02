@@ -177,6 +177,7 @@ void *so_cgpath(void *srPath);                     // takes over one reference
 so_ref so_cgpath_sr(void *path);
 void *so_cgimage(void *srImage);                   // takes over one reference
 so_ref so_cgimage_sr(void *image);
+int so_cgimage_kind(void *image);                 // 1: made without an alpha channel, 2: drawn by UIGraphics
 so_ref so_cgcontext_sr(void *context);
 // For a bitmap context of Swift's: `swift` is released with it.
 void *so_cgcontext(void *srContext, double height, void *swift, void (*release)(void *_Nullable));

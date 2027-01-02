@@ -97,7 +97,7 @@ public func SCDynamicStoreSetNotificationKeys(_ a: SCDynamicStore, _ b: CFArray?
 public func SCDynamicStoreSetDispatchQueue(_ a: SCDynamicStore, _ b: DispatchQueue?) -> Bool { _idle(); return false }
 public func SCDynamicStoreRemoveValue(_ a: SCDynamicStore?, _ b: CFString) -> Bool { _idle(); return false }
 public func SCDynamicStoreCreateRunLoopSource(_ a: CFAllocator?, _ b: SCDynamicStore, _ c: CFIndex) -> CFRunLoopSource? { _idle(); return nil }
-public func SCDynamicStoreGetTypeID() -> CFTypeID { _missing("SCDynamicStoreGetTypeID") }
+public func SCDynamicStoreGetTypeID() -> CFTypeID { _cfTypeID(of: SCDynamicStore.self) }
 nonisolated(unsafe) public let kSCDynamicStoreUseSessionKeys: CFString = "kSCDynamicStoreUseSessionKeys"
 public func SCDynamicStoreCopyComputerName(_ a: SCDynamicStore?, _ b: UnsafeMutablePointer<CFStringEncoding>?) -> CFString? { _idle(); return nil }
 public func SCDynamicStoreCopyConsoleUser(_ a: SCDynamicStore?, _ b: UnsafeMutablePointer<uid_t>?, _ c: UnsafeMutablePointer<gid_t>?) -> CFString? { _idle(); return nil }
@@ -124,7 +124,7 @@ public func SCBondInterfaceCopyAll(_ a: SCPreferences) -> CFArray { _idle(); ret
 public func SCBondInterfaceCopyAvailableMemberInterfaces(_ a: SCPreferences) -> CFArray { _idle(); return NSArray() }
 public func SCBondStatusGetInterfaceStatus(_ a: SCBondStatus, _ b: SCNetworkInterface?) -> CFDictionary? { _idle(); return nil }
 public func SCBondStatusGetMemberInterfaces(_ a: SCBondStatus) -> CFArray? { _idle(); return nil }
-public func SCBondStatusGetTypeID() -> CFTypeID { _missing("SCBondStatusGetTypeID") }
+public func SCBondStatusGetTypeID() -> CFTypeID { _cfTypeID(of: SCBondStatus.self) }
 public func SCNetworkInterfaceCopyAll() -> CFArray { _idle(); return NSArray() }
 public func SCNetworkInterfaceCopyMTU(_ a: SCNetworkInterface, _ b: UnsafeMutablePointer<Int32>?, _ c: UnsafeMutablePointer<Int32>?, _ d: UnsafeMutablePointer<Int32>?) -> Bool { _idle(); return false }
 public func SCNetworkInterfaceCopyMediaOptions(_ a: SCNetworkInterface, _ b: UnsafeMutablePointer<Unmanaged<CFDictionary>?>?, _ c: UnsafeMutablePointer<Unmanaged<CFDictionary>?>?, _ d: UnsafeMutablePointer<Unmanaged<CFArray>?>?, _ e: Bool) -> Bool { _idle(); return false }
@@ -141,7 +141,7 @@ public func SCNetworkInterfaceGetInterfaceType(_ a: SCNetworkInterface) -> CFStr
 public func SCNetworkInterfaceGetLocalizedDisplayName(_ a: SCNetworkInterface) -> CFString? { _idle(); return nil }
 public func SCNetworkInterfaceGetSupportedInterfaceTypes(_ a: SCNetworkInterface) -> CFArray? { _idle(); return nil }
 public func SCNetworkInterfaceGetSupportedProtocolTypes(_ a: SCNetworkInterface) -> CFArray? { _idle(); return nil }
-public func SCNetworkInterfaceGetTypeID() -> CFTypeID { _missing("SCNetworkInterfaceGetTypeID") }
+public func SCNetworkInterfaceGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkInterface.self) }
 public func SCNetworkInterfaceSetConfiguration(_ a: SCNetworkInterface, _ b: CFDictionary?) -> Bool { _idle(); return false }
 public func SCNetworkInterfaceSetExtendedConfiguration(_ a: SCNetworkInterface, _ b: CFString, _ c: CFDictionary?) -> Bool { _idle(); return false }
 public func SCNetworkInterfaceSetMTU(_ a: SCNetworkInterface, _ b: Int32) -> Bool { _idle(); return false }
@@ -149,7 +149,7 @@ public func SCNetworkInterfaceSetMediaOptions(_ a: SCNetworkInterface, _ b: CFSt
 public func SCNetworkProtocolGetConfiguration(_ a: SCNetworkProtocol) -> CFDictionary? { _idle(); return nil }
 public func SCNetworkProtocolGetEnabled(_ a: SCNetworkProtocol) -> Bool { _idle(); return false }
 public func SCNetworkProtocolGetProtocolType(_ a: SCNetworkProtocol) -> CFString? { _idle(); return nil }
-public func SCNetworkProtocolGetTypeID() -> CFTypeID { _missing("SCNetworkProtocolGetTypeID") }
+public func SCNetworkProtocolGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkProtocol.self) }
 public func SCNetworkProtocolSetConfiguration(_ a: SCNetworkProtocol, _ b: CFDictionary?) -> Bool { _idle(); return false }
 public func SCNetworkProtocolSetEnabled(_ a: SCNetworkProtocol, _ b: Bool) -> Bool { _idle(); return false }
 public func SCNetworkServiceAddProtocolType(_ a: SCNetworkService, _ b: CFString) -> Bool { _idle(); return false }
@@ -163,7 +163,7 @@ public func SCNetworkServiceGetEnabled(_ a: SCNetworkService) -> Bool { _idle();
 public func SCNetworkServiceGetInterface(_ a: SCNetworkService) -> SCNetworkInterface? { _idle(); return nil }
 public func SCNetworkServiceGetName(_ a: SCNetworkService) -> CFString? { _idle(); return nil }
 public func SCNetworkServiceGetServiceID(_ a: SCNetworkService) -> CFString? { _idle(); return nil }
-public func SCNetworkServiceGetTypeID() -> CFTypeID { _missing("SCNetworkServiceGetTypeID") }
+public func SCNetworkServiceGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkService.self) }
 public func SCNetworkServiceRemove(_ a: SCNetworkService) -> Bool { _idle(); return false }
 public func SCNetworkServiceRemoveProtocolType(_ a: SCNetworkService, _ b: CFString) -> Bool { _idle(); return false }
 public func SCNetworkServiceSetEnabled(_ a: SCNetworkService, _ b: Bool) -> Bool { _idle(); return false }
@@ -178,7 +178,7 @@ public func SCNetworkSetCreate(_ a: SCPreferences) -> SCNetworkSet? { _idle(); r
 public func SCNetworkSetGetName(_ a: SCNetworkSet) -> CFString? { _idle(); return nil }
 public func SCNetworkSetGetServiceOrder(_ a: SCNetworkSet) -> CFArray? { _idle(); return nil }
 public func SCNetworkSetGetSetID(_ a: SCNetworkSet) -> CFString? { _idle(); return nil }
-public func SCNetworkSetGetTypeID() -> CFTypeID { _missing("SCNetworkSetGetTypeID") }
+public func SCNetworkSetGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkSet.self) }
 public func SCNetworkSetRemove(_ a: SCNetworkSet) -> Bool { _idle(); return false }
 public func SCNetworkSetRemoveService(_ a: SCNetworkSet, _ b: SCNetworkService) -> Bool { _idle(); return false }
 public func SCNetworkSetSetCurrent(_ a: SCNetworkSet) -> Bool { _idle(); return false }
@@ -216,7 +216,7 @@ nonisolated(unsafe) public let kSCNetworkProtocolTypeIPv4: CFString = "kSCNetwor
 nonisolated(unsafe) public let kSCNetworkProtocolTypeIPv6: CFString = "kSCNetworkProtocolTypeIPv6"
 nonisolated(unsafe) public let kSCNetworkProtocolTypeProxies: CFString = "kSCNetworkProtocolTypeProxies"
 nonisolated(unsafe) public let kSCNetworkProtocolTypeSMB: CFString = "kSCNetworkProtocolTypeSMB"
-public func SCNetworkConnectionGetTypeID() -> CFTypeID { _missing("SCNetworkConnectionGetTypeID") }
+public func SCNetworkConnectionGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkConnection.self) }
 public func SCNetworkConnectionCopyUserPreferences(_ a: CFDictionary?, _ b: UnsafeMutablePointer<Unmanaged<CFString>?>, _ c: UnsafeMutablePointer<Unmanaged<CFDictionary>?>) -> Bool { _idle(); return false }
 public func SCNetworkConnectionCopyServiceID(_ a: SCNetworkConnection) -> CFString? { _idle(); return nil }
 public func SCNetworkConnectionGetStatus(_ a: SCNetworkConnection) -> SCNetworkConnectionStatus { _idle(); return .invalid }
@@ -237,9 +237,9 @@ public let kSCNetworkConnectionErrorsOut: String = "ErrorsOut"
 public let kSCNetworkConnectionSelectionOptionOnDemandHostName: String = "OnDemandHostName"
 public let kSCNetworkConnectionSelectionOptionOnDemandRetry: String = "OnDemandRetry"
 public func SCNetworkReachabilityCreateWithAddressPair(_ a: CFAllocator?, _ b: UnsafePointer<sockaddr>?, _ c: UnsafePointer<sockaddr>?) -> SCNetworkReachability? { _idle(); return nil }
-public func SCNetworkReachabilityGetTypeID() -> CFTypeID { _missing("SCNetworkReachabilityGetTypeID") }
+public func SCNetworkReachabilityGetTypeID() -> CFTypeID { _cfTypeID(of: SCNetworkReachability.self) }
 public func SCPreferencesCreate(_ a: CFAllocator?, _ b: CFString, _ c: CFString?) -> SCPreferences? { _idle(); return nil }
-public func SCPreferencesGetTypeID() -> CFTypeID { _missing("SCPreferencesGetTypeID") }
+public func SCPreferencesGetTypeID() -> CFTypeID { _cfTypeID(of: SCPreferences.self) }
 public func SCPreferencesCopyKeyList(_ a: SCPreferences) -> CFArray? { _idle(); return nil }
 public func SCPreferencesGetSignature(_ a: SCPreferences) -> CFData? { _idle(); return nil }
 public func SCPreferencesAddValue(_ a: SCPreferences, _ b: CFString, _ c: CFPropertyList) -> Bool { _idle(); return false }

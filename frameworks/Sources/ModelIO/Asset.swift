@@ -1,6 +1,6 @@
 import Foundation
 
-/// A model file: OBJ with its MTL materials, STL or PLY. USD and Alembic files can't be read.
+/// A model file: USDZ, USDC, USDA, OBJ with its MTL materials, STL or PLY. Alembic files can't be read.
 open class MDLAsset: NSObject, @unchecked Sendable {
   open private(set) var url: URL?
   open private(set) var bufferAllocator: any MDLMeshBufferAllocator, vertexDescriptor: MDLVertexDescriptor?
@@ -19,7 +19,7 @@ open class MDLAsset: NSObject, @unchecked Sendable {
     guard let url else { return }
     do { try read(url) } catch let e { error?.pointee = e as NSError; NSLog("Model I/O: %@: %@", url.lastPathComponent, "\(e.localizedDescription)") }
   }
-  public class func canImportFileExtension(_ e: String) -> Bool { ["obj", "stl", "ply"].contains(e.lowercased()) }
+  public class func canImportFileExtension(_ e: String) -> Bool { ["usd", "usda", "usdc", "usdz", "obj", "stl", "ply"].contains(e.lowercased()) }
   public class func canExportFileExtension(_ e: String) -> Bool { ["obj", "stl"].contains(e.lowercased()) }
 
   open var count: Int { top.count }
@@ -48,6 +48,7 @@ open class MDLAsset: NSObject, @unchecked Sendable {
     case "obj": obj([UInt8](data), url)
     case "stl": stl(data, url)
     case "ply": try ply(data, url)
+    case "usd", "usda", "usdc", "usdz": try usd(data, url)
     default: throw NSError(domain: "MDLErrorDomain", code: 0, userInfo: [NSLocalizedDescriptionKey: "Files of the type \(url.pathExtension) can't be read."])
     }
   }
