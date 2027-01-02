@@ -47,9 +47,8 @@ public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
     return ["@AppIntents.EntityProperty"]
   }
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
-    // One that lives for a single answer has no id and no query.
-    let isTransient = declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription.split(separator: ".").last == "TransientAppEntity" } ?? false
-    let list = isTransient ? [] : protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity", "GenerableEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
+    // The compiler passes AppEntity also where the type has it through TransientAppEntity, and wants it back.
+    let list = protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity", "GenerableEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
     return [try named(type, list, declaration, "Entity")]
   }
 }
