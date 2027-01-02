@@ -169,6 +169,14 @@
    "title": "Conjugar, The Blue Alliance and Lottie's demo: Mac tools, custom symbols and enums of compiled libraries",
    "body": "What the next group of open source apps needed.\n\nBuilding:\n- Headers of a compiled library that announce an enum its Swift half declares now get its C definition, so that methods which take one aren't left out.\n- Packages that import FoundationNetworking get Foundation with the Objective-C compiler, where it has both.\n- A target for the Mac that one of the app's scripts runs is built and run, as Conjugar needs.\n- Custom symbols that place one drawing in every weight are read, here and in SwiftUI.\n- OSLog brings Foundation along, as Apple's does.\n- The Objective-C frameworks no longer forget their settings when the compiler's folder changes. Apps with Firebase crashed at the start because of it.\n\nFoundation with the Objective-C compiler:\n- `Calendar.autoupdatingCurrent` no longer crashes at the next change of user defaults.\n- Resume data and reasons of cancelled downloads, uncaught exception handlers with a nonoptional exception.\n\nElsewhere:\n- SwiftData's `getValue(forKey:)` and `setValue(forKey:to:)` read and write, options of `initializeCloudKitSchema`.\n- TextKit: nested names, delegates that need no main actor, attachments with file wrappers.\n- SwiftUI: `fileDialogConfirmationLabel`, and actions of the environment on the main actor.\n\nTested: simbuild 152, SwiftUI 720, UIKit's four test programs, and Foundation, UIKit, Core Data and SwiftUI built with the compiler for Objective-C. It contains xcode-build/achn, which is in the queue before it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798865729.2359831
+  },
+  {
+   "pr": 1000315,
+   "branch": "mixed-apps/duckduckgo",
+   "sha": "128395679b13bb9a48cde5fb241b7e9e146186f1",
+   "title": "Run DuckDuckGo's iOS browser unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nDuckDuckGo's iOS browser, which mixes Swift and Objective-C, builds from its unmodified project and works: searching, tabs, bookmarks, favorites, the fire button, passwords and settings. It was tried against a made-up internet on this machine. What it needed, for all apps:\n\n**simbuild**\n- A package library that is only compiled for Apple's C++ or as a dynamic library is built from its public source instead.\n- Private packages are left out with a message, and SSH addresses are read over HTTPS.\n\n**WebKit**\n- Words can be found in a page, with UIKit's find bar (`findInteraction`).\n- Downloads (`WKDownload`), browser extensions' manifests and permissions (their scripts don't run), `pageZoom`, and word of rendering progress.\n- A load asks the app after `load()` has returned, and snapshots leave the page on the screen alone.\n\n**SwiftUI and UIKit**\n- SwiftUI pages in a `UINavigationController` put their title and buttons into its bar, and their links push pages there.\n- A link in a list opens its page when its label is a button.\n- A sheet has ended before its views leave, so that the next one may open from `onDisappear`.\n- What reads its size is still drawn while a custom transition takes it away.\n- What Lottie needs: layers without a size wait with drawing, masks know their layer, and animations in groups keep their last picture.\n\n**Foundation and Core Data with Objective-C**\n- `ANY folders CONTAINS folder` and predicates with bits, ISO 8601 dates as Apple writes them, older text encodings, and call stacks with names.\n- Copied date formatters no longer release their time zone too often, which crashed.\n- GNUstep's Foundation is built with optimization.\n\nThe changes to GNUstep (`compiler/patches`, `compiler/build-from-source.sh`) reach users with the next release of the compiler package.\n\nTests for these are in `uikit/tests`, `uikit-bridge/Tests`, `swiftui/Tests`, `frameworks/Tests`, `xcode-build/Tests` and `compiler/tests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798865899.8741865
   }
  ],
  "refused": {
@@ -195,8 +203,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865894.25266,
-  "beat": 1798865894.25266
+  "since": 1798865901.1293426,
+  "beat": 1798865901.1293428
  },
  "limit": 8,
  "runs": [
@@ -506,7 +514,7 @@
   1000298,
   1000304
  ],
- "last": 1000314,
+ "last": 1000315,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
