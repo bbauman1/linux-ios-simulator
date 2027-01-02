@@ -1144,7 +1144,11 @@ public final class Planner {
         let level = settings.string("GCC_OPTIMIZATION_LEVEL")
         arguments.append("-O" + (level.isEmpty ? "s" : level))
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
-        if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
+        if !standard.isEmpty, standard != "compiler-default" {
+            arguments.append("-std=" + standard)
+            // Plain C hides strdup, arc4random and the like in Linux's headers, never in Apple's.
+            if !host, !isCxx, !standard.hasPrefix("gnu") { arguments.append("-D_DEFAULT_SOURCE") }
+        }
         if isObjC {
             if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
