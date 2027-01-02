@@ -64,6 +64,7 @@
       { "record": "flip" }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "tapAt": [200, 700] }, { "wait": 0.8 }, { "stopRecord": true }
     ] },
     { "args": ["-page", "turned"], "steps": [{ "shot": "turned" }] },
+    { "args": ["-page", "tilted"], "steps": [{ "shot": "tilted" }] },
     { "args": ["-page", "faded"], "steps": [{ "shot": "faded" }] },
     { "args": ["-page", "accent", "-accent", "orange"], "steps": [{ "shot": "accent-orange" }] },
     { "args": ["-page", "accent", "-accent", "green"], "steps": [{ "shot": "accent-green" }] },

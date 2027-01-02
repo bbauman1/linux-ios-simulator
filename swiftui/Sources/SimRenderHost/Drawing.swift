@@ -487,14 +487,92 @@ final class KeptGlass {
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
+        var plain = node
+        plain.transforms = rest
+        plain.frame.origin = .zero
+        // Glass has to see the page, so it is drawn right there, between the pictures of what comes before and after it.
+        let (ax, ay) = (Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y))
+        let pieces = Self.hasGlass(plain) ? Self.pieces(of: plain) { p in
+            let x = Double(p.x) - ax, y = Double(p.y) - ay, w = x * matrix[3] + y * matrix[7] + matrix[15]
+            return w < 0.05 ? nil : CGPoint(x: (x * matrix[0] + y * matrix[4] + matrix[12]) / w + ax, y: (x * matrix[1] + y * matrix[5] + matrix[13]) / w + ay)
+        } : nil
+        for piece in pieces ?? [.content(plain)] {
+            switch piece {
+            case .glass(let glass, let id): draw(glass, id: id, context)
+            case .content(let content): drawProjected(content, matrix, anchor, context)
+            }
+        }
+    }
+    private static func hasGlass(_ node: RenderNode) -> Bool {
+        if case .glass = node.content { return true }
+        return node.children.contains(where: hasGlass)
+    }
+    private enum Piece { case content(RenderNode), glass(GlassDrawing, id: Int) }
+    /// What the node draws, in order, with its glass placed by `place`. Nil if some glass is inside of an effect that it can't be taken out of.
+    private static func pieces(of node: RenderNode, _ place: (CGPoint) -> CGPoint?) -> [Piece]? {
+        let node = node.collectingGlass()
+        var isTaken = false
+        func to(_ p: CGPoint) -> CGPoint? {
+            var p = p
+            for transform in node.transforms {
+                switch transform {
+                case .scale(let x, let y, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y)
+                    p = CGPoint(x: at.x + (p.x - at.x) * x, y: at.y + (p.y - at.y) * y)
+                case .rotation(let radians, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y), (dx, dy) = (p.x - at.x, p.y - at.y)
+                    p = CGPoint(x: at.x + dx * cos(radians) - dy * sin(radians), y: at.y + dx * sin(radians) + dy * cos(radians))
+                case .matrix(let m) where isAffine(m): p = CGPoint(x: p.x * m[0] + p.y * m[3] + m[6], y: p.x * m[1] + p.y * m[4] + m[7])
+                default: return nil
+                }
+            }
+            return place(CGPoint(x: p.x + node.frame.minX, y: p.y + node.frame.minY))
+        }
+        var shell = node, result: [Piece] = [], waiting: [RenderNode] = []
+        shell.content = .group
+        shell.children = []
+        func finish() {
+            guard !waiting.isEmpty || !isTaken && !isGroup(node) else { return }
+            var part = isTaken ? shell : node
+            (part.children, isTaken) = (waiting, true)
+            waiting = []
+            result.append(.content(part))
+        }
+        if case .glass(var glass) = node.content {
+            glass.opacity *= node.opacity
+            if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+            guard let glass = glass.projected(to) else { return nil }
+            result.append(.glass(glass, id: node.id))
+            isTaken = true
+        }
+        var isInside = false
+        for child in node.children {
+            guard hasGlass(child) else { waiting.append(child); continue }
+            isInside = true
+            guard let parts = pieces(of: child, to) else { return nil }
+            for part in parts {
+                switch part {
+                case .content(let content): waiting.append(content)
+                case .glass(var glass, let id):
+                    finish()
+                    glass.opacity *= node.opacity
+                    if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+                    result.append(.glass(glass, id: id))
+                }
+            }
+        }
+        if isInside, node.clip != nil || node.mask != nil || node.softEdge != nil || !node.shaders.isEmpty || node.colors != nil || node.compositing != nil || node.glassBlend != nil { return nil }
+        finish()
+        return result
+    }
+    private static func isGroup(_ node: RenderNode) -> Bool { if case .group = node.content { true } else { false } }
+    private func drawProjected(_ plain: RenderNode, _ matrix: [Double], _ anchor: UnitPoint, _ context: OpaquePointer) {
+        let node = plain
         // Strokes, shadows and moved parts reach over the edge of the frame.
         let around = max(node.frame.width, node.frame.height) + 100
         let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
         let recorder = sr_context_create_recording_rect(SrRect(area))!
-        var plain = node
-        plain.transforms = rest
         ground = nil
-        plain.frame.origin = .zero
         draw(plain, recorder)
         let picture = sr_context_finish_recording(recorder)
         sr_release(UnsafeMutableRawPointer(recorder))

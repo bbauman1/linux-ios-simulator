@@ -86,6 +86,15 @@ import Testing
         #expect(letters[2].frame.minX > letters[1].frame.maxX + 1)
         for (a, b) in zip(letters.dropFirst(2), letters.dropFirst(3)) { #expect(abs(a.frame.maxX - b.frame.minX) < 0.5) }
     }
+    @Test func glassIsPlacedByAProjection() throws {
+        let glass = GlassDrawing(kind: .regular, isDark: false, shapes: [.init(rect: CGRect(x: 10, y: 20, width: 100, height: 60), cornerRadius: 10)])
+        let moved = try #require(glass.projected { CGPoint(x: $0.x * 2, y: $0.y + 5) })
+        #expect(moved.shapes[0].rect == CGRect(x: 20, y: 25, width: 200, height: 60))
+        // The right side is further away.
+        let tilted = try #require(glass.projected { CGPoint(x: $0.x / (1 + $0.x / 200), y: 50 + ($0.y - 50) / (1 + $0.x / 200)) }?.shapes[0].placedOutline)
+        #expect(tilted.contains(CGPoint(x: 15, y: 30)) && !tilted.contains(CGPoint(x: 70, y: 28)) && tilted.contains(CGPoint(x: 70, y: 40)))
+        #expect(glass.projected { $0.x > 50 ? nil : $0 } == nil)
+    }
     @Test func glassButtonsFollowTheirSizeAndShape() throws {
         func pane(_ view: some View) -> (CGRect, GlassDrawing.Shape, Path?)? {
             let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: view)

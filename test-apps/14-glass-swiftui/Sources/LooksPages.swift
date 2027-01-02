@@ -422,6 +422,34 @@ struct BarSchemePage: View {
     }
 }
 
+/// Glass that is turned in space, alone and on top of something.
+struct TiltedPage: View {
+    var body: some View {
+        StripedPage {
+            card.rotation3DEffect(.degrees(35), axis: (x: 0, y: 1, z: 0)).offset(x: 20, y: 80)
+            card.rotation3DEffect(.degrees(-35), axis: (x: 1, y: 0, z: 0), perspective: 0.6).offset(x: 210, y: 80)
+            GlassEffectContainer(spacing: 20) {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill").frame(width: 56, height: 56).glassEffect()
+                    Image(systemName: "forward.fill").frame(width: 56, height: 56).glassEffect()
+                }
+            }
+            .scaleEffect(1.3)
+            .rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 370)
+            Text("Clear").frame(width: 150, height: 70).glassEffect(.clear, in: .rect(cornerRadius: 20)).opacity(0.7)
+                .rotation3DEffect(.degrees(40), axis: (x: 1, y: 1, z: 0)).offset(x: 220, y: 360)
+            Button("Button") {}.buttonStyle(.glassProminent).controlSize(.large)
+                .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 500)
+            Text("Large").frame(width: 300, height: 190).glassEffect(in: .rect(cornerRadius: 34))
+                .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0)).offset(x: 50, y: 580)
+        }
+    }
+    /// Glass on top of something in the same tilted view.
+    private var card: some View {
+        LinearGradient(colors: [.indigo, .orange], startPoint: .top, endPoint: .bottom).frame(width: 170, height: 240).clipShape(.rect(cornerRadius: 24))
+            .overlay(alignment: .bottom) { Label("Paris", systemImage: "airplane").padding(12).glassEffect().padding(14) }
+    }
+}
 /// Glass in shapes other than rounded rectangles: regular at the top, clear below, then two that flow together and one out of focus.
 struct ShapesPage: View {
     var body: some View {

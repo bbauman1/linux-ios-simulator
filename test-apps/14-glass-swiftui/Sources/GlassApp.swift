@@ -17,6 +17,7 @@ struct GlassApp: App {
             case "toolbar-animated": ToolbarPage(animation: .default)
             case "flip": FlipPage()
             case "turned": TurnedPage()
+            case "tilted": TiltedPage()
             case "faded": FadedPage()
             case "accent": AccentPage()
             case "bar-tint": BarTintPage()

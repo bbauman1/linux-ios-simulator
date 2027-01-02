@@ -70,6 +70,62 @@ extension Path {
         }
     }
 }
+extension GlassDrawing {
+    /// The same glass where a projection puts it. Nil if that can't be said with an outline.
+    @_spi(Host) public func projected(_ place: (CGPoint) -> CGPoint?) -> GlassDrawing? {
+        guard kind != .lens, kind != .lensBelow, !shapes.contains(where: { $0.arrow != nil }) else { return nil }
+        var result = self
+        for i in shapes.indices {
+            let shape = shapes[i], r = shape.cornerRadius, b = shape.bottomRadius ?? r
+            let path = shape.placedOutline ?? (r == b ? Path(roundedRect: shape.rect, cornerRadius: r, style: .continuous)
+                : Path(roundedRect: shape.rect, cornerRadii: .init(topLeading: r, bottomLeading: b, bottomTrailing: b, topTrailing: r), style: .continuous))
+            guard let path = path.projected(place) else { return nil }
+            let box = path.boundingRect
+            guard box.width > 0.5, box.height > 0.5 else { return nil }
+            result.shapes[i] = Shape(rect: box, cornerRadius: 0, outline: path.inUnits(of: box))
+        }
+        return result
+    }
+}
+extension Path {
+    /// Straight lines stay straight. Curves are cut into four first, which is close enough to what a projection makes of them.
+    fileprivate func projected(_ place: (CGPoint) -> CGPoint?) -> Path? {
+        var result = Path(), last = CGPoint.zero, start = CGPoint.zero
+        func mix(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        func curve(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Bool {
+            var from = last, a = a, b = b
+            for parts in stride(from: CGFloat(4), to: 0, by: -1) {
+                let t = 1 / parts, ab = mix(a, b, t), c = mix(from, a, t), d = mix(c, ab, t), e = mix(b, p, t), f = mix(ab, e, t), to = mix(d, f, t)
+                guard let x = place(c), let y = place(d), let z = place(to) else { return false }
+                result.addCurve(to: z, control1: x, control2: y)
+                (from, a, b) = (to, f, e)
+            }
+            return true
+        }
+        for element in elements {
+            switch element {
+            case .move(let p):
+                guard let q = place(p) else { return nil }
+                result.move(to: q)
+                (last, start) = (p, p)
+            case .line(let p):
+                guard let q = place(p) else { return nil }
+                result.addLine(to: q)
+                last = p
+            case .quadCurve(let p, let c):
+                guard curve(p, mix(last, c, 2 / 3), mix(p, c, 2 / 3)) else { return nil }
+                last = p
+            case .curve(let p, let a, let b):
+                guard curve(p, a, b) else { return nil }
+                last = p
+            case .closeSubpath:
+                result.closeSubpath()
+                last = start
+            }
+        }
+        return result
+    }
+}
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
 extension GlassDrawing.Shape {
     /// The outline where `rect` is.
