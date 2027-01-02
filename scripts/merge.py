@@ -350,19 +350,23 @@ def next_train(queue, waiting, runs, unchecked):
     first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
     if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
     if len(trains) >= TRAINS: return None
+    def lengthen(line, left_out):
+        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing and pr not in left_out]
+        # With few machines, checking all of them first would take longer than testing them together.
+        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1) and not left_out
+        line = (unchecked if unproven else line + ready)[:LONGEST]
+        return line, [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
+    options = []
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
-        line, steps = bad[0], (2, 4, 4 / 3)
-        sizes = [max(1, int(len(line) / step)) for step in steps]
-    else:
-        line = max(trains, key=len, default=[])
-        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing]
-        # With few machines, checking all of them first would take longer than testing them together.
-        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1)
-        line = (unchecked if unproven else line + ready)[:LONGEST]
-        sizes = [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
-    for size in sizes:
-        if size and line[:size] not in trains: return line[:size]
+        options.append((bad[0], [max(1, int(len(bad[0]) / step)) for step in (2, 4, 4 / 3)]))
+        # Machines that aren't needed for that test the others, in case the suspect is refused. If it lands first, they are tested again.
+        suspects = {pr for line in bad for pr in line}
+        options.append(lengthen(max((t for t in trains if not suspects & set(t)), key=len, default=[]), suspects))
+    else: options.append(lengthen(max(trains, key=len, default=[]), set()))
+    for line, sizes in options:
+        for size in sizes:
+            if size and line[:size] not in trains: return line[:size]
 
 
 # Testing and merging
