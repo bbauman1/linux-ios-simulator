@@ -50,12 +50,7 @@ public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
     // One that lives for a single answer has no id and no query.
     let isTransient = declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription.split(separator: ".").last == "TransientAppEntity" } ?? false
     let list = isTransient ? [] : protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity", "GenerableEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
-    var more = ""
-    if schema(node) == ".generable" {
-      if !declares("id", declaration) { more += "\n\(access(declaration))var id: Swift.String { Swift.String(describing: self) }" }
-      if !declares("defaultQuery", declaration) { more += "\n\(access(declaration))static var defaultQuery: AppIntents._NoQuery<Self> { .init() }" }
-    }
-    return [try named(type, list, declaration, "Entity", more)]
+    return [try named(type, list, declaration, "Entity")]
   }
 }
 public struct EnumMacro: ExtensionMacro {
