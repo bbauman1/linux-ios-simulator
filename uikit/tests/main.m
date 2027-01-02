@@ -2741,6 +2741,14 @@ static void TestBarsAndCommands(void) {
   one.titlePositionAdjustment = UIOffsetMake(0, -3);
   tabs.items = @[ one ]; [tabs layoutIfNeeded];
   CHECK(label(tabs).frame.origin.y == y - 3, "moved title: %g %g", y, label(tabs).frame.origin.y);
+  if (SIMSystemVersion() >= 26) {
+    UITabBar *five = [[UITabBar alloc] initWithFrame:CGRectMake(0, 0, 360, 49)];
+    NSMutableArray *all = [NSMutableArray new];
+    for (int i = 0; i < 5; i++) [all addObject:[[UITabBarItem alloc] initWithTitle:@"One" image:plus tag:i]];
+    five.items = all; [five layoutIfNeeded];
+    CGFloat pill = label(five).superview.bounds.size.width;
+    CHECK(fabs(pill - 67.87) < 0.1, "five tabs in a narrow bar have narrower pills: %g", pill);
+  }
   UICommand *c = [UICommand commandWithTitle:@"C" image:nil action:@selector(copy:) propertyList:nil];
   [c simSetAlternates:@[ [UICommandAlternate alternateWithTitle:@"D" action:@selector(cut:) modifierFlags:UIKeyModifierAlternate] ]];
   CHECK([[(UICommand *)[c copy] alternates].firstObject.title isEqual:@"D"], "alternates");
