@@ -66,6 +66,11 @@ open class NSLinguisticTagger: NSObject {
     tokenRange?.pointee = part
     return scheme == .tokenType ? type : nil
   }
+  /// The form from before iOS 11, always about words.
+  open func tag(at charIndex: Int, scheme: NSLinguisticTagScheme, tokenRange: UnsafeMutablePointer<NSRange>?, sentenceRange: UnsafeMutablePointer<NSRange>?) -> NSLinguisticTag? {
+    var word = NSRange(location: charIndex, length: 0); let tag = tag(at: charIndex, unit: .word, scheme: scheme, tokenRange: &word)
+    tokenRange?.pointee = word; sentenceRange?.pointee = self.sentenceRange(for: word); return tag
+  }
   open func tokenRange(at index: Int, unit: NSLinguisticTaggerUnit) -> NSRange { parts(unit).first { NSLocationInRange(index, $0.0) }?.0 ?? NSRange(location: NSNotFound, length: 0) }
   open func sentenceRange(for range: NSRange) -> NSRange {
     parts(.sentence).map(\.0).filter { NSIntersectionRange($0, range).length > 0 }.reduce(range) { NSUnionRange($0, $1) }

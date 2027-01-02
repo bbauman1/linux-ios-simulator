@@ -57,7 +57,7 @@ Each of these has a test in `tests/main.m`:
   toolbars. Their iOS 18 look is from memory of iOS, not measured against Apple's simulator
 - `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
   spacing settings are kept but do nothing
-- `UIImagePickerController`, `UIDocumentPickerViewController` and similar exist, but have no photos or files to offer
+- `UIDocumentPickerViewController` shows the folder that `SIM_FILES` names, or the app's own Documents: `src/UIDocumentPickerViewController.m`. `UIDocumentInteractionController` exists, but shows nothing
 - Presenting, measured against test app 11 on iOS 18.0: full screen, sheets with detents, a grabber and an undimmed height, popovers
   with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
   their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and

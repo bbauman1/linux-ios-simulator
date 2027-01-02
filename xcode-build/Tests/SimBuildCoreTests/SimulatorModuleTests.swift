@@ -35,6 +35,24 @@ import Testing
         #expect(try app() == "16")
     }
 
+    /// `Views` imports `Icons` without naming it in its manifest. Xcode builds that, because all modules land in one folder.
+    @Test func buildsWhatIsImportedFirst() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("undeclared-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for name in ["Icons", "Views"] {
+            try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"\(name)\", products: [.library(name: \"\(name)\", targets: [\"\(name)\"])], targets: [.target(name: \"\(name)\")])\n",
+                                     to: folder + "/\(name)/Package.swift")
+        }
+        try Files.writeIfChanged("public let star = 42\n", to: folder + "/Icons/Sources/Icons/Icons.swift")
+        try Files.writeIfChanged("import Icons\npublic func view() -> Int { star }\n", to: folder + "/Views/Sources/Views/Views.swift")
+        try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", dependencies: [.package(path: \"../Views\"), .package(path: \"../Icons\")], targets: [.executableTarget(name: \"App\", dependencies: [\"Views\", \"Icons\"])])\n",
+                                 to: folder + "/App/Package.swift")
+        try Files.writeIfChanged("import Views\nprint(view())\n", to: folder + "/App/Sources/App/main.swift")
+        try Files.writeIfChanged("{}", to: folder + "/toolchain.json")
+        let built = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder + "/App", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(built.status == 0, "\(built.output)\(built.errors)")
+    }
+
     /// The program that runs a test target needs XCTestAdditions, also if all its tests are for Swift Testing, as in Xcode's template.
     @Test func runnersFindTheirAdditions() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("runner-\(UUID().uuidString)").path

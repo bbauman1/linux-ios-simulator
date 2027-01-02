@@ -20,7 +20,7 @@ extension ToolbarContent where Body == Never {
     public var body: Never { fatalError("This toolbar content has no body.") }
 }
 /// Content that people can rearrange on a Mac or iPad. A phone shows it as it is.
-public protocol CustomizableToolbarContent: ToolbarContent {}
+@MainActor @preconcurrency public protocol CustomizableToolbarContent: ToolbarContent {}
 extension ToolbarItem: CustomizableToolbarContent {}
 extension View {
     nonisolated public func toolbar<C: CustomizableToolbarContent>(id: String, @ToolbarContentBuilder content: () -> C) -> some View { toolbar(content: content) }
@@ -35,7 +35,7 @@ extension ToolbarItem: Identifiable where ID: Hashable {}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension Group: ToolbarContent where Content: ToolbarContent {
-    public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
+    @_disfavoredOverload public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
     public var _entries: _ToolbarEntries { _content._entries }
 }
 extension Group: CustomizableToolbarContent where Content: CustomizableToolbarContent {}

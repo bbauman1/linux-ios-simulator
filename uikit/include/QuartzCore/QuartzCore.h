@@ -76,8 +76,6 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 - (instancetype)init;
 /// Makes the copies that presentationLayer returns. Override to copy your own properties.
 - (instancetype)initWithLayer:(id)layer;
-/// Gives a new layer, because the ones in archives aren't read.
-- (nullable instancetype)initWithCoder:(NSCoder *)coder;
 @property(nonatomic) CGRect bounds;
 @property(nonatomic) CGPoint position;
 @property(nonatomic) CGPoint anchorPoint;

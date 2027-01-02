@@ -40,6 +40,39 @@ extension DateFormatter {
 }
 nonisolated(unsafe) private var contextKey = 0
 
+#if !SIM_OBJC_RUNTIME  // With Objective-C, Foundation's own header says so.
+/// Apple declares these as `[String]!` and `String!`, so apps may write `formatter.monthSymbols?[0]`. Foundation for Linux has them
+/// without the `!`. Everything that compiles with its own takes its own; setting nil gives back the words of the formatter's language.
+extension DateFormatter {
+  private typealias Own<Value> = ReferenceWritableKeyPath<DateFormatter, Value>
+  private func set<Value>(_ path: Own<Value>, _ value: Value?) {
+    if let value { self[keyPath: path] = value; return }
+    let fresh = DateFormatter(); fresh.locale = locale; fresh.calendar = calendar
+    self[keyPath: path] = fresh[keyPath: path]
+  }
+  @_disfavoredOverload public var eraSymbols: [String]! { get { self.Foundation::eraSymbols } set { set(\.Foundation::eraSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var longEraSymbols: [String]! { get { self.Foundation::longEraSymbols } set { set(\.Foundation::longEraSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var monthSymbols: [String]! { get { self.Foundation::monthSymbols } set { set(\.Foundation::monthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortMonthSymbols: [String]! { get { self.Foundation::shortMonthSymbols } set { set(\.Foundation::shortMonthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var veryShortMonthSymbols: [String]! { get { self.Foundation::veryShortMonthSymbols } set { set(\.Foundation::veryShortMonthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var standaloneMonthSymbols: [String]! { get { self.Foundation::standaloneMonthSymbols } set { set(\.Foundation::standaloneMonthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortStandaloneMonthSymbols: [String]! { get { self.Foundation::shortStandaloneMonthSymbols } set { set(\.Foundation::shortStandaloneMonthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var veryShortStandaloneMonthSymbols: [String]! { get { self.Foundation::veryShortStandaloneMonthSymbols } set { set(\.Foundation::veryShortStandaloneMonthSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var weekdaySymbols: [String]! { get { self.Foundation::weekdaySymbols } set { set(\.Foundation::weekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortWeekdaySymbols: [String]! { get { self.Foundation::shortWeekdaySymbols } set { set(\.Foundation::shortWeekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var veryShortWeekdaySymbols: [String]! { get { self.Foundation::veryShortWeekdaySymbols } set { set(\.Foundation::veryShortWeekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var standaloneWeekdaySymbols: [String]! { get { self.Foundation::standaloneWeekdaySymbols } set { set(\.Foundation::standaloneWeekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortStandaloneWeekdaySymbols: [String]! { get { self.Foundation::shortStandaloneWeekdaySymbols } set { set(\.Foundation::shortStandaloneWeekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var veryShortStandaloneWeekdaySymbols: [String]! { get { self.Foundation::veryShortStandaloneWeekdaySymbols } set { set(\.Foundation::veryShortStandaloneWeekdaySymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var quarterSymbols: [String]! { get { self.Foundation::quarterSymbols } set { set(\.Foundation::quarterSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortQuarterSymbols: [String]! { get { self.Foundation::shortQuarterSymbols } set { set(\.Foundation::shortQuarterSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var standaloneQuarterSymbols: [String]! { get { self.Foundation::standaloneQuarterSymbols } set { set(\.Foundation::standaloneQuarterSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var shortStandaloneQuarterSymbols: [String]! { get { self.Foundation::shortStandaloneQuarterSymbols } set { set(\.Foundation::shortStandaloneQuarterSymbols as Own<[String]>, newValue) } }
+  @_disfavoredOverload public var amSymbol: String! { get { self.Foundation::amSymbol } set { set(\.Foundation::amSymbol as Own<String>, newValue) } }
+  @_disfavoredOverload public var pmSymbol: String! { get { self.Foundation::pmSymbol } set { set(\.Foundation::pmSymbol as Own<String>, newValue) } }
+}
+#endif
+
 open class DateComponentsFormatter: Formatter, @unchecked Sendable {
   public enum UnitsStyle: Int, Sendable { case positional, abbreviated, short, full, spellOut, brief }
   public struct ZeroFormattingBehavior: OptionSet, Sendable {

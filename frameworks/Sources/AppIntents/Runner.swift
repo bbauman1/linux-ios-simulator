@@ -207,7 +207,15 @@ public func _runShortcut(_ name: String, values: [String: String] = [:]) async t
   return try await finish(intent)
 }
 private func value<R: IntentResult>(of result: R) -> Any? { result.value }
+/// What the views on the screen do for an intent before it runs: SwiftUI's onAppIntentExecution.
+@MainActor public enum _IntentWatchers {
+  private static var all: [(id: ObjectIdentifier, action: (any AppIntent) -> Void)] = []
+  public static func add(_ owner: AnyObject, _ action: @escaping (any AppIntent) -> Void) { all.append((ObjectIdentifier(owner), action)) }
+  public static func remove(_ owner: ObjectIdentifier) { all.removeAll { $0.id == owner } }
+  public static func willRun(_ intent: any AppIntent) { for one in all { one.action(intent) } }
+}
 private func finish(_ intent: some AppIntent) async throws -> (dialog: String?, value: String?) {
+  await _IntentWatchers.willRun(intent)
   let result: any IntentResult
   do { result = try await intent.perform() } catch let error as AppIntentError {
     guard let next = error.next else { if let said = error.dialog { throw _ShortcutProblem(String(localized: said.full)) }; throw error }

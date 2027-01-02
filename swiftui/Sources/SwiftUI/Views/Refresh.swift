@@ -35,7 +35,7 @@ public struct EquatableView<Content: View & Equatable>: View, Equatable {
 extension View where Self: Equatable { public func equatable() -> EquatableView<Self> { EquatableView(content: self) } }
 
 /// A modifier that is worked out from the environment of the view it is applied to.
-public protocol EnvironmentalModifier: ViewModifier {
+@MainActor @preconcurrency public protocol EnvironmentalModifier: ViewModifier {
     associatedtype ResolvedModifier: ViewModifier
     @MainActor @preconcurrency func resolve(in environment: EnvironmentValues) -> ResolvedModifier
 }

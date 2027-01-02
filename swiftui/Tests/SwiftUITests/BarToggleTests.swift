@@ -21,6 +21,13 @@ import Testing
         #expect(h.element(label: "Filter")?.value == "1")
         #expect((h.element(label: "Filter")?.frame[2] ?? 100) < 48)
     }
+    /// Measured on iOS 27.2, page bar-stack of test app 14 with `-stack top`: 16 points to the edge of the glass, 32 between two texts.
+    @Test func buttonsInAStackInTheTopBarKeepTheirDistance() {
+        let h = phone(NavigationStack { Text("Page").toolbar { ToolbarItem(placement: .topBarLeading) { HStack { Button("Today") {}; Button("Inbox") {} } } } }, ios: 27)
+        let today = h.element(label: "Today")!.frame, inbox = h.element(label: "Inbox")!.frame
+        #expect(abs(today[0] - 20) < 0.5 && abs(inbox[0] - today[0] - today[2] - 8) < 0.5)
+        #expect(abs(today[2] - 71) < 3)
+    }
     private struct Deep: View {
         @State private var path = [1]
         var body: some View {

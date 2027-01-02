@@ -28,6 +28,7 @@ extension View {
   /// Runs again when the configuration changes or is invalidated.
   public func translationTask(_ configuration: TranslationSession.Configuration?, action: @escaping (_ session: TranslationSession) async -> Void) -> some View { modifier(TranslationTask(configuration: configuration, action: action)) }
   public func translationTask(source: Locale.Language? = nil, target: Locale.Language? = nil, action: @escaping (_ session: TranslationSession) async -> Void) -> some View { translationTask(.init(source: source, target: target), action: action) }
+  public func translationTask(source: Locale.Language? = nil, target: Locale.Language? = nil, preferredStrategy: TranslationSession.Strategy, action: @escaping (_ session: TranslationSession) async -> Void) -> some View { translationTask(source: source, target: target, action: action) }
   public func translationPresentation(isPresented: Binding<Bool>, text: String, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge = .top, replacementAction: ((String) -> Void)? = nil) -> some View {
     sheet(isPresented: isPresented) { TranslationSheet(text: text) }
   }
