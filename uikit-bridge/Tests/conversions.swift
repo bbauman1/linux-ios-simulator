@@ -25,14 +25,14 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         pair.setViewController(one, for: .primary); pair.setViewController(two, for: .secondary)
         pair.view.frame = CGRect(x: 0, y: 0, width: 300, height: 600); pair.view.layoutIfNeeded()
         check("a split starts in halves", two.view.frame == CGRect(x: 0, y: 300, width: 300, height: 300) && pair.placement(for: two) == .secondary && pair.viewController(for: .primary) === one)
-        var split = UISplitArrangement.split, wish = split.defaultViewProperties
-        wish.height.preferred = .absolute(100); split.setViewProperties(wish, for: .primary)
+        var split = UISplitArrangement.split, share = split.defaultViewProperties
+        share.height.preferred = .absolute(100); split.setViewProperties(share, for: .primary)
         pair.updateArrangement(split); pair.view.layoutIfNeeded()
         check("a split with a wish", one.view.frame.height == 100 && pair.state(for: .primary)?.splitAxis == .vertical)
         pair.updateArrangement(.overlay.axes(.vertical)); pair.view.layoutIfNeeded()
         check("an overlay", one.view.frame == two.view.frame && pair.state(for: .primary)?.zIndex == 1 && pair.state(for: .secondary)?.isHidden == false)
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
-        var container = AttributeContainer(); container.foregroundColor = .red
+        var container = AttributeContainer(); container.uiKit.foregroundColor = .red
         check("a dictionary from attributes", Dictionary(container)[.foregroundColor] as? UIColor == .red)
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
