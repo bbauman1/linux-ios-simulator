@@ -240,6 +240,9 @@ extension Progress {
   public var estimatedTimeRemaining: TimeInterval? { get { __estimatedTimeRemaining?.doubleValue } set { __estimatedTimeRemaining = newValue.map { NSNumber(value: $0) } } }
   /// In bytes per second
   public var throughput: Int? { get { __throughput?.intValue } set { __throughput = newValue.map { NSNumber(value: $0) } } }
+  public var fileURL: URL? { get { userInfo[.fileURLKey] as? URL } set { setUserInfoObject(newValue, forKey: .fileURLKey) } }
+  public var fileTotalCount: Int? { get { (userInfo[.fileTotalCountKey] as? NSNumber)?.intValue } set { setUserInfoObject(newValue, forKey: .fileTotalCountKey) } }
+  public var fileCompletedCount: Int? { get { (userInfo[.fileCompletedCountKey] as? NSNumber)?.intValue } set { setUserInfoObject(newValue, forKey: .fileCompletedCountKey) } }
   public func performAsCurrent<Result>(withPendingUnitCount count: Int64, using work: () throws -> Result) rethrows -> Result {
     becomeCurrent(withPendingUnitCount: count); defer { resignCurrent() }
     return try work()

@@ -1,8 +1,8 @@
-#if !SIM_OBJC_RUNTIME
 import Foundation
 
 // What a Progress says about itself. Foundation for Linux has the two texts, always empty, and none of the names for files.
 extension Progress {
+#if !SIM_OBJC_RUNTIME  // The Objective-C class has these, see MoreNames.swift in compiler/overlay/Foundation.
   private func set(_ value: Any?, _ key: ProgressUserInfoKey) { setUserInfoObject(value, forKey: key) }
   private func number(_ key: ProgressUserInfoKey) -> Int? { let v = userInfo[key]; return v as? Int ?? (v as? NSNumber)?.intValue }
   public var fileOperationKind: FileOperationKind? { get { userInfo[.fileOperationKindKey] as? FileOperationKind } set { set(newValue, .fileOperationKindKey) } }
@@ -14,6 +14,7 @@ extension Progress {
   public var estimatedTimeRemaining: TimeInterval? {
     get { let v = userInfo[.estimatedTimeRemainingKey]; return v as? Double ?? (v as? NSNumber)?.doubleValue ?? (v as? Int).map(Double.init) } set { set(newValue, .estimatedTimeRemainingKey) }
   }
+#endif
 
   // The two texts. An app's own ones are kept next to the rest; FoundationShadow.swift gives apps the setters.
   public var _wholeDescription: String? {
@@ -56,4 +57,7 @@ extension Progress {
 public func simulatorProgressText(_ progress: Progress, more: Bool) -> String { (more ? progress._wholeAdditionalDescription : progress._wholeDescription) ?? "" }
 public func simulatorSetProgressText(_ progress: Progress, _ text: String?, more: Bool) { progress.setUserInfoObject(text, forKey: progressKey(more)) }
 private func progressKey(_ more: Bool) -> ProgressUserInfoKey { .init(rawValue: more ? "simulatorAdditionalDescription" : "simulatorDescription") }
+#if SIM_OBJC_RUNTIME
+/// For the class itself, in AppleNames.m
+@_cdecl("SIMProgressText") public func _progressText(_ progress: Progress, _ more: Bool) -> NSString { simulatorProgressText(progress, more: more) as NSString }
 #endif

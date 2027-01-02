@@ -48,7 +48,10 @@ public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresen
 }
 extension AppEntity { public typealias Property = EntityProperty }
 /// What only lives as long as the intent: nothing finds it again.
-public protocol TransientAppEntity: AppEntity { init() }
+public protocol TransientAppEntity: AppEntity {
+  associatedtype DefaultQuery = _NoEntities<Self>
+  init()
+}
 extension TransientAppEntity {
   public var id: String { "" }
   public static var defaultQuery: _NoEntities<Self> { .init() }

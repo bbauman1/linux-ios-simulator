@@ -29,4 +29,15 @@ g = guess(Data([0xff, 0xff]), [.suggestedEncodingsKey: [String.Encoding.utf8.raw
 same(String(cString: class_getName(NSObject.self)), "NSObject", "ObjectiveC.runtime")
 same(NSStringFromSelector(#selector(NSObject.description)) + NSDate.description(), "descriptionNSDate", "a class describes itself")
 same(URLProtectionSpace(host: "h", port: 1, protocol: nil, realm: nil, authenticationMethod: nil).protocol == nil, true, "a space without a protocol")
+// Sizes of files and memory, as stock Swift writes them
+func sizes(_ style: ByteCountFormatter.CountStyle, _ all: [Int64]) -> [String] { all.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: style) } }
+same(sizes(.file, [0, 1, 999, 1500, 2500, 999_999, 2_500_000, 3_440_000, 1_234_567_890, -2_500_000]), ["Zero KB", "1 byte", "999 bytes", "2 KB", "2 KB", "1,000 KB", "2.5 MB", "3.4 MB", "1.23 GB", "-2.5 MB"], "sizes of files")
+same(sizes(.memory, [1000, 1536, 1_048_576, 5_368_709_120]), ["1,000 bytes", "2 KB", "1 MB", "5 GB"], "sizes in memory")
+let bytes = ByteCountFormatter(); bytes.zeroPadsFractionDigits = true; same(bytes.string(fromByteCount: 3_000_000), "3.0 MB", "a zero behind the point")
+bytes.includesActualByteCount = true; same(bytes.string(fromByteCount: 1_500_000), "1.5 MB (1,500,000 bytes)", "and all bytes")
+bytes.includesUnit = false; bytes.includesActualByteCount = false; same(bytes.string(fromByteCount: 1_500_000), "1.5", "only the number"); bytes.allowedUnits = .useGB; same(bytes.string(fromByteCount: 1_500_000), "0.00", "one unit")
+// A download's own words
+let loading = Progress(totalUnitCount: 3_000_000); loading.completedUnitCount = 1_000_000; same([loading.localizedDescription, loading.localizedAdditionalDescription], ["33% completed", "1,000,000 of 3,000,000"], "any progress")
+loading.kind = .file; loading.fileOperationKind = .downloading; loading.fileURL = URL(fileURLWithPath: "/a/Notes.txt"); loading.throughput = 250_000; loading.estimatedTimeRemaining = 75
+same([loading.localizedDescription, loading.localizedAdditionalDescription], ["Downloading “Notes.txt”…", "1.0 MB of 3.0 MB (250 KB/s) — About 1 minute, 15 seconds remaining"], "a file"); loading.localizedDescription = "Almost"; same(loading.localizedDescription, "Almost", "the app's words")
 exit(failures == 0 ? 0 : 1)

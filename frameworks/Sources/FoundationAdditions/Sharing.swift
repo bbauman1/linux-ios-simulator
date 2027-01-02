@@ -88,7 +88,6 @@ extension ObjectIdentifier {
   /// Only objects are items on Apple's systems. Strings and addresses are here too.
   @_disfavoredOverload public init(_ item: any NSItemProviderWriting) { self.init(item as AnyObject) }
 }
-#if !SIM_OBJC_RUNTIME
 extension NSUserActivity: NSItemProviderReading, NSItemProviderWriting {
   public static var readableTypeIdentifiersForItemProvider: [String] { writableTypeIdentifiersForItemProvider }
   public static var writableTypeIdentifiersForItemProvider: [String] { ["com.apple.foundation.useractivity"] }
@@ -107,7 +106,6 @@ extension NSUserActivity: NSItemProviderReading, NSItemProviderWriting {
     return nil
   }
 }
-#endif
 public protocol NSItemProviderReading {
   static var readableTypeIdentifiersForItemProvider: [String] { get }
   static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self
