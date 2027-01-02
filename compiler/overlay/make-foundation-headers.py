@@ -510,6 +510,7 @@ def main(src, dst):
         shutil.copy(os.path.join(here, own), os.path.join(dst, 'Foundation'))
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
+    t = t.replace('NSSelectorFromString(NSString *', 'NSSelectorFromString(NSString *_Nonnull ')
     if not k: sys.exit('NSSelectorFromString not found')
     t, k = re.subn(r'^#define FOUNDATION_EXPORT GS_EXPORT$', '#ifdef __cplusplus\n#define FOUNDATION_EXPORT extern "C"\n#else\n#define FOUNDATION_EXPORT extern\n#endif', t, flags=re.M)
     if not k: sys.exit('FOUNDATION_EXPORT not found')

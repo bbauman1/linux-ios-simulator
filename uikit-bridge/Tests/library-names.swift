@@ -107,6 +107,8 @@ final class Archived: UIView {
     #if !_runtime(_ObjC) || REWRITTEN  // The rewriter turns these casts into calls, for the compiler for Objective-C too.
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
+    let given = UIFont.systemFont(ofSize: 13), same: CTFont = given; var scoped = AttributeContainer(); scoped.uiKit.font = CTFontCreateCopyWithAttributes(same, 14, nil, nil) as CTFont
+    check(CTFontGetSize(same) == 13 && scoped.uiKit.font?.pointSize == 14, "a UIFont in a constant for a CTFont, and back in an attribute")
     check(CTFontGetSize(Sized(font: UIFont.systemFont(ofSize: 9)).font) == 9 && Sized(font: wide, scale: 2).scale == 2, "either font for a struct's CTFont")
     #endif
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")

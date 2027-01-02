@@ -123,7 +123,12 @@ extension AttributeScopes {
     public let accessibilitySpeechIncludesPunctuation: IncludesPunctuationAttribute
     public let accessibilitySpeechSpellsOutCharacters: SpellsOutCharactersAttribute
     public let accessibilitySpeechAnnouncementsQueued: AnnouncementsQueuedAttribute
+    public let accessibilityHeadingLevel: HeadingLevelAttribute
     public let foundation: FoundationAttributes
+    public enum HeadingLevelAttribute: AttributedStringKey {
+      public enum HeadingLevel: Int, Hashable, Sendable { case unspecified, h1, h2, h3, h4, h5, h6 }
+      public typealias Value = HeadingLevel; public static let name = "Accessibility.HeadingLevel"
+    }
     public enum AnnouncementPriorityAttribute: AttributedStringKey {
       public enum AnnouncementPriority: Int, Hashable, Sendable { case low, `default`, high }
       public typealias Value = AnnouncementPriority; public static let name = "Accessibility.AnnouncementPriority"

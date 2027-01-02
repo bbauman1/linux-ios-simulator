@@ -1283,6 +1283,7 @@ final class Rewriter: SyntaxVisitor {
         return "(" + text + ").predicate"
     }
     // Linux has no bridging that turns values into NSCopying. See _asNSCopying in the UIKit module.
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontConstant(n); return .visitChildren }
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         // The keys of an NSError are NSString, which only Apple's Swift turns into String
@@ -1605,6 +1606,11 @@ func optionalPair(_ n: ReturnStmtSyntax) -> [(Range<Int>, String)] {
     let r = range(pair)
     return [(r.lowerBound..<r.lowerBound, ".some("), (r.upperBound..<r.upperBound, ")")]
 }
+/// `let same: CTFont = font`, where the font may be either of the two: on Apple's systems a UIFont goes in without a word.
+func fontConstant(_ n: PatternBindingSyntax) -> [(Range<Int>, String)] {
+    guard n.typeAnnotation?.type.trimmedDescription == "CTFont", let value = n.initializer?.value, value.is(DeclReferenceExprSyntax.self) || value.as(MemberAccessExprSyntax.self)?.base != nil else { return [] }
+    return [(range(value).upperBound..<range(value).upperBound, "._ctFont")]
+}
 /// All that the compiler that knows Objective-C needs
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
@@ -1614,7 +1620,9 @@ final class FontCasts: SyntaxVisitor {
         func names(_ items: CodeBlockItemListSyntax) -> [String] {
             items.flatMap { one -> [String] in
                 if let name = one.item.as(ImportDeclSyntax.self)?.path.first?.name.text { return [name] }
-                return one.item.as(IfConfigDeclSyntax.self)?.clauses.flatMap { $0.elements?.as(CodeBlockItemListSyntax.self).map(names) ?? [] } ?? []
+                // What another system imports doesn't count: ZIPFoundation has Foundation only for Windows in one of its files.
+                return one.item.as(IfConfigDeclSyntax.self)?.clauses.filter { $0.condition?.trimmedDescription.contains(#/^os\((?:Windows|Linux|Android|FreeBSD|WASI)\)/#) != true }
+                    .flatMap { $0.elements?.as(CodeBlockItemListSyntax.self).map(names) ?? [] } ?? []
             }
         }
         imports = Set(names(tree.statements))
@@ -1638,6 +1646,7 @@ final class FontCasts: SyntaxVisitor {
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontConstant(n); return .visitChildren }
     /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
         var given: [String] = [], set: [String] = [], hasFont = false
