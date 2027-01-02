@@ -220,6 +220,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
+    same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
+    var addresses: [String] = []
+    try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)._simEnumerateMatches(in: "See https://a.co.", range: NSRange(location: 0, length: 17)) { match, _, _ in addresses.append(match?.url?.absoluteString ?? "") }
+    same(addresses, ["https://a.co"], "links one by one")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
     let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
