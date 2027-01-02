@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#include "../../contracts/simstatusbar.h"
 #import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
@@ -4415,6 +4416,14 @@ static void TestScaledHole(NSString *dir) {
 static UIBarButtonItem *Own(CGFloat w, CGFloat h) {
   UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
   return [[UIBarButtonItem alloc] initWithCustomView:v];
+}
+// Over a page of medium brightness the status bar starts as the device's look asks, and then goes only by clear changes. Measured on iOS 27.2.
+static void TestFirstBarLook(void) {
+  enum { W = 100, H = 62 };
+  static uint8_t page[W * H * 4];
+  int (^look)(int, int) = ^(int gray, int was) { memset(page, gray, sizeof page); return sim_status_bar_wants_light(page, W * 4, 1, W, H, 27, was); };
+  CHECK(look(128, -1) == SIM_BAR_DARK && look(128, -2) == SIM_BAR_LIGHT && look(145, -2) == SIM_BAR_LIGHT);
+  CHECK(look(77, -1) == SIM_BAR_LIGHT && look(204, -2) == SIM_BAR_DARK);
 }
 // On an iPhone 17 with iOS 27.2 they are on glass.
 static void TestOwnViewsOnGlass(void) {
@@ -12541,7 +12550,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    if (SIMSystemVersion() > 26) TestOwnViewsOnGlass();
+    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
