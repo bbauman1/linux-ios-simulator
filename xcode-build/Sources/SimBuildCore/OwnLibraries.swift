@@ -2,7 +2,7 @@ import Foundation
 
 /// Libraries that a package offers only as a compiled download, given by the user instead: `SIM_LIBRARIES` names a folder with
 /// one item for each binary target. Either
-/// - a folder with the target's name that holds a static library for Linux, built from its source, and, if the download has them,
+/// - a folder with the target's name that holds a library for Linux (`.a` or `.so`), built from its source, and, if the download has them,
 ///   `include/` with its headers and a `module.modulemap`; or
 /// - an `.xcframework` with the target's name. One that has only headers gets sources that do as little as possible: see `StandIn`.
 struct OwnLibrary {
@@ -18,12 +18,17 @@ struct OwnLibrary {
     /// Nil for an xcframework and for a folder without a library.
     init?(at path: String) {
         guard path.pathExtension != "xcframework", path.pathExtension != "artifactbundle" else { return nil }
-        archives = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { $0.pathExtension == "a" }.sorted().map { path.appending(path: $0) }
+        archives = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { ["a", "so"].contains($0.pathExtension) }.sorted().map { path.appending(path: $0) }
         if archives.isEmpty { return nil }
         let folder = path.appending(path: "include")
         headers = Files.isDirectory(folder) ? folder : nil
     }
 
+    /// A module map may name the library too. A shared one stays where it is.
+    var linkFlags: [String] {
+        let folder = archives[0].deletingLastPathComponent
+        return ["-L" + folder] + archives + (archives.contains { $0.pathExtension == "so" } ? ["-Xlinker", "-rpath", "-Xlinker", folder] : [])
+    }
     var moduleMap: String? { headers.map { $0.appending(path: "module.modulemap") }.flatMap { Files.exists($0) ? $0 : nil } }
     var clangFlags: [String] { (headers.map { ["-I" + $0] } ?? []) + (moduleMap.map { ["-fmodule-map-file=" + $0] } ?? []) }
 }

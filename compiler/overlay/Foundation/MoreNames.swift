@@ -217,6 +217,12 @@ extension Scanner {
   @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { if let result { return scanHexInt(result) }; var ignored: UInt32 = 0; return scanHexInt(&ignored) }
   @available(*, deprecated, renamed: "scanUInt64(representation:)")
   @discardableResult
+  public func scanUnsignedLongLong(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64() else { return false }
+    result?.pointee = number; return true
+  }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
   public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
     guard let number = scanUInt64(representation: .hexadecimal) else { return false }
     result?.pointee = number; return true

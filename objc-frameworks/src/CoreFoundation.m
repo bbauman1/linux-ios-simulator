@@ -626,6 +626,12 @@ NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NS
 }
 @end
 
+CFStringRef CFURLCopyPath(CFURLRef url) { NSString *path = [NSURLComponents componentsWithString:[(NSURL *)url relativeString]].percentEncodedPath; return (CFStringRef)[path copy]; }
+/// `leave` NULL: nothing is replaced. Otherwise all escapes are, other than those of characters in it.
+CFStringRef CFURLCopyQueryString(CFURLRef url, CFStringRef leave) {
+  NSString *query = [NSURLComponents componentsWithString:[(NSURL *)url relativeString]].percentEncodedQuery;
+  return !query || !leave ? (CFStringRef)[query copy] : CFURLCreateStringByReplacingPercentEscapes(NULL, (CFStringRef)query, leave);
+}
 // `leave` names characters that stay as they are, and `escape` legal ones to escape all the same. Only UTF-8 is written.
 CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef string, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) {
   if (!string) return NULL;

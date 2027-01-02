@@ -391,3 +391,5 @@ extension UIButton {
 }
 @MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
 private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+// Reading it can wait for another app, so apps do that on threads of their own.
+extension UIPasteboard: @unchecked Sendable {}

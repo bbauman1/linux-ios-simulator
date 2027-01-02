@@ -437,7 +437,7 @@ public final class Planner {
             }
         }
         // As in SwiftPM, a target of Swift code has no module of C headers, whatever lies in its folder of public headers.
-        let isSwiftOnly = target.package != nil && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
+        let isSwiftOnly = target.package?.mixesHeaders == false && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
         let headers = isSwiftOnly ? Headers() : try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
         output.clangFlags = headers.exported
@@ -1362,7 +1362,7 @@ public final class Planner {
         if !host, let own = OwnLibrary(at: path) {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
-            output.linkFlags = ["-L" + path] + own.archives  // Its module map may name the library too
+            output.linkFlags = own.linkFlags
             output.linkInputs = own.archives
             return output
         }

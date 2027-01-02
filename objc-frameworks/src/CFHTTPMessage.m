@@ -127,7 +127,7 @@ void CFHTTPMessageSetHeaderFieldValue(CFHTTPMessageRef m, CFStringRef name, CFSt
 CFDataRef CFHTTPMessageCopySerializedMessage(CFHTTPMessageRef m) { return M(m)->_isComplete ? GIVE(CFDataRef, M(m).text) : NULL; }
 
 #pragma mark Bonjour
-@interface SIMNetService : NSObject { @public NSString *_domain, *_type, *_name; SInt32 _port; }
+@interface SIMNetService : NSObject { @public NSString *_domain, *_type, *_name; NSData *_text; SInt32 _port; }
 @end
 @implementation SIMNetService
 @end
@@ -146,6 +146,31 @@ CFStringRef CFNetServiceGetName(CFNetServiceRef s) { return (__bridge CFStringRe
 CFStringRef CFNetServiceGetTargetHost(CFNetServiceRef s) { return NULL; }
 SInt32 CFNetServiceGetPortNumber(CFNetServiceRef s) { return S(s)->_port; }
 CFArrayRef CFNetServiceGetAddressing(CFNetServiceRef s) { return NULL; }
+// A text record is a row of entries, `key=value` or only `key`, each after a byte with its length.
+CFDataRef CFNetServiceCreateTXTDataWithDictionary(CFAllocatorRef a, CFDictionaryRef values) {
+  NSDictionary *all = (__bridge NSDictionary *)values; NSMutableData *text = NSMutableData.new;
+  for (NSString *key in [all.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+    NSMutableData *entry = [key dataUsingEncoding:NSUTF8StringEncoding].mutableCopy; id value = all[key];
+    if ([value isKindOfClass:NSString.class]) value = [value dataUsingEncoding:NSUTF8StringEncoding];
+    if ([value isKindOfClass:NSData.class]) { [entry appendBytes:"=" length:1]; [entry appendData:value]; }
+    if (!key.length || entry.length > 255) return NULL;
+    UInt8 length = (UInt8)entry.length; [text appendBytes:&length length:1]; [text appendData:entry];
+  }
+  return GIVE(CFDataRef, text);
+}
+CFDictionaryRef CFNetServiceCreateDictionaryWithTXTData(CFAllocatorRef a, CFDataRef data) {
+  NSData *text = (__bridge NSData *)data; const UInt8 *p = text.bytes, *end = p + text.length; NSMutableDictionary *all = NSMutableDictionary.new;
+  while (p < end) {
+    NSUInteger length = *p++; if (length > (NSUInteger)(end - p)) return NULL;
+    const UInt8 *equals = length ? memchr(p, '=', length) : NULL;
+    NSString *key = [[NSString alloc] initWithBytes:p length:equals ? (NSUInteger)(equals - p) : length encoding:NSUTF8StringEncoding];
+    if (key.length && !all[key]) all[key] = equals ? [NSData dataWithBytes:equals + 1 length:length - (equals + 1 - p)] : (id)NSData.data;
+    p += length;
+  }
+  return GIVE(CFDictionaryRef, all);
+}
+Boolean CFNetServiceSetTXTData(CFNetServiceRef s, CFDataRef data) { S(s)->_text = [(__bridge NSData *)data copy]; return true; }
+CFDataRef CFNetServiceGetTXTData(CFNetServiceRef s) { return (__bridge CFDataRef)S(s)->_text; }
 Boolean CFNetServiceSetClient(CFNetServiceRef s, CFNetServiceClientCallBack callback, CFNetServiceClientContext *context) { return true; }
 Boolean CFNetServiceRegisterWithOptions(CFNetServiceRef s, CFOptionFlags options, CFStreamError *error) { return Unable(error); }
 Boolean CFNetServiceResolveWithTimeout(CFNetServiceRef s, CFTimeInterval timeout, CFStreamError *error) { return Unable(error); }

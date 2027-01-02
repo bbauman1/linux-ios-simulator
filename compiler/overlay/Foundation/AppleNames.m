@@ -102,6 +102,12 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
 @interface NSURLSessionTask (SIMMetrics)
 - (NSURLSession *)_session;
 @end
+// GNUstep only reads what an app expects to send and to receive.
+static void SIMExpect(id task, const char *name, int64_t count) { Ivar v = class_getInstanceVariable(NSURLSessionTask.class, name); if (v) __atomic_store_n((int64_t *)((char *)(__bridge void *)task + ivar_getOffset(v)), count, __ATOMIC_SEQ_CST); }
+@implementation NSURLSessionTask (SIMExpected)
+- (void)setCountOfBytesClientExpectsToSend:(int64_t)count { SIMExpect(self, "_countOfBytesClientExpectsToSend", count); }
+- (void)setCountOfBytesClientExpectsToReceive:(int64_t)count { SIMExpect(self, "_countOfBytesClientExpectsToReceive", count); }
+@end
 @implementation NSURLSessionTaskMetrics
 - (instancetype)init { if ((self = [super init])) { _transactionMetrics = @[]; _taskInterval = [NSDateInterval new]; } return self; }
 - (instancetype)initWithTask:(NSURLSessionTask *)task start:(NSDate *)start {

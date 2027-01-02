@@ -2,6 +2,9 @@ import Compression
 import Foundation
 import FoundationNetworking
 @_exported import UIKit
+// WebKit's headers bring these along.
+@_exported import enum Network.NWEndpoint
+@_exported import struct Network.ProxyConfiguration
 
 // Browser extensions. What an extension says about itself in its manifest, its permissions and its address patterns are real. Its
 // scripts don't run here yet: loading one only keeps it, and its background page reports that it can't be loaded.

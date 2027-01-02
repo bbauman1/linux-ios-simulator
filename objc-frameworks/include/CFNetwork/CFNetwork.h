@@ -58,6 +58,10 @@ CF_EXPORT CFNetServiceRef CFNetServiceCreateCopy(CFAllocatorRef a, CFNetServiceR
 CF_EXPORT CFStringRef CFNetServiceGetDomain(CFNetServiceRef service), CFNetServiceGetType(CFNetServiceRef service), CFNetServiceGetName(CFNetServiceRef service), CFNetServiceGetTargetHost(CFNetServiceRef service);
 CF_EXPORT SInt32 CFNetServiceGetPortNumber(CFNetServiceRef service);
 CF_EXPORT CFArrayRef CFNetServiceGetAddressing(CFNetServiceRef service);
+CF_EXPORT CFDataRef CFNetServiceCreateTXTDataWithDictionary(CFAllocatorRef a, CFDictionaryRef values) CF_RETURNS_RETAINED;
+CF_EXPORT CFDictionaryRef CFNetServiceCreateDictionaryWithTXTData(CFAllocatorRef a, CFDataRef data) CF_RETURNS_RETAINED;
+CF_EXPORT Boolean CFNetServiceSetTXTData(CFNetServiceRef service, CFDataRef data);
+CF_EXPORT CFDataRef CFNetServiceGetTXTData(CFNetServiceRef service);
 CF_EXPORT Boolean CFNetServiceSetClient(CFNetServiceRef service, CFNetServiceClientCallBack callback, CFNetServiceClientContext *context);
 CF_EXPORT Boolean CFNetServiceRegisterWithOptions(CFNetServiceRef service, CFOptionFlags options, CFStreamError *error);
 CF_EXPORT Boolean CFNetServiceResolveWithTimeout(CFNetServiceRef service, CFTimeInterval timeout, CFStreamError *error);

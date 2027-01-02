@@ -152,6 +152,10 @@ static char kGrows;
 - (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return [objc_getAssociatedObject(self, &kGrows) boolValue]; }
 - (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { objc_setAssociatedObject(self, &kGrows, @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self invalidateIntrinsicContentSize]; }
 @end
+@implementation UIButton (UIAccessibilityContentSizeCategoryImageAdjusting)
+- (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory; }
+- (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory = a; [self invalidateIntrinsicContentSize]; }
+@end
 @implementation UIPreviewInteraction
 - (instancetype)initWithView:(UIView *)v { if ((self = [super init])) _view = v; return self; }
 - (CGPoint)locationInCoordinateSpace:(id<UICoordinateSpace>)s { return CGPointZero; }

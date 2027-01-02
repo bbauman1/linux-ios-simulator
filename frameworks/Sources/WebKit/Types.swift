@@ -451,6 +451,8 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
   private var waiting: [() -> Void]?
   public private(set) lazy var httpCookieStore = WKHTTPCookieStore(self)
   init(persistent: Bool) { isPersistent = persistent }
+  /// Kept and given back. Pages don't use them yet.
+  /*@nonobjc*/ public final var proxyConfigurations: [ProxyConfiguration] = []
   /// Set for a store that an app keeps apart under a name of its own. What is in it lasts until the app ends.
   public private(set) var identifier: UUID?
   private var first: WKWebsiteDataStore?
