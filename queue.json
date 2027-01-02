@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000379,
-   "branch": "xcode-build/bazel",
-   "sha": "8dac1ba68e298eb0b27e4a2d6f021d24ed35c992",
-   "title": "Open Bazel workspaces",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\n`./tapsim build` and `simbuild` now open a Bazel workspace without Bazel. `scripts/read-bazel.py` runs the BUILD files, and simbuild builds the `ios_application` with its libraries, resource bundles and commands. What works and what is left out is in `xcode-build/README.md`.\n\n- `genrule` commands run as written. Commands written for a Mac find stand-ins for `xcrun`, `libtool`, `lipo` and others (`scripts/mac-tools.sh`), which use the computer's own tools.\n- Flags of a workspace are set with `--set //App:flag=True`.\n- App extensions and a workspace's own rules are left out, with a warning.\n\nNames and types that large apps need, found with Telegram for iOS:\n- Core Foundation: `CFTypeRef` takes any object in Swift, `CFRetain` and `CFRelease` exist for run loops and timers, `dev_t` and `ino_t` have Apple's sizes.\n- A `UIFont` given to a `CTFont` variable is converted.\n- C files built with `-std=c11` see `strdup`, read-write locks and the like, as with Apple's headers.\n- WebKit: `WKOpenPanelParameters` and `__callAsyncJavaScript`. Pages don't open a file panel yet, so the delegate isn't asked.\n\nTested: all tests of the build tool, with new ones for a small workspace; all framework modules built again for apps with Objective-C; and Telegram's storage layer, drawing library, codecs and engine, built from its unchanged BUILD files. One line of its Swift code was changed for now, until the compiler imports `CFStringRef` the way Apple's does, and its part written in Lean was compiled beforehand. Telegram's source is not in this repository.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798882471.8204489,
-   "ok": "8dac1ba68e298eb0b27e4a2d6f021d24ed35c992",
-   "on": "6648885e08d135b74f72d35666f715580e704883",
-   "hurry": false
-  },
-  {
    "pr": 1000384,
    "branch": "xcode-build/old-xibs",
    "sha": "5d9806636247759791fab9bb54067bde3d20ff25",
@@ -157,13 +146,14 @@
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
   "1000355": "it conflicts with main in frameworks/Sources/AppIntents/Entities.swift, frameworks/Sources/AppIntentsMacros/Macros.swift, frameworks/Sources/CoreMotion/Rest.swift, frameworks/Sources/FoundationAdditions/Decimals.swift, frameworks/Sources/NaturalLanguage/Rest.swift, frameworks/Tests/FoundationAdditionsTests.swift, uikit/src/UIApplication.m, xcode-build/Sources/SimBuildCore/MachineLearningModel.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000356": "it conflicts with main in compiler/overlay/make-foundation-headers.py, compiler/tests/interop_foundation.swift, frameworks/Sources/FoundationAdditions/Decimals.swift, frameworks/Tests/OnUIKit/SpriteKitTests.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000356": "it conflicts with main in compiler/overlay/make-foundation-headers.py, compiler/tests/interop_foundation.swift, frameworks/Sources/FoundationAdditions/Decimals.swift, frameworks/Tests/OnUIKit/SpriteKitTests.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000379": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798889438.23335,
-  "beat": 1798889438.2333505
+  "since": 1798889445.7089021,
+  "beat": 1798889445.7089024
  },
  "limit": 8,
  "runs": [
@@ -307,18 +297,6 @@
    ],
    "since": 1798889221.6045945,
    "beat": 1798889438.2333477
-  },
-  {
-   "by": "c325ec8a",
-   "kind": "train",
-   "prs": [
-    1000379
-   ],
-   "shas": [
-    "8dac1ba68e298eb0b27e4a2d6f021d24ed35c992"
-   ],
-   "since": 1798889434.9107137,
-   "beat": 1798889434.910714
   }
  ],
  "failed": [],
@@ -742,7 +720,8 @@
   "apps/objc-gaps-3",
   "compiler/interop",
   "frameworks/system-modules",
-  "metal/games"
+  "metal/games",
+  "xcode-build/bazel"
  ],
  "behind": [
   [
