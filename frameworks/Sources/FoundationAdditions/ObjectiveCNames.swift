@@ -34,6 +34,10 @@ extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
+  public enum BackgroundTaskCancelledReason: Int, Sendable { case userForceQuitApplication, backgroundUpdatesDisabled, insufficientSystemResources }
+  /// Why the system ended a download of a background session. It doesn't do that here.
+  public var backgroundTaskCancelledReason: BackgroundTaskCancelledReason? { (errorUserInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int).flatMap(BackgroundTaskCancelledReason.init) }
+  public var downloadTaskResumeData: Data? { errorUserInfo[NSURLSessionDownloadTaskResumeData] as? Data }
 }
 
 extension Scanner {

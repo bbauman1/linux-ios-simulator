@@ -17,6 +17,8 @@ public struct StandIn {
     private var demands = HeaderDemands()
     /// Swift for the methods in the headers that take Metal's objects
     private var metal: [String] = []
+    /// C definitions of the enums that Swift declares for Objective-C, by name
+    private var swiftEnums: [String: String] = [:]
 
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
@@ -49,6 +51,7 @@ public struct StandIn {
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
+            swiftEnums = ForwardEnums.definitions(from: text, module: module)
             hasSwift = true
         }
         if files.isEmpty { return nil }
@@ -103,7 +106,7 @@ public struct StandIn {
         if let headers {
             let copy = folder.appending(path: headerPlace)
             for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") {
-                try Files.writeIfChanged(MetalNames.removed(from: readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
+                try Files.writeIfChanged(ForwardEnums.defined(in: MetalNames.removed(from: readText(headers.appending(path: file)) ?? ""), swiftEnums), to: copy.appending(path: file))
             }
         }
         for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
@@ -596,5 +599,34 @@ enum MetalNames {
         else { bare = ["void": "Swift.Void", "BOOL": "Swift.Bool", "NSInteger": "Swift.Int", "NSUInteger": "Swift.Int", "double": "Swift.Double", "float": "Swift.Float", "NSString": "Swift.String",
                        "NSError": "any Swift.Error", "id": "Any"][bare] ?? bare }
         return isOptional ? "(\(bare))?" : bare
+    }
+}
+
+/// Headers announce enums that the library's Swift half declares: `typedef NS_ENUM(NSUInteger, Level);`. Swift leaves out every method that
+/// takes one, unless it finds a C definition marked as coming from Swift. Xcode's is in the header that Swift writes, which comes with the library.
+enum ForwardEnums {
+    static func definitions(from interface: String, module: String) -> [String: String] {
+        var found: [String: String] = [:]
+        let heads = #/@objc(?:\((\w+)\))?\s+(?:@frozen\s+)?public enum (\w+)\s*:\s*(?:Swift\.)?(U?Int\d*)\b[^{]*\{([^}]*)\}/#
+        for head in interface.matches(of: heads) {
+            let name = head.1.map(String.init) ?? String(head.2)
+            var next = 0, cases: [String] = []
+            for line in head.4.split(separator: "\n") {
+                guard let one = line.firstMatch(of: #/^\s*(?:@objc\((\w+)\)\s*)?case\s+`?(\w+)`?\s*(?:=\s*(-?\d+))?\s*$/#) else { continue }
+                if let value = one.3.flatMap({ Int($0) }) { next = value }
+                let text = String(one.2)
+                cases.append("\(one.1.map(String.init) ?? name + text.prefix(1).uppercased() + text.dropFirst()) = \(next)")
+                next += 1
+            }
+            let type = switch head.3 { case "Int": "NSInteger"; case "UInt": "NSUInteger"; default: head.3.lowercased() + "_t" }
+            guard !cases.isEmpty else { continue }
+            found[name] = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
+        }
+        return found
+    }
+    static func defined(in header: String, _ enums: [String: String]) -> String {
+        enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
+            String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
+        }
     }
 }
