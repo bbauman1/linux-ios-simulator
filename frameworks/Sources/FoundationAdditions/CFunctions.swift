@@ -74,7 +74,7 @@ public func getVaList(_ args: [any CVarArg]) -> CVaListPointer {
   #endif
 }
 /// What a list was made from, for functions of Foundation that take objects out of it
-func arguments(of list: CVaListPointer) -> [any CVarArg] {
+func listedArguments(_ list: CVaListPointer) -> [any CVarArg] {
   #if arch(arm64)
   guard let first = withUnsafeBytes(of: list, { $0.load(as: UnsafeMutablePointer<Int>?.self) }) else { return [] }
   let key = first - 3
@@ -83,6 +83,6 @@ func arguments(of list: CVaListPointer) -> [any CVarArg] {
   #endif
   return VaLists.all.lock.withLock { VaLists.all.known[key] ?? [] }
 }
-extension NSPredicate { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: arguments(of: list)) } }
-extension NSExpression { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: arguments(of: list)) } }
+extension NSPredicate { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: listedArguments(list)) } }
+extension NSExpression { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: listedArguments(list)) } }
 #endif
