@@ -276,6 +276,8 @@ struct BuildingOptions: ParsableArguments {
         defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
+        // Keeping going doesn't make up for nothing to build, such as a project that holds only a Mac app.
+        if plan.products.isEmpty, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
         if let jobs { arguments += ["-j", String(jobs)] }
         if keepGoing { arguments += ["-k", "0"] }

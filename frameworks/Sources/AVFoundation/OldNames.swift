@@ -21,3 +21,7 @@ extension NSNotification.Name {
     @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.mediaServicesWereResetNotification") public static var AVAudioSessionMediaServicesWereReset: NSNotification.Name { AVAudioSession.mediaServicesWereResetNotification }
 }
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.Mode.gameChat") public var AVAudioSessionModeGameChat: AVAudioSession.Mode { .gameChat }
+extension AVAudioSession {
+    @available(swift, obsoleted: 4.2, renamed: "setCategory(_:mode:options:)") public func setCategory(_ category: Category, with options: CategoryOptions) throws { try setCategory(category, options: options) }
+    @available(swift, obsoleted: 4.2, renamed: "setActive(_:options:)") public func setActive(_ active: Bool, with options: SetActiveOptions) throws { try setActive(active, options: options) }
+}
