@@ -209,7 +209,7 @@ struct FilledButtonBody: View {
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
-        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(usesGlass && surface != nil ? Color.adaptive(0xFFFFFF, 0x000000, 0.6, 0.5) : Color.secondaryFill)
+        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(surface != nil ? Color.adaptive(0xFFFFFF, 0x000000, 0.6, 0.5) : Color.secondaryFill)
         configuration.label
             .frame(maxWidth: isFlexible ? .infinity : nil)
             .buttonForeground(own, label)

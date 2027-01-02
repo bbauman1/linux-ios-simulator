@@ -7,13 +7,15 @@ export OV=$(realpath "$1"); mkdir -p "$2"; export OUT=$(realpath "$2") SWIFTC UI
 export LIBS=$SWIFT_LIB:$OV/lib:$UIKIT_LIB:$RENDERING/lib:$SYMBOLS/lib:$G/lib; cd "$(dirname "$0")/../../frameworks/Tests"
 export TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) TAPSIM_CLANG=$(command -v clang)   # some compile shaders
 one() {
-  local n=$1 f d=$OUT/$1; f=$n.swift; [ -e "$f" ] || f=OnUIKit/$n.swift; rm -rf "$d"; mkdir -p "$d/home"; mapfile -t F < "$OV/flags"
+  local n=$1 f d=$OUT/$1 at=.; f=$n.swift; [ -e "$f" ] || { f=OnUIKit/$n.swift; at=..; }; rm -rf "$d"; mkdir -p "$d/home"; mapfile -t F < "$OV/flags"
   local more=(); [ "$n" != FilterTests ] || more=(Shared/FilterExamples.swift)
   # Its own types have Foundation's names, also in the helpers that would be compiled into the same module.
   local help=(Support/*.swift); [ "$n" != OwnNamesTests ] || help=(Support/Check.swift)
   [ "$n" != DarwinTests ] || more=(-I "$OV/darwin/include")
   # As for the modules: our Foundation has what stock Swift takes from these.
-  sed -E 's/^(@testable )?import (FoundationAdditions|FoundationNetworking|Glibc)$/import Foundation/; s/\b(FoundationAdditions|FoundationNetworking|Glibc)\.([A-Za-z_])/Foundation.\2/g' "$f" > "$d/$n.swift"
+  sed -E 's/^(@testable )?(@_spi\(\w+\) )?import (FoundationAdditions|FoundationNetworking|Glibc)$/\2import Foundation/; s/\b(FoundationAdditions|FoundationNetworking|Glibc)\.([A-Za-z_])/Foundation.\2/g' "$f" > "$d/$n.swift"
+  # Objective-C finds a class by the name that it was given.
+  [ "$n" != CoreMLOwnLayersTests ] || sed -i -E 's/^(final )?class (\w+): NSObject, MLCustom/@objc(\2) &/' "$d/$n.swift"
   # What the source rewriter does with stock Swift.
   [ "$n" != WebPageTests ] || sed -i 's/return self\.init(frame:/return WKWebView._made(self, frame:/' "$d/$n.swift"
   [ "$n" != MapKitAppsTests ] || sed -i -E 's/\btype\.init\(annotation: /_simMake(type, annotation: /' "$d/$n.swift"
@@ -22,7 +24,7 @@ one() {
   [[ " SpriteKitTests GameSceneTests " != *" $n "* ]] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
   [ "$n" != SceneKitTests ] || python3 -I OnUIKit/make-3d-scene.py "$d/Small.scn"
   [ "$n" != SceneKitParticleTests ] || python3 -I OnUIKit/make-particles.py "$d/Fire.scnp"
-  LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 "$d/test" > "$d/log" 2>&1; local status=$?
+  LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 env -C "$at" "$d/test" > "$d/log" 2>&1; local status=$?
   [ $status = 0 ] && echo "ok $n" || { echo "FAIL $n: exit $status, see $d/log"; return 1; }
 }
 export -f one
