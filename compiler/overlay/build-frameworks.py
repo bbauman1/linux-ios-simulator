@@ -234,6 +234,7 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
+        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'\1', t)  # numbers in this Foundation, as in Apple's
         t = t if n in SHARED else subclassed(n, t)
         if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)

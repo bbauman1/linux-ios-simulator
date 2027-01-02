@@ -219,7 +219,8 @@ enum SwiftInterface {
             }
             /// Objects that only an Objective-C protocol describes, and the types of such objects, are plain pointers. Nil is one that answers every message with nothing.
             func _nothing<Value>(_ name: Swift.String = #function) -> Value {
-              Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size ? Swift.unsafeBitCast(0, to: Value.self) : _standIn(name)
+              guard Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size else { _standIn(name) }
+              return Swift.unsafeBitCast(0, to: Value.self)
             }
             @inline(never) func _standIn(_ name: Swift.String) -> Swift.Never {
               Swift.fatalError("\\(name) is not available: \(module) only exists as a finished library for Apple's machines.")
