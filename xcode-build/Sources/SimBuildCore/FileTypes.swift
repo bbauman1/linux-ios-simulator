@@ -44,7 +44,7 @@ enum Files {
     }
 
     /// Relative paths of the files below `root`, in a stable order. Opaque folders are returned whole.
-    static func walk(_ root: String, skip: (String) -> Bool = { _ in false }) -> [String] {
+    static func walk(_ root: String, skip: (String) -> Bool = { _ in false }, entersPackage: (String) -> Bool = { _ in false }) -> [String] {
         var result: [String] = []
         func visit(_ relative: String) {
             let directory = root.appending(path: relative)
@@ -54,7 +54,7 @@ enum Files {
                 if skip(path) { continue }
                 if isDirectory(root.appending(path: path)), !isOpaqueDirectory(name) {
                     // A package inside a project folder is a dependency, not part of the target.
-                    if !isPackage(root.appending(path: path)) { visit(path) }
+                    if !isPackage(root.appending(path: path)) || entersPackage(path) { visit(path) }
                 }
                 else { result.append(path) }
             }

@@ -13,7 +13,7 @@ sed -i -E '/^module (CoreGraphics|QuartzCore) /d; /^module UIKit /,/^}/d' "$inc/
 mapfile -t F < "$out/flags"
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -parse-as-library -emit-library -emit-module -module-name "$m" \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -j "${JOBS:-4}" -parse-as-library -emit-library -emit-module -module-name "$m" \
     -module-link-name "swift$m" -emit-module-path "$inc/$m.swiftmodule" -L "$UIKIT_LIB" -lUIKit \
     -o "$out/lib/libswift$m.so" "$@"
 }

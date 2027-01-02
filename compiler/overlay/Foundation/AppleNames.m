@@ -42,6 +42,9 @@ static const char kProperties;
 static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
 static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
 static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+/// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
+static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
@@ -166,6 +169,7 @@ static NSError *Unreadable(NSString *why) {
   return [NSError errorWithDomain:NSCocoaErrorDomain code:4864 userInfo:@{NSLocalizedDescriptionKey: why ?: @"The data couldn’t be read because it isn’t in the correct format."}];
 }
 NSString *const NSKeyedArchiveRootObjectKey = @"root";
+NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
 @implementation NSKeyedUnarchiver (AppleNames)
 - (instancetype)initForReadingFromData:(NSData *)data error:(NSError **)error {
   @try { self = [self initForReadingWithData:data]; }
@@ -490,6 +494,10 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
   return self;
 }
 @end
+void _saveDefaults(void) {
+  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));

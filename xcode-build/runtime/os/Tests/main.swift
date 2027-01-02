@@ -91,7 +91,7 @@ signposter.endInterval("Load", state)
 check(signposter.withIntervalSignpost("Work") { 3 }, 3)
 os_signpost(.begin, log: log, name: "Old", signpostID: OSSignpostID(log: log), "%d", 3)
 
-check(os_proc_available_memory(), 0)
+check(os_proc_available_memory() > 0, true)
 
 if CommandLine.arguments.contains("--misuse") {
     empty.lock()

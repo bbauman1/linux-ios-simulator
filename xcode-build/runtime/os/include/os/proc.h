@@ -1,4 +1,11 @@
 #pragma once
 #include <stddef.h>
-/// How much more memory the app may use before iOS ends it. 0, as in the simulator, where nothing limits it.
-static inline size_t os_proc_available_memory(void) { return 0; }
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+/// How many more bytes the app may use. iOS ends an app that uses more than its share. Here it is what the machine has left.
+size_t os_proc_available_memory(void);
+#ifdef __cplusplus
+}
+#endif
