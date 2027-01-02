@@ -131,14 +131,6 @@
    "on": "1e2141871b2f3605ae3eed009262304e1c869c0a"
   },
   {
-   "pr": 1000309,
-   "branch": "viewer/widgets",
-   "sha": "be41c47f8e2b4ef32afad32ac2ca9cfeb1d9d28f",
-   "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
-   "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
-   "since": 1798865189.9010217
-  },
-  {
    "pr": 1000310,
    "branch": "swiftui/working-names",
    "sha": "91faa59400d1d07d0f21c881c6375e50a12e641e",
@@ -198,13 +190,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000309": "setup or the test apps fail on your branch together with main at 217271d. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  a part of frameworks/Sources/CoreFoundation/{Objects,Collections,Sources}.swift:242:49: error: cannot find 'DarwinSignals' in scope\n  a part of frameworks/Sources/CoreFoundation/{Objects,Collections,Sources}.swift:259:49: error: cannot find 'DarwinSignals' in scope\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /tmp/ov/.sim/merge/.sim/objc/check/log"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866023.0703483,
-  "beat": 1798866023.0703483
+  "since": 1798866027.5982385,
+  "beat": 1798866027.5982385
  },
  "limit": 8,
  "runs": [
@@ -219,18 +212,6 @@
    ],
    "since": 1798864082.1926212,
    "beat": 1798865966.6240118
-  },
-  {
-   "by": "6d9a1330",
-   "kind": "check",
-   "prs": [
-    1000309
-   ],
-   "shas": [
-    "be41c47f8e2b4ef32afad32ac2ca9cfeb1d9d28f"
-   ],
-   "since": 1798865195.4396157,
-   "beat": 1798865932.9656482
   },
   {
    "by": "a5294a08",
