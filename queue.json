@@ -26,7 +26,9 @@
    "sha": "ae836072947c82430dac81b473899463795a8d71",
    "title": "Open Microsoft's Fluent UI demo, apps with older XIB files, and more Objective-C libraries' examples",
    "body": "Microsoft's Fluent UI demo now builds from its unedited source and opens. Its pages, drawers, sheets, menus, tooltips, alerts and date pickers were looked at on the screen, without a comparison with Apple's simulator.\n\n- Colors and appearances that an app gives a bar itself count more than what it gives all bars with `appearance()`. Before, a blue bar had a black strip above it and dark buttons.\n- `appearance(for:)` with traits, and again when the traits change\n- Rows and headers of tables that say their own size through `sizeThatFits` or `systemLayoutSizeFitting`\n- Buttons color a title from `setTitle` with `setTitleColor`, also with a configuration, as measured on iOS 18.0 and 27.2\n- Transitions inside transitions: the page behind a sheet with a navigation controller is dimmed again\n- Toolbars redraw when they move, and a table without a data source has no rows\n- Pointer regions with an identifier, frame rates of update links, large images of bar items, `setContentScrollView(_:)`\n- Views, images and menu items say at run time that they follow `UIAccessibilityIdentification`\n- Apps in Objective-C alone link the math and Dispatch libraries when they use them\n- `-Wint-conversion` is a warning for Objective-C, as in Xcode\n\nXIB files in the format from before Xcode 5 are read now, too. With that, the iPhone examples of iCarousel, SwipeView and SWRevealViewController build unedited and open, apart from one in Swift 2. Their first screens were looked at, not compared with Apple's simulator.\n\n- `OldXib.swift` turns such an archive into today's format first, which then goes the usual way.\n- Windows in XIBs, also with \"Full Screen at Launch\", and the controllers inside navigation and tab bar controllers. Apps that take their delegate from `NSMainNibFile` need a change that the UIKit track has under way.\n- Plain objects in a XIB get `init`, also when a library gives every class an `initWithCoder:`\n- `objc_getAssociatedObject` answers nil for nil\n- `strndup` and the like in targets with strict C, and `UIBarButtonItemStyleBordered`\n\n## Examples of Objective-C libraries\n\nMost examples of well-known Objective-C libraries open from their unedited source now: 41 of the 61 that were tried, up from 18. Among them are MJRefresh, FlatUIKit, SVProgressHUD, MBProgressHUD, TOCropViewController, Masonry, MWPhotoBrowser and FDTemplateLayoutCell. They were looked at by eye, not compared with Apple's simulator.\n\nsimbuild\n- A framework written only in Swift gets a module map for Objective-C code that imports it (BEMCheckBox)\n- R.swift and other generators read project targets as they expect; package manifests that import Apple modules they don't use are read\n- Pods that turn off queue objects build\n- Cells from older XIB files no longer show their content twice\n\nUIKit and Core Graphics for Objective-C\n- Names from before iOS 9: `appearanceWhenContainedIn:`, `UIBarMetricsLandscapePhone`, `UIToolbarPosition`, three background colors, `UIActivityViewController.completionHandler`\n- `CATextLayer.font` takes a `CFTypeRef`, and `CGContextSetGrayFillColor` and its stroke counterpart exist\n- Swift subclasses of `UICollectionViewController` can declare `init()` without `override`\n\nFrameworks for Objective-C\n- AssetsLibrary shows the same pictures as Photos\n- The movie player from before `AVPlayerViewController` compiles. It doesn't play, and reports an error\n- More Core Foundation names, and Common Crypto's key derivation header brings the others along\n\nChecked: UIKit's 7 test programs, simbuild's 172 tests, the tests of the Objective-C frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798890088.6607616
+   "since": 1798890088.6607616,
+   "ok": "ae836072947c82430dac81b473899463795a8d71",
+   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0"
   },
   {
    "pr": 1000402,
@@ -148,23 +150,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798891878.0448484,
-  "beat": 1798891878.0448484
+  "since": 1798891882.2723844,
+  "beat": 1798891882.272385
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "943c5a6b",
-   "kind": "check",
-   "prs": [
-    1000404
-   ],
-   "shas": [
-    "ae836072947c82430dac81b473899463795a8d71"
-   ],
-   "since": 1798890097.3803744,
-   "beat": 1798891848.9515252
-  },
   {
    "by": "e3105086",
    "kind": "check",
