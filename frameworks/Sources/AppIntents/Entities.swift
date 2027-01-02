@@ -71,6 +71,15 @@ extension CSSearchableIndex {
   public func deleteAppEntities<Entity: IndexedEntity>(identifiedBy identifiers: [Entity.ID], ofType type: Entity.Type) async throws { try await deleteSearchableItems(withIdentifiers: identifiers.map { EntityIdentifier(for: type, identifier: $0).identifier }) }
   public func deleteAppEntities<Entity: IndexedEntity>(ofType type: Entity.Type) async throws { try await deleteSearchableItems(withDomainIdentifiers: ["\(type)"]) }
 }
+extension CSSearchableItem {
+  public convenience init<Entity: IndexedEntity>(appEntity: Entity, priority: Int = 0) {
+    let id = EntityIdentifier(for: appEntity)
+    self.init(uniqueIdentifier: id.identifier, domainIdentifier: "\(Entity.self)", attributeSet: appEntity.attributeSet); _entity = id
+  }
+  /// Ties an item that an app describes itself to one of its entities. The item keeps its own words, and the priority changes nothing here.
+  public func associateAppEntity<Entity: IndexedEntity>(_ entity: Entity, priority: Int = 0) { _entity = EntityIdentifier(for: entity) }
+  public var relatedAppEntityIdentifier: EntityIdentifier? { _entity as? EntityIdentifier }
+}
 /// A property that Shortcuts can read. It holds a value, or asks for one when it's read.
 @propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable, _IndexedProperty {
   private var stored: Value?

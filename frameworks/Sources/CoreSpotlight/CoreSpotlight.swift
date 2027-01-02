@@ -54,6 +54,8 @@ open class CSSearchableItem: NSObject, @unchecked Sendable {
   public init(uniqueIdentifier: String?, domainIdentifier: String?, attributeSet: CSSearchableItemAttributeSet) {
     self.uniqueIdentifier = uniqueIdentifier ?? UUID().uuidString; self.domainIdentifier = domainIdentifier; self.attributeSet = attributeSet
   }
+  /// The app's entity behind this item, which AppIntents fills in
+  public var _entity: (any Sendable)?
 }
 
 public struct CSIndexError: Error, Hashable, CustomNSError, Sendable {

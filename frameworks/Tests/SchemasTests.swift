@@ -88,6 +88,10 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
       return ids
     }
     same(try await find("creator == 'Ada'"), ["1"], "found")
+    let item = CSSearchableItem(uniqueIdentifier: "memo", domainIdentifier: nil, attributeSet: CSSearchableItemAttributeSet(contentType: .text))
+    check(item.relatedAppEntityIdentifier == nil, "no entity yet"); item.associateAppEntity(soup)
+    same(item.relatedAppEntityIdentifier, EntityIdentifier(for: soup), "an item's entity"); same(item.uniqueIdentifier, "memo", "its own name stays")
+    let made = CSSearchableItem(appEntity: soup); same(made.attributeSet.creator, "Ada", "an item from an entity"); same(made.relatedAppEntityIdentifier?.identifier, "1", "and which one")
     func type(_ text: String) async throws -> [String] {
       let context = CSUserQueryContext(); context.maxSuggestionCount = 1; var all: [String] = []
       for try await one in CSUserQuery(userQueryString: text, userQueryContext: context).responses { switch one { case .item(let item): all.append("item " + item.id); case .suggestion(let s): all.append("goes on to " + s.id) } }

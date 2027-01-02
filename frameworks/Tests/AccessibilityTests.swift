@@ -5,6 +5,10 @@ import Foundation
 @main struct Tests {
   static func main() {
     let formula: [AXMathExpression] = [AXMathExpressionIdentifier(content: "x"), AXMathExpressionOperator(content: "="), AXMathExpressionFraction(numeratorExpression: AXMathExpressionNumber(content: "1"), denimonatorExpression: AXMathExpressionRoot(radicandExpressions: [AXMathExpressionNumber(content: "2")], rootIndexExpression: AXMathExpression()))]
+    typealias Level = AttributeScopes.AccessibilityAttributes.HeadingLevelAttribute.HeadingLevel
+    var title = AttributedString("Title"); title.accessibilityHeadingLevel = Level(rawValue: 2) ?? .unspecified; title.accessibilityTextualContext = .sourceCode
+    same(title.runs.first?.accessibilityHeadingLevel, .h2, "a heading's level"); same(title.accessibilityTextualContext, .sourceCode, "a context")
+    same(AttributeContainer().accessibilityHeadingLevel(.h3).accessibilityHeadingLevel, .h3, "in a container"); check(Level(rawValue: 7) == nil, "no such level")
     let row = AXMathExpressionRow(expressions: formula); same(row.expressions.count, 3, "a formula"); same((row.expressions[0] as? AXMathExpressionIdentifier)?.content, "x", "its first part")
     let power = AXMathExpressionSubSuperscript(baseExpression: [formula[0]], subscriptExpressions: [], superscriptExpressions: [AXMathExpressionNumber(content: "2")]); check(power.baseExpression === formula[0], "a base")
     let content = AXCustomContent(label: "Size", value: "Large"); content.importance = .high

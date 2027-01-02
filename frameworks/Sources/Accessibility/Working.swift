@@ -118,21 +118,35 @@ extension AttributeScopes {
   public var accessibility: AccessibilityAttributes.Type { AccessibilityAttributes.self }
   public struct AccessibilityAttributes: AttributeScope {
     public let accessibilitySpeechAnnouncementPriority: AnnouncementPriorityAttribute
-    public let accessibilitySpeechPhoneticNotation: PhoneticNotationAttribute
+    public let accessibilitySpeechPhoneticNotation: IPANotationAttribute
     public let accessibilitySpeechAdjustedPitch: AdjustedPitchAttribute
     public let accessibilitySpeechIncludesPunctuation: IncludesPunctuationAttribute
-    public let accessibilitySpeechSpellsOutCharacters: SpellsOutCharactersAttribute
-    public let accessibilitySpeechAnnouncementsQueued: AnnouncementsQueuedAttribute
+    public let accessibilitySpeechSpellsOutCharacters: SpellOutAttribute
+    public let accessibilitySpeechAnnouncementsQueued: QueueAnnouncementAttribute
+    public let accessibilitySpeechSSML: SpeechSSMLAttribute
+    public let accessibilityHeadingLevel: HeadingLevelAttribute
+    public let accessibilityTextCustom: TextCustomAttribute
+    public let accessibilityTextualContext: TextualContextAttribute
     public let foundation: FoundationAttributes
+    public enum SpeechSSMLAttribute: AttributedStringKey { public typealias Value = String; public static let name = "Accessibility.SpeechSSML" }
+    public enum TextCustomAttribute: AttributedStringKey { public typealias Value = [String]; public static let name = "Accessibility.TextCustom" }
+    public enum HeadingLevelAttribute: CodableAttributedStringKey {
+      public enum HeadingLevel: Int, Codable, Hashable, Sendable { case unspecified, h1, h2, h3, h4, h5, h6 }
+      public typealias Value = HeadingLevel; public static let name = "Accessibility.HeadingLevel"
+    }
+    public enum TextualContextAttribute: CodableAttributedStringKey {
+      public enum TextualContext: String, Codable, Hashable, Sendable { case console, fileSystem, messaging, narrative, plain, sourceCode, spreadsheet, wordProcessing }
+      public typealias Value = TextualContext; public static let name = "Accessibility.TextualContext"
+    }
     public enum AnnouncementPriorityAttribute: AttributedStringKey {
       public enum AnnouncementPriority: Int, Hashable, Sendable { case low, `default`, high }
       public typealias Value = AnnouncementPriority; public static let name = "Accessibility.AnnouncementPriority"
     }
-    public enum PhoneticNotationAttribute: AttributedStringKey { public typealias Value = String; public static let name = "Accessibility.PhoneticNotation" }
+    public enum IPANotationAttribute: AttributedStringKey { public typealias Value = String; public static let name = "Accessibility.PhoneticNotation" }
     public enum AdjustedPitchAttribute: AttributedStringKey { public typealias Value = Double; public static let name = "Accessibility.AdjustedPitch" }
     public enum IncludesPunctuationAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.IncludesPunctuation" }
-    public enum SpellsOutCharactersAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.SpellsOutCharacters" }
-    public enum AnnouncementsQueuedAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.AnnouncementsQueued" }
+    public enum SpellOutAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.SpellsOutCharacters" }
+    public enum QueueAnnouncementAttribute: AttributedStringKey { public typealias Value = Bool; public static let name = "Accessibility.AnnouncementsQueued" }
   }
 }
 extension AttributeDynamicLookup {
