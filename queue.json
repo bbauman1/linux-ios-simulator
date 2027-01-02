@@ -109,7 +109,9 @@
    "sha": "7e95ea99fdfebe543f9e24a41392dcdf388885b3",
    "title": "Segues of list rows, font features and measured text",
    "body": "More example apps of open source UIKit libraries run, and text follows new measurements from Apple's simulator.\n\n- **Storyboards:** a page can perform the segue of a list row before any row exists (SwiftCharts). Keys of Info.plist that end in `~iphone` or `~ipad` go before the plain ones, also for the main storyboard.\n- **Fonts:** font features chosen in a descriptor (old style numbers, small capitals and so on) are drawn.\n- **Text, as measured on iOS 18.0 and 27.2:** text taller than its label is centered and cut at the label's edges. `UIFontMetrics` scales by the space between lines and gives whole sizes.\n- **Gradients** reach their end points also when the first or last color lies further in.\n- **Outlets** accept a class of the same name from another module of the app, as LTMorphingLabel's example needs.\n- **Names:** `CGRectDivide`, older underline names, older Foundation version numbers, `MobileCoreServices/UTCoreTypes.h`, `AvailabilityInternal.h`, and `_backgroundView` of navigation bars, which KMNavigationBarTransition reads.\n\nChecked: all Objective-C tests of UIKit, the renderer's tests and all 99 Swift tests pass. Four test apps were compared with Apple's pictures after the text change; none got worse.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798881060.7089078
+   "since": 1798881060.7089078,
+   "ok": "7e95ea99fdfebe543f9e24a41392dcdf388885b3",
+   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
   },
   {
    "pr": 1000373,
@@ -160,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798882031.5841222,
-  "beat": 1798882031.5841222
+  "since": 1798882044.8878806,
+  "beat": 1798882044.8878806
  },
  "limit": 8,
  "runs": [
@@ -200,18 +202,6 @@
    ],
    "since": 1798881028.2473502,
    "beat": 1798881994.5999463
-  },
-  {
-   "by": "004847f1",
-   "kind": "check",
-   "prs": [
-    1000372
-   ],
-   "shas": [
-    "7e95ea99fdfebe543f9e24a41392dcdf388885b3"
-   ],
-   "since": 1798881071.170187,
-   "beat": 1798881948.9205947
   },
   {
    "by": "8b956f9c",
