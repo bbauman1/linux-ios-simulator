@@ -37,7 +37,7 @@ import Testing
         #expect(paint(VStack { Text("a") }.foregroundStyle(HierarchicalShapeStyle.secondary.opacity(0.5))) != nil)
     }
     @Test func filtersAtRestChangeNothing() {
-        #expect([ColorMatrix.hueRotation(0), .saturation(1), .brightness(0), .contrast(1)].allSatisfy(\.changesNothing))
-        #expect(![ColorMatrix.saturation(1.01), .brightness(0.01), .hueRotation(0.01), .invert].contains(where: \.changesNothing))
+        for resting: ColorMatrix in [.hueRotation(0), .saturation(1), .brightness(0), .contrast(1)] { #expect(resting.changesNothing) }
+        for other: ColorMatrix in [.saturation(1.01), .brightness(0.01), .hueRotation(0.01), .invert] { #expect(!other.changesNothing) }
     }
 }
