@@ -119,30 +119,6 @@ public enum CTFontManagerAutoActivationSetting: UInt32, Sendable {
   case enabled
   case promptUser
 }
-public enum CTRubyAlignment: UInt8, Sendable {
-  case auto = 0
-  case start = 1
-  case center = 2
-  case end = 3
-  case distributeLetter = 4
-  case distributeSpace = 5
-  case lineEdge = 6
-  case invalid = 255
-}
-public enum CTRubyOverhang: UInt8, Sendable {
-  case auto = 0
-  case start = 1
-  case end = 2
-  case none = 3
-  case invalid = 255
-}
-public enum CTRubyPosition: UInt8, Sendable {
-  case before
-  case after
-  case interCharacter
-  case inline
-  case count
-}
 public struct AnchorPoint: @unchecked Sendable {
   public var x: Int16 = 0
   public var y: Int16 = 0
@@ -643,8 +619,6 @@ public struct ALMXHeader: @unchecked Sendable {
   private var _lookup: SFNTLookupTable?; public var lookup: SFNTLookupTable { get { _lookup ?? SFNTLookupTable() } set { _lookup = newValue } }
   public init() {  }
 }
-open class CTRubyAnnotation: NSObject, @unchecked Sendable {
-}
 public protocol CTAdaptiveImageProviding {
   func image(forProposedSize: CGSize, scaleFactor: CGFloat, imageOffset: UnsafeMutablePointer<CGPoint>, imageSize: UnsafeMutablePointer<CGSize>) -> CGImage?
 }
@@ -653,7 +627,22 @@ extension CTAdaptiveImageProviding {
 }
 public func CTFontCopyDefaultCascadeListForLanguages(_ a: CTFont, _ b: CFArray?) -> CFArray? { _idle(); return nil }
 public func CTFontCopyLocalizedName(_ a: CTFont, _ b: CFString, _ c: UnsafeMutablePointer<Unmanaged<CFString>?>?) -> CFString? { _idle(); return nil }
-public func CTFontCopyCharacterSet(_ a: CTFont) -> CFCharacterSet { _missing("CTFontCopyCharacterSet") }
+public func CTFontCopyCharacterSet(_ a: CTFont) -> CFCharacterSet {
+  let set = NSMutableCharacterSet(); var units = [UniChar](repeating: 0, count: 0x10000), glyphs = [CGGlyph](repeating: 0, count: 0x10000)
+  for plane in [UInt32(0), 1, 2] {
+    // One code point each: 65,536 units of the first plane, and pairs of the others in two halves
+    for half in 0..<(plane == 0 ? 1 : 2) {
+      let count = plane == 0 ? 0x10000 : 0x8000, from = plane << 16 + UInt32(half * count)
+      if plane == 0 { for i in 0..<count { units[i] = UniChar(i) } } else { for i in 0..<count { let v = from + UInt32(i) - 0x10000; units[2 * i] = UniChar(0xD800 + v >> 10); units[2 * i + 1] = UniChar(0xDC00 + v & 0x3FF) } }
+      _ = CTFontGetGlyphsForCharacters(a, units, &glyphs, units.count); var start: Int?
+      for i in 0...count {
+        let has = i < count && (plane > 0 || !(0xD800...0xDFFF).contains(i)) && glyphs[plane == 0 ? i : 2 * i] != 0
+        if has, start == nil { start = i } else if !has, let s = start { set.addCharacters(in: NSRange(location: Int(from) + s, length: i - s)); start = nil }
+      }
+    }
+  }
+  return set
+}
 public func CTFontGetStringEncoding(_ a: CTFont) -> CFStringEncoding { _missing("CTFontGetStringEncoding") }
 public func CTFontCopySupportedLanguages(_ a: CTFont) -> CFArray { _idle(); return NSArray() }
 public func CTFontGetBoundingBox(_ a: CTFont) -> CGRect { _idle(); return .zero }
@@ -745,7 +734,7 @@ public func CTFontCollectionCreateMatchingFontDescriptorsWithOptions(_ a: CTFont
 public func CTFontCollectionCreateMatchingFontDescriptorsForFamily(_ a: CTFontCollection, _ b: CFString, _ c: CFDictionary?) -> CFArray? { _idle(); return nil }
 public func CTFontCollectionCopyFontAttribute(_ a: CTFontCollection, _ b: CFString, _ c: CTFontCollectionCopyOptions) -> CFArray { _idle(); return NSArray() }
 public func CTFontCollectionCopyFontAttributes(_ a: CTFontCollection, _ b: CFSet, _ c: CTFontCollectionCopyOptions) -> CFArray { _idle(); return NSArray() }
-public func CTFontCollectionGetTypeID() -> CFTypeID { _missing("CTFontCollectionGetTypeID") }
+public func CTFontCollectionGetTypeID() -> CFTypeID { _cfTypeID(of: CTFontCollection.self) }
 nonisolated(unsafe) public let kCTFontCollectionRemoveDuplicatesOption: CFString = "kCTFontCollectionRemoveDuplicatesOption"
 public func CTFontDescriptorCreateCopyWithFamily(_ a: CTFontDescriptor, _ b: CFString) -> CTFontDescriptor? { _idle(); return nil }
 public func CTFontDescriptorCopyLocalizedAttribute(_ a: CTFontDescriptor, _ b: CFString, _ c: UnsafeMutablePointer<Unmanaged<CFString>?>?) -> CFTypeRef? { _idle(); return nil }
@@ -771,7 +760,7 @@ public let kCTFontClassMaskShift: Int = 28
 nonisolated(unsafe) public let kCTFramePathWidthAttributeName: CFString = "kCTFramePathWidthAttributeName"
 nonisolated(unsafe) public let kCTFrameClippingPathsAttributeName: CFString = "kCTFrameClippingPathsAttributeName"
 nonisolated(unsafe) public let kCTFramePathClippingPathAttributeName: CFString = "kCTFramePathClippingPathAttributeName"
-public func CTGlyphInfoGetTypeID() -> CFTypeID { _missing("CTGlyphInfoGetTypeID") }
+public func CTGlyphInfoGetTypeID() -> CFTypeID { _cfTypeID(of: CTGlyphInfo.self) }
 public func CTGlyphInfoCreateWithGlyphName(_ a: CFString, _ b: CTFont, _ c: CFString) -> CTGlyphInfo? { _idle(); return nil }
 public func CTGlyphInfoCreateWithGlyph(_ a: CGGlyph, _ b: CTFont, _ c: CFString) -> CTGlyphInfo? { _idle(); return nil }
 public func CTGlyphInfoCreateWithCharacterIdentifier(_ a: CGFontIndex, _ b: CTCharacterCollection, _ c: CFString) -> CTGlyphInfo? { _idle(); return nil }
@@ -820,9 +809,6 @@ public let kCTFontTableLtag: Int = 1819566439
 public let kCTFontTableMATH: Int = 1296127048
 nonisolated(unsafe) public let kCTFontVariationAxesAttribute: CFString = "kCTFontVariationAxesAttribute"
 nonisolated(unsafe) public let kCTHorizontalInVerticalFormsAttributeName: CFString = "kCTHorizontalInVerticalFormsAttributeName"
-nonisolated(unsafe) public let kCTRubyAnnotationAttributeName: CFString = "kCTRubyAnnotationAttributeName"
-nonisolated(unsafe) public let kCTRubyAnnotationScaleToFitAttributeName: CFString = "kCTRubyAnnotationScaleToFitAttributeName"
-nonisolated(unsafe) public let kCTRubyAnnotationSizeFactorAttributeName: CFString = "kCTRubyAnnotationSizeFactorAttributeName"
 public let kCTVersionNumber10_10: Int32 = 458752
 public let kCTVersionNumber10_11: Int32 = 524288
 public let kCTVersionNumber10_12: Int32 = 589824
@@ -863,14 +849,6 @@ public func CTFontManagerRequestFonts(_ a: CFArray, _ b: @escaping (CFArray) -> 
 public func CTFontManagerUnregisterFontDescriptors(_ a: CFArray, _ b: CTFontManagerScope, _ c: ((CFArray, Bool) -> Bool)?) { _idle() }
 public func CTFontManagerUnregisterFontURLs(_ a: CFArray, _ b: CTFontManagerScope, _ c: ((CFArray, Bool) -> Bool)?) { _idle() }
 public func CTGetCoreTextVersion() -> UInt32 { _idle(); return 0 }
-public func CTRubyAnnotationCreate(_ a: CTRubyAlignment, _ b: CTRubyOverhang, _ c: CGFloat, _ d: UnsafeMutablePointer<Unmanaged<CFString>?>) -> CTRubyAnnotation { _idle(); return CTRubyAnnotation() }
-public func CTRubyAnnotationCreateCopy(_ a: CTRubyAnnotation) -> CTRubyAnnotation { _idle(); return CTRubyAnnotation() }
-public func CTRubyAnnotationCreateWithAttributes(_ a: CTRubyAlignment, _ b: CTRubyOverhang, _ c: CTRubyPosition, _ d: CFString, _ e: CFDictionary) -> CTRubyAnnotation { _idle(); return CTRubyAnnotation() }
-public func CTRubyAnnotationGetAlignment(_ a: CTRubyAnnotation) -> CTRubyAlignment { _idle(); return .auto }
-public func CTRubyAnnotationGetOverhang(_ a: CTRubyAnnotation) -> CTRubyOverhang { _idle(); return .none }
-public func CTRubyAnnotationGetSizeFactor(_ a: CTRubyAnnotation) -> CGFloat { _idle(); return 0 }
-public func CTRubyAnnotationGetTextForPosition(_ a: CTRubyAnnotation, _ b: CTRubyPosition) -> CFString? { _idle(); return nil }
-public func CTRubyAnnotationGetTypeID() -> CFTypeID { _missing("CTRubyAnnotationGetTypeID") }
 public func CTFontCopyNameForGlyph(_ font: CTFont, _ glyph: CGGlyph) -> CFString? { CTFontCopyGraphicsFont(font, nil).name(for: glyph) }
 public func CTFontDrawImageFromAdaptiveImageProviderAtPoint(_ a: CTFont, _ b: any CTAdaptiveImageProviding, _ c: CGPoint, _ d: CGContext) { _idle() }
 public func CTFontGetTypographicBoundsForAdaptiveImageProvider(_ a: CTFont, _ b: (any CTAdaptiveImageProviding)?) -> CGRect { _idle(); return .zero }

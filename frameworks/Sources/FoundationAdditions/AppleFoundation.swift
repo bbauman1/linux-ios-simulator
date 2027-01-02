@@ -17,7 +17,7 @@ extension URL {
 }
 
 // Linux has no length in its socket addresses. What is written is ignored.
-extension sockaddr { @_disfavoredOverload public var sa_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr { @_disfavoredOverload public var sa_len: UInt8 { get { Int32(sa_family) == AF_INET6 ? 28 : Int32(sa_family) == AF_UNIX ? 110 : UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_in { @_disfavoredOverload public var sin_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_in6 { @_disfavoredOverload public var sin6_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_un { @_disfavoredOverload public var sun_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }

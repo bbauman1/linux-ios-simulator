@@ -372,8 +372,8 @@ extension UISlider.TrackConfiguration {
 extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
 
 extension UIGraphicsPDFRenderer {
-    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
-        try pdfData(actions: actions).write(to: url, options: .atomic)
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: (UIGraphicsPDFRendererContext) -> Void) throws {
+        try withoutActuallyEscaping(actions) { try pdfData(actions: $0).write(to: url, options: .atomic) }
     }
 }
 
@@ -381,3 +381,25 @@ extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
 
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
+extension UIButton {
+    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
+    /// Kept, but never asked: there is no pointer.
+    public var pointerStyleProvider: PointerStyleProvider? {
+        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
+        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
+    }
+}
+@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
+private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+
+extension UISceneSessionActivationRequest {
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(role: role); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity?) { self.init(role: role, userActivity: userActivity, options: nil) }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(session: session); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity?) { self.init(session: session, userActivity: userActivity, options: nil) }
+}
