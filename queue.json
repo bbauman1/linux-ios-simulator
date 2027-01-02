@@ -113,6 +113,14 @@
    "title": "Metal passes only clear and average the rows that something is drawn in",
    "body": "Metal scenes with four samples a pixel spent much of their time on rows where nothing is drawn: the whole picture was cleared, and the whole picture was averaged at the end.\n\n- A render pass now clears each row when something is first drawn there. Rows that stay empty are filled once, in the finished picture, and the samples themselves only if the app keeps them.\n- The same for depth. What a later pass loads is as before.\n- This works for Metal in Objective-C and in Swift.\n\nA lit, textured ball over a full iPhone screen, four samples, CPU time over four cores: 146 to 114 ms with 4,096 triangles, 387 to 327 ms with 160,000. The pixels are identical.\n\nNew tests draw three passes that build on each other, with one sample and with four, and compare every pixel.",
    "since": 1798849545.6659634
+  },
+  {
+   "pr": 1000246,
+   "branch": "apps/objc-gaps",
+   "sha": "e801446166f567b6f4987be56a1f13f42f462150",
+   "title": "Keychain, sign-in and Safari pages for Objective-C packages",
+   "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.",
+   "since": 1798849583.6484046
   }
  ],
  "refused": {
@@ -138,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798849565.9464478,
-  "beat": 1798849565.946448
+  "since": 1798849585.645988,
+  "beat": 1798849585.6459885
  },
  "limit": 8,
  "runs": [
@@ -505,7 +513,7 @@
   1000227,
   1000230
  ],
- "last": 1000245,
+ "last": 1000246,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
