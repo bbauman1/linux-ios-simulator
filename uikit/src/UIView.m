@@ -238,7 +238,9 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (void)invalidateIntrinsicContentSize {
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
-  [self.superview.layer setNeedsLayout];
+  // Where constraints place the view, solving them lays the view around it out again, if anything moved. Apps do this in
+  // that view's layoutSubviews, which would never end otherwise.
+  if (!self.simPlacedByConstraints) [self.superview.layer setNeedsLayout];
 }
 
 #pragma mark Hierarchy

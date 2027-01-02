@@ -346,6 +346,7 @@ static BOOL SetVariable(id object, NSString *key, id value) {
   if (!object) {
     if ([c instancesRespondToSelector:@selector(initWithCoder:)]) {
       object = [(id<NSCoding>)[c alloc] initWithCoder:coder];
+      object = [object awakeAfterUsingCoder:coder];  // may give another object, such as a view from a file of its own
     } else {
       object = [c new];
       [self decode:node into:object];
@@ -731,7 +732,8 @@ static BOOL SetVariable(id object, NSString *key, id value) {
   NSMutableArray *triggers = objc_getAssociatedObject(object, &kTriggers) ?: [NSMutableArray new];
   [triggers addObject:trigger];
   objc_setAssociatedObject(object, &kTriggers, triggers, OBJC_ASSOCIATION_RETAIN);
-  if ([object isKindOfClass:[UITableViewCell class]]) { ((UITableViewCell *)object).simSelectTrigger = trigger; return; }  // the table fires it
+  // The table or grid fires it.
+  if ([object isKindOfClass:[UITableViewCell class]] || [object isKindOfClass:[UICollectionViewCell class]]) { ((UITableViewCell *)object).simSelectTrigger = trigger; return; }
   [self send:@selector(fire:) to:trigger from:object events:0];
 }
 

@@ -364,6 +364,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+- (BOOL)simPlacedByConstraints;
 /// The constraints in a subview that is solved alone have to be solved again. A view that gives it its size may have to do so again.
 - (void)simPartChanged:(UIView *)part;
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview

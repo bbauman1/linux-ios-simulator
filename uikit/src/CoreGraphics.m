@@ -290,6 +290,7 @@ void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *l, size_
 void CGContextSetAlpha(CGContextRef c, CGFloat a) { SIMPaintsAlpha(c, a); sr_context_set_alpha(C(c), a); }
 void CGContextSetBlendMode(CGContextRef c, CGBlendMode m) { sr_context_set_blend_mode(C(c), (SrBlendMode)m); }
 void CGContextSetShadowWithColor(CGContextRef c, CGSize o, CGFloat blur, CGColorRef k) { sr_context_set_shadow(C(c), sr_size(o.width, O(c)->_flipped ? -o.height : o.height), blur, SIMColor(k)); }
+void CGContextSetShadow(CGContextRef c, CGSize o, CGFloat blur) { sr_context_set_shadow(C(c), sr_size(o.width, O(c)->_flipped ? -o.height : o.height), blur, (SrColor){0, 0, 0, 1.0 / 3}); }
 
 void CGContextBeginPath(CGContextRef c) { O(c)->_path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); }
 #define T CGAffineTransform t = CGContextGetCTM(c)

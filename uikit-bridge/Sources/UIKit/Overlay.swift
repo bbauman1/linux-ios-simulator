@@ -26,7 +26,23 @@ func _argument<T>(_ i: Int) -> T {
 func _number(_ p: _P) -> NSNumber { NSNumber(value: so_number_double_value(p)) }
 
 /// The decoder that the storyboard loader passes to `init(coder:)`.
-final class _Coder: NSCoder { let p: _P; init(p: _P) { self.p = p; super.init() } }
+/// Views and controllers read what it knows themselves, so an app's own keys aren't in it: they give nil, as on iOS.
+final class _Coder: NSCoder {
+    let p: _P
+    init(p: _P) { self.p = p; super.init() }
+    override var allowsKeyedCoding: Bool { true }
+    override func containsValue(forKey key: String) -> Bool { false }
+    override func decodeObject() -> Any? { nil }
+    override func decodeObject(forKey key: String) -> Any? { nil }
+    override func decodeObject(of classes: [AnyClass]?, forKey key: String) -> Any? { nil }
+    override func decodePropertyList(forKey key: String) -> Any? { nil }
+    override func decodeBool(forKey key: String) -> Bool { false }
+    override func decodeInteger(forKey key: String) -> Int { 0 }
+    override func decodeInt32(forKey key: String) -> Int32 { 0 }
+    override func decodeInt64(forKey key: String) -> Int64 { 0 }
+    override func decodeFloat(forKey key: String) -> Float { 0 }
+    override func decodeDouble(forKey key: String) -> Double { 0 }
+}
 func _ns(_ c: NSCoder) -> _P? { (c as? _Coder)?.p }
 func _coder(_ p: _P) -> NSCoder { _Coder(p: p) }
 

@@ -152,3 +152,28 @@ private func asObject(_ key: Any) -> NSObject { key as? NSObject ?? (key as! Any
 // Lists of values that aren't objects, which Apple's compilers wrap by themselves
 extension NSArray { @_disfavoredOverload public convenience init(objects elements: Any...) { self.init(array: elements) } }
 #endif
+
+/// An array of pointers, also empty ones. Weak ones become nil with their object.
+open class NSPointerArray: NSObject {
+  public typealias Options = NSPointerFunctions.Options
+  private var items: [Held?] = []
+  private let options: Options
+  public init(options: Options = []) { self.options = options; super.init() }
+  public override convenience init() { self.init(options: []) }
+  open class func strongObjects() -> NSPointerArray { .init() }
+  open class func weakObjects() -> NSPointerArray { .init(options: .weakMemory) }
+  private func held(_ pointer: UnsafeMutableRawPointer?) -> Held? {
+    pointer.map { Held(Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue(), weakly: options.contains(.weakMemory)) }
+  }
+  open var allObjects: [Any] { items.compactMap { $0?.object } }
+  open var count: Int {
+    get { items.count }
+    set { if newValue < items.count { items.removeLast(items.count - newValue) } else { items += Array(repeating: nil, count: newValue - items.count) } }
+  }
+  open func pointer(at index: Int) -> UnsafeMutableRawPointer? { items[index]?.object.map { Unmanaged.passUnretained($0).toOpaque() } }
+  open func addPointer(_ pointer: UnsafeMutableRawPointer?) { items.append(held(pointer)) }
+  open func insertPointer(_ item: UnsafeMutableRawPointer?, at index: Int) { items.insert(held(item), at: index) }
+  open func replacePointer(at index: Int, withPointer item: UnsafeMutableRawPointer?) { items[index] = held(item) }
+  open func removePointer(at index: Int) { items.remove(at: index) }
+  open func compact() { items.removeAll { $0?.object == nil } }
+}

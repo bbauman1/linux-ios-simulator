@@ -84,6 +84,29 @@ static void TestOfferedElements(void) {
   w.hidden = YES;
 }
 // Libraries set a line spacing below zero, which counts as none. Keys that only iOS has are left alone.
+@interface Restless : UIView { @public UILabel *_part; int _times; }
+@end
+@implementation Restless
+- (void)layoutSubviews { _times++; [_part invalidateIntrinsicContentSize]; [_part layoutIfNeeded]; [super layoutSubviews]; }
+@end
+// A view that invalidates its part's size in each layout comes to rest, and still follows a size that did change.
+static void TestLayoutComesToRest(void) {
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  Restless *r = [[Restless alloc] initWithFrame:CGRectMake(0, 100, 300, 300)];
+  r->_part = [UILabel new]; r->_part.text = @"short"; r->_part.translatesAutoresizingMaskIntoConstraints = NO;
+  [r addSubview:r->_part];
+  [NSLayoutConstraint activateConstraints:@[ [r->_part.leadingAnchor constraintEqualToAnchor:r.leadingAnchor], [r->_part.topAnchor constraintEqualToAnchor:r.topAnchor] ]];
+  [page.view addSubview:r];
+  SIMHostAdvance(0.5);
+  int before = r->_times;
+  CGFloat width = r->_part.frame.size.width;
+  SIMHostAdvance(0.5);
+  CHECK(r->_times == before, "%d more", r->_times - before);
+  r->_part.text = @"a much longer text";
+  SIMHostAdvance(0.1);
+  CHECK(r->_part.frame.size.width > width + 30 && r->_times > before);
+}
 static void TestSmallLeniencies(void) {
   NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
   CGFloat (^high)(CGFloat) = ^CGFloat(CGFloat spacing) {
@@ -96,6 +119,9 @@ static void TestSmallLeniencies(void) {
   UIVisualEffectView *e = [UIVisualEffectView new];
   [e setValue:@"bars" forKey:@"groupName"];
   CHECK([[e valueForKey:@"groupName"] isEqual:@"bars"]);
+  CALayer *l = [CALayer new];
+  [l setValue:@3 forKeyPath:@"transform.scale.xy"];
+  CHECK(l.transform.m11 == 3 && l.transform.m22 == 3 && [[l valueForKeyPath:@"transform.scale.xy"] doubleValue] == 3);
 }
 static void TestStatusBar(NSString *dir) {
   BarPage *page = [BarPage new];
@@ -14054,7 +14080,7 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
-    TestOfferedElements(); TestSmallLeniencies(); TestStatusBar(dir);
+    TestOfferedElements(); TestSmallLeniencies(); TestLayoutComesToRest(); TestStatusBar(dir);
     TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);

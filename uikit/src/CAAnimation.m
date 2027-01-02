@@ -135,6 +135,7 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
 };
 enum { kMax = 64 };
 static BOOL KeyNamed(NSString *path, SIMKey *out) {
+  if ([path hasSuffix:@"ransform.scale.xy"]) path = [path substringToIndex:path.length - 3];  // both at once, as libraries of pulses ask for
   const char *s = path.UTF8String;
   // The renderer blurs a layer by one number, whatever name the filter has.
   for (size_t i = 0; s && i < sizeof kKeys / sizeof *kKeys; i++) if (!strcmp(kKeys[i].name, s)) { *out = kKeys[i].key; return YES; }

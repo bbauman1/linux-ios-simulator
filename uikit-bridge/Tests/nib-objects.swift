@@ -4,6 +4,11 @@ import Foundation
 class Manager: UIPercentDrivenInteractiveTransition { weak var x: NSObject?; var n = 4; lazy var link: CADisplayLink = CADisplayLink(target: self, selector: #selector(tick)); @objc func tick() {} }
 class Owner: NSObject { @IBOutlet var manager: Manager!; @IBOutlet var plain: Plain! }
 class Plain: NSObject { var n = 5 }
+/// Reads a key of its own, which a storyboard doesn't have.
+class Box: UIView {
+    var read = "never"
+    required init?(coder: NSCoder) { super.init(coder: coder); read = "\(coder.decodeObject(forKey: "mine") as? String ?? "nil") \(coder.decodeBool(forKey: "on")) \(coder.containsValue(forKey: "mine"))" }
+}
 @objc(TSTNamed) class Named: NSObject { var n = 8 }
 enum Framework { class Plain: NSObject { var n = 6 }; class Manager: NSObject { var n = 7 } }
 @main class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -22,6 +27,8 @@ enum Framework { class Plain: NSObject { var n = 6 }; class Manager: NSObject { 
         precondition(o.plain === twin && o.plain.n == 6)
         o.setValue(Framework.Manager(), forKey: "manager")
         precondition(o.manager == nil)
+        let box = UINib(data: try! JSONSerialization.data(withJSONObject: ["version": 1, "objects": [["class": "UIView", "customClass": "Box", "customModule": "test", "id": "e"]]]), bundle: nil).instantiate(withOwner: nil, options: nil)
+        precondition((box.first as? Box)?.read == "nil false false", "\(box)")
         m.tick()
         print("storyboard-objects: passed")
         exit(0)

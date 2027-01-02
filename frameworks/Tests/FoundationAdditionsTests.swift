@@ -229,6 +229,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   static func collections() {
+    let list = NSPointerArray.weakObjects(), stays = Thing()
+    func raw(_ t: Thing) -> UnsafeMutableRawPointer { Unmanaged.passUnretained(t).toOpaque() }
+    autoreleasepool { let short = Thing(); list.addPointer(raw(short)); list.addPointer(nil); list.insertPointer(raw(stays), at: 1); withExtendedLifetime(short) {} }
+    same(list.count, 3, "three pointers"); check(list.pointer(at: 0) == nil && list.pointer(at: 1) == raw(stays), "the weak pointer is empty")
+    list.compact(); same(list.count, 1, "one is left"); check(list.allObjects.first as? Thing === stays, "the right one")
     let weak = NSHashTable<Thing>.weakObjects(), kept = Thing()
     autoreleasepool { let short = Thing(); weak.add(short); weak.add(kept); weak.add(kept); same(weak.count, 2, "two objects"); withExtendedLifetime(short) {} }
     same(weak.count, 1, "the weak one is gone"); check(weak.contains(kept), "the other is not")

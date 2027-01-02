@@ -499,6 +499,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   SIMLayoutState *s = self.simLayoutIfLoaded;
   if (r == self && up && s && s->_used) MarkRoot(RootOf(up));  // constraints outside may name it too
 }
+- (BOOL)simPlacedByConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s && s->_hasSolved && !s->_translates; }
 - (void)simLayoutJoined:(UIView *)v {
   if (!UsesLayout(v)) return;
   if (!IsRoot(v)) { [self simMarkLayoutDirty]; return; }

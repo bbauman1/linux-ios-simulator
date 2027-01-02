@@ -488,6 +488,9 @@ final class Rewriter: SyntaxVisitor {
         if module[path.joined(separator: ".")]?.parent.hasSuffix("NSManagedObject") == true, isUnavailable(n), [[], ["context"]].contains(labels(n.signature.parameterClause)) {
             edits.append((range(n), String(repeating: "\n", count: n.trimmedDescription.filter { $0 == "\n" }.count))); return .skipChildren
         }
+        // Core Data makes objects of the app's class through this one, which Swift only allows if it is required.
+        if module[path.joined(separator: ".")]?.parent.hasSuffix("NSManagedObject") == true, labels(n.signature.parameterClause) == ["context"],
+           !n.modifiers.contains(where: { ["required", "override"].contains($0.name.text) }) { edits.append((range(n.initKeyword), "required init")) }
         return .visitChildren
     }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {

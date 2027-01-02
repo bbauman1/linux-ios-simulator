@@ -807,6 +807,8 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   [self selectItemAtIndexPath:p animated:NO scrollPosition:UICollectionViewScrollPositionNone];
   [self simUnhighlight:p];
   for (NSIndexPath *o in before) if (![o isEqual:p] && [d respondsToSelector:@selector(collectionView:didDeselectItemAtIndexPath:)]) [d collectionView:self didDeselectItemAtIndexPath:o];
+  UICollectionViewCell *picked = [self cellForItemAtIndexPath:p];
+  [picked.simSelectTrigger performSelector:@selector(fire:) withObject:picked];
   if ([d respondsToSelector:@selector(collectionView:didSelectItemAtIndexPath:)]) [d collectionView:self didSelectItemAtIndexPath:p];
   if (!_editing && [d respondsToSelector:@selector(collectionView:performPrimaryActionForItemAtIndexPath:)] &&
       (![d respondsToSelector:@selector(collectionView:canPerformPrimaryActionForItemAtIndexPath:)] || [d collectionView:self canPerformPrimaryActionForItemAtIndexPath:p])) [d collectionView:self performPrimaryActionForItemAtIndexPath:p];

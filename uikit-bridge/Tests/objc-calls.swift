@@ -28,6 +28,12 @@ final class Record: NSManagedObject {
     @available(*, unavailable) init() { fatalError() }
     @available(*, unavailable) convenience init(context: NSManagedObjectContext) { fatalError() }
 }
+/// Takes the place of Core Data's own, which is a convenience initializer on iOS.
+final class Entry: NSManagedObject {
+    var made = "entity"
+    init(context: NSManagedObjectContext) { super.init(entity: NSEntityDescription.entity(forEntityName: "Entry", in: context)!, insertInto: context); made = "context" }
+    override init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) { super.init(entity: entity, insertInto: context) }
+}
 /// Its extension for another system must not leave anything in the class.
 class Editor: UITextView {}
 #if NEVER
@@ -93,10 +99,12 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         check(!(Silent() as NSObjectProtocol).responds(to: #selector(Answering.answer(_:))), "an optional method that isn't there")
         let entity = NSEntityDescription(), id = NSAttributeDescription(), model = NSManagedObjectModel()
         entity.name = "Record"; entity.managedObjectClassName = NSStringFromClass(Record.self); id.name = "id"; id.attributeType = .stringAttributeType
-        entity.properties = [id]; model.entities = [entity]
+        entity.properties = [id]
+        let second = NSEntityDescription(); second.name = "Entry"; second.managedObjectClassName = NSStringFromClass(Entry.self); model.entities = [entity, second]
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         context.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
         check(Record(context: context, id: "x")?.id == "x", "a managed object with initializers of its own")
+        check(Entry(context: context).made == "context", "a managed object that takes only the context")
         check(Page<Int>().parts() == 1 && Lines().count() == 1, "private types in a generic one")
         let layer = CALayer(); layer.opacity = 0.5
         check(opacity(of: layer) == 0.5, "a value of an unknown object")

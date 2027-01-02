@@ -204,6 +204,9 @@ CG_EXTERN void CGContextSetMiterLimit(CGContextRef c, CGFloat limit);
 CG_EXTERN void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *_Nullable lengths, size_t count);
 CG_EXTERN void CGContextSetAlpha(CGContextRef c, CGFloat a);
 CG_EXTERN void CGContextSetBlendMode(CGContextRef c, CGBlendMode mode);
+#ifndef __swift__
+CG_EXTERN void CGContextSetShadow(CGContextRef c, CGSize offset, CGFloat blur);  // black at a third
+#endif
 CG_EXTERN void CGContextSetShadowWithColor(CGContextRef c, CGSize offset, CGFloat blur, CGColorRef _Nullable color);
 CG_EXTERN void CGContextBeginPath(CGContextRef c);
 CG_EXTERN void CGContextMoveToPoint(CGContextRef c, CGFloat x, CGFloat y);

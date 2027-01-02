@@ -46,6 +46,9 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer, 
 @property(nonatomic, readonly) UIColor *simBackground;
 - (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)path leading:(BOOL)leading;
 @end
+@interface UICollectionViewCell ()
+@property(nonatomic, strong) id simSelectTrigger;  // has fire:, for a segue from the cell
+@end
 @interface UICollectionReusableView ()
 @property(nonatomic, strong) UIListSeparatorConfiguration *simSeparator;
 @property(nonatomic, copy) NSString *simReuse, *simKind;
