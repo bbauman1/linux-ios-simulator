@@ -94,6 +94,14 @@
    "title": "Pictures from an app's own pixels: fewer copies, always the latest pixels, and faster 3D charts",
    "body": "Apps that make a picture from their own pixels in every frame, such as games, emulators and video filters, spent more time on copying than on anything else.\n\n- A `CGImage` from a data provider is copied once, by the renderer and on all cores. Before, it was copied up to four times, mostly on one core. Blue first, without alpha, gray and alpha only are turned into the renderer's order on the way.\n- `CGDataProvider(dataInfo:data:size:releaseData:)` in Swift keeps the app's memory until the provider is released, as in Objective-C, and doesn't copy it.\n- What an app writes into the memory of a bitmap context itself is in the next image of that context. Before, every image after the first showed the first one, until something was drawn with Core Graphics.\n- An image keeps the data provider that it handed out, as on iOS, so apps can ask for one pixel at a time. Reading the pixels takes 1 ms for a full screen, was 11.\n- Large memory that an app asks for again in every frame is kept (up to 64 MB) instead of handed back to the system and cleared anew.\n- 3D charts are painted by the renderer, with many samples at once. The picture differs from before by at most one step of 255.\n\nOn four cores: a full iPhone screen from `Data` through a provider to an image 6 to 10 ms, now 3 to 4. A 3D surface of 8,192 triangles over 1100 x 1100 pixels 14 ms of CPU time, now 6.\n\nNew tests write into contexts of each format between images. Others compare every pixel for each order of colors, and triangles in space that cover each other, with and without see-through ones.",
    "since": 1798854593.146491
+  },
+  {
+   "pr": 1000258,
+   "branch": "apps/untried-swiftui-5",
+   "sha": "497694fc627e7f08e69b359baebf43dcbcf73be2",
+   "title": "Large apps with Objective-C link again",
+   "body": "Large apps with Objective-C didn't link: `ld.lld: cannot open libswiftIOSurface.so: Cannot allocate memory`.\n\nEvery Swift object names the libraries it needs, and the linker opens a library again for each of them, until Linux's limit of 65,530 mapped files is reached. simbuild already keeps each name once with stock Swift, through a setting of its driver. The compiler for Objective-C has the older driver, which ignores that setting. simbuild now asks that driver which two programs it would run (`-driver-print-jobs`) and runs them itself, with the list cleaned in between.\n\nFound with an app of 2,629 objects, which now links in 2 seconds. The test links with stock Swift's older driver.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798854949.4999874
   }
  ],
  "refused": {
@@ -119,8 +127,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798854955.0359051,
-  "beat": 1798854955.0359054
+  "since": 1798854959.7744026,
+  "beat": 1798854959.7744026
  },
  "limit": 8,
  "runs": [
@@ -434,7 +442,7 @@
   1000254,
   1000250
  ],
- "last": 1000257,
+ "last": 1000258,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
