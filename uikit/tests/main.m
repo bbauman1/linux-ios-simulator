@@ -1715,6 +1715,12 @@ static void TestTallText(void) {
   said = SIMLabelSaying(high, @"Moved");
   CHECK(fabs([said convertRect:said.bounds toView:high].origin.y - (rest - 5)) < 0.01);
   CHECK([high titleVerticalPositionAdjustmentForBarMetrics:UIBarMetricsDefault] == -5);
+  // A compact date picker that is taller than it needs keeps its fields 36 high in the middle.
+  UIDatePicker *when = [[UIDatePicker alloc] initWithFrame:CGRectMake(0, 0, 360, 90)];
+  when.preferredDatePickerStyle = UIDatePickerStyleCompact; when.frame = CGRectMake(0, 0, 360, 90); [when layoutIfNeeded];
+  UIView *fields = when.subviews.firstObject, *hour = fields.subviews.lastObject; [fields layoutIfNeeded];
+  CGRect hourAt = [hour convertRect:hour.bounds toView:when];
+  CHECK(fabs(hourAt.origin.y - 27) < 0.01); CHECK(fabs(hourAt.size.height - 36) < 0.01); CHECK(fabs(CGRectGetMaxX(hourAt) - 360) < 0.01);
   // A new data source doesn't go through an app's own reloadData.
   SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
