@@ -22,30 +22,34 @@ import Testing
     func method(_ model: Model) -> Action { Action(run: model.add) }
 
     @Test func holdsTheSame() {
-        let model = Model(), other = Model()
-        for _ in 0..<2 {
-            #expect(valuesMatch(play(Song(), model), play(Song(title: "A title that needs memory of " + "its own"), model)))
-            #expect(!valuesMatch(play(Song(), model), play(Song(), other)))
-            #expect(valuesMatch(add(1, "a"), add(1, "a")) && !valuesMatch(add(1, "a"), add(2, "a")) && !valuesMatch(add(1, "a"), add(1, "b")))
-            #expect(valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), model), true)))
-            #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), other), true)))
-            #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(later(model), true)))
-            #expect(valuesMatch(method(model), method(model)) && !valuesMatch(method(model), method(other)))
-            #expect(valuesMatch(later(model), later(model)) && !valuesMatch(later(model), later(other)))
-            #expect(valuesMatch(show(7), show(7)) && !valuesMatch(show(7), show(8)))
+        Closures.$isOn.withValue(true) {
+            let model = Model(), other = Model()
+            for _ in 0..<2 {
+                #expect(valuesMatch(play(Song(), model), play(Song(title: "A title that needs memory of " + "its own"), model)))
+                #expect(!valuesMatch(play(Song(), model), play(Song(), other)))
+                #expect(valuesMatch(add(1, "a"), add(1, "a")) && !valuesMatch(add(1, "a"), add(2, "a")) && !valuesMatch(add(1, "a"), add(1, "b")))
+                #expect(valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), model), true)))
+                #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), other), true)))
+                #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(later(model), true)))
+                #expect(valuesMatch(method(model), method(model)) && !valuesMatch(method(model), method(other)))
+                #expect(valuesMatch(later(model), later(model)) && !valuesMatch(later(model), later(other)))
+                #expect(valuesMatch(show(7), show(7)) && !valuesMatch(show(7), show(8)))
+            }
         }
     }
     /// What a generic function makes, also one in a generic type.
     @Test func holdsGenericValues() {
-        struct Pair<A> { let first: A
-            func with<B, C>(_ second: B, _ third: C) -> Making<String> { Making { "\(first) \(second) \(third)" } }
-            func list<B>(_ second: B?) -> Making<[Any]> { let all = (first, second); return Making { [all] } }
+        Closures.$isOn.withValue(true) {
+            struct Pair<A> { let first: A
+                func with<B, C>(_ second: B, _ third: C) -> Making<String> { Making { "\(first) \(second) \(third)" } }
+                func list<B>(_ second: B?) -> Making<[Any]> { let all = (first, second); return Making { [all] } }
+            }
+            #expect(valuesMatch(show("a name that is long"), show("a name " + "that is long")) && !valuesMatch(show("a"), show("b")))
+            #expect(valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 2.5)) && !valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 3)))
+            let long = "a name that needs memory"
+            #expect(valuesMatch(Pair(first: "a").with(long, 1), Pair(first: "a").with("a name " + "that needs memory", 1)))
+            #expect(valuesMatch(Pair(first: long).list(2), Pair(first: "a name " + "that needs memory").list(2)) && !valuesMatch(Pair(first: 1).list(2), Pair(first: 1).list(nil as Int?)))
         }
-        #expect(valuesMatch(show("a name that is long"), show("a name " + "that is long")) && !valuesMatch(show("a"), show("b")))
-        #expect(valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 2.5)) && !valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 3)))
-        let long = "a name that needs memory"
-        #expect(valuesMatch(Pair(first: "a").with(long, 1), Pair(first: "a").with("a name " + "that needs memory", 1)))
-        #expect(valuesMatch(Pair(first: long).list(2), Pair(first: "a name " + "that needs memory").list(2)) && !valuesMatch(Pair(first: 1).list(2), Pair(first: 1).list(nil as Int?)))
     }
     /// A closure may use what `==` leaves out.
     @Test func looksPastTheEqualityOfTheApp() {
@@ -60,14 +64,30 @@ import Testing
         #expect(valuesMatch(one, one) && !valuesMatch(one, two))
     }
     @Test func comparesViews() {
-        #expect(valuesMatch(AnyView(Text("a")), AnyView(Text("a"))) && !valuesMatch(AnyView(Text("a")), AnyView(Text("b"))))
-        #expect(!valuesMatch(AnyView(Text("a")), AnyView(Color.red)))
-        func row(_ title: String, _ size: Double) -> some View {
-            HStack { Text(title).padding(size).opacity(0.5); Color.red.frame(width: size); if size > 4 { Text("large") } }.background { Color.blue }.onTapGesture {}
+        Closures.$isOn.withValue(true) {
+            #expect(valuesMatch(AnyView(Text("a")), AnyView(Text("a"))) && !valuesMatch(AnyView(Text("a")), AnyView(Text("b"))))
+            #expect(!valuesMatch(AnyView(Text("a")), AnyView(Color.red)))
+            func row(_ title: String, _ size: Double) -> some View {
+                HStack { Text(title).padding(size).opacity(0.5); Color.red.frame(width: size); if size > 4 { Text("large") } }.background { Color.blue }.onTapGesture {}
+            }
+            #expect(valuesMatch(row("a", 3), row("a", 3)) && valuesMatch(AnyView(row("a", 5)), AnyView(row("a", 5))))
+            #expect(!valuesMatch(row("a", 3), row("a", 4)) && !valuesMatch(row("a", 3), row("b", 3)) && !valuesMatch(row("a", 4), row("a", 5)))
+            #expect(valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), nil)) && !valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), AnyShapeStyle(.blue))))
         }
-        #expect(valuesMatch(row("a", 3), row("a", 3)) && valuesMatch(AnyView(row("a", 5)), AnyView(row("a", 5))))
-        #expect(!valuesMatch(row("a", 3), row("a", 4)) && !valuesMatch(row("a", 3), row("b", 3)) && !valuesMatch(row("a", 4), row("a", 5)))
-        #expect(valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), nil)) && !valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), AnyShapeStyle(.blue))))
+    }
+    final class Songs: ObservableObject { @Published var names = ["one"] }
+    /// The page is told of the change, and the builder on it holds the same object and name.
+    @Test func updatesBuildersThatReadAnObject() {
+        struct Page: View {
+            @ObservedObject var songs: Songs
+            let name = "Songs"
+            var body: some View { ScrollViewReader { _ in VStack { Text(name); ForEach(songs.names, id: \.self) { Text($0) } } } }
+        }
+        let songs = Songs(), host = ViewHost(size: CGSize(width: 300, height: 300), rootView: Page(songs: songs))
+        host.render()
+        songs.names.append("two")
+        host.render()
+        #expect(host.element(label: "two") != nil)
     }
     /// What is beside a view that changes isn't worked out again.
     @Test func leavesTheRestAlone() {

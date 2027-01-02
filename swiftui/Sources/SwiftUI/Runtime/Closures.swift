@@ -27,7 +27,11 @@ enum Closures {
     private static let cache = Cache()
 
     /// False for anything that isn't a closure.
+    /// Off for now, except in tests: a closure that builds views counted as the same while it held the same observable object, so the views in
+    /// it kept showing what that object said before.
+    @TaskLocal static var isOn = false
     static func match(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
+        guard isOn else { return false }
         // A function of Swift, not of C or a block: its code, and the object with what it holds.
         let metadata = unsafeBitCast(type, to: UnsafePointer<Int>.self)
         return metadata[0] == 0x302 && metadata[1] & 0xFF0000 == 0 && match(a, b)
