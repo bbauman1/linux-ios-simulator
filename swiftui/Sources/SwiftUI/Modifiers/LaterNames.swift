@@ -47,6 +47,8 @@ public struct WindowManagerRole: Hashable, Sendable { let name: String; public s
 public struct WindowToolbarFullScreenVisibility: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic") }
 public struct ContentToolbarPlacement: Hashable, Sendable { let name: String; public static var tabViewSidebar: Self { Self(name: "tabViewSidebar") } }
 extension View {
+    /// Shown nowhere: the sidebar of a tab view has no toolbar here.
+    nonisolated public func contentToolbar<Content: View>(for placement: ContentToolbarPlacement, @ViewBuilder content: () -> Content) -> some View { self }
     /// Only a watch hears hand gestures.
     nonisolated public func handGestureShortcut(_ shortcut: HandGestureShortcut, isEnabled: Bool = true) -> some View { self }
     /// Only Macs have the label and the test for single files.

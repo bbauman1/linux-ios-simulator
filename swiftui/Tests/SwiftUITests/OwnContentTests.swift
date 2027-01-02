@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable @_spi(Host) import SwiftUI
 
@@ -26,4 +27,16 @@ import Testing
     @Test func aStyleOfAnAppIsAView() {
         #expect(phone(Filled().frame(width: 20, height: 10).accessibilityElement().accessibilityLabel("red")).element(label: "red")!.frame[2...] == [20, 10])
     }
+    #if canImport(CoreTransferable)
+    /// Like `draggable(Color)` into `dropDestination(for: Color.self)`.
+    @Test func colorsAreTransferred() {
+        var taken: [Color] = []
+        let payload = DragPayload.holding(Color(red: 1, green: 0.5, blue: 0))
+        #expect(payload.holds(Color.self))
+        payload.load(Color.self) { taken = $0 }
+        for _ in 0..<50 where taken.isEmpty { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        let c = taken.first?.resolve(in: EnvironmentValues())
+        #expect(c?.red == 1 && abs((c?.green ?? 0) - 0.5) < 0.01 && c?.blue == 0)
+    }
+    #endif
 }
