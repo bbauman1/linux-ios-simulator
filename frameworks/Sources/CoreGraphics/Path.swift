@@ -60,7 +60,8 @@ public class CGPath: Hashable, @unchecked Sendable {
         defer { release(dashed) }
         return CGPath(taking: sr_path_copy_transformed(dashed, sr(transform)))
     }
-    private func combined(_ other: CGPath, _ op: SrPathOp) -> CGPath { CGPath(taking: sr_path_copy_op(ref, other.ref, op) ?? sr_path_create()) }
+    /// A path that nothing else holds ends with its last use in Swift, which is before C reads it.
+    private func combined(_ other: CGPath, _ op: SrPathOp) -> CGPath { withExtendedLifetime((self, other)) { CGPath(taking: sr_path_copy_op(ref, other.ref, op) ?? sr_path_create()) } }
     public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_UNION) }
     public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT) }
     public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT) }
@@ -196,5 +197,5 @@ public final class CGMutablePath: CGPath, @unchecked Sendable {
         }
         sr_path_add_arc_to(ref, sr(tangent1End), sr(tangent2End), Double(radius))
     }
-    public func addPath(_ path: CGPath, transform: CGAffineTransform = .identity) { sr_path_add_path(ref, path.ref, sr(transform)) }
+    public func addPath(_ path: CGPath, transform: CGAffineTransform = .identity) { withExtendedLifetime(path) { sr_path_add_path(ref, path.ref, sr(transform)) } }
 }
