@@ -42,7 +42,8 @@
    "body": "While the queue looks for the change that made a group fail, it tested only that change's groups. With one suspect left, all other machines waited: at 11:08Z today one test ran and eleven tested branches stood still.\n\nNow machines that aren't needed for the search test a group of the others at the same time. If the suspect is refused, that group lands. If the suspect passes and lands first, the group is tested again with it, as before, so nothing lands that wasn't tested with the main it lands on.\n\nTested with `scripts/test-merge.py`, which has a new check for this.",
    "since": 1798888373.810847,
    "ok": "e6a269e056d2f0e66be4e23af33dd353055b9aac",
-   "on": "5042144bf456bf281b9c162b5490d4c9f6b0b742"
+   "on": "5042144bf456bf281b9c162b5490d4c9f6b0b742",
+   "pull": 790
   },
   {
    "pr": 1000396,
@@ -452,7 +453,6 @@
  ],
  "last": 1000403,
  "pulls": {
-  "1000075": 562,
   "1000077": 563,
   "1000083": 565,
   "1000088": 567,
@@ -651,7 +651,8 @@
   "1000388": 786,
   "1000389": 787,
   "1000390": 788,
-  "1000391": 789
+  "1000391": 789,
+  "1000395": 790
  },
  "clashed": [
   "mapkit/shared-names",
