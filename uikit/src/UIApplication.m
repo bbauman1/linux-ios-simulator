@@ -555,7 +555,6 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   }
   _delegateOwner = d;
   self.delegate = d;
-  NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
   BOOL scenes = asks || SIMInfo(@"UIApplicationSceneManifest");
   if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];

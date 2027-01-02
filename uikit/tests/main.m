@@ -1664,6 +1664,15 @@ static void TestEffects(void) {
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
 // Measured on iOS 18.0 and 27.2 (label-probe).
 static void TestTallText(void) {
+  // What a getter finds under its own selector, _cmd, is what the setter put under @selector().
+  UITapGestureRecognizer *press = [UITapGestureRecognizer new]; press.allowedPressTypes = @[ @4 ];
+  UINavigationItem *bar = [UINavigationItem new]; bar.searchBarPlacementAllowsToolbarIntegration = NO;
+  CHECK([press.allowedPressTypes isEqual:@[ @4 ]] && !bar.searchBarPlacementAllowsToolbarIntegration);
+  UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:@"Sheet" delegate:nil cancelButtonTitle:@"Cancel" destructiveButtonTitle:nil otherButtonTitles:nil];
+  [sheet showFromToolbar:[UIToolbar new]]; SIMHostAdvance(0.6);
+  CHECK(sheet.visible && SIMHostFindElement(@"Sheet"));
+  [sheet dismissWithClickedButtonIndex:0 animated:NO]; SIMHostAdvance(0.3);
+  CHECK(!sheet.visible);
   // Nothing to add is nothing wrong, also in a view with a layer of its own.
   UIView *host = [UIView new], *none = nil;
   [host.layer addSublayer:[CALayer new]]; [host addSubview:none]; [host insertSubview:none atIndex:0];
