@@ -104,6 +104,9 @@ SCNGeometryElement
  hasInterleavedIndicesChannels interleavedIndicesChannels
  init(data:primitiveType:primitiveCount:bytesPerIndex:) geometryElementWithData:primitiveType:primitiveCount:bytesPerIndex:
 SCNGeometrySource
+ init(normals:count:) geometrySourceWithNormals:count:
+ init(textureCoordinates:count:) geometrySourceWithTextureCoordinates:count:
+ init(vertices:count:) geometrySourceWithVertices:count:
  init(data:semantic:vectorCount:usesFloatComponents:componentsPerVector:bytesPerComponent:dataOffset:dataStride:) geometrySourceWithData:semantic:vectorCount:floatComponents:componentsPerVector:bytesPerComponent:dataOffset:dataStride:
  usesFloatComponents floatComponents
 SCNGeometryTessellator

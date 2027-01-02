@@ -54,5 +54,10 @@ BOOL SIMSpaceKinds(void) {
     if ([[SCNNode node] getBoundingBoxMin:&low max:&high]) return NO;
     [rocket removeFromParentNode]; if (rocket.parentNode || space.rootNode.childNodes.count) return NO;
   }
+  // Shapes from plain arrays, as older games make them
+  SCNVector3 corners[] = {{0, 0, 0}, {2, 0, 0}, {0, 3, 0}}; uint16_t order[] = {0, 1, 2};
+  SCNGeometrySource *source = [SCNGeometrySource geometrySourceWithVertices:corners count:3];
+  SCNGeometryElement *face = [SCNGeometryElement geometryElementWithData:[NSData dataWithBytes:order length:sizeof order] primitiveType:SCNGeometryPrimitiveTypeTriangles primitiveCount:1 bytesPerIndex:2];
+  SCNVector3 high; if (![[SCNGeometry geometryWithSources:@[source] elements:@[face]] getBoundingBoxMin:NULL max:&high] || high.x != 2 || high.y != 3) return NO;
   return gone == nil;
 }
