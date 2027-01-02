@@ -67,18 +67,6 @@
    "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
   },
   {
-   "pr": 1000374,
-   "branch": "ipad/apps-6",
-   "sha": "52ae087ff7990ceb99e5a9c6743796b016c37c86",
-   "title": "iPad: what more apps need, the drawing tools, and the view below the tabs",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798881394.425814,
-   "ok": "52ae087ff7990ceb99e5a9c6743796b016c37c86",
-   "on": "507853d71c9e7d875fe16ae7f9c6a640c7c7966d",
-   "hurry": false,
-   "pull": 778
-  },
-  {
    "pr": 1000379,
    "branch": "xcode-build/bazel",
    "sha": "8dac1ba68e298eb0b27e4a2d6f021d24ed35c992",
@@ -121,18 +109,6 @@
    "hurry": false,
    "ok": "e5c1a008b800214c0a0a405ffcfb424a7c7de17e",
    "on": "3185b6fe5a7063e5a73d12b5a29d8a4ebd1f600e"
-  },
-  {
-   "pr": 1000385,
-   "branch": "glass/small-changes",
-   "sha": "46d8224ec1ad1ef3314618e9cad42688bd189f09",
-   "title": "Glass over small movements is twice as fast, and apps see the version of iOS",
-   "body": "## What changes\nFound with open source apps made for iOS 26 and 27, opened unedited.\n\n**Speed**\n- Glass over a page where only a little moves, such as falling dots or a small animation, is worked out again only in the tiles that read what changed. A page with many glass cards over moving dots takes 6 ms a picture instead of 17. The result is at most one step of 255 off while something moves, and exact once it rests.\n\n**Fixes**\n- `ProcessInfo.operatingSystemVersion`, `operatingSystemVersionString` and `isOperatingSystemAtLeast(_:)` tell the version of iOS in apps without Objective-C too. They told that of Linux, such as 6.18, so apps turned off features of newer systems.\n- SwiftUI views hosted with `sizingOptions = .intrinsicContentSize` get their new room also when something asked for their size before the next frame. A chat's messages stayed invisible until the screen was touched.\n- Permission questions keep to the left in apps written from right to left: they are in the system's language.\n\n**Test pages** in app 14, for Apple's pictures\n- `beyond-safe-area`: what a border, mask, overlay or background after `ignoresSafeArea` covers.\n- `light-tints`: labels of prominent buttons in light tints, also in bars.\n\n## Checks\nRenderer 11,128 checks, SwiftUI 837 tests, UIKit 1,288 (iOS 27) and 2,990 (iOS 18), Foundation additions 257, all passing. New tests compare glass that was kept with glass drawn afresh, for five kinds of glass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798884448.6650052,
-   "hurry": false,
-   "ok": "46d8224ec1ad1ef3314618e9cad42688bd189f09",
-   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f",
-   "pull": 779
   },
   {
    "pr": 1000386,
@@ -375,9 +351,6 @@
  ],
  "failed": [],
  "landed": [
-  1000184,
-  1000184,
-  1000183,
   1000188,
   1000180,
   1000185,
@@ -574,7 +547,10 @@
   1000375,
   1000343,
   1000380,
-  1000381
+  1000381,
+  1000381,
+  1000374,
+  1000385
  ],
  "last": 1000390,
  "pulls": {
