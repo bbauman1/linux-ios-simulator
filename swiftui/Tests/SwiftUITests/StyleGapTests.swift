@@ -32,6 +32,31 @@ import Testing
         }
         var body: some View { NavigationStack { List { Results(); Text("query \(text)") }.searchable(text: $text).toolbarTitleDisplayMode(.inline).navigationTitle("Fruit") } }
     }
+    struct EmptySearch: View {
+        @State var text = ""
+        var body: some View { NavigationStack { VStack { ContentUnavailableView.search; Button("Go") { text = "zebra" } }.searchable(text: $text) } }
+    }
+    @Test func noResultsNamesWhatWasSearchedFor() {
+        #expect(phone(ContentUnavailableView.search(text: "zebra")).labels.contains("No Results for “zebra”"))
+        #expect(phone(ContentUnavailableView.search).labels.contains("No Results"))
+        let h = phone(EmptySearch())
+        #expect(h.labels.contains("No Results"))
+        h.tap(h.element(label: "Go"))
+        #expect(h.labels.contains("No Results for “zebra”"))
+    }
+    /// Of two sections next to each other, the smaller spacing counts, also against the list's own.
+    @Test func aSectionHasItsOwnSpacing() {
+        let h = phone(List {
+            Section { Text("a") }
+            Section { Text("b") }.listSectionSpacing(6)
+            Section { Text("c") }.listSectionSpacing(20)
+            Section { Text("d") }
+            Section { Text("e") }.listSectionSpacing(80)
+        })
+        let tops = ["a", "b", "c", "d", "e"].map { h.element(label: $0)!.frame[1] }
+        let gaps = zip(tops, tops.dropFirst()).map { $1 - $0 }, usual = 35 + 1.0 / 3
+        #expect(abs(gaps[0] - gaps[1]) < 0.01 && abs(gaps[2] - gaps[0] - 14) < 0.01 && abs(gaps[3] - gaps[0] - (usual - 6)) < 0.01)
+    }
     @Test func aViewKnowsAboutTheSearchAndEndsIt() throws {
         let h = phone(SearchScreen())
         #expect(h.labels.contains("resting"))
