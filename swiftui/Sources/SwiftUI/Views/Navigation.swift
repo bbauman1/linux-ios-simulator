@@ -847,11 +847,11 @@ struct SharedBarGlass: View {
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
     }
 }
-private struct BarButtonLook: ViewModifier {
+struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
 /// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
-private struct BarButtons<Content: View>: View {
+struct BarButtons<Content: View>: View {
     let isTrailing: Bool
     let content: Content
     var body: some View {
@@ -983,6 +983,17 @@ extension NavigationLink where Label == Text {
     public init(_ title: LocalizedStringKey, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
+}
+// The older ones with a title, whose screen the app's state opens
+extension NavigationLink where Label == Text {
+    public init(_ title: LocalizedStringKey, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    public init(_ title: LocalizedStringKey, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
 }
 extension NavigationLink where Destination == Never {
     public init<P: Hashable>(value: P?, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), value.map { .value(AnyHashable($0)) }) }

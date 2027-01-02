@@ -111,7 +111,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
-    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
+    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root._reportsNavigation(to: navigation) } }
     func setRoot(_ root: AnyView) {
         self.root = root
         fitted = nil
@@ -165,6 +165,17 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
         return nil
     }
+    /// The bar and the links of these views, when they are on a page of UIKit's navigation controller
+    let navigation = OuterNavigation()
+    /// Whether UIKit's navigation controller is the next around these views, before any SwiftUI view
+    private var isOnPage: Bool {
+        var responder = next
+        while let r = responder, !(r is HostView) {
+            if r is UINavigationController { return true }
+            responder = r.next
+        }
+        return false
+    }
     private func leave() {
         guard let (page, isPushed) = pageToLeave else { return }
         if !isPushed { page.presentingViewController?.dismiss(animated: true) }
@@ -196,6 +207,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             let own = traitCollection.preferredContentSizeCategory
             let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
             if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+            values._openLinks(in: isOnPage ? navigation : nil)
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.

@@ -608,6 +608,11 @@ static CGSize TitleViewSize(UIView *v) {
   // The buttons of a window that doesn't fill the screen come first.
   if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
+  // A button has its margin in it, a view of the app's own has none.
+  if (!Glass()) {
+    if (_lefts.count && ![_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && l == m - 8) l = m;
+    if (_rights.count && ![_rights.firstObject isKindOfClass:[_UIButtonBarButton class]]) r = m;
+  }
   if (_taken > 0) r = m + _taken + kInlineGap;
   if (l == 0) {
     CGFloat rest = _large ? 0 : _titleView ? TitleViewSize(_titleView).width : _title.intrinsicContentSize.width;
