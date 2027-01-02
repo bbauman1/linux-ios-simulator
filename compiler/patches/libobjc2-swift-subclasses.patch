@@ -548,10 +548,21 @@ index 3b3d871..8fe6269 100644
  	for (struct objc_method_list *l=meta->methods ; NULL!=l ; l=l->next)
  	{
 diff --git a/dtable.c b/dtable.c
-index a6f1641..8a3f57a 100644
+index a6f1641..b0642c5 100644
 --- a/dtable.c
 +++ b/dtable.c
-@@ -472,6 +472,14 @@ static void rebaseDtableRecursive(Class cls, Class newSuper)
+@@ -361,7 +361,9 @@ static BOOL installMethodInDtable(Class class,
+ 		return NO;
+ 	}
+ 	// If this method is the one already installed, pretend to install it again.
+-	if (NULL != oldMethod && (oldMethod->imp == method->imp))
++	// An inherited one with the same function is another method: changing one
++	// of them later must not change the other.
++	if (oldMethod == method)
+ 	{
+ 		return NO;
+ 	}
+@@ -472,6 +474,14 @@ static void rebaseDtableRecursive(Class cls, Class newSuper)
  			{
  				SparseArrayInsert(temporaryDtable, idx, m);
  			}
