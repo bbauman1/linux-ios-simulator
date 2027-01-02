@@ -5,6 +5,9 @@ import Foundation
 public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case systemSmall = 0, systemMedium = 1, systemLarge = 2, systemExtraLarge = 3
     case accessoryCircular = 6, accessoryRectangular = 7, accessoryInline = 8
+    /// The Apple Watch has it. Packages for both name it in their lists.
+    @available(*, unavailable) case accessoryCorner = 9
+    public static var allCases: [WidgetFamily] { [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline] }
     public var description: String {
         switch self {
         case .systemSmall: "systemSmall"

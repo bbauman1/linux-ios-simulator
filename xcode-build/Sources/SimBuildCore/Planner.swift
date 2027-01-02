@@ -54,6 +54,8 @@ public final class Planner {
     }
 
     private struct Key: Hashable { var id: String; var host: Bool }
+    /// How others find the modules of finished libraries that are made of two halves, by name.
+    private var wholeModules: [String: (flags: [String], header: String)] = [:]
 
     private let graph: BuildGraph
     private let toolchain: Toolchain
@@ -497,8 +499,11 @@ public final class Planner {
                 for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
                     try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
                 }
-                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
-                output.interface.append(header)
+                // A package can offer the same library twice, such as Sentry and Sentry-Dynamic. Code that reaches both gets the first.
+                let first = wholeModules[target.moduleName] ?? (["-I" + whole, "-fmodule-map-file=" + map], header)
+                wholeModules[target.moduleName] = first
+                output.clangFlags = first.flags
+                output.interface.append(first.header)
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
