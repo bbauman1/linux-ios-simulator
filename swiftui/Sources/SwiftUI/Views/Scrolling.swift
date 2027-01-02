@@ -124,11 +124,13 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             host.scrollBars.flash(host.itemID(id, 0))
         }
         memory.isBelowOther = view.isBelowOther
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
-            guard stretch != $0 else { return }
+        // A custom transition still draws what has left the page, where it was last.
+        var last = shownOffset
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [weak self] in if let self { last = self.shownOffset }; return last }, setOffset: { [weak self] in self?.move(to: $0) }, stretch: { [weak self] in self?.stretch ?? .zero }, setStretch: { [weak self] in
+            guard let self, stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [unowned self] in refresh() }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [weak self] in self?.refresh() ?? false }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
@@ -438,7 +440,7 @@ extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[Scro
 
 // MARK: - List
 
-struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var sectionSpacing: CGFloat?; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -532,7 +534,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isLoneColumn) private var isLoneColumn
     private var isOnPanel: Bool { isInInspector || isLoneColumn && usesGlass || isWide && sheetFloat == 1 }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = []
-        var indexLabel: Text? { (rows.first ?? headers.first ?? footers.first)?.traits.list.indexLabel }
+        private var traits: ListTraits? { (rows.first ?? headers.first ?? footers.first)?.traits.list }
+        var indexLabel: Text? { traits?.indexLabel }
+        var spacing: CGFloat? { traits?.sectionSpacing }
     }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -551,7 +555,11 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     private func gap(above group: Group, in groups: [Group], top: CGFloat) -> CGFloat {
         let hasHeader = !group.headers.isEmpty, margin: CGFloat = 17 + 2 / 3
         guard let index = groups.firstIndex(where: { $0.id == group.id }), index > 0 else { return top > 0 && !hasHeader ? 15 : 0 }
-        if let spacing { return hasHeader ? max(spacing - 17, 0) : spacing }
+        let above = groups[index - 1].spacing ?? spacing, below = group.spacing ?? spacing
+        if above != nil || below != nil {
+            let spacing = min(above ?? 2 * margin, below ?? 2 * margin)
+            return hasHeader ? max(spacing - 17, 0) : spacing
+        }
         return (hasHeader ? 0 : margin) + (groups[index - 1].footers.isEmpty ? margin : 0)
     }
     public var body: some View {
@@ -874,15 +882,21 @@ private final class RowItem: UnaryItem {
             anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
             anchor.rowShape = RoundedRectangle(cornerRadius: cardRadius ?? 10).path(in: node.bounds)
         }
-        func rowAction(_ nodes: [RenderNode]) -> Interaction? {
+        var actions: [Interaction] = []
+        func findActions(_ nodes: [RenderNode]) {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
-                if let interaction = node.interaction, interaction.fillsRow { return interaction }
-                if let found = rowAction(node.children) { return found }
+                if let interaction = node.interaction, interaction.fillsRow { actions.append(interaction) }
+                findActions(node.children)  // A link can have a button as its label.
             }
-            return nil
         }
-        let interaction = Interaction(), action = rowAction(node.children)
+        findActions(node.children)
+        // A tap anywhere in the row, also on one of them, runs all buttons that have no style of their own. Measured on iOS 18.0 and 27.2.
+        if actions.count > 1 {
+            let all = actions.filter(\.isEnabled).compactMap { $0.onOwnTap ?? $0.onTap }
+            for action in actions { action.onOwnTap = action.onOwnTap ?? action.onTap; action.onTap = { for tap in all { tap() } } }
+        }
+        let interaction = Interaction(), action = actions.first
         interaction.isEnabled = action?.isEnabled ?? true
         // While editing, a tap picks the row instead of opening it.
         interaction.onTap = action?.onTap
@@ -955,7 +969,8 @@ public struct ListItemTint: Sendable {
     let style: AnyShapeStyle
     public static func fixed(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
     public static func preferred(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
-    public static let monochrome = Self(style: AnyShapeStyle(Color.primary))
+    /// Gray on iOS 18.0 and 27.2
+    public static let monochrome = Self(style: AnyShapeStyle(Color.secondary))
 }
 extension View {
     /// The color of the icons of labels in rows.

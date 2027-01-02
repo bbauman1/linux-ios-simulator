@@ -21,7 +21,7 @@ import Testing
         struct V: View {
             @State var taps = 0
             let seen: (Int) -> Void
-            var body: some View { Button("Go") { taps += 1 }.phaseAnimator([0, 1, 2], trigger: taps) { view, phase in let _ = seen(phase); view.opacity(phase == 1 ? 0.5 : 1) } animation: { _ in .linear(duration: 0.02) } }
+            var body: some View { Button("Go") { taps += 1 }.phaseAnimator([0, 1, 2], trigger: taps) { view, phase in let _ = seen(phase); view.opacity(phase == 1 ? 0.5 : 1) } animation: { _ in .linear(duration: 0.06) } }
         }
         var seen: [Int] = []
         let host = ViewHost(size: CGSize(width: 200, height: 200), rootView: V { if seen.last != $0 { seen.append($0) } })

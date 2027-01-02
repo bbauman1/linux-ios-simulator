@@ -93,6 +93,17 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
         _ = await value("document.getElementById('a').click()"); await until { asked.count > 1 }; check("link", asked.last == "0 https://example.org/x", asked)
         _ = await value("location.href = 'myapp://callback?code=1'"); await until { asked.count > 2 }; check("app link", asked.last?.hasSuffix("myapp://callback?code=1") == true, asked)
         check("still there", web.title == "First")
+        check("find is off", web.findInteraction == nil)
+        web.isFindInteractionEnabled = true
+        _ = await value("document.body.insertAdjacentHTML('beforeend', '<div>needle and nee<b>dle</b></div><p style=\"display:none\">needle</p><p>nee</p><p>dle NEEDLES</p>')")
+        if let finder = web.findInteraction, let session = finder.delegate?.findInteraction(finder, sessionFor: web) {
+            session.performSearch(query: "needle", options: nil); await until { session.resultCount > 0 }
+            check("found", session.resultCount == 3 && session.highlightedResultIndex == 0, (session.resultCount, session.highlightedResultIndex))
+            session.highlightNextResult(in: .backward); check("the last one", session.highlightedResultIndex == 2)
+            let marked = await value("String([...CSS.highlights.get('tapsim-current')][0])"); check("marked", marked == "NEEDLE", marked)
+            session.invalidateFoundResults(); let left = await value("CSS.highlights.size"); check("nothing marked", session.resultCount == 0 && left == "0", left)
+        } else { check("find is on", false) }
+        web.isFindInteractionEnabled = false
         // The app's own scheme, and going back
         log = []; await wait { web.load(URLRequest(url: URL(string: "app://host/index.html")!)) }
         let color = await value("getComputedStyle(document.getElementById('p')).color")

@@ -95,6 +95,7 @@ public enum Workspace {
             for target in graph.allTargets where options.includesTests || !target.kind.isTest || target.package != nil {
                 for reference in target.packageProducts {
                     guard let ids = packages.targets(for: reference) else {
+                        if let package = reference.package, packages.missing.contains(packageIdentity(package)) { continue }
                         graph.diagnostics.error("\(target.id) needs package product '\(reference.product)', which was not found")
                         isMissingPackages = true
                         continue

@@ -72,6 +72,7 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (double)simNumber:(SrLayerProperty)p;
 - (void)simLayoutTree;
 @property(nonatomic, readonly) BOOL simIsLayingOut;  // in its own `layoutSublayers`
+@property(nonatomic, readonly) BOOL simRestless;  // the last layout asked for another one each time
 - (void)simDisplayTree;
 @end
 

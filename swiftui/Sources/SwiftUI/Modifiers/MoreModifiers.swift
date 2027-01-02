@@ -62,8 +62,9 @@ extension EnvironmentValues {
     public var headerProminence: Prominence { get { self[ProminenceKey.self] } set { self[ProminenceKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { environment(\.listSectionSpacing, spacing.points) }
-    nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { environment(\.listSectionSpacing, spacing) }
+    /// For a list, or for one section in it. Between two sections the smaller value counts.
+    nonisolated public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { environment(\.listSectionSpacing, spacing.points).trait { $0.list.sectionSpacing = spacing.points } }
+    nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { listSectionSpacing(.custom(spacing)) }
     nonisolated public func headerProminence(_ prominence: Prominence) -> some View { environment(\.headerProminence, prominence) }
 }
 
@@ -243,7 +244,7 @@ public struct RenameButton<Label: View>: View {
 extension SceneStorage: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) { base.install(slot, node: node, env: env) }
 }
-extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
+extension SceneStorage: ViewValueComparable { static var isFilledIn: Bool { true }; func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
 
 // MARK: - Pasting
 

@@ -22,6 +22,8 @@
 #include "include/core/SkTypeface.h"
 
 #include <atomic>
+#include <map>
+#include <string>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -74,8 +76,33 @@ struct SrPath : SrObject {
     }
     SkPath drawn(bool even_odd = false) const { return for_filling(path(even_odd)); }  // for canvases only
 };
+// An image whose pixels may still be worked out on another core. Whoever wants the pixels waits for them, or works them out if
+// nobody has begun. Its size is known from the start.
+class SoonImage {
+public:
+    struct Work {
+        std::function<void()> run;
+        std::atomic<int> state = 0;  // 1: begun, 2: done
+        void finish() {
+            if (int none = 0; state.compare_exchange_strong(none, 1)) run(), run = nullptr, state = 2, state.notify_all();
+            else while (state != 2) state.wait(1);
+        }
+    };
+    SoonImage &operator=(sk_sp<SkImage> i) { image_ = std::move(i), work_ = nullptr; return *this; }
+    void set(sk_sp<SkImage> i, std::shared_ptr<Work> work) { image_ = std::move(i), work_ = std::move(work); }
+    const sk_sp<SkImage> &ready() const { if (work_) work_->finish(); return image_; }
+    const SkImage *size() const { return image_.get(); }  // without its pixels
+    SkImage *get() const { return ready().get(); }
+    SkImage *operator->() const { return get(); }
+    operator const sk_sp<SkImage> &() const { return ready(); }
+    explicit operator bool() const { return (bool)image_; }
+
+private:
+    sk_sp<SkImage> image_;
+    std::shared_ptr<Work> work_;
+};
 struct SrImage : SrObject {
-    sk_sp<SkImage> image;
+    SoonImage image;
     double scale = 1;
 };
 struct SrPicture : SrObject {
@@ -94,6 +121,9 @@ struct SrFont : SrObject {
     double draw_scale = 1;  // glyph size relative to `size`
     double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
     double equal_digits = 0;  // width of every digit, or 0 for the font's own widths
+    double own_digit_tracking = 0;  // digit_tracking before the digits became equal
+    std::map<std::string, int> features;  // of OpenType, without "tnum", which is equal_digits
+    mutable std::map<uint16_t, double> shaped;  // widths of letters with the features. Under text_mutex()
     SrFontMetrics metrics{};
     SkFont skfont() const;
 };
@@ -200,3 +230,4 @@ SkCanvas *context_canvas(SrContext *);
 const struct Frame *context_frame(SrContext *);  // if its canvas is a frame's
 // Inside a group: runs `draw` once the group's own pixels exist. Else false.
 bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);
+bool context_waits(SrContext *);

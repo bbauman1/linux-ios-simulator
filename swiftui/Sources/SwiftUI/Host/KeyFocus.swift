@@ -49,12 +49,12 @@ final class KeyFocusNode<Content: View>: EvaluatingNode {
         focus.handlers = env.keyHandlers
         focus.focusChanged = { [weak self] in if let binding = self?.env.focusBinding, binding.wrappedValue != $0 { binding.wrappedValue = $0 } }
         // The focus and the keys are for this view, not for a field inside it.
-        let content = (view as! KeyFocusView<Content>).content
+        let content = look(view, as: KeyFocusView<Content>.self) { $0.pointee.content }
         child = reconcile(child, content.environment(\.focusBinding, nil), env)
         reevaluate()
     }
     override func reevaluate() {
-        let wantsFocus = evaluate { env.focusBinding?.wrappedValue }, isFocusable = (view as! KeyFocusView<Content>).isFocusable
+        let wantsFocus = evaluate { env.focusBinding?.wrappedValue }, isFocusable = look(view, as: KeyFocusView<Content>.self) { $0.pointee.isFocusable }
         host.scheduleAfterLayout { [weak self] in
             guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
             if wantsFocus == true, isFocusable { host.focusKeys(focus) } else if host.keyFocus === focus, wantsFocus != true || !isFocusable { host.focusKeys(nil) }
