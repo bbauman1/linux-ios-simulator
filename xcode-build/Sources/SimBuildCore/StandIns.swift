@@ -151,7 +151,7 @@ public struct StandIn {
         others = Self.withTexts(others, in: all)
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
-            + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
+            + Self.texts(named: constants, in: all)
             // Some classes say that init can't be called.
             + "@interface NSObject (StandIn\(module))\n- (id)_standInInit;\n@end\n@implementation NSObject (StandIn\(module))\n- (id)_standInInit { return [self init]; }\n@end\n"
             + Set(classes).sorted().map { "@implementation \($0)\n\(methods.body(of: $0))@end\n" }.joined() + methods.categories(of: Set(classes))
@@ -220,6 +220,13 @@ public struct StandIn {
         return found
     }
 
+    /// Texts that a library has under a name. Some headers leave out `const`, and then the definition has to as well.
+    static func texts(named names: [String], in headers: String) -> String {
+        Set(names).sorted().map { name in
+            let isVariable = headers.contains(try! Regex("NSString\\s*\\*\\s*\(name)\\s*;"))
+            return "NSString *\(isVariable ? "" : "const ")\(name) = @\"\(name)\";\n"
+        }.joined()
+    }
     /// Constants that are texts, such as the names of notifications, say their own name. Nothing would mean every notification to an observer.
     static func withTexts(_ definitions: [String: String], in headers: String) -> [String: String] {
         let named = headers.matches(of: #/typedef\s+NSString\s*\*\s*(?:const\s+)?(\w+)/#).map { String($0.1) }
