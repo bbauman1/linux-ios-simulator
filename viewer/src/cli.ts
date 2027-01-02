@@ -86,6 +86,7 @@ set_accessibility changes those and the text size while the app runs. A running 
   SIM_ISLAND=1                      Draws the Dynamic Island, as Apple's simulator does in recordings
   SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
   SIM_STOREKIT_PURCHASE=cancel, pending or fail   How a purchase ends
+  SIM_REVIEW=off                    No rating card when the app asks for a review. iOS always shows it during development
 
 More, and the details: https://github.com/bbauman1/tapsim/blob/main/frameworks/README.md`;
 
