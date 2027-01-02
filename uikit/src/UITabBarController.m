@@ -285,6 +285,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _line.alpha = _simShowsBackground ? 1 : 0;
 }
 - (void)simReload {
+  // New buttons take the place of the old ones, below the views that an app has put over them.
+  UIView *into = _base ?: self;
+  NSUInteger at = _buttons.count ? [into.subviews indexOfObjectIdenticalTo:_buttons[0]] : NSNotFound;
   for (UIView *v in _buttons) [v removeFromSuperview];
   for (UIView *v in _overs) [v removeFromSuperview];
   NSMutableArray *o = [NSMutableArray new];
@@ -292,7 +295,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (UITabBarItem *i in _items) {
     _UITabBarButton *b = [[_UITabBarButton alloc] initWithItem:i];
     [b addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
-    [_base ?: self addSubview:b];
+    if (at == NSNotFound) [into addSubview:b]; else [into insertSubview:b atIndex:at++];
     [a addObject:b];
     if (!Glass()) continue;
     b = [[_UITabBarButton alloc] initWithItem:i];
@@ -1391,7 +1394,8 @@ UIView *SIMViewOfTab(id tab) {
 }
 - (void)simLeaveMore { [self simReturn]; _inMore = NO; }
 - (void)navigationController:(UINavigationController *)n didShowViewController:(UIViewController *)c animated:(BOOL)a { if (c == _moreList && _lent) { [self simReturn]; _index = NSNotFound; _lastOfMore = nil; } }
-- (void)setSelectedIndex:(NSUInteger)i {
+- (void)setSelectedIndex:(NSUInteger)i { [self simSelectIndex:i]; }
+- (void)simSelectIndex:(NSUInteger)i {
   if (i >= _viewControllers.count || i == _index) return;
   if ([self simOverflows:i]) { _inMore = YES; [self simPushMore:_viewControllers[i] animated:NO]; }
   else { [self simLeaveMore]; _index = i; }
@@ -1404,7 +1408,7 @@ UIView *SIMViewOfTab(id tab) {
   if (c && c == _more && _viewControllers.count > self.simRoom) { [self simShowMore]; return; }
   NSUInteger i = [_viewControllers indexOfObjectIdenticalTo:c];
   if (i == NSNotFound) [NSException raise:NSInvalidArgumentException format:@"-[UITabBarController setSelectedViewController:] only a view controller in the tab bar controller's list of view controllers can be selected."];
-  self.selectedIndex = i;
+  [self simSelectIndex:i];
 }
 - (void)simShowMore { [self simReturn]; _inMore = YES; _index = NSNotFound; [self simShow]; }
 - (void)simRemakeSidebar { [_side simForget]; [self simShowTop]; }
@@ -1544,7 +1548,7 @@ UIView *SIMViewOfTab(id tab) {
     // Leaving for another tab ends the search, so that no keyboard stays behind.
     if (_field) self.simNav.topViewController.navigationItem.searchController.active = NO;
     _starts = [tab isKindOfClass:[UISearchTab class]] && ((UISearchTab *)tab).automaticallyActivatesSearch;
-    self.selectedIndex = n;
+    self.selectedViewController = c;  // not the index: apps that override the two count on that
     _starts = NO;
     if ([tab isKindOfClass:[UISearchTab class]] && ((UISearchTab *)tab).automaticallyActivatesSearch) top.navigationItem.searchController.active = YES;
   }
