@@ -165,6 +165,14 @@
    "title": "MP3s read piece by piece are heard, and what a player for home music servers needs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nFound with OnePlay, an open source player for home music servers. It now builds unedited, loads its demo library, plays a song that can be heard, and answers the lock screen's buttons.\n\n- **MP3 and AAC files read with `ExtAudioFileRead` were silent.** Their packets now go through the decoder, for files opened by address or through callbacks. A jump gives the same samples as reading from the start.\n- **Pages that an app serves itself** (`WKURLSchemeHandler`) can use `crypto.randomUUID` and the like, see their own scheme in `location.protocol`, and have no service workers, as in WebKit.\n- **Scenes in Info.plist without a name** use their delegate and storyboard.\n- **With the compiler for Objective-C:** `$1` in the new text of a regular expression is filled in, and `FileHandle` fails with the same errors as on iOS.\n- **Audio sessions** keep more wishes (echo cancellation, microphone direction, spatial sound and others) instead of failing.\n- **Core Media's times:** the checks such as `CMTIME_IS_VALID`, moving times between ranges, and dictionaries work. They only had their names before.\n\nTests: AudioToolbox (MP3 and M4A, read and jumped through), TimeFunctionsTests, WebSchemeTests, EngineTests, the storyboard test, and the Objective-C route's text and file tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798885608.6412768
+  },
+  {
+   "pr": 1000389,
+   "branch": "uikit/core",
+   "sha": "3de6da87e14c98e04d13602ad7aa20bc7ceaf583",
+   "title": "Class members in extensions, delegates in files without UIKit, and tall date pickers",
+   "body": "Swift code that extends UIKit's classes behaves as on iOS in more cases, found by running example apps of UIKit libraries.\n\n- **Class members in extensions**: a class method or property that an app adds to a UIKit class and a subclass overrides is found, and `self.init` in one makes an object of the subclass.\n- **Delegates in files that don't import UIKit**: a class with UIKit's delegate or data source methods is called also when its file sees UIKit only through another file of the module. HGPlaceholders' pages were empty before.\n- **Web views made from their class**, as `static func make() -> Self` in an extension of `WKWebView`, with both Swift compilers.\n- **Data sources**: setting one doesn't call an app's own `reloadData`.\n- **Objective-C compiler**: `UIOffset`, `NSDirectionalEdgeInsets` and `CATransform3D` turn into `NSValue` and back, classes answer `hash()` and `superclass()`, and `OBJC_BOOL_IS_BOOL` is there.\n- **Compact date picker**: in a picker that is taller than it needs, the fields stay 36 high in the middle, and the pop-up opens beside them (measured on iOS 18).\n- Smaller names: more data detector types, the page curl bar button, `indexDisplayMode`, title adjustments of navigation bars.\n- Tests of `uikit-bridge` can have more than one file, in a folder of the test's name.\n\nChecked: all Objective-C tests of `uikit/` (4,482 checks), all 100 Swift tests of `uikit-bridge/`, and the Objective-C compiler's struct tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798885807.88351
   }
  ],
  "refused": {
@@ -191,8 +199,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798885801.227703,
-  "beat": 1798885801.227703
+  "since": 1798885810.1834166,
+  "beat": 1798885810.1834168
  },
  "limit": 8,
  "runs": [
@@ -550,7 +558,7 @@
   1000343,
   1000380
  ],
- "last": 1000388,
+ "last": 1000389,
  "pulls": {
   "1000054": 549,
   "1000053": 550,
