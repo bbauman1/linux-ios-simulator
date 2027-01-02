@@ -1487,6 +1487,7 @@ final class FontCasts: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
     override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        if ["mode_t", "off_t"].contains(n.baseName.text), imports.contains("Foundation"), n.parent?.is(MemberAccessExprSyntax.self) != true { edits.append((range(n), "Foundation.\(n.baseName.text)")) }
         // The bits of a file's mode have the type of `mode_t`, see below.
         if n.parent?.is(MemberAccessExprSyntax.self) != true, imports.contains("Foundation"), modeBits.contains(n.baseName.text) { edits.append((range(n), "Foundation." + n.baseName.text)) }
 // Reading it gives Linux's 32 bits next to modules that bring Dispatch along. An assignment stays as it is.
@@ -1548,7 +1549,7 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "NSMapTable", let last = n.genericArgumentClause?.arguments.last?.trimmedDescription, last.hasPrefix("MTL") || last.hasPrefix("any MTL") { edits.append((range(n.name), "_MTLMapTable")) }
         // Dispatch and others bring Linux's along, next to Darwin's from Foundation
-        if n.name.text == "mode_t", imports.contains("Foundation") { edits.append((range(n.name), "Foundation.mode_t")) }
+        if ["mode_t", "off_t"].contains(n.name.text), imports.contains("Foundation") { edits.append((range(n.name), "Foundation.\(n.name.text)")) }
         return .visitChildren
     }
     /// `self.init(); self.init(radius: size)`: the compiler for Objective-C stops at a member that the second one reads, because `self` is about to be

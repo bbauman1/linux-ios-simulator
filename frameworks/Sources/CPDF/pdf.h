@@ -20,6 +20,11 @@ bool sim_pdf_is_encrypted(sim_pdf *);
 int sim_pdf_version(sim_pdf *);  // 17 for 1.7
 size_t sim_pdf_info(sim_pdf *, const char *key, uint16_t *out, size_t room);  // how many units there are
 bool sim_pdf_save(sim_pdf *, void *context, void (*write)(void *context, const void *bytes, size_t count));
+/// The same without a password, for reading its objects
+bool sim_pdf_save_plain(sim_pdf *, void *context, void (*write)(void *context, const void *bytes, size_t count));
+size_t sim_pdf_identifier(sim_pdf *, int which, uint8_t *out, size_t room);  // 0 stays, 1 changes with the file
+/// What a stream with the Flate filter holds, for free(). NULL if there is nothing to read; as much as there is if it ends too soon.
+size_t sim_pdf_inflate(const uint8_t *bytes, size_t count, uint8_t **out);
 bool sim_pdf_import(sim_pdf *to, sim_pdf *from, int page, int at);
 void sim_pdf_remove(sim_pdf *, int page);
 

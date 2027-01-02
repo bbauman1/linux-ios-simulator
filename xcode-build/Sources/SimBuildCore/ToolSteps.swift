@@ -288,7 +288,7 @@ public enum ToolSteps {
 
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
-        ["CTFont", "mode_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
+        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
     }
 
     /// A function that returns numbers as an optional pair, see `optionalPair` in the rewriter

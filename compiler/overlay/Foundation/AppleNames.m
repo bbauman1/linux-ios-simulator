@@ -254,6 +254,10 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
+@implementation NSURLSessionTask (AppleNames)
+- (void)setCountOfBytesClientExpectsToSend:(int64_t)count { _countOfBytesClientExpectsToSend = count; }
+- (void)setCountOfBytesClientExpectsToReceive:(int64_t)count { _countOfBytesClientExpectsToReceive = count; }
+@end
 @implementation NSURLSessionDownloadTask (AppleNames)
 - (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
