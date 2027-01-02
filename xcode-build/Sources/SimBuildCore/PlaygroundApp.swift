@@ -164,6 +164,6 @@ struct PlaygroundApp {
     }()
 }
 
-private func bundleIdentifierPart(_ name: String) -> String {
+func bundleIdentifierPart(_ name: String) -> String {
     String(name.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
 }

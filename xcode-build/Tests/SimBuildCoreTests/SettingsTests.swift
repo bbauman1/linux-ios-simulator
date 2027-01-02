@@ -82,6 +82,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(settings.string("BOTH") == "top base")
         #expect(settings.string("URL") == "https://example.com")
         #expect(settings.string("X") == "yes")
+        try "KEY =\n".write(to: folder.appendingPathComponent("Secrets.template.xcconfig"), atomically: true, encoding: .utf8)
+        _ = XCConfigFile.load(folder.appendingPathComponent("Secrets.xcconfig").path, diagnostics: diagnostics)
+        #expect(diagnostics.all.count == 1 && diagnostics.all[0].message.contains("Secrets.template.xcconfig to copy to Secrets.xcconfig"))
     }
 }
 

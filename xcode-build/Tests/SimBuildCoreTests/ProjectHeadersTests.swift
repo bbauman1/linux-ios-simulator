@@ -52,7 +52,7 @@ import Testing
       MB = { isa = PBXSourcesBuildPhase; files = (MF); };
       MF = { isa = PBXBuildFile; fileRef = MS; };
       L = { isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
-      C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; OTHER_LDFLAGS = "-liconv -lc++"; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+      C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; OTHER_LDFLAGS = "-liconv -lc++"; PRODUCT_BUNDLE_IDENTIFIER = "$(MY_IDENTIFIER)"; GENERATE_INFOPLIST_FILE = YES; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
       ML = { isa = XCConfigurationList; buildConfigurations = (MC); defaultConfigurationName = Debug; };
       MC = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; SUPPORTED_PLATFORMS = macosx; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
     }; }
@@ -60,5 +60,6 @@ import Testing
     let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder, "--target", "App", "-o", folder + "/out"])
     #expect(result.status == 0, "\(result.output) \(result.errors)")
     #expect(FileManager.default.fileExists(atPath: folder + "/out/Products/Debug/Maker") && !FileManager.default.fileExists(atPath: folder + "/out/Products/Debug/Checker"))
+    #expect(NSDictionary(contentsOfFile: folder + "/out/Products/Debug-iphonesimulator/App.app/Info.plist")?["CFBundleIdentifier"] as? String == "tapsim.App")
     #expect(Files.allFiles(folder + "/out").first { $0.hasSuffix("/made.txt") }.flatMap(readText) == "1\n")
 }
