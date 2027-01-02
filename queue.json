@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000304,
-   "branch": "apps/objc-sockets",
-   "sha": "51591a723dca8de854327a39b5ebf70193e8e1f3",
-   "title": "AVFoundation compiles again for apps with Objective-C",
-   "body": "AVFoundation, Network and eight more frameworks didn't compile for apps with Objective-C. Their sources add the numbers of socket types together, and only some of those had become plain numbers there.",
-   "since": 1798864205.1226828,
-   "ok": "51591a723dca8de854327a39b5ebf70193e8e1f3",
-   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65",
-   "hurry": true,
-   "pull": 718
-  },
-  {
    "pr": 1000300,
    "branch": "mapkit/address-filter",
    "sha": "7ad51f8f953832e6f1033cef5fafab21f72f6a09",
@@ -329,7 +317,6 @@
  ],
  "failed": [],
  "landed": [
-  1000119,
   1000116,
   1000118,
   1000123,
@@ -528,7 +515,8 @@
   1000290,
   1000293,
   1000296,
-  1000298
+  1000298,
+  1000304
  ],
  "last": 1000314,
  "pulls": {
