@@ -694,7 +694,9 @@ struct GlassTabBar: View {
     @Environment(\.editing) private var editing
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     /// Above the safe area. An iPad's is lower than a phone's, but the bar is as far from the edge as 15 points.
-    private var room: CGFloat { hasWindowButtons ? 57 : 49 }
+    @Environment(\.isInFreeCard) private var isInFreeCard
+    /// A card in the middle of an iPad has no safe area below, so the bar stays as far from its edge as from its sides.
+    private var room: CGFloat { isInFreeCard ? Self.height + 21 : hasWindowButtons ? 57 : 49 }
     /// The tab that was open before the search tab.
     @State private var previous = 0
     /// Neighbouring selection capsules would overlap by this much.
@@ -814,7 +816,7 @@ struct GlassTabBar: View {
                 if let accessory {
                     let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
                     accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
-                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).glassEffect(.bar)
+                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).clipShape(Capsule()).glassEffect(.bar)
                         .offset(x: isSmall ? Self.smallMargin + Self.small + 14 : start, y: isSmall ? middle - Self.small / 2 : middle - Self.height / 2 - 8 - Self.small)
                 }
             }

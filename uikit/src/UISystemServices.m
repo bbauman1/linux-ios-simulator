@@ -50,16 +50,47 @@
 - (BOOL)simFrameAtTime:(NSTimeInterval)now { return [_link simRun:now]; }
 - (BOOL)simNeverSettles { return YES; }
 @end
+@interface SIMUpdateAction : NSObject { @package NSInteger _order; void (^_run)(UIUpdateLink *, UIUpdateInfo *); }
+@end
+@implementation SIMUpdateAction
+@end
+@implementation UIUpdateActionPhase { @package NSInteger _order; }
+static UIUpdateActionPhase *SIMPhase(NSInteger order) {
+  static UIUpdateActionPhase *all[12]; static dispatch_once_t once;
+  dispatch_once(&once, ^{ for (NSInteger i = 0; i < 12; i++) { all[i] = [UIUpdateActionPhase new]; all[i]->_order = i; } });
+  return all[order];
+}
++ (UIUpdateActionPhase *)afterUpdateScheduled { return SIMPhase(0); }
++ (UIUpdateActionPhase *)beforeEventDispatch { return SIMPhase(1); }
++ (UIUpdateActionPhase *)afterEventDispatch { return SIMPhase(2); }
++ (UIUpdateActionPhase *)beforeCADisplayLinkDispatch { return SIMPhase(3); }
++ (UIUpdateActionPhase *)afterCADisplayLinkDispatch { return SIMPhase(4); }
++ (UIUpdateActionPhase *)beforeCATransactionCommit { return SIMPhase(5); }
++ (UIUpdateActionPhase *)afterCATransactionCommit { return SIMPhase(6); }
++ (UIUpdateActionPhase *)beforeLowLatencyEventDispatch { return SIMPhase(7); }
++ (UIUpdateActionPhase *)afterLowLatencyEventDispatch { return SIMPhase(8); }
++ (UIUpdateActionPhase *)beforeLowLatencyCATransactionCommit { return SIMPhase(9); }
++ (UIUpdateActionPhase *)afterLowLatencyCATransactionCommit { return SIMPhase(10); }
++ (UIUpdateActionPhase *)afterUpdateComplete { return SIMPhase(11); }
+@end
 @implementation UIUpdateLink { __weak UIView *_view; __weak UIWindowScene *_scene; BOOL _forView; NSMutableArray *_actions; SIMUpdateTick *_tick; }
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)s { UIUpdateLink *l = [self new]; l->_scene = s; return l; }
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)s actionHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { UIUpdateLink *l = [self updateLinkForWindowScene:s]; [l addActionWithHandler:h]; return l; }
 + (instancetype)updateLinkForView:(UIView *)v { UIUpdateLink *l = [self new]; l->_view = v; l->_forView = YES; return l; }
 + (instancetype)updateLinkForView:(UIView *)v actionHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { UIUpdateLink *l = [self updateLinkForView:v]; [l addActionWithHandler:h]; return l; }
 - (instancetype)init { if ((self = [super init])) _actions = [NSMutableArray new]; return self; }
-- (void)addActionWithHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { [_actions addObject:[h copy]]; }
-- (void)addActionWithTarget:(id)t selector:(SEL)s {
+- (void)addActionWithHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { [self addActionToPhase:UIUpdateActionPhase.beforeCADisplayLinkDispatch handler:h]; }
+- (void)addActionToPhase:(UIUpdateActionPhase *)phase handler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h {
+  SIMUpdateAction *new = [SIMUpdateAction new];
+  new->_order = phase->_order; new->_run = [h copy];
+  NSUInteger i = _actions.count;
+  while (i && ((SIMUpdateAction *)_actions[i - 1])->_order > new->_order) i--;
+  [_actions insertObject:new atIndex:i];
+}
+- (void)addActionWithTarget:(id)t selector:(SEL)s { [self addActionToPhase:UIUpdateActionPhase.beforeCADisplayLinkDispatch target:t selector:s]; }
+- (void)addActionToPhase:(UIUpdateActionPhase *)phase target:(id)t selector:(SEL)s {
   __weak id target = t;
-  [self addActionWithHandler:^(UIUpdateLink *l, UIUpdateInfo *i) { id x = target; if (x) SIMPerform(x, s, l, (id)i); }];
+  [self addActionToPhase:phase handler:^(UIUpdateLink *l, UIUpdateInfo *i) { id x = target; if (x) SIMPerform(x, s, l, (id)i); }];
 }
 - (void)setEnabled:(BOOL)e {
   if (e == _enabled) return;
@@ -75,7 +106,13 @@
   UIUpdateInfo *i = [UIUpdateInfo new];
   i->_at = now;
   _currentUpdateInfo = i;
-  for (void (^a)(UIUpdateLink *, UIUpdateInfo *) in [_actions copy]) if (_enabled) a(self, i);
+  BOOL laidOut = NO;
+  for (SIMUpdateAction *a in [_actions copy]) {
+    if (!_enabled) break;
+    // After a commit, every view has its place.
+    if (!laidOut && a->_order >= 6) { laidOut = YES; [_view.window layoutIfNeeded]; for (UIWindow *w in _scene.windows) [w layoutIfNeeded]; }
+    a->_run(self, i);
+  }
   _currentUpdateInfo = nil;
   return _enabled;
 }

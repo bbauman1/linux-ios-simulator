@@ -42,7 +42,6 @@ extension AttributeScopes.FoundationAttributes {
     public typealias Value = InlinePresentationIntent
     public static let name = "NSInlinePresentationIntent"
   }
-  /// Never set: the Markdown reader here doesn't keep where its text came from.
   public enum MarkdownSourcePositionAttribute: CodableAttributedStringKey {
     public typealias Value = AttributedString.MarkdownSourcePosition
     public static let name = "NSMarkdownSourcePosition"
@@ -67,7 +66,7 @@ extension NSAttributedString.Key {
 }
 
 extension AttributedString {
-  /// Lines and columns start at 1, and a column counts UTF-8 bytes.
+  /// Where in Markdown a part of the text comes from. Lines and columns start at 1, a column counts UTF-8 bytes, and the last one belongs to the part.
   public struct MarkdownSourcePosition: Hashable, Codable, Sendable {
     public let startLine: Int, startColumn: Int, endLine: Int, endColumn: Int
     public init(startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) { self.startLine = startLine; self.startColumn = startColumn; self.endLine = endLine; self.endColumn = endColumn }
@@ -84,8 +83,13 @@ extension AttributedString {
   }
   /// Reads emphasis, code, links, pictures and strikethrough, and in full Markdown also paragraphs, headings, lists, quotes, tables and code blocks.
   public init(markdown: String, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-    guard case .full = options.interpretedSyntax else { self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL); return }
+    guard case .full = options.interpretedSyntax else {
+      self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL)
+      if options.appliesSourcePositionAttributes { findSources(in: markdown) }
+      return
+    }
     self.init()
+    defer { if options.appliesSourcePositionAttributes { findSources(in: markdown) } }
     for block in InlineMarkdown.blocks(markdown) {
       var text = block.isCode || block.isHTML ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
       text[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
@@ -400,5 +404,38 @@ enum InlineMarkdown {
       opener.text.removeLast(strong ? 2 : 1); closer.text.removeLast(strong ? 2 : 1)
       if closer.text.isEmpty { close += 1 }
     }
+  }
+}
+
+extension AttributedString {
+  /// The parts come in the same order as in the source. One that looks different there, because of a line break or an escaped character, has no position.
+  fileprivate mutating func findSources(in source: String) {
+    var from = source.startIndex
+    for (range, text) in runs.map({ ($0.range, String(characters[$0.range])) }) {
+      guard !text.isEmpty, let found = source.range(of: text, range: from..<source.endIndex) else { continue }
+      from = found.upperBound
+      self[range][AttributeScopes.FoundationAttributes.MarkdownSourcePositionAttribute.self] = MarkdownSourcePosition(found, in: source)
+    }
+  }
+}
+extension AttributedString.MarkdownSourcePosition {
+  fileprivate init(_ range: Range<String.Index>, in source: String) {
+    func place(_ index: String.Index) -> (line: Int, column: Int) {
+      let before = source.utf8[..<index], start = before.lastIndex(of: 10).map { before.index(after: $0) } ?? before.startIndex
+      return (before.reduce(1) { $1 == 10 ? $0 + 1 : $0 }, before.distance(from: start, to: index) + 1)
+    }
+    let start = place(range.lowerBound), end = place(range.upperBound)
+    self.init(startLine: start.line, startColumn: start.column, endLine: end.line, endColumn: end.column - 1)
+  }
+}
+extension Range where Bound == String.Index {
+  public init?(_ position: AttributedString.MarkdownSourcePosition, in source: String) {
+    func index(_ line: Int, _ column: Int) -> String.Index? {
+      var start = source.utf8.startIndex
+      for _ in 1..<Swift.max(line, 1) { guard let end = source.utf8[start...].firstIndex(of: 10) else { return nil }; start = source.utf8.index(after: end) }
+      return source.utf8.index(start, offsetBy: column, limitedBy: source.utf8.endIndex)
+    }
+    guard position.startLine > 0, position.startColumn > 0, let start = index(position.startLine, position.startColumn - 1), let end = index(position.endLine, position.endColumn), start <= end else { return nil }
+    self = start..<end
   }
 }

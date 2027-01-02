@@ -526,6 +526,7 @@ import Foundation
                 return true
             }
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
+            editing.closeMenu(touched: [interaction])
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }
             interaction.onPress?(true)

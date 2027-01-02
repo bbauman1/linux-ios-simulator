@@ -582,9 +582,17 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
-            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's. Sentry and Sentry-Dynamic are the same one.
-            func base(_ name: String) -> Substring { name.prefix { $0 != "-" } }
-            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { base($0) != base(name) }
+            if let path = library.linuxLibrary { values["OTHER_LDFLAGS", default: []] += ["-L" + path.deletingLastPathComponent, "-l:" + path.lastPathComponent] }
+            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
+            // Some packages have one framework in several forms, as Sentry's does. Only one of each may be found, and none whose headers
+            // ask for this one's in turn: those look which of the forms is there.
+            var modules: Set = [library.module]
+            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { other -> String? in
+                guard let title = other["name"] as? String, title != name else { return nil }
+                let path = compiledLibrary(title, other, directory: directory), module = path.flatMap(StandIn.module(ofXcframework:)) ?? title
+                if let path, module != library.module, StandIn.headers(ofXcframework: path, name: library.module) { return nil }
+                return modules.insert(module).inserted ? title : nil
+            }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
@@ -634,8 +642,8 @@ final class PackageLoader {
         if let standIn {
             if standIn.library.systemLibraries.isEmpty, standIn.library.linuxLibrary == nil { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
-            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
-            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
+            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do, also for other packages.
+            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["module": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {
@@ -891,6 +899,11 @@ final class PackageLoader {
         let ownTarget = targetID(package, name)
         if key == "target" || (key == "byName" && graph.targets[ownTarget] != nil) {
             if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
+            return
+        }
+        if key == "module" {
+            let ids = graph.targets[ownTarget] != nil ? [ownTarget] : products[name]?.first?.targets ?? []
+            for id in ids where id != target.id && graph.targets[id] != nil { target.addDependency(id, link: true) }
             return
         }
         guard let product = find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil) else {

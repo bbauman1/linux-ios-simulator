@@ -93,6 +93,7 @@ extension ViewHost {
             let interaction = hit.interaction
             return node(where: { $0.interaction === interaction }).map { (interaction, $0.node.id) as TouchTracker.Target } }
         let targets = all.filter { !$0.interaction.isSimultaneous }
+        editing.closeMenu(touched: targets.map(\.interaction))
         var stopped = false
         if let coasting, targets.contains(where: { $0.node == coasting.node }) { self.coasting = nil; stopped = true; settle(coasting.node, .zero) }
         touch = TouchTracker(point, time, targets, stoppedScrolling: stopped)

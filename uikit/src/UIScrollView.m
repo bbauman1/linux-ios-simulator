@@ -95,6 +95,7 @@ static const char kVeils;
   double _barsUntil;
   BOOL _seenWindow;
   CGFloat _pinchFrom;
+  CGFloat _ownScale;  // of one that zooms itself; 0 is 1
   CGPoint _pinchAt;  // the spot of the zoomed view under the fingers
   BOOL _rebase;      // the pan starts again from where the pinch left off
   BOOL _fits;        // setContentInset: places the content itself
@@ -289,7 +290,7 @@ static const char kVeils;
 #pragma mark Dragging
 @synthesize tracking = _tracking;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
-  if (g == _pinchGestureRecognizer) return [self simZoomView] != nil;
+  if (g == _pinchGestureRecognizer) return [self simCanZoom];
   if (g != _panGestureRecognizer) return [super gestureRecognizerShouldBegin:g];
   if (!_scrollEnabled) return NO;
   // Leave a drag along the other axis to an enclosing scroll view.
@@ -528,7 +529,9 @@ static const char kVeils;
 }
 
 #pragma mark Zooming
-- (UIView *)simZoomView { id<UIScrollViewDelegate> d = self.simDelegate; return [d respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [d viewForZoomingInScrollView:self] : nil; }
+- (BOOL)simCanZoom { return _simZoomsItself || [self simZoomView]; }
+- (CGPoint)simSpot:(CGPoint)p in:(UIView *)v { CGFloat s = self.zoomScale; return _simZoomsItself ? CGPointMake(p.x / s, p.y / s) : [v convertPoint:p fromView:self]; }
+- (UIView *)simZoomView { if (_simZoomsItself) return nil; id<UIScrollViewDelegate> d = self.simDelegate; return [d respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [d viewForZoomingInScrollView:self] : nil; }
 - (void)simZoomRangeChanged {
   BOOL can = _maximumZoomScale > _minimumZoomScale;
   if (can && !_pinchGestureRecognizer) {
@@ -540,18 +543,24 @@ static const char kVeils;
 - (void)setMinimumZoomScale:(CGFloat)s { _minimumZoomScale = s; [self simZoomRangeChanged]; }
 - (void)setMaximumZoomScale:(CGFloat)s { _maximumZoomScale = s; [self simZoomRangeChanged]; }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return g == _pinchGestureRecognizer && o == _panGestureRecognizer; }
-- (CGFloat)zoomScale { UIView *v = [self simZoomView]; return v ? v.transform.a : 1; }
+- (CGFloat)zoomScale { if (_simZoomsItself) return _ownScale ?: 1; UIView *v = [self simZoomView]; return v ? v.transform.a : 1; }
 - (void)setZoomScale:(CGFloat)s { [self setZoomScale:s animated:NO]; }
 // Scales the view from its top left corner, and scrolls so that a spot in it, in its own coordinates, shows at a place in our frame.
 - (void)simZoom:(CGFloat)s spot:(CGPoint)spot at:(CGPoint)at inside:(BOOL)inside {
   UIView *v = [self simZoomView];
-  if (!v || s <= 0) return;
-  CGPoint corner = v.frame.origin;
-  v.transform = CGAffineTransformMakeScale(s, s);
-  CGRect f = v.frame;
-  v.center = CGPointMake(v.center.x + corner.x - f.origin.x, v.center.y + corner.y - f.origin.y);
-  _contentSize = f.size;
-  CGRect b = v.bounds;
+  if (![self simCanZoom] || s <= 0) return;
+  CGPoint corner = v ? v.frame.origin : CGPointZero;
+  if (v) {
+    v.transform = CGAffineTransformMakeScale(s, s);
+    CGRect f = v.frame;
+    v.center = CGPointMake(v.center.x + corner.x - f.origin.x, v.center.y + corner.y - f.origin.y);
+    _contentSize = f.size;
+  } else {
+    CGFloat grows = s / self.zoomScale;
+    _contentSize = CGSizeMake(_contentSize.width * grows, _contentSize.height * grows);
+    _ownScale = s;
+  }
+  CGRect b = v ? v.bounds : CGRectZero;
   CGPoint o = CGPointMake(corner.x + (spot.x - b.origin.x) * s - at.x, corner.y + (spot.y - b.origin.y) * s - at.y), lo = self.simMin, hi = self.simMax;
   CGSize z = self.bounds.size;
   if (inside) o = CGPointMake(MAX(lo.x, MIN(hi.x, o.x)), MAX(lo.y, MIN(hi.y, o.y)));
@@ -564,7 +573,7 @@ static const char kVeils;
 - (void)simZoomTo:(CGFloat)s spot:(CGPoint)spot at:(CGPoint)at animated:(BOOL)animated {
   s = MAX(_minimumZoomScale, MIN(_maximumZoomScale, s));
   UIView *v = [self simZoomView];
-  if (!v) return;
+  if (![self simCanZoom]) return;
   [self simStop];
   if (!animated) { [self simZoom:s spot:spot at:at inside:YES]; return; }
   id<UIScrollViewDelegate> d = self.simDelegate;
@@ -576,12 +585,14 @@ static const char kVeils;
   }];
 }
 - (void)setZoomScale:(CGFloat)s animated:(BOOL)animated {
+  // No news for the delegate, or one that sets the scale of several canvases alike, as they zoom, would never end.
+  if (!animated && MAX(_minimumZoomScale, MIN(_maximumZoomScale, s)) == self.zoomScale) return;
   CGRect b = self.bounds;
   UIView *v = [self simZoomView];
   id<UIScrollViewDelegate> d = self.simDelegate;
-  if (animated && v && [d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];  // measured
+  if (animated && [self simCanZoom] && [d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];  // measured
   CGPoint middle = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
-  [self simZoomTo:s spot:[v convertPoint:middle fromView:self] at:CGPointMake(b.size.width / 2, b.size.height / 2) animated:animated];
+  [self simZoomTo:s spot:[self simSpot:middle in:v] at:CGPointMake(b.size.width / 2, b.size.height / 2) animated:animated];
 }
 - (void)zoomToRect:(CGRect)r animated:(BOOL)animated {
   CGSize b = self.bounds.size;
@@ -596,7 +607,7 @@ static const char kVeils;
     [self simStop];
     _zooming = _rebase = YES;
     _pinchFrom = self.zoomScale;
-    _pinchAt = [g locationInView:v];
+    _pinchAt = [self simSpot:p in:v];
     if ([d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];
   } else if (g.state == UIGestureRecognizerStateChanged) {
     // Past its limits the view follows less and less. How much less is an estimate.

@@ -330,6 +330,8 @@ extension ViewHost {
             return hit.interaction.recognizer.flatMap { token in place(ofRecognizer: token).map { (token, $0, inside) } }
         }
     }
+    /// Whether something under a finger takes taps.
+    @_spi(Host) public func takesTap(at point: CGPoint) -> Bool { (update().hitTest(point) ?? []).contains { $0.interaction.isEnabled && $0.interaction.onTap != nil } }
     /// Where the view of a gesture recognizer is now, in the window.
     @_spi(Host) public func place(ofRecognizer token: AnyObject) -> CGRect? {
         place(where: { $0.interaction?.recognizer === token }).map { CGRect(origin: $0.origin, size: $0.node.frame.size) }

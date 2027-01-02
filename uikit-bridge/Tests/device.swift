@@ -7,6 +7,17 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         Self.heard.append("delegate"); return true
     }
 }
+/// Nothing in Swift keeps the storage that it listens to.
+final class Typing: UITextView {
+    var notes = 0
+    override init(frame: CGRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+        NotificationCenter.default.addObserver(self, selector: #selector(edited(_:)), name: NSTextStorage.didProcessEditingNotification, object: textStorage)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func edited(_ note: Notification) { notes += 1 }
+}
+
 @main struct Test {
     @MainActor static func main() {
         var failed = 0
@@ -76,7 +87,10 @@ final class Delegate: UIResponder, UIApplicationDelegate {
             app.endBackgroundTask(a)
             var edits: [String] = []; let storage = NSTextStorage(string: "a")
             for name in [NSTextStorage.willProcessEditingNotification, NSTextStorage.didProcessEditingNotification] { _ = NotificationCenter.default.addObserver(forName: name, object: storage, queue: nil) { edits.append($0.name.rawValue) } }
+            let typing = Typing(); for _ in 0..<3 { typing.textStorage.append(NSAttributedString(string: "c")) }
+            check("notes of a text view's storage", typing.notes == 3)
             storage.replaceCharacters(in: NSRange(location: 0, length: 1), with: "b")
+            check("only of its own storage", typing.notes == 3)
             check("notes of text storage", edits == ["NSTextStorageWillProcessEditingNotification", "NSTextStorageDidProcessEditingNotification"])
             check("application", app.userInterfaceLayoutDirection == .leftToRight && app.isProtectedDataAvailable && !app.isIdleTimerDisabled)
             print(failed == 0 ? "device: all passed" : "device: \(failed) failed")

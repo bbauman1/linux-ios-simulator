@@ -1,6 +1,7 @@
 // Compiled with -default-isolation MainActor, as Xcode's new projects are. SwiftData's models stay usable on every actor there.
 import Foundation
 import SwiftData
+import AppIntents
 
 @Model class Stored { var name: String; var count = 0; init(name: String) { self.name = name } }
 @Model class Coded: Codable, Equatable {
@@ -14,6 +15,15 @@ nonisolated protocol Synced: PersistentModel { var key: String { get } }
 nonisolated extension Stored: Synced { var key: String { name } }
 nonisolated func total(_ all: [Stored]) -> Int { all.reduce(0) { $0 + $1.count } }
 nonisolated func first<T: Synced>(_ type: T.Type, in context: ModelContext) throws -> String? { try context.fetch(FetchDescriptor<T>()).first?.key }
+
+struct Box: AppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Box", defaultQuery = BoxQuery()
+  var id: String
+  var displayRepresentation: DisplayRepresentation { "\(id)" }
+  struct BoxQuery: EntityQuery { @MainActor func entities(for ids: [String]) async throws -> [Box] { ids.map(Box.init) } }
+}
+// A second kind of question for the same query, answered on the main actor.
+extension Box.BoxQuery: IntentValueQuery { @MainActor func values(for text: String) async throws -> [Box] { [Box(id: text)] } }
 
 actor Worker {
   let container: ModelContainer
@@ -31,6 +41,7 @@ actor Worker {
     let (count, name, ids) = try await Worker(container).work()
     same(count, 3, "count"); same(name, "a", "name"); same(ids, [7], "ids")
     same(try container.mainContext.fetchCount(FetchDescriptor<Stored>()), 1, "on the main actor")
+    same(try await Box.BoxQuery().values(for: "q").map(\.id), ["q"], "a query by value")
     finish("Models in a module of the main actor")
   }
 }
