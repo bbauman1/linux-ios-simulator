@@ -7,7 +7,7 @@ struct SafeAreaInsetView<Content: View, Bar: View>: View, PrimitiveView {
     let content: Content, bar: Bar, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, isBar: Bool
     func makeNode(_ context: NodeContext) -> Node { SafeAreaInsetNode<Content, Bar>(context) }
 }
-final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
+final class SafeAreaInsetNode<Content: View, Bar: View>: Node, BarNode {
     private var content: Node?, bar: Node?
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -16,6 +16,7 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }
+    func isBar(_ child: Node) -> Bool { child !== content }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = content?.singleItem() else { return [] }
@@ -30,18 +31,23 @@ final class SafeAreaInsetItem: UnaryItem {
         (self.bar, self.edge, self.alignment, self.spacing, self.fades) = (bar, edge, alignment, spacing, fades)
         super.init(base, id: id, env: env)
     }
-    private func barSize(_ width: CGFloat?) -> CGSize { bar?.size(ProposedViewSize(width: width, height: nil)) ?? .zero }
-    private func inset(_ width: CGFloat?) -> CGFloat { barSize(width).height + spacing }
-    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width, height: p.height.map { max(0, $0 - inset(p.width)) }) }
-    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: max(0, barSize(p.width).width - base.size(childProposal(p)).width) / 2, y: edge == .top ? inset(p.width) : 0) }
+    /// The bar is offered all the room, so one that can grow covers the page.
+    private func barSize(_ p: ProposedViewSize) -> CGSize { bar?.size(p) ?? .zero }
+    /// The bar and the gap, which is left out where the bar takes everything.
+    private func inset(_ p: ProposedViewSize) -> CGFloat {
+        let height = barSize(p).height
+        return height + min(spacing, p.height.map { max(0, $0 - height) } ?? spacing)
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width, height: p.height.map { max(0, $0 - inset(p)) }) }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: max(0, barSize(p).width - base.size(childProposal(p)).width) / 2, y: edge == .top ? inset(p) : 0) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
-        let size = base.size(childProposal(p)), bar = barSize(p.width)
-        return CGSize(width: max(size.width, bar.width), height: size.height + bar.height + spacing)
+        let size = base.size(childProposal(p))
+        return CGSize(width: max(size.width, barSize(p).width), height: size.height + inset(p))
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let room = barSize(p.width).height + spacing, safe = context.safeArea, origin = context.origin
+        let room = inset(p), safe = context.safeArea, origin = context.origin
         var inner = context
-        let offer = ProposedViewSize(width: rect.width, height: nil), size = barSize(rect.width)
+        let offer = ProposedViewSize(width: rect.width, height: p.height), size = barSize(offer)
         var barNodes: [RenderNode] = []
         if let bar {
             var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
@@ -71,6 +77,34 @@ final class SafeAreaInsetItem: UnaryItem {
         return super.render(in: rect, p, inner) + barNodes
     }
 }
+
+/// An `EmptyView`. In a stack or a list it is nothing. But the bar of a `safeAreaInset` is always a view: an empty one takes all the
+/// room, and a background behind it covers the page, as on iOS 27.2.
+final class EmptyNode: Node {
+    override func makeItems() -> [LayoutItem] {
+        var node: Node = self
+        while let parent = node.parent {
+            if let parent = parent as? any BarNode { return parent.isBar(node) ? [EmptyItem(id: host.itemID(id, 0))] : [] }
+            // Modifiers, and the app's own views, which are no more than their body. Ours can be controls.
+            guard parent is any ModifierNode || parent.view is any ModifierBodyView || (parent as? EvaluatingNode)?.runsAppCode == true, parent.children.first === node else { break }
+            node = parent
+        }
+        return []
+    }
+}
+private final class EmptyItem: LayoutItem {
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+}
+/// A node with a bar at the top or bottom edge.
+@MainActor private protocol BarNode: Node { func isBar(_ child: Node) -> Bool }
+/// Nodes that change how their first child looks, wherever that is.
+@MainActor private protocol ModifierNode: Node {}
+extension ItemModifierNode: ModifierNode {}
+extension DecorationNode: ModifierNode {}
+extension EnvironmentNode: ModifierNode {}
+extension ProxyNode: ModifierNode {}
+private protocol ModifierBodyView {}
+extension ModifierBody: ModifierBodyView {}
 
 /// A bar at a side. The content keeps clear of it, while backgrounds and what scrolls reach under it.
 struct SideInsetView<Content: View, Bar: View>: View, PrimitiveView {
