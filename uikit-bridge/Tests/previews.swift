@@ -16,6 +16,11 @@ struct Field: View {
     Text("\(count)")
 }
 #Preview("Label") { UILabel() }
+#Preview("One trait", traits: .fixedLayout(width: 100, height: 50)) {
+    let word = "A"
+    Text(word)
+}
+#Preview("One trait, UIKit", traits: .sizeThatFitsLayout) { UILabel() }
 #Preview("With a return") {
     let label = UILabel()
     label.text = "A"

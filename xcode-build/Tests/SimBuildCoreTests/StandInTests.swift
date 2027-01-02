@@ -77,7 +77,7 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
         XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
         let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
-        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel);\n#ifndef SIM_HAS_SWIFT_HALF\n" + enums["KitLevel"]! + "\n#endif\n"))
     }
 
     func testWhatHeadersAskFor() {

@@ -586,8 +586,13 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
-            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
-            values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
+            // Only those that they ask for, and each once: Sentry's package has the same module in many forms.
+            var wanted = Set(StandIn.imports(in: standIn?.folder ?? root)).subtracting([library.module])
+            for other in package["targets"] as? [[String: Any]] ?? [] where other["type"] as? String == "binary" && !wanted.isEmpty {
+                guard let other = other["name"] as? String != name ? other : nil, let otherName = other["name"] as? String,
+                      let path = compiledLibrary(otherName, other, directory: directory), let module = StandIn.module(of: path), wanted.remove(module) != nil else { continue }
+                values["HEADER_SEARCH_PATHS", default: []].append(options.locations.packages.appending(path: "stand-ins/\(identity)/\(otherName)/include"))
+            }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
         let platforms = package["platforms"] as? [[String: Any]] ?? []
@@ -638,7 +643,7 @@ final class PackageLoader {
             if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
             // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
-            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
+            for module in StandIn.imports(in: root) where module != name && module != standIn.library.module { pending.append((target, identity, ["target": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {

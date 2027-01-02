@@ -32,6 +32,13 @@ public struct StandIn {
     /// C definitions of the enums that Swift declares for Objective-C, by name
     private var swiftEnums: [String: String] = [:]
 
+    /// What code calls the library in an xcframework
+    static func module(of xcframework: String) -> String? {
+        guard let slice = slice(of: xcframework) else { return nil }
+        if let framework = ((try? FileManager.default.contentsOfDirectory(atPath: slice)) ?? []).first(where: { $0.hasSuffix(".framework") }) { return framework.deletingPathExtension }
+        return readText(slice.appending(path: "Headers/module.modulemap")).flatMap(moduleName(inMap:))
+    }
+
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
         guard let slice = Self.slice(of: xcframework) else { return nil }
@@ -830,7 +837,8 @@ enum ForwardEnums {
     }
     static func defined(in header: String, _ enums: [String: String]) -> String {
         enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
-            String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
+            // With the header that Swift writes in the same module, the enum would be there twice.
+            String(match.0) + (enums[String(match.1)].map { "\n#ifndef SIM_HAS_SWIFT_HALF\n\($0)\n#endif\n" } ?? "")
         }
     }
 }

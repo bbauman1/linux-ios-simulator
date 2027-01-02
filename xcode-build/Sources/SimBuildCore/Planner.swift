@@ -500,7 +500,7 @@ public final class Planner {
                     try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
                 }
                 // A package can offer the same library twice, such as Sentry and Sentry-Dynamic. Code that reaches both gets the first.
-                let first = wholeModules[target.moduleName] ?? (["-I" + whole, "-fmodule-map-file=" + map], header)
+                let first = wholeModules[target.moduleName] ?? (["-I" + whole, "-fmodule-map-file=" + map, "-DSIM_HAS_SWIFT_HALF"], header)
                 wholeModules[target.moduleName] = first
                 output.clangFlags = first.flags
                 output.interface.append(first.header)
