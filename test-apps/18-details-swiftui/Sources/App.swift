@@ -6,6 +6,7 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             switch UserDefaults.standard.string(forKey: "page") ?? "wrap" {
+            case "cards": Cards()
             case "wrap-widths": WrapWidthsPage()
             case "shadows": ShadowsPage()
             case "symbols": SymbolsPage(font: .body)
@@ -1786,4 +1787,21 @@ struct SearchButtonPage: View {
         NavigationStack { search(List(0..<30) { Text("Row \($0)") }.navigationTitle("Recipes").searchable(text: $text, prompt: "Find a recipe")) }
     }
     @ViewBuilder private func search(_ view: some View) -> some View { if #available(iOS 26.0, *) { view.searchToolbarBehavior(.minimize) } else { view } }
+}
+
+/// Cards of a material with a shadow over a colorful page, in the ways that apps write them.
+struct Cards: View {
+    private let shape = RoundedRectangle(cornerRadius: 20)
+    private func card(_ name: String) -> some View { Text(name).frame(width: 300, height: 80) }
+    var body: some View {
+        VStack(spacing: 24) {
+            card("background in shape").background(.ultraThinMaterial, in: shape).shadow(radius: 5, y: 10)
+            card("background, clip").background(.ultraThinMaterial).clipShape(shape).shadow(radius: 5, y: 10)
+            shape.fill(.ultraThinMaterial).frame(width: 300, height: 80).clipShape(shape).shadow(radius: 5, y: -10)
+            card("half visible").background(.ultraThinMaterial).clipShape(shape).shadow(radius: 5, y: 10).opacity(0.5)
+            card("group").background(.ultraThinMaterial).clipShape(shape).compositingGroup().shadow(radius: 5, y: 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LinearGradient(colors: [.red, .yellow, .green, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
 }
