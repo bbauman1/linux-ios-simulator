@@ -3,18 +3,12 @@
 @_exported import Foundation
 @_exported import UIKit
 @_exported import CoreGraphics
-import AudioToolbox
+@_exported import AudioToolbox
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("CoreAudioKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 @preconcurrency @MainActor open class AUViewController: UIViewController {
-}
-open class AUAudioUnitViewConfiguration: NSObject, @unchecked Sendable {
-  open var width: CGFloat = 0
-  open var height: CGFloat = 0
-  open var hostHasController: Bool = false
-  public convenience init(width: CGFloat, height: CGFloat, hostHasController: Bool) { self.init(); self.width = width; self.height = height; self.hostHasController = hostHasController }
 }
 @preconcurrency @MainActor open class AUGenericView: UIView {
   open var showsExpertParameters: Bool = false

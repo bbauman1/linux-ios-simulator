@@ -144,3 +144,20 @@ private func fact(_ id: UInt32) -> [UInt8]? {
 @_cdecl("AudioSessionAddPropertyListener") @_spi(C) public func c_AudioSessionAddPropertyListener(_ id: UInt32, _ call: UnsafeRawPointer?, _ user: UnsafeRawPointer?) -> OSStatus { noErr }
 @_cdecl("AudioSessionRemovePropertyListener") @_spi(C) public func c_AudioSessionRemovePropertyListener(_ id: UInt32) -> OSStatus { noErr }
 @_cdecl("AudioSessionRemovePropertyListenerWithUserData") @_spi(C) public func c_AudioSessionRemovePropertyListenerWithUserData(_ id: UInt32, _ call: UnsafeRawPointer?, _ user: UnsafeRawPointer?) -> OSStatus { noErr }
+
+// Objective-C's forms of what has Swift's own enums and sets of choices
+extension AUParameterTree {
+  @objc(createParameterWithIdentifier:name:address:min:max:unit:unitName:flags:valueStrings:dependentParameters:)
+  class func _make(_ identifier: String, _ name: String, _ address: UInt64, _ min: Float, _ max: Float, _ unit: UInt32, _ unitName: String?, _ flags: UInt32, _ values: [String]?, _ dependent: [NSNumber]?) -> AUParameter {
+    createParameter(withIdentifier: identifier, name: name, address: address, min: min, max: max, unit: AudioUnitParameterUnit(rawValue: unit) ?? .generic, unitName: unitName, flags: AudioUnitParameterOptions(rawValue: numericCast(flags)),
+                    valueStrings: values, dependentParameters: dependent)
+  }
+}
+extension AUParameter {
+  @objc(unit) var _unit: UInt32 { unit.rawValue }
+  @objc(flags) var _flags: UInt32 { numericCast(flags.rawValue) }
+}
+extension AUAudioUnitBus { @objc(busType) var _busType: Int { busType.rawValue } }
+extension AUAudioUnitBusArray {
+  @objc(busType) var _busType: Int { busType.rawValue }
+}

@@ -4657,6 +4657,7 @@ static void TestWheelSettles(void) {
   gWindow.rootViewController = c;
   WheelRows *rows = [WheelRows new];
   UIPickerView *p = [[UIPickerView alloc] initWithFrame:CGRectMake(20, 100, 300, 216)];
+  [p selectRow:3 inComponent:0 animated:NO]; [p reloadComponent:0]; CHECK([p selectedRowInComponent:0] == -1);  // before it has any rows
   p.dataSource = rows; p.delegate = rows;
   [c.view addSubview:p];
   SIMHostAdvance(0.1);

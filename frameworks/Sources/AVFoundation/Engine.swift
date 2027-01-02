@@ -41,7 +41,7 @@ open class AVAudioChannelLayout: NSObject, @unchecked Sendable {
   }
   open override var hash: Int { Int(layoutTag) }
 }
-open class AVAudioFormat: NSObject, @unchecked Sendable {
+/*@objcMembers*/ open class AVAudioFormat: NSObject, @unchecked Sendable {
   public let commonFormat: AVAudioCommonFormat, sampleRate: Double, channelCount: AVAudioChannelCount, isInterleaved: Bool, channelLayout: AVAudioChannelLayout?
   open var magicCookie: Data?
   /// For compressed sound, what it was made from
@@ -121,6 +121,12 @@ open class AVAudioTime: NSObject, @unchecked Sendable {
   open class func hostTime(forSeconds seconds: TimeInterval) -> UInt64 { UInt64(seconds * 1e9) }
   open class func seconds(forHostTime hostTime: UInt64) -> TimeInterval { Double(hostTime) / 1e9 }
 }
+#if SIM_OBJC_RUNTIME
+extension AVAudioFormat {   // for Objective-C, which has enums of its own
+  @objc(commonFormat) var _commonFormat: UInt { UInt(commonFormat.rawValue) }
+  @objc(copyWithZone:) func _copy(_ zone: NSZone?) -> Any { self }
+}
+#endif
 
 // MARK: Buffers
 open class AVAudioBuffer: NSObject, @unchecked Sendable {
