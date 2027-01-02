@@ -29,13 +29,16 @@ struct Content: View {
     }
 }
 @MainActor func run() async {
-    var failures = 0, isUp = false
+    var failures = 0, isUp = false, said: [AnyHashable: Any]?
     for (name, up) in [(UIResponder.keyboardWillShowNotification, true), (UIResponder.keyboardWillHideNotification, false)] {
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in isUp = up }
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { isUp = up; said = $0.userInfo }
     }
     func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(now() as Any) \(text.isFirstResponder) \(page.field.isFirstResponder)") } }
     func turn() async { try? await Task.sleep(nanoseconds: 200_000_000) }
     await turn(); check("focused as it appears", text.isFirstResponder && now() == 1)
+    // As apps read them: the numbers can be cast to any number type.
+    let curve = said?[UIResponder.keyboardAnimationCurveUserInfoKey], length = said?[UIResponder.keyboardAnimationDurationUserInfoKey]
+    check("the keyboard's numbers", curve as? UInt == 7 && curve as? Int == 7 && curve as? NSNumber == 7 && length is TimeInterval && length as? CGFloat != nil && said?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool == true)
     text.insertText("typed"); check("typing", text.text == "typed")
     set(2); await turn(); check("moves on", page.field.isFirstResponder && !text.isFirstResponder && now() == 2)
     set(nil); await turn(); check("gives it up", !page.field.isFirstResponder && !text.isFirstResponder && now() == nil)

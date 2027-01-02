@@ -7,7 +7,7 @@ extension URL {
 }
 
 /// A file, a folder or a link, held in memory until it is written.
-open class FileWrapper: @unchecked Sendable {
+open class FileWrapper: NSObject, @unchecked Sendable {
   public struct ReadingOptions: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }

@@ -4,7 +4,7 @@ import CoreTransferable
 import UniformTypeIdentifiers
 #endif
 
-// The share sheet. There are no other apps to share with, so it shows what is shared, and can copy it or save it as a file.
+// The share sheet. It shows what is shared, and can copy it or save it as a file. There are no real other apps to share with.
 
 /// What a share sheet says about one item.
 struct SharedItem: Identifiable {
@@ -101,7 +101,7 @@ private struct ShareSheet: View {
         }
         .padding(16).padding(.top, 6)
     }
-    /// On an iPad: no button to close it, rows on iOS 18, round buttons on iOS 27. Measured on 18.0 and 27.2, where a row of other apps comes first.
+    /// On an iPad: no button to close it, rows on iOS 18, round buttons on iOS 27. Measured on 18.0 and 27.2, a row of other apps first.
     private var popover: some View {
         let first = items.first, isText = items.count == 1 && first?.isText == true && first?.image == nil
         return VStack(alignment: .leading, spacing: 0) {
@@ -124,9 +124,26 @@ private struct ShareSheet: View {
             }
             .padding(.horizontal, usesGlass ? 26 : 16).frame(height: usesGlass ? 65 : 40).padding(.top, usesGlass ? 26.5 : 16).padding(.bottom, usesGlass ? 15 : 16)
             Rectangle().fill(usesGlass ? Color.primary.opacity(0.09) : Color.separator).frame(height: usesGlass ? 1 : 0.5).padding(.horizontal, usesGlass ? 26 : 0)
-            if usesGlass { HStack(alignment: .top, spacing: 0) { choices }.padding(.leading, 15.75).padding(.top, 16) } else { VStack(spacing: 10.5) { choices }.padding(.horizontal, 16).padding(.top, 15.5) }
+            // The simulator's Reminders takes what is shared, and nothing is saved anywhere. Apple's "More" lists the apps that were left out; here there are none.
+            HStack(spacing: 0) {
+                Button { dismiss() } label: { otherApp("Reminders", "checklist", .orange) }.buttonStyle(.plain)
+                otherApp("More", "ellipsis", .secondary)
+            }
+            .padding(.leading, usesGlass ? 15.75 : 2).padding(.top, usesGlass ? 15 : 21.5)
+            if usesGlass {
+                Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 1).padding(.horizontal, 26).padding(.top, 16)
+                HStack(alignment: .top, spacing: 0) { choices }.padding(.leading, 15.75).padding(.top, 16)
+            } else { VStack(spacing: 10.5) { choices }.padding(.horizontal, 16).padding(.top, 26) }
         }
-        .padding(.bottom, 16).frame(width: 375, alignment: .topLeading)
+        .padding(.bottom, usesGlass ? 13.5 : 16).frame(width: 375, alignment: .topLeading).frame(minHeight: usesGlass ? nil : 556, alignment: .top)
+    }
+    private func otherApp(_ name: String, _ symbol: String, _ color: Color) -> some View {
+        VStack(spacing: usesGlass ? 8 : 5) {
+            Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(color).accessibilityHidden(true).frame(width: usesGlass ? 63 : 60, height: usesGlass ? 63 : 60)
+                .background(Color.adaptive(0xFFFFFF, 0x2C2C2E), in: RoundedRectangle(cornerRadius: usesGlass ? 15 : 13.5)).shadow(color: .black.opacity(0.08), radius: 5)
+            Text(verbatim: name).font(.system(size: usesGlass ? 12 : 11)).lineLimit(1).frame(height: 15)
+        }
+        .frame(width: usesGlass ? 85.5 : 86).contentShape(Rectangle())
     }
     @ViewBuilder private var choices: some View {
         let texts = items.compactMap(\.text)
