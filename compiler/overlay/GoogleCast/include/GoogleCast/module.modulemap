@@ -1,0 +1,1 @@
+module GoogleCast { header "GoogleCast.h" export * link "GoogleCast" }

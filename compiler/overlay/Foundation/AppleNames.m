@@ -89,6 +89,8 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
 @property(copy, readwrite) NSURLRequest *request;
 @property(copy, readwrite) NSURLResponse *response;
 @property(copy, readwrite) NSDate *fetchStartDate, *responseEndDate;
+@property(readwrite) NSURLSessionTaskMetricsResourceFetchType resourceFetchType;
+@property(readwrite) int64_t countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
 @end
 @implementation NSURLSessionTaskTransactionMetrics
 - (instancetype)init { if ((self = [super init])) _request = [NSURLRequest new]; return self; }
@@ -104,6 +106,9 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
     NSURLSessionTaskTransactionMetrics *one = [NSURLSessionTaskTransactionMetrics new];
     if (task.currentRequest) one.request = task.currentRequest;
     one.response = task.response; one.fetchStartDate = start; one.responseEndDate = [NSDate date];
+    one.resourceFetchType = NSURLSessionTaskMetricsResourceFetchTypeNetworkLoad;
+    one.countOfRequestBodyBytesSent = one.countOfRequestBodyBytesBeforeEncoding = task.countOfBytesSent;
+    one.countOfResponseBodyBytesReceived = one.countOfResponseBodyBytesAfterDecoding = task.countOfBytesReceived;
     _transactionMetrics = @[one]; _taskInterval = [[NSDateInterval alloc] initWithStartDate:start endDate:one.responseEndDate];
   }
   return self;
@@ -127,6 +132,33 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
     }
     endNow(task, endName, code);
   }));
+}
+@end
+
+@interface NSURLSession (SIMTasks)
+- (NSUInteger)_nextTaskIdentifier;
+- (void)_didCreateTask:(NSURLSessionTask *)task;
+@end
+@interface NSURLSessionTask (SIMTasks)
+- (instancetype)initWithSession:(NSURLSession *)session request:(NSURLRequest *)request taskIdentifier:(NSUInteger)identifier;
+- (void)_setProperties:(NSUInteger)properties;
+@end
+@implementation NSURLSession (AppleNames)
+- (NSURLSessionStreamTask *)streamTaskWithHostName:(NSString *)hostname port:(NSInteger)port {
+  NSURLComponents *at = [NSURLComponents new]; at.scheme = @"stream"; at.host = hostname; at.port = @(port);
+  NSURLSessionStreamTask *task = [[NSURLSessionStreamTask alloc] initWithSession:self request:[NSURLRequest requestWithURL:at.URL ?: [NSURL URLWithString:@"stream://nothing"]]
+                                                                  taskIdentifier:[self _nextTaskIdentifier]];
+  task.delegate = (id)self.delegate; [task _setProperties:1 << 2];  // GSURLSessionUpdatesDelegate
+  [self _didCreateTask:task];
+  return task;
+}
+// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
++ (void)load {
+  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
+  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
+      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
+  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
+      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
 }
 @end
 

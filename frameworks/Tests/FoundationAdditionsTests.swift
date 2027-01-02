@@ -264,6 +264,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     var lines: [String] = []; for try await line in bytes.lines { lines.append(line); if lines.count == 1 { same(server.sentAll, false, "first line before the end"); server.finish() } }
     same(lines, ["one", "två", "three"], "lines")
     do { _ = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:1/")!); check(false, "no server") } catch { check(error is URLError, "no server: \(error)") }
+    // Nothing that was cut off can go on. iOS says "unsupported URL" when it gets data that it can't use.
+    do { _ = try await URLSession.shared.download(resumeFrom: Data([1]), delegate: nil); check(false, "no data to resume from") } catch { check((error as? URLError)?.code == .unsupportedURL, "resumed download: \(error)") }
+    let resumed: (any Error)? = await withCheckedContinuation { done in URLSession.shared.uploadTask(withResumeData: Data()) { done.resume(returning: $2) }.resume() }
+    check((resumed as? URLError)?.code == .unsupportedURL, "resumed upload: \(String(describing: resumed))")
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try Data("a\r\nb\n\nc".utf8).write(to: file)
     var read: [String] = []; for try await line in file.lines { read.append(line) }; same(read, ["a", "b", "c"], "lines of a file")
     let defaults = UserDefaults(suiteName: "sim.changes")!, changes = Changes()

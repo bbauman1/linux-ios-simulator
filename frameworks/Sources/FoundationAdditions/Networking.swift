@@ -37,6 +37,17 @@ extension URLSession {
   public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
 }
 
+/// Nothing that was cut off can go on: Linux has no data to resume from. These end like a download with data that iOS can't use, with "unsupported URL".
+extension URLSession {
+  private static var nowhere: URLRequest { URLRequest(url: URL(string: "resume://nothing")!) }
+  public func uploadTask(withResumeData resumeData: Data) -> URLSessionUploadTask { uploadTask(with: Self.nowhere, from: Data()) }
+  public func uploadTask(withResumeData resumeData: Data, completionHandler: @escaping @Sendable (Data?, URLResponse?, (any Error)?) -> Void) -> URLSessionUploadTask {
+    uploadTask(with: Self.nowhere, from: Data(), completionHandler: completionHandler)
+  }
+  public func upload(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) { try await data(for: Self.nowhere, delegate: delegate) }
+  public func download(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) { try await download(for: Self.nowhere, delegate: delegate) }
+}
+
 // MARK: Responses that arrive piece by piece
 
 extension URLSession {
