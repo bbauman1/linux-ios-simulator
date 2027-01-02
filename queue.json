@@ -186,6 +186,14 @@
    "title": "Open apps with a C++ sound engine: shared audio unit classes, storyboards in frameworks, gliding filters",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nApps whose sound engine is C++ or Objective-C inside a Swift audio unit. The app that showed these gaps is SoundFonts, a SoundFont player with its own C++ synthesizer.\n\n- **Shared classes.** `AUParameterTree`, `AUParameter`, `AUAudioUnit` and their relatives are the same objects in Swift, Objective-C and C++. `AudioToolbox/AUAudioUnit.h` and `AUParameters.h` declare them with the render blocks. Objective-C can't make subclasses of `AUAudioUnit` yet.\n- **Sound formats.** A Swift `AVAudioFormat` can be handed to Objective-C and C++, through a method in an app's own header.\n- **Overrides in extensions.** An app's audio unit can override members of `AUAudioUnit` in extensions, as Apple's compiler allows.\n- **Missing names.** `AUAudioUnit.component`, `profileState(forCable:channel:)`, `supportedViewConfigurations(_:)`, `AUInputHandler`, `UIContextualAction.Handler`, `NumberFormatter.Behavior.default`.\n- **Scripts that make a resource.** A build script at the end of a project that makes one of its resources led to a circle in the build, and in the first build the file was left out. Now the copying waits for the script.\n- **Storyboards in frameworks.** A storyboard reference with a bundle identifier opens the page in that framework. An embedded page fills its container, also if its own view says that constraints place it.\n- **Filters.** The multichannel filters of Accelerate (`vDSP_biquadm`) can glide to new values, take new values at once and switch sections off, in Swift and C.\n- **Shared folder.** The folder of an app group has no space in its name, as on iOS, because apps read its files with `url.path()`, which writes a space as `%20`. An existing folder moves along.\n- **Small ones.** `UIPickerView` ignores rows chosen before it has data, `NSLayoutConstraint.shouldBeArchived`, more iCloud file keys for apps with Objective-C, and `<termios.h>` no longer takes the name `B0` from C++ code.\n\n**Heard.** SoundFonts builds unedited and opens without a network. Its piano and harpsichord play from its own sound banks: C3 is at 130.8 Hz with its overtones, and the two instruments differ. It remembers the chosen instrument. It gets its packages' versions from the time of its last change, because its repository pins none.\n\n**Tests.** `audio_toolbox` 109 of 109, `c_streams` 13 of 13, audio units 37 of 37, engine 1,449, units as nodes 965, sound banks 42, signal 153, Foundation additions 232, and UIKit's own and storyboard tests, all passing. New checks cover each of the points above except the small names.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798866306.4953353
+  },
+  {
+   "pr": 1000319,
+   "branch": "scripts/stamp-once",
+   "sha": "9e9fca386c862ac0999f909bb50ec3fb0527fa17",
+   "title": "Compile the modules for Objective-C once, not again for the next app",
+   "body": "The first app with Objective-C compiles Foundation, UIKit, SwiftUI and the other frameworks for that compiler, which takes 10 to 25 minutes. Python left a cache file in `compiler/overlay` while doing so, and that counted as a change, so the next app compiled all of them a second time. Python's cache folders no longer count.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798866511.7825985
   }
  ],
  "refused": {
@@ -212,8 +220,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866512.1650171,
-  "beat": 1798866512.1650171
+  "since": 1798866514.8196697,
+  "beat": 1798866514.81967
  },
  "limit": 8,
  "runs": [
@@ -589,7 +597,7 @@
   1000304,
   1000300
  ],
- "last": 1000318,
+ "last": 1000319,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
