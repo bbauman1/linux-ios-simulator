@@ -18,7 +18,9 @@
    "title": "Objective-C packages: keychain, sign-in, suites, sessions and libraries without a source",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.\n\n- Libraries that only exist as finished binaries for Apple's machines: the methods in their Objective-C headers now answer with zero, NO or nil. Before, the first call stopped the app. Objects that only an Objective-C protocol describes are nil, which answers every message with nothing.\n- Google Cast gets a stand-in, like Firebase Analytics: a network without any Cast device. Its button shows an alert that says so.\n- URLSession: uploads and downloads from earlier data, `streamTask`, an optional body in `uploadTask(with:from:completionHandler:)`, `ResourceFetchType` and byte counts in the metrics. Resumed transfers and stream tasks end with \"unsupported URL\".\n- A package can have a type named `Subject`. Combine's took its place in files that import only Foundation.\n- `AppStore.showManageSubscriptions(in:subscriptionGroupID:)`.\n- With the Objective-C compiler, empty folders can be listed by URL, and file errors are Cocoa's.\n- `ContentUnavailableView` keeps 16 points above and below, as measured on iOS 27.2.",
    "since": 1798858598.448419,
-   "hurry": false
+   "hurry": false,
+   "ok": "0f4847197cea4008f4135f101cb6c9813b11d874",
+   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
   },
   {
    "pr": 1000260,
@@ -147,8 +149,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859735.3802319,
-  "beat": 1798859735.380232
+  "since": 1798859747.7410822,
+  "beat": 1798859747.7410822
  },
  "limit": 8,
  "runs": [
@@ -163,18 +165,6 @@
    ],
    "since": 1798858745.8973656,
    "beat": 1798859722.094121
-  },
-  {
-   "by": "9f487b67",
-   "kind": "check",
-   "prs": [
-    1000275
-   ],
-   "shas": [
-    "0f4847197cea4008f4135f101cb6c9813b11d874"
-   ],
-   "since": 1798858776.8435757,
-   "beat": 1798859651.8678198
   },
   {
    "by": "c8f72370",
