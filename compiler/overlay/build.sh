@@ -79,7 +79,7 @@ else
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
   # Of these only the types, plain values and notifications
-  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift"
+  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift" | grep -v '^public struct DarwinBoolean'  # SimDarwin has it
     sed -n -e '/^public typealias CFComparatorFunction/,/^public typealias CFBagCallBacks/p' -e '/^public func CFErrorCreate/,/^public let kCFErrorDomainPOSIX/p' \
       -e '/^public let kCFAbsoluteTimeIntervalSince1970/,/^public var kCFBundleExecutableArchitectureARM64/p' -e '/^public struct CFGregorianDate/,/^\/\/\/ libFoundation leaves/p' "$A/CoreFoundation/Collections.swift"
     sed -n '/^public typealias CFContextRetain/,/^private class Holder/p' "$A/CoreFoundation/Sources.swift" | grep -v '^private class Holder'
