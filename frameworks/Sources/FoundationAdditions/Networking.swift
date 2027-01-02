@@ -4,7 +4,12 @@ import FoundationNetworking
 /// Part of Security, which Apple's Foundation brings along.
 public typealias SSLCipherSuite = UInt16
 
-#if !SIM_OBJC_RUNTIME // GNUstep has no metrics
+#if SIM_OBJC_RUNTIME // GNUstep has no metrics
+extension URLSessionTaskTransactionMetrics {
+    public var localPort: Int? { nil }
+    public var remotePort: Int? { nil }
+}
+#else
 /// Numbers on Apple's systems, text in the Foundation for Linux
 extension URLSessionTaskTransactionMetrics {
     public var localPort: Int? { (Mirror(reflecting: self).descendant("localPort") as? String).flatMap { Int($0) } }
@@ -35,6 +40,17 @@ extension URLSessionTaskDelegate {
 extension URLSession {
   public func data(from url: URL) async throws -> (Data, URLResponse) { try await data(from: url, delegate: nil) }
   public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
+}
+
+/// Nothing that was cut off can go on: Linux has no data to resume from. These end like a download with data that iOS can't use, with "unsupported URL".
+extension URLSession {
+  private static var nowhere: URLRequest { URLRequest(url: URL(string: "resume://nothing")!) }
+  public func uploadTask(withResumeData resumeData: Data) -> URLSessionUploadTask { uploadTask(with: Self.nowhere, from: Data()) }
+  public func uploadTask(withResumeData resumeData: Data, completionHandler: @escaping @Sendable (Data?, URLResponse?, (any Error)?) -> Void) -> URLSessionUploadTask {
+    uploadTask(with: Self.nowhere, from: Data(), completionHandler: completionHandler)
+  }
+  public func upload(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) { try await data(for: Self.nowhere, delegate: delegate) }
+  public func download(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) { try await download(for: Self.nowhere, delegate: delegate) }
 }
 
 // MARK: Responses that arrive piece by piece
@@ -179,6 +195,11 @@ extension URLSessionConfiguration {
 }
 extension URLSession {
   @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
+}
+public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
 }
 extension URLResourceKey {
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")

@@ -4,6 +4,8 @@
 NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChangedNotification", UIPasteboardRemovedNotification = @"UIPasteboardRemovedNotification";
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
+UIApplicationExtensionPointIdentifier const UIApplicationKeyboardExtensionPointIdentifier = @"com.apple.keyboard-service";
+NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
 static NSData *Bytes(id v) {
@@ -128,6 +130,11 @@ NSString *const UIApplicationOpenSettingsURLString = @"app-settings:";
 static NSMutableArray<NSURL *> *gOpened;
 NSArray<NSURL *> *SIMHostOpenedURLs(void) { return [gOpened copy] ?: @[]; }
 @implementation UIApplication (UIOpenURL)
+- (BOOL)openURL:(NSURL *)u {
+  if (!u || ![self canOpenURL:u]) return NO;
+  [self openURL:u options:@{} completionHandler:nil];
+  return YES;
+}
 - (BOOL)canOpenURL:(NSURL *)u { return SIMAppHasScheme(u) || [@[ @"http", @"https", @"mailto", @"tel", @"sms", @"app-settings" ] containsObject:u.scheme.lowercaseString ?: @""]; }
 - (void)openURL:(NSURL *)u options:(NSDictionary *)o completionHandler:(void (^)(BOOL))done {
   BOOL ok = u && [self canOpenURL:u];

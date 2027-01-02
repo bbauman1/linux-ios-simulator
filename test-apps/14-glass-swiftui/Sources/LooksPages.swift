@@ -395,3 +395,81 @@ struct BarStackPage: View {
 
     private func symbol(_ name: String) -> some View { Button {} label: { Image(systemName: name) } }
 }
+
+/// Bars that ask for a dark look over a dark page while the app is light, and prominent buttons with a label of their own color.
+struct BarSchemePage: View {
+    var body: some View {
+        TabView {
+            NavigationStack { page("Dark").toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }.tabItem { Label("Dark", systemImage: "moon") }
+            NavigationStack { page("Plain") }.tabItem { Label("Plain", systemImage: "sun.max") }
+        }
+    }
+
+    private func page(_ title: String) -> some View {
+        VStack(spacing: 24) {
+            Button {} label: { Label("Black", systemImage: "play.fill") }.buttonStyle(.glassProminent).tint(.white).foregroundStyle(.black)
+            Button("White") {}.buttonStyle(.glassProminent).tint(.white)
+            Button("Yellow") {}.buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.35, green: 0.08, blue: 0.05), ignoresSafeAreaEdges: .all)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button("Star", systemImage: "star") {} }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") {} }
+        }
+    }
+}
+
+/// Glass in shapes other than rounded rectangles: regular at the top, clear below, then two that flow together and one out of focus.
+struct ShapesPage: View {
+    var body: some View {
+        StripedPage {
+            ForEach(0..<2) { row in
+                let glass: Glass = row == 0 ? .regular : .clear, y = 70 + CGFloat(row) * 260
+                piece(110, 110).glassEffect(glass, in: Star()).offset(x: 20, y: y)
+                piece(110, 110).glassEffect(glass, in: Ring()).offset(x: 146, y: y)
+                piece(100, 110).glassEffect(glass, in: .ellipse).offset(x: 276, y: y)
+                piece(170, 110).glassEffect(glass, in: Wave()).offset(x: 20, y: y + 130)
+                piece(170, 110).glassEffect(glass, in: UnevenRoundedRectangle(topLeadingRadius: 50, bottomTrailingRadius: 50)).offset(x: 206, y: y + 130)
+            }
+            GlassEffectContainer(spacing: 30) {
+                HStack(spacing: 8) {
+                    piece(90, 90).glassEffect(in: Star())
+                    piece(70, 90).glassEffect(in: .ellipse)
+                }
+            }
+            .offset(x: 20, y: 600)
+            piece(160, 90).glassEffect(.clear, in: Wave()).blur(radius: 4).offset(x: 210, y: 600)
+        }
+    }
+    private func piece(_ width: CGFloat, _ height: CGFloat) -> some View { Color.clear.frame(width: width, height: height) }
+}
+private struct Star: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.addLines((0..<10).map { i in
+                let angle = Double(i) * .pi / 5 - .pi / 2, reach = i.isMultiple(of: 2) ? 0.5 : 0.24
+                return CGPoint(x: rect.midX + cos(angle) * reach * rect.width, y: rect.midY + sin(angle) * reach * rect.height)
+            })
+            path.closeSubpath()
+        }
+    }
+}
+private struct Ring: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.addEllipse(in: rect.insetBy(dx: 12, dy: 12)) }.strokedPath(StrokeStyle(lineWidth: 24))
+    }
+}
+/// A thick line, as in handwriting.
+private struct Wave: Shape {
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: 14, dy: 14)
+        return Path { path in
+            path.move(to: CGPoint(x: box.minX, y: box.maxY))
+            path.addCurve(to: CGPoint(x: box.midX, y: box.midY), control1: CGPoint(x: box.minX + 20, y: box.minY - 50), control2: CGPoint(x: box.midX - 10, y: box.minY - 20))
+            path.addCurve(to: CGPoint(x: box.maxX, y: box.minY), control1: CGPoint(x: box.midX + 10, y: box.maxY + 50), control2: CGPoint(x: box.maxX - 10, y: box.maxY + 30))
+        }.strokedPath(StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round))
+    }
+}

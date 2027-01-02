@@ -29,6 +29,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
   UIEdgeInsets _simSafeTold;  // the safe area that the view was last told of
+  BOOL _simLaidOut;  // as a page on the screen
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
@@ -363,6 +364,18 @@ static __weak UIView *gWantsFocus;
   if (gWantsFocus == self) gWantsFocus = nil;
   return [super resignFirstResponder];
 }
+// A window that is released tells its page that it disappears, also when it was hidden or without a scene before, and the page's view has no
+// window any more by then. Measured on iOS 18.0 and 27.2.
+static BOOL gWindowGone;
+- (void)simLeaveReleasedWindow:(UIViewController *)page {
+  _superview = nil;  // nothing may hold on to a window that is going away
+  [_layer removeFromSuperlayer];
+  gWindowGone = YES;
+  [self simSetWindow:nil];
+  gWindowGone = NO;
+  [page simBeginDisappear:NO];
+  [page simEndDisappear];
+}
 - (void)simSetWindow:(UIWindow *)w {
   _window = w;
   if (w && gWantsFocus == self) SIMAfterLayout(^{
@@ -376,7 +389,7 @@ static __weak UIView *gWantsFocus;
   [self simCheckSafeArea];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
   UIViewController *vc = self.simViewController;
-  if (!vc) return;
+  if (!vc || gWindowGone) return;
   SIMAfterLayout(^{
     if (vc.simInTransition || (vc.parentViewController && !vc.parentViewController.shouldAutomaticallyForwardAppearanceMethods)) return;
     if (w) [vc simEndAppear]; else [vc simEndDisappear];
@@ -554,6 +567,14 @@ void SIMUpdateStaleProperties(void) {
     SIMTrackModel(self, @selector(layoutSubviews), ^{ [self layoutSubviews]; }, again);
     [vc simPlaceUnavailable];
     if (vc) SIMTrackModel(vc, @selector(viewDidLayoutSubviews), ^{ [vc viewDidLayoutSubviews]; }, again);
+    // iOS lays out what is new on the screen twice (measured on iOS 18.0), so that a page also hears once the views deep inside it have
+    // their sizes. Crop views and editors wait for that to set themselves up.
+    if (vc && !self->_simLaidOut && self.window) {
+      self->_simLaidOut = YES;
+      static IMP plain;
+      if (!plain) plain = [UIViewController instanceMethodForSelector:@selector(viewDidLayoutSubviews)];
+      if ([vc methodForSelector:@selector(viewDidLayoutSubviews)] != plain) [self setNeedsLayout];
+    }
     if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }

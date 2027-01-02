@@ -5,7 +5,7 @@
 set -euo pipefail
 here=$(dirname "$(realpath "$0")") out=$(realpath "$1"); inc="$out/stand-ins/include"; mapfile -t F < "$out/flags"
 mkdir -p "$inc"
-for name in FirebaseAnalytics FirebaseCrashlytics; do
+for name in FirebaseAnalytics FirebaseCrashlytics GoogleCast; do
   cp -r "$here/$name/include/." "$inc/"
   clang -O2 -fPIC -shared -w -fobjc-arc -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -include dispatch/dispatch.h \
     -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NATIVE_OBJC_EXCEPTIONS -I "$inc" -I "$out/include" -I "$out/essentials" -I "$GNUSTEP_PREFIX/include" \

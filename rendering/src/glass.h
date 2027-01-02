@@ -11,7 +11,7 @@ struct GlassShape {
     float low = 0;     // the same for the bottom corners
     bool turned = false;  // a square standing on its corner, inside rect
     bool eased = false;   // a capsule whose round ends ease into the long sides, as in the bars of iOS 27
-    bool operator==(const GlassShape &) const = default;
+    SkPath outline{};     // any other shape, in device pixels from the corner of `rect`; empty for the ones above
 };
 // The shape for a popover's arrow, next to that of the popover itself. `at` is where it points along the side.
 inline GlassShape glass_arrow(const SkRect &r, int side, SkPoint at, float height, float scale) {
@@ -26,6 +26,7 @@ struct GlassStyle {
     float scale = 1;   // device pixels per point
     float merge = 0;   // points; shapes closer than about half of this flow together
     int light = 0;     // SR_GLASS_*_LIGHT
+    float blur = 0;    // device pixels, of the finished glass
     bool operator==(const GlassStyle &) const = default;
 };
 
