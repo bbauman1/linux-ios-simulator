@@ -20,6 +20,8 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <set>
 
 namespace {
 using Library = std::map<std::string, const TMFunction *>;
@@ -74,6 +76,22 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
         const float r = c[0] > 0 ? c[0] : 0, g = c[1] > 0 ? c[1] : 0, b = c[2] > 0 ? c[2] : 0, most = r > g ? (r > b ? r : b) : (g > b ? g : b);
         over |= (int)(most > a + .002f) & (int)(a < 1);
         to[i] = (uint32_t)(int)((r < a ? r : a) * 255 + .5f) | (uint32_t)(int)((g < a ? g : a) * 255 + .5f) << 8 | (uint32_t)(int)((b < a ? b : a) * 255 + .5f) << 16 | (uint32_t)(int)(a * 255 + .5f) << 24;
+    }
+    return over;
+}
+
+// The same in halves, which hold such colors.
+SR_CLONES bool halves(_Float16 *__restrict to, const float *__restrict from, int n) {
+    int over = 0;
+    for (int i = 0; i < n; i++) {
+        float c[4];
+        for (int k = 0; k < 4; k++) {
+            const float v = from[i * 4 + k], most = k == 3 ? 1.f : 64.f;
+            c[k] = v > 0 && v - v == 0 ? (v < most ? v : most) : 0;
+        }
+        const float brightest = c[0] > c[1] ? (c[0] > c[2] ? c[0] : c[2]) : (c[1] > c[2] ? c[1] : c[2]);
+        over |= (int)(brightest > c[3] + .002f) & (int)(c[3] < 1);
+        for (int k = 0; k < 4; k++) to[i * 4 + k] = (_Float16)c[k];
     }
     return over;
 }
@@ -210,11 +228,27 @@ private:
 
     bool shade(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
         const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
-        if (!out.tryAllocPixels(info)) return false;
-        // A color brighter than its alpha adds light. Only the larger format can hold that.
-        if (!run(in, at, r, unit, scale, out)) {
-            if (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType))) return false;
-            run(in, at, r, unit, scale, out);
+        // A color brighter than its alpha adds light. Only the larger format can hold that. An effect that did it does so in its next
+        // frame as well, mostly.
+        static std::mutex mutex;
+        static std::set<const TMFunction *> &bright = *new std::set<const TMFunction *>;
+        const auto was_bright = [&](std::optional<bool> now) {
+            std::lock_guard lock(mutex);
+            const bool was = bright.count(shader_->function);
+            if (now && *now != was) { if (*now) bright.insert(shader_->function); else bright.erase(shader_->function); }
+            return was;
+        };
+        const auto wide = [&] { return out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType)); };
+        if (was_bright({})) {
+            if (!wide()) return false;
+            if (run(in, at, r, unit, scale, out)) was_bright(false);
+        } else {
+            if (!out.tryAllocPixels(info)) return false;
+            if (!run(in, at, r, unit, scale, out)) {
+                was_bright(true);
+                if (!wide()) return false;
+                run(in, at, r, unit, scale, out);
+            }
         }
         out.setImmutable();
         return true;
@@ -362,8 +396,7 @@ private:
             for (int y = from; y < to; y++) {
                 const float *result = &results[(size_t)w * 4 * (y - from)];
                 if (wide) {
-                    _Float16 *to16 = (_Float16 *)out.getAddr(0, y);
-                    for (int i = 0; i < w * 4; i++) to16[i] = (_Float16)(std::isfinite(result[i]) ? std::clamp(result[i], 0.f, i % 4 == 3 ? 1.f : 64.f) : 0);
+                    if (halves((_Float16 *)out.getAddr(0, y), result, w)) fits = false;
                 } else {
                     if (bytes((uint32_t *)out.getAddr(0, y), result, w)) fits = false;
                 }
