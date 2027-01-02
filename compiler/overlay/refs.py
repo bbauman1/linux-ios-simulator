@@ -102,6 +102,10 @@ def functions(n, files, plain, aliases={}):
                 k = 'AnyObject' if b in ANY and b[:2] == 'CM' or b == 'CFTypeRef' else b; get = f'Unmanaged<{k}>.fromOpaque({a if not maybe else "$0"}).takeUnretainedValue()'
                 mine.append(f'_ {a}: UnsafeRawPointer?'); theirs.append(f'{REFS[b]} {null} {name}'); call.append(l + (f'{a}.map {{ {get} }}' if maybe else get))
                 if not maybe: before.append(f'guard let {a} else {{ return {fail} }}')
+            elif b == 'CFRange':   # Swift's own structure. Two numbers in a row arrive in the same places, and a count before them leaves room.
+                assert i < 5; mine.append(f'_ {a}: Int, _ {a}n: Int'); theirs.append(f'CFRange {name}'); call.append(f'{l}CFRange(location: {a}, length: {a}n)')
+            elif u and u[1] == 'DarwinBoolean':
+                mine.append(f'_ {a}: UnsafeMutablePointer<UInt8>?'); theirs.append(f'Boolean *{null} {name}'); get = f'{a}.map {{ UnsafeMutableRawPointer($0).assumingMemoryBound(to: DarwinBoolean.self) }}'; call.append(l + (get if maybe else f'({get})!'))
             elif number(b): mine.append(f'_ {a}: {b}'); theirs.append(f'{number(b)} {name}'); call.append(l + a)
             elif b in ('UnsafeMutableRawPointer', 'UnsafeRawPointer'): mine.append(f'_ {a}: {t}'); theirs.append(f'{"const " if b == "UnsafeRawPointer" else ""}void *{null} {name}'); call.append(l + a)
             elif b in CALLBACKS: n_ = CALLBACKS[b].count(',') + 1; mine.append(f'_ {a}: (@convention(c) {CALLBACKS[b]} -> Void)?'); theirs.append(f'{b} {null} {name}'); call.append(f'{l}{a}.map {{ f in {{ f({", ".join(f"${k}" for k in range(n_))}) }} }}')
@@ -149,4 +153,4 @@ def constants(files, known='', every=False):
                 elif k := re.fullmatch(r'code\("(.{4})"\)', m[3]): numbers.setdefault('OSType', []).append(f'{m[1]} SIM_C = {int.from_bytes(k[1].encode("latin-1"), "big")}u')
                 elif re.search(rf'\b{m[1]}\b', known): pass
                 elif (m[2] in ('OSType', 'CVReturn') or every and m[2] in PLAIN) and re.fullmatch(r'-?(0x)?[\da-fA-F]+', m[3]): numbers.setdefault(m[2], []).append(f'{m[1]} SIM_C = {int(m[3], 0)}')
-    return head, [f'enum : {t} {{ {", ".join(v)} }};' for t, v in numbers.items()], body
+    return head, [f'enum : {PLAIN.get(t, t)} {{ {", ".join(v)} }};' for t, v in numbers.items()], body
