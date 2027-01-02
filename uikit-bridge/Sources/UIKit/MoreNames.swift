@@ -86,9 +86,7 @@ extension UIView.LayoutRegion {
     public class func readableContent() -> UIView.LayoutRegion { readableContent(cornerAdaptation: .none) }
     /// Where bars of the app's own go. The margins are a guess, not measured.
     public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
-    public class func bar(onEdge edge: UIRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
     public class func bar(onEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { margins() }
-    public class func bar(onEdge edge: UIRectEdge) -> UIView.LayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
