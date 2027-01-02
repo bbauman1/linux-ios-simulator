@@ -4300,6 +4300,79 @@ static void TestSizesWhilePreparing(void) {
   for (int k = 0; k < 5; k++) { SIMHostAdvance(1 / 60.0); [root layoutIfNeeded]; }
   CHECK(l.prepared == before);
 }
+@interface ChoosingView : UIView { @public int asked; NSLayoutConstraint *wide; } @end
+@implementation ChoosingView
+- (void)updateConstraints { [super updateConstraints]; asked++; wide.active = YES; }
+@end
+@interface FrameOnlyView : ChoosingView @end
+@implementation FrameOnlyView
++ (BOOL)requiresConstraintBasedLayout { return YES; }
+@end
+@interface AsideView : UIView { @public UIEdgeInsets before; } @end
+@implementation AsideView
+- (UIEdgeInsets)layoutMargins { return self.frame.origin.x != 0 ? before : super.layoutMargins; }
+@end
+// Where an app's own views and buttons stand in bars, measured on an iPhone 16 with iOS 18.0.
+static UIBarButtonItem *Own(CGFloat w, CGFloat h) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+  return [[UIBarButtonItem alloc] initWithCustomView:v];
+}
+static void TestOwnViewsInBars(void) {
+  if (SIMSystemVersion() != 18) return;
+  UIViewController *vc = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  UIBarButtonItem *a = Own(30, 30), *b = Own(40, 30), *c = Own(30, 30), *d = Own(40, 30);
+  vc.navigationItem.leftBarButtonItems = @[ a, b ];
+  vc.navigationItem.rightBarButtonItems = @[ c, d ];
+  [w layoutIfNeeded];
+  CGFloat (^x)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.customView convertRect:i.customView.bounds toView:w].origin.x; };
+  CHECK(fabs(x(a) - 16) < 0.5 && fabs(x(b) - 54) < 0.5);
+  CHECK(fabs(x(c) - 347) < 0.5 && fabs(x(d) - 299) < 0.5);
+  UIBarButtonItem *tall = Own(100, 60);
+  vc.navigationItem.leftBarButtonItems = @[ tall ];
+  [w layoutIfNeeded];
+  CHECK(fabs(tall.customView.bounds.size.height - 44) < 0.5);
+  UIBarButtonItem *e = Own(30, 30), *f = Own(40, 30), *g = Own(30, 30);
+  UIBarButtonItem *space = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
+  n.toolbarHidden = NO;
+  vc.toolbarItems = @[ e, f, space, g ];
+  [w layoutIfNeeded];
+  CHECK(fabs(x(e) - 16) < 0.5 && fabs(x(f) - 46) < 0.5 && fabs(x(g) - 347) < 0.5);
+  w.hidden = YES;
+}
+
+static void TestAskedForConstraints(void) {
+  UIView *root = FreshRoot();
+  // A view chooses its constraints where UIKit asks for them, without asking to be asked.
+  ChoosingView *v = [ChoosingView new];
+  UIView *in = [UIView new];
+  in.translatesAutoresizingMaskIntoConstraints = v.translatesAutoresizingMaskIntoConstraints = NO;
+  [v addSubview:in]; [root addSubview:v];
+  v->wide = [in.widthAnchor constraintEqualToConstant:70];
+  [NSLayoutConstraint activateConstraints:@[ [v.topAnchor constraintEqualToAnchor:root.topAnchor], [v.leftAnchor constraintEqualToAnchor:root.leftAnchor], [in.leftAnchor constraintEqualToAnchor:v.leftAnchor], [in.topAnchor constraintEqualToAnchor:v.topAnchor], [in.heightAnchor constraintEqualToConstant:20] ]];
+  [root layoutIfNeeded];
+  CHECK(v->asked == 1 && in.frame.size.width == 70, "%d, %g wide", v->asked, in.frame.size.width);
+  [v setNeedsLayout]; [root layoutIfNeeded];
+  CHECK(v->asked == 1, "%d", v->asked);
+  FrameOnlyView *f = [[FrameOnlyView alloc] initWithFrame:CGRectMake(0, 100, 50, 50)];
+  [root addSubview:f]; [root layoutIfNeeded];
+  CHECK(f->asked == 1, "%d", f->asked);
+  // A row that moves aside keeps the margins it gives, and what is in it stays where it is.
+  root.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);
+  AsideView *row = [[AsideView alloc] initWithFrame:CGRectMake(0, 200, root.bounds.size.width, 44)];
+  UIView *content = [[UIView alloc] initWithFrame:row.bounds], *text = [UIView new];
+  row.preservesSuperviewLayoutMargins = content.preservesSuperviewLayoutMargins = YES;
+  text.translatesAutoresizingMaskIntoConstraints = NO;
+  [row addSubview:content]; [content addSubview:text]; [root addSubview:row];
+  [NSLayoutConstraint activateConstraints:@[ [text.leftAnchor constraintEqualToAnchor:content.layoutMarginsGuide.leftAnchor], [text.rightAnchor constraintEqualToAnchor:content.layoutMarginsGuide.rightAnchor], [text.topAnchor constraintEqualToAnchor:content.topAnchor], [text.heightAnchor constraintEqualToConstant:20] ]];
+  [root layoutIfNeeded];
+  const CGRect at = text.frame; row->before = row.layoutMargins;
+  row.frame = CGRectOffset(row.frame, -200, 0); [root layoutIfNeeded];
+  CHECK(at.origin.x == 16 && CGRectEqualToRect(text.frame, at), "%s, was %s", NSStringFromCGRect(text.frame).UTF8String, NSStringFromCGRect(at).UTF8String);
+}
 static void TestLabelValuesByKey(void) {
   UILabel *a = [UILabel new], *b = [UILabel new];
   a.font = [UIFont systemFontOfSize:20]; a.minimumScaleFactor = 0.5; a.numberOfLines = 3;
@@ -12221,7 +12294,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

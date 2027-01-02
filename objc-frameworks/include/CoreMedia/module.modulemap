@@ -1,0 +1,5 @@
+// For "@import CoreMedia"
+module CoreMedia [system] {
+  header "CoreMedia.h"
+  export *
+}
