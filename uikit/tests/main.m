@@ -13249,6 +13249,7 @@ static void TestFolding(void) {
   CHECK([told.lastObject isEqual:@"none"]);
   w.hidden = YES;
 }
+static UIView *SIMBarView(UIBarButtonItem *i) { return [i valueForKey:@"view"]; }
 // Where the parts of bars are at the side of a folding iPhone, from the pictures of iPhone-Duo-by-Examples.
 static void TestSideBar(NSString *dir) {
   SIMDevice open = {951, 669, 3, {28, 0, 34, 84}, CGSizeZero, YES, 180}, closed = {466, 678, 3, {28, 0, 34, 84}, CGSizeZero, YES, 0};
@@ -13269,14 +13270,14 @@ static void TestSideBar(NSString *dir) {
   [w makeKeyAndVisible];
   [n pushViewController:second animated:NO];
   SIMHostAdvance(0.5);
-  CGRect (^place)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.view convertRect:i.view.bounds toView:nil]; };
+  CGRect (^place)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [SIMBarView(i) convertRect:SIMBarView(i).bounds toView:nil]; };
   CGRect s = place(star), h = place(heart);
   CHECK(fabs(CGRectGetMidX(s) - 902.7) < 0.5 && fabs(CGRectGetMidX(h) - 902.7) < 0.5, "%f", CGRectGetMidX(s));
   // The back button's circle is above them.
   CHECK(fabs(CGRectGetMidY(h) - 204) < 0.5 && fabs(CGRectGetMidY(s) - 256) < 0.5, "%f %f", CGRectGetMidY(h), CGRectGetMidY(s));
   CHECK(CGRectGetMaxX(place(text)) < 867 && CGRectGetMidY(place(text)) < 82);
   CHECK(second.view.safeAreaInsets.top == 82 && second.view.safeAreaInsets.bottom == 34, "%f %f", second.view.safeAreaInsets.top, second.view.safeAreaInsets.bottom);
-  CHECK([[w hitTest:CGPointMake(902, 256) withEvent:nil] isDescendantOfView:star.view]);
+  CHECK([[w hitTest:CGPointMake(902, 256) withEvent:nil] isDescendantOfView:SIMBarView(star)]);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"side-bar-open.png"]);
   SIMHostTap(CGPointMake(902, 256));
   CHECK(taps == 1);

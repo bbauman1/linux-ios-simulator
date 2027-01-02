@@ -27,6 +27,7 @@ struct GlassApp: App {
             case "scheme-tint": SchemeTintPage()
             case "between-tints": BetweenTintsPage()
             case "inline-large": InlineLargePage()
+            case "gradients": GradientsPage()
             case "prominent-tab": if #available(iOS 27.0, *) { ProminentTabPage() }
             case "beyond-safe-area": BeyondSafeAreaPage()
             case "light-tints": LightTintsPage()
