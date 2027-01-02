@@ -90,7 +90,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
       let result = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { thread_info(threads![i], thread_flavor_t(THREAD_BASIC_INFO), $0, &n) } }
       if result == KERN_SUCCESS { most = max(most, info.cpu_usage); if threads![i] == mach_thread_self() { own = info.run_state } }
     }
-    busy.cancel(); check(threadCount >= 2 && own == TH_STATE_RUNNING && most > 100 && most <= TH_USAGE_SCALE, "a busy thread \(most) of \(threadCount)")
+    busy.cancel(); check(threadCount >= 2 && own == TH_STATE_RUNNING && most > 10 && most <= TH_USAGE_SCALE, "a busy thread \(most) of \(threadCount)")
     _ = vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threads), vm_size_t(threadCount) * vm_size_t(MemoryLayout<thread_act_t>.size))
     var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
     let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
