@@ -7946,6 +7946,20 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   return dimmer = [[Dimmer alloc] initWithPresentedViewController:a presentingViewController:b];
 }
 @end
+@interface PaintedBar : UINavigationBar @end
+@implementation PaintedBar @end
+// What an app gives a bar itself counts more than what it gives all bars.
+static void TestOwnBarColors(void) {
+  PaintedBar *all = [PaintedBar appearance];
+  all.tintColor = UIColor.brownColor; all.scrollEdgeAppearance = nil; all.barTintColor = UIColor.greenColor;
+  PaintedBar *bar = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 50, 300, 44)], *plain = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 100, 300, 44)];
+  bar.standardAppearance.backgroundColor = UIColor.blueColor; bar.scrollEdgeAppearance = bar.standardAppearance; bar.tintColor = UIColor.whiteColor;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 300, 300)]; w.hidden = NO;
+  [w addSubview:bar]; [w addSubview:plain];
+  CHECK([bar.scrollEdgeAppearance.backgroundColor isEqual:UIColor.blueColor] && [bar.tintColor isEqual:UIColor.whiteColor] && [bar.barTintColor isEqual:UIColor.greenColor]);
+  CHECK([plain.tintColor isEqual:UIColor.brownColor] && !plain.scrollEdgeAppearance);
+  w.hidden = YES;
+}
 static void TestOwnSizes(void) {
   UIView *root = FreshRoot();
   SizedRows *d = [SizedRows new];
@@ -13257,7 +13271,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestOwnSizes(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestOwnSizes(); TestOwnBarColors(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);

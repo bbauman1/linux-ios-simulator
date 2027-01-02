@@ -1,6 +1,7 @@
 #define _GNU_SOURCE 1
 // Appearance proxies, and names that apps use but that do nothing on a simulated device.
 #import "UIKitPrivate.h"
+#import "UIBarAppearancePrivate.h"
 #import <dlfcn.h>
 #import <objc/runtime.h>
 
@@ -61,7 +62,11 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   if (c == [UIView class] && sel_isEqual(i.selector, @selector(setTintColor:)) && [v.superview isKindOfClass:[UIControl class]] && (v.simSetTint || v.superview.simSetTint)) return YES;
   // Cells, and what lies in controls, get values from UIKit too.
   if ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionReusableView class]] || [v isKindOfClass:[UITableViewHeaderFooterView class]] || [v.superview isKindOfClass:[UIControl class]]) return NO;
-  if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) return NO;
+  if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) {
+    if (sel_isEqual(i.selector, @selector(setTintColor:))) return v.simSetTint != nil;
+    return sel_isEqual(i.selector, @selector(setStandardAppearance:)) ? SIMBarWasGiven(v, @selector(standardAppearance)) : sel_isEqual(i.selector, @selector(setScrollEdgeAppearance:)) ? SIMBarWasGiven(v, @selector(scrollEdgeAppearance))
+      : sel_isEqual(i.selector, @selector(setCompactAppearance:)) ? SIMBarWasGiven(v, @selector(compactAppearance)) : sel_isEqual(i.selector, @selector(setCompactScrollEdgeAppearance:)) && SIMBarWasGiven(v, @selector(compactScrollEdgeAppearance));
+  }
   while (c && Home(c) != Home([UIView class])) c = class_getSuperclass(c);
   NSString *set = NSStringFromSelector(i.selector);
   if (!c || ![set hasPrefix:@"set"] || set.length < 5) return NO;
