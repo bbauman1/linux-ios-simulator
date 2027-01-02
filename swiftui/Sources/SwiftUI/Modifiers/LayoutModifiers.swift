@@ -48,6 +48,8 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        // Measured on iOS 18.0 and 27.2: what is inside the frame doesn't decide when a stack asks the frame.
+        traits.layoutPriority = 0
         if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
@@ -220,6 +222,14 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         content = reconcile(content, views.0, env)
         if decoration == nil, let content { look(view, as: DecorationView<Content, Decoration>.self) { $0.pointee.prepare }?(content) }
         decoration = reconcile(decoration, views.1, env)
+    }
+    /// Joined in the order of drawing, so a background comes before the content. Measured on iOS 18.0 and 27.2.
+    override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
+        guard (view as? DecorationView<Content, Decoration>)?.isBehind == true, let behind = decoration?.preference(key) else { return super.preference(key) }
+        guard let content = content?.preference(key) else { return behind }
+        var value = behind
+        K.reduce(value: &value) { content }
+        return value
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
