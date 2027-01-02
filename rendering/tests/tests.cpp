@@ -979,6 +979,36 @@ static void glass_over_small_changes() {
         sr_release(kept);
     }
 }
+// An app can make a picture of a view while a frame with the same view is drawn. Both come out right.
+static void glass_drawn_twice_at_once() {
+    SrGlassCache *kept = sr_glass_cache_create();
+    const auto draw = [](int size, SrGlassCache *cache) {
+        const SrGlassShape shape = {sr_rect(20, 30, 200 + size * 10, 120), 40};
+        const SrGlassStyle style = {SR_GLASS_REGULAR, 0, {0, 0, 0, 0}, 0};
+        SrContext *c = sr_context_create_bitmap(600, 400, 2);
+        sr_context_set_fill_color(c, {.3, .5, .9, 1});
+        sr_context_fill_rect(c, sr_rect(0, 0, 300, 200));
+        sr_context_fill_glass(c, &shape, 1, &style, 1, cache);
+        SrImage *i = sr_context_copy_image(c);
+        auto seen = read(i).v;
+        sr_release(i); sr_release(c);
+        return seen;
+    };
+    const decltype(draw(0, nullptr)) right[] = {draw(0, nullptr), draw(1, nullptr), draw(2, nullptr)};
+    std::atomic<int> wrong = 0;
+    const auto many = [&](int first) {
+        for (int i = 0; i < 100; i++) {
+            const int size = (first + i) % 3;
+            const auto seen = draw(size, kept);
+            for (size_t k = 0; k < seen.size(); k++) if (std::abs((int)seen[k] - (int)right[size][k]) > 2) { wrong++; break; }
+        }
+    };
+    std::thread other(many, 1);
+    many(0);
+    other.join();
+    CHECK(wrong == 0);
+    sr_release(kept);
+}
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
     // White above, black below: glass across the edge.
@@ -5873,6 +5903,7 @@ int main() {
     layers();
     glass_layers();
     glass_over_small_changes();
+    glass_drawn_twice_at_once();
     glass_text();
     glass_shade();
     glass_rim();
