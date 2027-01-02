@@ -2,3 +2,5 @@
 # and so a release tries them with OUTSIDE_LIST=outside-apps-objc.txt before it publishes that.
 rxswift-mvvm https://github.com/yokurin/RxSwift-MVVM-iOS 90002f9286247eba290a63bd6225282db7bb1c60 . "List Screen"
 builder https://github.com/hmlongco/Builder 6c3b937710285a04525a3f1580e1cb4de5ff5d8f BuilderDemo "Login View Test"
+# Ours, in scripts/objc-packages-app: packages in Objective-C that many apps use
+sdwebimage here objc-packages-app ObjCPackages.swiftpm "All packages work"
