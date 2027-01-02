@@ -445,6 +445,11 @@ static Level LevelOf(CAAnimation *a, CFTimeInterval inherited) {
 // NO while the animation doesn't run.
 static BOOL Inside(Level l, double t, double *out) {
   double x = (t - l.begin) * l.speed + l.offset, once = l.duration * (l.back ? 2 : 1);
+  // Apps work out the lengths of a group and its members in different ways, so the last digits can differ. An end that is
+  // shared is still inside: Lottie's pictures stay on their last frame this way.
+  const double close = 1e-6;
+  if (x < 0 && x > -close) x = 0;
+  if (x > once * l.count && x < once * l.count + close) x = once * l.count;
   if (x < 0) { *out = 0; return l.before; }
   if (x > once * l.count) { *out = l.back ? 0 : l.duration; return l.after; }
   double c = x == once * l.count ? once : fmod(x, once);
