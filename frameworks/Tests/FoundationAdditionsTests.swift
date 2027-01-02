@@ -36,6 +36,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
       let formatter = DateComponentsFormatter(); formatter.calendar = calendar; formatter.unitsStyle = style; formatter.allowedUnits = units; change(formatter)
       return formatter.string(from: seconds)
     }
+    let inDays = DateComponentsFormatter(); inDays.calendar = calendar; inDays.unitsStyle = .full
+    same(inDays.string(from: DateComponents(day: 7)), "7 days", "days don't become weeks"); same(inDays.string(from: DateComponents(weekOfMonth: 1)), "1 week", "a week stays one")
     same(duration(3725, .positional), "1:02:05", "positional"); same(duration(65, .positional), "1:05", "positional without hours")
     same(duration(3725, .full), "1 hour, 2 minutes, 5 seconds", "full"); same(duration(3725, .abbreviated), "1h 2m 5s", "abbreviated")
     same(duration(3725, .short), "1 hr, 2 min, 5 sec", "short"); same(duration(3725, .spellOut), "one hour, two minutes, five seconds", "spelled out")
