@@ -203,7 +203,7 @@ struct ColumnShade: View {
     let close: @MainActor () -> Void
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { close() }
+        Color.black.opacity(scheme == .dark ? 0.48 : 0.2).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { close() }
             .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
     }
 }

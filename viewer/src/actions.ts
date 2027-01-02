@@ -783,6 +783,15 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  background_task: action({
+    description: "Start a task that the app scheduled for the background, as iOS would at a time of its own. The app's log says whether it has a handler for it",
+    input: { identifier: z.string().min(1).describe("The task's identifier, from BGTaskSchedulerPermittedIdentifiers in Info.plist"), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.request("key", { key: `background-task:${input.identifier}` });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   tilt: action({
     description: 'Tilt the phone, for apps that use its motion sensors. The app has to be started with them: restart settings="SIM_MOTION=0,-1,0"',
     input: {

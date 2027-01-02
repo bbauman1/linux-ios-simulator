@@ -25,6 +25,7 @@ cat > "$sim/toolchain.json" <<JSON
   "pluralStrings": false,
   "objcToolchain": "$sim/objc/toolchain.json",
   "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],
+  "bazelReader": ["python3", "-I", "$(dirname "$sim")/scripts/read-bazel.py"],
   "xcodeGen": ["$(dirname "$sim")/scripts/get-xcodegen.sh", "$sim"],
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {

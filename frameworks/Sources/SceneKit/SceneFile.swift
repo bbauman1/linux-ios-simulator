@@ -6,11 +6,9 @@ import simd
 // Apple's .scn files: keyed archives of the scene's own objects. The names of the values come from looking into such files.
 
 extension SceneArchive.Object {
-  func data(_ key: String) -> Data? {
-    if case .data(let d)? = value(key) { return Data(d) }
-    if let inner = object(key), case .data(let d)? = inner.value("NS.data") { return Data(d) }
-    return nil
-  }
+  /// What an NSData holds, or an NSMutableData, which can have another name for it.
+  var content: Data? { if case .data(let d)? = value("NS.data") ?? value("NS.bytes") { return Data(d) }; return nil }
+  func data(_ key: String) -> Data? { if case .data(let d)? = value(key) { return Data(d) }; return object(key)?.content }
   /// Floats in a row: a position, a matrix and so on.
   func floats(_ key: String, _ count: Int) -> [Float]? {
     guard case .data(let d)? = value(key), d.count >= count * 4 else { return nil }
@@ -234,7 +232,7 @@ final class SceneFile {
   }
   /// The keys of an animation: times as wide numbers and values as plain ones, both with the high byte first.
   private func curve(_ file: SceneArchive.Object) -> CAAnimation? {
-    guard let plan = file.object("animation")?.inner("animation"), let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.data("NS.data"), let values = keys.inner("values-data")?.data("NS.data"),
+    guard let plan = file.object("animation")?.inner("animation"), let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.content, let values = keys.inner("values-data")?.content,
       let layout = keys.inner("values")?.inner("accessor")?.dictionary, let count = layout["valuesCount"] as? Int, let stride = layout["stride"] as? Int, count > 0, stride >= 4, count <= times.count / 8, count <= values.count / stride else { return nil }
     let a = CAKeyframeAnimation(); a.duration = plan.dictionary["duration"] as? Double ?? 1
     a.keyTimes = times.withUnsafeBytes { raw in (0..<count).map { NSNumber(value: Double(bitPattern: UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self)))) } }

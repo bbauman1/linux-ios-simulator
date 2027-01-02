@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { perform } from "../src/actions.ts";
@@ -42,6 +43,11 @@ test("typing keeps accents, quotes and characters outside the basic plane", asyn
   await go("type_text", { value: "abc", identifier: "new-item-field" });
   assert.match(await go("press_key", { key: "delete", count: 2 }), /#new-item-field value="a"/);
   await go("press_key", { key: "delete" });
+});
+
+test("a background task is started by its identifier", async () => {
+  assert.match(await go("background_task", { identifier: "org.example.refresh" }), /\S/);
+  await assert.rejects(go("background_task", {}), /identifier/);
 });
 
 test("typing without a focused field is an error", async () => {
@@ -455,4 +461,17 @@ test("logs can be filtered, and repeated lines are counted", async () => {
 test("an app without a folder of its own keeps running when asked to start fresh", async () => {
   await assert.rejects(go("restart", { fresh: true }), /no folder of its own/);
   assert.match(await go("tree"), /item-list/);
+});
+
+test("stopping an app that is crashing ends its crash reporter too", async () => {
+  const { Simulator } = await import("../src/simulator.ts");
+  const crashing = new Simulator(["bash", "-c", "(exec -a /usr/libexec/swift-backtrace sleep 41.7) & wait"], sim.state.device);
+  const starting = crashing.start().catch(() => {});
+  const reporters = () => spawnSync("pgrep", ["-f", "swift-backtrace 41.7"]).stdout.toString().trim();
+  while (!reporters()) await new Promise((resolve) => setTimeout(resolve, 20));
+  const before = Date.now();
+  await crashing.close();
+  await starting;
+  assert.ok(Date.now() - before < 1500);
+  assert.equal(reporters(), "");
 });
