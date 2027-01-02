@@ -140,30 +140,6 @@
    "hurry": false
   },
   {
-   "pr": 1000422,
-   "branch": "uikit-bridge/hosted-sheets",
-   "sha": "a3373634206c3fa6db2c50bba8273cfc7d22916f",
-   "title": "SwiftUI parts of a UIKit page open their sheets over the whole window",
-   "body": "A SwiftUI view that is only a part of a UIKit page, such as the header of a table, opened its sheets, covers and alerts inside its own small frame. They now go over the whole window, as a page that UIKit presents, and close again with the state they came from. If UIKit code takes them away, the state follows.\n\nFound with Feather, an open source app whose news cards open a cover from a table's header.\n\nTested: a new program, `uikit-bridge/Tests/sheets-of-parts.swift`, the 36 UIKit programs that use SwiftUI, and pictures of all four kinds in the looks of iOS 18 and iOS 27. On iOS 18, Apple also shrinks the page behind a full sheet. Here it only gets darker. Feather itself wasn't built again. Not compared with Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798894760.1834216,
-   "hurry": false,
-   "ok": "a3373634206c3fa6db2c50bba8273cfc7d22916f",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867",
-   "pull": 811
-  },
-  {
-   "pr": 1000423,
-   "branch": "frameworks/system-modules",
-   "sha": "6791330009be8a198054b2d9f6d3917f8aab2820",
-   "title": "Live Photos, Screen Time, notes with times in films, and other names that untried apps use",
-   "body": "Live Photos, and smaller gaps that about 100 untried open source apps showed.\n\n- **Live Photos.** A picture and a `.mov` of the same name in the library's folder are one asset. Apps can save, list, pick, show, play, edit and delete them (`PHAssetCreationRequest` with a paired video, `requestLivePhoto`, `PHLivePhotoView`, `PHLivePhotoEditingContext`, `PHPickerFilter.livePhotos`). `AVCapturePhotoOutput` takes them with the camera that `SIM_CAMERA` stands in for.\n- **Notes with times in films.** `AVAssetWriterInputMetadataAdaptor` and `AVAssetReaderOutputMetadataAdaptor` write and read a track of timed metadata, such as the still image time of a Live Photo. `AVAssetWriter.metadata` keeps names of QuickTime.\n- **Predicates** understand `&`, `|`, `^`, `<<`, `>>` and `~`. Before, `(mediaSubtypes & 8) != 0` stopped the app.\n- CloudKit: `CKShareTransferRepresentation` gives the link of a share to a `ShareLink`.\n- StoreKit: `AppStore.presentOfferCodeRedeemSheet` for UIKit, with the codes of the StoreKit file.\n- RealityKit: `ObjectCaptureSession` tells its updates. HomeKit: trigger values. Notification content extensions: their context's members. Core NFC, Game Controller and Core Media names.\n- **Screen Time.** `FamilyActivityPicker` offers Screen Time's categories, some apps that come with a phone, and websites, and `Label(token)` shows them. What a `ManagedSettingsStore` restricts and the activities that `DeviceActivityCenter` monitors are kept under their names, with the limits for schedules. Nothing measures use or blocks anything.",
-   "since": 1798894786.1105812,
-   "hurry": false,
-   "ok": "6791330009be8a198054b2d9f6d3917f8aab2820",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867",
-   "pull": 810
-  },
-  {
    "pr": 1000424,
    "branch": "mixed-apps/firefox",
    "sha": "bd063d252983b25ec74b0b3615de0288d67e04aa",
@@ -173,18 +149,6 @@
    "hurry": false,
    "ok": "bd063d252983b25ec74b0b3615de0288d67e04aa",
    "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
-  },
-  {
-   "pr": 1000430,
-   "branch": "glass/wide-symbols",
-   "sha": "9c684193f7d79bcaf398d848a74d04e719d04787",
-   "title": "Bars as measured on iOS 27.2: glass around wide symbols, chosen tabs, black labels; three more apps build",
-   "body": "Measured on new pictures from iOS 27.2 (in the test apps' reference folders):\n\n- The glass around a single symbol in a bar is 12 points wider than the symbol, and a circle if that is less than 44 (48 in the bottom bar). Ours was 20 points wider.\n- With `toolbarColorScheme`, the chosen tab is black or white even if the app has a tint.\n- Labels on tinted buttons in bars turn black only from a brightness of about 0.77.\n- The status bar turns light a little earlier on dark pages.\n- Gray text on thin material has its own numbers.\n\nMore apps build unedited:\n\n- Image I/O's names work as keys of Core Image's options (`kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption`).\n- ContactsUI and Contacts no longer both declare `CNContactProperty`.\n- `Slider` takes `neutralValue` or `enabledBounds` without a `currentValueLabel`.\n- The delegate of VisionKit's document camera runs on the main actor.\n\nTest apps 14 have new pages: wide symbols, tall buttons, bars with a scheme and a tint, tints between white and black labels, and gray text on three more materials.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798896017.5536706,
-   "hurry": false,
-   "ok": "9c684193f7d79bcaf398d848a74d04e719d04787",
-   "on": "925765b6ad29f9a6b5bb17b0d15fe9ffc9cfeed4",
-   "pull": 812
   },
   {
    "pr": 1000433,
@@ -443,11 +407,6 @@
  ],
  "failed": [],
  "landed": [
-  1000239,
-  1000237,
-  1000231,
-  1000239,
-  1000237,
   1000242,
   1000245,
   1000245,
@@ -642,7 +601,12 @@
   1000420,
   1000420,
   1000421,
-  1000426
+  1000426,
+  1000421,
+  1000426,
+  1000423,
+  1000422,
+  1000430
  ],
  "last": 1000441,
  "pulls": {
