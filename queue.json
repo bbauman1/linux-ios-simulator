@@ -89,18 +89,6 @@
    "hurry": false
   },
   {
-   "pr": 1000375,
-   "branch": "swiftui/merge",
-   "sha": "2916e5050528879df7b72b7286def7b9eb0cac63",
-   "title": "SwiftUI: views that start one by one share a layout, password fields, tab titles and stand-ins",
-   "body": "SwiftUI, from running open source apps and comparing with Apple's simulator.\n\n- Views that each start with an animation of their own (rows that appear one after the other, confetti) share one layout. Before, every one of them laid out the whole page, so 50 pieces of confetti started about 0.4 seconds late. Changes that move other views, and a view that changes twice, are still applied one after the other.\n- Password fields don't capitalize the first letter, in SwiftUI and UIKit.\n- Titles of tabs without a picture keep their place at the bottom.\n- Text fields in the label of a link are elements of their own in the accessibility tree.\n- `ScaledMetric` for titles at the size XL follows the measured line height.\n- Stand-ins for compiled libraries: wrapped properties with accessors, setters with a named value, and `init(coder:)` for views and controllers.\n- `CGImage.contentHeadroom` and `pixelFormatInfo` with the Objective-C compiler.\n\nTested with both builds of the SwiftUI tests (823 and 775) and the stand-in tests.",
-   "since": 1798881916.4234846,
-   "ok": "2916e5050528879df7b72b7286def7b9eb0cac63",
-   "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56",
-   "hurry": false,
-   "pull": 772
-  },
-  {
    "pr": 1000379,
    "branch": "xcode-build/bazel",
    "sha": "2125c2bcbbace3672e838be7f97cb367a08d8d6a",
@@ -377,10 +365,6 @@
  ],
  "failed": [],
  "landed": [
-  1000166,
-  1000175,
-  1000175,
-  1000178,
   1000176,
   1000177,
   1000179,
@@ -576,7 +560,11 @@
   1000377,
   1000370,
   1000377,
-  1000376
+  1000376,
+  1000370,
+  1000377,
+  1000376,
+  1000375
  ],
  "last": 1000386,
  "pulls": {
