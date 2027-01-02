@@ -20,3 +20,12 @@ module Foundation [system] {
   header "Foundation/Foundation.h"
   export *
 }
+// What loads images and how they are laid out. Swift's module of this name comes on top.
+module MachO [system] {
+  header "mach-o/dyld.h"
+  header "mach-o/fat.h"
+  export *
+  module dyld {}
+  module loader {}
+  module fat {}
+}

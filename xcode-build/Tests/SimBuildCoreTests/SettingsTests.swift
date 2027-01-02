@@ -305,6 +305,11 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
         #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
     }
+    @Test func networkLibrariesStayOnSockets() {
+        let file = "#if canImport(Network)\nimport NIOTransportServices\n#endif\n"
+        #expect(ToolSteps.hideNetwork(file)?.hasPrefix("#if false ") == true && ToolSteps.adaptForInterop(file)?.hasPrefix("#if false ") == true)
+        #expect(ToolSteps.hideNetwork("#if canImport(Network)\nimport Network\n#endif\n") == nil)
+    }
     @Test func foundationIsAsLenientAsTheFrameworkBesideIt() {
         let file = "@preconcurrency import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n"
         #expect(ToolSteps.relaxFoundation(file) == "@preconcurrency import AVFoundation\n@preconcurrency import Foundation\nvar observer: NSObjectProtocol?\n")

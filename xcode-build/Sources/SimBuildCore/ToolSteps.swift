@@ -388,7 +388,8 @@ public enum ToolSteps {
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
-            let streams = showNetworking(text) ?? spelled
+            let hidden = hideNetwork(text) ?? spelled
+            let streams = showNetworking(hidden ?? text) ?? hidden
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
@@ -612,7 +613,8 @@ public enum ToolSteps {
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false, namesBindable: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
-        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
+        let start = hideNetwork(original) ?? original
+        let text = hasDarwin && start.contains("Darwin.") && !start.contains("canImport(Darwin)") ? showDarwin(start) ?? start : start
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         var named = linux
         // UIKit brings the File Provider along on Apple's systems.
@@ -757,6 +759,11 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// SwiftNIO is built as on Linux, with the sockets and number types of Linux. So the packages on top of it don't take Apple's Network for it either.
+    static func hideNetwork(_ text: String) -> String? {
+        guard text.contains("canImport(Network)"), text.contains(#/\bimport NIO\w*/#) else { return nil }
+        return text.replacingOccurrences(of: "canImport(Network)", with: "false             ")
+    }
     /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
