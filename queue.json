@@ -89,14 +89,6 @@
    "since": 1798891422.0023117
   },
   {
-   "pr": 1000411,
-   "branch": "xcode-build/more-apps-3",
-   "sha": "291b1e4a24a1e7dfaacf553dcaa22da2c14b3a96",
-   "title": "Named colors in UIKit pages, and what Kingfisher's and SDWebImage's newest versions need",
-   "body": "Fixes found with Off Day, a calendar app, and EhPanda, a large app built on the newest Kingfisher and the Composable Architecture. Off Day builds from its unedited source and opens; its first screen was looked at, not compared with Apple's simulator. EhPanda needs Swift 6.4 and doesn't build yet.\n\nSwiftUI and UIKit\n- `UIColor(Color(\"Name\"))` finds the app's named color also when a UIKit page asks before there is any SwiftUI view. It was gray before\n\nUIKit in Swift, for apps with Objective-C\n- `setOverrideTraitCollection(_:forChild:)` by its Swift name, and resolved colors of list configurations\n- `CGContext(... bitmapInfo: CGBitmapInfo)`, which iOS 26 has\n- `AttributedString` can be written and read with `Codable`, as it already could on the other route\n\nObjective-C\n- `CGColorSpaceCopyICCData`, which SDWebImage's WebP encoder calls\n- VoiceOver's members are marked for the main actor once instead of twice, which filled build logs with warnings\n\nsimbuild\n- A package that ships one compiled library in several variants (Sentry) no longer gives Objective-C the same module several times\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798891885.180901
-  },
-  {
    "pr": 1000412,
    "branch": "viewer/field-lines",
    "sha": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
@@ -143,13 +135,14 @@
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
   "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
   "1000406": "it conflicts with main in frameworks/Sources/CFNetwork/Rest.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798892707.6810803,
-  "beat": 1798892707.6810806
+  "since": 1798892714.3972795,
+  "beat": 1798892714.3972797
  },
  "limit": 8,
  "runs": [
@@ -247,18 +240,6 @@
    "clashing": [
     1000402
    ]
-  },
-  {
-   "by": "8338120e",
-   "kind": "check",
-   "prs": [
-    1000411
-   ],
-   "shas": [
-    "291b1e4a24a1e7dfaacf553dcaa22da2c14b3a96"
-   ],
-   "since": 1798892707.681078,
-   "beat": 1798892707.6810782
   }
  ],
  "failed": [],
@@ -683,7 +664,8 @@
   "xcode-build/old-xibs",
   "xcode-build/bazel",
   "xcode-build/next",
-  "metal/games"
+  "metal/games",
+  "xcode-build/more-apps-3"
  ],
  "behind": [
   [
