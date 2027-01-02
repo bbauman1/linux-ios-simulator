@@ -212,7 +212,10 @@ func makeNode(for view: any View, _ context: NodeContext) -> Node {
         func primitive<P: PrimitiveView>(_: P.Type) -> Node { (view as! P).makeNode(context) }
         return primitive(type)
     }
-    func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
+    func composite<V: View>(_ view: V) -> Node {
+        if context.host.isNew(V.self), !context.host.isOurs(V.self) { Warming.prepare(V.self) }
+        return CompositeNode<V>(context)
+    }
     return composite(view)
 }
 

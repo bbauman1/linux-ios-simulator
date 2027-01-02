@@ -543,6 +543,9 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;  // one that was given before the table was there
+@end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
