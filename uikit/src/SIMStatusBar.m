@@ -69,8 +69,8 @@ static void ReadStart(void) {
   if (done) return;
   done = YES;
   NSBundle *b = NSBundle.mainBundle;
-  gAppHidden = [[b objectForInfoDictionaryKey:@"UIStatusBarHidden"] boolValue];
-  NSString *style = [b objectForInfoDictionaryKey:@"UIStatusBarStyle"];
+  gAppHidden = [SIMInfo(@"UIStatusBarHidden") boolValue];
+  NSString *style = SIMInfo(@"UIStatusBarStyle");
   if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;
   if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
 }
@@ -117,7 +117,7 @@ static void SetAway(BOOL away, BOOL side) {
     bar.transform = away && way == UIStatusBarAnimationSlide ? up : CATransform3DIdentity;
   } completion:^(BOOL done) { if (gAway) bar.hidden = YES; }];
 }
-static BOOL PagesDecide(void) { id v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIViewControllerBasedStatusBarAppearance"]; return !v || [v boolValue]; }
+static BOOL PagesDecide(void) { id v = SIMInfo(@"UIViewControllerBasedStatusBarAppearance"); return !v || [v boolValue]; }
 
 // Presented pages that don't fill the screen leave the bar to the page below, unless they ask for it.
 static UIViewController *Above(UIViewController *c) {

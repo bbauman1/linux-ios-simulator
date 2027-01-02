@@ -1681,6 +1681,44 @@ static void TestEffects(void) {
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
+// Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
+// Measured on iOS 18.0 and 27.2 (label-probe).
+static void TestTallText(void) {
+  CHECK([[[UINavigationBar new] valueForKey:@"_backgroundView"] isKindOfClass:UIView.class] && NSUnderlinePatternDot == NSUnderlineStylePatternDot);
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 16)];
+  l.font = [UIFont systemFontOfSize:17]; l.text = @"Hxpg";
+  CGRect r = [l textRectForBounds:l.bounds limitedToNumberOfLines:1];
+  CHECK(r.origin.y == -2 && r.size.height == 16);
+  r = [l textRectForBounds:CGRectMake(0, 0, 200, 30) limitedToNumberOfLines:1];
+  CHECK(r.origin.y == 0 && fabs(r.size.height - 20.33) < 0.01);
+  CGFloat (^scaled)(UIFontTextStyle, UIContentSizeCategory) = ^CGFloat(UIFontTextStyle s, UIContentSizeCategory c) {
+    return [[UIFontMetrics metricsForTextStyle:s] scaledValueForValue:100 compatibleWithTraitCollection:[UITraitCollection traitCollectionWithPreferredContentSizeCategory:c]];
+  };
+  CHECK(fabs(scaled(UIFontTextStyleBody, UIContentSizeCategoryExtraLarge) - 109) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleTitle1, UIContentSizeCategoryExtraLarge) - 106) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleCaption2, UIContentSizeCategoryAccessibilityExtraExtraExtraLarge) - 369.33) < 0.01);
+  UITraitCollection *xs = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryExtraSmall];
+  CHECK([[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont systemFontOfSize:20] compatibleWithTraitCollection:xs].pointSize == 17);
+}
+static void TestFontFeatures(void) {
+  CGRect slice, rest;
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 30, CGRectMaxXEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(80, 20, 30, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 20, 70, 50)));
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 80, CGRectMinYEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(10, 20, 100, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 70, 100, 0)));
+  CGFloat (^wide)(NSString *, NSArray *) = ^CGFloat(NSString *t, NSArray *f) {
+    UIFontDescriptor *d = [[UIFont systemFontOfSize:40].fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : f}];
+    return [t sizeWithAttributes:@{NSFontAttributeName : [UIFont fontWithDescriptor:d size:0]}].width;
+  };
+  NSDictionary *(^of)(int, int) = ^NSDictionary *(int type, int selector) { return @{UIFontFeatureTypeIdentifierKey : @(type), UIFontFeatureSelectorIdentifierKey : @(selector)}; };
+  NSArray *none = @[], *fraction = @[ of(11, 2) ], *tag = @[ @{@"CTFeatureOpenTypeTag" : @"frac", @"CTFeatureOpenTypeValue" : @1} ];
+  CHECK(wide(@"1/2", fraction) < wide(@"1/2", none) - 4);
+  CHECK(wide(@"1/2", tag) == wide(@"1/2", fraction));
+  CHECK(wide(@"111", @[ of(6, 0) ]) == wide(@"888", @[ of(6, 0) ]));
+  UIFontDescriptor *plain = [UIFont systemFontOfSize:40].fontDescriptor;
+  CHECK(![[UIFont fontWithDescriptor:[plain fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : fraction}] size:0] isEqual:[UIFont systemFontOfSize:40]]);
+  CHECK([[UIFont fontWithDescriptor:plain size:0] isEqual:[UIFont systemFontOfSize:40]]);
+}
 static void TestButtons(void) {
   UIButton *lines = [UIButton new];
   [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
@@ -9650,13 +9688,19 @@ static void TestControlMenus(void) {
   CHECK(dark == 1, "%d", dark);
   CHECK([scene conformsToProtocol:@protocol(UITraitEnvironment)] && [UIScreen.mainScreen conformsToProtocol:@protocol(UITraitEnvironment)]);
   // One look for the whole app, from its Info.plist
-  __block NSString *look = @"Dark";
+  __block NSString *look = @"Dark", *phone = nil, *pad = nil;
   Method info = class_getInstanceMethod(NSBundle.class, @selector(objectForInfoDictionaryKey:));
-  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : nil; }));
+  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : [key isEqual:@"UIUserInterfaceStyle~iphone"] ? phone : [key isEqual:@"UIUserInterfaceStyle~ipad"] ? pad : nil; }));
   SIMHostSetDarkMode(NO);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   look = @"Light"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  // A key for iPhones goes before the plain one, and one for iPads says nothing here.
+  phone = @"Dark"; SIMHostSetDarkMode(NO);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  phone = nil; pad = @"Dark"; SIMHostSetDarkMode(YES);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  pad = nil;
   look = @"Automatic"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   method_setImplementation(info, before);
@@ -13413,7 +13457,7 @@ int main(int argc, char **argv) {
     TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
-    TestButtons();
+    TestFontFeatures(); TestTallText(); TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
