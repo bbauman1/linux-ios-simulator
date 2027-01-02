@@ -261,3 +261,11 @@ extension URLRequest.NetworkServiceType {
   public static var callSignaling: Self { .networkServiceTypeCallSignaling }
 }
 #endif
+
+#if !SIM_OBJC_RUNTIME
+// Linux's Foundation has the type of these tasks but can't make one. Libraries name them more often than apps use them.
+extension URLSession {
+  public func streamTask(withHostName hostname: String, port: Int) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(hostname):\(port)") }
+  public func streamTask(with service: NetService) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(service.name)") }
+}
+#endif

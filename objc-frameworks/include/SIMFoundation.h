@@ -39,8 +39,19 @@
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
-#include <CFNetwork/CFNetwork.h>
+#import <CFNetwork/CFNetwork.h>  // Apple's Foundation brings it along on iOS.
 #include <os/lock.h>
+@interface NSRunLoop (SIMCoreFoundation)
+- (nonnull CFRunLoopRef)getCFRunLoop;
+@end
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern NSString *_Nonnull const NSStreamNetworkServiceTypeVoIP, *_Nonnull const NSStreamNetworkServiceTypeVideo, *_Nonnull const NSStreamNetworkServiceTypeBackground, *_Nonnull const NSStreamNetworkServiceTypeVoice,
+    *_Nonnull const NSStreamNetworkServiceTypeCallSignaling;
+#ifdef __cplusplus
+}
+#endif
 // Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
 // encoding of the method the class already has or inherits.
@@ -178,6 +189,13 @@ extern int dladdr(const void *address, Dl_info *info);
 static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid(); }
 #else
 #include <SimDarwin/Darwin.h>
+#endif
+/// Apple's names the current thread, and Linux's takes a thread as well.
+extern int prctl(int option, ...);
+#ifdef __cplusplus
+static inline int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
+#else
+static inline __attribute__((overloadable)) int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
 #endif
 // Apple's compiler knows __nonnull as an older spelling of _Nonnull. In glibc it is a macro with another meaning, so all of its headers that use it come first.
 #include <aio.h>

@@ -23,8 +23,36 @@ extension AttributedString {
         }
     }
 }
+/// Written as Apple does, because some packages read a line height back this way.
+extension AttributedString.LineHeight: Codable {
+    private enum Outer: CodingKey { case baselineInterval }
+    private enum Kind: CodingKey { case variable, multiple, exact, leading }
+    private struct None: Codable {}
+    public func encode(to encoder: any Encoder) throws {
+        var outer = encoder.container(keyedBy: Outer.self), kinds = outer.nestedContainer(keyedBy: Kind.self, forKey: .baselineInterval)
+        switch rule {
+        case .normal: try kinds.encode(None(), forKey: .variable)
+        case .factor(let factor): try kinds.encode(["factor": factor], forKey: .multiple)
+        case .points(let points): try kinds.encode(["points": points], forKey: .exact)
+        case .leading(let increase): try kinds.encode(["increase": increase], forKey: .leading)
+        }
+    }
+    public init(from decoder: any Decoder) throws {
+        let kinds = try decoder.container(keyedBy: Outer.self).nestedContainer(keyedBy: Kind.self, forKey: .baselineInterval)
+        func number(_ kind: Kind, _ name: String) throws -> CGFloat? { try kinds.decodeIfPresent([String: CGFloat].self, forKey: kind)?[name] }
+        if let factor = try number(.multiple, "factor") { self = .multiple(factor: factor) }
+        else if let points = try number(.exact, "points") { self = .exact(points: points) }
+        else if let increase = try number(.leading, "increase") { self = .leading(increase: increase) }
+        else { self = .normal }
+    }
+}
 private struct LineHeightKey: EnvironmentKey { static var defaultValue: AttributedString.LineHeight? { nil } }
-extension EnvironmentValues { var lineHeight: AttributedString.LineHeight? { get { self[LineHeightKey.self] } set { self[LineHeightKey.self] = newValue } } }
+extension EnvironmentValues { public var lineHeight: AttributedString.LineHeight? { get { self[LineHeightKey.self] } set { self[LineHeightKey.self] = newValue } } }
+private struct TighteningKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    /// Whether a text may move its letters closer together to fit. Kept for whoever asks; texts here don't do it.
+    public var allowsTightening: Bool { get { self[TighteningKey.self] } set { self[TighteningKey.self] = newValue } }
+}
 extension View {
     nonisolated public func lineHeight(_ lineHeight: AttributedString.LineHeight?) -> some View { environment(\.lineHeight, lineHeight) }
 }

@@ -159,7 +159,7 @@ final class MKCompassView: MKCompassButton {}
   /// Fades out a moment after the last call, when it is the map's own.
   func show() {
     alpha = 1; hiding?.invalidate()
-    let timer = Timer(timeInterval: 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { UIView.animate(withDuration: 0.3) { self?.alpha = 0 } } }
+    let timer = Timer(fire: Date(timeIntervalSinceNow: 1), interval: 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { UIView.animate(withDuration: 0.3) { self?.alpha = 0 } } }
     RunLoop.main.add(timer, forMode: .common); hiding = timer
   }
   private var hiding: Timer?
