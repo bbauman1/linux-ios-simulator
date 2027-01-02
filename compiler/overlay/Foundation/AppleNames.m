@@ -278,6 +278,20 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (NSString *)PMSymbol { return Symbols(self, _cmd); }
 @end
 @implementation NSURLCache (AppleNames)
+// GNUstep stops the app when these are set. What was kept stays within its own limit for memory; nothing is kept on disk.
+static char memoryRoom, diskRoom;
+static NSUInteger (*firstMemoryRoom)(id, SEL), (*firstDiskRoom)(id, SEL);
+static NSUInteger MemoryRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &memoryRoom); return set ? set.unsignedIntegerValue : firstMemoryRoom(self, name); }
+static NSUInteger DiskRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &diskRoom); return set ? set.unsignedIntegerValue : firstDiskRoom(self, name); }
++ (void)load {
+  firstMemoryRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(memoryCapacity)), (IMP)MemoryRoom);
+  firstDiskRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(diskCapacity)), (IMP)DiskRoom);
+}
+- (void)setMemoryCapacity:(NSUInteger)size {
+  objc_setAssociatedObject(self, &memoryRoom, @(size), OBJC_ASSOCIATION_RETAIN);
+  if (self.currentMemoryUsage > size) [self removeAllCachedResponses];
+}
+- (void)setDiskCapacity:(NSUInteger)size { objc_setAssociatedObject(self, &diskRoom, @(size), OBJC_ASSOCIATION_RETAIN); }
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
 @interface NSURLSessionTask (AppleNames)

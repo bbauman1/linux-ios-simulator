@@ -266,6 +266,22 @@
 #define NS_HEADER_AUDIT_BEGIN(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_2, SIM_AUDIT_1, )(__VA_ARGS__)
 #define NS_HEADER_AUDIT_END(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_END_2, SIM_AUDIT_END_1, )(__VA_ARGS__)
 #endif
+// CFBase.h and <mach/boolean.h> have these on Apple's systems.
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
+#ifndef TRUE
+#define TRUE 1
+#endif
+#ifndef FALSE
+#define FALSE 0
+#endif
 // Direct methods are only a faster way to call: this runtime sends all of them as messages.
 #ifndef NS_DIRECT
 #define NS_DIRECT

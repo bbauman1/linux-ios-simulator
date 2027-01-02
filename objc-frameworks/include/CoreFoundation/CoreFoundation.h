@@ -200,6 +200,8 @@ CF_EXPORT void CFDataSetLength(CFMutableDataRef d, CFIndex length);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef void (*CFAllocatorReleaseCallBack)(const void *);
+typedef CFStringRef (*CFAllocatorCopyDescriptionCallBack)(const void *);
 typedef struct {
   CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
   void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);
