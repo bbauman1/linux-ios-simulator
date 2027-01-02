@@ -123,6 +123,82 @@ final class StandInTests: XCTestCase {
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
+    /// Headers about Mach's threads are left out, and the classes in the others answer with nothing.
+    func testSourceThatNeedsAppleKernel() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("#import <Foundation/Foundation.h>\n#include <mach/mach.h>\n@interface Reporter : NSObject\n- (BOOL)start;\n@end\n", to: folder.appending(path: "include/Reporter.h"))
+        try Files.writeIfChanged("#include <mach-o/loader.h>\nint which(void);\n", to: folder.appending(path: "include/Threads.h"))
+        let library = try XCTUnwrap(StandIn(module: "Crash", publicHeaders: folder.appending(path: "include")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Reporter.h"])
+        XCTAssertTrue(try String(contentsOfFile: folder.appending(path: "out/include/Reporter.h"), encoding: .utf8).contains("#include \"Crash-Kernel.h\""))
+        let code = try XCTUnwrap(library.files["Crash-ObjC.m"])
+        XCTAssertTrue(code.contains("#import \"Reporter.h\"") && !code.contains("Threads.h") && code.contains("@implementation Reporter\n- (BOOL)start"))
+    }
+
+    func testMethodsAnswerWithNothing() {
+        var methods = HeaderMethods()
+        methods.read("""
+            typedef void (^Done)(BOOL accepted); // - (void)notAMethod;
+            @protocol Sender, Receiver;
+            @protocol Sender <NSObject>
+            - (void)send:(NSString *)text done:(nullable void (^)(NSError *_Nullable error))done NS_SWIFT_NAME(send(_:done:));
+            + (Class<Receiver>)receiver;
+            @optional
+            - (BOOL)canSend;
+            @end
+            @interface Thing<Kind> : NSObject
+            - (Kind)kind;
+            @end
+            @interface Base : NSObject {
+              int count;
+            }
+            - (BOOL)canSend;
+            - (instancetype)init NS_UNAVAILABLE;
+            - (instancetype)initWithName:(nonnull NSString *)name;
+            + (nonnull instancetype)shared;
+            @property(class, nonatomic, getter=isOn) BOOL on;
+            @property(class, nonatomic, readonly, nullable) Base *main NS_SWIFT_NAME(primary);
+            @property(nonatomic) BOOL stored;
+            #if TARGET_OS_OSX
+            - (NSWindow *)window;
+            #endif
+            - (CGRect)frameOf:(int)a
+                          and:(int)b;
+            - (NSArray<NSString *> *)names;
+            - (NSString *)description;
+            - (void)log:(NSString *)format, ... NS_FORMAT_FUNCTION(1, 2);
+            @end
+            @interface Child : Base <Sender>
+            @end
+            @interface Base (More)
+            - (void)more;
+            @end
+            @interface NSString (More)
+            - (void)never;
+            @end
+            """)
+        XCTAssertEqual(methods.body(of: "Base"), """
+            - (BOOL)canSend { return (BOOL){0}; }
+            - (instancetype)initWithName:(nonnull NSString *)name { return [(id)self _standInInit]; }
+            + (nonnull instancetype)shared { return [[self alloc] _standInInit]; }
+            + (BOOL)isOn { return (BOOL){0}; }
+            + (void)setOn:(BOOL)value {}
+            + (Base *)main { return 0; }
+            - (CGRect)frameOf:(int)a and:(int)b { return (CGRect){0}; }
+            - (NSArray<NSString *> *)names { return 0; }
+            - (void)log:(NSString *)format, ... {}
+
+            """)
+        XCTAssertEqual(methods.body(of: "Child"), """
+            - (void)send:(NSString *)text done:(nullable void (^)(NSError *_Nullable error))done {}
+            + (Class<Receiver>)receiver { return 0; }
+
+            """)
+        XCTAssertEqual(methods.body(of: "Thing"), "")
+        XCTAssertEqual(methods.categories(of: ["Base", "Child"]), "@implementation Base (More)\n- (void)more {}\n@end\n")
+    }
+
     func testFrameworkWithHeaders() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
         defer { try? FileManager.default.removeItem(atPath: folder) }
