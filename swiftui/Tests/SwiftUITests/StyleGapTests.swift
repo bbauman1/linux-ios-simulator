@@ -162,3 +162,14 @@ extension AnimatableModifier { @ViewBuilder fileprivate func both() -> some View
     let usual = try height(0)
     #expect(try height(1) == usual && height(0.8) == usual && height(2) > usual * 1.5)
 }
+private struct Dynamic: Hashable, ShapeStyle {
+    let light: Color, dark: Color
+    func resolve(in environment: EnvironmentValues) -> Color.Resolved { (environment.colorScheme == .dark ? dark : light).resolve(in: environment) }
+}
+@Test func aColorFromAStyleOfTheAppsOwn() {
+    let color = Color(Dynamic(light: .black, dark: .white))
+    var dark = EnvironmentValues(); dark.colorScheme = .dark
+    #expect(color.resolve(in: EnvironmentValues()).red == 0 && color.resolve(in: dark).red == 1)
+    #expect(color == Color(Dynamic(light: .black, dark: .white)) && color != Color(Dynamic(light: .white, dark: .black)))
+    #expect(abs(color.opacity(0.5).resolve(in: dark).opacity - 0.5) < 0.001)
+}

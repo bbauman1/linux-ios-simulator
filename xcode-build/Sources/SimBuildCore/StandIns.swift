@@ -133,9 +133,11 @@ public struct StandIn {
         demands = HeaderDemands(in: all, superclasses: &superclasses)
         guard !classes.isEmpty || !constants.isEmpty || !others.isEmpty else { return }
         for name in constants { others[name] = nil }
+        // Some headers leave out the const.
+        let variables = Set(all.matches(of: #/\bNSString\s*\*\s*(\w+)\s*;/#).map { String($0.1) })
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
-            + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
+            + Set(constants).sorted().map { "NSString *\(variables.contains($0) ? "" : "const ")\($0) = @\"\($0)\";\n" }.joined()
             // Some classes say that init can't be called.
             + "@interface NSObject (StandIn\(module))\n- (id)_standInInit;\n@end\n@implementation NSObject (StandIn\(module))\n- (id)_standInInit { return [self init]; }\n@end\n"
             + Set(classes).sorted().map { "@implementation \($0)\n\(methods.body(of: $0))@end\n" }.joined() + methods.categories(of: Set(classes))

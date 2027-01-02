@@ -143,6 +143,15 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 @property double threadPriority;
 @end
 #endif
+#ifndef __swift__
+/// Memory never runs low here: a source that nothing wakes, in place of one that Linux's Dispatch doesn't have.
+#undef DISPATCH_SOURCE_TYPE_MEMORYPRESSURE
+#define DISPATCH_SOURCE_TYPE_MEMORYPRESSURE ((dispatch_source_type_t)0)
+static inline dispatch_source_t SIMSourceCreate(dispatch_source_type_t type, uintptr_t handle, uintptr_t mask, dispatch_queue_t _Nullable queue) {
+  return type ? dispatch_source_create(type, handle, mask, queue) : dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, queue);
+}
+#define dispatch_source_create SIMSourceCreate
+#endif
 // Dispatch takes these numbers, but only Apple's headers name them.
 #ifndef QOS_CLASS_DEFAULT
 #define QOS_CLASS_USER_INTERACTIVE 0x21

@@ -441,7 +441,7 @@ final class PackageLoader {
 
         // So do PLCrashReporter and KSCrash, all but the Swift parts. They read other threads' registers and the kernel's list of images.
         let isCrashReporter = kind == .packageModule && ["kscrash", "plcrashreporter"].contains(identity) && options.toolchain.objcInterop
-            && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") } } == true
+            && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") && $0 != "Package.swift" } } == true
 
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []

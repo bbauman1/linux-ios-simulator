@@ -40,6 +40,13 @@ public struct Color: Hashable, Sendable {
         case exposed(Color, stops: Double)
         /// How much brighter than white the color may get. Only `resolveHDR` tells it.
         case headroom(Color, Double?)
+        /// What a style of the app's own says.
+        case style(OwnStyle)
+    }
+    struct OwnStyle: Hashable, @unchecked Sendable {  // A style can be sent, and is never changed.
+        let style: AnyHashable, resolve: @Sendable (EnvironmentValues) -> Resolved
+        static func == (a: Self, b: Self) -> Bool { a.style == b.style }
+        func hash(into hasher: inout Hasher) { hasher.combine(style) }
     }
     let provider: Provider
     init(_ provider: Provider) { self.provider = provider }
@@ -73,6 +80,9 @@ public struct Color: Hashable, Sendable {
     /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
     @_spi(Host) public static let accentName = "<accent>"
     public init(_ resolved: Resolved) { provider = .fixed(resolved) }
+    public init<T: Hashable & ShapeStyle>(_ color: T) where T.Resolved == Resolved {
+        provider = .style(OwnStyle(style: color) { color.resolve(in: $0) })
+    }
 
     static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
         func rgb(_ v: UInt32, _ a: Float) -> Resolved {
@@ -168,6 +178,7 @@ public struct Color: Hashable, Sendable {
             color.followsGlass = false
             return color
         case .headroom(let base, _): return base.resolve(in: env)
+        case .style(let own): return own.resolve(env)
         }
     }
 }
