@@ -179,6 +179,19 @@ import Testing
         #expect(found.map { $0.strikethrough != nil } == [true, false] && found.allSatisfy { $0.kerning == 2 && $0.font.isItalic })
     }
 
+    @Test func collectByTime() async throws {
+        let source = PassthroughSubject<Int, Never>(), queue = DispatchQueue(label: "collect")
+        nonisolated(unsafe) var all: [[Int]] = [], pairs: [[Int]] = []
+        let bag = [source.collect(.byTime(queue, .milliseconds(50))).sink { all.append($0) },
+                   source.collect(.byTimeOrCount(queue, .milliseconds(50), 2)).sink { pairs.append($0) }]
+        for i in 1...3 { source.send(i) }
+        try await Task.sleep(for: .milliseconds(300))
+        source.send(4); source.send(completion: .finished)
+        queue.sync {}
+        #expect(all == [[1, 2, 3], [4]] && pairs == [[1, 2], [3], [4]])
+        withExtendedLifetime(bag) {}
+    }
+
     @Test func combineLatest() {
         let a = PassthroughSubject<Int, Never>(), b = PassthroughSubject<String, Never>(), c = CurrentValueSubject<Bool, Never>(true)
         var pairs: [String] = [], triples: [String] = [], isDone = false

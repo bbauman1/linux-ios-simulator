@@ -4099,6 +4099,129 @@ static void reading_in_round_clips() {
     }
 }
 
+// A hole drawn the same way round as what is around it is only one by the even-odd rule. Tiny shapes keep theirs as well.
+static void holes_by_rule() {
+    for (const double size : {100.0, 1.0}) {
+        SrPath *both = sr_path_create(), *none = sr_path_create();
+        for (const double r : {0.5, 0.2}) for (int i = 0; i <= 400; i++) {
+            const double a = i * std::acos(-1) / 200, x = r * std::cos(a) * size, y = r * std::sin(a) * size;
+            if (i == 400) sr_path_close(both); else if (i) sr_path_line(both, x, y); else sr_path_move(both, x, y);
+        }
+        SrPath *ring = sr_path_copy_op_rule(both, none, SR_OP_UNION, true), *disc = sr_path_copy_op(both, none, SR_OP_UNION);
+        for (const bool rule : {false, true}) {
+            CHECK(!sr_path_contains(ring, {0, 0}, rule) && sr_path_contains(ring, {0.35 * size, 0}, rule));
+            CHECK(sr_path_contains(disc, {0, 0}, rule) && !sr_path_contains(disc, {0.55 * size, 0}, rule));
+        }
+        NEAR(sr_path_bounds(ring).size.width, size, size / 1000);
+        sr_release(both), sr_release(none), sr_release(ring), sr_release(disc);
+    }
+}
+// Glass in any other shape: a capsule given as an outline looks like the one the renderer knows, and turned glass bends as well.
+static void glass_outline() {
+    const int w = 720, h = 420;
+    const double pi = std::acos(-1);
+    const auto draw = [&](const SrGlassShape &shape, double angle, SrGlass kind, SrGlassCache *cache, std::vector<uint8_t> &pixels, double x = 0, double blur = 0) {
+        pixels.assign(w * h * 4, 0);
+        SrContext *c = sr_context_create_bitmap_on(pixels.data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+        for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 140));
+        sr_context_translate(c, 120 + x, 70);
+        sr_context_rotate(c, angle);
+        const SrGlassStyle style = {kind, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, blur};
+        sr_context_fill_glass(c, &shape, 1, &style, 1, cache);
+        sr_release(c);
+    };
+    const auto compare = [&](const std::vector<uint8_t> &a, const std::vector<uint8_t> &b) {
+        double sum = 0;
+        int far = 0, changed = 0;
+        for (size_t i = 0; i < a.size(); i++) { const int d = std::abs(a[i] - b[i]); sum += d, changed += d > 0, far += d > 24; }
+        return std::pair{sum / std::max(changed, 1), far};
+    };
+    // The same capsule, drawn by hand so that nothing tells what it is.
+    SrPath *capsule = sr_path_create();
+    for (int i = 0; i <= 240; i++) {
+        const double a = i * pi / 120 - pi / 2, x = (i <= 120 ? 50 : -50) + 30 * std::cos(a), y = 30 * std::sin(a);
+        if (i) sr_path_line(capsule, x, y); else sr_path_move(capsule, x, y);
+    }
+    sr_path_close(capsule);
+    const SrGlassShape known = {sr_rect(-80, -30, 160, 60), 30};
+    SrGlassShape own = {};
+    own.outline = capsule;
+    std::vector<uint8_t> a, b;
+    for (const SrGlass kind : {SR_GLASS_REGULAR, SR_GLASS_CLEAR}) {
+        draw(known, 0, kind, nullptr, a), draw(own, 0, kind, nullptr, b);
+        const auto [mean, far] = compare(a, b);
+        std::printf("glass as an outline: %.2f levels off where it differs, %d values by more than 24\n", mean, far);
+        CHECK(mean < 4.5 && far < 200);
+    }
+    // Half a turn is the same capsule. So is a cache that has seen it at another place.
+    draw(known, pi, SR_GLASS_REGULAR, nullptr, b);
+    draw(known, 0, SR_GLASS_REGULAR, nullptr, a);
+    CHECK(compare(a, b).second < 500);
+    SrGlassCache *cache = sr_glass_cache_create();
+    draw(own, 0, SR_GLASS_REGULAR, cache, b, 7), draw(own, 0, SR_GLASS_REGULAR, cache, b), draw(own, 0, SR_GLASS_REGULAR, nullptr, a);
+    CHECK(compare(a, b).first < 1.5 && compare(a, b).second == 0);
+    // The stripes bend in the rim of glass that is turned.
+    draw(known, pi / 2, SR_GLASS_CLEAR, nullptr, a);
+    const auto at = [&](int x, int y) { return a[(size_t)((y * w + x) * 4)]; };
+    int bent = 0;
+    for (int x = 0; x < 20; x++) bent += std::abs(at(360 - 88 + x, 210) - at(360 - 88 + x, 10)) > 60;
+    CHECK(bent > 3);
+    // Out of focus: softer at the edge, the same in the middle, and the page around it stays sharp.
+    draw(known, 0, SR_GLASS_REGULAR, nullptr, a), draw(known, 0, SR_GLASS_REGULAR, nullptr, b, 0, 4);
+    const auto level = [&](const std::vector<uint8_t> &v, int x, int y) { return (int)v[(size_t)((y * w + x) * 4)]; };
+    CHECK(std::abs(level(a, 360, 210) - level(b, 360, 210)) < 25);
+    CHECK(level(a, 120, 30) == level(b, 120, 30) && level(a, 350, 114) != level(b, 350, 114));
+    sr_release(cache), sr_release(capsule);
+}
+
+// Pieces of one group at the ends of a screen look as they do alone.
+static void scattered_glass() {
+    const int w = 1200, h = 900;
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 90, 50), 25}, {sr_rect(40, 220, 60, 60), 12}, {sr_rect(300, 40, 70, 70), 35}, {sr_rect(290, 210, 90, 60), 30}, {sr_rect(330, 130, 40, 70), 20}};
+    std::vector<uint8_t> pixels[2];
+    for (int alone = 0; alone < 2; alone++) {
+        pixels[alone].resize(w * h * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[alone].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+        for (int i = 0; i < 20; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 300));
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 30, SR_GLASS_WITH_LIGHT, 0};
+        if (!alone) sr_context_fill_glass(c, pieces, 5, &style, 1, nullptr);
+        else for (int i = 0; i < 2; i++) sr_context_fill_glass(c, pieces + i, 1, &style, 1, nullptr);
+        if (alone) sr_context_fill_glass(c, pieces + 2, 3, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0, changed = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    for (int y = 0; y < h; y++) changed += std::memcmp(&pixels[0][(size_t)((y * w + 1050) * 4)], &pixels[0][1050 * 4], 4) != 0;
+    if (most > 2 || changed <= 100) printf("scattered glass: %d levels off, %d rows with glass\n", most, changed);
+    CHECK(most <= 2 && changed > 100);
+}
+
+// Glass far larger than the screen looks as it does where all of it can be seen.
+static void glass_past_the_screen() {
+    std::vector<uint8_t> pixels[2];
+    const int sizes[] = {1600, 400};
+    for (int i = 0; i < 2; i++) {
+        const int n = sizes[i];
+        pixels[i].resize((size_t)n * n * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[i].data(), n, n, n * 4, SR_PIXELS_RGBA, 1);
+        sr_context_translate(c, (400 - n) / -2.0 - 600, (400 - n) / -2.0 - 600);
+        for (int y = 0; y < 40; y++) sr_context_set_fill_color(c, sr_rgba(y % 2, y % 3 / 2.0, y % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(0, y * 40, 1600, 40));
+        SrPath *p = sr_path_create();
+        sr_path_add_ellipse(p, sr_rect(20, 700, 1500, 700));
+        SrGlassShape shape = {};
+        shape.rect = sr_rect(20, 700, 1500, 700), shape.outline = p;
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        sr_release(p);
+        sr_release(c);
+    }
+    int most = 0;
+    for (int y = 20; y < 380; y++) for (int x = 20 * 4; x < 380 * 4; x++)
+        most = std::max(most, std::abs(pixels[1][(size_t)(y * 1600 + x)] - pixels[0][(size_t)((y + 600) * 6400 + 2400 + x)]));
+    if (most > 3) printf("glass past the screen: %d levels off\n", most);
+    CHECK(most <= 3);
+}
+
 static void reading_together() {
     const int w = 600, h = 900;
     int differ = 0;
@@ -5145,6 +5268,10 @@ int main() {
     cards_that_shrink();
     reading_together();
     reading_in_round_clips();
+    holes_by_rule();
+    glass_outline();
+    scattered_glass();
+    glass_past_the_screen();
     carried_on();
     long_shapes();
     gradient_rows();
