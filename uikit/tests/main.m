@@ -6404,6 +6404,8 @@ static void TestFilePicker(UIViewController *top) {
   [files createDirectoryAtPath:inside withIntermediateDirectories:YES attributes:nil error:NULL];
   [@"one" writeToFile:[folder stringByAppendingPathComponent:@"Notes.txt"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   [@"two" writeToFile:[inside stringByAppendingPathComponent:@"Wave.mp3"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  // Copies from earlier runs would give this one another name.
+  [files removeItemAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-Inbox", NSBundle.mainBundle.bundleIdentifier ?: @"App"]] error:NULL];
   setenv("SIM_FILES", folder.fileSystemRepresentation, 1);
   FilesPicked *d = [FilesPicked new];
   // One file is picked by a tap, here a copy of one in a folder.
