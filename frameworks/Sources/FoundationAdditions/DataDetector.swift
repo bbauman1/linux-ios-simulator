@@ -93,4 +93,8 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
     var stop = ObjCBool(false)
     for match in matches(in: string, options: options, range: range) { block(match, [], &stop); if stop.boolValue { return } }
   }
+  /// What simbuild calls in place of NSRegularExpression's method of that name, without knowing which of the two it is
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange, using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    enumerateMatches(in: string, options: options, range: range, using: block)
+  }
 }
