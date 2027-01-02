@@ -1710,7 +1710,6 @@ final class FontCasts: SyntaxVisitor {
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
-    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontConstant(n); return .visitChildren }
     /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
         var given: [String] = [], set: [String] = [], hasFont = false
