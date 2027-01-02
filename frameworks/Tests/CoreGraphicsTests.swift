@@ -169,6 +169,25 @@ extension CGContext {
         shade.setFillColor(.white); shade.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
         let hidden = context(4, 4); hidden.interpolationQuality = .none; hidden.clip(to: CGRect(x: 0, y: 0, width: 4, height: 4), mask: shade.makeImage()!); hidden.setFillColor(.black); hidden.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
         same([hidden.pixel(0, 1)[3], hidden.pixel(3, 1)[3]], [255, 0], "clipped by an image")
+        // Pixels go in and come out in the order that they were in, and an image keeps what it once handed out.
+        let order: [(CGImageAlphaInfo, UInt32, [UInt8])] = [(.premultipliedLast, 0, [10, 20, 30, 40]), (.noneSkipLast, 0, [10, 20, 30, 255]), (.premultipliedFirst, 0x2000, [10, 20, 30, 40]), (.noneSkipFirst, 0x2000, [10, 20, 30, 255]), (.premultipliedFirst, 0, [40, 20, 30, 35])]
+        for (alpha, byteOrder, want) in order {
+            var given = [UInt8](repeating: 0, count: 2 * 20); for i in [0, 4, 8, 20, 24, 28] { given.replaceSubrange(i..<i + 4, with: want == [40, 20, 30, 35] ? want : [10, 20, 30, 40]) }
+            let image = CGImage(width: 3, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 20, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue | byteOrder),
+                                provider: CGDataProvider(data: Data(given) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+            let out = image.dataProvider!.data! as Data
+            same(out.count, 40, "size of \(alpha)"); same([out[0..<4], out[8..<12], out[28..<32]].map { [UInt8]($0) }, [want, want, want], "pixels of \(alpha)")
+            same(image.dataProvider === image.dataProvider, true, "the same provider")
+        }
+        final class Ended: @unchecked Sendable { var count = 0 }
+        let ended = Ended(), own = UnsafeMutableRawPointer.allocate(byteCount: 4, alignment: 4); own.storeBytes(of: 0xff00_00ff, as: UInt32.self)
+        do {
+            let provider = CGDataProvider(dataInfo: Unmanaged.passUnretained(ended).toOpaque(), data: own, size: 4, releaseData: { info, data, _ in Unmanaged<Ended>.fromOpaque(info!).takeUnretainedValue().count += 1; data.deallocate() })!
+            same(ended.count, 0, "kept until the provider goes")
+            let image = CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+            same([UInt8](image.dataProvider!.data! as Data), [255, 0, 0, 255], "the app's own pixel")
+        }
+        same(ended.count, 1, "released once")
         let stencil = CGImage(maskWidth: 2, height: 1, bitsPerComponent: 1, bitsPerPixel: 1, bytesPerRow: 1, provider: CGDataProvider(data: Data([0b0100_0000]) as CFData)!, decode: nil, shouldInterpolate: false)!
         let stamp = context(2, 1); stamp.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); stamp.draw(stencil, in: CGRect(x: 0, y: 0, width: 2, height: 1))
         same([stamp.pixel(0, 0), stamp.pixel(1, 0)], [[0, 0, 255, 255], [0, 0, 0, 0]], "image mask")

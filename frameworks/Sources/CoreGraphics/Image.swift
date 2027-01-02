@@ -241,11 +241,35 @@ public final class CGImage: Hashable, @unchecked Sendable {
     public var bitmapInfo: CGBitmapInfo { deep?.layout.info ?? format.info }
     public var byteOrderInfo: CGImageByteOrderInfo { CGImageByteOrderInfo(rawValue: bitmapInfo.rawValue & 0x7000) ?? .orderDefault }
     public var utType: CFString? { nil }
+    /// Kept with the image, as on iOS: apps go on reading the bytes when only the image is left, and some ask again for every pixel.
     public var dataProvider: CGDataProvider? {
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        if let pixels { return pixels }
+        pixels = makeProvider()
+        return pixels
+    }
+    private static let lock = NSLock()
+    private var pixels: CGDataProvider?
+    private func makeProvider() -> CGDataProvider? {
         if let deep { return CGDataProvider(data: deep.data as NSData) }
-        var data = Data(count: bytesPerRow * height)
-        data.withUnsafeMutableBytes { format.fromRGBA(readRGBA(ref), to: $0.baseAddress!, width: width, height: height, bytesPerRow: bytesPerRow) }
-        return CGDataProvider(data: data as NSData)
+        let size = bytesPerRow * height
+        guard let bytes = malloc(size) else { return nil }
+        if let direct = format.direct, format.bytes == 4, sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) {
+            let swap = direct == SR_PIXELS_BGRA || direct == SR_PIXELS_BGRX, opaque: UInt32 = format.isOpaque ? 0xff00_0000 : 0, rest = bytesPerRow - width * 4
+            for y in 0..<height {
+                let row = bytes + y * bytesPerRow, line = row.assumingMemoryBound(to: UInt32.self)
+                if swap {
+                    for x in 0..<width { let p = line[x]; line[x] = (p & 0xff00_ff00) | ((p &>> 16) & 0xff) | ((p & 0xff) &<< 16) | opaque }
+                } else if opaque != 0 {
+                    for x in 0..<width { line[x] |= opaque }
+                }
+                if rest > 0 { memset(row + width * 4, 0, rest) }
+            }
+        } else {
+            memset(bytes, 0, size)
+            format.fromRGBA(readRGBA(ref), to: bytes, width: width, height: height, bytesPerRow: bytesPerRow)
+        }
+        return CGDataProvider(data: NSData(bytesNoCopy: bytes, length: size, freeWhenDone: true))
     }
 
     public func copy() -> CGImage? { self }
