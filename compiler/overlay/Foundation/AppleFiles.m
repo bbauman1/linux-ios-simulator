@@ -66,8 +66,9 @@ static BOOL Try(NSError **error, void (NS_NOESCAPE ^work)(void)) {
 - (BOOL)closeAndReturnError:(NSError **)error { return Try(error, ^{ [self closeFile]; }); }
 @end
 
-const char SIMFileSource = 0;
+const char SIMFileSource = 0, SIMMemorySource = 0;
 dispatch_source_t SIMSourceCreate(dispatch_source_type_t type, uintptr_t handle, uintptr_t mask, dispatch_queue_t queue) {
+  if (type == DISPATCH_SOURCE_TYPE_MEMORYPRESSURE) return dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, queue);
   if (type != DISPATCH_SOURCE_TYPE_VNODE) return dispatch_source_create(type, handle, mask, queue);
   int events = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
   if (events < 0) return nil;

@@ -24,6 +24,10 @@ static const char *Files(void) {
   if (rename(path.fileSystemRepresentation, [path stringByAppendingString:@"2"].fileSystemRepresentation)) return "not renamed";
   if (dispatch_semaphore_wait(seen, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC))) return "renaming not seen";
   dispatch_source_cancel(source);
+  dispatch_source_t memory = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0, DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL, queue);
+  if (!memory) return "no source for low memory";
+  dispatch_source_set_event_handler(memory, ^{ abort(); });
+  dispatch_resume(memory); dispatch_source_cancel(memory);
   if (![file closeAndReturnError:&error] || [file writeData:data error:&error] || !error) return "no error from a closed file";
   struct statfs *all, one; int n = getmntinfo(&all, MNT_NOWAIT), root = 0;
   for (int i = 0; i < n; i++) root |= !strcmp(all[i].f_mntonname, "/") && all[i].f_bsize > 0;

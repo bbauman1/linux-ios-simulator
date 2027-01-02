@@ -36,6 +36,10 @@ FOUNDATION_EXPORT dispatch_source_t _Nullable SIMSourceCreate(dispatch_source_ty
     __attribute__((ns_returns_retained));
 #undef DISPATCH_SOURCE_TYPE_VNODE
 #define DISPATCH_SOURCE_TYPE_VNODE ((dispatch_source_type_t)&SIMFileSource)
+// Nor does it tell when memory runs low, which never happens here: a source that nothing wakes.
+FOUNDATION_EXPORT const char SIMMemorySource;
+#undef DISPATCH_SOURCE_TYPE_MEMORYPRESSURE
+#define DISPATCH_SOURCE_TYPE_MEMORYPRESSURE ((dispatch_source_type_t)&SIMMemorySource)
 #define dispatch_source_create(type, handle, mask, queue) SIMSourceCreate(type, handle, mask, queue)
 #endif
 #pragma clang assume_nonnull end
