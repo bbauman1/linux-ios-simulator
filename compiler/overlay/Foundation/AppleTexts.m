@@ -1,4 +1,4 @@
-// What GNUstep says or finds differently from iOS: texts of errors, languages of bundles, property lists and searches.
+// What GNUstep says, finds or keeps differently from iOS: texts of errors, languages of bundles, property lists, searches and arrays of weak pointers.
 #import <Foundation/Foundation.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
@@ -294,4 +294,18 @@ __attribute__((constructor)) static void TakeApart(void) {
     size_t n = strspn(end, "0123456789");
     return n && n < 19 && !end[n] ? [NSExpression expressionForConstantValue:@(strtoll(digits, NULL, 10))] : e;
   }, "@@:");
+}
+
+#pragma mark Arrays of weak pointers
+
+// GNUstep's compact forgets the pointers in front of the first nil: one object and a nil leave nothing. With a nil at the start it does what it should.
+__attribute__((constructor)) static void KeepPointers(void) {
+  Class type = NSClassFromString(@"NSConcretePointerArray");
+  Method method = class_getInstanceMethod(type, @selector(compact));
+  if (!method) return;
+  void (*compact)(id, SEL) = (void (*)(id, SEL))method_getImplementation(method);
+  method_setImplementation(method, imp_implementationWithBlock(^(NSPointerArray *all) {
+    [all insertPointer:NULL atIndex:0];
+    compact(all, @selector(compact));
+  }));
 }
