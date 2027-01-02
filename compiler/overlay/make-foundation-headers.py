@@ -352,7 +352,7 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
-    'NSDecimalNumber.h': [(r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)')],
+    'NSDecimalNumber.h': [(r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)'), (r'(?<=ehavior:\()id ?<NSDecimalNumberBehaviors>\)', 'nullable id<NSDecimalNumberBehaviors>)')],
     'NSProgress.h': [(r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
     'NSURLResponse.h': [(r'^- \(id\)(?= initWithURL: \(NSURL\*\)URL\s*statusCode)', '- (nullable instancetype)'), (r'(?<=HTTPVersion: \()(?=NSString)', 'nullable '),
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),

@@ -324,3 +324,20 @@ static BOOL WriteList(id list, NSURL *url, NSError **error) {
 @implementation NSOutputStream (SIMType)
 - (unsigned long)sim_cfTypeID { return 56; }
 @end
+
+// A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
+__attribute__((constructor)) static void SIMDefaultBehavior(void) {
+  Class c = NSDecimalNumber.class;
+  for (NSString *name in @[@"decimalNumberByAdding:withBehavior:", @"decimalNumberBySubtracting:withBehavior:", @"decimalNumberByMultiplyingBy:withBehavior:", @"decimalNumberByDividingBy:withBehavior:"]) {
+    SEL s = NSSelectorFromString(name); Method m = class_getInstanceMethod(c, s);
+    NSDecimalNumber *(*was)(id, SEL, id, id) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, id other, id behavior) { return was(me, s, other, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  }
+  SEL power = @selector(decimalNumberByRaisingToPower:withBehavior:), ten = @selector(decimalNumberByMultiplyingByPowerOf10:withBehavior:), rounded = @selector(decimalNumberByRoundingAccordingToBehavior:);
+  Method m = class_getInstanceMethod(c, power); NSDecimalNumber *(*wasPower)(id, SEL, NSUInteger, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, NSUInteger n, id behavior) { return wasPower(me, power, n, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  m = class_getInstanceMethod(c, ten); NSDecimalNumber *(*wasTen)(id, SEL, short, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, short n, id behavior) { return wasTen(me, ten, n, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  m = class_getInstanceMethod(c, rounded); NSDecimalNumber *(*wasRounded)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, id behavior) { return wasRounded(me, rounded, behavior ?: NSDecimalNumber.defaultBehavior); }));
+}

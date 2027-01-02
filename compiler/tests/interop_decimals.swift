@@ -12,5 +12,11 @@ _ = NSDecimalDivide(&r, &a, &b, .plain); check("\(r)", "3.5"); if NSDecimalDivid
 _ = NSDecimalPower(&r, &a, 3, .plain); check("\(r)", "343"); _ = NSDecimalMultiplyByPowerOf10(&r, &a, -2, .plain); check("\(r)", "0.07"); check(NSDecimalString(&r, nil), "0.07")
 if NSDecimalCompare(&a, &b) != .orderedDescending { bad += 1; print("FAIL compare") }
 if Locale.characterDirection(forLanguage: "ar") != .rightToLeft || Locale.characterDirection(forLanguage: "en") != .leftToRight { bad += 1; print("FAIL direction") }
+// Without a behavior the default one counts, which keeps every digit.
+let exact = NSDecimalNumber(string: "1.25")
+if exact.rounding(accordingToBehavior: nil) != exact || exact.adding(exact, withBehavior: nil) != NSDecimalNumber(string: "2.5") { bad += 1; print("FAIL no behavior \(exact.rounding(accordingToBehavior: nil))") }
+if NSDecimalNumber(string: "1.5").raising(toPower: 2, withBehavior: nil) != NSDecimalNumber(string: "2.25") || exact.multiplying(byPowerOf10: -1, withBehavior: nil) != NSDecimalNumber(string: "0.125") { bad += 1; print("FAIL powers without a behavior") }
+let price = NSRegularExpression.escapedTemplate(for: #"$1 \o/"#)
+if try! NSRegularExpression(pattern: "x").stringByReplacingMatches(in: "axb", range: NSRange(location: 0, length: 3), withTemplate: price) != #"a$1 \o/b"# { bad += 1; print("FAIL template \(price)") }
 print(bad == 0 ? "ok decimals" : "\(bad) wrong")
 exit(bad == 0 ? 0 : 1)

@@ -127,3 +127,8 @@ extension JSONEncoder.DateEncodingStrategy {
   }
 }
 extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }
+
+extension NSRegularExpression {
+  /// A text that a template takes as it is: $1 and \ mean something there.
+  public class func escapedTemplate(for string: String) -> String { string.replacing("\\", with: "\\\\").replacing("$", with: "\\$") }
+}
