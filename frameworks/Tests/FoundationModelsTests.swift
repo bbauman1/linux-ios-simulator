@@ -24,6 +24,7 @@ enum Advisor {
   @Generable struct Entity: Equatable { var text: String; var kind: Kind? }
   @Generable enum Kind { case name, place }
   @Generable struct Extraction: Equatable { @Guide(.maximumCount(limit)) var entities: [Entity]; static let limit = 3 }
+  @Generable struct Coded: Equatable { @Guide(key: "post_code", description: "Five digits", /[0-9]{5}/) var code: String }
   @Generable enum Answer: Equatable { case found(Entity), nothing }
 }
 

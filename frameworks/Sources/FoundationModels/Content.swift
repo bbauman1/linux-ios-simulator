@@ -222,6 +222,7 @@ extension Never: Generable {
 @attached(peer) public macro Guide<Output>(description: String? = nil, _ guides: Regex<Output>) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
 @attached(peer) public macro Guide(key: String, description: String? = nil) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
 @attached(peer) public macro Guide<T: Generable>(key: String, description: String? = nil, _ guides: GenerationGuide<T>...) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
+@attached(peer) public macro Guide<Output>(key: String, description: String? = nil, _ guides: Regex<Output>) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
 
 /// A limit on what the model writes. It goes into the schema.
 public struct GenerationGuide<Value>: Sendable { let limits: [Limit]; init(_ limits: Limit...) { self.limits = limits } }
