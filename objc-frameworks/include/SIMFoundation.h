@@ -65,7 +65,9 @@ enum { kNilOptions = 0 };
 static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift would make it an Int
 #define NSMachErrorDomain NSMACHErrorDomain
 #ifndef __swift__  // Swift has its own
+#if !__has_include(<Foundation/AppleNames.h>)  // which has it, too
 static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;  // iOS 18's
+#endif
 #endif
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
