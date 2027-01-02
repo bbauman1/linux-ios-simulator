@@ -84,7 +84,9 @@
    "sha": "f5d7623dad4c28617013cb1881a0e8a231eddf0d",
    "title": "SwiftUI: colors set with appearance(), lines of UIKit fonts, dark sheets",
    "body": "SwiftUI, found by comparing the picture tests of open source packages and new captures of iOS.\n\n- Tab bars, navigation bars, segmented pickers and page dots take the colors that an app sets with `UITabBar.appearance()` and the like, also when it sets them later. UIKit's appearance proxy always has a `standardAppearance`, and no longer crashes Swift code that reads it.\n- Text in `Font(uiFont)` keeps the line distance of the text style that the font was made for. `UIFontDescriptor` tells that style.\n- A sheet in dark mode is raised dark gray, also if its content has no background of its own.\n- The background of a bar or view ends at the keyboard. Only views with `ignoresSafeArea()` go on behind it. New reference pictures: `keyboard-fills`.\n- Xcode projects: `#if os (iOS)` with a space, and files that use `Font(CTFont)` without importing UIKit.\n\nTested with new unit tests and the SwiftUI test apps.",
-   "since": 1798891422.0023117
+   "since": 1798891422.0023117,
+   "ok": "f5d7623dad4c28617013cb1881a0e8a231eddf0d",
+   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0"
   },
   {
    "pr": 1000412,
@@ -147,23 +149,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798893154.743386,
-  "beat": 1798893154.743386
+  "since": 1798893157.3119898,
+  "beat": 1798893157.3119898
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b7e14176",
-   "kind": "check",
-   "prs": [
-    1000410
-   ],
-   "shas": [
-    "f5d7623dad4c28617013cb1881a0e8a231eddf0d"
-   ],
-   "since": 1798891428.6761498,
-   "beat": 1798893089.4660509
-  },
   {
    "by": "75a813e8",
    "kind": "check",
