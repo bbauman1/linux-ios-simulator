@@ -919,6 +919,10 @@ public final class Planner {
             }
             let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
             let hasUIKit = simulatorModules.contains { $0.contains("/UIKit.swiftmodule") }
+            // C's names come from other modules than on a Mac, so a package that imports the right one for Linux or Darwin can still miss it.
+            if toolchain.objcInterop, target.package != nil, let index = arguments.firstIndex(of: "MemberImportVisibility"), index > 0, arguments[index - 1] == "-enable-upcoming-feature" {
+                arguments.removeSubrange(index - 1 ... index)
+            }
             let checksMembers = arguments.contains { $0.hasPrefix("MemberImportVisibility") }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
