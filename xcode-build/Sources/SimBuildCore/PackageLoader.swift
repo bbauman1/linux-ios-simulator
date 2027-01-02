@@ -583,7 +583,9 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
-            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
+            // "Sentry-Dynamic" and the like hold the same module as "Sentry", so only one of each kind counts.
+            let all = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }
+            let others = Self.otherLibraries(all, than: name)
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
@@ -759,6 +761,13 @@ final class PackageLoader {
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
         return (library, folder, "works only with Apple's kernel")
+    }
+
+    /// The compiled libraries of a package that `name` may use, one for each module. Variants of a library share the name before the first dash.
+    static func otherLibraries(_ all: [String], than name: String) -> [String] {
+        func base(_ name: String) -> Substring { name.prefix { $0 != "-" } }
+        var seen: Set<Substring> = [base(name)]
+        return all.sorted { $0.count < $1.count }.filter { seen.insert(base($0)).inserted }
     }
 
     private static func toolsVersion(_ package: [String: Any]) -> String {

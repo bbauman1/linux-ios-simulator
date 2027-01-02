@@ -21,6 +21,9 @@ check(near(b?.components, a.components!, 0.01), "both show the same color: \(a.c
 @_silgen_name("CGColorSpaceCreateWithICCData") func spaceForC(_ data: UnsafeRawPointer) -> Unmanaged<CGColorSpace>?
 let kept = profile! as NSData, forC = spaceForC(Unmanaged.passUnretained(kept).toOpaque())?.takeRetainedValue()
 check(forC?.model == .rgb && near(forC.flatMap { CGColor(colorSpace: $0, components: [0.2, 0.8, 0.3, 1]) }?.components, a.components!, 0.01), "the same space for Objective-C")
+@_silgen_name("SIMColorSpaceCopyProfile") func profileForC(_ space: UnsafeRawPointer) -> UnsafeMutableRawPointer?
+check(profileForC(Unmanaged.passUnretained(p3).toOpaque()).map { Unmanaged<NSData>.fromOpaque($0).takeRetainedValue() } == kept, "its profile for Objective-C")
+check(CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(alpha: .premultipliedFirst, byteOrder: .order32Little)) != nil, "a context from a bitmap info")
 // The colors of a space also count when only its numbers are given.
 var pixel = [UInt8](repeating: 0, count: 4)
 let page = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

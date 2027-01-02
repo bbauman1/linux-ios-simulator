@@ -17,6 +17,11 @@ nonisolated(unsafe) private var place: UInt8 = 0
 extension CGContext: _CGContextMaking {}
 public protocol _CGContextMaking {}
 extension _CGContextMaking where Self: CGContext {
+  /// The initializer of iOS 26 takes the kind of number, and not only its bits.
+  public init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: CGBitmapInfo) {
+    guard let made = CGContext(data: data, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: space, bitmapInfo: bitmapInfo.rawValue) else { return nil }
+    self = unsafeDowncast(made, to: Self.self)
+  }
   public init?(consumer: CGDataConsumer, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) {
     guard let writer = PDFWriter(consumer, mediaBox?.pointee, auxiliaryInfo) else { return nil }
     let paper = PDFWriter.paper(writer.box), context = makeContext(paper).takeRetainedValue()

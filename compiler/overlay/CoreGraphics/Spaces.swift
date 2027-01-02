@@ -50,6 +50,10 @@ extension _CGColorSpaceMaking where Self: CGColorSpace {
 @_cdecl("SIMColorSpaceFromProfile") public func _simSpaceFromProfile(_ bytes: UnsafeRawPointer, _ count: Int) -> UnsafeMutableRawPointer? {
   CGColorSpace(profile: [UInt8](UnsafeRawBufferPointer(start: bytes, count: count))).map { Unmanaged.passRetained($0).toOpaque() }
 }
+/// For CGColorSpaceCopyICCData in objc-frameworks/src/media/CoreGraphics.m
+@_cdecl("SIMColorSpaceCopyProfile") public func _simCopyProfile(_ space: UnsafeRawPointer) -> UnsafeMutableRawPointer? {
+  (Unmanaged<CGColorSpace>.fromOpaque(space).takeUnretainedValue().copyICCData() as NSData?).map { Unmanaged.passRetained($0).toOpaque() }
+}
 extension CGColor {
   /// As in frameworks/Sources/CoreGraphics/Color.swift. Nil only for patterns.
   func _converted(to target: CGColorSpace) -> CGColor? {

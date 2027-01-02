@@ -420,4 +420,11 @@ final class StandInTests: XCTestCase {
             """])
         XCTAssertEqual(MetalNames.shortened("fromDevice", by: "id<MTLDevice>"), "from")
     }
+
+    func testVariantsOfALibraryCountOnce() {
+        let all = ["Sentry", "Sentry-Dynamic", "Sentry-WithoutUIKitOrAppKit", "SentryObjC-Dynamic", "SentryObjC-Static"]
+        XCTAssertEqual(PackageLoader.otherLibraries(all, than: "Sentry"), ["SentryObjC-Static"])
+        XCTAssertEqual(PackageLoader.otherLibraries(all, than: "SentryObjC-Dynamic"), ["Sentry"])
+        XCTAssertEqual(PackageLoader.otherLibraries(["ogg", "vorbis"], than: "vorbis"), ["ogg"])
+    }
 }
