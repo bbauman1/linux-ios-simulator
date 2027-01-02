@@ -20,13 +20,15 @@ final class Conformances: @unchecked Sendable {
     static func rulesOut(_ type: Any.Type, _ existential: Any.Type) -> Bool {
         let metadata = unsafeBitCast(type, to: UnsafeRawPointer.self), asked = unsafeBitCast(existential, to: UnsafeRawPointer.self)
         let kind = metadata.load(as: Int.self)
-        if kind == 0x302 { return true }  // a function
-        guard kind == 0x200 || kind == 0x201, let described = metadata.load(fromByteOffset: 8, as: UnsafeRawPointer?.self) else { return false }
+        if kind == 0x302 || kind == 0x301 { return true }  // a function or a tuple
+        guard kind == 0x200 || kind == 0x201 || kind == 0x202, let described = metadata.load(fromByteOffset: 8, as: UnsafeRawPointer?.self) else { return false }
         // Types from C have a description in each library that uses them.
         guard described.load(as: UInt32.self) & 0x40 != 0 else { return false }
         // `any P` has its kind, flags, the number of protocols and then those. A superclass would come before them.
         guard asked.load(as: Int.self) == 0x303, asked.load(fromByteOffset: 12, as: UInt32.self) == 1, asked.load(fromByteOffset: 8, as: UInt32.self) & 0x4000_0000 == 0 else { return false }
-        return !shared.contains(Pair(type: described, named: asked.load(fromByteOffset: 16, as: UnsafeRawPointer.self)))
+        if shared.contains(Pair(type: described, named: asked.load(fromByteOffset: 16, as: UnsafeRawPointer.self))) { return false }
+        // A cast looks into an optional.
+        return kind != 0x202 || rulesOut(metadata.load(fromByteOffset: 16, as: Any.Type.self), existential)
     }
 
     private func contains(_ pair: Pair) -> Bool {

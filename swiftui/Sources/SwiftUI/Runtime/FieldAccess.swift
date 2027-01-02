@@ -30,18 +30,32 @@ enum FieldAccess {
     private final class Cache: @unchecked Sendable {
         let lock = NSLock()
         var fields: [ObjectIdentifier: [StoredField]] = [:]
-        var comparing: [ObjectIdentifier: (bySelf: Bool, byEquatable: Bool)] = [:]
+        var comparing: [ObjectIdentifier: Comparing] = [:], functions: [UnsafeRawPointer: UnsafeRawPointer] = [:]
     }
     private static let cache = Cache()
 
-    /// Whether a value may know itself how to compare. Nearly all views don't.
-    static func comparing(_ type: Any.Type) -> (bySelf: Bool, byEquatable: Bool) {
+    struct Comparing {
+        var asItself: (any ViewValueComparable.Type)?
+        var bySelf: Bool, byEquatable: Bool
+    }
+    /// Whether a value may know itself how to compare. Nearly all views don't. `asItself` is the type if that is certain.
+    static func comparing(_ type: Any.Type) -> Comparing {
         cache.lock.lock()
         defer { cache.lock.unlock() }
         if let known = cache.comparing[ObjectIdentifier(type)] { return known }
-        let found = (bySelf: !Conformances.rulesOut(type, (any ViewValueComparable).self), byEquatable: !Conformances.rulesOut(type, (any Equatable).self))
+        var found = Comparing(asItself: nil, bySelf: !Conformances.rulesOut(type, (any ViewValueComparable).self), byEquatable: !Conformances.rulesOut(type, (any Equatable).self))
+        if found.bySelf, (0x200...0x202).contains(runtimeMetadataKind(type)) { found.asItself = comparable(type); found.bySelf = false }
         cache.comparing[ObjectIdentifier(type)] = found
         return found
+    }
+    /// The type as one that compares itself. Swift takes long to find that out for each new kind of `Optional` or `_ConditionalContent`. All
+    /// kinds of a generic type share their functions for this protocol, which has no conditions, so Swift is only asked for the first.
+    private static func comparable(_ type: Any.Type) -> (any ViewValueComparable.Type)? {
+        let described = unsafeBitCast(type, to: UnsafePointer<UnsafeRawPointer>.self)[1]
+        if let functions = cache.functions[described] { return unsafeBitCast((type, functions), to: (any ViewValueComparable.Type).self) }
+        guard let asked = type as? any ViewValueComparable.Type else { return nil }
+        cache.functions[described] = unsafeBitCast(asked, to: (UnsafeRawPointer, UnsafeRawPointer).self).1
+        return asked
     }
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
@@ -86,6 +100,10 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
         if MemoryLayout<T>.size == 0 || memcmp(a, b, MemoryLayout<T>.size) == 0 { return true }
         let left = a.assumingMemoryBound(to: T.self), right = b.assumingMemoryBound(to: T.self)
         let knows = FieldAccess.comparing(T.self)
+        if let type = knows.asItself {
+            func compare<C: ViewValueComparable>(_: C.Type) -> Bool { a.assumingMemoryBound(to: C.self).pointee.isSameViewValue(as: right.pointee) }
+            return compare(type)
+        }
         if knows.bySelf, let comparable = left.pointee as? any ViewValueComparable {
             return comparable.isSameViewValue(as: right.pointee)
         }
