@@ -191,6 +191,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
+    check(group.path().hasSuffix(group.path) || group.path() == group.path + "/", "the shared folder has no characters that a URL writes differently")
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
     let file = group.appendingPathComponent("f"), other = Presenter(file), own = Presenter(file)
     NSFileCoordinator.addFilePresenter(other); NSFileCoordinator.addFilePresenter(own)

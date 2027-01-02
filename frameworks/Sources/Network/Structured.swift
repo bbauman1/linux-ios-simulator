@@ -328,7 +328,9 @@ extension NetworkConnection where ApplicationProtocol == QUIC {
 
 // MARK: Listener
 
-public protocol ListenerProvider { var service: NWListener.Service { get } }
+/// `_problem` is why this can't work in the simulator, for example because it has no such radio. Then `run` fails with it.
+public protocol ListenerProvider { var service: NWListener.Service { get }; var _problem: NWError? { get } }
+extension ListenerProvider { public var _problem: NWError? { nil } }
 public struct BonjourListenerProvider: ListenerProvider, Sendable {
     public let service: NWListener.Service
     public init(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) { service = .init(name: name, type: type, domain: domain, txtRecord: txtRecord?.data) }
@@ -342,7 +344,7 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
     public enum ServiceRegistrationChange: Sendable { case add(NWEndpoint), remove(NWEndpoint) }
     public typealias StateUpdateHandler = @Sendable (NetworkListener<ApplicationProtocol>, State) -> Void
     public typealias ServiceRegistrationUpdateHandler = @Sendable (NetworkListener<ApplicationProtocol>, ServiceRegistrationChange) -> Void
-    private let base: NWListener, stack: _NetworkStack, lock = NSLock()
+    private let base: NWListener, stack: _NetworkStack, lock = NSLock(), problem: NWError?
     private var onState: StateUpdateHandler?, isRunning = false
 
     public convenience init(for provider: (any ListenerProvider)? = nil, @ProtocolStackBuilder<ApplicationProtocol> using stack: () -> ApplicationProtocol) throws { try self.init(for: provider, using: NWParametersBuilder(stack())) }
@@ -350,7 +352,8 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
         stack = parameters.stack
         if stack.needsQUIC { throw NWError.posix(.EPROTONOSUPPORT) }
         base = try NWListener(using: parameters.parameters, on: .any)
-        base.service = provider?.service
+        problem = provider?._problem
+        if problem == nil { base.service = provider?.service }
     }
     deinit { base.cancel() }
     public var debugDescription: String { base.debugDescription }
@@ -374,6 +377,7 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
     /// Runs until its task is cancelled or the listener fails. Each connection gets a task of its own and is closed when that ends. An error in one doesn't end the others.
     public func run(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
         guard lock.withLock({ defer { isRunning = true }; return !isRunning }) else { throw NWError.posix(.EALREADY) }
+        if let problem { _ = tell(.failed(problem)); throw problem }
         let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()
         base.newConnectionHandler = { more.yield($0) }
         base.stateUpdateHandler = { [weak self] state in
@@ -395,7 +399,9 @@ public protocol BrowserProvider: Sendable {
     associatedtype Endpoint: Connectable
     var _descriptor: NWBrowser.Descriptor { get }
     func _found(_ result: NWBrowser.Result) -> Endpoint?
+    var _problem: NWError? { get }
 }
+extension BrowserProvider { public var _problem: NWError? { nil } }
 public struct Bonjour: BrowserProvider {
     public struct Endpoint: Connectable, Hashable, Identifiable, Sendable {
         public let name: String, type: String, domain: String, result: NWBrowser.Result
@@ -428,6 +434,7 @@ public final class NetworkBrowser<Provider: BrowserProvider>: CustomDebugStringC
     @discardableResult public func onStateUpdate(_ handler: @escaping StateUpdateHandler) -> Self { lock.withLock { onState = handler }; return self }
     /// Tells the closure about everything that is there, each time that changes, until the closure is content.
     public func run<Return>(isolation: isolated (any Actor)? = #isolation, _ handler: ([Provider.Endpoint]) async throws -> RunResult<Return>) async throws -> Return {
+        if let problem = provider._problem { lock.withLock { onState }?(self, .failed(problem)); throw problem }
         let (found, more) = AsyncThrowingStream<[NWBrowser.Result], any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
         base.browseResultsChangedHandler = { results, _ in more.yield(Array(results)) }
         base.stateUpdateHandler = { [weak self] state in
